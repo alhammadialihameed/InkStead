@@ -16,6 +16,16 @@
         "$value": "300ms",
         "$description": "Sheets and page turns."
       },
+      "extra-long": {
+        "$type": "duration",
+        "$value": "400ms",
+        "$description": "Opening a notebook from its tile, the theme switch scene and the logo loader. The only duration above 300ms."
+      },
+      "stagger": {
+        "$type": "duration",
+        "$value": "30ms",
+        "$description": "Delay between items that enter as a group, such as tiles on first load. At most 6 items are staggered; the rest appear with the last one."
+      },
       "reduced": {
         "$type": "duration",
         "$value": "0ms",
@@ -42,7 +52,57 @@
           1
         ],
         "$description": "Things moving from one place to another."
+      },
+      "emphasized": {
+        "$type": "cubicBezier",
+        "$value": [
+          0.3,
+          0,
+          0,
+          1
+        ],
+        "$description": "Shared element transitions, where one element grows into the next screen."
+      },
+      "in": {
+        "$type": "cubicBezier",
+        "$value": [
+          0.3,
+          0,
+          1,
+          1
+        ],
+        "$description": "Things leaving the screen for good: dismissed sheets and toasts."
       }
-    }
+    },
+    "spring": {
+      "snappy": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.3,
+          "dampingFraction": 0.85,
+          "stiffness": 438.6
+        },
+        "$description": "Direct manipulation that should keep up with the finger or pen: tool selection, swatches, toggles, dragging a page."
+      },
+      "smooth": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.45,
+          "dampingFraction": 1.0,
+          "stiffness": 195.0
+        },
+        "$description": "Larger moves with no overshoot: sheets, the sidebar, a tile opening into the editor."
+      },
+      "bouncy": {
+        "$type": "spring",
+        "$value": {
+          "response": 0.4,
+          "dampingFraction": 0.7,
+          "stiffness": 246.7
+        },
+        "$description": "Rare, for moments of finishing something: a sticky note landing, a study streak day filling in. Never on tools or navigation."
+      }
+    },
+    "$description": "Durations and easing for platform animations. Springs use response (seconds) and damping fraction as in SwiftUI and ArkUI; stiffness is the equivalent value for Jetpack Compose with dampingRatio set to the damping fraction."
   }
 }
