@@ -1,0 +1,186 @@
+{
+  "type": {
+    "family": {
+      "ui": {
+        "$type": "fontFamily",
+        "$value": "-apple-system, \"SF Pro Text\", \"HarmonyOS Sans\", Roboto, \"Noto Sans Arabic\", \"Segoe UI\", system-ui, sans-serif"
+      },
+      "read": {
+        "$type": "fontFamily",
+        "$value": "Literata, \"Noto Naskh Arabic\", Georgia, serif"
+      },
+      "arabic": {
+        "$type": "fontFamily",
+        "$value": "\"Noto Naskh Arabic\", \"SF Arabic\", \"HarmonyOS Sans Naskh Arabic\", serif"
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": "\"IBM Plex Mono\", \"SF Mono\", \"Roboto Mono\", Menlo, monospace"
+      }
+    },
+    "style": {
+      "large-title": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "34px",
+          "lineHeight": "41px",
+          "fontWeight": 700,
+          "letterSpacing": "-0.4px"
+        },
+        "$description": "Top of the library and settings root. One per screen."
+      },
+      "title": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "22px",
+          "lineHeight": "28px",
+          "fontWeight": 600
+        },
+        "$description": "Sheet and dialog titles, notebook title in the editor toolbar on large screens."
+      },
+      "headline": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "17px",
+          "lineHeight": "22px",
+          "fontWeight": 600
+        },
+        "$description": "Section headers in lists, list row titles."
+      },
+      "body": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "17px",
+          "lineHeight": "22px",
+          "fontWeight": 400
+        },
+        "$description": "Default interface text, settings descriptions."
+      },
+      "callout": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "16px",
+          "lineHeight": "21px",
+          "fontWeight": 500
+        },
+        "$description": "Button labels."
+      },
+      "subhead": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "15px",
+          "lineHeight": "20px",
+          "fontWeight": 400
+        },
+        "$description": "Row metadata, tab labels."
+      },
+      "footnote": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "13px",
+          "lineHeight": "18px",
+          "fontWeight": 400
+        },
+        "$description": "Sync status, hints under fields."
+      },
+      "caption": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.ui}",
+          "fontSize": "12px",
+          "lineHeight": "16px",
+          "fontWeight": 500
+        },
+        "$description": "Swatch and width labels, page numbers in the overview."
+      },
+      "md-h1": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.read}",
+          "fontSize": "30px",
+          "lineHeight": "38px",
+          "fontWeight": 600
+        },
+        "$description": "Markdown heading 1 in preview and live preview."
+      },
+      "md-h2": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.read}",
+          "fontSize": "24px",
+          "lineHeight": "32px",
+          "fontWeight": 600
+        },
+        "$description": "Markdown heading 2."
+      },
+      "md-h3": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.read}",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": 600
+        },
+        "$description": "Markdown heading 3 and lower."
+      },
+      "md-body": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.read}",
+          "fontSize": "18px",
+          "lineHeight": "29px",
+          "fontWeight": 400
+        },
+        "$description": "Markdown body text and EPUB default."
+      },
+      "md-quote": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.read}",
+          "fontSize": "18px",
+          "lineHeight": "29px",
+          "fontWeight": 400,
+          "fontStyle": "italic"
+        },
+        "$description": "Block quotes."
+      },
+      "ar-body": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.arabic}",
+          "fontSize": "18px",
+          "lineHeight": "36px",
+          "fontWeight": 400
+        },
+        "$description": "Arabic Markdown body. Line height is 1.25 times the Latin one so diacritics don't collide."
+      },
+      "ar-heading": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.arabic}",
+          "fontSize": "26px",
+          "lineHeight": "44px",
+          "fontWeight": 600
+        },
+        "$description": "Arabic Markdown headings."
+      },
+      "code": {
+        "$type": "typography",
+        "$value": {
+          "fontFamily": "{type.family.mono}",
+          "fontSize": "15px",
+          "lineHeight": "22px",
+          "fontWeight": 400
+        },
+        "$description": "Code blocks, source mode, todo.txt and calendar.txt."
+      }
+    }
+  }
+}

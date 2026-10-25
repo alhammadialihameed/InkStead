@@ -1,0 +1,85 @@
+{
+  "shadow": {
+    "popover": {
+      "$description": "Popovers and menus.",
+      "light": {
+        "$type": "shadow-css",
+        "$value": "0 8px 24px rgba(16, 32, 34, 0.14), 0 1px 3px rgba(16, 32, 34, 0.10)"
+      },
+      "dark": {
+        "$type": "shadow-css",
+        "$value": "0 8px 24px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.06)"
+      },
+      "paper": {
+        "$type": "shadow-css",
+        "$value": "0 8px 24px rgba(48, 38, 20, 0.14), 0 1px 3px rgba(48, 38, 20, 0.10)"
+      },
+      "hc-light": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "hc-dark": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "eink": {
+        "$type": "shadow-css",
+        "$value": "none"
+      }
+    },
+    "sheet": {
+      "$description": "Sheets and dialogs.",
+      "light": {
+        "$type": "shadow-css",
+        "$value": "0 16px 48px rgba(16, 32, 34, 0.20)"
+      },
+      "dark": {
+        "$type": "shadow-css",
+        "$value": "0 16px 48px rgba(0, 0, 0, 0.60)"
+      },
+      "paper": {
+        "$type": "shadow-css",
+        "$value": "0 16px 48px rgba(48, 38, 20, 0.20)"
+      },
+      "hc-light": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "hc-dark": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "eink": {
+        "$type": "shadow-css",
+        "$value": "none"
+      }
+    },
+    "tile": {
+      "$description": "Notebook tiles in the library grid.",
+      "light": {
+        "$type": "shadow-css",
+        "$value": "0 1px 2px rgba(16, 32, 34, 0.12)"
+      },
+      "dark": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "paper": {
+        "$type": "shadow-css",
+        "$value": "0 1px 2px rgba(48, 38, 20, 0.14)"
+      },
+      "hc-light": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "hc-dark": {
+        "$type": "shadow-css",
+        "$value": "none"
+      },
+      "eink": {
+        "$type": "shadow-css",
+        "$value": "none"
+      }
+    }
+  }
+}

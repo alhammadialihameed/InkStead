@@ -1,0 +1,29 @@
+{
+  "radius": {
+    "s": {
+      "$type": "dimension",
+      "$value": "6px",
+      "$description": "Swatches in the palette grid, small chips."
+    },
+    "m": {
+      "$type": "dimension",
+      "$value": "10px",
+      "$description": "Buttons, inputs, tool buttons, list row selection."
+    },
+    "l": {
+      "$type": "dimension",
+      "$value": "16px",
+      "$description": "Notebook tiles, popovers, banners."
+    },
+    "xl": {
+      "$type": "dimension",
+      "$value": "24px",
+      "$description": "Sheets and dialogs."
+    },
+    "full": {
+      "$type": "dimension",
+      "$value": "999px",
+      "$description": "Pills: sync status, toasts, round swatches."
+    }
+  }
+}

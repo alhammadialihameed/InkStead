@@ -1,0 +1,39 @@
+{
+  "space": {
+    "1": {
+      "$type": "dimension",
+      "$value": "4px",
+      "$description": "Gap between an icon and its label."
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": "8px",
+      "$description": "Gap between tool buttons and between swatches."
+    },
+    "3": {
+      "$type": "dimension",
+      "$value": "12px",
+      "$description": "Inner padding of list rows and chips."
+    },
+    "4": {
+      "$type": "dimension",
+      "$value": "16px",
+      "$description": "Screen gutter on phones, padding of popovers and cards."
+    },
+    "6": {
+      "$type": "dimension",
+      "$value": "24px",
+      "$description": "Screen gutter on tablets, gap between sections."
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "32px",
+      "$description": "Gap between groups in settings and empty states."
+    },
+    "12": {
+      "$type": "dimension",
+      "$value": "48px",
+      "$description": "Top padding of empty states and onboarding."
+    }
+  }
+}

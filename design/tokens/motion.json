@@ -1,0 +1,48 @@
+{
+  "motion": {
+    "duration": {
+      "short": {
+        "$type": "duration",
+        "$value": "120ms",
+        "$description": "Small state changes: selection, toggles."
+      },
+      "medium": {
+        "$type": "duration",
+        "$value": "200ms",
+        "$description": "Popovers, menus, tabs."
+      },
+      "long": {
+        "$type": "duration",
+        "$value": "300ms",
+        "$description": "Sheets and page turns."
+      },
+      "reduced": {
+        "$type": "duration",
+        "$value": "0ms",
+        "$description": "Used for every duration when reduced motion or e-ink mode is on; changes cross-fade or happen at once."
+      }
+    },
+    "easing": {
+      "out": {
+        "$type": "cubicBezier",
+        "$value": [
+          0.2,
+          0,
+          0,
+          1
+        ],
+        "$description": "Default for things entering or settling."
+      },
+      "in-out": {
+        "$type": "cubicBezier",
+        "$value": [
+          0.4,
+          0,
+          0.2,
+          1
+        ],
+        "$description": "Things moving from one place to another."
+      }
+    }
+  }
+}

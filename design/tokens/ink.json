@@ -1,0 +1,85 @@
+{
+  "$description": "Default pen palette (PEN-08). Stored colors, identical in every theme.",
+  "ink": {
+    "ink-black": {
+      "$type": "color",
+      "$value": "#1a1a1a",
+      "$description": "Black"
+    },
+    "ink-gray": {
+      "$type": "color",
+      "$value": "#6b6b6b",
+      "$description": "Gray"
+    },
+    "ink-blue": {
+      "$type": "color",
+      "$value": "#1f5fbf",
+      "$description": "Blue"
+    },
+    "ink-light-blue": {
+      "$type": "color",
+      "$value": "#3fa7e0",
+      "$description": "Light blue"
+    },
+    "ink-red": {
+      "$type": "color",
+      "$value": "#d62828",
+      "$description": "Red"
+    },
+    "ink-pink": {
+      "$type": "color",
+      "$value": "#e0559b",
+      "$description": "Pink"
+    },
+    "ink-green": {
+      "$type": "color",
+      "$value": "#2a9d4b",
+      "$description": "Green"
+    },
+    "ink-olive": {
+      "$type": "color",
+      "$value": "#7a8b2e",
+      "$description": "Olive"
+    },
+    "ink-orange": {
+      "$type": "color",
+      "$value": "#f07f1a",
+      "$description": "Orange"
+    },
+    "ink-brown": {
+      "$type": "color",
+      "$value": "#8a5a2b",
+      "$description": "Brown"
+    },
+    "ink-purple": {
+      "$type": "color",
+      "$value": "#7b3fb8",
+      "$description": "Purple"
+    },
+    "ink-white": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "White"
+    },
+    "hl-yellow": {
+      "$type": "color",
+      "$value": "#ffe14d",
+      "$description": "Highlighter yellow"
+    },
+    "hl-green": {
+      "$type": "color",
+      "$value": "#9be67a",
+      "$description": "Highlighter green"
+    },
+    "hl-pink": {
+      "$type": "color",
+      "$value": "#ff9ccb",
+      "$description": "Highlighter pink"
+    },
+    "hl-blue": {
+      "$type": "color",
+      "$value": "#8ccbff",
+      "$description": "Highlighter blue"
+    }
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "$description": "Semantic colors, E-ink theme.",
+  "color": {
+    "surface": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "App background behind lists, the sidebar and the canvas area."
+    },
+    "surface-raised": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Toolbars, cards, popovers and sheets that sit on `surface`."
+    },
+    "surface-sunken": {
+      "$type": "color",
+      "$value": "#d0d0d0",
+      "$description": "Search fields, segmented control tracks and the page overview background."
+    },
+    "outline": {
+      "$type": "color",
+      "$value": "#8c8c8c",
+      "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
+    },
+    "outline-strong": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Borders of inputs, unselected toggles and swatch rings. At least 3:1 on every surface."
+    },
+    "on-surface": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Primary text and icons on `surface`, `surface-raised` and `surface-sunken`."
+    },
+    "on-surface-muted": {
+      "$type": "color",
+      "$value": "#4a4a4a",
+      "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
+    },
+    "accent": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Current selection, the primary action and links. Never decoration."
+    },
+    "on-accent": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text and icons on an `accent` fill."
+    },
+    "accent-container": {
+      "$type": "color",
+      "$value": "#d0d0d0",
+      "$description": "Background of the selected tool, the selected list row and the active tab."
+    },
+    "on-accent-container": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Text and icons on `accent-container`."
+    },
+    "danger": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Destructive actions and error text, always with an icon or a word."
+    },
+    "on-danger": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Text on a `danger` fill."
+    },
+    "danger-container": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Background of error banners. Text on it uses `on-surface`."
+    },
+    "warning": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Warning text and icons (storage almost full, low contrast ink)."
+    },
+    "warning-container": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Background of warning banners. Text on it uses `on-surface`."
+    },
+    "success": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Confirmation text and icons (synced, saved, imported). Blue rather than green so it never relies on a red/green difference."
+    },
+    "success-container": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Background of confirmation banners. Text on it uses `on-surface`."
+    },
+    "focus-ring": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Keyboard and pointer focus outline, 2px solid with a 2px gap. At least 3:1 on every surface."
+    },
+    "page": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Default notebook page color. Pages stay this color in the dark theme unless Tint pages is on."
+    },
+    "page-tinted": {
+      "$type": "color",
+      "$value": "#ffffff",
+      "$description": "Page color in the dark theme with Tint pages on."
+    },
+    "template-line": {
+      "$type": "color",
+      "$value": "#8c8c8c",
+      "$description": "Ruled lines, dots and grids on pages."
+    },
+    "lasso": {
+      "$type": "color",
+      "$value": "#000000",
+      "$description": "Lasso path and selection handles on the canvas."
+    },
+    "scrim": {
+      "$type": "color",
+      "$value": "rgba(0, 0, 0, 0.50)",
+      "$description": "Dimmed backdrop behind modal sheets."
+    }
+  }
+}
