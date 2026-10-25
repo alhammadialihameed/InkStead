@@ -154,7 +154,7 @@ Background for each question is in [07-library-and-search.md](07-library-and-sea
 |---|---|
 | Q-ORG-1 | Android default: app folder exposed through our `DocumentsProvider`. |
 | Q-ORG-2 | Trash retention 7, 30, 90 days or never; default 30. |
-| Q-ORG-3 | Favorites and recents are personal; pins, colors and covers are shared. |
+| Q-ORG-3 | Pinned items and recents are personal; keep on top, colors and covers are shared. |
 | Q-ORG-4 | No item ID in frontmatter. |
 | Q-ORG-5 | **Changed:** yes. Import `.goodnotes` and Notability `.note` files natively, best effort, keeping ink as vectors and falling back to PDF for anything we can't read (M8). This is the main way to win users from the two biggest iPad apps. |
 | Q-ORG-6 | HarmonyOS: service card and shortcut first, lock screen when the API allows it. |

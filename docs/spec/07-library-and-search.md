@@ -15,7 +15,7 @@ Related: the CRDT model, manifest and sync are in [08-sync.md](08-sync.md). OCR 
 | [ORG-03](#org-03-nested-folders) | Nested folders | M2 |
 | [ORG-04](#org-04-sorting-and-views) | Sorting and views | M2 |
 | [ORG-05](#org-05-trash-30-days) | Trash (30 days) | M2 |
-| [ORG-06](#org-06-favorites-and-pinning) | Favorites and pinning | M9 |
+| [ORG-06](#org-06-pinned-and-keep-on-top) | Pinned and keep on top | M9 |
 | [ORG-07](#org-07-folder-colors-and-covers) | Folder colors and covers | M9 |
 | [ORG-08](#org-08-search-index-with-sqlite-fts5) | Search index with SQLite FTS5 | M2 |
 | [ORG-09](#org-09-search-everything) | Search everything | M2 (text), M5 (OCR, PDF, audio) |
@@ -36,7 +36,7 @@ Related: the CRDT model, manifest and sync are in [08-sync.md](08-sync.md). OCR 
 - Library: a folder of notes, identified by `.inkstead/library.json`.
 - Item: anything in the library: folder, markdown note (`.md`), notebook (`.ink/`), PDF, ePub, image, audio or other file.
 - Item ID: a stable UUIDv7 per item. It survives renames and moves. It lives in the manifest (SYN-01), not in the file.
-- Manifest: the CRDT document holding the folder tree and item properties (name, parent, color, pinned, trash). Files on disk are written from it.
+- Manifest: the CRDT document holding the folder tree and item properties (name, parent, color, on top, trash). Files on disk are written from it.
 - Reference tablets: performance targets apply to the reference tablets in [00-overview.md](00-overview.md#reference-tablets) (iPad A16, Galaxy Tab S9 FE, MatePad 11.5 on HarmonyOS NEXT) unless stated otherwise.
 
 The hidden folder:
@@ -207,7 +207,7 @@ The search index, thumbnails and other caches are not in the library. They live 
 4. Ascending or descending.
 5. Folders first: on or off.
 6. Manual sort is drag in the list. Order is stored as a fractional index so concurrent reordering on two devices doesn't clash.
-7. Pinned items (ORG-06) always come first.
+7. Items kept on top (ORG-06) always come first.
 8. Thumbnails: first page or cover (ORG-07) for notebooks, first page for PDFs, first lines of text for markdown. Generated lazily as they scroll into view.
 
 **Settings:**
@@ -283,40 +283,40 @@ The search index, thumbnails and other caches are not in the library. They live 
 
 ---
 
-### ORG-06 Favorites and pinning
+### ORG-06 Pinned and keep on top
 
 **Goal:** fast access to important notes and folders.
 **Milestone:** M9
 
 **Behavior**
-1. Favorite: star in the context menu or in an open note's toolbar. Favorites appear in the sidebar under "Favorites" in a custom order.
-2. Pin: "Pin to top" in the context menu. The item sits at the top of its folder with a pin icon.
-3. Notes, notebooks, PDFs, folders and saved searches (ORG-10) can all be favorites.
-4. Reorder favorites by dragging in the sidebar.
-5. Favorites also appear in the widget (ORG-14) and at the top of the quick switcher (ORG-11).
+1. Pin: "Pin" in the context menu or in an open note's More menu. Pinned items appear in the sidebar under "Pinned" in a custom order.
+2. Keep on top: "Keep on top" in the context menu. The item sits at the top of its folder with a small marker.
+3. Notes, notebooks, PDFs, folders and saved searches (ORG-10) can all be pinned.
+4. Reorder pinned items by dragging in the sidebar.
+5. Pinned items also appear in the widget (ORG-14) and at the top of the quick switcher (ORG-11).
 
 **Settings:**
-- Show "Favorites" in the sidebar: on.
-- Max pinned items per folder: no limit (a handful is the intended use).
+- Show "Pinned" in the sidebar: on.
+- Max items kept on top per folder: no limit (a handful is the intended use).
 
 **Edge cases:**
-- Favorite moved to trash: disappears from Favorites and comes back on restore.
-- Favorite in a library that isn't open: shown with the library name; tapping opens that library.
-- Shared library: favorites are personal; pins are shared with everyone (only editors can pin).
+- Pinned item moved to trash: disappears from Pinned and comes back on restore.
+- Pinned item in a library that isn't open: shown with the library name; tapping opens that library.
+- Shared library: pins are personal; "keep on top" is shared with everyone (only editors can set it).
 
 **Data:**
-- Favorites: user document `state`, `favorites` (list of `{libraryId, itemId}` with fractional index). Syncs across your own devices only.
-- Pin: manifest field `pinned: true`. Syncs to all members.
+- Pinned: user document `state`, `pinned` (list of `{libraryId, itemId}` with fractional index). Syncs across your own devices only.
+- Keep on top: manifest field `onTop: true`. Syncs to all members.
 
 **Platform notes**
-- iPad: favorites also exposed as Spotlight items (`CSSearchableItem`) and App Shortcuts.
-- Android: favorites as dynamic shortcuts (`ShortcutManagerCompat.pushDynamicShortcut`, max 4).
+- iPad: pinned items also exposed as Spotlight items (`CSSearchableItem`) and App Shortcuts.
+- Android: pinned items as dynamic shortcuts (`ShortcutManagerCompat.pushDynamicShortcut`, max 4).
 - HarmonyOS: home screen shortcuts via `shortcuts` in `module.json5`, and dynamically through the Form Kit card.
 
 **Done when:**
-- A favorite added on iPad is visible on Android and HarmonyOS within 1 s.
-- Pinned items come first under every sort from ORG-04 (tested).
-- In a shared library, person B can't see person A's favorites (tested).
+- An item pinned on iPad is visible on Android and HarmonyOS within 1 s.
+- Items kept on top come first under every sort from ORG-04 (tested).
+- In a shared library, person B can't see person A's pinned items (tested).
 
 ---
 
@@ -388,7 +388,7 @@ CREATE TABLE items (
   item_id BLOB UNIQUE NOT NULL,      -- UUIDv7
   parent_id BLOB, kind TEXT, title TEXT, path TEXT,
   created INTEGER, modified INTEGER, opened INTEGER,
-  size INTEGER, color TEXT, pinned INTEGER, trashed INTEGER,
+  size INTEGER, color TEXT, on_top INTEGER, trashed INTEGER,
   sort_key TEXT                      -- ICU sort key
 );
 CREATE INDEX items_parent ON items(parent_id, trashed, sort_key);
@@ -523,10 +523,10 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 | `modified:>2026-09-01` / `created:2026-10` / `opened:<7d` | date |
 | `color:red` | color label |
 | `[status:done]` | YAML property (see MD) |
-| `is:pinned` / `is:favorite` / `is:trashed` / `is:encrypted` | state |
+| `is:pinned` / `is:ontop` / `is:trashed` / `is:encrypted` | state |
 
 3. The core translates the query into an FTS5 `MATCH` plus SQL conditions on `items` and `tags`. Invalid syntax falls back to plain words, never an error.
-4. "Save search": the query gets a name and appears as a smart folder in the sidebar or under Favorites. Its contents stay current.
+4. "Save search": the query gets a name and appears as a smart folder in the sidebar or under Pinned. Its contents stay current.
 5. Chips and typed syntax are two views of the same thing: picking a chip writes the text into the field, and typing updates the chips.
 
 **Settings:**
@@ -561,7 +561,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 **Behavior**
 1. Open with `⌘O`/`Ctrl+O`, a two-finger swipe down on the library, or a toolbar button.
 2. A floating panel with one field. Typing does a fuzzy title match: "biochap3" finds "Biology chapter 3".
-3. Order: pinned and favorites, then recently opened, then best title match.
+3. Order: pinned and kept on top, then recently opened, then best title match.
 4. A leading `>` switches to commands ("> new folder", "> dark theme", "> export as PDF").
 5. `#` searches tags; `@` searches headings in the open note.
 6. `Enter` opens; `⌘Enter`/`Ctrl+Enter` opens in a second pane next to the current note.
@@ -573,7 +573,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 - New note type: markdown (default) or notebook.
 
 **Edge cases:**
-- 1 million titles: the core first uses `titles_fts` with its prefix index to find 500 candidates, then scores them in Rust with `nucleo-matcher`. Under 2 characters, only recents and favorites are shown.
+- 1 million titles: the core first uses `titles_fts` with its prefix index to find 500 candidates, then scores them in Rust with `nucleo-matcher`. Under 2 characters, only recents and pinned items are shown.
 - Duplicate titles: show the folder.
 - RTL: the panel mirrors; fuzzy scoring runs on normalized Arabic text (ORG-08).
 
@@ -675,7 +675,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 
 **Platform notes**
 - iPad: recent items also published as `NSUserActivity` for Handoff and the app switcher.
-- Android: recent items as dynamic shortcuts (shared with favorites, max 4).
+- Android: recent items as dynamic shortcuts (shared with pinned items, max 4).
 - HarmonyOS: recent items in the Form Kit card (ORG-14).
 
 **Done when:**
@@ -805,7 +805,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
    - `app.json`: `attachmentFolderPath` (where new attachments go), `newLinkFormat` (shortest, relative or absolute), `useMarkdownLinks`.
    - `daily-notes.json`: folder, date format and template for daily notes ([03-markdown.md](03-markdown.md)).
    - `templates.json`: templates folder.
-   - `bookmarks.json`: offered as favorites (ORG-06).
+   - `bookmarks.json`: offered as pinned items (ORG-06).
 6. Works as is: wikilinks `[[Note]]`, `[[Note#Heading]]`, `[[Note|alias]]`, embeds `![[image.png]]` and `![[Note]]`, tags, YAML properties, callouts, KaTeX, Mermaid.
 7. Shown but not fully editable in 1.0: `.canvas` (JSON Canvas) as a read-only whiteboard ([02-pages-and-canvas.md](02-pages-and-canvas.md)), `.excalidraw.md` as markdown with the drawing as a preview, Dataview blocks as code blocks (Bases views in MD).
 8. After opening, a short report lists notes, attachments, unresolved links, and plugins Inkstead doesn't replicate.
@@ -984,8 +984,8 @@ Decision: default to the app folder with our `DocumentsProvider`, so Files and o
 **Q-ORG-2 Is trash retention configurable?**
 Decision: yes: 7, 30, 90 days or "never automatically", default 30. In shared libraries the owner sets it.
 
-**Q-ORG-3 Are favorites personal or shared?**
-Decision: favorites, Recent and sort preferences are personal (user document). Pins, colors and covers are shared (manifest).
+**Q-ORG-3 Are pinned items personal or shared?**
+Decision: pinned items, Recent and sort preferences are personal (user document). Keep on top, colors and covers are shared (manifest).
 
 **Q-ORG-4 Do we put the item ID in markdown frontmatter?**
 It would make renames outside Inkstead easier to track, but it pollutes users' files and Obsidian vaults.
