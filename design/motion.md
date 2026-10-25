@@ -1,0 +1,57 @@
+# Motion
+
+Motion in Inkstead shows where something came from and where it went. It is never there for decoration, and it never makes the pen wait. Anything the pen touches responds on the next frame.
+
+Token values are in [tokens/motion.json](tokens/motion.json). In short:
+
+| Token | Value | Use |
+|---|---|---|
+| `duration-short` | 120ms | Selection, toggles, hover and press states |
+| `duration-medium` | 200ms | Popovers, menus, tabs |
+| `duration-long` | 300ms | Sheets, page turns, rolling numbers |
+| `duration-extra-long` | 400ms | Opening a notebook, theme switch, loader |
+| `duration-stagger` | 30ms | Between items entering together, at most six |
+| `ease-out` | 0.2, 0, 0, 1 | Things arriving or settling |
+| `ease-in` | 0.3, 0, 1, 1 | Things leaving for good |
+| `ease-in-out` | 0.4, 0, 0.2, 1 | Moves across the screen |
+| `ease-emphasized` | 0.3, 0, 0, 1 | Shared element transitions |
+| `spring-snappy` | response 0.3, damping 0.85 | Tools, swatches, toggles, dragging |
+| `spring-smooth` | response 0.45, damping 1 | Sheets, sidebar, opening a notebook |
+| `spring-bouncy` | response 0.4, damping 0.7 | Sticky notes and streaks only |
+
+## Rules
+
+1. Elements travel from where they are to where they end up. Nothing appears from the middle of the screen if it has a source.
+2. Animate opacity and position. Scale only between 0.94 and 1, except for shared element transitions. No blur, parallax, rotation (sticky notes excepted) or 3D.
+3. Anything driven by a finger or the pen follows it directly and settles on a spring when released, keeping the release velocity.
+4. Nothing on the canvas animates while the pen is down. Popovers close, toasts wait.
+5. Waits shorter than a second show nothing. Longer waits show the loader. No spinners over the canvas.
+6. Reduced motion: nothing slides or scales. Changes cross-fade in `duration-short` or happen at once. Rolling numbers just change.
+7. E-ink: all durations are 0. The final state shows at once, and full-screen changes trigger one panel refresh.
+
+## Named animations
+
+| Name | Where | What moves | Tokens |
+|---|---|---|---|
+| Tool select | Toolbar | Selected background fades in, icon lifts 2px | `duration-short`, `spring-snappy` |
+| Ink change | Toolbar | The color bar under the pen icon slides to the new color | `duration-short`, `ease-out` |
+| Popover | Pen settings, menus | Fades in and scales from 0.94 at the anchor | `duration-medium`, `ease-out` |
+| Width slider | Pen settings | Ruler-style track with ticks; the preview stroke thickens as you drag | `spring-snappy` on release |
+| Sheet | Import, share, settings | Slides up, scrim fades in; follows the finger when dragged down | `spring-smooth` |
+| Open notebook | Library to editor | The cover grows into the first page; toolbar and template follow after it lands. Reverses on close | `duration-extra-long`, `ease-emphasized` |
+| Recent shelf | Library | Recent notebooks in a row that scrolls with momentum and snaps to a cover | `spring-smooth` |
+| Page turn | Editor | Pages slide horizontally or scroll vertically, depending on the setting | `duration-long`, `ease-out` |
+| Lasso | Editor | Selection outline draws along the pen path; the menu fades in after the pen lifts | `duration-medium` |
+| Theme switch | Settings, onboarding | A sample page crossfades between light, dark and paper | `duration-extra-long`, `ease-in-out` |
+| Loader | First sync, large imports | The nib is drawn as a single stroke, then fills | 1200ms draw, `duration-long` fill |
+| Rolling count | Cards due, page count, storage | Digits roll to the new value | `duration-long`, `spring-snappy` |
+| Sticky note | Editor | Lands with a slight tilt; peels off when dragged away | `spring-bouncy` |
+| Study streak | Flashcards | The day's mark fills after the last card of a session | `spring-bouncy` |
+| Reminder | Notifications, tasks | The bell icon swings twice when a reminder is set | `duration-long` |
+| Swipe action | List rows | Row follows the finger; the action icon grows as it passes the threshold | `spring-snappy` |
+| Toast | Everywhere | Rises from the bottom edge, leaves with `ease-in` after 4 seconds | `duration-medium` |
+| Sync status | Toolbar | Icon crossfades between states; the syncing arrows turn only while data is moving | `duration-medium` |
+
+## Not used
+
+Some common patterns were considered and left out on purpose: glass and blur effects (they hurt contrast on a page full of ink), illustrated 3D scenes, mascots, confetti, and onboarding that plays like a video. The onboarding uses the same dot-grid motif as the empty states, with each step drawn by a single stroke.
