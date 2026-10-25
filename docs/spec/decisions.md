@@ -2,17 +2,17 @@
 
 Every open question from the spec has been decided. This file is the record: what we chose, and for the choices that differ from the first proposal, why. The section files carry the same decisions next to the features they affect.
 
-## Where Inkstead wins
+## Guiding choices
 
-These are the choices that set Inkstead apart from Goodnotes, Notability, Noteful, StarNote, OneNote and Obsidian. When a later decision conflicts with one of these, this list wins.
+These choices shape the rest of the decisions. When a later decision conflicts with one of them, this list wins.
 
-1. **Every feature is free.** No feature sits behind a subscription. The only paid product is hosted sync. Goodnotes, Notability and StarNote all gate their best features (layers, AI, transcription, OCR) behind Pro plans.
-2. **Free sync between any platforms.** Sync through your own Google Drive, OneDrive or Dropbox costs nothing and works between iPad, Android and HarmonyOS (SYN-29). Obsidian charges for sync; Goodnotes and Notability only sync inside their own cloud.
-3. **Your notes are plain files.** Markdown, an open ink format, untouched PDFs. An Obsidian vault opens as is. No competitor with serious pen support does this.
-4. **Recognition runs on the device.** Transcription, OCR, handwriting search and summaries work offline and don't use credits.
-5. **One app on every pen tablet.** iPad, Android, older Huawei tablets and HarmonyOS NEXT, with the same features and the same files. Huawei NEXT has no serious notes app from the big players.
-6. **Easy to leave the competition.** Import Goodnotes and Notability notebooks with the ink kept as vectors, and Obsidian vaults without conversion.
-7. **Open source.** Nobody can take the app away, raise the price or close the format.
+1. **Every feature is free.** The only paid product is hosted sync, for people who don't want to use their own cloud or run a server.
+2. **Free sync between platforms.** Sync through your own Google Drive, OneDrive or Dropbox costs nothing and works between iPad, Android and HarmonyOS (SYN-29).
+3. **Notes are plain files.** Markdown, an open ink format and untouched PDFs. An Obsidian vault opens as is.
+4. **Recognition runs on the device.** Transcription, OCR, handwriting search and summaries work offline.
+5. **The same app on every pen tablet.** iPad, Android, older Huawei tablets and HarmonyOS NEXT, with the same features and the same files.
+6. **Bring your notes with you.** Import Goodnotes and Notability notebooks with the ink kept as vectors, and Obsidian vaults without conversion.
+7. **Open source.** The code and the file formats stay open.
 
 ## Top decisions
 
@@ -35,7 +35,7 @@ Decisions marked **changed** differ from the original proposal in the section fi
 
 ### Pen and ink
 
-Context for each question is in [01-pen-and-ink.md](01-pen-and-ink.md#decisions).
+Background for each question is in [01-pen-and-ink.md](01-pen-and-ink.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -57,7 +57,7 @@ Context for each question is in [01-pen-and-ink.md](01-pen-and-ink.md#decisions)
 
 ### Pages and canvas
 
-Context for each question is in [02-pages-and-canvas.md](02-pages-and-canvas.md#decisions).
+Background for each question is in [02-pages-and-canvas.md](02-pages-and-canvas.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -79,7 +79,7 @@ Context for each question is in [02-pages-and-canvas.md](02-pages-and-canvas.md#
 
 ### Markdown
 
-Context for each question is in [03-markdown.md](03-markdown.md#decisions).
+Background for each question is in [03-markdown.md](03-markdown.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -96,7 +96,7 @@ Context for each question is in [03-markdown.md](03-markdown.md#decisions).
 
 ### PDF and EPUB
 
-Context for each question is in [04-pdf-and-epub.md](04-pdf-and-epub.md#decisions).
+Background for each question is in [04-pdf-and-epub.md](04-pdf-and-epub.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -111,7 +111,7 @@ Context for each question is in [04-pdf-and-epub.md](04-pdf-and-epub.md#decision
 
 ### Audio and recognition
 
-Context for each question is in [05-audio-and-recognition.md](05-audio-and-recognition.md#decisions).
+Background for each question is in [05-audio-and-recognition.md](05-audio-and-recognition.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -129,7 +129,7 @@ Context for each question is in [05-audio-and-recognition.md](05-audio-and-recog
 
 ### Study and tasks
 
-Context for each question is in [06-study-and-tasks.md](06-study-and-tasks.md#decisions).
+Background for each question is in [06-study-and-tasks.md](06-study-and-tasks.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -148,7 +148,7 @@ Context for each question is in [06-study-and-tasks.md](06-study-and-tasks.md#de
 
 ### Library and search
 
-Context for each question is in [07-library-and-search.md](07-library-and-search.md#decisions).
+Background for each question is in [07-library-and-search.md](07-library-and-search.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -165,7 +165,7 @@ Context for each question is in [07-library-and-search.md](07-library-and-search
 
 ### Sync
 
-Context for each question is in [08-sync.md](08-sync.md#decisions).
+Background for each question is in [08-sync.md](08-sync.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -186,7 +186,7 @@ Context for each question is in [08-sync.md](08-sync.md#decisions).
 
 ### Interface
 
-Context for each question is in [09-interface.md](09-interface.md#decisions).
+Background for each question is in [09-interface.md](09-interface.md#decisions).
 
 | ID | Decision |
 |---|---|
@@ -207,7 +207,7 @@ Context for each question is in [09-interface.md](09-interface.md#decisions).
 
 ### Platforms
 
-Context for each question is in [10-platforms.md](10-platforms.md#decisions).
+Background for each question is in [10-platforms.md](10-platforms.md#decisions).
 
 | ID | Decision |
 |---|---|
