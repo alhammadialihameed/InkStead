@@ -959,10 +959,13 @@ Estimates for the hosted service (to be confirmed by the scale test):
 | Plan | Monthly | Yearly | Storage | Devices | Collaboration |
 |---|---|---|---|---|---|
 | Self-hosted, LAN, WebDAV, own cloud (SYN-29) | free | free | your own storage | unlimited | yes (own server) |
-| Inkstead Sync | €2.99 | €24.99 | 50 GB | unlimited | join spaces others share with you |
-| Inkstead Sync Plus | €5.99 | €49.99 | 250 GB | unlimited | real-time collaboration, up to 10 people per space |
+| Inkstead Sync | €3.99 | €34.99 | 100 GB | unlimited | join spaces others share with you |
+| Inkstead Sync Plus | €7.99 | €69.99 | 500 GB | unlimited | real-time collaboration, up to 10 people per space |
+| Supporter | | €9.99, €19.99 or €49.99 | none | | none |
 
    No plan has a device limit. Also: 14-day free trial; 50 percent off for students and teachers (web payment with verification). Every app feature is free and works without a subscription.
+
+   Supporter is a yearly contribution for people who use free sync and want to fund development. It unlocks nothing; supporters get alternate app icons and, if they want, their name in the credits. It is sold in the stores and on the web like the other plans.
 2. Storage counts the server log after compaction, snapshots and blobs, encrypted and rounded. Members of a shared space pay nothing, whatever plan they have or none; their edits count toward the owner (Q-SYN-10).
 3. At 80 percent: a notice explaining what uses the most space (for example "PDFs: 7.2 GB").
 4. At 100 percent: new blobs (PDF, audio, images) stop uploading. Text and ink (small updates) keep syncing up to 110 percent, so you never get stuck in the middle of a class. Above 110 percent the server goes read-only for those spaces. Everything keeps working locally.
@@ -977,7 +980,7 @@ Estimates for the hosted service (to be confirmed by the scale test):
 **Settings:** change plan (immediately, prorated), cancel, delete data.
 
 **Edge cases:**
-- Downgrading from Sync Plus to Sync with 80 GB in use: the app warns first; after the switch the 100 percent rule applies until the user cleans up.
+- Downgrading from Sync Plus to Sync with 150 GB in use: the app warns first; after the switch the 100 percent rule applies until the user cleans up.
 - Shared space whose owner cancels: members get a notice, and the space goes read-only on the same schedule. A member can take over the space (becoming owner and payer) with no data loss.
 - Downgrading from Sync Plus while owning shared spaces: the spaces go read-only for members after the paid period, on the cancellation schedule below, unless a member with Sync Plus takes them over.
 
@@ -1709,7 +1712,7 @@ sequenceDiagram
 ## Decisions
 
 **Q-SYN-1 What prices and limits do we use for Inkstead Sync?**
-Decision: two plans (SYN-16). Sync: €2.99/month or €24.99/year, 50 GB. Sync Plus: €5.99/month or €49.99/year, 250 GB, real-time collaboration with up to 10 people per space. Members of a shared space don't pay. No device limits. Same prices in every store and on the web. This is cheaper than Obsidian Sync for more storage, and free sync (SYN-29) means nobody is forced to pay.
+Decision: two plans plus a supporter option (SYN-16). Sync: €3.99/month or €34.99/year, 100 GB. Sync Plus: €7.99/month or €69.99/year, 500 GB, real-time collaboration with up to 10 people per space. Supporter: €9.99, €19.99 or €49.99 a year, unlocks nothing. Members of a shared space don't pay. No device limits. Same prices in every store and on the web. After VAT, store commission and payment fees this leaves enough margin to run the service properly, and free sync (SYN-29) means nobody is forced to pay.
 
 **Q-SYN-2 Is an email address required for the hosted service?**
 Decision: no for store payments, yes for web payments. Sign-in always uses device keys and QR pairing, never a password.
