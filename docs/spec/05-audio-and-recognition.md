@@ -1,0 +1,1135 @@
+# 5. Audio, speech and local AI
+
+This part covers sound, recognition and language models. You record a lecture while you write, then tap a stroke later to hear what was said at that moment. Voice notes are transcribed on the device. Handwriting, scans and PDFs are recognized locally and become searchable. You can summarize notes and ask questions about them, with a local model or your own API key.
+
+Reference apps: Notability (audio synced to the pen, chat with notes, math and graphs), Goodnotes (stroke playback view, transcription in 99 languages, Math Assist, Meeting Assistant), Noteful (0.5x playback), StarNote (audio import and export up to 120 minutes, OCR in 11 languages), Niman (voice notes in a chat view with local Whisper), Obsidian 1.15 (voice notes with live transcription).
+
+**Ground rule: nothing leaves the device without permission.** Recording, transcription, recognition, search and summaries all work offline. Text only goes out when the user has entered their own API key and approves it per request or per session. Audio only reaches a sync server when sync is on, and then always end-to-end encrypted.
+
+**Reference tablets** for every measurable criterion in this file:
+
+| Class | iPad | Android | HarmonyOS |
+|---|---|---|---|
+| Typical | iPad (A16, 2025), 6 GB | Samsung Galaxy Tab S9 FE (Exynos 1380), 6 GB | Huawei MatePad 11.5 S (HarmonyOS 5), 8 GB |
+| Minimum | iPad (9th gen, A13), 3 GB | Tablet with Snapdragon 680 or equivalent, 4 GB | Oldest tablet with HarmonyOS NEXT |
+
+"Real-time factor 5x" means one minute of audio is processed in twelve seconds.
+
+## Contents
+
+| ID | Feature | Milestone |
+|---|---|---|
+| [AUD-01](#aud-01-record-audio-synced-to-the-pen) | Record audio synced to the pen | M5 |
+| [AUD-02](#aud-02-tap-a-stroke-to-hear-that-moment) | Tap a stroke to hear that moment | M5 |
+| [AUD-03](#aud-03-stroke-replay-modes) | Stroke replay modes | M5 |
+| [AUD-04](#aud-04-background-and-long-recordings) | Background and long recordings | M5 |
+| [AUD-05](#aud-05-playback-speed-and-controls) | Playback speed and controls | M5 |
+| [AUD-06](#aud-06-import-export-and-manage-audio) | Import, export and manage audio | M5 |
+| [AUD-07](#aud-07-voice-notes-in-a-chat-view) | Voice notes in a chat view | M5 |
+| [AUD-08](#aud-08-on-device-transcription-with-whispercpp) | On-device transcription with whisper.cpp | M5 |
+| [AUD-09](#aud-09-speech-models-sizes-and-on-demand-download) | Speech models: sizes and on-demand download | M5 |
+| [AUD-10](#aud-10-speaker-recognition) | Speaker recognition | M5 |
+| [AUD-11](#aud-11-view-edit-and-link-transcripts) | View, edit and link transcripts | M5 |
+| [AUD-12](#aud-12-handwriting-to-text) | Handwriting to text | M5 |
+| [AUD-13](#aud-13-ocr-on-images-scans-and-pdfs) | OCR on images, scans and PDFs | M5 |
+| [AUD-14](#aud-14-search-in-handwriting-and-transcripts) | Search in handwriting and transcripts | M5 |
+| [AUD-15](#aud-15-ai-engine-local-model-or-own-api-key) | AI engine: local model or own API key | M5 |
+| [AUD-16](#aud-16-summaries) | Summaries | M5 |
+| [AUD-17](#aud-17-ask-questions-about-your-notes) | Ask questions about your notes | M5 |
+| [AUD-18](#aud-18-math-recognition) | Math recognition | M5 |
+| [AUD-19](#aud-19-graphs) | Graphs | M5 |
+| [AUD-20](#aud-20-privacy-consent-and-ai-log) | Privacy, consent and AI log | M5 |
+| [Open questions](#open-questions) | Q-AUD-1 to Q-AUD-11 | |
+
+## Shared building blocks
+
+Every feature below uses these.
+
+**In the core (Rust, `inkstead-core`):**
+
+- `audio`: read ADTS-AAC, remux to M4A without re-encoding (crate `mp4`), decode to 16 kHz mono PCM for recognition (crate `symphonia`), manage timestamps.
+- `speech`: whisper.cpp (MIT) through the crate `whisper-rs`. Silero VAD through whisper.cpp's built-in VAD. Speakers through sherpa-onnx (Apache-2.0).
+- `recognize`: one trait `TextRecognizer` with adapters. Platform adapters come in through UniFFI callbacks (Swift, Kotlin) and N-API (ArkTS). Core adapters are PaddleOCR PP-OCRv5 (Apache-2.0) via ONNX Runtime (crate `ort`) and Tesseract 5 (Apache-2.0) via `leptess`.
+- `llm`: llama.cpp (MIT) through the crate `llama-cpp-2`, plus an HTTP adapter for an OpenAI-compatible API or a custom adapter. Vectors in SQLite via `sqlite-vec`.
+- `jobs`: a queue for heavy work (transcription, recognition, indexing). Jobs are resumable, prioritized and report progress.
+
+**Model storage:** models never live in the library. They sit in the app's device storage and do not sync. See AUD-09.
+
+**Heavy work in the background:** the core provides the job, the platform provides the compute time.
+
+- iPad: `BGProcessingTaskRequest` with `requiresExternalPower`, and from iPadOS 26 `BGContinuedProcessingTaskRequest` for jobs the user starts (with system progress UI).
+- Android: WorkManager with `setRequiresCharging`. Long jobs run as a foreground service of type `mediaProcessing` (Android 15+), `dataSync` before that.
+- HarmonyOS: `workScheduler` (Background Tasks Kit) with the charging condition. A job the user starts runs as a short continuous task.
+
+**Heat:** all heavy jobs pause at high temperature. iPad: `ProcessInfo.thermalState` at `.serious` or above. Android: `PowerManager.addThermalStatusListener` at `THERMAL_STATUS_SEVERE` or above. HarmonyOS: `thermal.getLevel()` at `WARM` or above.
+
+---
+
+### AUD-01 Record audio synced to the pen
+
+**Goal:** record a lecture or meeting while you write. Each stroke remembers its moment in the recording, so you can later hear exactly what was said (Notability, Goodnotes, Noteful, StarNote).
+**Milestone:** M5
+
+**Behavior**
+1. The user taps the microphone button in a notebook's toolbar.
+2. The first time, the app asks for microphone permission. After that it shows a one-time notice: "Let others know you are recording."
+3. Recording starts within 300 ms. A red bar appears at the top with elapsed time, a level meter, pause, stop and "Mark moment".
+4. Every new stroke, text box and shape gets a timestamp: milliseconds since the start of the recording, excluding pauses.
+5. Page turns are logged as events. Playback follows the same page turns.
+6. "Mark moment" adds a bookmark to the recording. A long press names it.
+7. Pause stops recording temporarily. Strokes drawn during a pause get no timestamp. Resuming continues in the same file.
+8. On stop, the core finalizes the file and, depending on the setting, asks whether to transcribe it (AUD-08).
+9. A notebook can hold several recordings. The audio panel lists them with name, date and length. Default name: "Recording Oct 25, 2026, 09:14".
+10. Recording also works in a markdown note. The app inserts an audio embed (`![[audio/….m4a]]`), and handwriting blocks in that note get timestamps like in a notebook.
+
+**Settings:**
+- Quality: Speech (AAC-LC 48 kbps), **Standard (AAC-LC 64 kbps)**, High (AAC-LC 128 kbps). Always mono, 48 kHz.
+- Microphone source: **automatic**, built-in, external (USB, Bluetooth).
+- System noise suppression: **off** (better for recognition and for distant speakers).
+- After stop: **ask to transcribe**, always transcribe, never.
+- "Let others know you are recording" notice: **on** (once per install).
+
+**Edge cases:**
+- No microphone permission: the button shows an explanation and a link to system settings.
+- Low storage: warning before starting below 200 MB free. Below 50 MB the recording stops cleanly and the file is closed.
+- Crash or dead battery: while recording, the app writes an ADTS-AAC stream (`.aac.part`) that stays readable up to the last frame. On next launch the core repairs the file and says so.
+- Phone call or another app takes the microphone: see AUD-04.
+- Stroke erased during recording: the stroke and its timestamp are gone. In 1.0, replay does not show erased strokes.
+- Stroke later moved, scaled or recolored: the timestamp stays.
+- Two devices recording in the same notebook at once (live sync): these are two separate recordings. Each stroke belongs to the recording of the device it was drawn on.
+- Right-to-left: the recording bar is mirrored (stop on the left, time on the right). Times use Western digits unless the system setting asks for Arabic-Indic digits.
+
+**Data:**
+- Folder `<Notebook>.ink/audio/`.
+- Recording: `r_<ULID>.m4a` (AAC-LC in an MP4 container). While recording: `r_<ULID>.aac.part`.
+- Metadata: `r_<ULID>.json`:
+
+```json
+{
+  "format": "inkstead-audio/1",
+  "id": "r_01JB9W6Q3K7Z",
+  "file": "r_01JB9W6Q3K7Z.m4a",
+  "sha256": "9f2c…",
+  "codec": "aac-lc", "sampleRate": 48000, "channels": 1, "bitrate": 64000,
+  "title": "Lecture 5: cell division",
+  "started": "2026-10-25T09:00:12.004Z",
+  "durationMs": 3123456,
+  "segments": [
+    { "wallStart": "2026-10-25T09:00:12.004Z", "fromMs": 0, "toMs": 1800000 },
+    { "wallStart": "2026-10-25T09:32:40.551Z", "fromMs": 1800000, "toMs": 3123456 }
+  ],
+  "events": [
+    { "atMs": 120000, "type": "page", "page": "p002" },
+    { "atMs": 845300, "type": "marker", "label": "Exam material" }
+  ],
+  "transcript": "r_01JB9W6Q3K7Z.vtt"
+}
+```
+
+- Each stroke in `p-<ULID>.inkj` gets an extra field `"audio": { "rec": "r_01JB9W6Q3K7Z", "at": 754120 }`. `at` is the time of the first point in ms within the recording. Per-point time stays as defined in the ink format (relative to the stroke start).
+- Sync: the stroke timestamp lives in the page CRDT and syncs live. The audio file is a binary blob: encrypted, split into 4 MB chunks, addressed by SHA-256. The metadata JSON lives in the notebook CRDT. During recording, timestamped strokes already show up live on other devices; the audio follows after stop.
+
+**Platform notes**
+- iPad: `AVAudioSession` category `.playAndRecord`; `AVAudioEngine` with a tap on `inputNode`; encode to AAC with `AVAudioConverter`; write with `ExtAudioFile` as `kAudioFileAAC_ADTSType`. `NSMicrophoneUsageDescription` in Info.plist. The system's orange dot shows the microphone is live.
+- Android: `RECORD_AUDIO`; `AudioRecord` with source `VOICE_RECOGNITION` (or `UNPROCESSED` when `AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED` is true); `MediaCodec` with `audio/mp4a-latm`; the app writes the ADTS header per frame. Recording runs in a foreground service of type `microphone` (see AUD-04).
+- HarmonyOS: `ohos.permission.MICROPHONE`; `audio.createAudioCapturer` (Audio Kit) with PCM 48 kHz mono; AAC encoding with the AVCodec Kit audio encoder; the app writes the ADTS header.
+
+**Done when:**
+- Recording starts within 300 ms of the tap on all reference tablets.
+- Stroke-to-audio offset is under 100 ms, measured with a test recording of clicks and simultaneous pen taps.
+- A 2-hour recording with 3 pauses produces one `.m4a` of about 58 MB (64 kbps) and a valid `r_….json`.
+- After force-quitting the app mid-recording, everything up to at least 2 seconds before the quit can be played back.
+- Pen latency rises by less than 2 ms while recording (measured as in the M1 pen tests).
+- A notebook with a recording, opened in Obsidian, shows the `.m4a` as a playable file.
+
+---
+
+### AUD-02 Tap a stroke to hear that moment
+
+**Goal:** hear what was said when you wrote something (Notability, Goodnotes).
+**Milestone:** M5
+
+**Behavior**
+1. The user opens the audio panel (waveform button in the toolbar). Timestamped strokes get a faint dotted underline so you can see which ones are tappable.
+2. With the panel open, the user taps a stroke with a finger. The pen keeps drawing as usual.
+3. The app looks for a stroke within 12 pt of the tap. With several candidates it picks the closest; on a tie, the earliest.
+4. Playback starts at `at` minus the lead-in (default 2 seconds), so you hear the sentence that led to the stroke.
+5. If the stroke belongs to a different recording than the current one, the player switches to it.
+6. The replay mode from AUD-03 applies during playback.
+7. A long press on a stroke shows a menu: "Play from here", "Copy time link", "Show in transcript".
+8. "Copy time link" creates a wikilink to the recording with a time fragment, for example `[[Biology.ink/audio/r_01JB9W6Q3K7Z.m4a#t=754|12:34]]` (754 seconds). Tapping it in a markdown note opens the notebook and plays from that moment. `#t=` follows W3C Media Fragments, so other programs can read it too.
+
+**Settings:**
+- Lead-in on tap: 0, 1, **2**, 3, 5 or 10 seconds.
+- Mark tappable strokes: **dotted line**, faint glow, nothing.
+- Tapping a stroke starts playback: **only with the audio panel open**, always (with the panel closed, via double tap).
+
+**Edge cases:**
+- Stroke without a timestamp: the tap does what it normally does (nothing, or select).
+- Audio not downloaded yet (sync): the app shows "Fetching recording…" with progress and starts playing once the first 4 MB arrives.
+- Audio deleted but timestamps remain: the dotted line disappears and the app offers to clean up the timestamps.
+- `at` past the end of the recording (damaged file): play from the last valid point and show a notice.
+- Grouped or lassoed strokes: tapping plays from the earliest stroke in the group.
+
+**Data:**
+- No new storage. Reads `audio.rec` and `audio.at` from `.inkj`.
+- The core builds a spatial index per page (R-tree, crate `rstar`) over timestamped strokes, so the hit test on a tap finishes within 5 ms.
+
+**Platform notes**
+- iPad: `UITapGestureRecognizer` on the canvas view with `allowedTouchTypes` set to `.direct` (finger) only. The pen (`.pencil`) stays on ink.
+- Android: `MotionEvent.getToolType()` is `TOOL_TYPE_FINGER`; the pen (`TOOL_TYPE_STYLUS`) goes to the ink layer.
+- HarmonyOS: `TouchEvent` with `sourceTool` `Finger` versus `Pen`.
+
+**Done when:**
+- Tap to audible sound takes under 250 ms when the file is local.
+- In a test with 50 taps on random strokes, playback starts within 100 ms of `at` minus lead-in all 50 times.
+- A time link copied from a notebook and pasted into a markdown note on another platform plays from the same moment.
+
+---
+
+### AUD-03 Stroke replay modes
+
+**Goal:** see what you were writing at each point during playback. Goodnotes added a dedicated view for this in 2026; OneNote can replay ink.
+**Milestone:** M5
+
+**Behavior**
+1. During playback the user picks a mode in the audio panel. The choice is saved per notebook.
+2. **Follow** (default): all ink is visible. Strokes from the last 3 seconds light up in the accent color, then fade back.
+3. **Dim future**: ink not yet written at this moment is shown at 20% opacity. Ink already written looks normal.
+4. **Build up**: only ink up to the current moment is visible. Strokes appear point by point at their real timing, so you watch the page take shape.
+5. **Off**: no visual link, audio only.
+6. With "Follow page" on, the app turns to the page with the current stroke, or the page from a `page` event.
+7. Scrubbing the timeline updates the view immediately, including in Build up.
+8. Ink without a timestamp (written before or after the recording) stays visible in every mode. In Build up it is visible by default, with a toggle to hide it.
+
+**Settings:**
+- Mode: **Follow**, Dim future, Build up, Off.
+- Follow page: **on**.
+- Future ink opacity: 10 to 50%, **20%**.
+- Highlight duration in Follow: 1 to 10 s, **3 s**.
+- Show untimestamped ink in Build up: **on**.
+
+**Edge cases:**
+- Page with more than 20,000 strokes: Build up draws per stroke instead of per point to hold 60 fps.
+- Hidden layers stay hidden.
+- Highlighter under text: the highlight uses an outline, not a fill, so the text stays readable.
+- E-ink mode: no animation; only Dim future, stepping once per second.
+- Accessibility: with Reduce Motion on, Build up steps once per second without smooth animation.
+
+**Data:**
+- Per-notebook setting in `book.json`, field `audioReplay: { "mode": "follow", "followPage": true }`.
+- No new stroke data. Rendering reads `audio.at` plus per-point time.
+- Syncs as part of `book.json` (CRDT).
+
+**Platform notes**
+- iPad: the Metal renderer gets a per-stroke uniform "visible until time t"; a fragment shader handles opacity and highlight.
+- Android: same logic in the `androidx.graphics` renderer (front buffer and double buffer); opacity through `Paint.alpha` per batch.
+- HarmonyOS: native rendering in the XComponent (OpenGL ES or Vulkan through the NDK) with the same shader logic as Android.
+
+**Done when:**
+- All four modes run at 60 fps on the typical reference tablets with a 5,000-stroke page.
+- Scrubbing a 1-hour recording updates the page within 50 ms.
+- The same recording gives the same appearance order on iPad, Android and HarmonyOS (automated test on render order in the core).
+
+---
+
+### AUD-04 Background and long recordings
+
+**Goal:** a recording keeps going when you switch apps, the screen turns off, or you open a PDF in another window. Three-hour lectures must work without a break.
+**Milestone:** M5
+
+**Behavior**
+1. The user starts a recording and leaves the app or turns off the screen. Recording continues.
+2. The system shows that recording is active: a Live Activity with time and stop button on iPad, an ongoing notification with time, pause and stop on Android, a continuous-task notification on HarmonyOS.
+3. When the user returns, the recording bar is back and new strokes get timestamps as usual.
+4. An incoming call or another app taking the microphone pauses recording and adds an `interrupted` event to the metadata. After the call, recording resumes automatically (setting) or waits for the user.
+5. After 4 hours the app asks whether to continue. Without an answer it keeps going up to the maximum length.
+6. Recordings are stored internally in 30-minute chunks and merged into one `.m4a` on stop, so a crash only affects the last chunk.
+
+**Settings:**
+- Resume automatically after interruption: **on**.
+- Ask after: 2 hours, **4 hours**, never.
+- Maximum length: **8 hours**.
+
+**Edge cases:**
+- The system kills the app anyway (memory): the `.aac.part` file stays valid and the core repairs it on next launch.
+- Bluetooth microphone drops: the app switches to the built-in microphone and logs a `route-change` event.
+- Storage fills up during recording: see AUD-01.
+- Starting a second recording while one is running (other notebook): the app asks to stop the current one first. Only one recording per device at a time.
+- Notebook deleted on another device during recording: recording continues and is saved to a `Recovered/` folder after stop.
+
+**Data:**
+- As AUD-01, with extra `events`: `{ "type": "interrupted", "atMs": …, "reason": "call" }` and `{ "type": "route-change", "atMs": …, "to": "built-in" }`.
+- Temporary chunks: `r_<ULID>.000.aac.part`, `r_<ULID>.001.aac.part`, … Deleted after the merge.
+
+**Platform notes**
+- iPad: `UIBackgroundModes` with `audio`. Interruptions via `AVAudioSession.interruptionNotification`, microphone changes via `routeChangeNotification`. Live Activity with ActivityKit, buttons through App Intents (`LiveActivityIntent`).
+- Android: foreground service with `android:foregroundServiceType="microphone"` and the permissions `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE`. The service starts while the app is in the foreground (Android 14 requirement). `POST_NOTIFICATIONS` for the notification. Detect interruptions with `AudioManager.AudioRecordingCallback` and `AudioRecordingConfiguration.isClientSilenced()`. Media buttons in the notification via Media3 `MediaSessionService`.
+- HarmonyOS: continuous task via `backgroundTaskManager.startBackgroundRunning` with `BackgroundMode.AUDIO_RECORDING`, `"backgroundModes": ["audioRecording"]` in `module.json5`, and the permission `ohos.permission.KEEP_BACKGROUND_RUNNING`. Interruptions via the AudioCapturer `audioInterrupt` event. Controls via AVSession Kit.
+
+**Done when:**
+- A 3-hour recording with the screen off and airplane mode on succeeds on all three typical reference tablets with no gap over 100 ms.
+- A simulated phone call pauses and resumes the recording, and the pause shows up in `events`.
+- Battery use while recording with the screen off is under 5% per hour on the typical reference tablets.
+
+---
+
+### AUD-05 Playback speed and controls
+
+**Goal:** listen back faster or slower without distorting voices (Noteful 0.5x, Notability, Goodnotes).
+**Milestone:** M5
+
+**Behavior**
+1. The audio panel has play/pause, back 15 seconds, forward 15 seconds, speed, a timeline and the list of recordings.
+2. The timeline shows markers: bookmarks (AUD-01), page turns and, when there is a transcript, speaker changes.
+3. Speed comes in fixed steps: 0.5x, 0.75x, 1x, 1.25x, 1.5x, 1.75x, 2x and 3x. Pitch stays the same.
+4. "Skip silence" jumps over stretches of more than 2 seconds without speech (using the VAD from AUD-08).
+5. Controls also work from the lock screen, Control Center and headphones.
+6. Audio keeps playing when you leave the notebook; a mini player stays visible at the bottom of the library.
+
+**Settings:**
+- Default speed: **1x**.
+- Skip step: 5, 10, **15** or 30 seconds.
+- Skip silence: **off**.
+- Keep playing after leaving the notebook: **on**.
+
+**Edge cases:**
+- Speed on HarmonyOS: AVPlayer only supports fixed steps, so all platforms use the steps HarmonyOS supports.
+- Recording without a transcript: skip silence uses VAD alone, which runs once on first use (a few seconds per hour of audio).
+- Right-to-left: the timeline runs right to left and the back and forward buttons swap places.
+- Two recordings at once: not possible; starting one stops the other.
+
+**Data:**
+- Last position per recording in `.inkstead/state/playback.json` (`{ "r_…": 754120 }`). Syncs with settings, so you can continue on another device.
+- Speed and skip step in app settings (synced).
+
+**Platform notes**
+- iPad: `AVPlayer` with `rate` and `defaultRate`; `AVPlayerItem.audioTimePitchAlgorithm = .timeDomain`. Lock screen via `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` (including `changePlaybackRateCommand`).
+- Android: Media3 ExoPlayer with `setPlaybackSpeed` (pitch preserved by Sonic). `MediaSessionService` for the notification, lock screen and headphone buttons.
+- HarmonyOS: `media.createAVPlayer()` with `setSpeed(media.PlaybackSpeed.SPEED_FORWARD_1_50_X)` and so on. AVSession Kit for controls outside the app.
+
+**Done when:**
+- Every speed step works on all three platforms with constant pitch (440 Hz test tone, deviation under 2%).
+- A 15-second skip takes under 100 ms.
+- Position saved on iPad, resumed on Android: difference under 1 second.
+
+---
+
+### AUD-06 Import, export and manage audio
+
+**Goal:** attach an existing recording (say, from a phone) to a notebook, share recordings, and free up space (StarNote: audio import and export up to 120 minutes).
+**Milestone:** M5
+
+**Behavior**
+1. Import: in the audio panel, "Import audio". Supported: M4A, AAC, MP3, WAV, FLAC, OGG/Opus.
+2. The core converts to AAC-LC in M4A (M4A and AAC are kept as is) and creates an `r_….json`. Imported audio has no stroke timestamps.
+3. Optional "Write along with import": the user plays the imported audio and writes. New strokes get a timestamp at the current playback position.
+4. Export per recording: "Export audio" (M4A), "Export with transcript" (M4A plus `.vtt` and `.md`), or "Export as video" (later, see open questions).
+5. Manage: settings show how much space audio takes per notebook. The user can delete a recording (with or without its timestamps) or remove only the local copy ("Keep in cloud only").
+6. Deleted recordings go to the library trash (see [07-library-and-search.md](07-library-and-search.md)) and can be restored for 30 days.
+
+**Settings:**
+- Remove local copies automatically after: **never**, 30, 90 or 365 days unplayed (only when safely on the sync server).
+- Fetch audio from other devices: **always**, Wi-Fi only, only on playback.
+
+**Edge cases:**
+- File over 2 GB or longer than 12 hours: import refused with an explanation.
+- Damaged file: the core decodes what it can and reports how many seconds are missing.
+- DRM-protected file (e.g. purchased audiobooks): refused.
+- Local copy removed, then played offline: the app says the recording is not on this device.
+
+**Data:**
+- As AUD-01; an imported recording gets `"source": "import"` and `"originalName": "lecture.mp3"` in `r_….json`.
+- Removing the local copy keeps the file on the server and sets `"offloaded": true` in local state (`.inkstead/state/blobs.json`, not synced).
+
+**Platform notes**
+- iPad: import via `UIDocumentPickerViewController` (UTType `.audio`) and drag and drop. Convert with `AVAssetExportSession` to M4A where that beats the core.
+- Android: Storage Access Framework (`ACTION_OPEN_DOCUMENT`, `audio/*`). Convert with `MediaExtractor` and `MediaCodec`, or in the core with `symphonia` when the codec is missing.
+- HarmonyOS: `DocumentViewPicker` (Core File Kit). Convert with AVCodec Kit or in the core.
+
+**Done when:**
+- A 120-minute MP3 imports within 60 seconds on the typical reference tablets.
+- Export with transcript produces three files that play together with subtitles in a regular media player (e.g. VLC).
+- Removing the local copy and fetching it again gives a file with the same SHA-256.
+
+---
+
+### AUD-07 Voice notes in a chat view
+
+**Goal:** quickly dictate something, like in a messaging app. Each voice note shows up as a message with audio and a transcript underneath (Niman, Obsidian 1.15).
+**Milestone:** M5
+
+**Behavior**
+1. The sidebar has "Voice notes" with one conversation by default, "Inbox". The user can create more, for example per course or project.
+2. A large microphone button sits at the bottom. Hold to record, release to send. Swipe left to cancel. Swipe up to lock the recording (hands-free).
+3. A tap (instead of a hold) also starts a locked recording.
+4. The message appears immediately with a waveform and length. The transcript follows within a few seconds (AUD-08), with a spinner while it runs.
+5. During playback the current word is highlighted. Tapping a word jumps to that moment.
+6. The user can also type or add a photo, which turns the conversation into a quick journal.
+7. Long press on a message: copy, edit transcript, transcribe again (different model or language), move to note, make task (see [06-study-and-tasks.md](06-study-and-tasks.md)), delete.
+8. "Move to note" pastes the audio embed and transcript into an existing or new markdown note.
+9. Quick access without opening the app first: a widget and a lock screen shortcut start a voice note in the Inbox.
+
+**Settings:**
+- Voice notes folder: **`Voice notes/`**.
+- Record by: **hold**, tap.
+- Transcription language: **automatic** (see AUD-08), or fixed per conversation.
+- Live transcript while recording: **off** (see AUD-08; uses more battery).
+
+**Edge cases:**
+- Recording shorter than 0.5 seconds: canceled, no message.
+- No speech model downloaded: the message is saved with "Transcription is waiting for a speech model" and a button to download one.
+- Mixed language (e.g. Dutch and Arabic in one message): see AUD-08, language switching per segment.
+- Arabic transcript: each paragraph takes the direction of its first strong character (Unicode bidi), so Dutch and Arabic messages in one conversation both display correctly.
+- Same conversation on two devices at once: messages are sorted by time. No conflicts, since each message is its own block.
+
+**Data:**
+- Each conversation is a plain markdown file: `Voice notes/Inbox.md`. Audio in `Voice notes/audio/2026-10-25 091402.m4a` with `.vtt` and `.json` next to it.
+- Message format:
+
+```markdown
+<!-- inkstead:voice id=v_01JBA2M7 dur=42.3 lang=nl model=small-q5_1 -->
+### Oct 25, 2026, 09:14
+![[audio/2026-10-25 091402.m4a]]
+
+Don't forget: the biology report is due Friday.
+```
+
+- The HTML comment is invisible in Obsidian and other editors. The audio embed plays in Obsidian.
+- Sync: the markdown file is CRDT text; audio is a blob as in AUD-01.
+
+**Platform notes**
+- iPad: recording as in AUD-01. Widget with WidgetKit; lock screen and Control Center shortcut with `ControlWidget` (iPadOS 18+) and an App Intent `StartVoiceNoteIntent`. Haptics on start and stop with `UIImpactFeedbackGenerator`.
+- Android: recording as in AUD-01. Widget with Jetpack Glance; shortcut via `TileService` (Quick Settings) and a launcher shortcut (`ShortcutManagerCompat`). Haptics with `HapticFeedbackConstants`.
+- HarmonyOS: recording as in AUD-01. Service widget (Form Kit); haptics with `vibrator.startVibration`.
+
+**Done when:**
+- Release to visible message: under 200 ms.
+- A 30-second message has a transcript within 10 seconds on the typical reference tablets with small-q5_1.
+- A conversation with 500 messages scrolls at 60 fps.
+- `Inbox.md` is readable and playable in Obsidian without plugins.
+
+---
+
+### AUD-08 On-device transcription with whisper.cpp
+
+**Goal:** turn speech into text fully offline, in Dutch, English and Arabic plus every other language Whisper supports. Other apps put this behind a subscription and run it in the cloud.
+**Milestone:** M5
+
+**Behavior**
+1. After a recording (AUD-01, AUD-07) or on request, the core queues a transcription job.
+2. The core decodes the audio to 16 kHz mono PCM and runs Silero VAD (built into whisper.cpp). Only speech goes to the model.
+3. Language: with "automatic", whisper.cpp detects the language per speech segment of up to 30 seconds, so a lecture that switches between Dutch and Arabic works segment by segment.
+4. The core gives the model an initial prompt with words from the note: title, tags, headings and previously recognized terms. This helps with names and jargon.
+5. The result is a list of segments with word timings (whisper.cpp token timestamps) and a confidence score per word.
+6. Words with low confidence (below 0.5) get a dotted underline so the user knows what to check.
+7. Long recordings produce the transcript in pieces while the rest is still running. The user can already read and search.
+8. Live transcript (optional, voice notes only): every 3 seconds the core processes a sliding 10-second window and shows provisional text. One final pass runs after stop.
+9. Ink-synced recordings are not transcribed live by default, so the pen and battery are not affected. The job runs after the recording or while charging.
+
+**Settings:**
+- Language: **automatic**, Dutch, English, Arabic, or any other Whisper language.
+- Language switching per segment: **on**.
+- Model: see AUD-09. Default **small-q5_1**.
+- When: **right after recording**, only while charging, manual.
+- Translate to English (Whisper feature): **off**.
+- Use vocabulary from the note: **on**.
+- CPU threads: **automatic** (performance cores minus one), 1 to 8.
+
+**Edge cases:**
+- Model missing: the job waits; a notice offers "Download model".
+- Arabic dialects (e.g. Iraqi): quality is lower than for Modern Standard Arabic. The language picker says so plainly and recommends large-v3-turbo.
+- Music or heavy noise: VAD finds little speech; the transcript stays empty with "No speech found".
+- Repetition loops ("hallucinations") Whisper sometimes produces on silence: the core filters segments with a compression ratio above 2.4 or an average log probability below -1.0 and flags them.
+- Heat or low battery (under 20% and not charging): the job pauses and resumes later from the last finished segment.
+- App closed during a job: the job resumes on next launch or through the background task.
+- Recorded and transcribed on device A: device B gets the transcript through sync and does not redo the work.
+
+**Data:**
+- Transcript: `r_<ULID>.vtt` next to the recording, in WebVTT. Word timings as inline timestamps, speakers as `<v>` labels, metadata in a `NOTE` block:
+
+```
+WEBVTT
+
+NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
+
+00:12:34.120 --> 00:12:38.900
+<v Speaker 1><00:12:34.120>The <00:12:34.300>nucleus <00:12:34.910>contains <00:12:35.200>the <00:12:35.350>DNA.
+```
+
+- Per-word confidence and per-segment language in `r_<ULID>.transcript.json` (derived, not needed to read the transcript).
+- Sync: after the first transcription the transcript becomes a CRDT document (a list of cues), so edits from two devices merge. The core rewrites the `.vtt` after every change.
+
+**Platform notes**
+- iPad: whisper.cpp with Metal for the decoder and the Core ML encoder (`ggml-<model>-encoder.mlmodelc`) on the Neural Engine. The Core ML encoder downloads together with the model.
+- Android: whisper.cpp on the CPU with NEON and, where available, `dotprod` and `i8mm` (picked at load time). Vulkan backend as an option after testing per GPU family. Long jobs as a foreground service of type `mediaProcessing`.
+- HarmonyOS: whisper.cpp on the CPU (aarch64, NEON), built with the OpenHarmony NDK as part of the core. NPU acceleration through Neural Network Runtime is a research item after 1.0. Core Speech Kit is not used because it has no on-device Dutch or Arabic.
+
+**Done when:**
+- Speed with small-q5_1 on 10 minutes of Dutch lecture audio:
+  - iPad (A16): real-time factor at least 8x.
+  - Galaxy Tab S9 FE: real-time factor at least 2x.
+  - MatePad 11.5 S: real-time factor at least 2x.
+- Speed with base-q5_1 on the minimum reference tablets: real-time factor at least 2x.
+- Quality: word error rate (WER) on the fixed Inkstead test set (30 minutes per language, NL, EN, AR) is within 1 percentage point of the whisper.cpp CLI with the same model. Targets with small-q5_1: NL ≤ 15%, EN ≤ 10%, AR (standard) ≤ 30%. With large-v3-turbo-q5_0: NL ≤ 8%, EN ≤ 6%, AR ≤ 18%.
+- Word timings are within 200 ms of the hand-marked time for 90% of words.
+- No network connection at all during transcription (checked with a network monitor in the UI test).
+
+---
+
+### AUD-09 Speech models: sizes and on-demand download
+
+**Goal:** keep the app small. The user picks how large and accurate the speech model is and downloads it only when needed.
+**Milestone:** M5
+
+**Behavior**
+1. The first time transcription is needed, the app shows three recommended models with the space they need. The recommendation depends on device memory.
+2. "More models" lists everything supported:
+
+| Name in app | Model | Size (approx.) | RAM (approx.) | Recommended for |
+|---|---|---|---|---|
+| Very fast | tiny-q5_1 | 32 MB | 0.2 GB | English only, old devices |
+| Fast | base-q5_1 | 60 MB | 0.3 GB | minimum tablets |
+| **Standard** | small-q5_1 | 190 MB | 0.7 GB | most tablets |
+| Accurate | large-v3-turbo-q5_0 | 575 MB | 1.6 GB | 6 GB RAM and up; dialects |
+| Very accurate | medium-q5_0 | 540 MB | 1.4 GB | slower than turbo, only if turbo falls short |
+| English | base.en-q5_1, small.en-q5_1 | 60 / 190 MB | as above | English only, slightly more accurate |
+
+   On iPad each model also gets a Core ML encoder (roughly 15 to 60% of the model size on top).
+3. Downloads run in the background with progress and can pause and resume. The app stays usable.
+4. After download the core checks the SHA-256 against a signed model manifest (Ed25519, public key in the app). A wrong hash deletes the file.
+5. The manifest lists per model: name, version, size, hash, license, languages, minimum RAM and download URLs (our own mirror first, then the official whisper.cpp archive).
+6. "Settings > Speech and AI > Models" shows every model, its size and when it was last used. One tap deletes it.
+
+**Settings:**
+- Download over Wi-Fi only: **on**.
+- Default transcription model: **small-q5_1** (or the device recommendation).
+- Suggest deleting models unused for 90 days: **on**.
+
+**Edge cases:**
+- Not enough free space: the app shows how much is needed and offers a smaller model.
+- Not enough RAM for the chosen model: the app refuses it with an explanation and suggests the next smaller one.
+- Download interrupted: resumes with HTTP Range from the last byte.
+- No internet: the list shows "Not available offline"; downloaded models keep working.
+- Mirror unreachable: falls through to the next URL in the manifest.
+- New model version in a new manifest: the app tells the user but never replaces a model automatically.
+- Organization or school that blocks downloads: a managed setting (MDM on iPad, managed configuration on Android) can set a custom download URL or turn downloads off.
+
+**Data:**
+- Models in app storage, not in the library:
+  - iPad: `Application Support/Models/whisper/`, with `isExcludedFromBackupKey`.
+  - Android: `filesDir/models/whisper/`, excluded in `dataExtractionRules`.
+  - HarmonyOS: `context.filesDir + '/models/whisper/'`.
+- Model registry: `models.json` in the same folder (name, version, hash, last used).
+- Models do not sync. The default model choice does sync as a preference; each device downloads on its own.
+
+**Platform notes**
+- iPad: background download with `URLSessionConfiguration.background`. Check memory with `os_proc_available_memory()`.
+- Android: download with WorkManager (`CoroutineWorker` with `setForeground`, type `dataSync`) and OkHttp with Range headers. Memory via `ActivityManager.getMemoryInfo()`.
+- HarmonyOS: background download with `request.agent` (Basic Services Kit), mode `BACKGROUND`. Memory via `hidebug.getSystemMemInfo()` or the device's system info.
+
+**Done when:**
+- The app download without models is under 80 MB on all platforms.
+- A small-q5_1 download interrupted halfway resumes and ends with the correct hash.
+- A tampered model file is rejected (test with one changed byte).
+- large-v3-turbo is not offered on a tablet with 3 GB RAM.
+
+---
+
+### AUD-10 Speaker recognition
+
+**Goal:** see who said what in a meeting or interview. Labels like "Speaker 1" and "Speaker 2" that the user can rename.
+**Milestone:** M5
+
+**Behavior**
+1. In the transcript the user picks "Identify speakers", or turns it on as the default.
+2. The core runs speaker diarization with sherpa-onnx: a segmentation model (pyannote segmentation 3.0, MIT) and a speaker embedding model (3D-Speaker, Apache-2.0), followed by clustering.
+3. The user can set the number of speakers or leave it on automatic.
+4. Every transcript segment gets a label. Speaker changes show as markers on the timeline (AUD-05).
+5. Tap a label to name the speaker ("Teacher"). All segments for that speaker get the name.
+6. A misassigned segment can be dragged to another speaker or reassigned from the menu.
+
+**Settings:**
+- Identify speakers: **off** (on per recording, or as default).
+- Number of speakers: **automatic**, 2 to 10.
+
+**Edge cases:**
+- One speaker (lecture): diarization yields one cluster and the app shows no labels.
+- Crosstalk: the segment goes to the speaker with the highest score. Overlap is not shown separately in 1.0.
+- Very short utterances (under 1 second): merged into the previous speaker.
+- Diarization models missing: downloaded together (about 40 MB) under the same rules as AUD-09.
+- Speaker names apply per recording. Recognizing the same voice across recordings is not in 1.0.
+
+**Data:**
+- In the `.vtt` as `<v Teacher>` per cue. The label-to-name mapping lives in `r_<ULID>.transcript.json` (`"speakers": { "S1": "Teacher", "S2": "Speaker 2" }`).
+- Speaker embeddings are not stored (privacy). Running recognition again recomputes them.
+- Sync: through the CRDT transcript (AUD-08).
+
+**Platform notes**
+- iPad: sherpa-onnx in the core with ONNX Runtime; Core ML execution provider where it is faster.
+- Android: sherpa-onnx in the core with ONNX Runtime on the CPU (NNAPI is deprecated and not used).
+- HarmonyOS: sherpa-onnx in the core with the OpenHarmony build of ONNX Runtime (sherpa-onnx supports HarmonyOS).
+
+**Done when:**
+- Diarization error rate (DER) on the 2 to 4 speaker test set is below 20%.
+- Diarizing 1 hour of audio takes under 5 minutes on the typical reference tablets.
+- Naming a speaker updates all cues immediately and shows on another device within 1 second.
+
+---
+
+### AUD-11 View, edit and link transcripts
+
+**Goal:** read the transcript next to your notes, fix mistakes, and pull passages into your note.
+**Milestone:** M5
+
+**Behavior**
+1. In a notebook the transcript button opens a side panel (right side; left in right-to-left). It shows the transcript with times and speakers.
+2. During playback the panel scrolls along and highlights the current word.
+3. Tapping a word jumps to that moment in the audio. Ink follows the replay mode (AUD-03).
+4. Strokes selected on the page (lasso) highlight the part of the transcript spoken while they were written.
+5. Editing: double-tap a sentence to edit it. Word timings are kept; a new word gets the time of the previous one.
+6. Select text and "Insert as text box" to place it on the page as a text box with a time link.
+7. "Search transcript" searches this recording; matches also show on the timeline.
+8. "Export transcript" produces markdown (times as links), plain text, WebVTT or SRT.
+
+**Settings:**
+- Show times: **per paragraph**, per sentence, never.
+- Panel text size: follows the system setting (Dynamic Type, Android font scale, HarmonyOS font scale).
+- Start a new paragraph after pauses longer than: 1, **2**, 4 seconds.
+
+**Edge cases:**
+- Transcript still running: the panel shows what is ready plus a progress bar.
+- Editing on two devices at once: the CRDT merges at word level.
+- Transcribing again after edits: the app warns that manual fixes will be lost and keeps the old version in version history.
+- Arabic text in a Dutch transcript: each cue gets its own direction (`dir="auto"` behavior).
+
+**Data:**
+- As AUD-08. Edits go through the CRDT and are written to the `.vtt`.
+- A text box taken from the transcript gets `"source": { "rec": "r_…", "fromMs": 754120, "toMs": 761800 }` in `.inkj`.
+
+**Platform notes**
+- iPad: SwiftUI `List` with `ScrollViewReader` for auto-scroll; `TextField` per cue for editing.
+- Android: Compose `LazyColumn` with `animateScrollToItem`; editing with `BasicTextField`.
+- HarmonyOS: ArkUI `List` with `Scroller.scrollToIndex`; editing with `TextInput`.
+
+**Done when:**
+- A 3-hour transcript (about 25,000 words) opens in under 1 second and scrolls at 60 fps.
+- A one-word fix reaches the other device and the `.vtt` within 1 second.
+- Lasso on strokes highlights the right transcript passage (test with 20 fixed selections).
+
+---
+
+### AUD-12 Handwriting to text
+
+**Goal:** convert handwriting to typed text to copy, share or use in a markdown note. Search (AUD-14) and flashcards ([06-study-and-tasks.md](06-study-and-tasks.md)) also depend on it.
+**Milestone:** M5
+
+**Behavior**
+1. The user lassos handwriting and picks "To text".
+2. The app shows a preview of the recognized text. Low-confidence words are underlined; tapping shows alternatives.
+3. Options: "Copy", "Replace with text box" (the handwriting becomes a text box in the same spot and the strokes go to the page trash), "Insert into note" and "Share".
+4. Background recognition: each page is recognized automatically once the user stops writing for 5 seconds. That result is only for search and stays hidden unless the user picks "Show recognized text".
+5. Engine choice per platform and language. The core asks the platform adapter which languages it supports and uses it when it covers the language. Otherwise it falls back to the core engine.
+
+| Platform | First choice | Covers | Core fallback |
+|---|---|---|---|
+| iPad | Apple Vision, `VNRecognizeTextRequest` (`.accurate`) or `RecognizeTextRequest` (Swift API), on a rasterized image of the strokes | languages from `supportedRecognitionLanguages()`; varies by iPadOS version | PaddleOCR PP-OCRv5 |
+| Android (Play build) | ML Kit Digital Ink Recognition (online recognition on stroke data, with timing) | NL, EN, AR and hundreds of others; about 20 MB per language model | PaddleOCR PP-OCRv5 |
+| Android (F-Droid build, devices without Google Play services) | core engine | | PaddleOCR PP-OCRv5 |
+| HarmonyOS | Core Vision Kit, `textRecognition.recognizeText`, on a rasterized image | languages per the API version docs (mainly Chinese and English) | PaddleOCR PP-OCRv5 |
+
+6. Rasterizing: the core draws the strokes black on white at 2x scale, without paper background or highlighter, so one image works for every image engine. The engine returns words with bounding boxes, and the core maps each box to the strokes inside it.
+7. Arabic handwriting: the core engine uses PaddleOCR's Arabic model. Reading direction is decided per line.
+
+**Settings:**
+- Recognition languages: **app and keyboard languages** (default NL, EN, AR), or manual.
+- Recognize automatically for search: **on**.
+- Engine: **automatic**, core engine only (for identical results on every platform).
+- Ignore highlighter and shapes when recognizing: **on**.
+
+**Edge cases:**
+- Drawing, not text: the engine returns little or nothing and the app says "No text found".
+- Handwriting on a PDF: only the ink is recognized; PDF text comes from the PDF itself (see [04-pdf-and-epub.md](04-pdf-and-epub.md)).
+- Math: handed to AUD-18 when the core detects formula symbols (lots of `=`, fractions, exponents).
+- Slanted or curved text: the core deskews the selection based on the dominant stroke direction.
+- ML Kit model not downloaded yet: one-time download under the AUD-09 rules; the core engine is used until then.
+- Pages recognized on another platform: the result arrives through sync. "Recognize again" uses the current device's engine.
+
+**Data:**
+- Per page, `p-<ULID>.text.json` next to `p-<ULID>.inkj`:
+
+```json
+{
+  "format": "inkstead-text/1",
+  "engine": "mlkit-digital-ink", "engineVersion": "18.1.0",
+  "lang": ["nl"],
+  "inkHash": "c41a…",
+  "words": [
+    { "text": "celkern", "alt": ["celkem", "cel kern"], "conf": 0.91,
+      "bbox": [120.5, 340.0, 210.2, 372.8], "strokes": ["s_01JB…", "s_01JC…"] }
+  ]
+}
+```
+
+- `inkHash` is the hash of the strokes at recognition time. If it no longer matches, the result is stale and the core recognizes again.
+- Optionally (setting), the recognized text is written invisibly into `p-<ULID>.svg` (`<text>` with `fill-opacity="0"`) so search tools outside Inkstead can find the handwriting too.
+- Sync: `p-<ULID>.text.json` is a derived file and travels as a blob, so other devices do not have to recompute it.
+
+**Platform notes**
+- iPad: Vision with `recognitionLevel = .accurate`, `usesLanguageCorrection = true`, `recognitionLanguages` from the setting. Rasterize with `UIGraphicsImageRenderer` or the Metal renderer into a `CVPixelBuffer`.
+- Android: `com.google.mlkit:digital-ink-recognition`; model via `DigitalInkRecognitionModelIdentifier.fromLanguageTag("nl")` and `RemoteModelManager`; the `Ink` builder gets the real points with timing. `RecognitionContext` with the text before the selection (`preContext`) for better word choice. Product flavor `fdroid` ships without ML Kit.
+- HarmonyOS: `textRecognition.recognizeText` from `@kit.CoreVisionKit` with a `PixelMap` from the rasterizer. Languages the API does not support go to the core.
+
+**Done when:**
+- Recognizing a 50-word lasso selection takes under 1.5 seconds on the typical reference tablets.
+- On the Inkstead handwriting test set (200 lines per language, 10 writers), character error rate (CER) is NL ≤ 8%, EN ≤ 6% with the first-choice engine, and AR ≤ 20% with the core engine.
+- The core engine gives exactly the same output for the same page on iPad, Android and HarmonyOS (deterministic test).
+- The F-Droid build contains no ML Kit code (checked in the build).
+
+---
+
+### AUD-13 OCR on images, scans and PDFs
+
+**Goal:** extract text from photos, scans and scanned PDFs so you can search, select and highlight it (Goodnotes, OneNote, StarNote, Niman).
+**Milestone:** M5
+
+**Behavior**
+1. After an image or PDF is imported, the core checks each page for an existing text layer. Pages without one go into the OCR queue.
+2. The file shows "Recognizing text: 12 of 40 pages", with a pause option.
+3. After OCR the user can select, highlight and search text as in a regular PDF (see [04-pdf-and-epub.md](04-pdf-and-epub.md)).
+4. "Scan document" (camera) produces a deskewed scan and runs OCR right away.
+5. "Copy text from image": long press on an image in a note.
+6. Export as "searchable PDF" creates a copy with an invisible text layer. The original is untouched.
+7. Engines follow the same approach as AUD-12, tuned for printed text.
+
+| Platform | First choice | Core fallback |
+|---|---|---|
+| iPad | Apple Vision (`VNRecognizeTextRequest`, and from iPadOS 26 `RecognizeDocumentsRequest` for structure such as tables and lists) | PaddleOCR PP-OCRv5; Tesseract 5 |
+| Android (Play build) | ML Kit Text Recognition v2, bundled Latin model (NL, EN) | PaddleOCR PP-OCRv5 for Arabic; Tesseract 5 |
+| Android (F-Droid) | core engine | PaddleOCR PP-OCRv5; Tesseract 5 |
+| HarmonyOS | Core Vision Kit `textRecognition` | PaddleOCR PP-OCRv5; Tesseract 5 |
+
+   ML Kit Text Recognition v2 does not support Arabic script, so Arabic pages on Android always go to the core.
+
+**Settings:**
+- OCR automatically after import: **on**.
+- Languages: **NL, EN, AR**; more available from the core engine.
+- Only while charging for more than: **50 pages**.
+
+**Edge cases:**
+- 1,000-page PDF: OCR runs in the background in reading order (the open page first).
+- Mixed page (part text layer, part image): only the image regions go through OCR.
+- Protected PDF without copy permission: local OCR for search is allowed; copying follows the PDF's permissions.
+- Handwritten scans: get the AUD-12 image route when printed OCR returns low confidence.
+- Bidirectional text on one page (Arabic and Dutch): the core decides direction per line.
+
+**Data:**
+- Per PDF, `Chapter3.pdf.ocr.json` next to the file (page, words, boxes, language, engine, hash of the page image).
+- Per image in a note: `image.png.ocr.json` next to the image.
+- Sync: as a blob, like `p-<ULID>.text.json`.
+
+**Platform notes**
+- iPad: Vision; scanning with `VNDocumentCameraViewController` (VisionKit).
+- Android: ML Kit `com.google.mlkit:text-recognition`; scanning with the ML Kit Document Scanner (`GmsDocumentScanning`) in the Play build, and with CameraX plus edge detection in the core in the F-Droid build.
+- HarmonyOS: Core Vision Kit; scanning with the Vision Kit document scanner (`DocumentScanner`).
+
+**Done when:**
+- OCR of a scanned A4 page takes under 1 second (first choice) and under 3 seconds (core engine) on the typical reference tablets.
+- Character error rate on the printed test set (100 pages per language): NL and EN ≤ 2%, AR ≤ 6%.
+- A searchable PDF export is searchable in other readers (e.g. Adobe Acrobat Reader, Apple Preview).
+
+---
+
+### AUD-14 Search in handwriting and transcripts
+
+**Goal:** one search field that also finds handwriting, scanned text and spoken words, with the spot on the page or the moment in the audio (Goodnotes, Notability, StarNote).
+**Milestone:** M5
+
+**Behavior**
+1. The user types in the global search field (see [07-library-and-search.md](07-library-and-search.md)). Hits from handwriting, OCR and transcripts appear among the regular results, each with an icon (pen, scan, waveform).
+2. A handwriting hit shows a thumbnail of that part of the page with the word boxed. Tapping opens the page with the word highlighted.
+3. A transcript hit shows the sentence with the word in bold and the time. Tapping opens the recording at that moment, with the page in replay mode.
+4. Inside a notebook, "Search this book" highlights all hits on its pages, with next and previous.
+5. Search allows for recognition errors: engine alternatives (`alt`) are searched too, at a lower weight.
+6. Optional "Search by meaning" also finds notes on the same topic without the same word, using local embeddings (AUD-17).
+
+**Settings:**
+- Search handwriting: **on**.
+- Search transcripts: **on**.
+- Include alternatives: **on**.
+- Search by meaning: **off** (needs an embedding model, see AUD-15).
+
+**Edge cases:**
+- Page not recognized yet: search says "3 pages are still being recognized" and updates the results.
+- Arabic: the core normalizes at index and query time: strip tashkeel (U+064B to U+0652) and tatweel (U+0640), map أ إ آ to ا and ى to ي. ة and ه stay distinct, with a setting to treat them as equal.
+- Dutch: case and accents are ignored (café finds cafe).
+- Partial words: "kern" also finds "celkern" through a trigram index.
+- Index lost or damaged: it can always be rebuilt from `p-<ULID>.text.json`, `.ocr.json` and `.vtt`, without recognizing again.
+
+**Data:**
+- In the search index (`index.sqlite` (app-private storage, ORG-08), SQLite FTS5, rebuildable):
+  - `ink_fts(doc, page, word_id, text, alt)` with tokenizer `unicode61 remove_diacritics 2`, plus a second table with tokenizer `trigram`.
+  - `transcript_fts(rec, cue_start_ms, cue_end_ms, speaker, text)`.
+  - Position tables with boxes and stroke references, joined on `word_id`.
+- The index itself does not sync; the source files do.
+
+**Platform notes**
+- All three: search logic and index live entirely in the core. The platform only shows results and draws the highlight on the page.
+- iPad: optionally, notes are also added to Spotlight through Core Spotlight (`CSSearchableItem`) with the recognized text. Off by default (privacy).
+- Android: no system index; in-app search only.
+- HarmonyOS: no system index in 1.0.
+
+**Done when:**
+- Searching a library with 10,000 handwritten pages and 200 hours of transcript returns first results in under 150 ms on the typical reference tablets.
+- On the AUD-12 test set, search finds at least 90% of clearly written words (recall) when typed exactly.
+- Searching "مدرسة" also finds "مَدْرَسَة" and "مدرسه" (with the ة setting on).
+- A fully rebuilt index gives the same results as the old one.
+
+---
+
+### AUD-15 AI engine: local model or own API key
+
+**Goal:** one place that decides which language model Inkstead uses for summaries, questions and quiz questions. Local and offline by default. Anyone who wants can use their own API key with a provider of their choice, through an OpenAI-compatible or custom adapter. Inkstead is not tied to any provider.
+**Milestone:** M5
+
+**Behavior**
+1. In "Settings > Speech and AI > Language model" the user picks an engine:
+   - **Local model** (recommended default): a GGUF model run by llama.cpp in the core.
+   - **System model** (optional, where available): the on-device model the operating system provides.
+   - **Own API key**: any provider, through an OpenAI-compatible adapter (base URL, model name, key) or a custom adapter.
+   - **Own server**: an OpenAI-compatible endpoint on your own network, for example the llama.cpp server on your computer. No key needed.
+   - **Off**: all AI features hidden.
+2. Local model: the app shows a short catalog from the signed model manifest (as in AUD-09). To get into the catalog, a model needs an open license that allows commercial use (preferably Apache-2.0 or MIT), good results in NL, EN and AR on the Inkstead test set, and Q4_K_M quantization or better.
+
+| Class | Parameters | Size (Q4_K_M, approx.) | RAM | Offered from |
+|---|---|---|---|---|
+| Small | 0.5 to 1.5 billion | 0.4 to 1.1 GB | 1 to 1.6 GB | 4 GB RAM |
+| **Standard** | 2 to 4 billion | 1.5 to 2.5 GB | 2.5 to 3.5 GB | 6 GB RAM |
+| Large | 7 to 9 billion | 4.5 to 5.5 GB | 6 to 7 GB | 12 GB RAM |
+
+   Plus a small multilingual embedding model (100 to 600 MB) for search by meaning and questions (AUD-14, AUD-17).
+3. Own API key: the user enters a connection name, base URL, model name and key. "Test connection" sends one short prompt ("Reply with OK") and shows the answer.
+4. The adapter speaks the OpenAI-compatible protocol: `POST {baseUrl}/chat/completions` with streaming over server-sent events, and `POST {baseUrl}/embeddings` for vectors. A custom adapter is a small JSON file describing the request and response shape (paths, headers, fields), so any provider can be connected without a new app release.
+5. Each feature can use its own engine. By default they all share one.
+6. Answers stream in word by word. "Stop" cancels.
+
+**Settings:**
+- Engine: **Local model** if the device has enough memory, otherwise **Off** with an explanation.
+- Local model: **the catalog default for this device**.
+- Local context length: **8,192 tokens** (2,048 to 32,768, capped by memory).
+- Temperature: **0.3** for summaries and questions.
+- Consent for an external engine: **ask on every request**, ask once per session, ask once per note. There is no "never ask".
+- Sync the key to other devices: **off**.
+
+**Edge cases:**
+- Out of memory while loading: the core catches the error, unloads the model and suggests a smaller class.
+- App backgrounded during a long answer: local generation stops cleanly and does not resume (the partial answer is marked "interrupted"). An external request finishes if the system allows it.
+- External engine unreachable or key invalid: a clear error (HTTP status and the error field from the response). No silent fallback to another external engine, but the app offers "Try locally?".
+- Cost: with an external engine, Inkstead shows how many tokens will be sent so the user can estimate cost.
+- System model does not support a language: the app falls back to the local model and says so.
+- No model fits (minimum tablets): AI features show "Not available on this device; use your own server or API key".
+
+**Data:**
+- Engine settings (without the key) in app settings, synced: `{"engine":"openai-compatible","name":"My connection","baseUrl":"https://…/v1","model":"…"}`.
+- The key lives only in the device's secure storage.
+- Custom adapters as JSON in `.inkstead/ai/adapters/<name>.json` (no secrets), synced.
+- Local models as in AUD-09, folders `models/llm/` and `models/embed/`.
+
+**Platform notes**
+- iPad: llama.cpp with Metal. Entitlement `com.apple.developer.kernel.increased-memory-limit` for models over 2 GB. System model: the Foundation Models framework (`LanguageModelSession`) on devices with Apple Intelligence, availability via `SystemLanguageModel.default.availability`. Key in the Keychain (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
+- Android: llama.cpp on the CPU (NEON, `dotprod`, `i8mm`) and the OpenCL backend on Adreno GPUs after testing. System model: ML Kit GenAI APIs (Prompt and Summarization) on devices with AICore, Play build only. Key encrypted with an AES-GCM key from the Android Keystore, stored in DataStore.
+- HarmonyOS: llama.cpp on the CPU through the core. No system model in 1.0. Key in Asset Store Kit (`asset.add` with `Accessibility.DEVICE_UNLOCKED`), backed by Universal Keystore Kit.
+
+**Done when:**
+- With the default local model and a 2,000-token input: first token within 3 seconds and at least 10 tokens per second on the iPad (A16); first token within 6 seconds and at least 5 tokens per second on the Galaxy Tab S9 FE and MatePad 11.5 S.
+- The OpenAI-compatible adapter works with at least three different servers in the test suite, including the llama.cpp server.
+- With "Local model" the app makes no network connection at all during AI features (network monitor in the UI test).
+- The key appears nowhere in the library, logs or sync data (automated search for a test key).
+
+---
+
+### AUD-16 Summaries
+
+**Goal:** summarize a long note, a recording or a PDF chapter (Notability, Goodnotes AI, Copilot in OneNote).
+**Milestone:** M5
+
+**Behavior**
+1. In the menu of a note, recording or selection, the user picks "Summarize".
+2. The app shows which engine will be used and, for an external engine, the AUD-20 consent sheet with a preview of what will be sent.
+3. The core gathers the text in reading order: markdown, recognized handwriting (AUD-12), OCR (AUD-13) and transcript (AUD-08).
+4. If the text does not fit the context, the core summarizes in chunks first (about 3,000 tokens with 200 tokens overlap), then summarizes the summaries.
+5. Formats: "Short" (3 to 5 sentences), "Key points" (bullets), "Detailed" (per heading), "Action items" (tasks with name and date when mentioned).
+6. The summary appears in a panel with source references: each sentence has a small number that jumps to the spot in the note or the moment in the audio.
+7. "Insert" puts the summary at the top of the note in a callout (`> [!summary]`) or in a new note linking to the source. Action items can become tasks directly ([06-study-and-tasks.md](06-study-and-tasks.md)).
+8. The summary uses the language of the source by default.
+
+**Settings:**
+- Default format: **Key points**.
+- Summary language: **same as source**, or fixed NL, EN, AR.
+- Show source references: **on**.
+
+**Edge cases:**
+- Empty or very short note (under 100 words): the app says a summary adds little, but runs it if the user insists.
+- Note with only drawings: "No text found to summarize."
+- Invalid source reference (the model invents a number): the core checks every number against the real chunks and drops invalid ones.
+- Right-to-left: an Arabic summary is right-aligned and source numbers follow reading direction.
+- Encrypted note (see [08-sync.md](08-sync.md)): summarizing with an external engine is blocked; local is allowed.
+
+**Data:**
+- Nothing is stored unless the user picks "Insert". Then it becomes plain markdown in the note.
+- On insert, an HTML comment records provenance: `<!-- inkstead:ai engine=local model=… date=2026-10-25 -->`.
+
+**Platform notes**
+- All three: logic in the core (chunking, prompts, source checks). The platform shows the panel and the stream.
+- iPad: `.sheet` or side panel in SwiftUI.
+- Android: `ModalBottomSheet` or side panel in Compose.
+- HarmonyOS: `bindSheet` in ArkUI.
+
+**Done when:**
+- A "Key points" summary of a 2,000-word note finishes within 30 seconds with the default local model on the typical reference tablets.
+- In a test with 30 notes, at least 95% of source numbers point to a chunk that actually contains the claim (manual check).
+- With "Local model", summarizing works in airplane mode.
+
+---
+
+### AUD-17 Ask questions about your notes
+
+**Goal:** ask plain-language questions about one note or your whole library and get answers that cite their sources (Notability: chat with all your notes; Copilot).
+**Milestone:** M5
+
+**Behavior**
+1. The user opens "Ask" from a note (scope: this note), a folder (scope: this folder) or the library (scope: everything). The scope is visible and can be changed.
+2. The user types or speaks a question (speech via AUD-08).
+3. The core retrieves the best chunks with hybrid search: FTS5 keywords (BM25) plus vectors from the embedding model, merged with reciprocal rank fusion. Top 8 by default.
+4. The model gets only those chunks and the question, with instructions to answer from the chunks alone and cite them.
+5. The answer appears with source cards below it. Tapping a card opens the note at the right spot, the page with the handwriting, or the recording at the right moment.
+6. If the answer is not in the notes, the model says so. The core checks that every answer has at least one valid source and adds a warning if not.
+7. Follow-up questions use the conversation as context. "New chat" clears it.
+8. A chat can be saved as a markdown note.
+
+**Settings:**
+- Default scope: **current note**.
+- Number of source chunks: 4, **8**, 16.
+- Save chats automatically: **off**.
+- Maintain vector index: **on when an embedding model is present**; updates only while charging when there are more than 1,000 new chunks.
+
+**Edge cases:**
+- Vector index not ready: the app uses keywords only and says so.
+- Scope "everything" with an external engine: the consent sheet lists which chunks from which notes will be sent, and the user can uncheck chunks.
+- Notes tagged `#private` or in an encrypted folder: never sent to an external engine, not even as a source. Local use is allowed unless the user turns that off.
+- Arabic question about Dutch notes: the embedding model is multilingual; the answer comes in the language of the question.
+
+**Data:**
+- Vectors in `vectors.sqlite` (app-private storage) with `sqlite-vec` (table `chunk_vec(chunk_id, embedding float[N])`), rebuildable, not synced.
+- Chunks with their source (file, heading or page, box or time) in `index.sqlite` (app-private storage, ORG-08).
+- Saved chats as markdown in `AI chats/` with source links as wikilinks.
+
+**Platform notes**
+- All three: retrieval, prompts and source checks in the core.
+- iPad: chat view in SwiftUI; voice input through the AUD-07 button.
+- Android: chat view in Compose.
+- HarmonyOS: chat view in ArkUI.
+
+**Done when:**
+- Chunk retrieval in a library of 20,000 notes takes under 300 ms.
+- On a fixed question set (50 questions about a test library, NL, EN, AR), the correct source chunk is in the top 8 for at least 85% of questions.
+- For questions whose answer is not in the library, the model says it does not know in at least 80% of cases.
+- A chunk from a note tagged `#private` never reaches an external engine (automated test with a fake server).
+
+---
+
+### AUD-18 Math recognition
+
+**Goal:** turn a handwritten formula into LaTeX, render it cleanly, evaluate it or solve an equation (Notability, Goodnotes Math Assist).
+**Milestone:** M5
+
+**Behavior**
+1. The user lassos a handwritten formula and picks "Math".
+2. The core rasterizes the strokes and runs an image-to-LaTeX model (ONNX via ONNX Runtime). The result appears as a rendered formula (KaTeX) with the LaTeX source below it.
+3. The user can edit the LaTeX directly and the rendering updates.
+4. Options:
+   - "Insert as formula": a formula object on the page, or `$$…$$` in a markdown note.
+   - "Copy LaTeX".
+   - "Evaluate": for an expression without unknowns, for example `\frac{3}{4} + 2^5`.
+   - "Solve": for an equation with one unknown. Linear and quadratic exactly; otherwise numerically (Newton and bisection), listing every solution found in a range.
+   - "Graph": opens AUD-19 with the formula.
+5. Live mode (optional): write `=` after an expression and wait 1 second. The app writes the answer after the `=` in a light color, in your handwriting style (as Notability does). Tap to confirm.
+6. Supported in 1.0: numbers, + − × ÷, fractions, powers, roots, parentheses, sin, cos, tan, log, ln, π, e, absolute value, simple sums and integrals (recognized and rendered only, not evaluated).
+
+**Settings:**
+- Live evaluation after `=`: **off**.
+- Decimal places: **4**.
+- Angles: **radians**, degrees.
+- Decimal separator: **follows the language** (comma for NL, period for EN; for AR the Arabic decimal separator `٫` or a period, per system setting).
+
+**Edge cases:**
+- Unreadable formula: the app shows its best guess and two alternatives.
+- Multi-line formula (system of equations): recognized and rendered in 1.0; solving only for a single equation.
+- Division by zero or undefined: "Undefined".
+- Right-to-left: formulas are always left to right, also in an Arabic note (as in Arabic textbooks that use Latin notation). Right-to-left Arabic math notation is out of scope for 1.0.
+- Model not downloaded: same rules as AUD-09 (about 100 to 300 MB).
+
+**Data:**
+- Formula object in `p-<ULID>.inkj`: `{ "type": "math", "latex": "\\frac{3}{4}+2^5", "bbox": [...], "fromStrokes": ["s_…"] }`. The original strokes are kept (hidden) so "back to handwriting" works.
+- In markdown: plain `$$\frac{3}{4}+2^5$$`.
+- Sync: part of the page CRDT.
+
+**Platform notes**
+- All three: recognition (model) and evaluation (our own parser and solver in Rust) in the core. Formulas render with the same KaTeX view as the markdown editor (see [03-markdown.md](03-markdown.md)).
+- iPad: ONNX Runtime with the Core ML execution provider.
+- Android: ONNX Runtime on the CPU.
+- HarmonyOS: ONNX Runtime (OpenHarmony build) on the CPU.
+
+**Done when:**
+- Recognizing a medium formula (up to 20 symbols) takes under 1 second on the typical reference tablets.
+- On a test set of 300 handwritten high-school formulas, at least 80% are exactly right (LaTeX equal after normalization).
+- Evaluate and solve match a reference for 200 test cases (within 10⁻⁹).
+
+---
+
+### AUD-19 Graphs
+
+**Goal:** put a function on the page as a graph, recognized from handwriting or typed (Notability: graph conversion).
+**Milestone:** M5
+
+**Behavior**
+1. The user picks "Graph" from AUD-18, or inserts an empty graph object from the plus menu and types a function.
+2. The graph object shows axes, grid and one or more functions, each in its own color. Supported: `y = f(x)`, `x = c`, parametric `(x(t), y(t))` and points from a small table.
+3. Two fingers pan and zoom inside the object. The pen can write on and over the graph (annotations).
+4. Tapping a curve shows the coordinates of the nearest point. Zeros, intersections and extrema can be marked with one tap.
+5. A slider for a parameter (for example `a` in `y = a·x²`) moves the graph live.
+6. The object can be resized, moved and locked like other objects (see [02-pages-and-canvas.md](02-pages-and-canvas.md)).
+
+**Settings:**
+- Grid: **on**.
+- Equal x and y scale: **off**.
+- Default window: **x from -10 to 10, y automatic**.
+
+**Edge cases:**
+- Functions with jumps or asymptotes (e.g. `1/x`, `tan x`): the core samples adaptively and breaks the line at jumps instead of drawing a vertical stroke.
+- Outside the domain (e.g. `√x` for x < 0): no line there.
+- Very steep functions: at most 4,000 sample points per curve per view.
+- Invalid input: the curve stays empty and the input line shows the error.
+- E-ink mode: no colors, but different line styles (solid, dashed, dotted).
+
+**Data:**
+- Graph object in `p-<ULID>.inkj`:
+
+```json
+{ "type": "graph", "id": "g_01JBB…", "bbox": [80, 400, 520, 760],
+  "view": { "xmin": -10, "xmax": 10, "ymin": "auto", "ymax": "auto", "grid": true },
+  "series": [ { "expr": "y = a*x^2", "color": "#1F6FEB", "style": "solid" } ],
+  "params": { "a": { "value": 1, "min": -5, "max": 5 } } }
+```
+
+- `p-<ULID>.svg` contains the graph as paths, so the page stays readable without Inkstead.
+- Sync: part of the page CRDT; parameter values sync live.
+
+**Platform notes**
+- All three: sampling in the core (crate with our own expression evaluator, shared with AUD-18). The platform draws the lines with its own renderer.
+- iPad: the Metal renderer, or SwiftUI `Canvas` for the object.
+- Android: Compose `Canvas` (`drawPath`).
+- HarmonyOS: ArkUI `Canvas` (`CanvasRenderingContext2D`) or the native renderer.
+
+**Done when:**
+- Pan and zoom run at 60 fps with three curves on the typical reference tablets.
+- `tan x` shows no vertical connecting lines at the asymptotes (visual test).
+- The same graph looks identical on iPad, Android and HarmonyOS (sample point comparison in the core).
+
+---
+
+### AUD-20 Privacy, consent and AI log
+
+**Goal:** the user stays in control. Nothing leaves the device without permission, and you can always see what did.
+**Milestone:** M5
+
+**Behavior**
+1. Every feature in this part runs locally by default. There is no content telemetry.
+2. Consent for external engines: before each request to an external engine (own API key), the app shows a sheet with:
+   - the connection name and base URL;
+   - what will be sent (the actual text, expandable, with the token count);
+   - buttons "Send", "Do it locally" and "Cancel".
+   With the "per session" setting, consent lasts until the app goes to the background.
+3. During an external request, a clear icon (cloud) shows next to the answer.
+4. AI log: "Settings > Speech and AI > Log" lists every external request: time, connection, feature, tokens sent and received, and which notes the text came from. The content itself is not logged by default. One button clears the log.
+5. Model downloads are the only other network traffic from this part. They carry no user data and are logged too.
+6. Audio and sync: audio only goes to the sync server when sync is on, end-to-end encrypted like the rest of the library (see [08-sync.md](08-sync.md)).
+7. Recording other people: a one-time notice on the first recording. The app blocks nothing; responsibility lies with the user.
+8. Managed devices: a managed setting can disable external engines entirely (schools, companies).
+
+**Settings:**
+- Allow external engines: **off** until the user sets one up.
+- Consent: **per request** (see AUD-15).
+- Store content in log: **off**.
+- Keep log for: **90 days**.
+- Exclude from external engines: **tag `#private` and encrypted folders** (extendable with custom tags and folders).
+
+**Edge cases:**
+- User declines consent: the feature offers "Do it locally", or stops.
+- Network drops during a request: the log records "incomplete". Nothing is resent automatically.
+- Another device on the same library has set up an external engine: the setting syncs, the key does not. The engine only works on this device after the key is entered here, and consent is asked per device.
+
+**Data:**
+- Per-device log in `.inkstead/ai/log-<device-id>.jsonl` (one line per request), not synced:
+
+```json
+{"t":"2026-10-25T10:12:03Z","conn":"My connection","url":"https://…/v1","fn":"summarize","in":2140,"out":312,"sources":["Courses/Biology.md"],"status":200}
+```
+
+- Exclusion rules in the synced `settings` document (SYN-10), key `ai.exclude`, synced.
+
+**Platform notes**
+- iPad: App Store privacy label: no data collected by Inkstead. `NSMicrophoneUsageDescription`, and `NSSpeechRecognitionUsageDescription` only if the system model uses speech (whisper.cpp does not need it). Privacy manifest (`PrivacyInfo.xcprivacy`) listing the APIs used.
+- Android: Google Play Data safety form: no collection. No network use outside sync, model downloads and external engines. The F-Droid build may get the "NonFreeNet" anti-feature because an external engine can be configured; it is off by default.
+- HarmonyOS: AppGallery privacy statement; permissions (`ohos.permission.MICROPHONE`, `ohos.permission.INTERNET`) with reasons in `module.json5`.
+
+**Done when:**
+- With engine "Local", a network monitor sees no traffic from any feature in this part except model downloads.
+- Every external request in the test suite is in the log with the correct token counts.
+- Without consent nothing reaches the fake server (automated test that presses "Cancel").
+- With the managed setting on, the "Own API key" option is hidden.
+
+---
+
+## Open questions
+
+**Q-AUD-1 Which audio format do we store: AAC in M4A or Opus?**
+Opus is smaller at equal quality and fully open. AAC in M4A plays everywhere (Obsidian, Files, any media player) and every platform can encode it natively.
+*Proposal:* AAC-LC 64 kbps mono in M4A, with ADTS during recording for crash recovery. Opus later as a setting.
+
+**Q-AUD-2 Which speech model is the default?**
+*Proposal:* small-q5_1 as default (good balance for NL and AR). Recommend large-v3-turbo-q5_0 on tablets with 6 GB or more, and for Arabic dialects. Ship nothing in the app; always download on demand.
+
+**Q-AUD-3 Where do we host the models?**
+Serving straight from the public whisper.cpp archive is free but depends on a third party.
+*Proposal:* our own mirror (e.g. the project's GitHub Releases or the Inkstead Sync CDN) as the first URL and the public archive as fallback. Always with a signed manifest and SHA-256 check.
+
+**Q-AUD-4 Do recordings sync by default?**
+Audio is large (about 29 MB per hour) and counts toward the Inkstead Sync storage quota.
+*Proposal:* yes, on by default with "Wi-Fi only" on. On phones, default to "fetch only on playback". Show clearly how much of the quota audio uses.
+
+**Q-AUD-5 Which local language model is the default, and from which device up?**
+*Proposal:* in M5, benchmark five candidates of 1 to 4 billion parameters with an Apache-2.0 or MIT license on the Inkstead test set in NL, EN and AR. The winner becomes the default from 6 GB RAM. Ship no model in the app.
+
+**Q-AUD-6 Do we offer the iPadOS and Android system models?**
+They are fast and efficient, but only available on some devices, with different languages and different results per platform. That conflicts with the rule that no feature is platform-bound.
+*Proposal:* yes, but only as an option (not the default), clearly labeled that results may differ per device.
+
+**Q-AUD-7 Do we invest in our own online handwriting model in the core?**
+iPad and HarmonyOS have no public API for online recognition on stroke data. The image route works but is weaker for Arabic handwriting.
+*Proposal:* for 1.0, use Apple Vision, ML Kit, Core Vision Kit and PaddleOCR as described. After 1.0, look into whether an open online recognition model (trained on open datasets) is feasible in the core, with Arabic as the first target.
+
+**Q-AUD-8 How far does math evaluation go?**
+A full computer algebra system is large. Well-known open ones (e.g. Giac) are GPL, which conflicts with a permissive license.
+*Proposal:* in 1.0, only evaluation, exact linear and quadratic solving, and numeric solving, with a small solver of our own in Rust. Symbolic math (simplify, differentiate) after 1.0.
+
+**Q-AUD-9 Is speaker recognition ready for 1.0 or experimental?**
+*Proposal:* ship in 1.0 labeled "experimental", off by default. The models do well with 2 to 4 speakers but worse with a lot of crosstalk.
+
+**Q-AUD-10 Can transcription also use an own API key?**
+Some users have slow devices and want faster transcription.
+*Proposal:* not in 1.0. Transcription always stays local, which is a strong and simple privacy story. Allow "own server" (a whisper.cpp server on your own network) after 1.0.
+
+**Q-AUD-11 Do we want "export recording as video" (page replay with sound)?**
+Useful for sharing with classmates, but per-platform video encoding takes work.
+*Proposal:* after 1.0. In 1.0, export M4A plus transcript, and share the notebook itself with audio.

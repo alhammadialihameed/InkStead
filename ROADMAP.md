@@ -1,0 +1,116 @@
+# Roadmap to 1.0
+
+Every feature in the [spec](docs/spec/00-overview.md) ships in 1.0. We get there in milestones, and each milestone ends with a build you can install and test. Feature IDs in the spec point back to these milestones.
+
+Order inside a milestone: core first, then iPad, Android and HarmonyOS in parallel. A milestone is done when it works on iPad and Android. HarmonyOS lands in the same milestone or the next one.
+
+## M0: Foundation
+
+- [ ] Repo layout, license, CI
+- [ ] Rust core with Swift, Kotlin and ArkTS bindings (hello world on all three)
+- [ ] Library and ink format specs in `docs/`
+- [ ] Empty apps with navigation and a tablet sidebar layout
+- [ ] CRDT-based data model (yrs) from day one, so live sync doesn't have to be bolted on later
+
+## M1: Pen and notebooks
+
+- [ ] Low-latency ink with pressure and tilt; pen draws, finger scrolls
+- [ ] Ballpoint, fountain pen, pencil, highlighter; width, color, presets
+- [ ] Eraser (stroke and partial), lasso (move, scale), unlimited undo
+- [ ] Notebooks with paper templates, several templates per notebook
+- [ ] Page overview with thumbnails; add, move and duplicate pages
+- [ ] Bookmarks
+- [ ] Saved in the open ink format, with an SVG preview per page
+
+## M2: Library, Markdown and search
+
+- [ ] Library as a plain folder; nested folders, sorting, trash
+- [ ] Markdown editor with source and live preview (CommonMark and GFM)
+- [ ] Obsidian-style wikilinks and automatic backlinks
+- [ ] Tags (including nested), YAML properties
+- [ ] Full-text search with SQLite FTS5
+- [ ] Light and dark themes; English, Dutch and Arabic (right to left)
+
+## M2b: Live sync
+
+Comes early because everything after it has to fit the sync model.
+
+- [ ] `inkstead-sync` server (Rust, WebSocket, Docker)
+- [ ] End-to-end encryption per library
+- [ ] Device pairing with a QR code
+- [ ] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second)
+- [ ] Offline editing with automatic merge
+- [ ] Direct sync on the same Wi-Fi network
+- [ ] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8)
+- [ ] Settings, pen presets and "continue where you left off"
+- [ ] Test: edit the same note on an iPad and an Android tablet at the same time
+
+## M3: PDF and EPUB
+
+- [ ] Import PDFs, annotate with the pen, highlight, export
+- [ ] Select and highlight PDF text; outline; extra margin
+- [ ] EPUB reader with highlights and notes
+- [ ] Annotations stored as Markdown next to the file
+- [ ] Excerpt pen: clip part of a PDF into a note with a link back to the source
+- [ ] Import Office files and web pages as PDF
+
+## M4: Advanced pen and canvas
+
+- [ ] Shape recognition
+- [ ] Layers: show, hide, reorder, export per layer
+- [ ] Selective eraser and scribble to erase
+- [ ] Ruler with angle and scale, tape, laser pointer
+- [ ] Snapping, insert space, stretch or squeeze handwriting
+- [ ] Infinite whiteboard and free canvas
+- [ ] Text boxes, tables, images, stickers, locked objects
+- [ ] Diagrams with connectors
+- [ ] Outline and links between pages
+- [ ] Handwriting blocks inside Markdown notes
+- [ ] Restyle (cleaner handwriting), calligraphy pen, mirrored ink
+
+## M5: Audio and on-device recognition
+
+- [ ] Audio recording synced to ink; tap a stroke to hear that moment
+- [ ] Voice notes in a chat layout with on-device transcription (whisper.cpp)
+- [ ] Handwriting to text and OCR, on device
+- [ ] Search across handwriting, PDF text and transcripts
+- [ ] Summaries and Q&A with a local model or your own API key
+- [ ] Math recognition and graphing
+
+## M6: Knowledge base and productivity
+
+- [ ] Templates with variables, daily notes
+- [ ] KaTeX, Mermaid, highlighted code blocks, callouts, Pandoc columns
+- [ ] Table and kanban views over notes
+- [ ] Keep-style checklists, tasks with reminders
+- [ ] todo.txt and calendar.txt with highlighting and their own views
+- [ ] Slides from Markdown; presenter mode on an external display
+- [ ] Planners with calendar data
+- [ ] Quick capture (widget, lock screen)
+
+## M7: Study
+
+- [ ] Flashcards in Markdown with spaced repetition
+- [ ] Make cards by selecting handwriting
+- [ ] Quizzes, study timer, focus mode
+
+## M8: Backup, export and collaboration
+
+- [ ] WebDAV and Nextcloud backup
+- [ ] Free sync through OneDrive, and iCloud for Apple-only libraries
+- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
+- [ ] Version history per note
+- [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
+- [ ] Optional per-file encryption
+- [ ] Real-time collaboration
+- [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
+
+## M9: Polish for 1.0
+
+- [ ] Two notes side by side, tabs, picture-in-picture
+- [ ] Custom toolbar, eye comfort mode, e-ink mode
+- [ ] Folder colors, covers, pinned notes
+- [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
+- [ ] Performance and pen latency measured on real tablets
+- [ ] Inkstead Sync generally available
+- [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery
