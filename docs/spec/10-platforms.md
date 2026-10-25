@@ -515,7 +515,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 | Huawei AppGallery (Android, older Huawei) | APK, `appgallery` flavor | Open testing | The website (Paddle) if AppGallery rules allow it, otherwise HMS IAP (Q-PLT-4) |
 | GitHub Releases and website | APK (`fdroid` flavor) | Beta tags | Website (Paddle) |
 
-   Web payments go through Paddle as merchant of record, so Paddle handles VAT and invoices in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact). Inkstead Sync costs the same on every channel: Sync at 2.99 EUR/month or 24.99 EUR/year, Sync Plus at 5.99 EUR/month or 49.99 EUR/year.
+   Web payments go through Paddle as merchant of record, so Paddle handles VAT and invoices in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact). Inkstead Sync costs the same on every channel: Sync at 3.99 EUR/month or 34.99 EUR/year, Sync Plus at 7.99 EUR/month or 69.99 EUR/year, and the optional yearly Supporter contribution (SYN-16).
 2. Signing:
    - Apple: Distribution certificate and provisioning profiles from the Apple Developer account. App Store Connect API key for uploads.
    - Google Play: Play App Signing with our own app signing key, uploaded via PEPK, so APKs from Play, F-Droid (reproducible) and GitHub carry the same signature and users can switch without reinstalling (Q-PLT-11). A separate upload key for CI.
