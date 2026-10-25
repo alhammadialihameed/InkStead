@@ -1,0 +1,39 @@
+{
+  "size": {
+    "hit-target": {
+      "$type": "dimension",
+      "$value": "44px",
+      "$description": "Minimum touch target for anything tappable."
+    },
+    "tool-button": {
+      "$type": "dimension",
+      "$value": "44px",
+      "$description": "Tool buttons in the toolbar."
+    },
+    "toolbar-height": {
+      "$type": "dimension",
+      "$value": "56px",
+      "$description": "Docked editor toolbar."
+    },
+    "tab-height": {
+      "$type": "dimension",
+      "$value": "40px",
+      "$description": "Editor tab strip."
+    },
+    "swatch": {
+      "$type": "dimension",
+      "$value": "28px",
+      "$description": "Color swatches in the toolbar color row."
+    },
+    "sidebar-width": {
+      "$type": "dimension",
+      "$value": "320px",
+      "$description": "Library sidebar on tablets in landscape."
+    },
+    "focus-width": {
+      "$type": "dimension",
+      "$value": "2px",
+      "$description": "Width of the focus ring, drawn with a 2px gap."
+    }
+  }
+}
