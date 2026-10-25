@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 1 | License | GPL-3.0 for the apps and core, AGPL-3.0 for the sync server, so improvements stay open and nobody can run a closed copy of Inkstead Sync. MIT if we want the most permissive option. | Q-SYN-9 |
 | 2 | Inkstead Sync pricing | Basic €2.49/month (10 GB, 5 devices), Plus €4.99 (100 GB), Family €7.99 (500 GB); yearly costs 10 months. Free sync through your own cloud stays available (SYN-29). | Q-SYN-1, Q-SYN-14 |
-| 3 | Test devices to buy | iPad (A16), Galaxy Tab S9 FE, MatePad 11.5 with M-Pencil; an iPad Pro later for 120 Hz. | Q-PEN-14 |
+| 3 | Test devices | Decided: start with the iPad we have plus simulators and emulators. Simulators can't test pen pressure, palm rejection or latency, so an Android tablet with a pen is needed by M1 (borrowed or a used Galaxy Tab S9 FE). HarmonyOS uses the DevEco emulator and Huawei's free remote real-device testing until a MatePad is available. | Q-PEN-14 |
 | 4 | Minimum OS versions | iPadOS 18, Android 10 (API 29), HarmonyOS 5.0 (API 12). | Q-PLT-1 to 3 |
 | 5 | HarmonyOS NEXT outside China | Find out in M0 where NEXT apps are distributed. If it's mostly China, add Simplified Chinese and start ICP filing before 1.0. | Q-PLT-5 |
 | 6 | Phone builds in 1.0 | Yes, same app with a compact layout. | Q-PLT-13 |
