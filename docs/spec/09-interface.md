@@ -64,7 +64,7 @@ The app has four levels:
 
 ```
 Library (folder)
- ├── Sidebar: Recent · Pinned · Folders · Tags · Flashcards · Tasks · Trash
+ ├── Sidebar: Search · Recent · Pinned · All notes · Folders · Tags · Voice notes · Study · Tasks · Trash · sync status and settings
  ├── Content: grid or list of notes in the selected folder
  └── Editor: handwriting · markdown · PDF · ePub · whiteboard
       └── Inspectors: pages, outline, layers, backlinks, properties
@@ -79,10 +79,10 @@ Settings (separate screen or window)
 **Behavior**
 1. The app opens in the library, unless "Resume where you left off" is on. Then it opens the last note at the last page.
 2. On a tablet in landscape there are three columns: sidebar, content, and a preview or the last opened note. In portrait there are two: a collapsible sidebar and content.
-3. Sidebar order: Recent, Pinned, All notes, then the folder tree, then Tags (nested tags as a tree), Flashcards (due count), Tasks (todo.txt), Calendar (calendar.txt), and Trash at the bottom.
+3. Sidebar order: the search field, Recent, Pinned, All notes, then the folder tree, then Tags (nested tags as a tree), Voice notes, Study (due count), Tasks (open tasks and todo.txt), Calendar (calendar.txt, shown once the file exists), and Trash. Every part of the app uses this one sidebar: the library, Study, Voice notes, search results and Tasks. Editors open full screen over it and return to it with Back.
 4. The library name sits at the top of the sidebar. Tap it to switch libraries or open another one.
-5. Sync status sits at the bottom: an icon and a short line ("Synced", "Offline, 3 changes waiting"). Tap for details.
-6. The content area shows items as a grid (thumbnails with covers) or a list (name, type, date, size). Its top bar has search, sort, the view toggle and **New** (notebook, markdown note, whiteboard, voice note, import).
+5. Sync status sits at the bottom: an icon and a short line ("Synced", "Offline, 3 changes waiting"). Tap it for the status screen (SYN in 08). The gear next to it opens settings.
+6. The content area shows items as a grid (thumbnails with covers) or a list (name, type, date, size). Its top bar has sort, the view toggle, **Import** (other apps, PDF, ePub) and **New** (notebook, markdown note, quick note, recording, scan, deck). Every kind of item gets a tile: notebooks show their cover, markdown notes a text preview, PDFs and ePubs their first page with a small type label, and saved views (`.base`) their layout.
 7. Long press or right-click opens a context menu: open in new tab, open side by side, open in new window, rename, move, pin, color, share, export, move to trash.
 8. Dropping items on a sidebar folder moves them. Dropping them on another window or app shares a copy.
 9. On a phone (compact width) the sidebar is the first screen of a stack, and content and editor push over it.
@@ -121,7 +121,11 @@ Settings (separate screen or window)
 **Milestone:** M1 (handwriting), M2 (markdown), M3 (PDF, ePub), M4 (whiteboard)
 
 **Behavior**
-1. Every editor has four zones: the title bar (back, title, tabs, share, more), the toolbar (tools, see UI-04), the canvas or text, and an optional inspector on the trailing side.
+1. Every editor has four zones: the title bar, the toolbar (tools, see UI-04), the canvas or text, and an optional inspector on the trailing side. The title bar is the same in every editor: Back and the document panel button on the leading side, then the context line (folder, page or chapter) above the document title. On the trailing side, in this order: undo, redo, the editor's own tools (mode or pen toggle, insert, search, bookmark, info), share, more.
+   - The document panel opens on the leading side, with tabs in this order where they apply: Contents or Outline, Pages, Bookmarks, Notes.
+   - Info opens on the trailing side with the same layout in every editor: properties, tags, details (including sync), file path.
+   - Pen-based editors share one floating pen tray: ballpoint, fountain pen, pencil, highlighter, eraser, lasso, one editor-specific slot (ruler in notebooks, excerpt pen in PDFs), your colors and the color wheel. Players and other bars never shrink the tray; an audio player sits under the title bar.
+   - Every selection menu (lasso, text, transcript) offers "Make flashcard", which opens the card maker (LRN in 06).
 2. Tap the title to rename. The title bar also shows this file's sync status when something is wrong.
 3. Inspector tabs per editor:
    - Handwriting: pages (thumbnails), layers, bookmarks, audio recordings.

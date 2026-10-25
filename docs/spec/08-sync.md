@@ -425,7 +425,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 
 **Behavior**
 1. First device. On first sync setup the user picks "Inkstead Sync" (sign in or subscribe, SYN-15), "Own server" (URL or server QR, SYN-17), or "Same Wi-Fi only" (SYN-09). The device then creates its keys, the person identity, the profile and the library keys, and shows the recovery code (SYN-08).
-2. Pairing a new device. On a paired device: Settings > Devices > "Add device". It shows a QR code, valid for 5 minutes and single use.
+2. Pairing a new device. On a paired device: Settings > Sync and devices > "Add device". It shows a QR code, valid for 5 minutes and single use.
 3. QR contents:
    ```
    inkstead://pair?v=1&s=<server URL or "lan">&p=<pair ID, 16 bytes>&k=<pairing secret, 32 bytes>&f=<fingerprint of device A, 8 bytes>
@@ -502,7 +502,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 
 **Settings:**
 - End-to-end encryption: always on for server sync; can't be turned off.
-- Device fingerprints: shown in Settings > Devices, for anyone who wants to verify.
+- Device fingerprints: shown in Settings > Sync and devices, for anyone who wants to verify.
 
 **Edge cases:**
 - Keybox missing for a device (paired during a key rotation, say): the device requests one through the server, and another online device of the same person supplies it automatically.
@@ -544,7 +544,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 
 *Revoking a device*
 
-1. Settings > Devices lists every device with name, platform, last seen and fingerprint.
+1. Settings > Sync and devices lists every device with name, platform, last seen and fingerprint.
 2. "Revoke" (confirmed with Face ID, fingerprint or passcode on the current device):
    - the device is removed from the signed device list;
    - the server marks it revoked immediately: open connections close, new logins are refused;
@@ -732,7 +732,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 | Attention | cloud with exclamation mark | action needed (quota, outdated server, access revoked) |
 
 2. Tapping shows details: server, connection (server or LAN), latency (ms), last sync, pending updates and blobs, and "last seen" for each of your devices.
-3. Settings > Sync > Diagnostics: connection test, protocol version and server info, and "Export diagnostic log" (no content, names or keys; only times, error codes and sizes).
+3. Settings > Sync and devices > Diagnostics: connection test, protocol version and server info, and "Export diagnostic log" (no content, names or keys; only times, error codes and sizes).
 4. In the note list, a small marker on notes with local changes not yet sent.
 
 **Settings:**
@@ -918,7 +918,7 @@ Estimates for the hosted service (to be confirmed by the scale test):
 4. Web payment: `inkstead.app/sync` through Paddle as merchant of record (cards, PayPal, Apple Pay, Google Pay). Paddle collects and remits VAT and sales tax in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact, SEPA direct debit). Where store rules allow it (in the EU under the DMA, for example) the app links to web payment; elsewhere it doesn't. The F-Droid build has web payment only.
 5. The subscription belongs to the person, not the device or platform. Pay on the iPad and you also have sync on Android and HarmonyOS.
 6. After a valid purchase the server sets an `entitlement` (plan, source, expiry). The sync server only reads "plan and quota"; outside the billing module it doesn't know which store was used.
-7. Management: Settings > Inkstead Sync shows plan, storage used, paired devices, renewal date and "Manage subscription" (opens the store or the web page).
+7. Management: Settings > Sync and devices shows plan, storage used, paired devices, renewal date and "Manage subscription" (opens the store or the web page).
 
 **Settings:**
 - Plan and billing period (monthly or yearly).
@@ -1061,7 +1061,7 @@ volumes:
 6. No public address needed: works behind Tailscale, WireGuard, or inside a home network only.
 7. Docs in `sync-server/README.md`, with ready-made examples for Synology, Unraid, Raspberry Pi, Hetzner and Kubernetes (Helm chart).
 
-**Settings:** in the app under Settings > Sync > Own server: URL or scan QR, test connection, show server version. On the server: see the configuration table above.
+**Settings:** in the app under Settings > Sync and devices > Own server: URL or scan QR, test connection, show server version. On the server: see the configuration table above.
 
 **Edge cases:**
 - Server on plain `http://` over the internet: the app refuses (except `allow_insecure_lan` on a private address, with a red warning). Content is still end-to-end encrypted, but tokens and metadata are not.
@@ -1481,7 +1481,7 @@ volumes:
 This is different from SYN-20. SYN-20 puts the whole library in a folder that the provider's own app syncs file by file. SYN-29 talks to the provider's API directly and only exchanges the same small encrypted operation batches the sync server would relay (SYN-04). The provider is just a dumb mailbox.
 
 **Behavior**
-1. In Settings > Sync the user picks "Use my Google Drive", "Use my OneDrive" or "Use my Dropbox" and signs in through the system browser (OAuth with PKCE).
+1. In Settings > Sync and devices the user picks "Use my Google Drive", "Use my OneDrive" or "Use my Dropbox" and signs in through the system browser (OAuth with PKCE).
 2. Inkstead creates one app folder and writes nothing outside it:
    - Google Drive: `drive.file` scope plus the app data folder. No access to the user's other files.
    - OneDrive: `Files.ReadWrite.AppFolder` (the `Apps/Inkstead` folder).
@@ -1537,7 +1537,7 @@ This is different from SYN-20. SYN-20 puts the whole library in a folder that th
 **Milestone:** M8
 
 **Behavior**
-1. Settings > Sync > "Move to another server".
+1. Settings > Sync and devices > "Move to another server".
 2. The user picks the new server (Inkstead Sync, own URL or QR) and signs in.
 3. The device creates the person, spaces and keyboxes on the new server (same keys, same IDs) and uploads everything from local state: snapshots in bundles and all blobs.
 4. The profile records the new server; the person's other devices see that and switch automatically (they already have the keys).
