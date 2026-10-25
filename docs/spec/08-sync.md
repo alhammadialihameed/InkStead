@@ -56,7 +56,7 @@ Related: organizing, trash, version history and import are in [07-library-and-se
 | [SYN-27](#syn-27-moving-between-servers) | Moving between servers | M8 |
 | [SYN-28](#syn-28-privacy-and-metadata) | Privacy and metadata | M2b, M9 |
 | [Sequence diagrams](#sequence-diagrams) | Pairing, live edit, offline merge | |
-| [Open questions](#open-questions) | Q-SYN-1 to Q-SYN-14 | |
+| [Decisions](#decisions) | Q-SYN-1 to Q-SYN-14 | |
 
 ## Shared terms
 
@@ -453,7 +453,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 - New device already belongs to another person: the app asks "Merge with this person or start over?" Merging keeps the local libraries and adds them to the profile.
 - Server unreachable but both devices on the same Wi-Fi: pairing over LAN works; server registration follows automatically later.
 - RTL: the 6-digit code is always left to right (digits in an LTR isolate).
-- Device limit: no technical limit; Inkstead Sync has a per-plan limit (SYN-16).
+- Device limit: none, technically or on any Inkstead Sync plan (SYN-16).
 
 **Data:**
 - The person's device list: signed log `{ idx, action: add | remove, devicePk, boxPk, name, platform, at, sig }` in the profile space.
@@ -915,10 +915,10 @@ Estimates for the hosted service (to be confirmed by the scale test):
    - iPad: StoreKit 2, auto-renewing subscriptions in one subscription group; the server verifies with the App Store Server API and receives App Store Server Notifications V2.
    - Android: Google Play Billing Library (version 7 or later); the server verifies with the Google Play Developer API and receives Real-time Developer Notifications (via Pub/Sub).
    - HarmonyOS: IAP Kit (subscriptions); the server verifies with the Huawei IAP server API and receives subscription notifications.
-4. Web payment: `inkstead.app/sync` with Mollie (iDEAL, Bancontact, SEPA direct debit, credit card) or Stripe. Where store rules allow it (in the EU under the DMA, for example) the app links to web payment; elsewhere it doesn't. The F-Droid build has web payment only.
+4. Web payment: `inkstead.app/sync` through Paddle as merchant of record (cards, PayPal, Apple Pay, Google Pay). Paddle collects and remits VAT and sales tax in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact, SEPA direct debit). Where store rules allow it (in the EU under the DMA, for example) the app links to web payment; elsewhere it doesn't. The F-Droid build has web payment only.
 5. The subscription belongs to the person, not the device or platform. Pay on the iPad and you also have sync on Android and HarmonyOS.
 6. After a valid purchase the server sets an `entitlement` (plan, source, expiry). The sync server only reads "plan and quota"; outside the billing module it doesn't know which store was used.
-7. Management: Settings > Inkstead Sync shows plan, usage (storage, devices), renewal date and "Manage subscription" (opens the store or the web page).
+7. Management: Settings > Inkstead Sync shows plan, storage used, paired devices, renewal date and "Manage subscription" (opens the store or the web page).
 
 **Settings:**
 - Plan and billing period (monthly or yearly).
@@ -928,11 +928,11 @@ Estimates for the hosted service (to be confirmed by the scale test):
 - Payment fails (expired card): the store's grace period (up to 16 days at Apple, configurable at Google and Huawei); after that, cancellation rules apply (SYN-16).
 - Subscribed through two stores at once: the app detects a second active purchase and warns. The one valid longest counts; the user has to cancel the other themselves (we can't do that on the store's behalf).
 - Refund through the store: the server receives the notification and downgrades the plan, with 7 days of grace.
-- Family sharing (Apple Family Sharing, Google Play Family Library): supported for the family plan; each family member is their own person with their own keys.
-- Tax: store prices include VAT per country; web invoices follow EU VAT rules (OSS).
+- Shared spaces: members join for free; only the owner needs Sync Plus (SYN-16).
+- Tax: store prices include VAT per country; on the web Paddle issues the invoices and handles VAT and sales tax as merchant of record.
 
 **Data:**
-- Server (hosted only): `accounts`, `entitlements`, store transaction IDs (hashed where possible). No payment details (those stay with the store or payment provider).
+- Server (hosted only): `accounts`, `entitlements`, store and Paddle or Mollie transaction IDs (hashed where possible). No payment details (those stay with the store or payment provider).
 - App: purchase state from the store API; `entitlement` in the cache.
 
 **Platform notes**
@@ -943,7 +943,7 @@ Estimates for the hosted service (to be confirmed by the scale test):
 **Done when:**
 - From tapping "Inkstead Sync" to sync running: under 60 s on all three platforms, payment included (store test environments).
 - A subscription bought on iPad works on Android and HarmonyOS within 10 s.
-- All store notifications (renewal, cancellation, refund, grace) are processed within 5 minutes (tested in the Apple, Google and Huawei sandboxes).
+- All store and Paddle notifications (renewal, cancellation, refund, grace) are processed within 5 minutes (tested in the Apple, Google, Huawei and Paddle sandboxes).
 - The billing module lives in the same open source repository behind a feature flag (`--features hosted`), so anyone can see what happens with account data.
 
 ---
@@ -954,17 +954,16 @@ Estimates for the hosted service (to be confirmed by the scale test):
 **Milestone:** M9
 
 **Behavior**
-1. Proposed pricing (VAT included, eurozone; pending owner approval, see Q-SYN-1):
+1. Pricing (VAT included, eurozone; same prices in every store and on the web):
 
 | Plan | Monthly | Yearly | Storage | Devices | Collaboration |
 |---|---|---|---|---|---|
-| Self-hosted, LAN, WebDAV, cloud folder | free | free | unlimited (your own storage) | unlimited | yes (own server) |
-| Inkstead Sync Basic | €2.49 | €24.99 | 10 GB | 5 | share with up to 3 people |
-| Inkstead Sync Plus | €4.99 | €49.99 | 100 GB | unlimited | unlimited sharing, up to 50 members per space |
-| Inkstead Sync Family | €7.99 | €79.99 | 500 GB shared | unlimited | up to 6 people in the family |
+| Self-hosted, LAN, WebDAV, own cloud (SYN-29) | free | free | your own storage | unlimited | yes (own server) |
+| Inkstead Sync | €2.99 | €24.99 | 50 GB | unlimited | join spaces others share with you |
+| Inkstead Sync Plus | €5.99 | €49.99 | 250 GB | unlimited | real-time collaboration, up to 10 people per space |
 
-   Also: 14-day free trial; 50 percent off for students and teachers (web payment with verification). Every app feature is free and works without a subscription.
-2. Storage counts the server log after compaction, snapshots and blobs, encrypted and rounded. Members you share with pay nothing; their edits in your space count toward the owner (Q-SYN-10).
+   No plan has a device limit. Also: 14-day free trial; 50 percent off for students and teachers (web payment with verification). Every app feature is free and works without a subscription.
+2. Storage counts the server log after compaction, snapshots and blobs, encrypted and rounded. Members of a shared space pay nothing, whatever plan they have or none; their edits count toward the owner (Q-SYN-10).
 3. At 80 percent: a notice explaining what uses the most space (for example "PDFs: 7.2 GB").
 4. At 100 percent: new blobs (PDF, audio, images) stop uploading. Text and ink (small updates) keep syncing up to 110 percent, so you never get stuck in the middle of a class. Above 110 percent the server goes read-only for those spaces. Everything keeps working locally.
 5. Cancellation:
@@ -978,9 +977,9 @@ Estimates for the hosted service (to be confirmed by the scale test):
 **Settings:** change plan (immediately, prorated), cancel, delete data.
 
 **Edge cases:**
-- Downgrading from Plus to Basic with 40 GB in use: the app warns first; after the switch the 100 percent rule applies until the user cleans up.
+- Downgrading from Sync Plus to Sync with 80 GB in use: the app warns first; after the switch the 100 percent rule applies until the user cleans up.
 - Shared space whose owner cancels: members get a notice, and the space goes read-only on the same schedule. A member can take over the space (becoming owner and payer) with no data loss.
-- Family plan: the admin sees per-person usage, not content.
+- Downgrading from Sync Plus while owning shared spaces: the spaces go read-only for members after the paid period, on the cancellation schedule below, unless a member with Sync Plus takes them over.
 
 **Data:** `entitlements` and `spaces.bytes_used` on the server.
 
@@ -1290,7 +1289,7 @@ volumes:
 
 ### SYN-23 Optional per-file encryption
 
-**Goal:** extra protection for sensitive notes (a diary, medical records), on the device itself and in cloud folders or backups too. Saber does this; we use an open format.
+**Goal:** extra protection for sensitive notes (a diary, medical records), on the device itself and in cloud folders or backups too. Saber does this; we use an open format. Locked notebooks (PAG-25) build on this feature, with biometric unlock, and sit behind the app lock (UI-26).
 **Milestone:** M8
 
 **Behavior**
@@ -1344,7 +1343,7 @@ volumes:
 3. Recipients see shared items under "Shared with me" in the sidebar and can drag them into a folder in their own library (also as a mount).
 4. Live collaboration uses the same sync as your own devices (SYN-04). Everyone sees each other's strokes and text within a second, and strokes in progress live (SYN-26).
 5. Stop sharing: the owner can stop sharing, and members lose access (key rotation). They keep a read-only copy of the last state, unless the owner chose "no copy when sharing stops" (best effort, see edge cases).
-6. Self-hosted: collaboration works between everyone on the same server. Collaboration across servers (federation) is not in 1.0 (Q-SYN-6).
+6. On Inkstead Sync the space owner needs Sync Plus; a space holds up to 10 people, and members don't pay (SYN-16). Self-hosted: collaboration works between everyone on the same server, with no member limit. Collaboration across servers (federation) is not in 1.0 (Q-SYN-6).
 7. Undo: everyone only undoes their own changes (SYN-01).
 8. Who wrote what: "Show authors" colors text and strokes per person (using the client ID to person mapping in the manifest). Version history also shows who made each change.
 
@@ -1356,7 +1355,7 @@ volumes:
 **Edge cases:**
 - Recipient doesn't have Inkstead: the invite link opens a page with download links for all stores; the invite continues after install.
 - Recipient is on another server: not possible in 1.0. The app says so and suggests the recipient create a (free) person on the owner's server.
-- 20 people on one page at once: works; presence messages are batched (SYN-26).
+- 20 people on one page at once (self-hosted): works; presence messages are batched (SYN-26).
 - Shared note with wikilinks to unshared notes: those links are gray for the recipient ("not shared").
 - Attachments (images, PDFs) of a shared note: copied along as blobs into the shared space.
 - "No copy when sharing stops" can't be enforced: a member can always take a screenshot or export. The app says so plainly.
@@ -1707,48 +1706,48 @@ sequenceDiagram
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-SYN-1 What prices and limits do we use for Inkstead Sync?**
-Proposal: the plan from SYN-16 (Basic €2.49 with 10 GB, Plus €4.99 with 100 GB, Family €7.99 with 500 GB; a year costs 10 months). Same prices in every store and on the web. Before M9, check with a beta tester survey and the actual per-user storage cost measured during the beta.
+Decision: two plans (SYN-16). Sync: €2.99/month or €24.99/year, 50 GB. Sync Plus: €5.99/month or €49.99/year, 250 GB, real-time collaboration with up to 10 people per space. Members of a shared space don't pay. No device limits. Same prices in every store and on the web. This is cheaper than Obsidian Sync for more storage, and free sync (SYN-29) means nobody is forced to pay.
 
 **Q-SYN-2 Is an email address required for the hosted service?**
-Proposal: no for store payments, yes for web payments. Sign-in always uses device keys and QR pairing, never a password.
+Decision: no for store payments, yes for web payments. Sign-in always uses device keys and QR pairing, never a password.
 
 **Q-SYN-3 Do we offer content-free push for background sync, including for self-hosters?**
 APNs and Push Kit require our own certificates, which a self-hosted server can't have.
-Proposal: yes. A small push gateway (`push.inkstead.app`) that only relays "something new in space X", with no content. Opt-in for self-hosters (`push_gateway = true`). On Android, UnifiedPush as well for builds without Google services.
+Decision: yes. A small push gateway (`push.inkstead.app`) that only relays "something new in space X", with no content. Opt-in for self-hosters (`push_gateway = true`). On Android, UnifiedPush as well for builds without Google services.
 
 **Q-SYN-4 Must the user confirm the recovery code during setup?**
-Proposal: yes, by typing back two groups. Skipping only after an explicit warning, with reminders after 7 days and after pairing a second device.
+Decision: yes, by typing back two groups. Skipping only after an explicit warning, with reminders after 7 days and after pairing a second device.
 
 **Q-SYN-5 One server codebase for SQLite and PostgreSQL?**
-Proposal: yes, with `sqlx` and a shared test suite. SQLite as the self-hosting default (one file, nothing to manage), PostgreSQL for the hosted service and large installs.
+Decision: yes, with `sqlx` and a shared test suite. SQLite as the self-hosting default (one file, nothing to manage), PostgreSQL for the hosted service and large installs.
 
 **Q-SYN-6 Is cross-server collaboration (federation) in 1.0?**
-Proposal: no. The protocol leaves room for it (person IDs include the server, messages are already end-to-end encrypted and signed). Federation after 1.0.
+Decision: no. The protocol leaves room for it (person IDs include the server, messages are already end-to-end encrypted and signed). Federation after 1.0.
 
 **Q-SYN-7 Do we sync a vault's `.obsidian/` folder?**
-Proposal: yes, as normal files (blobs and text), except `workspace*.json`, `cache` and `.obsidian/plugins/*/data.json`, which may contain secrets. Configurable through `.inksteadignore`.
+Decision: yes, by default, as normal files (blobs and text), except `workspace*.json`, `cache` and `.obsidian/plugins/*/data.json`, which may contain secrets. Configurable through `.inksteadignore`.
 
 **Q-SYN-8 Do we integrate Google Drive, OneDrive and Dropbox through their APIs?**
-Decided: yes, as free sync (SYN-29). The system-picker folder from SYN-20 stays available for people who want their notes as plain files in their own cloud.
+Decision: yes, as free sync (SYN-29). The system-picker folder from SYN-20 stays available for people who want their notes as plain files in their own cloud.
 
 **Q-SYN-9 What license does the sync server get?**
-Proposal: AGPL-3.0 for `sync-server/`, so nobody can run a closed hosted copy without sharing the source. The core and apps follow whatever license the repository gets (see [open-questions.md](open-questions.md)). The protocol (`docs/sync-protocol.md`) under CC BY 4.0, so servers under other licenses are possible.
+Decision: AGPL-3.0 for `sync-server/`, so nobody can run a closed hosted copy without sharing the source. The core and apps are GPL-3.0-or-later with an app store additional permission (see [decisions.md](decisions.md)). The protocol (`docs/sync-protocol.md`) under CC BY 4.0, so servers under other licenses are possible.
 
 **Q-SYN-10 Do members of a shared space pay?**
-Proposal: no. Members without a subscription join for free; storage counts toward the owner. That makes sharing with classmates easy and gives owners a reason to subscribe.
+Decision: no. Members without a subscription join for free; storage counts toward the owner. That makes sharing with classmates easy and gives owners a reason to subscribe.
 
 **Q-SYN-11 How long do we keep data after cancellation?**
-Proposal: 30 days read-only plus 60 days stored, 90 days in total, with notices at 30, 7 and 1 day(s). Local data always stays.
+Decision: 30 days read-only plus 60 days stored, 90 days in total, with notices at 30, 7 and 1 day(s). Local data always stays.
 
 **Q-SYN-12 Do we accept that the server sees the number of documents and their (blinded) activity?**
 Hiding it completely is possible (everything in one stream per space), but then the server can't compact per document and the log grows without bound.
-Proposal: yes, accept it and document it honestly (SYN-28). Round sizes to leak less.
+Decision: yes, accept it and document it honestly (SYN-28). Round sizes to leak less.
 
 **Q-SYN-13 Which web payment provider do we use?**
-Proposal: Mollie (Dutch, supports iDEAL and Bancontact, subscriptions through Mollie Subscriptions), with Stripe as the alternative outside the Benelux. Only show web payment in the app where store rules allow it.
+Decision: Paddle as merchant of record. It handles VAT and sales tax in every country, which a small team can't do by hand. Mollie stays as a fallback for Benelux-only payment methods. Only show web payment in the app where store rules allow it.
 
-**Q-SYN-14 How many devices does the Basic plan allow?**
-Proposal: 5. That covers a tablet, a phone and a spare; Plus and Family are unlimited. A device limit is easier to explain than a traffic limit.
+**Q-SYN-14 How many devices does a plan allow?**
+Decision: no device limit on any plan. Device limits annoy people who own a tablet, a phone and a laptop.

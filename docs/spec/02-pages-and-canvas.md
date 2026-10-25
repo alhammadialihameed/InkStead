@@ -24,7 +24,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 | [PAG-07](#pag-07-add-and-insert-pages) | Add and insert pages | M1 |
 | [PAG-08](#pag-08-page-overview-with-thumbnails) | Page overview with thumbnails | M1 |
 | [PAG-09](#pag-09-page-navigation-and-view-modes) | Page navigation and view modes | M1 |
-| [PAG-10](#pag-10-bookmarks) | Bookmarks | M4 |
+| [PAG-10](#pag-10-bookmarks) | Bookmarks | M1 |
 | [PAG-11](#pag-11-multi-level-outline) | Multi-level outline | M4 |
 | [PAG-12](#pag-12-links-between-pages-and-notes) | Links between pages and notes | M4 |
 | [PAG-13](#pag-13-infinite-whiteboard) | Infinite whiteboard | M4 |
@@ -39,6 +39,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 | [PAG-22](#pag-22-planners-with-calendar-integration) | Planners with calendar integration | M6 |
 | [PAG-23](#pag-23-dark-paper-and-smart-color-inversion) | Dark paper and smart color inversion | M2 |
 | [PAG-24](#pag-24-notebook-format-bookjson-and-structure-sync) | Notebook format `book.json` and structure sync | M0 / M1 / M2b |
+| [PAG-25](#pag-25-locked-notebooks) | Locked notebooks | M9 |
 
 ---
 
@@ -409,7 +410,7 @@ What you write on: notebooks and pages, paper sizes and templates, the infinite 
 ### PAG-10 Bookmarks
 
 **Goal:** mark important pages and find them again fast.
-**Milestone:** M4
+**Milestone:** M1 (with the page overview, Q-PAG-15)
 
 **Behavior**
 1. Tap the bookmark icon at the top right of the page (or in the page menu) to toggle a bookmark.
@@ -787,7 +788,7 @@ Content is a markdown subset (CommonMark inline, headings, lists, tasks) so it s
 - "Lock images automatically after placing": off (default).
 
 **Edge cases:**
-- Locking is not security: anyone with access can unlock. Real protection comes from encryption (SYN, Q-PAG-11).
+- Locking is not security: anyone with access can unlock. Real protection comes from locked notebooks (PAG-25).
 - Another device unlocks while you're writing here: the state updates immediately.
 - A locked page can be deleted, after an extra confirmation.
 - Search and export work on locked pages.
@@ -997,53 +998,93 @@ Content is a markdown subset (CommonMark inline, headings, lists, tasks) so it s
 
 ---
 
-## Open questions
+### PAG-25 Locked notebooks
+
+**Goal:** lock one notebook so nobody can read it without your Face ID, fingerprint or password, on the device and in cloud folders and backups too. Samsung Notes has this, and Goodnotes users ask for it.
+**Milestone:** M9
+
+**Behavior**
+1. "Lock notebook" in the notebook's context menu in the library, or in the notebook menu. The first time, the user sets the password for encrypted notes (or reuses it, SYN-23) and can turn on biometric unlock.
+2. The core encrypts the notebook with per-file encryption (SYN-23): every page, the structure, assets and audio. `.svg` previews and thumbnails are deleted; the library shows the cover with a lock.
+3. Opening the notebook asks for Face ID, fingerprint or face unlock, with the password as fallback. Decrypted content lives only in memory.
+4. The notebook locks again after the auto-lock time, or right away with "Lock now" in the notebook menu.
+5. "Remove lock" (password required) turns it back into normal files.
+6. This is separate from the app lock (UI-26), which only covers the interface. A locked notebook stays unreadable with the app open and with the files copied elsewhere.
+
+**Settings:**
+- Auto-lock after: shared with SYN-23 (default 5 minutes).
+- Use biometrics: shared with SYN-23 (default off).
+- Show title in library: on (default). Off shows "Locked notebook".
+
+**Edge cases:**
+- Password forgotten and no recovery code: the notebook can't be opened, by us either. The lock sheet says so before locking.
+- Sync and sharing keep working as in SYN-23: other devices and members see the notebook but need the password.
+- Search: never indexed and never in system search (ORG). Searching inside works after unlocking, in memory only.
+- Biometrics change: the keystore key is invalidated. Unlock once with the password and biometrics are set up again.
+- A link into a locked notebook (PAG-12) shows the unlock prompt; its preview shows the title only.
+- Export requires unlocking and warns that the result is unencrypted (SYN-21).
+
+**Data:** `Name.ink/p-<id>.inkj.age`, `book.json.age`, and `.age` files in `assets/` and `audio/`. A plain `book.json` keeps only `id`, `title` (empty when hidden), `cover` and `encrypted: { scheme: "age-scrypt", recipients }`. CRDT updates are encrypted with the file key (SYN-23). Lock state syncs.
+
+**Platform notes**
+- iPad: key behind `SecAccessControlCreateWithFlags(.biometryCurrentSet)`; hide the window snapshot while a locked notebook is open, as in UI-26.
+- Android: Keystore key with `BiometricPrompt.CryptoObject`; `FLAG_SECURE` on the notebook screen.
+- HarmonyOS: HUKS key with User Authentication Kit; `window.setWindowPrivacyMode(true)`.
+
+**Done when:**
+- Every page of a locked notebook opens outside Inkstead with `age -d` and the password.
+- While locked, no readable content of the notebook exists on the device (library, cache, index, thumbnails, log), checked by searching for known text box words and stroke IDs.
+- A locked 200-page notebook shows its first page within 1 s of biometric unlock on the reference tablets.
+
+---
+
+## Decisions
 
 **Q-PAG-1 Page file names: by position (`p001.inkj`) or by fixed ID (`p-7f3k9q2m.inkj`)?**
 ARCHITECTURE.md shows `p001.inkj`. Positional numbers have to be renamed on every move, which clashes with sync between devices.
-Proposal: fixed ID as file name, order only in `book.json`. Update ARCHITECTURE.md.
+Decision: fixed ID as file name, order only in `book.json`. Update ARCHITECTURE.md.
 
 **Q-PAG-2 Default paper size per language, or always A4?**
-Proposal: per region: A4 everywhere, Letter for the US and Canada. Users can always change it.
+Decision: per region: A4 everywhere, Letter for the US and Canada. Users can always change it.
 
 **Q-PAG-3 Where do custom templates live: in the notebook, in the library, or both?**
-Proposal: both. A catalog in `.inkstead/templates/` for reuse, plus a copy in each notebook that uses the template, so a shared notebook is complete.
+Decision: both. A catalog in `.inkstead/templates/` for reuse, plus a copy in each notebook that uses the template, so a shared notebook is complete.
 
 **Q-PAG-4 Do objects (text boxes, images) go in the `.inkj` or in a separate file per page?**
-Proposal: in the `.inkj` under `objects`, with the files themselves in `assets/`. One file per page keeps things simple and the z-order with strokes is always consistent.
+Decision: in the `.inkj` under `objects`, with the files themselves in `assets/`. One file per page keeps things simple and the z-order with strokes is always consistent.
 
 **Q-PAG-5 Is text box content a markdown subset?**
-Proposal: yes: CommonMark inline, headings, lists and tasks. Readable without Inkstead, consistent with the markdown side, and it makes "convert to note" easy.
+Decision: yes: CommonMark inline, headings, lists and tasks. Readable without Inkstead, consistent with the markdown side, and it makes "convert to note" easy.
 
 **Q-PAG-6 Sticker background removal on Android without Google Play services?**
 ML Kit doesn't work on F-Droid installs or older Huawei tablets.
-Proposal: a small open segmentation model in the core as fallback, so the feature works everywhere. If that doesn't make M4, disable the option there for now with an explanation.
+Decision: a small open segmentation model in the core as fallback, so the feature works everywhere. If that doesn't make M4, disable the option there for now with an explanation.
 
 **Q-PAG-7 Convert HEIC photos to JPEG on import?**
-Proposal: yes, by default (quality 90), so the `.svg` preview works in every browser. With "original" quality the HEIC is kept with a JPEG preview.
+Decision: yes, by default (quality 90), so the `.svg` preview works in every browser. With "original" quality the HEIC is kept with a JPEG preview.
 
 **Q-PAG-8 Which sticker packs ship with the app, and under what license?**
-Proposal: a small set of our own (school, planner, arrows) under CC0, plus an emoji set under an open attribution license (Twemoji graphics under CC BY 4.0, for example). No marketplace in 1.0.
+Decision: a small set of our own (school, planner, arrows) under CC0, plus an emoji set under an open attribution license (Twemoji graphics under CC BY 4.0, for example). No marketplace in 1.0.
 
 **Q-PAG-9 Planners: Hijri calendar and first day of the week in 1.0?**
-Proposal: yes. Hijri as an optional secondary date (Umm al-Qura via ICU) and a free choice of first weekday. Little work, and it matters to Arabic users.
+Decision: yes. Hijri as an optional secondary date (Umm al-Qura via ICU) and a free choice of first weekday. Little work, and it matters to Arabic users.
 
 **Q-PAG-10 Is a whiteboard its own document type or a page type inside a notebook?**
-Proposal: a page type. "New whiteboard" creates a notebook with one whiteboard page. Notebooks can then mix normal pages and whiteboards, and there's only one format.
+Decision: a page type. "New whiteboard" creates a notebook with one whiteboard page. Notebooks can then mix normal pages and whiteboards, and there's only one format.
 
 **Q-PAG-11 Lock notebooks with a passcode or Face ID in 1.0?**
-Proposal: no. A standalone lock is false security, since the files stay readable in the folder. Real protection comes from optional per-file encryption (SYN, M8), possibly unlocked with biometrics.
+Decision: yes, both in M9. App lock with Face ID, fingerprint or passcode (UI-26), and locked notebooks (PAG-25) built on per-file encryption (SYN-23) with biometric unlock. Samsung Notes has this and people ask for it in Goodnotes; the encryption also keeps the files themselves protected in the folder.
 
 **Q-PAG-12 Merged table cells in 1.0?**
-Proposal: no. It makes the table data model and sync much more complex. Revisit after 1.0.
+Decision: no. It makes the table data model and sync much more complex. Revisit after 1.0.
 
 **Q-PAG-13 Calendar integration read-only, or also create events from a planner?**
-Proposal: read-only in 1.0, plus "put on page". Writing events to the system calendar comes after 1.0.
+Decision: read-only in 1.0, plus "put on page". Writing events to the system calendar comes after 1.0.
 
 **Q-PAG-14 Is `[[Biology.ink#p-7f3k9q2m]]` the right link form from markdown to a handwritten page?**
 It has to match what the markdown spec (MD) settles on, and Obsidian shows it as a normal (non-working) link.
-Proposal: yes, this form, with the fixed IDs as fallback. Align with the markdown spec before M4 starts.
+Decision: yes, this form, with the fixed IDs as fallback. Align with the markdown spec before M4 starts.
 
 **Q-PAG-15 Bookmarks, outline and links in M4, or bookmarks already in M1?**
 The roadmap doesn't mention them explicitly. Bookmarks are small and belong with the page overview.
-Proposal: bookmarks in M1 (with the overview), outline and links in M4. Update the roadmap to match.
+Decision: bookmarks in M1 (with the overview), outline and links in M4.

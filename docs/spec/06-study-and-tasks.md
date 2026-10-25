@@ -4,7 +4,7 @@ This part makes Inkstead a place to study and plan your day: checklists like Goo
 
 Reference apps: Notability (Learn: quizzes, spaced repetition flashcards, study timer, focus mode, colored laser pointer, planners), Goodnotes (Study Sets, planners linked to a real calendar), Noteful (study timer that keeps running when the app is closed), StarNote (presentation mode when screen sharing, tape for self-testing), OneNote (tasks and tags), Niman (Keep-style checklists, flashcards with a study section, presentations from markdown, todo.txt and calendar.txt with highlighting and their own screens, reminders), Obsidian (compatible syntax).
 
-**Principle:** everything lives in plain text files that also work outside Inkstead. Flashcards use the syntax of the Obsidian Spaced Repetition plugin. Tasks use the syntax of the Obsidian Tasks plugin. todo.txt and calendar.txt follow their own open formats. What does not fit in a text file (review history) goes in readable JSONL under `.inkstead/study/`.
+**Principle:** everything lives in plain text files that also work outside Inkstead. Flashcards use the syntax of the Obsidian Spaced Repetition plugin. Tasks use the syntax of the Obsidian Tasks plugin. todo.txt and calendar.txt follow their own open formats. What does not fit in a text file (review history) goes in readable JSONL under `.inkstead/study/`. Review data only goes into the markdown itself in vaults that use the Obsidian Spaced Repetition plugin.
 
 **Reference tablets:** performance requirements apply to the reference tablets in [00-overview.md](00-overview.md#reference-tablets) (iPad (A16), Samsung Galaxy Tab S9 FE, Huawei MatePad 11.5 with HarmonyOS NEXT) unless stated otherwise.
 
@@ -27,7 +27,7 @@ Reference apps: Notability (Learn: quizzes, spaced repetition flashcards, study 
 | [LRN-13](#lrn-13-todotxt-with-highlighting-and-its-own-screen) | todo.txt with highlighting and its own screen | M6 |
 | [LRN-14](#lrn-14-calendartxt-with-highlighting-and-its-own-screen) | calendar.txt with highlighting and its own screen | M6 |
 | [LRN-15](#lrn-15-planners-linked-to-the-calendar) | Planners linked to the calendar | M6 |
-| [Open questions](#open-questions) | Q-LRN-1 to Q-LRN-12 | |
+| [Decisions](#decisions) | Q-LRN-1 to Q-LRN-12 | |
 
 ## Shared building blocks
 
@@ -199,7 +199,7 @@ type: checklist
 - Decks per folder too: **off** (on: every folder under `Flashcards/` becomes a deck).
 - Cloze forms: **`==…==` and `{{…}}` on**, `**…**` off (otherwise bold text turns into gaps too easily).
 - Separators: **`::`, `:::`, `?`, `??`** (configurable).
-- Write review data into the file (`<!--SR:…-->`): **on**.
+- Write review data into the file (`<!--SR:…-->`): **only in vaults with the Obsidian Spaced Repetition plugin**, or never. There is no option to write it elsewhere (Q-LRN-3).
 
 **Edge cases:**
 - `::` in regular text without a deck tag: not a card.
@@ -210,9 +210,11 @@ type: checklist
 - Duplicate cards (same question and answer in the same deck): the editor shows a warning; they are scheduled separately.
 - Arabic cards: question and answer each get their own direction. `::` and `?` work the same in both directions.
 - Very large decks (50,000 cards): parsing runs in the core, in the background, incrementally per file.
+- Plugin installed in a vault later: comments are written from each card's next review. Plugin removed: existing comments stay, no new ones are written.
+- `<!--SR:…-->` comments in a file outside a plugin vault (copied in from elsewhere): read once to import the schedule (LRN-04 step 7), then left as they are. The review history wins.
 
 **Data:**
-- Plain markdown, for example `Flashcards/Biology.md`:
+- Plain markdown, for example `Flashcards/Biology.md` in a vault with the Spaced Repetition plugin. Outside such a vault the same file has no `<!--SR:…-->` lines and the schedule lives only in the review history (LRN-04).
 
 ```markdown
 ---
@@ -237,6 +239,7 @@ The ==ribosome== makes proteins.
 <!--SR:!2026-10-27,1,230-->
 ```
 
+- Plugin detection: the vault has `.obsidian/plugins/obsidian-spaced-repetition/` and the plugin is listed in `.obsidian/community-plugins.json`. The core checks on open and through the file watcher.
 - The comment `<!--SR:!date,interval,ease-->` follows the Obsidian plugin exactly. Bidirectional or multi-gap cards get several blocks in a row. Inkstead writes the due date, the interval in days, and an ease value derived from FSRS difficulty (see LRN-04), so the user can keep reviewing in Obsidian.
 - Card identity: in the CRDT of each markdown file the core keeps a card table (Yrs `Map`) with a fixed ID per card (`c_<ULID>`) and a `StickyIndex` at the card's position. Edits in Inkstead move the index along, so the ID stays. After edits outside Inkstead the core re-matches on text (same question, or over 80% similarity at the same position). No extra IDs go into the markdown file.
 - Sync: the markdown file and card table sync together as one CRDT document.
@@ -250,6 +253,7 @@ The ==ribosome== makes proteins.
 **Done when:**
 - An Obsidian vault with 5,000 Spaced Repetition plugin cards imports without loss: same card count and same due dates (test vault in CI).
 - After reviewing in Inkstead, the Obsidian plugin reads the updated `<!--SR:…-->` comments without errors.
+- In a library without the plugin, a full review session leaves every markdown file byte-identical.
 - Parsing 50,000 cards takes under 3 seconds on the typical reference tablets; a change in one file is processed in under 50 ms.
 - A card whose question is edited in Inkstead keeps its history (test with 100 edits).
 
@@ -266,7 +270,7 @@ The ==ribosome== makes proteins.
 - FSRS adapts to the user: its parameters are trained on your own reviews, on the device.
 - You pick your target retention (for example 90%). SM-2 cannot do that.
 - There is a good open Rust implementation, the crate `fsrs` (fsrs-rs, BSD-3-Clause), with scheduler and trainer. It fits straight into the core.
-- SM-2 stays only for compatibility: the ease value in `<!--SR:…-->`, and importing cards already reviewed in Obsidian.
+- SM-2 stays only for compatibility: the ease value in `<!--SR:…-->` (in vaults with the plugin), and importing cards already reviewed in Obsidian.
 
 **Behavior**
 1. After each rating (LRN-05) the core uses FSRS-6 to compute new stability and difficulty, and the next date at the target retention.
@@ -276,7 +280,7 @@ The ==ribosome== makes proteins.
 5. Load balancing: within the fuzz range the core picks the day with the fewest scheduled cards.
 6. Training: once a deck preset has 1,000 reviews, the core trains the 21 FSRS-6 parameters on the device. After that, monthly or every 1,000 new reviews, while charging. The user sees the improvement ("prediction error from 6.1% to 4.3%") and can revert to the defaults.
 7. Importing from SM-2: for a card with an `<!--SR:…-->` comment but no history in Inkstead, the core sets initial stability to the existing interval and derives difficulty from the ease value.
-8. Writing back to the SM-2 comment: after each review the core writes the new date and interval into the comment. Ease becomes `ease = round(130 + (10 − difficulty) × 20)`, clamped to 130 to 350.
+8. Writing back to the SM-2 comment, only in vaults with the Spaced Repetition plugin (LRN-03): after each review the core writes the new date and interval into the comment. Ease becomes `ease = round(130 + (10 − difficulty) × 20)`, clamped to 130 to 350.
 9. Day boundary: a study day starts at 04:00 local time.
 
 **Settings:** (per deck preset; one preset applies to one or more decks)
@@ -294,7 +298,7 @@ The ==ribosome== makes proteins.
 - Long break (backlog of 1,000 cards): the core sorts by lowest current retrievability first, so the most at-risk cards come first. The app offers to spread the backlog over 7 days.
 - Reviewed on two devices at once, offline: both reviews go into the history. The core recomputes state over all reviews in time order, so every device ends up with the same result.
 - Device clock wrong: reviews timestamped more than 1 hour in the future get the sync server's receive time.
-- History lost (e.g. only the markdown was copied): the core falls back to the `<!--SR:…-->` comment (step 7).
+- History lost (e.g. only the markdown was copied): the core falls back to the `<!--SR:…-->` comment (step 7) where there is one. Without it the cards start as new, which is why the history is in every backup.
 - Card suspended or buried: recorded as an event in the history, not in the markdown file.
 - Training fails or produces worse parameters: the old ones stay.
 
@@ -308,7 +312,7 @@ The ==ribosome== makes proteins.
 - `kind` is `learn`, `review`, `relearn`, `manual`, `suspend`, `unsuspend`, `bury` or `reset`.
 - Parameters per deck preset in `.inkstead/study/fsrs.json` (`{"presets":{"Default":{"w":[…21 numbers…],"retention":0.9,"decks":["biology"]}}}`), synced.
 - Current state per card (stability, difficulty, due date) in the index (`index.sqlite` (app-private storage, ORG-08), table `srs_state`), rebuildable from the history.
-- Due date and interval also in the markdown file (LRN-03).
+- Due date and interval also in the markdown file, in vaults with the Spaced Repetition plugin (LRN-03).
 
 **Platform notes**
 - All three: the algorithm, training and scheduling live in the core. Training uses the CPU backend of the `fsrs` crate (built on `burn`) in a background job (see the background jobs section in [05-audio-and-recognition.md](05-audio-and-recognition.md)).
@@ -358,7 +362,7 @@ The ==ribosome== makes proteins.
 - Accessibility: every button has a label for VoiceOver, TalkBack and the HarmonyOS screen reader; flipping works with a screen reader gesture.
 
 **Data:**
-- Each rating: one line in the review history (LRN-04), plus the updated `<!--SR:…-->` in the markdown file.
+- Each rating: one line in the review history (LRN-04), plus the updated `<!--SR:…-->` in the markdown file in vaults with the plugin (LRN-03).
 - Time per card (`ms`) in the history, capped at 60 seconds (longer counts as 60).
 - Statistics are computed from the history; nothing extra is stored.
 - The study streak lives in the index, rebuildable.
@@ -479,7 +483,7 @@ masks:
 <!--SR:!2026-10-29,4,270!2026-10-30,5,270!2026-10-27,1,230-->
 ````
 
-- The `<!--SR:…-->` comment has one block per shape, in `id` order.
+- The `<!--SR:…-->` comment has one block per shape, in `id` order. Like other cards, it is only written in vaults with the Spaced Repetition plugin (LRN-03).
 - Sync: like regular markdown.
 
 **Platform notes**
@@ -1000,46 +1004,46 @@ x 2026-10-24 2026-10-22 Call the dentist @phone pri:C
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-LRN-1 FSRS or SM-2 for flashcard scheduling?**
-*Proposal:* FSRS-6 via the crate `fsrs`. It is more accurate, adapts to the user, lets the user pick retention, and is Anki's default. SM-2 only for compatibility with the `<!--SR:…-->` comment.
+Decision: FSRS-6 via the crate `fsrs`. It is more accurate, adapts to the user, lets the user pick retention, and is Anki's default. SM-2 only for compatibility with the `<!--SR:…-->` comment.
 
 **Q-LRN-2 Where does the review history live?**
 The markdown file has no room for it without clutter, and `.inkstead/` is otherwise mostly a rebuildable index.
-*Proposal:* in `.inkstead/study/reviews-<year>.jsonl`, synced through the CRDT and explicitly included in backups and the .zip export. Document it as "not rebuildable" in the library spec.
+Decision: in `.inkstead/study/reviews-<year>.jsonl`, synced through the CRDT and explicitly included in backups and the .zip export. Document it as "not rebuildable" in the library spec.
 
 **Q-LRN-3 Do we write `<!--SR:…-->` comments into markdown by default?**
 Upside: Obsidian can keep reviewing. Downside: comments in your text.
-*Proposal:* yes, on by default, like the Obsidian plugin. Users who do not want them can turn it off; scheduling then lives only in the history.
+Decision: only in vaults where the Obsidian Spaced Repetition plugin is present (LRN-03). There the comments let the user keep reviewing in Obsidian. Elsewhere nobody reads them, so the schedule lives in the review history and notes stay clean.
 
 **Q-LRN-4 Do reminders fire on all devices or just one?**
-*Proposal:* all devices by default, dismissed on the others as soon as one handles it (through sync). Can be turned off per device.
+Decision: all devices by default, dismissed on the others as soon as one handles it (through sync). Can be turned off per device.
 
 **Q-LRN-5 Do we ask for exact alarms on Android?**
 Without this permission reminders can be up to 10 minutes late. Google Play only allows `USE_EXACT_ALARM` for alarm clock and calendar apps.
-*Proposal:* use `SCHEDULE_EXACT_ALARM` and ask at the first reminder with a short explanation. Without it, fall back to a 10-minute window and say so.
+Decision: use `SCHEDULE_EXACT_ALARM` and ask at the first reminder with a short explanation. Without it, fall back to a 10-minute window and say so.
 
 **Q-LRN-6 Which task syntax do we write: Tasks emoji or Dataview fields?**
-*Proposal:* read both, write Tasks emoji by default (the most common in Obsidian), with `(@date time)` for reminders. Dataview fields as a setting.
+Decision: read both, write Tasks emoji by default (the most common in Obsidian), with `(@date time)` for reminders. Dataview fields as a setting.
 
 **Q-LRN-7 Do we pre-generate a full year of lines in calendar.txt?**
 That is how the format is meant to work, but it adds 365 lines at once.
-*Proposal:* yes, per the format, one year at a time on request. As a setting, the app can also work without pre-generated lines (adding only days that have items).
+Decision: yes, per the format, one year at a time on request. As a setting, the app can also work without pre-generated lines (adding only days that have items).
 
 **Q-LRN-8 Do we offer Hijri dates in planners and calendar.txt?**
-*Proposal:* yes, as an option, off by default. It is cheap (ICU4X handles it) and valuable for Arabic users. Display only; dates in files stay Gregorian.
+Decision: yes, as an option, off by default. It is cheap (ICU4X handles it) and valuable for Arabic users. Display only; dates in files stay Gregorian.
 
 **Q-LRN-9 Are handwriting cards a snapshot or a live link?**
 A live link changes the card whenever you edit the page, even when you did not mean to.
-*Proposal:* snapshot (SVG or PNG) with an "Update from source" button and a card icon on the source page.
+Decision: snapshot (SVG or PNG) with an "Update from source" button and a card icon on the source page.
 
 **Q-LRN-10 Are annotations made while presenting kept?**
-*Proposal:* temporary by default; with "Keep annotations" they go into their own layer (`.slides.inkj`). Regular ink in a notebook is always saved.
+Decision: temporary by default; with "Keep annotations" they go into their own layer (`.slides.inkj`). Regular ink in a notebook is always saved.
 
 **Q-LRN-11 Do we turn on Do Not Disturb in focus mode on Android?**
 It needs a sensitive permission (notification policy access).
-*Proposal:* as an option, off by default, with a clear explanation. On iPad, work through the Focus filter. On HarmonyOS, in-app focus mode only.
+Decision: as an option, off by default, with a clear explanation. On iPad, work through the Focus filter. On HarmonyOS, in-app focus mode only.
 
 **Q-LRN-12 Do we generate quiz questions with a language model in 1.0?**
-*Proposal:* yes, opt-in through the AI engine (AUD-15), always as a draft the user reviews first. Local model by default; an external engine only with AUD-20 consent.
+Decision: yes, opt-in through the AI engine (AUD-15), always as a draft the user reviews first. Local model by default; an external engine only with AUD-20 consent.

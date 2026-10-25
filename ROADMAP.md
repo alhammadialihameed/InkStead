@@ -6,11 +6,13 @@ Order inside a milestone: core first, then iPad, Android and HarmonyOS in parall
 
 ## M0: Foundation
 
-- [ ] Repo layout, license, CI
+- [ ] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0 for the sync server), CI
 - [ ] Rust core with Swift, Kotlin and ArkTS bindings (hello world on all three)
 - [ ] Library and ink format specs in `docs/`
 - [ ] Empty apps with navigation and a tablet sidebar layout
 - [ ] CRDT-based data model (yrs) from day one, so live sync doesn't have to be bolted on later
+- [ ] Design tokens as JSON, generated into Swift, Kotlin and ArkTS
+- [ ] Confirm which regions AppGallery serves HarmonyOS NEXT apps in
 
 ## M1: Pen and notebooks
 
@@ -52,6 +54,7 @@ Comes early because everything after it has to fit the sync model.
 - [ ] EPUB reader with highlights and notes
 - [ ] Annotations stored as Markdown next to the file
 - [ ] Excerpt pen: clip part of a PDF into a note with a link back to the source
+- [ ] Fill in PDF forms (text fields, checkboxes, radio buttons)
 - [ ] Import Office files and web pages as PDF
 
 ## M4: Advanced pen and canvas
@@ -101,6 +104,7 @@ Comes early because everything after it has to fit the sync model.
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
 - [ ] Version history per note
 - [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
+- [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors
 - [ ] Optional per-file encryption
 - [ ] Real-time collaboration
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
@@ -110,7 +114,18 @@ Comes early because everything after it has to fit the sync model.
 - [ ] Two notes side by side, tabs, picture-in-picture
 - [ ] Custom toolbar, eye comfort mode, e-ink mode
 - [ ] Folder colors, covers, pinned notes
+- [ ] Local graph of the current note's links
+- [ ] App lock and locked notebooks
+- [ ] Phone layouts on all three platforms; Mac through the iPad app
 - [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
-- [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery
+- [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
+
+## After 1.0
+
+- Full vault graph
+- Windows and Linux apps
+- HarmonyOS NEXT in mainland China, and Simplified Chinese
+- Our own handwriting recognition model, Arabic first
+- BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers

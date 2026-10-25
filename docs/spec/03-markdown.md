@@ -37,6 +37,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 | [MD-19](#md-19-database-views-table-and-kanban) | Database views: table and kanban | M6 |
 | [MD-20](#md-20-presentations-from-markdown) | Presentations from markdown | M6 |
 | [MD-21](#md-21-compatibility-with-an-existing-obsidian-vault) | Compatibility with an existing Obsidian vault | M2 (additions in M6) |
+| [MD-22](#md-22-local-graph) | Local graph | M9 |
 
 ---
 
@@ -101,12 +102,12 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 1. The core parses with **comrak** (CommonMark and GFM, with source positions via `sourcepos`). Enabled extensions: `table`, `strikethrough`, `autolink`, `tasklist`, `tagfilter`, `footnotes`, `front_matter_delimiter = "---"`, `math_dollars`, `wikilinks_title_after_pipe` and `alerts`.
 2. The core adds its own AST passes for `![[embed]]`, `#tag`, `^block-id`, `==highlight==`, `%%comment%%`, inline footnotes `^[text]`, callouts with type, title and folding (MD-16), and Pandoc fenced divs for columns (MD-17, as a line-level preprocessing step).
 3. Precedence when rules conflict: Obsidian extensions (wikilinks, embeds, tags, comments, highlights, callouts) first, then GFM, then CommonMark. So `[[foo]]` is always a wikilink even if a `[foo]: url` reference exists, `www.example.com` becomes a link (GFM autolink) even though CommonMark wouldn't, and `<script>` is escaped (GFM tagfilter).
-4. Soft line breaks count as a space in an Inkstead library (CommonMark and GFM). In an Obsidian vault the core follows `strictLineBreaks` from `.obsidian/app.json` (Obsidian's default treats a single Enter as a line break). See Q-MD-2.
+4. A single line break is shown as a line break, like Obsidian and Bear. With strict line breaks on, it counts as a space (CommonMark and GFM). In an Obsidian vault the core follows `strictLineBreaks` from `.obsidian/app.json`. The file is valid markdown either way. See Q-MD-2.
 5. Per block, the core hands the apps a render structure: block type, source range (UTF-16 offsets), style ranges (bold, italic, link, tag, code) and references to rich content (math, diagram, embed). The apps parse nothing themselves.
 6. Task lists: `- [ ]` is open, `- [x]` or `- [X]` is done. Other markers (`- [/]`, `- [-]`, `- [>]`) are preserved and shown as "other" with the character in the box, as many Obsidian themes do. Tapping only toggles between open and done.
 
 **Settings:**
-- Treat soft line breaks as line breaks: off in an Inkstead library; follows `.obsidian/app.json` in a vault.
+- Strict line breaks (CommonMark): off. In a vault this follows `strictLineBreaks` in `.obsidian/app.json`.
 - Show raw HTML: on (with GFM tagfilter). Off shows HTML as text.
 
 **Edge cases:**
@@ -122,7 +123,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 - HarmonyOS: same, via N-API (ohos-rs).
 
 **Done when:**
-- 100% of the CommonMark spec tests (0.31.2) pass, except where the GFM spec differs; there the GFM tests pass.
+- With strict line breaks on, 100% of the CommonMark spec tests (0.31.2) pass, except where the GFM spec differs; there the GFM tests pass.
 - 100% of the GFM spec tests for tables, strikethrough, autolinks, task lists and tagfilter pass.
 - An in-house suite of at least 300 cases for the Obsidian extensions passes, using Obsidian 1.15 rendering as the reference.
 - Parsing 10 MB of markdown takes ≤ 150 ms on a reference tablet; reparsing after an edit in one block takes ≤ 2 ms.
@@ -383,6 +384,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 3. An unlinked mention has a **Link** button. It replaces the text with `[[Title]]`, or `[[Title|text]]` if the text differs (other casing, an alias). "Link all" does this for every mention in one note.
 4. Backlinks also come from annotation files (`.pdf.md`, `.epub.md`), link objects in notebooks (PAG) and flashcards (LRN), since they all share one index.
 5. A second tab, **Outgoing links**, lists links from this note with dead links on top.
+6. A third tab, **Graph**, shows the local graph (MD-22, M9).
 
 **Settings:**
 - Panel position: below the note (below the note, right panel, hidden).
@@ -1013,17 +1015,17 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
    - Themes and CSS snippets.
    - Workspace layout (`workspace.json`), graph settings, hotkeys.
    - Excalidraw files (`.excalidraw.md`): shown as plain markdown; the drawing itself is not rendered (see Q-MD-6).
-7. **`.obsidian/` is never touched:**
-   - Inkstead never writes, moves or deletes anything in `.obsidian/`.
+7. **Inkstead never changes `.obsidian/`:**
+   - Inkstead never edits, moves or deletes anything in `.obsidian/`. The only writes there are synced copies of the same files from your other devices.
    - `.obsidian/` is not indexed and never appears in search results.
-   - `.obsidian/` is excluded from Inkstead Sync by default (configurable, see Q-MD-5).
+   - `.obsidian/` syncs with Inkstead Sync by default as regular files (last writer wins per file), so settings follow you to the next device. Excluded: `workspace*.json`, caches and plugin data (`.obsidian/plugins/*/data.json`, which may hold secrets). See Q-MD-5.
    - Obsidian's `.trash/` folder is not indexed.
    - Paths in `userIgnoreFilters` are kept out of Inkstead's index too.
 8. Hidden files and folders (starting with `.`) are not shown or indexed.
 
 **Settings:**
 - Follow Obsidian settings: on. Off means Inkstead uses its own settings in the synced `settings` document (SYN-10).
-- Include `.obsidian/` in sync: off.
+- Include `.obsidian/` in sync: on (per library; exclusions can be changed in `.inksteadignore`).
 
 **Edge cases:**
 - Obsidian open at the same time on the same device (Android) or via a cloud folder: outside changes are merged per MD-04. Inkstead never writes within 500 ms of an outside write.
@@ -1042,50 +1044,89 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 
 **Done when:**
 - Three real test vaults (500, 5,000 and 20,000 notes, with callouts, Bases, templates, daily notes and Arabic notes) open without errors.
-- After an hour of editing in Inkstead, `.obsidian/` is byte-identical to before (automated checksum test).
+- After an hour of editing in Inkstead on one device, `.obsidian/` is byte-identical to before (automated checksum test).
 - Obsidian 1.15 then opens the vault without errors and shows all links, tags and properties as before, plus the edits.
 - Indexing a 5,000-note vault (500 MB) finishes within 60 seconds on a reference tablet.
 
 ---
 
-## Open questions
+### MD-22 Local graph
+
+**Goal:** see at a glance how the current note connects to others and jump between them. Obsidian users expect a graph; a local one stays readable on a tablet. From Obsidian (local graph).
+**Milestone:** M9
+
+**Behavior**
+1. A **Graph** tab in the Backlinks panel (MD-08) shows the current note in the center with its outgoing links and backlinks around it.
+2. One hop by default; a toggle shows two hops.
+3. Tapping a node opens that note and recenters the graph on it. Long-press shows the title and its link count.
+4. Outgoing links and backlinks have different arrowheads. Dead links are hollow nodes. Linked notebooks, PDFs and EPUBs show their file-type icon.
+5. Pinch to zoom, drag to pan. The core computes a force-directed layout, so the graph looks the same on every platform.
+6. A global vault graph comes after 1.0.
+
+**Settings:**
+- Depth: 1 hop (1, 2).
+- Show dead links: on.
+- Show attachments (images, PDFs, audio): off.
+
+**Edge cases:**
+- A note without links shows only itself, with "No links yet".
+- More than 200 nodes at two hops: the 200 most-linked are shown with a count of hidden ones.
+- Index still building: the graph fills in as notes are indexed.
+- Right to left: the layout is direction-neutral; each label follows its title's direction.
+
+**Data:** no storage of its own. Nodes and edges come from the `links` table in the index, same as MD-08. Settings are in the synced `settings` document (SYN-10). Obsidian's `graph.json` is not read.
+
+**Platform notes**
+- iPad: SwiftUI `Canvas` in the Backlinks panel; a sheet on phones.
+- Android: Compose `Canvas`.
+- HarmonyOS: ArkUI `Canvas`.
+
+**Done when:**
+- In a 10,000-note vault, a note with 50 neighbors draws its graph within 200 ms on a reference tablet.
+- Panning and zooming 200 nodes runs at 60 fps on a reference tablet.
+- A newly typed link appears in the graph within 1 second.
+- For a test vault, nodes and edges match MD-08's linked mentions and outgoing links exactly.
+
+---
+
+## Decisions
 
 **Q-MD-1 Which parser: comrak, pulldown-cmark or both?**
 comrak passes all CommonMark and GFM tests and has wikilinks, math, alerts and footnotes. pulldown-cmark is faster and uses less memory but lacks parts of GFM (extended autolinks, tagfilter). Two parsers risk differences between editor and index.
-*Proposal:* comrak only, parsed per block (MD-03). Benchmark in M2. If comrak is more than twice too slow for index building, use pulldown-cmark for the index only, with an equivalence test on 10,000 notes.
+Decision: comrak only, parsed per block (MD-03). Benchmark in M2. If comrak is more than twice too slow for index building, use pulldown-cmark for the index only, with an equivalence test on 10,000 notes.
 
 **Q-MD-2 Soft line breaks: CommonMark or Obsidian behavior?**
 Obsidian shows a single Enter as a line break by default; CommonMark and GFM show it as a space.
-*Proposal:* strict CommonMark and GFM in an Inkstead library, as decided. In an Obsidian vault, follow that vault's `strictLineBreaks` so notes look the same as in Obsidian.
+Decision: a single line break is shown as a line break by default, like Obsidian and Bear. Strict CommonMark is a setting, and an Obsidian vault follows its `strictLineBreaks` (MD-02). On a tablet people expect Enter to start a new line, and the file stays valid markdown either way.
 
 **Q-MD-3 KaTeX and Mermaid through a hidden web view or native?**
 Native math renderers exist (SwiftMath, for example), but not on all three platforms, and none for Mermaid.
-*Proposal:* one render service per platform on the system web view (WKWebView, Android WebView, ArkWeb) with bundled KaTeX and Mermaid, no network, and a cache. Formulas and diagrams then look the same everywhere.
+Decision: one render service per platform on the system web view (WKWebView, Android WebView, ArkWeb) with bundled KaTeX and Mermaid, no network, and a cache. Formulas and diagrams then look the same everywhere.
 
 **Q-MD-4 Where do handwriting blocks and attachments go?**
 Options: an `_ink/` folder next to the note, one central attachments folder, or Obsidian's setting.
-*Proposal:* in a vault, follow Obsidian's attachment folder; in an Inkstead library, `_ink/` next to the note. Always keep the SVG next to the `.inkj` file so other apps show the drawing.
+Decision: in a vault, follow Obsidian's attachment folder; in an Inkstead library, `_ink/` next to the note. Always keep the SVG next to the `.inkj` file so other apps show the drawing.
 
 **Q-MD-5 Should `.obsidian/` sync with Inkstead Sync?**
 Including it helps people who use Obsidian on several devices, but clashes with Obsidian Sync and with per-device settings.
-*Proposal:* not by default. A per-library switch to include it as regular files (last writer wins per file), with a warning about Obsidian Sync.
+Decision: `.obsidian/` syncs by default as regular files (last writer wins per file), minus `workspace*.json`, caches and plugin data, same as Q-SYN-7. Settings should follow you to the next device. A per-library switch turns it off, and turning on Inkstead Sync in a vault that uses Obsidian Sync shows a warning (MD-21).
 
 **Q-MD-6 Show Excalidraw drawings from Obsidian?**
 Many vault users draw with the Excalidraw plugin. The format is documented JSON inside a `.excalidraw.md`.
-*Proposal:* not in 1.0. After 1.0, show them read-only; it's a good bridge for Obsidian users moving to a pen app.
+Decision: not in 1.0. After 1.0, show them read-only; it's a good bridge for Obsidian users moving to a pen app.
 
 **Q-MD-7 Should Inkstead have a graph view?**
 Obsidian has one; Niman deliberately doesn't. The feature list doesn't mention it.
-*Proposal:* not in 1.0. Backlinks, unlinked mentions and database views are worth more on a tablet. A local graph (only neighbors of the current note) could follow later.
+Decision: a local graph in 1.0 (MD-22, M9): the current note with its outgoing links and backlinks, one or two hops, tap to open. A global vault graph after 1.0. Obsidian users expect some graph, the local one is cheap and useful, and the global one rarely is.
 
 **Q-MD-8 Recognize Arabic prefixes in unlinked mentions?**
 In Arabic, `ال`, `و` and `ب` attach to words, so a literal search misses the title.
-*Proposal:* not in 1.0 (same as Obsidian). After 1.0, an optional light Arabic stemmer in the core, with a test set from a native speaker.
+Decision: not in 1.0 (same as Obsidian). After 1.0, an optional light Arabic stemmer in the core, with a test set from a native speaker.
 
 **Q-MD-9 At what size do large-file mode and the segmented CRDT kick in?**
 A single 250 MB Yrs text uses a lot of memory and makes the first sync large. Segments make merging more complex.
-*Proposal:* 20 MB threshold, 4 MB segments as Yrs subdocuments, re-split only when all devices are caught up. Test with 25, 100 and 250 MB files in M2b before fixing the threshold.
+Decision: 20 MB threshold, 4 MB segments as Yrs subdocuments, re-split only when all devices are caught up. Test with 25, 100 and 250 MB files in M2b before fixing the threshold.
 
 **Q-MD-10 How far do we go with the Bases expression language?**
 Obsidian extends Bases every release, so full parity is a moving target.
-*Proposal:* fix the MD-19 subset for 1.0 with a clear notice for unknown expressions, and update quarterly based on the functions most used in community examples.
+Decision: fix the MD-19 subset for 1.0 with a clear notice for unknown expressions, and update quarterly based on the functions most used in community examples.

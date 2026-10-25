@@ -13,6 +13,9 @@ Inkstead is in the planning stage. There is no usable build yet.
 - Flashcards with spaced repetition, quizzes and a study timer.
 - Sync across iPad, Android and HarmonyOS for free through your own Google Drive, OneDrive or Dropbox, or live through the hosted Inkstead Sync service or a server you run yourself.
 - Open formats in an ordinary folder. Your notes stay readable without Inkstead.
+- Import from Goodnotes, Notability and Obsidian.
+
+Every feature is free. The only paid product is the hosted sync service, for people who don't want to use their own cloud or run a server.
 
 ## Platforms
 
@@ -30,7 +33,11 @@ The UI and the ink engine are native on each platform. Storage, Markdown, search
 - [Architecture](ARCHITECTURE.md)
 - [Roadmap](ROADMAP.md)
 - [Feature spec](docs/spec/00-overview.md)
-- [Open questions](docs/spec/open-questions.md)
+- [Decisions](docs/spec/decisions.md)
+
+## License
+
+The apps and the core are licensed under GPL-3.0-or-later, with an additional permission for distribution through app stores (see [LICENSE](LICENSE) and [APP-STORE-EXCEPTION.md](APP-STORE-EXCEPTION.md)). The sync server is licensed under AGPL-3.0-or-later.
 
 ## Author
 

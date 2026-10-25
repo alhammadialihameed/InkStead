@@ -1,6 +1,6 @@
 # Feature spec
 
-This is the detailed spec for Inkstead 1.0. Each feature has an ID, a milestone from the [roadmap](../../ROADMAP.md), and acceptance criteria. Open decisions are collected in [open-questions.md](open-questions.md).
+This is the detailed spec for Inkstead 1.0. Each feature has an ID, a milestone from the [roadmap](../../ROADMAP.md), and acceptance criteria. Every decision made along the way is recorded in [decisions.md](decisions.md).
 
 ## Fixed decisions
 
@@ -14,6 +14,9 @@ This is the detailed spec for Inkstead 1.0. Each feature has an ID, a milestone 
 | Switching platforms | No feature or file format is tied to one platform. |
 | Recognition and models | On device by default (whisper.cpp, local OCR, local language model). Your own API key is optional. |
 | Languages | English, Dutch and Arabic (right to left) in 1.0. |
+| Pricing | Every feature is free. The only paid product is the hosted Inkstead Sync. |
+| License | GPL-3.0-or-later for the apps and core, with an app store permission. AGPL-3.0-or-later for the sync server. |
+| Minimum OS | iPadOS 18, Android 10 (API 29), HarmonyOS 5.0 (API 12). Phones are supported on all three; the Mac runs the iPad app. |
 
 ## Reference tablets
 
@@ -52,7 +55,7 @@ These override anything that disagrees in a single section.
 | [08-sync.md](08-sync.md) | Live sync, hosted and self-hosted server, export, encryption |
 | [09-interface.md](09-interface.md) | Navigation, toolbar, themes, RTL, accessibility |
 | [10-platforms.md](10-platforms.md) | Platform differences, pens, devices, release |
-| [open-questions.md](open-questions.md) | Decisions still open |
+| [decisions.md](decisions.md) | Decisions and the reasons behind them |
 
 ## Feature template
 

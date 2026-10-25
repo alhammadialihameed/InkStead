@@ -28,7 +28,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - [Privacy and quality](#privacy-and-quality)
   - [PLT-13 Privacy labels and permissions](#plt-13-privacy-labels-and-permissions)
   - [PLT-14 Crash reporting without tracking](#plt-14-crash-reporting-without-tracking)
-- [Open questions](#open-questions)
+- [Decisions](#decisions)
 
 ---
 
@@ -41,7 +41,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 **Behavior**
 1. Each platform has a minimum version and a target version (the latest SDK).
-2. Proposal:
+2. Versions:
 
 | Platform | Minimum | Target SDK | Why |
 |---|---|---|---|
@@ -154,11 +154,11 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 3. Keeping parity:
    - Every feature in this spec has a "Platform notes" section. It describes how, not whether.
    - The feature parity matrix below is the source of truth. A feature is only marked done when all three platform columns say yes.
-   - Shared acceptance tests: each feature has scenarios in `docs/acceptance/<ID>.md` (proposal) in a fixed Given/When/Then format. Each platform implements them as UI tests (XCUITest, Compose UI test/Espresso, HarmonyOS arkxtest/Hypium). CI shows green or red per scenario per platform.
+   - Shared acceptance tests: each feature has scenarios in `docs/acceptance/<ID>.md` in a fixed Given/When/Then format. Each platform implements them as UI tests (XCUITest, Compose UI test/Espresso, HarmonyOS arkxtest/Hypium). CI shows green or red per scenario per platform.
    - Golden files: the core supplies test files (`.inkj`, `.md`, `.pdf.md`). Each platform renders them and the screenshots are compared with a tolerance (for example 0.5% pixel difference for ink).
    - The pull request template asks: "Does this touch a feature? If so, which platforms? Link issues for the other platforms."
    - Exceptions are temporary only. Within a milestone one platform may run ahead (the roadmap lets HarmonyOS trail by one milestone); the matrix then says "planned M…". At the 1.0 release no exceptions remain open.
-   - Feature flags in the core (proposal: `core/features.toml`): a feature not ready on one platform is switched off there, but its data stays readable and editable by the other platforms. A note using a feature a platform doesn't know yet opens read-only there, never broken.
+   - Feature flags in the core (`core/features.toml`): a feature not ready on one platform is switched off there, but its data stays readable and editable by the other platforms. A note using a feature a platform doesn't know yet opens read-only there, never broken.
 4. Format parity is stricter than feature parity. The core writes everything that goes into a file. No platform writes its own fields into `.inkj`, `.md`, `book.json` or `.pdf.md`.
 
 **Settings:** none for users.
@@ -168,7 +168,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - System features outside our app on one platform (Apple Quick Note, Circle to Search): we build no dependency on them.
 - RTL: the matrix applies to RTL too; every feature is tested in Arabic on every platform.
 
-**Data:** the matrix lives in this file and, machine-readable, in `docs/parity.yaml` (proposal), from which CI builds a report. Acceptance tests in `docs/acceptance/`.
+**Data:** the matrix lives in this file and, machine-readable, in `docs/parity.yaml`, from which CI builds a report. Acceptance tests in `docs/acceptance/`.
 
 **Platform notes**
 - iPad: XCUITest implements the shared scenarios; results go to CI as JUnit XML.
@@ -286,7 +286,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - RTL: widgets mirror with the system language.
 - E-ink: widgets without color or animation.
 
-**Data:** widgets read a small snapshot the app writes (proposal: `widgets.json` in a shared container, with titles, paths and thumbnails). Nothing stored in the library. Doesn't sync (rebuilt on each device).
+**Data:** widgets read a small snapshot the app writes (`widgets.json` in a shared container, with titles, paths and thumbnails). Nothing stored in the library. Doesn't sync (rebuilt on each device).
 
 **Platform notes**
 - iPad: WidgetKit (`StaticConfiguration` and `AppIntentConfiguration`), home screen and lock screen widgets (iPadOS 17+), interactive buttons with `Button(intent:)` (17+), a Control Center button with `ControlWidget` (18+). Actions via App Intents (`AppIntent`, `AppShortcutsProvider`) for Shortcuts and Siri. Spotlight through Core Spotlight (`CSSearchableItem`, indexed locally only, titles only, nothing from encrypted notes). Icon shortcuts via `UIApplicationShortcutItem`. Shared container via an App Group.
@@ -325,7 +325,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - Offline: works; sync follows later.
 - RTL: the share sheet mirrors; Arabic file names stay correct.
 
-**Data:** a queue in the shared container (proposal: `share-queue/`, one file per item plus a JSON with destination and title). Once the app processes them, items are ordinary library files and sync as usual.
+**Data:** a queue in the shared container (`share-queue/`, one file per item plus a JSON with destination and title). Once the app processes them, items are ordinary library files and sync as usual.
 
 **Platform notes**
 - iPad: Share Extension (`NSExtensionPointIdentifier` `com.apple.share-services`) with a SwiftUI sheet in a `UIHostingController`, `NSExtensionActivationRule` for text, URLs, images, PDF and audio. Shared container via an App Group. Sharing out with `ShareLink` and `UIActivityViewController`; dragging with `NSItemProvider`/`Transferable`.
@@ -389,8 +389,8 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 1. Out of scope for 1.0: a full app for macOS, Windows and Linux.
 2. Mac in 1.0 at no extra cost: the iPad app is offered on Apple silicon Macs ("Designed for iPad"). We test the main flows and turn it off if there are big problems.
 3. Mac after 1.0, in two steps. First Mac Catalyst (same code, with Mac menus, windows and shortcuts). Then, where needed, native macOS screens in SwiftUI (much SwiftUI code works on both). The Rust core already runs on macOS.
-4. Windows and Linux after 1.0: proposal is to reuse the Android UI (Kotlin and Compose) with Compose Multiplatform for desktop, calling the Rust core through UniFFI's Kotlin bindings. Pen support (pressure, tilt) needs a thin native layer: Windows Pointer Input (`WM_POINTER`) and, on Linux, libinput/the Wayland tablet protocol.
-5. HarmonyOS PC (2in1): HarmonyOS PCs (such as MateBook models running HarmonyOS) run HarmonyOS apps with device type `2in1`. Adding it is relatively little work; proposal is shortly after 1.0, or in 1.0 if the tablet layout works well there unchanged.
+4. Windows and Linux after 1.0: reuse the Android UI (Kotlin and Compose) with Compose Multiplatform for desktop, calling the Rust core through UniFFI's Kotlin bindings. Pen support (pressure, tilt) needs a thin native layer: Windows Pointer Input (`WM_POINTER`) and, on Linux, libinput/the Wayland tablet protocol.
+5. HarmonyOS PC (2in1): HarmonyOS PCs (such as MateBook models running HarmonyOS) run HarmonyOS apps with device type `2in1`. Adding it is relatively little work, so it comes shortly after 1.0, or in 1.0 if the tablet layout works well there unchanged.
 6. ChromeOS: the Android app runs on Chromebooks. Best-effort support, tested on one device with a USI pen.
 
 **Settings:** none.
@@ -510,14 +510,15 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 |---|---|---|---|
 | App Store (iPadOS, iOS, Mac "Designed for iPad") | Universal app | TestFlight (internal and external, up to 10,000 testers) | StoreKit 2 (in-app subscription) |
 | Google Play | AAB, `play` flavor | Internal, closed and open testing | Google Play Billing |
-| F-Droid | APK, `fdroid` flavor, built from source by F-Droid | F-Droid test versions (`CurrentVersion` with suffix) | Not in the app; subscribe on the website, or self-host |
+| F-Droid | APK, `fdroid` flavor, built from source by F-Droid | F-Droid test versions (`CurrentVersion` with suffix) | Not in the app; subscribe on the website (Paddle), or self-host |
 | Huawei AppGallery (HarmonyOS NEXT) | `.app` bundle of the ArkTS app | Open testing in AppGallery Connect | IAP Kit (HarmonyOS) |
-| Huawei AppGallery (Android, older Huawei) | APK, `appgallery` flavor | Open testing | HMS IAP or the website (Q-PLT-4) |
-| GitHub Releases and website | APK (`fdroid` flavor) | Beta tags | Website |
+| Huawei AppGallery (Android, older Huawei) | APK, `appgallery` flavor | Open testing | The website (Paddle) if AppGallery rules allow it, otherwise HMS IAP (Q-PLT-4) |
+| GitHub Releases and website | APK (`fdroid` flavor) | Beta tags | Website (Paddle) |
 
+   Web payments go through Paddle as merchant of record, so Paddle handles VAT and invoices in every country. Mollie is the fallback for Benelux payment methods (iDEAL, Bancontact). Inkstead Sync costs the same on every channel: Sync at 2.99 EUR/month or 24.99 EUR/year, Sync Plus at 5.99 EUR/month or 49.99 EUR/year.
 2. Signing:
    - Apple: Distribution certificate and provisioning profiles from the Apple Developer account. App Store Connect API key for uploads.
-   - Google Play: Play App Signing. Proposal: upload our own app signing key (via PEPK) so APKs from Play, F-Droid (reproducible) and GitHub carry the same signature and users can switch without reinstalling (Q-PLT-11). A separate upload key for CI.
+   - Google Play: Play App Signing with our own app signing key, uploaded via PEPK, so APKs from Play, F-Droid (reproducible) and GitHub carry the same signature and users can switch without reinstalling (Q-PLT-11). A separate upload key for CI.
    - F-Droid: reproducible build with our signature (F-Droid verifies that their build matches ours and then publishes our signed APK).
    - Huawei: certificate and profile (`.p12`, `.cer`, `.p7b`) from AppGallery Connect for the HarmonyOS app; the Android APK uses the same key as Play/F-Droid.
    - Key management: all keys encrypted in GitHub Environments, with offline backups held by the project owner and one trusted second person. A lost Android key can't be replaced, hence the double backup.
@@ -526,9 +527,10 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
    - Export compliance: the app uses standard encryption (E2E). Fill in `ITSAppUsesNonExemptEncryption` under the exemption for standard algorithms, and file the annual BIS self-classification where required.
    - Google Play: Data safety form, account deletion in the app and on a web page, targetSdk requirement, no `MANAGE_EXTERNAL_STORAGE`, foreground service types (`microphone` for recording), justification for `SCHEDULE_EXACT_ALARM` or inexact reminders instead. New personal developer accounts must first run a closed test with at least 12 testers for 14 days.
    - F-Droid: free dependencies only, metadata through a merge request to `fdroiddata`, metadata and screenshots in `fastlane/metadata/android/`. Declare any anti-features honestly (for example `NonFreeNet` only applies if a default service isn't free; our sync server is open source, so we don't expect it to apply).
-   - Huawei AppGallery: privacy statement, permissions with reasons in `module.json5`, review by Huawei. Publishing in China has extra requirements (app registration with MIIT/ICP, and in practice Chinese as a language) (Q-PLT-5).
+   - Huawei AppGallery: privacy statement, permissions with reasons in `module.json5`, review by Huawei. The HarmonyOS NEXT app ships in 1.0 wherever AppGallery distributes NEXT apps outside mainland China; M0 verifies those regions. Mainland China comes after 1.0: it needs the MIIT app filing through a local partner, and Simplified Chinese, which is also added after 1.0 (Q-PLT-5).
 4. Store listings and screenshots in three languages, from one source in `fastlane/metadata/`, with screenshots generated by UI tests (fastlane `snapshot`/`screengrab`, HarmonyOS via arkxtest).
-5. Developer accounts in the owner's name or an organization's (Q-PLT-12).
+5. Developer accounts start as personal accounts in the owner's name, so test channels open early. Before Inkstead Sync launches, they move to an organization account (Apple and Google support app transfers) (Q-PLT-12).
+6. License: the apps and core are GPL-3.0-or-later with an additional permission (GPLv3 section 7) that allows distribution through the App Store, Google Play and AppGallery. `sync-server/` is AGPL-3.0. Store listings link to the source code.
 
 **Settings:** none for users. Settings > About shows the channel ("App Store", "Google Play", "F-Droid", "AppGallery", "GitHub").
 
@@ -575,7 +577,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 - A device that can no longer update (OS too old): it keeps reading and writing the last supported format version; newer features are read-only on that device.
 - RTL: what's new in RTL.
 
-**Data:** version in the build files; protocol version in the core (proposal: `core/src/sync/protocol.rs`); format version in every file (`formatVersion` in `book.json` and `.inkj`).
+**Data:** version in the build files; protocol version in the core (`core/src/sync/protocol.rs`); format version in every file (`formatVersion` in `book.json` and `.inkj`).
 
 **Platform notes**
 - iPad: `CFBundleShortVersionString` = semver, `CFBundleVersion` = CI counter. Phased release in App Store Connect.
@@ -600,7 +602,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 1. Starting point: the app collects nothing. No analytics SDK, no ad SDK, no tracking. All AI runs locally unless you enter your own API key.
 2. What does leave the device, and only if you choose it:
    - sync data, end-to-end encrypted (we can't read it);
-   - with Inkstead Sync, an account ID and subscription status (payment goes through the store; we never see card details);
+   - with Inkstead Sync, an account ID and subscription status (payment goes through the store, or Paddle on the web; we never see card details);
    - requests to an AI service with your own API key (straight from your device to that service);
    - a crash report, only with your consent each time or in general (PLT-14).
 3. Permissions are requested only when you first use the feature, with an explanation beforehand:
@@ -656,7 +658,7 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 2. On the next launch, a calm prompt: "Inkstead quit unexpectedly last time. Send a report to help?". Buttons: **View**, **Send**, **Not now**, and a checkbox "Always send from now on".
 3. View shows the full report as text, exactly what would be sent.
 4. A report contains: app version, channel, OS version, device model, memory, stack trace (symbolicated on our server), the last 50 lines of the local log (no content) and the error codes (UI-17). It does not contain note content, file names (paths are replaced by a hash), IP address (not stored), user ID or device ID.
-5. Destination: our own crash server (proposal: GlitchTip, open source and compatible with the Sentry protocol, hosted by us in the EU), or email as an alternative. Self-hosters can set their own address.
+5. Destination: our own crash server (GlitchTip, open source and compatible with the Sentry protocol, hosted by us in the EU), or email as an alternative. Self-hosters can set their own address.
 6. Alongside that, each platform's built-in reporting, with no extra SDK:
    - Apple: crash logs from users who have "Share with App Developers" on (App Store Connect / Xcode Organizer), and MetricKit (`MXCrashDiagnostic`, `MXHangDiagnostic`) on the device.
    - Google Play: Android vitals (crashes and ANRs) in the Play Console.
@@ -689,52 +691,52 @@ Background: older Huawei tablets (HarmonyOS 2 to 4) run Android apps from AppGal
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-PLT-1 Minimum iPadOS version: 18?**
-Proposal: yes, iPadOS 18. At a 2027 launch that covers three major versions (18, 26, 27) and every Pencil-capable iPad from the last seven years. At the M9 review, consider moving to 26 if the iPadOS 18 share drops below 10% of our audience.
+Decision: yes, iPadOS 18. At a 2027 launch that covers three major versions (18, 26, 27) and every Pencil-capable iPad from the last seven years. At the M9 review, consider moving to 26 if the iPadOS 18 share drops below 10% of our audience.
 
 **Q-PLT-2 Minimum Android version: API 29 (Android 10)?**
-Proposal: yes. It covers older Huawei tablets (HarmonyOS 2 is based on Android 10) and BOOX, and it's the floor for good front-buffer rendering.
+Decision: yes. It covers older Huawei tablets (HarmonyOS 2 is based on Android 10) and BOOX, and it's the floor for good front-buffer rendering.
 
 **Q-PLT-3 Minimum HarmonyOS version: API 12?**
-Proposal: yes, HarmonyOS 5.0.0 (API 12), with `canIUse` for newer APIs. Review in M9: if every NEXT tablet is on a much newer version by then, raise the floor to simplify the code.
+Decision: yes, HarmonyOS 5.0.0 (API 12), with `canIUse` for newer APIs. Review in M9: if every NEXT tablet is on a much newer version by then, raise the floor to simplify the code.
 
 **Q-PLT-4 How to pay for Inkstead Sync per channel?**
 Apple, Google and Huawei require their own billing for in-app digital subscriptions (with regional exceptions).
-Proposal: StoreKit 2 in the App Store, Play Billing in the Play flavor, IAP Kit in the HarmonyOS app. The F-Droid and GitHub flavors have no in-app payment, just a link to the website (or self-hosting). The sync entitlement lives on our server, so one subscription works on every platform. For the Android APK in AppGallery: no HMS dependency and payment through the website if AppGallery rules allow it; otherwise HMS IAP in that flavor only.
+Decision: StoreKit 2 in the App Store, Play Billing in the Play flavor, IAP Kit in the HarmonyOS app. On the web, Paddle as merchant of record, with Mollie as fallback for Benelux payment methods. The F-Droid and GitHub flavors have no in-app payment, just a link to the website (or self-hosting). The sync entitlement lives on our server, so one subscription works on every platform. For the Android APK in AppGallery: no HMS dependency and payment through the website if AppGallery rules allow it; otherwise HMS IAP in that flavor only.
 
 **Q-PLT-5 HarmonyOS NEXT: international only, or China too?**
 HarmonyOS NEXT devices sell mostly in China. Publishing there takes extra steps (MIIT/ICP app registration, Chinese developer verification, and in practice a Chinese translation).
-Proposal: in M0, find out which countries AppGallery distributes HarmonyOS NEXT apps to. If it's mainly China, start registration in M2 and add Simplified Chinese as a fourth language before 1.0. Otherwise ship 1.0 internationally and treat China as a separate step right after 1.0.
+Decision: build the NEXT app for 1.0 and publish it wherever AppGallery distributes NEXT apps outside mainland China; M0 verifies those regions. Mainland China comes after 1.0, through the required app filing with a local partner, and Simplified Chinese comes after 1.0 too. The filing takes time and a partner, and it shouldn't block 1.0.
 
 **Q-PLT-6 Mac in 1.0?**
-Proposal: only "Designed for iPad" on Apple silicon Macs, with light testing. Mac Catalyst and native macOS screens after 1.0.
+Decision: only "Designed for iPad" on Apple silicon Macs, with light testing. Mac Catalyst and native macOS screens after 1.0.
 
 **Q-PLT-7 Windows and Linux: when and how?**
-Proposal: after 1.0, through Compose Multiplatform desktop reusing the Android UI and the Rust core, plus a thin native layer for pen pressure. HarmonyOS PC (2in1) earlier, since it's little work.
+Decision: after 1.0, through Compose Multiplatform desktop reusing the Android UI and the Rust core, plus a thin native layer for pen pressure. HarmonyOS PC (2in1) earlier, since it's little work.
 
 **Q-PLT-8 Which crash server?**
-Proposal: GlitchTip (open source, Sentry protocol), hosted by us in the EU, with opt-in per report as the default. Plus the built-in reporting from App Store Connect, Play Console and `hiAppEvent`. No Firebase Crashlytics or AGC Crash.
+Decision: GlitchTip (open source, Sentry protocol), hosted by us in the EU, with opt-in per report as the default. Plus the built-in reporting from App Store Connect, Play Console and `hiAppEvent`. No Firebase Crashlytics or AGC Crash.
 
 **Q-PLT-9 File Provider extension on iPad in 1.0?**
 A File Provider would show the library as its own location in Files, even when it lives on our sync server.
-Proposal: not in 1.0. The library is already a real folder in "On My iPad > Inkstead" or a folder you picked. Reconsider after 1.0 if users ask for it.
+Decision: not in 1.0. The library is already a real folder in "On My iPad > Inkstead" or a folder you picked. Reconsider after 1.0 if users ask for it.
 
 **Q-PLT-10 All-files access on Android for speed?**
 `MANAGE_EXTERNAL_STORAGE` makes large folders faster than the Storage Access Framework, but Google Play usually doesn't allow it for note apps.
-Proposal: no, in every flavor. Use SAF with bulk queries and a cache in the core. Only reconsider for the F-Droid flavor if the benchmark (10,000 notes visible within 3 seconds) isn't met.
+Decision: no, in every flavor. Use SAF with bulk queries and a cache in the core. Only reconsider for the F-Droid flavor if the benchmark (10,000 notes visible within 3 seconds) isn't met.
 
 **Q-PLT-11 One Android signature for Play, F-Droid and GitHub?**
-Proposal: yes. Upload our own app signing key to Play App Signing, use reproducible builds for F-Droid with the same key, and the same key for GitHub APKs and AppGallery. Users can then switch channels without reinstalling. The key is backed up offline twice.
+Decision: yes. Upload our own app signing key to Play App Signing, use reproducible builds for F-Droid with the same key, and the same key for GitHub APKs and AppGallery. Users can then switch channels without reinstalling. The key is backed up offline twice.
 
 **Q-PLT-12 Developer accounts in a personal name or as an organization?**
 An organization account needs a legal entity and a D-U-N-S number (Apple and Google). A personal account lists the owner's name as the seller.
-Proposal: if a legal entity is coming anyway for paid Inkstead Sync, create organization accounts right away, before the first public test. Otherwise start personal and transfer later (Apple and Google both support app transfers).
+Decision: start with personal developer accounts so testing isn't blocked by setting up a legal entity and a D-U-N-S number. Move to an organization account before Inkstead Sync launches (Apple and Google both support app transfers).
 
 **Q-PLT-13 Phone version from 1.0 on all three platforms?**
-Proposal: yes. It's the same app with a compact layout built alongside from M2. One reference phone per platform in the device lab.
+Decision: yes. It's the same app with a compact layout built alongside from M2. One reference phone per platform in the device lab.
 
 **Q-PLT-14 List encrypted sync content in the App Store privacy label?**
 Content that is end-to-end encrypted and unreadable to us may not count as "collected" under Apple's definition.
-Proposal: list it anyway as "User Content: Other", not linked to tracking, with "end-to-end encrypted" explained in the description. Better too honest than too little, and it fits the project's open nature.
+Decision: list it anyway as "User Content: Other", not linked to tracking, with "end-to-end encrypted" explained in the description. Better too honest than too little, and it fits the project's open nature.

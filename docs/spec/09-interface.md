@@ -1,6 +1,6 @@
 # 09: Interface and accessibility
 
-How Inkstead looks and how you operate it: navigation, the toolbar, themes, languages and right-to-left, windows and tabs, onboarding, empty states, errors, shortcuts, gestures and accessibility. The last section sets the principles for the design system that comes after this spec.
+How Inkstead looks and how you operate it: navigation, the toolbar, themes, languages and right-to-left, windows and tabs, onboarding, empty states, errors, shortcuts, gestures and accessibility. The design system section sets the principles for the tokens, icons and prototypes that come with this spec.
 
 The rule is one brand, three native apps. An iPad user should see a real iPad app, an Android user a real Material app, a HarmonyOS user a real HarmonyOS app. Features are the same everywhere; only the feel differs (see [10-platforms.md](10-platforms.md)).
 
@@ -44,7 +44,9 @@ Accessibility is not a separate milestone. The roadmap schedules the final pass 
 - [Design system](#design-system)
   - [Design system principles](#design-system-principles)
   - [UI-25 Shared design tokens](#ui-25-shared-design-tokens)
-- [Open questions](#open-questions)
+- [Privacy](#privacy)
+  - [UI-26 App lock](#ui-26-app-lock)
+- [Decisions](#decisions)
 
 ## Rules for all UI features
 
@@ -168,7 +170,7 @@ Settings (separate screen or window)
 
 **Behavior**
 1. Open settings from the gear at the bottom of the sidebar, or with ⌘, (comma).
-2. Groups, in this order: General (language, startup, resume where you left off), Appearance (theme, eye comfort, e-ink, text size), Pen and handwriting, Toolbar, Gestures and keyboard, Markdown, PDF and ePub, Audio and AI, Study, Sync and devices, Backup and export, Privacy, Accessibility, About Inkstead (version, licenses, source code, diagnostics).
+2. Groups, in this order: General (language, startup, resume where you left off), Appearance (theme, eye comfort, e-ink, text size), Pen and handwriting, Toolbar, Gestures and keyboard, Markdown, PDF and ePub, Audio and AI, Study, Sync and devices, Backup and export, Privacy (app lock), Accessibility, About Inkstead (version, licenses, source code, diagnostics).
 3. A search field sits at the top and also matches synonyms ("dark" finds Theme).
 4. Changes apply immediately. There is no Save button.
 5. Each setting carries a small label saying whether it follows you (synced) or applies to this device only.
@@ -387,7 +389,7 @@ Settings (separate screen or window)
 
 **Data:**
 - Translations use each platform's own format: String Catalog (`.xcstrings`) on iPad, `res/values-*/strings.xml` and `plurals` on Android, `resources/<lang>/element/string.json` and `plural.json` on HarmonyOS.
-- Source of truth: one source file set in the repository (proposal: `i18n/` in ICU MessageFormat), from which a script generates the three formats. Translators work in one tool (Q-UI-5).
+- Source of truth: one source file set in the repository (`i18n/` in ICU MessageFormat), from which a script generates the three formats. Translators work in one tool (Q-UI-5).
 - Binding direction: field `direction` (`"ltr"` or `"rtl"`) in the notebook's `book.json` (PAG-24 in 02). Syncs.
 
 **Platform notes**
@@ -399,7 +401,7 @@ Settings (separate screen or window)
 - 100% of interface strings are translated in `nl`, `en` and `ar` in every release (CI check).
 - Every string with a number has all Arabic plural forms (CI check on the source files).
 - Snapshot tests of all main screens in `ar` show full mirroring, and a native speaker's manual check each milestone finds zero mirroring errors against the lists in steps 3 and 4.
-- A markdown test file mixing Arabic, Dutch and code paragraphs (proposal: `core/tests/fixtures/bidi.md`) aligns identically on all three platforms (screenshot comparison).
+- A markdown test file mixing Arabic, Dutch and code paragraphs (`core/tests/fixtures/bidi.md`) aligns identically on all three platforms (screenshot comparison).
 - No text is truncated with the double-length pseudolanguage on an 11-inch tablet in portrait.
 
 ### UI-09 Eye comfort mode
@@ -771,7 +773,7 @@ Settings (separate screen or window)
 - Offline: no network errors for actions that will happen later on their own.
 - RTL: codes and technical text go in an LTR-isolated block.
 
-**Data:** the error catalog lives in the core (proposal: `core/src/errors.rs`, with a stable name and parameters per code). Translated text per platform. The local log lives in the app cache, not in the library, and doesn't sync.
+**Data:** the error catalog lives in the core (`core/src/errors.rs`, with a stable name and parameters per code). Translated text per platform. The local log lives in the app cache, not in the library, and doesn't sync.
 
 **Platform notes**
 - iPad: toasts as a custom overlay (iPadOS has no system snackbar), banners as a view above the content, dialogs with `.alert` or `.confirmationDialog`. VoiceOver announcements via `AccessibilityNotification.Announcement`.
@@ -1086,7 +1088,7 @@ Baseline: WCAG 2.2 level AA (also the basis of EN 301 549 in Europe), the access
 
 ### Design system principles
 
-The design system (colors, type, icons, components) for all three platforms comes after this spec. These principles drive it.
+The design system (colors, type, icons, components) for all three platforms is built from these principles. Screens are designed as interactive HTML prototypes, one per flow, that can be clicked through on a tablet. There are no Penpot or Figma files.
 
 1. One brand. Logo, name, accent color, ink palette, illustration style, the voice of the copy (short, friendly, informal "you") and the pen tool icons are the same everywhere. Someone using an iPad and an Android tablet should see the same app.
 2. Native patterns per platform. Navigation, buttons, switches, menus, sheets, dialogs, lists and shortcuts follow the platform:
@@ -1100,7 +1102,7 @@ The design system (colors, type, icons, components) for all three platforms come
 7. RTL is a full variant, not an afterthought mirror. Every screen is also designed in Arabic.
 8. Content first. The interface stays quiet so handwriting, text and PDFs stand out. Use color sparingly; the accent only marks the current selection and the primary action.
 9. Feel may differ, function may not. A Pencil Pro can squeeze and an S Pen has a button: the interaction differs, but the function (open the quick palette) exists everywhere (PLT-03 in 10).
-10. Open tooling. The design system lives in the repository (tokens as JSON, icons as SVG) so contributors don't need a paid tool (Q-UI-6).
+10. Open tooling. The design system lives in the repository (tokens as JSON, icons as SVG, HTML prototypes per flow) so contributors don't need a design tool account (Q-UI-6).
 11. Haptics in moderation. A short tick on snapping (toolbar, alignment, shape recognition), never during normal writing. iPad: `.sensoryFeedback` and `UICanvasFeedbackGenerator` (Pencil Pro); Android: `HapticFeedbackConstants` via `View.performHapticFeedback`; HarmonyOS: `@ohos.vibrator` with system effects. Off under reduced motion if the user chooses.
 
 ### UI-25 Shared design tokens
@@ -1109,15 +1111,16 @@ The design system (colors, type, icons, components) for all three platforms come
 **Milestone:** M0 (base set), M2 (themes), M9 (complete)
 
 **Behavior**
-1. Tokens live in the repository as JSON in the W3C Design Tokens Community Group format (proposal: `design/tokens/*.json`).
+1. Tokens live in the repository as JSON in the W3C Design Tokens Community Group format, in `design/tokens/*.json`. They are the only source; no design file holds its own copy.
 2. Three layers: base values (color scales, spacing scale 4/8/12/16/24/32, type scale), semantic tokens (`color.surface`, `color.onSurface`, `color.accent`, `space.inset.m`, `motion.duration.short`) and component tokens (`toolbar.background`, `toolbar.item.size`).
 3. Every semantic color has values for light, dark, paper, high contrast (light and dark) and e-ink.
-4. A generator (proposal: Style Dictionary or a small Rust script in `tools/`) produces per platform:
+4. A generator (Style Dictionary or a small Rust script in `tools/`) produces Swift, Kotlin and ArkTS per platform:
    - iPad: an asset catalog `Colors.xcassets` with variants, and a Swift file with `extension Color` and spacing constants;
    - Android: a Kotlin file with `ColorScheme`s, `Typography`, `Shapes` and spacing constants in `dp`;
    - HarmonyOS: `resources/base/element/color.json`, `resources/dark/element/color.json`, `float.json` and an ArkTS file with constants.
 5. CI runs the generator and fails if the output differs from what's committed.
-6. Platform-specific values are allowed (corner radius per platform, for example) but are explicit exceptions in the tokens (`radius.card.ios`, `radius.card.android`).
+6. The HTML prototypes in `design/prototypes/` (one per flow) load a CSS file generated from the same tokens, so prototypes and apps show the same colors and spacing.
+7. Platform-specific values are allowed (corner radius per platform, for example) but are explicit exceptions in the tokens (`radius.card.ios`, `radius.card.android`).
 
 **Settings:** none for users. The theme choice decides which variant loads (UI-07).
 
@@ -1126,7 +1129,7 @@ The design system (colors, type, icons, components) for all three platforms come
 - Android 12+ dynamic color (Material You): not used by default, because the brand has to stay consistent (Q-UI-1).
 - RTL: spacing tokens use start/end, never left/right.
 
-**Data:** `design/tokens/*.json` in the repository (no user data). Generated files go in `apple/`, `android/` and `harmony/`.
+**Data:** `design/tokens/*.json` in the repository (no user data). Generated files go in `apple/`, `android/`, `harmony/` and `design/prototypes/`.
 
 **Platform notes**
 - iPad: named colors via `Color("surface")` or the generated `Color.surface`; spacing as `CGFloat` constants; motion durations as `Animation` presets.
@@ -1137,51 +1140,92 @@ The design system (colors, type, icons, components) for all three platforms come
 - No hardcoded color or size values in UI code (lint rule per platform: SwiftLint custom rule, Android Lint/detekt rule, ArkTS Code Linter rule).
 - A token change (the accent color, say) shows up on all three platforms after one generator run, with no manual work.
 - The contrast script from UI-22 runs on the tokens in CI.
+- Every flow in this file has a clickable HTML prototype in `design/prototypes/` that uses the generated tokens, including an Arabic RTL variant.
 
 ---
 
-## Open questions
+## Privacy
+
+### UI-26 App lock
+
+**Goal:** keep the whole app closed to anyone who picks up your tablet, with Face ID, fingerprint or a passcode. Goodnotes and Notability offer a similar lock.
+**Milestone:** M9
+
+**Behavior**
+1. Settings, Privacy, "Lock Inkstead". Turning it on asks for the device's biometrics or system passcode once to confirm.
+2. When the app opens, or returns after the timeout, a lock screen covers everything. Unlock with Face ID, fingerprint or face unlock, with the system passcode as fallback.
+3. The app switcher shows a blank Inkstead screen instead of a snapshot while the lock is on.
+4. The lock covers the interface only. Files on disk stay readable by the system and by sync. For content that must stay unreadable, use locked notebooks (PAG-25), which build on per-file encryption (SYN-23).
+5. Quick capture from a widget or shortcut opens a new blank note without unlocking, but shows nothing else until you unlock.
+
+**Settings:**
+- Lock Inkstead: off.
+- Lock after: immediately (immediately, 1, 5, 15 minutes).
+- Allow quick capture while locked: on.
+
+**Edge cases:**
+- Biometrics change or are removed: fall back to the system passcode. No device passcode set: the option is disabled with a short explanation.
+- Pen input on the lock screen does nothing; no stroke reaches a page.
+- External display or second window: every window of the app locks together.
+- Sync and background audio recording keep running while locked.
+- RTL: the lock screen mirrors like any other screen.
+
+**Data:** the setting is device-only, in local app storage (never synced, so locking one device doesn't lock another). No secret is stored by Inkstead; the system handles authentication.
+
+**Platform notes**
+- iPad: `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` (Face ID or Touch ID, then passcode); cover the window in `sceneWillResignActive` to hide the snapshot. `NSFaceIDUsageDescription` in Info.plist.
+- Android: `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`; `FLAG_SECURE` or `setRecentsScreenshotEnabled(false)` (API 33+) for the recents screen.
+- HarmonyOS: User Authentication Kit (`userAuth.getUserAuthInstance`) with face, fingerprint and PIN; `window.setWindowPrivacyMode(true)` for the task view.
+
+**Done when:**
+- With the lock on, no note content is visible on open, in the app switcher, or in a second window until you authenticate.
+- Unlock with biometrics takes under 1 second on the reference tablets.
+- The lock works with VoiceOver, TalkBack and the HarmonyOS screen reader, and with a hardware keyboard.
+
+---
+
+## Decisions
 
 **Q-UI-1 Material You (dynamic color) on Android?**
 Android 12+ can derive app colors from the wallpaper. That fits Android but breaks a consistent brand.
-Proposal: off by default, using Inkstead colors. After 1.0, possibly a "System colors" option for the interface only, never for ink.
+Decision: off by default, using Inkstead colors. After 1.0, possibly a "System colors" option for the interface only, never for ink.
 
 **Q-UI-2 Default toolbar position: docked top or floating?**
-Proposal: docked top. It's predictable, accessible and familiar from Goodnotes. Floating is one tap away and gets a mention in the onboarding tips.
+Decision: docked top. It's predictable, accessible and familiar from Goodnotes. Floating is one tap away and gets a mention in the onboarding tips.
 
 **Q-UI-3 Digits in Arabic: Western or Eastern Arabic?**
-Proposal: follow the system locale (for example `ar-EG` uses Eastern Arabic digits, `ar-MA` Western). Never convert content. No in-app choice for 1.0.
+Decision: follow the system locale (for example `ar-EG` uses Eastern Arabic digits, `ar-MA` Western). Never convert content. No in-app choice for 1.0.
 
 **Q-UI-4 Gestures on by default?**
-Proposal: two-finger tap (undo) and three-finger tap (redo) on by default, since Goodnotes and Notability users expect them. Both can be turned off, and the tap timeout is adjustable for motor impairments.
+Decision: two-finger tap (undo) and three-finger tap (redo) on by default, since Goodnotes and Notability users expect them. Both can be turned off, and the tap timeout is adjustable for motor impairments.
 
 **Q-UI-5 Which translation workflow and source format?**
-Proposal: one ICU MessageFormat source in `i18n/`, with a generator for `.xcstrings`, `strings.xml` and HarmonyOS `string.json`/`plural.json`. Translate in Weblate (open source; Hosted Weblate is free for libre projects). A native speaker reviews the Arabic each milestone.
+Decision: one ICU MessageFormat source in `i18n/`, with a generator for `.xcstrings`, `strings.xml` and HarmonyOS `string.json`/`plural.json`. Translate in Weblate (open source; Hosted Weblate is free for libre projects). A native speaker reviews the Arabic each milestone.
 
 **Q-UI-6 Design tool: Figma or Penpot?**
-Proposal: Penpot. It's open source, self-hostable and supports design tokens, which suits an open source project; contributors don't need a paid account. Tokens and icons stay in the repository as the source.
+Decision: neither. Screens are designed as interactive HTML prototypes per flow, and design tokens live in the repository as JSON, generated into Swift, Kotlin and ArkTS (UI-25). Prototypes can be clicked through on a real tablet, and generated tokens keep the three apps in step without a separate design file.
 
 **Q-UI-7 Custom content font or system fonts only?**
-Proposal: system fonts for the interface. Markdown content also defaults to the system font, with a bundled choice of open fonts (for example Noto Sans, Noto Serif, Noto Naskh Arabic and a monospace such as JetBrains Mono) so export and display can match across platforms.
+Decision: system fonts for the interface. Markdown content also defaults to the system font, with a bundled choice of open fonts (for example Noto Sans, Noto Serif, Noto Naskh Arabic and a monospace such as JetBrains Mono) so export and display can match across platforms.
 
 **Q-UI-8 E-ink: generic mode only, or also the BOOX SDK?**
 The Onyx SDK gives lower ink latency and better refresh modes, but it isn't open source, which conflicts with F-Droid.
-Proposal: generic e-ink mode in every build for 1.0. The Onyx SDK only in a separate "boox" variant outside F-Droid, after 1.0, if measurements show a large latency gap.
+Decision: generic e-ink mode in every build for 1.0. The Onyx SDK only in a separate "boox" variant outside F-Droid, after 1.0, if measurements show a large latency gap.
 
 **Q-UI-9 Picture-in-picture for YouTube and other web video?**
-Proposal: not in 1.0. Only local video files and direct links to video files. Embedding YouTube with our own PiP conflicts with their terms and needs a webview. YouTube links open in the browser or the YouTube app.
+Decision: not in 1.0. Only local video files and direct links to video files. Embedding YouTube with our own PiP conflicts with their terms and needs a webview. YouTube links open in the browser or the YouTube app.
 
 **Q-UI-10 Maximum number of tabs?**
-Proposal: no hard limit, but unload inactive tabs after 5 minutes (UI-11). Past 30 tabs, show a gentle hint to close a few.
+Decision: no hard limit, but unload inactive tabs after 5 minutes (UI-11). Past 30 tabs, show a gentle hint to close a few.
 
 **Q-UI-11 Sync step in onboarding, or later?**
-Proposal: show it, because switching devices freely is a core promise. But "Later" is the same size as the other options and the app works fully without sync.
+Decision: show it, because switching devices freely is a core promise. But "Later" is the same size as the other options and the app works fully without sync.
 
 **Q-UI-12 iPad sidebar in portrait?**
-Proposal: hidden by default in portrait (more room for the page), visible in landscape. One tap or ⌃⌘S toggles it, and the choice is remembered per orientation.
+Decision: hidden by default in portrait (more room for the page), visible in landscape. One tap or ⌃⌘S toggles it, and the choice is remembered per orientation.
 
 **Q-UI-13 Custom shortcuts in 1.0?**
-Proposal: not in 1.0. The fixed set follows platform conventions and Obsidian. Remapping comes after 1.0, built on the shortcut table in the core.
+Decision: not in 1.0. The fixed set follows platform conventions and Obsidian. Remapping comes after 1.0, built on the shortcut table in the core.
 
 **Q-UI-14 Sample notebook "Welcome to Inkstead" in a new library?**
-Proposal: yes. One short notebook in the app language, with handwriting and a markdown section, that you can delete with one tap. Not created when opening an existing folder.
+Decision: yes. One short notebook in the app language, with handwriting and a markdown section, that you can delete with one tap. Not created when opening an existing folder.
