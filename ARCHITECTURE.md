@@ -129,6 +129,7 @@ inkstead/
 ├── apple/         Xcode project, iPadOS and iOS
 ├── android/       Gradle project
 ├── harmony/       DevEco Studio project
+├── design/        design tokens (JSON) and HTML prototypes per flow
 ├── docs/          specs: ink format, library, sync, feature spec
 ├── ROADMAP.md
 ├── ARCHITECTURE.md

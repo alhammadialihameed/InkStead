@@ -28,6 +28,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 | [DOC-12](#doc-12-saving-web-pages-as-pdf) | Saving web pages as PDF | M3 |
 | [DOC-13](#doc-13-ocr-on-scanned-pdfs) | OCR on scanned PDFs | M5 |
 | [DOC-14](#doc-14-large-pdfs-1000-pages) | Large PDFs (1,000+ pages) | M3 |
+| [DOC-15](#doc-15-filling-in-pdf-forms) | Filling in PDF forms | M3 |
 
 ## Libraries at a glance
 
@@ -70,7 +71,7 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 - Password-protected PDF: the app asks for the password. "Remember on this device" stores it in the Keychain, Android Keystore or HUKS, tied to the file hash. The password never syncs.
 - PDF with restrictions (no modifying or annotating): annotating in Inkstead still works because the original doesn't change. Export with annotations (DOC-06) is refused with an explanation; exporting just the annotations as markdown is allowed.
 - Corrupt PDF: the core tries to recover it (PDFium reads many damaged files). If that fails, the app shows "This file is damaged" and leaves the file in the folder untouched.
-- PDF forms (AcroForm) and XFA: displayed, but not fillable in 1.0 (see Q-DOC-7).
+- PDF forms (AcroForm): text fields, checkboxes and radio buttons can be filled in (DOC-15). XFA-only forms are displayed but not fillable.
 - Pages with `/Rotate` and a `CropBox` that differs from the `MediaBox`: all positions are measured in the visible, rotated page (see DOC-02, Data).
 - Right to left: a PDF with `/ViewerPreferences /Direction /R2L` (an Arabic book, say) pages right to left in horizontal mode, and the two-page view puts the first page on the right.
 - Offline: always works. Large files not yet downloaded (on-demand sync, SYN) show a download button with the size.
@@ -738,36 +739,75 @@ Export lives in the core so an exported PDF is built byte for byte the same way 
 
 ---
 
-## Open questions
+### DOC-15 Filling in PDF forms
+
+**Goal:** fill in worksheets, applications and other PDF forms by typing into their fields, then share the filled PDF. Students and office users get these every week. From Goodnotes and Notability (form filling).
+**Milestone:** M3
+
+**Behavior**
+1. On opening, the core reads the AcroForm field tree with pdfium. If the PDF has fillable fields, a bar says "This PDF has a form" with a **Highlight fields** toggle.
+2. Tapping a text field puts the cursor in it and opens the keyboard (or system handwriting input such as Scribble). Multi-line, maximum length and comb fields are respected. Font size and alignment come from the field (`/DA`, `/Q`); auto size shrinks text to fit.
+3. Tapping a checkbox toggles it. Tapping a radio button selects it and clears the others in its group.
+4. **Next** and **Previous** move through the fields in the PDF's tab order.
+5. Values are stored next to the file; the original stays unchanged (rule 1). Export (DOC-06) writes them into the new PDF: with annotation layers the fields stay fillable with `/V` set and new appearance streams; flattened bakes the values into the page.
+6. Not supported in 1.0: form JavaScript (calculations, validation and format actions are ignored), digital signature fields (shown, not signable), choice fields (lists and combo boxes, shown with their current value) and XFA-only forms (shown with a notice).
+
+**Settings:**
+- Highlight fillable fields: on.
+
+**Edge cases:**
+- Writing over a field with the pen is normal ink (DOC-02) and doesn't change the field.
+- Fields that share a name share a value (AcroForm rule), so filling one fills all.
+- The PDF already contains values: they are shown and can be changed; Inkstead's values win on export.
+- A permission that forbids filling forms: filling in Inkstead still works because the original doesn't change; export with values is refused, as in DOC-06.
+- Arabic text: a field without set alignment aligns to the text direction. On export the core shapes the text with `rustybuzz` and embeds Noto Naskh Arabic when the field's font lacks the glyphs.
+- The PDF is replaced by a new version (different SHA-256): values are kept by field name, with a notice listing fields that no longer exist.
+
+**Data:** values live in the annotation CRDT (DOC-07) as `Y.Map form`, keyed by fully qualified field name: text as a string, checkbox as `true` or `false`, radio as the export value of the chosen button. The core also writes them to `File.pdf.ink/form.json` (`inkstead-format`, `source-sha256`, `fields`) so they stay readable outside Inkstead. Syncs with the other annotations (SYN).
+
+**Platform notes**
+- iPad: the field list comes from the core; the app places native SwiftUI controls over the field rectangles, converted with `PDFView.convert(_:from:)`. PDFKit's own widget editing is turned off so values have one source.
+- Android: Compose `BasicTextField`, `Checkbox` and `RadioButton` over the pdfium tile view.
+- HarmonyOS: ArkUI `TextInput`, `Checkbox` and `Radio` over the PDF Kit `PdfView`.
+
+**Done when:**
+- In a test set of 20 AcroForm PDFs (school worksheets, tax and application forms in Dutch, English and Arabic), every text field, checkbox and radio button can be filled on all three platforms.
+- An exported filled PDF shows the same values in Adobe Acrobat Reader, Apple Preview, Chrome's PDF viewer and pdf.js, and `qpdf --check` reports no errors.
+- Values filled on one tablet appear in the same fields on the other two after sync.
+- The original PDF's SHA-256 is unchanged after filling.
+
+---
+
+## Decisions
 
 **Q-DOC-1 Where do pen strokes on a PDF go?**
 Ink can't be stored as readable markdown. Options: a `File.pdf.ink/` folder (like notebooks), embedded data in the `.pdf.md`, or `.inkstead/`.
-*Proposal:* a `File.pdf.ink/` folder with one `.inkj` and one `.svg` per page, in the same format as notebooks. The `.pdf.md` embeds the SVGs so the ink is visible in Obsidian too. `ARCHITECTURE.md` then needs this folder added to its overview.
+Decision: a `File.pdf.ink/` folder with one `.inkj` and one `.svg` per page, in the same format as notebooks. The `.pdf.md` embeds the SVGs so the ink is visible in Obsidian too. `ARCHITECTURE.md` then needs this folder added to its overview.
 
 **Q-DOC-2 One PDF engine everywhere (pdfium) or native per platform?**
 PDFKit and HarmonyOS PDF Kit are fast and well integrated but differ in text extraction and export. pdfium behaves the same everywhere but adds about 5 to 7 MB to the app and has to be built ourselves for HarmonyOS (musl).
-*Proposal:* native display and selection on iPad (PDFKit) and HarmonyOS (PDF Kit), pdfium on Android. Export, text extraction for the index and OCR text layers always in the core with pdfium, for identical results. In M3, first check whether pdfium builds for HarmonyOS; if not, export on HarmonyOS goes through PDF Kit, validated against the same test set.
+Decision: native display and selection on iPad (PDFKit) and HarmonyOS (PDF Kit), pdfium on Android. Export, text extraction for the index and OCR text layers always in the core with pdfium, for identical results. In M3, first check whether pdfium builds for HarmonyOS; if not, export on HarmonyOS goes through PDF Kit, validated against the same test set.
 
 **Q-DOC-3 Readium for ePub, or our own reader?**
 Readium is mature on iPad and Android (pagination, locators, decorations, accessibility) but doesn't exist for HarmonyOS.
-*Proposal:* Readium Swift and Kotlin Toolkits on iPad and Android. On HarmonyOS, a custom navigator on ArkWeb that reuses readium-css and Readium's JavaScript (BSD-3 license). A shared test set of 20 ePubs checks that positions and page numbers match.
+Decision: Readium Swift and Kotlin Toolkits on iPad and Android. On HarmonyOS, a custom navigator on ArkWeb that reuses readium-css and Readium's JavaScript (BSD-3 license). A shared test set of 20 ePubs checks that positions and page numbers match.
 
 **Q-DOC-4 How do we convert Office files on Android and HarmonyOS?**
 There's no system Office support there. LibreOffice on the device is heavy (over 100 MB) and doesn't exist for HarmonyOS. A cloud service conflicts with privacy.
-*Proposal:* the three-tier approach from DOC-11: native where possible (iPad), conversion through HTML in the core by default, and an optional LibreOffice service (Gotenberg) on the user's self-hosted server. Never through our hosted Inkstead Sync.
+Decision: the three-tier approach from DOC-11: native where possible (iPad), conversion through HTML in the core by default, and an optional LibreOffice service (Gotenberg) on the user's self-hosted server. Never through our hosted Inkstead Sync.
 
 **Q-DOC-5 Compatibility with the link format of the Obsidian PDF++ plugin?**
 PDF++ uses links like `[[File.pdf#page=12&selection=4,0,4,11&color=yellow]]`. The selection is based on pdf.js's text layer and doesn't match PDFKit or pdfium.
-*Proposal:* in 1.0, write only `#page=N` (which Obsidian understands without plugins) and follow PDF++ links at page level when reading. After 1.0, look into whether the selection can be converted reliably.
+Decision: in 1.0, write only `#page=N` (which Obsidian understands without plugins) and follow PDF++ links at page level when reading. After 1.0, look into whether the selection can be converted reliably.
 
 **Q-DOC-6 Do we respect a PDF's copy restrictions?**
 A PDF can forbid copying text. The Excerpt Pen and text selection could bypass that.
-*Proposal:* yes, for text: with a copy restriction, no text is copied, neither into excerpts nor to the clipboard. Image excerpts for personal notes stay allowed, since that's equivalent to a screenshot.
+Decision: yes, for text: with a copy restriction, no text is copied, neither into excerpts nor to the clipboard. Image excerpts for personal notes stay allowed, since that's equivalent to a screenshot.
 
 **Q-DOC-7 Fill in PDF forms in 1.0?**
 Students and freelancers fill in forms often. AcroForm is doable with PDFKit and pdfium; XFA is not.
-*Proposal:* not in 1.0, but display them. Anyone who needs to fill in a form can write over it with the pen or a text box (PAG). After 1.0, fill simple AcroForm fields (text, checkbox, choice) through the core.
+Decision: fill in AcroForm text fields, checkboxes and radio buttons in 1.0 (DOC-15, M3). No form scripts and no digital signatures; XFA-only forms are displayed. Students and office users get worksheets and forms as PDFs every week.
 
 **Q-DOC-8 Should the reading position be in the markdown file?**
 `position` and `progress` in frontmatter are handy in Obsidian (for a reading list in Bases, say), but every change touches the file.
-*Proposal:* yes, but only on document close and at most every 5 minutes (DOC-07). The live position goes through the CRDT. A reading list using `progress` in a database view (MD-19) then works without churning the file.
+Decision: yes, but only on document close and at most every 5 minutes (DOC-07). The live position goes through the CRDT. A reading list using `progress` in a database view (MD-19) then works without churning the file.

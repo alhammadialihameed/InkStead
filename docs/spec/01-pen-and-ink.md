@@ -24,7 +24,7 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 | [PEN-07](#pen-07-pens-ballpoint-fountain-pencil-and-highlighter) | Pens: ballpoint, fountain, pencil and highlighter | M1 |
 | [PEN-08](#pen-08-width-line-style-and-color-picker) | Width, line style and color picker | M1 |
 | [PEN-09](#pen-09-pen-box-presets-and-favorites) | Pen box: presets and favorites | M1 / M2b |
-| [PEN-10](#pen-10-eraser-whole-stroke-and-precise) | Eraser: whole stroke and precise | M1 |
+| [PEN-10](#pen-10-eraser-precise-and-whole-stroke) | Eraser: precise and whole stroke | M1 |
 | [PEN-11](#pen-11-selective-eraser) | Selective eraser | M4 |
 | [PEN-12](#pen-12-scribble-to-erase) | Scribble to erase | M4 |
 | [PEN-13](#pen-13-lasso-select-and-edit) | Lasso: select and edit | M1 |
@@ -51,7 +51,7 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 ### PEN-01 Low-latency ink
 
 **Goal:** writing feels like paper. The stroke follows the tip with no visible lag, even on a full page. StarNote and Noteful are the speed benchmarks.
-**Milestone:** M1 (build and tune), M9 (re-measure on all reference devices).
+**Milestone:** M1 (build and tune), M9 (re-measure on all reference and high-end devices).
 
 **Behavior**
 1. The user puts the pen down. The first point is drawn in the next frame.
@@ -75,7 +75,7 @@ Everything to do with the pen: how ink gets on screen, which pens and tools exis
 
 On a 60 Hz display each latency target may be 8 ms higher.
 
-**Reference devices** (proposal, final list in `PLT`): iPad Pro M4 with Pencil Pro, iPad Air M2 with Pencil Pro, iPad (10th gen) with Pencil USB-C (60 Hz, no pressure); Samsung Galaxy Tab S9 or S10 with S Pen, Pixel Tablet with a USI 2.0 pen, a mid-range tablet (Xiaomi Pad or Lenovo Tab) with an active pen; Huawei MatePad Pro with M-Pencil (3rd gen) on HarmonyOS NEXT.
+**Devices:** targets are measured on the reference and high-end tablets in [00-overview.md](00-overview.md#reference-tablets) (Q-PEN-14). The 120 Hz columns apply to the high-end devices; on reference devices with a slower display the 60 Hz allowance applies.
 
 **Settings:**
 - Developer overlay "Show latency and fps", off by default. Shows the measured time from event timestamp to presentation for each stroke.
@@ -98,7 +98,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 - HarmonyOS: native rendering on an `XComponent` (surface type) with OpenGL ES or Vulkan via `NativeWindow`. Touch events come natively from `OH_NativeXComponent_GetTouchEvent`, historical points from `OH_NativeXComponent_GetHistoricalPoints`. The renderer is the same Rust or C code running through the NDK; ArkUI only draws the toolbar and panels.
 
 **Done when:**
-- All latency targets are met on the reference devices, measured with a 240 fps camera over at least 50 strokes per device.
+- All latency targets are met on the reference and high-end devices, measured with a 240 fps camera over at least 50 strokes per device.
 - Ten minutes of continuous writing loses no strokes and has no hitches over 2 frames.
 - Points stored per stroke equal the raw points the system delivered (nothing dropped except exact duplicates).
 - Wet and dry strokes differ by ≤ 0.5 px in an automated image comparison.
@@ -366,7 +366,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 4. Users can create palettes (name, up to 30 colors), reorder them and share them as `.json` files. Palettes sync.
 5. Every color has a name the screen reader announces ("dark blue"). Colors in the default palette also differ in lightness, so they stay distinguishable for color-blind users.
 
-**Default palette (proposal):** black `#1A1A1A`, gray `#6B6B6B`, blue `#1F5FBF`, light blue `#3FA7E0`, red `#D62828`, pink `#E0559B`, green `#2A9D4B`, olive `#7A8B2E`, orange `#F07F1A`, brown `#8A5A2B`, purple `#7B3FB8`, white `#FFFFFF`; highlighters yellow `#FFE14D`, green `#9BE67A`, pink `#FF9CCB`, blue `#8CCBFF`.
+**Default palette:** black `#1A1A1A`, gray `#6B6B6B`, blue `#1F5FBF`, light blue `#3FA7E0`, red `#D62828`, pink `#E0559B`, green `#2A9D4B`, olive `#7A8B2E`, orange `#F07F1A`, brown `#8A5A2B`, purple `#7B3FB8`, white `#FFFFFF`; highlighters yellow `#FFE14D`, green `#9BE67A`, pink `#FF9CCB`, blue `#8CCBFF`.
 
 **Settings:**
 - Width quick buttons per pen (three values). Synced.
@@ -429,21 +429,21 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 ---
 
-### PEN-10 Eraser: whole stroke and precise
+### PEN-10 Eraser: precise and whole stroke
 
-**Goal:** erase a whole stroke at once, or just a small piece.
+**Goal:** erase just the piece under the eraser, like on paper, or a whole stroke at once.
 **Milestone:** M1
 
 **Behavior**
-1. Whole stroke (default): any stroke the eraser touches disappears entirely, after an 80 ms highlight.
-2. Precise: cuts away only what passes under the eraser circle. A stroke erased through the middle becomes two strokes.
+1. Precise (default): cuts away only what passes under the eraser circle. A stroke erased through the middle becomes two strokes.
+2. Whole stroke: any stroke the eraser touches disappears entirely, after an 80 ms highlight. It is one tap away: tapping the active eraser button toggles between the two modes, and the eraser menu shows both.
 3. One eraser motion (down to up) is one undo step.
 4. The eraser removes ink, highlights, shapes and tape. It doesn't remove images, text boxes, stickers or tables; those are deleted via selection (PAG-19).
 5. Nothing is erased on locked or hidden layers or on locked objects.
 6. "Clear page" (eraser menu) erases all ink on the current page in unlocked layers, after confirmation. Undoable.
 
 **Settings** (synced):
-- Mode: whole stroke (default) or precise (Q-PEN-8).
+- Mode: precise (default) or whole stroke (Q-PEN-8).
 - Size: three quick buttons (2, 5 and 12 mm), slider 1 to 50 mm. Size is at paper scale, so the eraser grows on screen when you zoom in.
 - "Return to previous tool after erasing": off (default).
 - "Active layer only": off (default).
@@ -880,6 +880,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 6. Export (PDF, PNG) lets you choose which layers to include. Visible layers only by default.
 7. The template and an imported PDF are not layers; they're always at the bottom.
 8. Long press on the eye to show only this layer.
+9. Visibility can also be set per page: "Hide on this page" in a layer's menu hides it on the current page only, and the eye on that page shows a half-open state.
 
 **Settings:**
 - At most 64 layers per notebook.
@@ -892,7 +893,7 @@ On a 60 Hz display each latency target may be 8 ms higher.
 - Two windows side by side with different visible layers: visibility is a document property, so it's the same in both. For per-window layers (as StarNote does) there's a temporary per-window view option that isn't saved.
 - Old notebook without layers (or an `.inkj` from another app without `layer`): everything goes into the default layer.
 
-**Data:** `book.json` → `layers`: a list of `{ id, name, order, visible, locked, opacity, deletedAt }`. Every stroke and object has `layer`. In the CRDT, `layers` lives in the notebook document (PAG-24), so visibility syncs.
+**Data:** `book.json` → `layers`: a list of `{ id, name, order, visible, locked, opacity, deletedAt, hiddenOn }`, where `hiddenOn` lists the page IDs the layer is hidden on. Every stroke and object has `layer`. In the CRDT, `layers` lives in the notebook document (PAG-24), so visibility syncs.
 
 **Platform notes:** layers panel native per platform (SwiftUI, Compose, ArkUI). The renderer draws a layer into its own texture when its opacity is below 100 %.
 
@@ -1217,53 +1218,53 @@ On a 60 Hz display each latency target may be 8 ms higher.
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-PEN-1 One stroke geometry for all platforms, Android included?**
 To keep pages identical across platforms, the core computes every stroke's shape. `androidx.ink` has its own brushes that compute slightly differently.
-Proposal: the core is the only source of geometry, wet ink included. On Android we use the `androidx.graphics` front buffer with our own renderer. We only use `androidx.ink` if we can show that a custom `BrushFamily` stays within 0.5 px of the core.
+Decision: the core is the only source of geometry, wet ink included. On Android we use the `androidx.graphics` front buffer with our own renderer. We only use `androidx.ink` if we can show that a custom `BrushFamily` stays within 0.5 px of the core.
 
 **Q-PEN-2 How are points stored in `.inkj`?**
 Options: absolute integers (most readable, about three times larger), delta integers (readable enough, compact), or base64 binary (smallest, unreadable).
-Proposal: delta integers in a flat list, as in PEN-16. The file stays open and readable and any JSON parser handles it.
+Decision: delta integers in a flat list, as in PEN-16. The file stays open and readable and any JSON parser handles it.
 
 **Q-PEN-3 Default undo scope: per notebook or per page?**
-Proposal: per notebook, jumping to the step's page automatically. Per page as a setting. That's closest to Goodnotes and avoids users wondering why undo "does nothing".
+Decision: per notebook, jumping to the step's page automatically. Per page as a setting. That's closest to Goodnotes and avoids users wondering why undo "does nothing".
 
 **Q-PEN-4 Keep undo history after closing a notebook?**
-Proposal: no. Closing clears it; older states are in version history (ORG). Keeping it makes files bigger and gets confusing with sync.
+Decision: no. Closing clears it; older states are in version history (ORG-12). Keeping it makes files bigger and gets confusing with sync.
 
 **Q-PEN-5 Live co-writing: show another device's wet ink while it's being written?**
-Proposal: yes, as ephemeral awareness data (up to 30 times per second), only when the other device has the same page open. It's cheap and needed for collaboration and presenting (M8).
+Decision: yes, as ephemeral awareness data (up to 30 times per second), only when the other device has the same page open. It's cheap and needed for collaboration and presenting (M8).
 
 **Q-PEN-6 Layers per notebook or per page?**
 Per notebook: one "Answers" layer across the book, easy to hide and export. Per page: more freedom per page, more hassle for studying.
-Proposal: per notebook (as in ARCHITECTURE.md, with layers in `book.json`), up to 64.
+Decision: per notebook (as in ARCHITECTURE.md, with layers in `book.json`), up to 64, with per-page visibility.
 
 **Q-PEN-7 How many presets can the pen box hold?**
-Proposal: 24. More than StarNote (16), and it fits in two rows on an 11-inch tablet.
+Decision: 24. More than StarNote (16), and it fits in two rows on an 11-inch tablet.
 
 **Q-PEN-8 Default eraser mode: whole stroke or precise?**
-Proposal: whole stroke. Faster for handwriting and more predictable. Precise is one tap away in the eraser menu.
+Decision: precise (partial), with whole stroke one tap away in the eraser button and menu (PEN-10). That is what people expect coming from paper and from Notability.
 
 **Q-PEN-9 Restyle for Arabic handwriting in 1.0?**
 Connected script is hard for the recognition version.
-Proposal: geometric version only for Arabic in 1.0. The recognition version for Arabic comes after 1.0, once on-device handwriting recognition (AUD) is good enough.
+Decision: geometric version only for Arabic in 1.0. The recognition version for Arabic comes after 1.0, once on-device handwriting recognition (AUD) is good enough.
 
 **Q-PEN-10 Use Pen Kit's ready-made `HandwriteComponent` on HarmonyOS?**
-Proposal: no. We build the same engine on an `XComponent` so strokes match iPad and Android. From Pen Kit we only use the point predictor and the global eyedropper.
+Decision: no. We build the same engine on an `XComponent` so strokes match iPad and Android. From Pen Kit we only use the point predictor and the global eyedropper.
 
 **Q-PEN-11 Store colors in sRGB or Display P3?**
-Proposal: always sRGB as the main value (`color`), plus an optional P3 value (`colorP3`) when the user picks a P3 color. Every file stays readable in any viewer.
+Decision: always sRGB as the main value (`color`), plus an optional P3 value (`colorP3`) when the user picks a P3 color. Every file stays readable in any viewer.
 
 **Q-PEN-12 Should fingers draw by default?**
-Proposal: "Automatic" mode: fingers draw until a pen is seen, then only the pen. A one-time message explains this.
+Decision: "Automatic" mode: fingers draw until a pen is seen, then only the pen. A one-time message explains this.
 
 **Q-PEN-13 What does squeeze on Apple Pencil Pro do by default?**
-Proposal: show the context palette at the tip (Apple's convention), with the last six presets, eraser, lasso and color picker.
+Decision: show the context palette at the tip (Apple's convention), with the last six presets, eraser, lasso and color picker.
 
 **Q-PEN-14 Which tablets become the official latency reference devices?**
-Proposal: the list in PEN-01 (seven devices, one per class). Still to decide which devices get bought or borrowed for M1; at minimum one iPad with Pencil Pro, one Samsung with S Pen and one Huawei on HarmonyOS NEXT.
+Decision: the reference and high-end tablets from [00-overview.md](00-overview.md#reference-tablets), one per platform in each class (PEN-01). Two well-chosen devices per platform cover the cheap and the fast end, and keep hardware costs down.
 
 **Q-PEN-15 Keep the set square and Eastern Arabic digits on the ruler in 1.0?**
-Proposal: yes. Both are small to build and matter a lot to Dutch students and Arabic users.
+Decision: yes. Both are small to build and matter a lot to Dutch students and Arabic users.

@@ -1,10 +1,10 @@
 # 5. Audio, speech and local AI
 
-This part covers sound, recognition and language models. You record a lecture while you write, then tap a stroke later to hear what was said at that moment. Voice notes are transcribed on the device. Handwriting, scans and PDFs are recognized locally and become searchable. You can summarize notes and ask questions about them, with a local model or your own API key.
+This part covers sound, recognition and language models. You record a lecture while you write, then tap a stroke later to hear what was said at that moment. Voice notes are transcribed on the device, or through your own API key if you turn that on. Handwriting, scans and PDFs are recognized locally and become searchable. You can summarize notes and ask questions about them, with a local model or your own API key.
 
 Reference apps: Notability (audio synced to the pen, chat with notes, math and graphs), Goodnotes (stroke playback view, transcription in 99 languages, Math Assist, Meeting Assistant), Noteful (0.5x playback), StarNote (audio import and export up to 120 minutes, OCR in 11 languages), Niman (voice notes in a chat view with local Whisper), Obsidian 1.15 (voice notes with live transcription).
 
-**Ground rule: nothing leaves the device without permission.** Recording, transcription, recognition, search and summaries all work offline. Text only goes out when the user has entered their own API key and approves it per request or per session. Audio only reaches a sync server when sync is on, and then always end-to-end encrypted.
+**Ground rule: nothing leaves the device without permission.** Recording, transcription, recognition, search and summaries all work offline. Text or audio only goes out when the user has entered their own API key and approves it per request or per session. Audio only reaches a sync server when sync is on, and then always end-to-end encrypted.
 
 **Reference tablets** for every measurable criterion in this file:
 
@@ -39,7 +39,7 @@ Reference apps: Notability (audio synced to the pen, chat with notes, math and g
 | [AUD-18](#aud-18-math-recognition) | Math recognition | M5 |
 | [AUD-19](#aud-19-graphs) | Graphs | M5 |
 | [AUD-20](#aud-20-privacy-consent-and-ai-log) | Privacy, consent and AI log | M5 |
-| [Open questions](#open-questions) | Q-AUD-1 to Q-AUD-11 | |
+| [Decisions](#decisions) | Q-AUD-1 to Q-AUD-11 | |
 
 ## Shared building blocks
 
@@ -324,7 +324,7 @@ Every feature below uses these.
 1. Import: in the audio panel, "Import audio". Supported: M4A, AAC, MP3, WAV, FLAC, OGG/Opus.
 2. The core converts to AAC-LC in M4A (M4A and AAC are kept as is) and creates an `r_….json`. Imported audio has no stroke timestamps.
 3. Optional "Write along with import": the user plays the imported audio and writes. New strokes get a timestamp at the current playback position.
-4. Export per recording: "Export audio" (M4A), "Export with transcript" (M4A plus `.vtt` and `.md`), or "Export as video" (later, see open questions).
+4. Export per recording: "Export audio" (M4A), "Export with transcript" (M4A plus `.vtt` and `.md`), or "Export as video" (after 1.0, see Q-AUD-11).
 5. Manage: settings show how much space audio takes per notebook. The user can delete a recording (with or without its timestamps) or remove only the local copy ("Keep in cloud only").
 6. Deleted recordings go to the library trash (see [07-library-and-search.md](07-library-and-search.md)) and can be restored for 30 days.
 
@@ -413,7 +413,7 @@ Don't forget: the biology report is due Friday.
 
 ### AUD-08 On-device transcription with whisper.cpp
 
-**Goal:** turn speech into text fully offline, in Dutch, English and Arabic plus every other language Whisper supports. Other apps put this behind a subscription and run it in the cloud.
+**Goal:** turn speech into text offline, in Dutch, English and Arabic plus every other language Whisper supports. Other apps put this behind a subscription and run it in the cloud. On-device is the default; your own API key is an opt-in alternative for devices that are too slow for long recordings.
 **Milestone:** M5
 
 **Behavior**
@@ -426,11 +426,14 @@ Don't forget: the biology report is due Friday.
 7. Long recordings produce the transcript in pieces while the rest is still running. The user can already read and search.
 8. Live transcript (optional, voice notes only): every 3 seconds the core processes a sliding 10-second window and shows provisional text. One final pass runs after stop.
 9. Ink-synced recordings are not transcribed live by default, so the pen and battery are not affected. The job runs after the recording or while charging.
+10. Own API key (opt-in, Q-AUD-10): the user picks a connection from AUD-15 as the transcription engine. The core still runs VAD locally, cuts the speech into chunks at silences below the endpoint's size limit, and sends them to `POST {baseUrl}/audio/transcriptions` (OpenAI-compatible, `response_format=verbose_json`, word timestamps when the endpoint supports them). Each request goes through the AUD-20 consent sheet, which shows the recording length and upload size. The result is stored in the same `.vtt` format. Live transcript (step 8) stays on-device only.
 
 **Settings:**
 - Language: **automatic**, Dutch, English, Arabic, or any other Whisper language.
 - Language switching per segment: **on**.
-- Model: see AUD-09. Default **small-q5_1**.
+- Engine: **on device**, own API key (a connection from AUD-15). Separate from the language model engine.
+- Model: see AUD-09. Default **small-q5_1**. With own API key: the endpoint's model name (e.g. `whisper-1`).
+- Chunk size limit for own API key: **24 MB**.
 - When: **right after recording**, only while charging, manual.
 - Translate to English (Whisper feature): **off**.
 - Use vocabulary from the note: **on**.
@@ -444,6 +447,9 @@ Don't forget: the biology report is due Friday.
 - Heat or low battery (under 20% and not charging): the job pauses and resumes later from the last finished segment.
 - App closed during a job: the job resumes on next launch or through the background task.
 - Recorded and transcribed on device A: device B gets the transcript through sync and does not redo the work.
+- Own API key without word timestamps: the core spreads each segment's words evenly over its time span and marks the cue as approximate.
+- Own API key fails or the user declines consent: the job pauses with "Transcribe on this device?". Finished chunks are kept; nothing is resent automatically.
+- Recording in a note tagged `#private` or in an encrypted folder: excluded from external engines (AUD-20), so it is transcribed on the device.
 
 **Data:**
 - Transcript: `r_<ULID>.vtt` next to the recording, in WebVTT. Word timings as inline timestamps, speakers as `<v>` labels, metadata in a `NOTE` block:
@@ -451,12 +457,13 @@ Don't forget: the biology report is due Friday.
 ```
 WEBVTT
 
-NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
+NOTE inkstead engine=local model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 
 00:12:34.120 --> 00:12:38.900
 <v Speaker 1><00:12:34.120>The <00:12:34.300>nucleus <00:12:34.910>contains <00:12:35.200>the <00:12:35.350>DNA.
 ```
 
+- `engine` is `local` or `api:<connection name>`.
 - Per-word confidence and per-segment language in `r_<ULID>.transcript.json` (derived, not needed to read the transcript).
 - Sync: after the first transcription the transcript becomes a CRDT document (a list of cues), so edits from two devices merge. The core rewrites the `.vtt` after every change.
 
@@ -473,7 +480,8 @@ NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 - Speed with base-q5_1 on the minimum reference tablets: real-time factor at least 2x.
 - Quality: word error rate (WER) on the fixed Inkstead test set (30 minutes per language, NL, EN, AR) is within 1 percentage point of the whisper.cpp CLI with the same model. Targets with small-q5_1: NL ≤ 15%, EN ≤ 10%, AR (standard) ≤ 30%. With large-v3-turbo-q5_0: NL ≤ 8%, EN ≤ 6%, AR ≤ 18%.
 - Word timings are within 200 ms of the hand-marked time for 90% of words.
-- No network connection at all during transcription (checked with a network monitor in the UI test).
+- With the on-device engine, no network connection at all during transcription (checked with a network monitor in the UI test).
+- With own API key, a 2-hour recording transcribes through a fake OpenAI-compatible server, every chunk passes the consent sheet and appears in the AI log, and the `.vtt` matches the on-device format.
 
 ---
 
@@ -789,7 +797,7 @@ NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 
 ### AUD-15 AI engine: local model or own API key
 
-**Goal:** one place that decides which language model Inkstead uses for summaries, questions and quiz questions. Local and offline by default. Anyone who wants can use their own API key with a provider of their choice, through an OpenAI-compatible or custom adapter. Inkstead is not tied to any provider.
+**Goal:** one place that decides which language model Inkstead uses for summaries, questions and quiz questions, and that holds the connections transcription can use (AUD-08). Local and offline by default. Anyone who wants can use their own API key with a provider of their choice, through an OpenAI-compatible or custom adapter. Inkstead is not tied to any provider.
 **Milestone:** M5
 
 **Behavior**
@@ -1047,11 +1055,11 @@ NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 1. Every feature in this part runs locally by default. There is no content telemetry.
 2. Consent for external engines: before each request to an external engine (own API key), the app shows a sheet with:
    - the connection name and base URL;
-   - what will be sent (the actual text, expandable, with the token count);
+   - what will be sent (the actual text, expandable, with the token count; for transcription, the recording, its length and upload size);
    - buttons "Send", "Do it locally" and "Cancel".
    With the "per session" setting, consent lasts until the app goes to the background.
 3. During an external request, a clear icon (cloud) shows next to the answer.
-4. AI log: "Settings > Speech and AI > Log" lists every external request: time, connection, feature, tokens sent and received, and which notes the text came from. The content itself is not logged by default. One button clears the log.
+4. AI log: "Settings > Speech and AI > Log" lists every external request: time, connection, feature, tokens sent and received (seconds of audio for transcription), and which notes the text came from. The content itself is not logged by default. One button clears the log.
 5. Model downloads are the only other network traffic from this part. They carry no user data and are logged too.
 6. Audio and sync: audio only goes to the sync server when sync is on, end-to-end encrypted like the rest of the library (see [08-sync.md](08-sync.md)).
 7. Recording other people: a one-time notice on the first recording. The app blocks nothing; responsibility lies with the user.
@@ -1074,6 +1082,7 @@ NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 
 ```json
 {"t":"2026-10-25T10:12:03Z","conn":"My connection","url":"https://…/v1","fn":"summarize","in":2140,"out":312,"sources":["Courses/Biology.md"],"status":200}
+{"t":"2026-10-25T10:20:41Z","conn":"My connection","url":"https://…/v1","fn":"transcribe","audioSec":598,"out":1630,"sources":["Courses/Biology.ink"],"status":200}
 ```
 
 - Exclusion rules in the synced `settings` document (SYN-10), key `ai.exclude`, synced.
@@ -1091,45 +1100,45 @@ NOTE inkstead model=small-q5_1 lang=auto created=2026-10-25T10:02:11Z
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-AUD-1 Which audio format do we store: AAC in M4A or Opus?**
 Opus is smaller at equal quality and fully open. AAC in M4A plays everywhere (Obsidian, Files, any media player) and every platform can encode it natively.
-*Proposal:* AAC-LC 64 kbps mono in M4A, with ADTS during recording for crash recovery. Opus later as a setting.
+Decision: AAC-LC 64 kbps mono in M4A, with ADTS during recording for crash recovery. Opus later as a setting.
 
 **Q-AUD-2 Which speech model is the default?**
-*Proposal:* small-q5_1 as default (good balance for NL and AR). Recommend large-v3-turbo-q5_0 on tablets with 6 GB or more, and for Arabic dialects. Ship nothing in the app; always download on demand.
+Decision: small-q5_1 as default (good balance for NL and AR). Recommend large-v3-turbo-q5_0 on tablets with 6 GB or more, and for Arabic dialects. Ship nothing in the app; always download on demand.
 
 **Q-AUD-3 Where do we host the models?**
 Serving straight from the public whisper.cpp archive is free but depends on a third party.
-*Proposal:* our own mirror (e.g. the project's GitHub Releases or the Inkstead Sync CDN) as the first URL and the public archive as fallback. Always with a signed manifest and SHA-256 check.
+Decision: our own mirror (the project's GitHub Releases) as the first URL and the public archive as fallback. Always with a signed manifest and SHA-256 check.
 
 **Q-AUD-4 Do recordings sync by default?**
 Audio is large (about 29 MB per hour) and counts toward the Inkstead Sync storage quota.
-*Proposal:* yes, on by default with "Wi-Fi only" on. On phones, default to "fetch only on playback". Show clearly how much of the quota audio uses.
+Decision: yes, on by default with "Wi-Fi only" on. On phones, default to "fetch only on playback". Show clearly how much of the quota audio uses.
 
 **Q-AUD-5 Which local language model is the default, and from which device up?**
-*Proposal:* in M5, benchmark five candidates of 1 to 4 billion parameters with an Apache-2.0 or MIT license on the Inkstead test set in NL, EN and AR. The winner becomes the default from 6 GB RAM. Ship no model in the app.
+Decision: in M5, benchmark five candidates of 1 to 4 billion parameters with an Apache-2.0 or MIT license on the Inkstead test set in NL, EN and AR. The winner becomes the default from 6 GB RAM. Ship no model in the app.
 
 **Q-AUD-6 Do we offer the iPadOS and Android system models?**
 They are fast and efficient, but only available on some devices, with different languages and different results per platform. That conflicts with the rule that no feature is platform-bound.
-*Proposal:* yes, but only as an option (not the default), clearly labeled that results may differ per device.
+Decision: yes, but only as an option (not the default), clearly labeled that results may differ per device.
 
 **Q-AUD-7 Do we invest in our own online handwriting model in the core?**
 iPad and HarmonyOS have no public API for online recognition on stroke data. The image route works but is weaker for Arabic handwriting.
-*Proposal:* for 1.0, use Apple Vision, ML Kit, Core Vision Kit and PaddleOCR as described. After 1.0, look into whether an open online recognition model (trained on open datasets) is feasible in the core, with Arabic as the first target.
+Decision: for 1.0, use Apple Vision, ML Kit, Core Vision Kit and PaddleOCR as described. After 1.0, look into whether an open online recognition model (trained on open datasets) is feasible in the core, with Arabic as the first target.
 
 **Q-AUD-8 How far does math evaluation go?**
-A full computer algebra system is large. Well-known open ones (e.g. Giac) are GPL, which conflicts with a permissive license.
-*Proposal:* in 1.0, only evaluation, exact linear and quadratic solving, and numeric solving, with a small solver of our own in Rust. Symbolic math (simplify, differentiate) after 1.0.
+A full computer algebra system is large and hard to build and test for three platforms.
+Decision: in 1.0, only evaluation, exact linear and quadratic solving, and numeric solving, with a small solver of our own in Rust. Symbolic math (simplify, differentiate) after 1.0.
 
 **Q-AUD-9 Is speaker recognition ready for 1.0 or experimental?**
-*Proposal:* ship in 1.0 labeled "experimental", off by default. The models do well with 2 to 4 speakers but worse with a lot of crosstalk.
+Decision: ship in 1.0 labeled "experimental", off by default. The models do well with 2 to 4 speakers but worse with a lot of crosstalk.
 
 **Q-AUD-10 Can transcription also use an own API key?**
 Some users have slow devices and want faster transcription.
-*Proposal:* not in 1.0. Transcription always stays local, which is a strong and simple privacy story. Allow "own server" (a whisper.cpp server on your own network) after 1.0.
+Decision: yes, opt-in. Transcription can use your own API key with any OpenAI-compatible endpoint (including a whisper.cpp server on your own network), set up as in AUD-15 and with AUD-20 consent. It makes long recordings practical on low-end tablets. On-device stays the default. See AUD-08.
 
 **Q-AUD-11 Do we want "export recording as video" (page replay with sound)?**
 Useful for sharing with classmates, but per-platform video encoding takes work.
-*Proposal:* after 1.0. In 1.0, export M4A plus transcript, and share the notebook itself with audio.
+Decision: after 1.0. In 1.0, export M4A plus transcript, and share the notebook itself with audio.

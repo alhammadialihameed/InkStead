@@ -26,9 +26,9 @@ Related: the CRDT model, manifest and sync are in [08-sync.md](08-sync.md). OCR 
 | [ORG-14](#org-14-quick-capture) | Quick Capture | M6 |
 | [ORG-15](#org-15-importing-files-and-zip-archives) | Importing files and .zip archives | M2 (single files), M8 (.zip) |
 | [ORG-16](#org-16-opening-and-importing-an-obsidian-vault) | Opening and importing an Obsidian vault | M2 (open), M8 (import) |
-| [ORG-17](#org-17-importing-goodnotes-and-notability-pdf-exports) | Importing Goodnotes and Notability PDF exports | M8 |
+| [ORG-17](#org-17-importing-goodnotes-and-notability-notebooks) | Importing Goodnotes and Notability notebooks | M8 |
 | [ORG-18](#org-18-performance-at-one-million-notes) | Performance at one million notes | M2, tracked through M9 |
-| [Open questions](#open-questions) | Q-ORG-1 to Q-ORG-10 | |
+| [Decisions](#decisions) | Q-ORG-1 to Q-ORG-10 | |
 
 ## Shared terms
 
@@ -472,6 +472,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 - Sources: titles, text, tags, handwriting, PDF, audio, annotations. All on.
 - Search as you type: on.
 - Keep search history: on; one button clears it.
+- Titles in system search (Spotlight, AppSearch): on, per library. Only titles, never content. Notes with per-file encryption (SYN-23) and locked notebooks (PAG-25) are never added. Turning it off removes the library's entries.
 
 **Edge cases:**
 - No results: "Nothing found", with suggestions: alternate spelling (via the FTS5 prefix index), remove filters, or search all libraries.
@@ -486,8 +487,8 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 - Otherwise read-only access to `index.sqlite`.
 
 **Platform notes**
-- iPad: `searchable` modifier in the sidebar. Optional Spotlight integration for titles via `CSSearchableIndex` (off by default for privacy).
-- Android: Compose `SearchBar`; optional AppSearch integration for system search (off by default).
+- iPad: `searchable` modifier in the sidebar. Note titles go into Spotlight via `CSSearchableIndex` (Q-ORG-10).
+- Android: Compose `SearchBar`; note titles go into system search through AppSearch.
 - HarmonyOS: ArkUI `Search` component.
 
 **Done when:**
@@ -746,6 +747,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 | Image | `.png`, `.jpg`, `.heic`, `.webp` | image, or notebook with the image as a page (user choice) |
 | Audio | `.m4a`, `.mp3`, `.wav`, `.ogg`, `.opus` | voice note (M5) |
 | Office | `.docx`, `.pptx`, `.xlsx` | converted to PDF (M3) |
+| Goodnotes, Notability | `.goodnotes`, `.note` | notebook with vector ink, see ORG-17 (M8) |
 | Other | anything | plain file |
 
 3. The user picks the destination folder (default: the open folder).
@@ -833,49 +835,50 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 
 ---
 
-### ORG-17 Importing Goodnotes and Notability PDF exports
+### ORG-17 Importing Goodnotes and Notability notebooks
 
-**Goal:** switch from Goodnotes or Notability without losing notebooks. Both use closed formats, so PDF export is the way out.
+**Goal:** switch from Goodnotes or Notability without losing notebooks, with the ink still editable. This is the main way to win users from the two biggest iPad apps (Q-ORG-5).
 **Milestone:** M8
 
 **Behavior**
-1. The user exports from Goodnotes or Notability to PDF (per notebook, or everything as a .zip with folders).
-2. In Inkstead: "Import > From Goodnotes or Notability". A short guide with screenshots shows how to export from those apps.
-3. The core detects the origin from PDF metadata (`Producer`/`Creator` contains "GoodNotes" or "Notability") and the page structure.
-4. Per import the user picks:
+1. "Import > From Goodnotes or Notability" accepts native `.goodnotes` and Notability `.note` files, a .zip of either, or PDF exports. Files can also come in through the share sheet or Files.
+2. Native files (best effort): both formats are zip archives with protobuf or plist records. The core reads pages, page sizes, backgrounds, images, typed text and handwriting. Strokes become Inkstead strokes as vectors, keeping points, pressure where stored, width and color. Each notebook becomes an `.ink/` notebook.
+3. Anything the core can't read (unknown record types, a newer format version, a corrupt page) falls back to PDF: that page keeps its background or embedded PDF where the file has one, otherwise the app asks the user to export that notebook as PDF. The import report lists every page that fell back.
+4. PDF exports: the core detects the origin from PDF metadata (`Producer`/`Creator` contains "GoodNotes" or "Notability"). The user picks:
    - As PDF (default): becomes a PDF item you can keep writing on with the pen (M3).
-   - As notebook: the core creates an `.ink/` notebook. Each PDF page becomes a page background (a reference to the PDF blob, not a copy per page). New ink goes on top.
-5. Recovering editable ink: if the PDF has `/Ink` annotations (Goodnotes can save annotations that way), the core converts each `InkList` to Inkstead strokes (points without pressure; width from `/BS /W`, color from `/C`). They can then be erased and moved. Flattened ink (part of the page content) stays background.
-6. The PDF outline (bookmarks) becomes the notebook's table of contents.
-7. Folder structure from a .zip export is kept (ORG-15).
+   - As notebook: each PDF page becomes a page background (a reference to the PDF blob, not a copy per page). New ink goes on top.
+5. Recovering ink from PDFs: `/Ink` annotations become Inkstead strokes (points without pressure; width from `/BS /W`, color from `/C`). Flattened ink stays background.
+6. Outlines and bookmarks become the notebook's table of contents. Notability audio recordings become linked recordings (AUD-01) when the file contains them.
+7. Folder structure from a .zip is kept (ORG-15).
 8. OCR runs on the pages after import (M5), so old handwriting becomes searchable.
 
 **Settings:**
-- Default import as: PDF.
-- Recover editable ink from annotations: on.
+- Default import for PDF exports: PDF.
+- Recover editable ink from PDF annotations: on.
 - OCR after import: on.
 
 **Edge cases:**
-- 2 GB PDF with 3,000 pages: streamed, thumbnails lazy. Notebook conversion only creates page references, so it's fast.
+- 2 GB file with 3,000 pages: streamed, thumbnails lazy.
+- Format changed by a Goodnotes or Notability update: unknown parts fall back to PDF; the rest still imports. The parser is versioned and covered by a corpus of sample files.
 - Corrupt PDF: the core tries repair through pdfium; if that fails, it stays a plain file with a notice.
 - Password PDF: asks for the password; without one it's imported as a plain file.
-- Native `.goodnotes` or `.note` files: not supported in 1.0 (closed formats). The app explains how to export to PDF (Q-ORG-5).
 - Mixed page sizes (A4 and landscape): each page keeps its own size.
 
 **Data:**
-- PDF as a blob (SYN-18). Notebook: `book.json` with `background: { kind: "pdf", blob, page }` per page.
-- Recovered strokes in `pNNN.inkj` with `source: "pdf-annotation"`.
-- Manifest: `importedFrom: { kind: "goodnotes" | "notability" | "pdf" }`.
+- Native import: `book.json` plus `p-<ULID>.inkj` per page; strokes with `source: "goodnotes"` or `"notability"`; images and audio in `assets/`.
+- PDF as a blob (SYN-18). Notebook from PDF: `book.json` with `background: { kind: "pdf", blob, page }` per page. Recovered strokes with `source: "pdf-annotation"`.
+- Manifest: `importedFrom: { kind: "goodnotes" | "notability" | "pdf", native: true | false, fallbackPages: [] }`.
 
 **Platform notes**
-- iPad: PDFKit for preview; annotations are read in the core with pdfium so results match across platforms.
-- Android: pdfium in the core.
-- HarmonyOS: pdfium in the core (PDF Kit only for display).
+- All parsing runs in the core, so results match on every platform.
+- iPad: PDFKit for preview. Android and HarmonyOS: pdfium in the core.
 
 **Done when:**
-- A test set of 20 real exports (10 Goodnotes, 10 Notability, Dutch/English/Arabic) imports without errors, preserving page order, size and outline.
-- `/Ink` annotations become editable strokes with the same shape (deviation under 0.5 pt per point).
-- A 1,000-page import as notebook finishes within 30 s (excluding OCR).
+- A test set of 20 native files (10 `.goodnotes`, 10 `.note`, Dutch/English/Arabic) imports with page order, sizes and backgrounds intact, and ink as editable vector strokes.
+- Imported strokes match the original shape (deviation under 0.5 pt per point) on pages the parser supports.
+- A file with an unknown record type imports, with only the affected pages as PDF and listed in the report.
+- 20 PDF exports import without errors, preserving page order, size and outline; `/Ink` annotations become editable strokes.
+- A 1,000-page import finishes within 30 s (excluding OCR).
 
 ---
 
@@ -916,41 +919,41 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 
 ---
 
-## Open questions
+## Decisions
 
 **Q-ORG-1 Where does the library live by default on Android?**
 The app folder is fast (direct `std::fs`) but only visible through our own `DocumentsProvider`. A shared SAF folder is visible everywhere but slow with many files.
-Proposal: default to the app folder with our `DocumentsProvider`, so Files and other apps can see it. SAF folders stay supported, with a recommendation above 50,000 files. Uninstalling the app deletes the app folder, so the app warns when neither sync nor backup is on.
+Decision: default to the app folder with our `DocumentsProvider`, so Files and other apps can see it. SAF folders stay supported, with a recommendation above 50,000 files. Uninstalling the app deletes the app folder, so the app warns when neither sync nor backup is on.
 
 **Q-ORG-2 Is trash retention configurable?**
-Proposal: yes: 7, 30, 90 days or "never automatically", default 30. In shared libraries the owner sets it.
+Decision: yes: 7, 30, 90 days or "never automatically", default 30. In shared libraries the owner sets it.
 
 **Q-ORG-3 Are favorites personal or shared?**
-Proposal: favorites, Recent and sort preferences are personal (user document). Pins, colors and covers are shared (manifest).
+Decision: favorites, Recent and sort preferences are personal (user document). Pins, colors and covers are shared (manifest).
 
 **Q-ORG-4 Do we put the item ID in markdown frontmatter?**
 It would make renames outside Inkstead easier to track, but it pollutes users' files and Obsidian vaults.
-Proposal: no. The ID stays in the manifest. The core matches renames done outside Inkstead by identical content (BLAKE3) within the same scan. An "ID in frontmatter" option can come later.
+Decision: no. The ID stays in the manifest. The core matches renames done outside Inkstead by identical content (BLAKE3) within the same scan. An "ID in frontmatter" option can come later.
 
 **Q-ORG-5 Do we support native `.goodnotes` and `.note` files?**
 Those formats are closed and change without notice.
-Proposal: not in 1.0. PDF export only (ORG-17). After 1.0, possibly a separate community-maintained import module.
+Decision: yes. Import `.goodnotes` and Notability `.note` files natively, best effort, keeping ink as vectors and falling back to PDF for anything we can't read (ORG-17, M8). This is the main way to win users from the two biggest iPad apps.
 
 **Q-ORG-6 What can Quick Capture do on the HarmonyOS NEXT lock screen?**
 It's unclear which API HarmonyOS NEXT exposes for this.
-Proposal: in M6, ship a home screen service card and a shortcut first. Ask Huawei Developer Support about lock screen access and add it once there's an official API.
+Decision: in M6, ship a home screen service card and a shortcut first. Ask Huawei Developer Support about lock screen access and add it once there's an official API.
 
 **Q-ORG-7 Which milestone gets Quick Capture?**
 The roadmap doesn't list it yet.
-Proposal: M6 (productivity), after the ink and audio foundations from M1 and M5. Update ROADMAP.md.
+Decision: M6 (productivity), after the ink and audio foundations from M1 and M5.
 
 **Q-ORG-8 How do we search Chinese, Japanese and Korean text?**
 HarmonyOS users often write Chinese, and `unicode61` doesn't split it into words.
-Proposal: a second FTS5 table with the `trigram` tokenizer, filled only for chunks containing CJK characters. Full word segmentation (e.g. `jieba-rs`) after 1.0.
+Decision: a second FTS5 table with the `trigram` tokenizer, filled only for chunks containing CJK characters. Full word segmentation (e.g. `jieba-rs`) after 1.0.
 
 **Q-ORG-9 How much space can version history take?**
-Proposal: the retention schedule from ORG-12, capped at 10 percent of library size. Named versions don't count toward the cap.
+Decision: the retention schedule from ORG-12, capped at 10 percent of library size. Named versions don't count toward the cap.
 
 **Q-ORG-10 Can Inkstead put titles in system search (Spotlight, AppSearch)?**
 Useful, but titles then leave the app.
-Proposal: off by default, opt in per library. Never for encrypted libraries or notes.
+Decision: note titles go into system search by default; note content never does. Can be turned off per library. Never for notes with per-file encryption (SYN-23) or locked notebooks (PAG-25). Finding a note from the home screen is expected on every platform.
