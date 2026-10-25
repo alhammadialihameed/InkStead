@@ -105,6 +105,7 @@ Comes early because everything after it has to fit the sync model.
 - [ ] Version history per note
 - [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors
+- [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19)
 - [ ] Optional per-file encryption
 - [ ] Real-time collaboration
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta

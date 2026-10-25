@@ -28,6 +28,7 @@ Related: the CRDT model, manifest and sync are in [08-sync.md](08-sync.md). OCR 
 | [ORG-16](#org-16-opening-and-importing-an-obsidian-vault) | Opening and importing an Obsidian vault | M2 (open), M8 (import) |
 | [ORG-17](#org-17-importing-goodnotes-and-notability-notebooks) | Importing Goodnotes and Notability notebooks | M8 |
 | [ORG-18](#org-18-performance-at-one-million-notes) | Performance at one million notes | M2, tracked through M9 |
+| [ORG-19](#org-19-importing-from-other-note-apps) | Importing from other note apps | M8 |
 | [Decisions](#decisions) | Q-ORG-1 to Q-ORG-10 | |
 
 ## Shared terms
@@ -748,6 +749,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 | Audio | `.m4a`, `.mp3`, `.wav`, `.ogg`, `.opus` | voice note (M5) |
 | Office | `.docx`, `.pptx`, `.xlsx` | converted to PDF (M3) |
 | Goodnotes, Notability | `.goodnotes`, `.note` | notebook with vector ink, see ORG-17 (M8) |
+| Evernote, OneNote | `.enex`, `.onepkg` | notes and notebooks, see ORG-19 (M8) |
 | Other | anything | plain file |
 
 3. The user picks the destination folder (default: the open folder).
@@ -916,6 +918,60 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 - Restart check for external changes (none present): under 5 s, in the background.
 - Core memory while browsing and searching: under 300 MB.
 - Full first indexing: under 10 minutes (text only; OCR separate).
+
+---
+
+### ORG-19 Importing from other note apps
+
+**Goal:** everyone can move over from the apps we compared, not only Goodnotes and Notability, and keep as much as possible editable. One import screen covers them all.
+**Milestone:** M8
+
+**Behavior**
+1. "Import > From another app" lists the apps by name with their names and a one-line hint on what to export there first. Picking one opens the right picker or sign-in.
+2. Per app:
+
+| App | What the user brings | What Inkstead makes of it |
+|---|---|---|
+| Goodnotes | `.goodnotes`, PDF export | notebook with vector ink (ORG-17) |
+| Notability | `.note`, PDF export | notebook with vector ink and audio (ORG-17) |
+| Obsidian | vault folder | opened in place or copied (ORG-16) |
+| Niman | its notes folder (Markdown) | Markdown notes with folders kept (ORG-15) |
+| OneNote | sign-in to a Microsoft account, or a `.onepkg` file, or PDF export | sections become folders, pages become notes: typed text as Markdown, handwriting as vector ink |
+| Noteful | PDF export, or its backup file | notebook per PDF; native backup best effort |
+| StarNote | PDF export, or its backup file | notebook per PDF; native backup best effort |
+| Evernote | `.enex` export | Markdown notes with attachments, tags kept |
+| Apple Notes, Google Keep, Bear, Notion | Markdown, HTML or PDF exports from those apps | Markdown notes, or PDF items |
+
+3. OneNote through the account: the user signs in with Microsoft (read-only `Notes.Read` scope). The core lists notebooks and sections, the user picks what to bring. Page content arrives as HTML with handwriting as InkML (`includeinkML=true`). HTML becomes Markdown (headings, lists, tables, checkboxes, images); InkML strokes become Inkstead strokes with pressure where stored. Pages that mix typed text and ink become a notebook page with a text block, so the layout stays close. The token is used only for this import and then removed.
+4. OneNote `.onepkg` files (desktop backup): the core reads them per the published `[MS-ONESTORE]` format, best effort. Anything it can't read falls back to asking for a PDF export, like ORG-17.
+5. Noteful and StarNote: their PDF exports go through the PDF path of ORG-17 (as PDF or as notebook, `/Ink` annotations recovered as strokes). Their own backup files are imported natively only once we have a sample corpus and the format is readable; until then the app explains how to export PDF.
+6. Evernote `.enex`: ENML becomes Markdown, `<en-todo>` becomes task checkboxes, resources become attachments in the note's attachment folder, tags become tags, created and updated dates are kept. One `.enex` per notebook becomes one folder.
+7. Every import ends with the report from ORG-15, plus a per-app line on what could not be carried over (for example "OneNote: 2 pages with embedded files kept as attachments").
+
+**Settings:**
+- Same as ORG-15 and ORG-17 (destination, duplicates, PDF as PDF or notebook, OCR after import).
+- OneNote: bring page creation dates (on).
+
+**Edge cases:**
+- OneNote notebook with 5,000 pages: fetched in pages of 100 with Graph's paging and retry on throttling (HTTP 429 with `Retry-After`); the import can be paused and resumed.
+- OneNote password-protected sections: not readable through the API; listed in the report with a hint to unlock them in OneNote first.
+- `.enex` larger than 1 GB: parsed as a stream; memory stays under 200 MB.
+- Notes with the same title in one folder: " (2)" is added, as in ORG-15.
+- Arabic and other right-to-left content keeps its direction (the `dir` attribute in HTML and ENML is carried into Markdown).
+
+**Data:**
+- Manifest: `importedFrom: { kind: "onenote" | "evernote" | "noteful" | "starnote" | "niman" | "markdown", native: true | false }`.
+- Strokes from InkML carry `source: "onenote"`.
+- No account tokens are stored after the import ends.
+
+**Platform notes**
+- Microsoft sign-in uses the platform browser session (`ASWebAuthenticationSession`, Custom Tabs, HarmonyOS web session). Parsing and conversion run in the core.
+
+**Done when:**
+- A test OneNote account with 3 notebooks (typed, handwritten and mixed pages, Dutch, English and Arabic) imports with sections as folders and handwriting as editable strokes.
+- 10 `.enex` files import with all attachments, tags and checkboxes; dates match the originals.
+- Noteful and StarNote PDF exports import with page order intact and ink annotations recovered where present.
+- A Niman notes folder imports with every note and folder intact.
 
 ---
 
