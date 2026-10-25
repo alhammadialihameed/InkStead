@@ -43,7 +43,7 @@ Token values are in [tokens/motion.json](tokens/motion.json). In short:
 | Page turn | Editor | Pages slide horizontally or scroll vertically, depending on the setting | `duration-long`, `ease-out` |
 | Lasso | Editor | Selection outline draws along the pen path; the menu fades in after the pen lifts | `duration-medium` |
 | Theme switch | Settings, onboarding | A sample page crossfades between light, dark and paper | `duration-extra-long`, `ease-in-out` |
-| Loader | First sync, large imports | The nib is drawn as a single stroke, then fills | 1200ms draw, `duration-long` fill |
+| Loader | First sync, large imports | The outline of the mark is drawn as one stroke, then the door fills with yellow | 1200ms draw, `duration-long` fill |
 | Rolling count | Cards due, page count, storage | Digits roll to the new value | `duration-long`, `spring-snappy` |
 | Sticky note | Editor | Lands with a slight tilt; peels off when dragged away | `spring-bouncy` |
 | Study streak | Flashcards | The day's mark fills after the last card of a session | `spring-bouncy` |
