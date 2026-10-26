@@ -3,9 +3,11 @@
 import Foundation
 
 // Sync as the stub core fakes it: once turned on, an always-online library
-// with this device as its only device. Settings and positions are kept in
+// with this device as its first device. Settings and positions are kept in
 // memory and reported through the same events as the core's, so the screens
-// can be built and tested without a server.
+// can be built and tested without a server. A pairing offer is answered by a
+// made-up device a moment later, and a join is added by the made-up other
+// device a moment after it started.
 
 struct StubSyncState {
     var enabled = false
@@ -17,6 +19,12 @@ struct StubSyncState {
     var devices: [SyncDevice] = []
     var settings: [String: String] = [:]
     var position: (path: String, pageID: String?)?
+    /// The made-up device that answered the latest offer.
+    var request: PairingRequestInfo?
+    /// Counts offers, so a late answer to an earlier one is dropped.
+    var offerNumber = 0
+    /// How long after an offer the made-up device answers; nil never.
+    var requestDelay: TimeInterval? = 2
 }
 
 extension StubLibraryBackend {
@@ -54,24 +62,77 @@ extension StubLibraryBackend {
             syncState.enabled = false
             syncState.server = nil
             syncState.devices = []
+            syncState.request = nil
         }
         events.post(LibraryEvent(kind: .status, path: nil))
     }
 
     func pairingOffer() throws -> PairingInfo {
-        try locked {
+        let (offer, number, delay, hadRequest): (PairingInfo, Int, TimeInterval?, Bool) = try locked {
             guard syncState.enabled, let server = syncState.server else { throw StubError.invalid("sync is off") }
             let pair = Self.randomBase64URL(bytes: 16)
             let secret = Self.randomBase64URL(bytes: 32)
             let fingerprint = Self.randomBase64URL(bytes: 8)
             let encoded = server.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=?"))) ?? server
-            return PairingInfo(
+            let offer = PairingInfo(
                 qrPayload: "inkstead://pair?v=1&s=\(encoded)&p=\(pair)&k=\(secret)&f=\(fingerprint)",
                 code: Self.makeCode(groups: 8),
-                expiresMs: nowMs() + 5 * 60 * 1000,
-                confirmCode: String(Int.random(in: 100_000..<1_000_000))
+                expiresMs: nowMs() + 5 * 60 * 1000
             )
+            // A new offer replaces the old one, and whoever answered it.
+            let hadRequest = syncState.request != nil
+            syncState.request = nil
+            syncState.offerNumber += 1
+            return (offer, syncState.offerNumber, syncState.requestDelay, hadRequest)
         }
+        if hadRequest { events.post(LibraryEvent(kind: .status, path: nil)) }
+        if let delay {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.answerOffer(number)
+            }
+        }
+        return offer
+    }
+
+    /// The made-up device scans offer `number`, if it is still the latest.
+    private func answerOffer(_ number: Int) {
+        let answered: Bool = locked {
+            guard syncState.enabled, syncState.offerNumber == number, syncState.request == nil else { return false }
+            syncState.request = PairingRequestInfo(
+                deviceName: "Pixel Tablet", platform: "android", confirmCode: String(Int.random(in: 100_000..<1_000_000))
+            )
+            return true
+        }
+        if answered { events.post(LibraryEvent(kind: .status, path: nil)) }
+    }
+
+    func pairingRequest() -> PairingRequestInfo? {
+        locked { syncState.request }
+    }
+
+    func answerPairing(accept: Bool) throws {
+        try locked {
+            guard let request = syncState.request else { throw StubError.invalid("no device is waiting") }
+            syncState.request = nil
+            // The offer works once, either way.
+            syncState.offerNumber += 1
+            if accept {
+                syncState.devices.append(SyncDevice(
+                    id: "d-" + UUID().uuidString.lowercased(), name: request.deviceName, platform: request.platform,
+                    lastSeenMs: nowMs(), isThisDevice: false
+                ))
+            }
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+    }
+
+    /// Joins the stub's one library as this device: the made-up other device
+    /// adds it after `delay` seconds.
+    static func startJoin(serverURL: String?, deviceName: String, platform: String, delay: TimeInterval = 3) -> StubPendingJoin {
+        StubPendingJoin(
+            library: .shared, serverURL: serverURL ?? "https://sync.example.org",
+            deviceName: deviceName, platform: platform, delay: delay
+        )
     }
 
     func devices() throws -> [SyncDevice] {
@@ -162,5 +223,44 @@ extension StubLibraryBackend {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
+    }
+}
+
+/// A join the made-up other device adds after a delay, unless it is cancelled first.
+final class StubPendingJoin: PendingJoin, @unchecked Sendable {
+    let confirmCode = String(Int.random(in: 100_000..<1_000_000))
+
+    private let library: StubLibraryBackend
+    private let serverURL: String
+    private let deviceName: String
+    private let platform: String
+    private let delay: TimeInterval
+    private let cancelled = NSCondition()
+    private var isCancelled = false
+
+    init(library: StubLibraryBackend, serverURL: String, deviceName: String, platform: String, delay: TimeInterval) {
+        self.library = library
+        self.serverURL = serverURL
+        self.deviceName = deviceName
+        self.platform = platform
+        self.delay = delay
+    }
+
+    func finish() throws -> LibraryBackend {
+        cancelled.lock()
+        let deadline = Date(timeIntervalSinceNow: delay)
+        while !isCancelled, cancelled.wait(until: deadline) {}
+        let stop = isCancelled
+        cancelled.unlock()
+        if stop { throw StubError.invalid("the join was cancelled") }
+        _ = try library.enableSync(serverURL: serverURL, deviceName: deviceName, platform: platform)
+        return library
+    }
+
+    func cancel() {
+        cancelled.lock()
+        isCancelled = true
+        cancelled.broadcast()
+        cancelled.unlock()
     }
 }

@@ -6,12 +6,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
-import { errorText, joinInkLibrary, recoverInkLibrary } from '../core/CoreBridge';
+import { errorText, PendingJoin, recoverInkLibrary, startInkJoin } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
 import { isPairingPayload, PLATFORM, serverAddress } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ConfirmCode } from './SyncPanels';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
 // typing its code (SYN-06), or with the recovery code when no other device is left (SYN-08).
@@ -55,7 +56,10 @@ struct SyncField {
   }
 }
 
-/** "Pair with your other tablet": scan or type the code, then the library comes over. */
+/**
+ * "Pair with your other tablet": scan or type the code; then both screens show the same six
+ * digits until the other tablet taps Add (SYN-06 step 7), and the library comes over.
+ */
 @Component
 export struct JoinView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -64,11 +68,72 @@ export struct JoinView {
   @State deviceName: string = SyncCenter.deviceName();
   @State busy: boolean = false;
   @State failure: string = '';
+  /** The code to check against the other device; '' until this device's keys are sent. */
+  @State confirmCode: string = '';
   /** Called once the new library is the app's library. */
   onJoined: () => void = () => {
   };
+  private pending: PendingJoin | undefined = undefined;
+  /** Bumped by Cancel, so the answer of a cancelled join is ignored. */
+  private run: number = 0;
+
+  aboutToDisappear(): void {
+    this.cancel();
+  }
 
   build() {
+    Column() {
+      if (this.confirmCode.length > 0) {
+        this.checkCode()
+      } else {
+        this.form()
+      }
+    }
+    .width('100%')
+  }
+
+  /** "Check the code" while the other device decides. */
+  @Builder
+  checkCode() {
+    Column({ space: Spacing.s4 }) {
+      InkIcon({ path: IconPaths.device, iconSize: 32, color: this.c().accent })
+      Text($r('app.string.join_check_title'))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+      Column({ space: Spacing.s4 }) {
+        ConfirmCode({ code: this.confirmCode })
+        Text($r('app.string.join_check_body'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurface)
+        Row({ space: Spacing.s2 }) {
+          LoadingProgress().width(24).height(24).color(this.c().accent)
+          Text($r('app.string.join_waiting'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        Button($r('app.string.cancel'))
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget)
+          .width('100%')
+          .onClick(() => this.cancel())
+          .id('joinCancel')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(Spacing.s4)
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  form() {
     Column({ space: Spacing.s4 }) {
       InkIcon({ path: IconPaths.scan, iconSize: 32, color: this.c().accent })
       Text($r('app.string.join_title'))
@@ -223,23 +288,60 @@ export struct JoinView {
     }
   }
 
+  /** Sends this device's keys, shows the code, then waits for the other device's answer. */
   private join(offer: string): void {
     if (this.busy || offer.trim().length === 0) {
       return;
     }
     this.busy = true;
     this.failure = '';
+    const run = ++this.run;
+    const context = getContext(this);
     const server = isPairingPayload(offer) ? '' : serverAddress(this.server);
-    joinInkLibrary(getContext(this), offer, server, this.deviceName.trim(), PLATFORM).then(() => {
-      this.busy = false;
-      SyncCenter.restart(getContext(this));
-      this.toast($r('app.string.join_done'));
-      this.onJoined();
-    }).catch((e: Error) => {
-      this.busy = false;
-      this.failure = errorText(e);
-      hilog.error(0x0000, 'Inkstead', 'join failed: %{public}s', this.failure);
-    });
+    startInkJoin(context, offer, server, this.deviceName.trim(), PLATFORM).then((pending: PendingJoin) => {
+      if (run !== this.run) {
+        pending.cancel();
+        return;
+      }
+      this.pending = pending;
+      this.confirmCode = pending.confirmCode();
+      pending.finish(context).then(() => {
+        // The joined library is the app's library now, even if Cancel came too late.
+        this.pending = undefined;
+        this.confirmCode = '';
+        this.busy = false;
+        SyncCenter.restart(context);
+        this.toast($r('app.string.join_done'));
+        this.onJoined();
+      }).catch((e: Error) => this.failed(run, e));
+    }).catch((e: Error) => this.failed(run, e));
+  }
+
+  /** Cancel while the code shows: the core stops waiting and the form comes back. */
+  private cancel(): void {
+    const pending = this.pending;
+    this.run++;
+    this.pending = undefined;
+    this.confirmCode = '';
+    this.busy = false;
+    if (pending !== undefined) {
+      try {
+        pending.cancel();
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'join cancel failed: %{public}s', errorText(e));
+      }
+    }
+  }
+
+  private failed(run: number, e: Error): void {
+    if (run !== this.run) {
+      return;
+    }
+    this.pending = undefined;
+    this.confirmCode = '';
+    this.busy = false;
+    this.failure = errorText(e);
+    hilog.error(0x0000, 'Inkstead', 'join failed: %{public}s', this.failure);
   }
 
   private toast(message: ResourceStr): void {

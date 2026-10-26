@@ -20,6 +20,9 @@ import org.inkstead.app.library.StubTree
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.library.TrashEntry
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.hypot
 
@@ -28,7 +31,10 @@ import kotlin.math.hypot
  * tests). It follows the same contract, with simpler geometry, and keeps nothing on disk: the
  * library starts empty on every launch.
  */
-class StubCore : InkCore {
+class StubCore(
+    /** How long the made-up other device takes to add this one when joining. */
+    private val joinDelayMs: Long = JOIN_DELAY_MS,
+) : InkCore {
     override val isNative: Boolean = false
     override val version: String = STUB_VERSION
 
@@ -41,13 +47,15 @@ class StubCore : InkCore {
     override fun newDeviceId(): String = "d-stub-${ids.incrementAndGet()}"
 
     /**
-     * There is no other device to pair with, so the stub hands back a new empty library that
-     * syncs, as if the other device had nothing in it yet. An empty offer is refused.
+     * There is no other device to pair with, so the stub shows a made-up code and, [joinDelayMs]
+     * later, hands back a new empty library that syncs, as if the other device had added this one
+     * and had nothing in it yet. An empty offer or device name is refused.
      */
-    override fun joinLibrary(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle {
+    override fun startJoin(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): PendingJoin {
         require(offer.isNotBlank()) { "This code is no longer valid. Show a new code on your other device." }
+        require(deviceName.isNotBlank()) { "Give this device a name." }
         val server = serverUrl ?: org.inkstead.app.library.SyncText.serverOf(offer) ?: "https://stub.invalid"
-        return newSyncingLibrary(targetDir, server, deviceName, platform)
+        return StubPendingJoin(StubSync.randomDigits(6), joinDelayMs) { newSyncingLibrary(targetDir, server, deviceName.trim(), platform) }
     }
 
     override fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle {
@@ -79,9 +87,28 @@ class StubCore : InkCore {
 
     companion object {
         const val STUB_VERSION = "0.0.0"
+        const val JOIN_DELAY_MS = 3000L
         internal val ids = AtomicLong()
         internal fun newId(prefix: String) = "$prefix-${ids.incrementAndGet()}"
     }
+}
+
+/** A join in the stub: [finish] waits [delayMs], or less when [cancel] comes first. */
+private class StubPendingJoin(
+    override val confirmCode: String,
+    private val delayMs: Long,
+    private val open: () -> InkLibraryHandle,
+) : PendingJoin {
+    private val started = AtomicBoolean(false)
+    private val cancelled = CountDownLatch(1)
+
+    override fun finish(): InkLibraryHandle {
+        check(cancelled.count > 0 && started.compareAndSet(false, true)) { "This join was finished or cancelled." }
+        check(!cancelled.await(delayMs, TimeUnit.MILLISECONDS)) { "This join was cancelled." }
+        return open()
+    }
+
+    override fun cancel() = cancelled.countDown()
 }
 
 private class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync {

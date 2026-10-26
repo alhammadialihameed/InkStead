@@ -639,9 +639,16 @@ extension CoreLibraryBackend {
 
     func pairingOffer() throws -> PairingInfo {
         let offer = try library.pairingOffer()
-        // confirmCode is optional in the contract; map it here once the bindings carry it, and
-        // Add a device shows it.
         return PairingInfo(qrPayload: offer.qrPayload, code: offer.code, expiresMs: offer.expiresMs)
+    }
+
+    func pairingRequest() -> PairingRequestInfo? {
+        guard let request = library.pairingRequest() else { return nil }
+        return PairingRequestInfo(deviceName: request.deviceName, platform: request.platform, confirmCode: request.confirmCode)
+    }
+
+    func answerPairing(accept: Bool) throws {
+        try library.answerPairing(accept: accept)
     }
 
     func devices() throws -> [SyncDevice] {
@@ -690,17 +697,38 @@ extension CoreLibraryBackend {
     }
 }
 
-/// The free functions for a new device. Both wait for the network, so the
+/// A join waiting for the other device, around the core's `JoinPending`.
+final class CorePendingJoin: PendingJoin, @unchecked Sendable {
+    private let pending: JoinPending
+    private let targetDir: String
+    let confirmCode: String
+
+    init(_ pending: JoinPending, targetDir: String) {
+        self.pending = pending
+        self.targetDir = targetDir
+        confirmCode = pending.confirmCode()
+    }
+
+    func finish() throws -> LibraryBackend {
+        CoreLibraryBackend(library: try pending.finish(), path: targetDir)
+    }
+
+    func cancel() {
+        pending.cancel()
+    }
+}
+
+/// The free functions for a new device. They wait for the network, so the
 /// app calls them off the main thread.
 enum CoreSync {
-    static func joinLibrary(
+    static func startJoin(
         offer: String, serverURL: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String
-    ) throws -> CoreLibraryBackend {
-        let library = try InksteadCore.joinLibrary(
+    ) throws -> CorePendingJoin {
+        let pending = try InksteadCore.startJoin(
             offer: offer, serverUrl: serverURL, targetDir: targetDir, appDataDir: appDataDir,
             deviceName: deviceName, platform: platform
         )
-        return CoreLibraryBackend(library: library, path: targetDir)
+        return CorePendingJoin(pending, targetDir: targetDir)
     }
 
     static func recoverLibrary(

@@ -16,8 +16,9 @@ import UIKit
 @MainActor
 enum LibrarySwitch {
     enum Source: Sendable {
-        /// A QR payload or typed code, with the server when the person gave one.
-        case pairing(offer: String, serverURL: String?)
+        /// A QR payload or typed code, with the server when the person gave
+        /// one, and the name the other devices will see.
+        case pairing(offer: String, serverURL: String?, deviceName: String)
         case recovery(code: String, serverURL: String)
     }
 
@@ -29,11 +30,13 @@ enum LibrarySwitch {
         return top.filter { !StarterContent.isUntouchedStarter($0) }
     }
 
-    static func run(_ source: Source, store: LibraryStore) async throws {
+    /// Replaces the library. For a pairing, `waiting` gets the join once it
+    /// waits for the other device, to show its code and offer Cancel.
+    static func run(_ source: Source, store: LibraryStore, waiting: (PendingJoin) -> Void = { _ in }) async throws {
         guard CoreBridge.isLinked else {
             // The stub keeps its library in memory: nothing to move.
-            let backend = try join(source, path: "")
-            store.adopt(backend.value)
+            let backend = try await join(source, path: "", waiting: waiting)
+            store.adopt(backend)
             store.refreshSyncStatus()
             return
         }
@@ -56,9 +59,7 @@ enum LibrarySwitch {
         }
 
         do {
-            let backend = try await Task.detached(priority: .userInitiated) {
-                try join(source, path: rootPath)
-            }.value.value
+            let backend = try await join(source, path: rootPath, waiting: waiting)
             try? FileManager.default.removeItem(at: LibraryStore.indexURL)
             let broughtBack = bringBack(keep, from: aside, into: root)
             StarterContent.forget()
@@ -72,13 +73,28 @@ enum LibrarySwitch {
         }
     }
 
-    /// Waits for the network; runs off the main thread.
-    private nonisolated static func join(_ source: Source, path: String) throws -> UncheckedSendable<LibraryBackend> {
+    /// Gets the library into `path`. The waiting for the network and for the
+    /// other device happens off the main thread.
+    private static func join(_ source: Source, path: String, waiting: (PendingJoin) -> Void) async throws -> LibraryBackend {
         switch source {
-        case .pairing(let offer, let serverURL):
-            return try UncheckedSendable(CoreBridge.joinLibrary(offer: offer, serverURL: serverURL, path: path))
+        case .pairing(let offer, let serverURL, let deviceName):
+            SyncIdentity.deviceName = deviceName
+            let pending = try await Task.detached(priority: .userInitiated) {
+                try CoreBridge.startJoin(offer: offer, serverURL: serverURL, path: path, deviceName: deviceName)
+            }.value
+            waiting(pending)
+            // Leaving the screen ends the wait instead of leaving it for minutes.
+            return try await withTaskCancellationHandler {
+                try await Task.detached(priority: .userInitiated) {
+                    try UncheckedSendable(pending.finish())
+                }.value.value
+            } onCancel: {
+                pending.cancel()
+            }
         case .recovery(let code, let serverURL):
-            return try UncheckedSendable(CoreBridge.recoverLibrary(recoveryCode: code, serverURL: serverURL, path: path))
+            return try await Task.detached(priority: .userInitiated) {
+                try UncheckedSendable(CoreBridge.recoverLibrary(recoveryCode: code, serverURL: serverURL, path: path))
+            }.value.value
         }
     }
 

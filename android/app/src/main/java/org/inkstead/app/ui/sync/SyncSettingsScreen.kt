@@ -32,6 +32,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -63,7 +65,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
@@ -243,15 +248,7 @@ private fun SyncOff(
                 modifier = Modifier.fillMaxWidth().testTag("syncServer"),
             )
             Spacer(Modifier.height(Spacing.s2))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.sync_device_name)) },
-                supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                modifier = Modifier.fillMaxWidth().testTag("syncDeviceName"),
-            )
+            DeviceNameField(name, { name = it }, "syncDeviceName")
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -420,7 +417,8 @@ private fun SyncOn(
 
 /**
  * "I use Inkstead on another device" (SYN-06): scan the QR code the other device shows, or
- * type its code and the server address on a device without a camera.
+ * type its code and the server address on a device without a camera. Then both screens show
+ * the same 6-digit code, and the library comes over once the other device tapped Add.
  */
 @Composable
 private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: (Throwable) -> Unit) {
@@ -433,7 +431,14 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     var denied by remember { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var server by rememberSaveable { mutableStateOf("") }
-    var working by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(repository.defaultDeviceName) }
+    // startJoin is running: this device's keys go over.
+    var connecting by remember { mutableStateOf(false) }
+    // Waiting for the other device: both show joining.confirmCode.
+    var joining by remember { mutableStateOf<InkRepository.Joining?>(null) }
+    // The other device added this one; the library opens.
+    var added by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
     // A new scanner after a failed attempt, so the same code can be read again.
     var scanRound by remember { mutableStateOf(0) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -441,18 +446,47 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         denied = !granted
     }
 
+    // A join that is left (Cancel, a failure, or leaving the page) is given up, so the other
+    // device does not keep waiting. After a join that got through this does nothing.
+    DisposableEffect(joining) {
+        val pending = joining
+        onDispose { if (pending != null) repository.cancelJoin(pending) }
+    }
+
     fun join(offer: String, serverUrl: String?) {
-        if (working) return
-        working = true
-        scope.launch {
-            runCatching { repository.join(offer, serverUrl, repository.defaultDeviceName) }
+        if (connecting || joining != null) return
+        connecting = true
+        val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
+        job = scope.launch {
+            val started = runCatching { repository.startJoin(offer, serverUrl, deviceName) }
+                .onFailure { if (isActive) onFailed(it) }
+                .getOrNull()
+            connecting = false
+            if (started == null) {
+                scanRound++
+                return@launch
+            }
+            joining = started
+            runCatching { repository.finishJoin(started, onAdded = { added = true }) }
                 .onSuccess { onJoined() }
                 .onFailure {
-                    scanRound++
-                    onFailed(it)
+                    // After Cancel the join is over already; only report what the user did not ask for.
+                    if (isActive) {
+                        joining = null
+                        added = false
+                        scanRound++
+                        onFailed(it)
+                    }
                 }
-            working = false
         }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        joining = null
+        added = false
+        scanRound++
     }
 
     LaunchedEffect(typing, permitted) {
@@ -461,13 +495,47 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
 
     Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
     Spacer(Modifier.height(Spacing.s4))
-    if (working) {
+    val waiting = joining
+    if (connecting || added) {
         Card {
             Column(Modifier.fillMaxWidth().padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
                 Spacer(Modifier.height(Spacing.s3))
-                Text(stringResource(R.string.join_working), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                Text(stringResource(R.string.join_working_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                if (added) {
+                    Text(stringResource(R.string.join_working), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                    Text(stringResource(R.string.join_working_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                } else {
+                    Text(stringResource(R.string.join_connecting), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                }
+            }
+        }
+        return
+    }
+    if (waiting != null) {
+        Card {
+            Column(Modifier.fillMaxWidth().padding(Spacing.s6).testTag("joinCheck"), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.join_check_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                Spacer(Modifier.height(Spacing.s4))
+                ConfirmCodeText(waiting.confirmCode)
+                Spacer(Modifier.height(Spacing.s4))
+                Text(
+                    stringResource(R.string.join_check_detail),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(Spacing.s4))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.pair_waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s2),
+                    )
+                }
+                Spacer(Modifier.height(Spacing.s3))
+                OutlinedButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
             }
         }
         return
@@ -506,6 +574,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             color = ink.onSurfaceMuted,
             modifier = Modifier.padding(top = Spacing.s2),
         )
+        Spacer(Modifier.height(Spacing.s3))
+        DeviceNameField(name, { name = it }, "joinDeviceName")
         TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) { Text(stringResource(R.string.join_type_instead)) }
     } else {
         Card {
@@ -533,6 +603,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                         modifier = Modifier.fillMaxWidth().testTag("joinServer"),
                     )
                 }
+                Spacer(Modifier.height(Spacing.s2))
+                DeviceNameField(name, { name = it }, "joinDeviceName")
                 Spacer(Modifier.height(Spacing.s3))
                 Button(
                     onClick = { join(normalized, if (needsServer) url else null) },
@@ -551,6 +623,20 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         style = MaterialTheme.typography.bodySmall,
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(top = Spacing.s3),
+    )
+}
+
+/** The name other devices show for this one, as in the Turn on sync form. */
+@Composable
+private fun DeviceNameField(value: String, onValueChange: (String) -> Unit, tag: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.sync_device_name)) },
+        supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
     )
 }
 

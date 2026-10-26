@@ -15,7 +15,7 @@ val hasCoreBindings: Boolean = providers
     .asText.orNull?.let { bindings ->
         listOf(
             "strokeOutline", "markdownSpans", "listFolder", "quickSwitch",
-            "openLibraryWith", "joinLibrary", "syncStatus", "takeRemoteEdits",
+            "openLibraryWith", "startJoin", "answerPairing", "syncStatus", "takeRemoteEdits",
         ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }

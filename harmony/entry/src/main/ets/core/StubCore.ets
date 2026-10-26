@@ -11,6 +11,7 @@ import {
   InkNotebook,
   InkPage,
   InkPoint,
+  JoinPending,
   LibraryChange,
   LibraryItem,
   LibraryObserver,
@@ -19,6 +20,7 @@ import {
   PageChange,
   PageSummary,
   PairingOffer,
+  PairingRequest,
   PenPreset,
   Rect,
   SearchHit,
@@ -503,6 +505,17 @@ export function stubCode(groups: number): string {
 /** How long a pairing offer is valid (SYN-06). */
 export const PAIRING_VALID_MS = 5 * 60 * 1000;
 
+/** The stub's pretend new device answers an offer this long after it is made. */
+export const STUB_REQUEST_AFTER_MS = 4000;
+
+/** The stub's pretend other device adds a joining device this long after the code shows. */
+export const STUB_JOIN_WAIT_MS = 3000;
+
+/** Six random digits, zero-padded, like the core's confirmation code. */
+export function stubConfirmCode(): string {
+  return `${Math.floor(Math.random() * 1000000)}`.padStart(6, '0');
+}
+
 export class StubLibrary implements InkLibrary {
   private books: StubNotebook[] = [];
   private presets: PenPreset[] = defaultPresets();
@@ -516,6 +529,10 @@ export class StubLibrary implements InkLibrary {
   private recovery: string = '';
   private observer: LibraryObserver | null = null;
   private settings: Map<string, string> = new Map();
+  // Pairing: a pretend new device answers each offer, and the ones added are listed.
+  private request: PairingRequest | undefined = undefined;
+  private requestTimer: number = -1;
+  private added: DeviceInfo[] = [];
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -714,7 +731,7 @@ export class StubLibrary implements InkLibrary {
       server: this.syncServer,
       pending: 0,
       lastSyncedMs: this.syncedAt,
-      deviceCount: 1,
+      deviceCount: 1 + this.added.length,
       message: null
     };
   }
@@ -736,37 +753,83 @@ export class StubLibrary implements InkLibrary {
 
   disableSync(): void {
     this.syncServer = '';
+    this.endOffer();
     this.notify('status');
   }
 
+  /** A new offer replaces the old one; a pretend tablet answers it a few seconds later. */
   pairingOffer(): PairingOffer {
     if (this.syncServer.length === 0) {
       throw new Error('sync is off');
     }
+    const hadRequest = this.request !== undefined;
+    this.endOffer();
+    if (hadRequest) {
+      this.notify('status');
+    }
     const code = stubCode(8);
+    this.requestTimer = setTimeout(() => {
+      this.requestTimer = -1;
+      this.simulatePairingRequest('Galaxy Tab S9', 'android');
+    }, STUB_REQUEST_AFTER_MS);
     return {
       qrPayload: `inkstead://pair?v=1&s=${encodeURIComponent(this.syncServer)}&p=${code.replace(/-/g, '')}`,
       code: code,
-      expiresMs: Date.now() + PAIRING_VALID_MS,
-      confirmCode: `${100000 + Math.floor(Math.random() * 900000)}`
+      expiresMs: Date.now() + PAIRING_VALID_MS
     };
+  }
+
+  /** Stub only: a new device answers the current offer now. */
+  simulatePairingRequest(deviceName: string, platform: string): void {
+    clearTimeout(this.requestTimer);
+    this.requestTimer = -1;
+    this.request = { deviceName: deviceName, platform: platform, confirmCode: stubConfirmCode() };
+    this.notify('status');
+  }
+
+  pairingRequest(): PairingRequest | null | undefined {
+    return this.request;
+  }
+
+  answerPairing(accept: boolean): void {
+    const r = this.request;
+    if (r === undefined) {
+      throw new Error('No device is waiting to be added.');
+    }
+    this.request = undefined;
+    if (accept) {
+      this.added.push({
+        id: `stub-device-${this.added.length + 2}`,
+        name: r.deviceName,
+        platform: r.platform,
+        lastSeenMs: Date.now(),
+        thisDevice: false
+      });
+    }
+    this.notify('status');
   }
 
   devices(): DeviceInfo[] {
     if (this.syncServer.length === 0) {
       return [];
     }
-    return [{
+    const own: DeviceInfo = {
       id: 'stub-device',
       name: this.syncDeviceName,
       platform: this.syncPlatform,
       lastSeenMs: Date.now(),
       thisDevice: true
-    }];
+    };
+    return [own].concat(this.added);
   }
 
   revokeDevice(id: string): void {
-    throw new Error('This device cannot revoke itself');
+    const left = this.added.filter((d: DeviceInfo) => d.id !== id);
+    if (left.length === this.added.length) {
+      throw new Error('This device cannot revoke itself');
+    }
+    this.added = left;
+    this.notify('status');
   }
 
   recoveryCode(): string {
@@ -817,6 +880,12 @@ export class StubLibrary implements InkLibrary {
     return undefined;
   }
 
+  private endOffer(): void {
+    clearTimeout(this.requestTimer);
+    this.requestTimer = -1;
+    this.request = undefined;
+  }
+
   private notify(kind: ChangeKind): void {
     const observer = this.observer;
     if (observer === null) {
@@ -824,6 +893,60 @@ export class StubLibrary implements InkLibrary {
     }
     const change: LibraryChange = { kind: kind, path: null };
     observer(change);
+  }
+}
+
+/**
+ * A join in the stub: shows a code, and the pretend other device adds this one after `waitMs`
+ * with a sample library that has sync on. cancel() makes finish() reject.
+ */
+export class StubJoinPending implements JoinPending {
+  private code: string = stubConfirmCode();
+  private server: string;
+  private deviceName: string;
+  private platform: string;
+  private waitMs: number;
+  private cancelled: boolean = false;
+  private timer: number = -1;
+  private rejectWait: ((reason: Error) => void) | undefined = undefined;
+
+  constructor(server: string, deviceName: string, platform: string, waitMs: number = STUB_JOIN_WAIT_MS) {
+    this.server = server;
+    this.deviceName = deviceName;
+    this.platform = platform;
+    this.waitMs = waitMs;
+  }
+
+  confirmCode(): string {
+    return this.code;
+  }
+
+  finish(): Promise<InkLibrary> {
+    return new Promise<InkLibrary>((resolve: (lib: InkLibrary) => void, reject: (reason: Error) => void) => {
+      if (this.cancelled) {
+        reject(new Error('Joining was cancelled.'));
+        return;
+      }
+      this.rejectWait = reject;
+      this.timer = setTimeout(() => {
+        this.timer = -1;
+        this.rejectWait = undefined;
+        const lib = StubLibrary.withSamples();
+        lib.enableSync(this.server, this.deviceName, this.platform);
+        resolve(lib);
+      }, this.waitMs);
+    });
+  }
+
+  cancel(): void {
+    this.cancelled = true;
+    clearTimeout(this.timer);
+    this.timer = -1;
+    const reject = this.rejectWait;
+    this.rejectWait = undefined;
+    if (reject !== undefined) {
+      reject(new Error('Joining was cancelled.'));
+    }
   }
 }
 

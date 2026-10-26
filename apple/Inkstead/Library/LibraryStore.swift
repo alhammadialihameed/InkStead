@@ -71,6 +71,8 @@ final class LibraryStore {
 
     /// The sync status of the library, refreshed on every status event.
     var syncInfo = SyncInfo.off
+    /// A new device that answered Add a device and waits to be added (SYN-06).
+    var pairingRequest: PairingRequestInfo?
     /// The position another device left off at, while the banner may show it.
     var handoff: HandoffInfo?
     /// The last document another device changed; open editors pull its edits.

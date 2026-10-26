@@ -38,14 +38,15 @@ interface InkCore {
         openLibrary(path, deviceId)
 
     /**
-     * Joins the library another device offers (SYN-06): [offer] is the scanned QR payload or the
-     * typed code; [serverUrl] is needed for a typed code. [appDataDir] holds the keys, as in
-     * [openLibraryWith]. Returns once the manifest is in; the
-     * content keeps arriving in the background. Blocks on the network: never on the main thread.
+     * Starts joining the library another device offers (SYN-06): [offer] is the scanned QR
+     * payload or the typed code; [serverUrl] is needed for a typed code. [targetDir] is an empty
+     * folder for the library and [appDataDir] holds the keys, as in [openLibraryWith]. Sends this
+     * device's keys and returns the code both screens show; [PendingJoin.finish] then waits for
+     * the other device. Blocks on the network: never on the main thread.
      */
-    fun joinLibrary(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
+    fun startJoin(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): PendingJoin
 
-    /** Restores the library from the server with the recovery code (SYN-08). Blocks like [joinLibrary]. */
+    /** Restores the library from the server with the recovery code (SYN-08). Blocks like [startJoin]. */
     fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
 
     fun newDeviceId(): String
@@ -67,6 +68,22 @@ interface InkCore {
 
     /** The YAML front matter as key and value pairs. */
     fun noteProperties(text: String): List<NoteProperty>
+}
+
+/** A join waiting for the user of the other device (SYN-06). */
+interface PendingJoin {
+    /** The 6 digits the other device shows too. */
+    val confirmCode: String
+
+    /**
+     * Waits until the other device added this one (up to five minutes), then opens the library;
+     * the content keeps arriving in the background. Throws when the other device turned this one
+     * away. Blocks on the network and on the other user: never on the main thread.
+     */
+    fun finish(): InkLibraryHandle
+
+    /** Gives up; the other device sees the new one leave. */
+    fun cancel()
 }
 
 /**

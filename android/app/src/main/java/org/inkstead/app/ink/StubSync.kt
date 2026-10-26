@@ -9,18 +9,24 @@ import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibrarySync
 import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import java.net.URLEncoder
 import java.security.SecureRandom
+import java.util.Timer
+import kotlin.concurrent.schedule
 
 /**
- * Sync for the stub core: a single device that is always in step with a server it never talks
- * to. It lets the sync screens run without the native core. Nothing is sent anywhere, and
- * pairing offers it makes cannot be joined from another device.
+ * Sync for the stub core: a device that is always in step with a server it never talks to. It
+ * lets the sync screens run without the native core. Nothing is sent anywhere. A pairing offer
+ * is answered by a made-up device [PAIRING_DELAY_MS] later (through [schedule]), which can then
+ * be added or turned away; an added device only shows up in the device list.
  */
 class StubSync(
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Runs the block after the delay in ms, on any thread. */
+    private val schedule: (Long, () -> Unit) -> Unit = { delayMs, block -> timer.schedule(delayMs) { block() } },
 ) : LibrarySync {
     private var observer: LibraryObserver? = null
     private var status = SyncStatus.Off
@@ -29,6 +35,11 @@ class StubSync(
     private var recovery: String? = null
     private var online = true
     private val settings = HashMap<String, String>()
+    private val others = ArrayList<DeviceInfo>()
+    private var request: PairingRequest? = null
+
+    /** Bumped by every offer, so an answer to an older offer is dropped. */
+    private var offerRound = 0
 
     @Synchronized
     override fun setObserver(observer: LibraryObserver?) {
@@ -54,7 +65,7 @@ class StubSync(
                 server = serverUrl,
                 pending = 0,
                 lastSyncedMs = clock(),
-                deviceCount = 1,
+                deviceCount = 1 + others.size,
                 message = null,
             )
             status
@@ -64,29 +75,74 @@ class StubSync(
     }
 
     override fun disableSync() {
-        synchronized(this) { status = SyncStatus.Off }
+        synchronized(this) {
+            status = SyncStatus.Off
+            request = null
+            offerRound++
+        }
+        notifyStatus()
+    }
+
+    override fun pairingOffer(): PairingOffer {
+        val (offer, round) = synchronized(this) {
+            val server = checkOn().server.orEmpty()
+            val payload = "inkstead://pair?v=1&s=" + URLEncoder.encode(server, "UTF-8") +
+                "&p=" + randomCode(4).replace("-", "") + "&k=" + randomCode(8).replace("-", "") +
+                "&f=" + randomCode(2).replace("-", "")
+            // A new offer replaces the old one, and with it a device still waiting on it.
+            request = null
+            PairingOffer(qrPayload = payload, code = randomCode(8), expiresMs = clock() + PAIRING_LIFETIME_MS) to ++offerRound
+        }
+        schedule(PAIRING_DELAY_MS) { answerOffer(round) }
+        return offer
+    }
+
+    /** The made-up new device answers offer [round], unless a newer one replaced it. */
+    private fun answerOffer(round: Int) {
+        synchronized(this) {
+            if (round != offerRound || !status.isOn) return
+            request = PairingRequest(deviceName = STUB_NEW_DEVICE, platform = "android", confirmCode = randomDigits(6))
+        }
         notifyStatus()
     }
 
     @Synchronized
-    override fun pairingOffer(): PairingOffer {
-        val server = checkOn().server.orEmpty()
-        val payload = "inkstead://pair?v=1&s=" + URLEncoder.encode(server, "UTF-8") +
-            "&p=" + randomCode(4).replace("-", "") + "&k=" + randomCode(8).replace("-", "") +
-            "&f=" + randomCode(2).replace("-", "")
-        return PairingOffer(qrPayload = payload, code = randomCode(8), expiresMs = clock() + PAIRING_LIFETIME_MS)
+    override fun pairingRequest(): PairingRequest? = request
+
+    override fun answerPairing(accept: Boolean) {
+        synchronized(this) {
+            checkOn()
+            val waiting = request ?: throw IllegalArgumentException("No device is waiting to be added.")
+            request = null
+            offerRound++
+            if (accept) {
+                others += DeviceInfo(
+                    id = StubCore.newId("d-stub"),
+                    name = waiting.deviceName,
+                    platform = waiting.platform,
+                    lastSeenMs = clock(),
+                    thisDevice = false,
+                )
+                status = status.copy(deviceCount = 1 + others.size)
+            }
+        }
+        notifyStatus()
     }
 
     @Synchronized
     override fun devices(): List<DeviceInfo> {
         if (!status.isOn) return emptyList()
-        return listOf(DeviceInfo(id = THIS_DEVICE, name = deviceName, platform = platform, lastSeenMs = clock(), thisDevice = true))
+        return listOf(DeviceInfo(id = THIS_DEVICE, name = deviceName, platform = platform, lastSeenMs = clock(), thisDevice = true)) + others
     }
 
     override fun revokeDevice(id: String) {
-        checkOn()
-        // The only device the stub knows is this one, and a device cannot revoke itself.
-        throw IllegalStateException("This device cannot revoke itself.")
+        synchronized(this) {
+            checkOn()
+            check(id != THIS_DEVICE) { "This device cannot revoke itself." }
+            require(others.removeAll { it.id == id }) { "No device $id." }
+            status = status.copy(deviceCount = 1 + others.size)
+        }
+        notifyStatus()
     }
 
     @Synchronized
@@ -138,8 +194,18 @@ class StubSync(
     companion object {
         const val THIS_DEVICE = "d-stub-this"
         const val PAIRING_LIFETIME_MS = 5 * 60 * 1000L
+
+        /** How long the made-up new device takes to answer an offer. */
+        const val PAIRING_DELAY_MS = 4000L
+
+        /** The name of the made-up new device. */
+        const val STUB_NEW_DEVICE = "Galaxy Tab S9"
         private const val CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
         private val random = SecureRandom()
+        private val timer by lazy { Timer("inkstead-stub-sync", true) }
+
+        /** [count] random decimal digits, as in a confirmation code. */
+        fun randomDigits(count: Int): String = (0 until count).map { '0' + random.nextInt(10) }.joinToString("")
 
         /** [groups] groups of four Crockford base32 characters, joined with "-". */
         fun randomCode(groups: Int): String =

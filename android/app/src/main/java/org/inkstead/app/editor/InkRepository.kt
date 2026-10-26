@@ -13,6 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.ink.EditorController
@@ -20,14 +24,17 @@ import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.NotebookInfo
+import org.inkstead.app.ink.PendingJoin
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.DeviceNames
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteSession
+import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncStatus
 import java.io.File
@@ -86,6 +93,10 @@ class InkRepository(
 
     /** The sync status, kept current by the core's observer (SYN-12). */
     var syncStatus by mutableStateOf(SyncStatus.Off)
+        private set
+
+    /** A new device waiting to be added after an offer (SYN-06), or null. */
+    var pairingRequest by mutableStateOf<PairingRequest?>(null)
         private set
 
     /** The latest position on another device (SYN-11), or null. */
@@ -217,6 +228,7 @@ class InkRepository(
 
     private fun refreshStatus() {
         syncStatus = runCatching { library.syncStatus() }.getOrDefault(SyncStatus.Off)
+        pairingRequest = runCatching { library.pairingRequest() }.getOrNull()
     }
 
     private fun refreshHandoff() {
@@ -243,6 +255,9 @@ class InkRepository(
 
     fun syncNow() = later { syncNow() }
 
+    /** Turns away a device still waiting to be added, for when "Add a device" closes unanswered. */
+    fun turnAwayPairing() = later { if (pairingRequest() != null) answerPairing(false) }
+
     fun setPosition(path: String, pageId: String?) = later { setPosition(path, pageId) }
 
     fun setSetting(key: String, value: String) = later { setSetting(key, value) }
@@ -250,12 +265,51 @@ class InkRepository(
     /** Reads a synced setting on the calling thread; it comes from local storage. */
     fun setting(key: String): String? = runCatching { library.setting(key) }.getOrNull()
 
+    /** A join started with [startJoin]: show [confirmCode], then call [finishJoin] or [cancelJoin]. */
+    class Joining internal constructor(internal val pending: PendingJoin, internal val dir: File) {
+        val confirmCode: String get() = pending.confirmCode
+    }
+
     /**
-     * Joins the library another device offers and makes it the open one. The library that was
-     * open stays on disk, untouched. Blocks on the network, so it runs on the IO dispatcher.
+     * Starts joining the library another device offers (SYN-06) into a new folder. Returns once
+     * this device's keys went over, with the code both screens show. Runs on the IO dispatcher.
      */
-    suspend fun join(offer: String, serverUrl: String?, deviceName: String) {
-        switchTo { dir -> core.joinLibrary(offer, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+    suspend fun startJoin(offer: String, serverUrl: String?, deviceName: String): Joining {
+        val dir = newLibraryDir()
+        // Not cancellable, so a join that started while the caller went away is still given up.
+        val joining = withContext(Dispatchers.IO + NonCancellable) {
+            if (core.isNative) dir.mkdirs()
+            try {
+                Joining(core.startJoin(offer, serverUrl, dir.absolutePath, keysDir(), deviceName, SYNC_PLATFORM), dir)
+            } catch (e: Throwable) {
+                dir.delete()
+                throw e
+            }
+        }
+        if (!currentCoroutineContext().isActive) cancelJoin(joining)
+        currentCoroutineContext().ensureActive()
+        return joining
+    }
+
+    /**
+     * Waits until the other device added this one, then makes the joined library the open one.
+     * The library that was open stays on disk, untouched. [onAdded] runs once the other device
+     * said yes, while the library opens. Waits on the other user, up to five minutes. Call
+     * [cancelJoin] when it fails or is no longer wanted.
+     */
+    suspend fun finishJoin(joining: Joining, onAdded: () -> Unit = {}) {
+        val handle = withContext(Dispatchers.IO) { joining.pending.finish() }
+        onAdded()
+        install(joining.dir, handle)
+    }
+
+    /** Gives up on a join; the other device sees this one leave. Safe to call more than once. */
+    fun cancelJoin(joining: Joining) {
+        syncExecutor.execute {
+            runCatching { joining.pending.cancel() }
+            // Only an empty folder goes; a join that got through keeps its library.
+            joining.dir.delete()
+        }
     }
 
     /** Restores the library with the recovery code (SYN-08) and makes it the open one. */
@@ -272,6 +326,10 @@ class InkRepository(
             if (core.isNative) dir.mkdirs()
             make(dir.absolutePath)
         }
+        install(dir, handle)
+    }
+
+    private suspend fun install(dir: File, handle: InkLibraryHandle) {
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {
                 opened?.let { old -> runCatching { old.setObserver(null) } }
@@ -324,12 +382,12 @@ class InkRepository(
             )
         }
 
-        /** The name the user gave the device, or the model ("Galaxy Tab S9"). */
-        fun deviceName(context: Context): String =
-            runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
-                ?.takeIf { it.isNotBlank() }
-                ?: Build.MODEL?.takeIf { it.isNotBlank() }
-                ?: "Android"
+        /** The name the user gave the device, or manufacturer and model (see [DeviceNames.friendly]). */
+        fun deviceName(context: Context): String = DeviceNames.friendly(
+            systemName = runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull(),
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+        )
 
         /** An empty in-memory library, for previews and UI tests. */
         fun inMemory(): InkRepository {

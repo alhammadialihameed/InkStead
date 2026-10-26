@@ -1,0 +1,26 @@
+{
+  "modulePathMap": {
+    "entry": "/Users/ali/Documents/inkstead-m0/harmony/entry"
+  },
+  "compileMode": "esmodule",
+  "projectRootPath": "/Users/ali/Documents/inkstead-m0/harmony",
+  "nodeModulesPath": "/Users/ali/Documents/inkstead-m0/harmony/entry/.test/default/intermediates/loader_out/default/node_modules",
+  "byteCodeHarInfo": {},
+  "declarationEntry": [],
+  "moduleName": "entry",
+  "hspNameOhmMap": {},
+  "harNameOhmMap": {},
+  "packageManagerType": "ohpm",
+  "compileEntry": [
+    "/Users/ali/Documents/inkstead-m0/harmony/entry/.test/default/generated/r/default/ResourceTable.ts"
+  ],
+  "otherCompileFiles": [],
+  "dynamicImportLibInfo": {},
+  "routerMap": [],
+  "hspResourcesMap": {},
+  "updateVersionInfo": {},
+  "customizedHar": false,
+  "anBuildOutPut": "/Users/ali/Documents/inkstead-m0/harmony/entry/.test/default/intermediates/loader_out/default/an/arm64-v8a",
+  "anBuildMode": "type",
+  "buildConfigPath": ".test/config/buildConfig.json"
+}

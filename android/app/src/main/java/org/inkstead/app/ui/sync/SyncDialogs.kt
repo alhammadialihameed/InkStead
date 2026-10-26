@@ -61,10 +61,12 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.sync.QrCodes
+import org.inkstead.app.ui.isolate
 import java.time.Instant
 
 /** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
@@ -104,6 +106,18 @@ fun CodeText(code: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** The 6-digit code both devices show while pairing (SYN-06): large, "123 456", left to right. */
+@Composable
+internal fun ConfirmCodeText(code: String, modifier: Modifier = Modifier) {
+    Text(
+        text = SyncText.confirmGroups(code),
+        style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+        color = LocalInkColors.current.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth().testTag("confirmCode"),
+    )
+}
+
 @Composable
 private fun DialogCard(onDismiss: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -119,30 +133,83 @@ private fun DialogCard(onDismiss: () -> Unit, wide: Boolean = false, content: @C
     }
 }
 
+/** Where the answer to a waiting device stands. */
+private enum class Answer { None, Sending, Added, TurnedAway }
+
 /**
  * "Add a device" (SYN-06): the QR code and, for a device without a camera, the typed code.
- * Valid for five minutes and once. Closes by itself when the new device has joined.
+ * Valid for five minutes and once. When a new device answers, it asks "Add <name>?" with the
+ * code both screens show; the device is added only after Add. Closes by itself when the new
+ * device has joined. Closing it while a device waits turns that device away.
  */
 @Composable
 fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
     val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
     var offer by remember { mutableStateOf<PairingOffer?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var showCode by remember { mutableStateOf(false) }
+    // The request the user answered; the core forgets it once it has the answer.
+    var answered by remember { mutableStateOf<PairingRequest?>(null) }
+    var answer by remember { mutableStateOf(Answer.None) }
     val startCount = remember { repository.syncStatus.deviceCount }
     val now = rememberNow(1000)
     LaunchedEffect(attempt) {
         offer = null
         error = null
+        answered = null
+        answer = Answer.None
         runCatching { repository.io { pairingOffer() } }
-            .onSuccess { offer = it }
+            .onSuccess {
+                offer = it
+                repository.refreshSync()
+            }
             .onFailure { error = it.message }
     }
     LaunchedEffect(repository.syncStatus.deviceCount) {
         if (repository.syncStatus.deviceCount > startCount) onDismiss()
     }
-    DialogCard(onDismiss, wide = true) {
+    val request = answered ?: repository.pairingRequest
+
+    fun reply(to: PairingRequest, accept: Boolean) {
+        answer = Answer.Sending
+        error = null
+        scope.launch {
+            runCatching { repository.io { answerPairing(accept) } }
+                .onSuccess {
+                    answered = to
+                    answer = if (accept) Answer.Added else Answer.TurnedAway
+                }
+                .onFailure {
+                    answer = Answer.None
+                    error = it.message
+                }
+            repository.refreshSync()
+        }
+    }
+
+    fun close() {
+        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        onDismiss()
+    }
+
+    DialogCard(::close, wide = request == null) {
+        if (request != null) {
+            PairingRequestBody(
+                request = request,
+                answer = answer,
+                error = error,
+                onAnswer = { accept -> reply(request, accept) },
+                onNewCode = { attempt++ },
+            )
+            if (answer == Answer.Added || answer == Answer.TurnedAway) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
+                }
+            }
+            return@DialogCard
+        }
         Text(stringResource(R.string.sync_add_device), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
         Spacer(Modifier.height(Spacing.s4))
         val code: @Composable (Modifier) -> Unit = { m ->
@@ -168,12 +235,6 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                         )
                     }
                     else -> QrImage(o.qrPayload, stringResource(R.string.pair_qr_description), Modifier.fillMaxWidth().widthIn(max = 280.dp))
-                }
-                val confirm = o?.confirmCode
-                if (confirm != null && secondsLeft > 0) {
-                    Spacer(Modifier.height(Spacing.s3))
-                    Text(stringResource(R.string.pair_confirm), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
-                    CodeText(confirm, Modifier.testTag("pairConfirm"))
                 }
                 if (o != null && secondsLeft > 0) {
                     Spacer(Modifier.height(Spacing.s2))
@@ -220,7 +281,81 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
             steps(Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+            TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
+        }
+    }
+}
+
+/**
+ * "Add <name>?" with the code both screens show. After Add it waits for the device to join;
+ * after Don't add the offer is over and a new code can be made.
+ */
+@Composable
+private fun PairingRequestBody(
+    request: PairingRequest,
+    answer: Answer,
+    error: String?,
+    onAnswer: (accept: Boolean) -> Unit,
+    onNewCode: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val name = isolate(request.deviceName)
+    Column(Modifier.fillMaxWidth().testTag("pairRequest"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.pair_request_title, name),
+            style = MaterialTheme.typography.titleLarge,
+            color = ink.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        when (answer) {
+            Answer.None, Answer.Sending -> {
+                ConfirmCodeText(request.confirmCode)
+                Spacer(Modifier.height(Spacing.s3))
+                Text(
+                    stringResource(R.string.pair_request_detail, name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    textAlign = TextAlign.Center,
+                )
+                if (error != null) {
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(stringResource(R.string.sync_failed, error), color = ink.danger, textAlign = TextAlign.Center)
+                }
+                Spacer(Modifier.height(Spacing.s4))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { onAnswer(false) },
+                        enabled = answer == Answer.None,
+                        modifier = Modifier.weight(1f).testTag("pairDecline"),
+                    ) { Text(stringResource(R.string.pair_request_decline)) }
+                    Button(
+                        onClick = { onAnswer(true) },
+                        enabled = answer == Answer.None,
+                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                        modifier = Modifier.weight(1f).testTag("pairAdd"),
+                    ) { Text(stringResource(R.string.pair_request_add)) }
+                }
+            }
+            Answer.Added -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    stringResource(R.string.pair_adding, name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(start = Spacing.s3),
+                )
+            }
+            Answer.TurnedAway -> {
+                Text(
+                    stringResource(R.string.pair_declined, name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(Spacing.s3))
+                Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+            }
         }
     }
 }

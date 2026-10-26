@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <!-- Import style -->
+  <link rel="stylesheet" href="../index.css" />
+  <link rel="stylesheet" href="../prettify.css" />
+  <!-- Import Vue 3 -->
+  <script src="../vue.global.prod.js"></script>
+  <!-- Import component library -->
+  <script src="../index.full.min.js"></script>
+  <script src="../prettify.js"></script>
+  <meta charset="UTF-8">
+  <title>Coverage</title>
+</head>
+
+<body>
+  <div id="app" class="common-layout">
+    <el-container>
+      <el-header>
+        <el-row :gutter="10">
+          <el-col :span="5">
+            <el-space :size="size" spacer="">
+              <div><el-text class="mx-1 ">
+                  <el-link type="primary" :href="relativeHome">
+                    <h2>&lt;</h2>
+                  </el-link>
+                </el-text></div>
+              <div><el-text class="mx-1 "><h2>{{title}}</h2></el-text></div>
+              <div><el-text class="mx-1 "
+                  type="info"></el-text></div>
+            </el-space>
+          </el-col>
+          <el-col :span="3">
+            <el-space :size="size" spacer="">
+              <div><el-text class="mx-1 ">
+                  <h2>{{file.summary.functions.pct}}%</h2>
+                </el-text></div>
+              <div><el-text class="mx-1 ">Functions</el-text></div>
+              <div><el-text class="mx-1 "
+                  type="info">{{file.summary.functions.covered}}/{{file.summary.functions.total}}</el-text></div>
+            </el-space>
+          </el-col>
+          <el-col :span="3">
+            <el-space :size="size" spacer="">
+              <div><el-text class="mx-1 ">
+                  <h2>{{file.summary.branches.pct}}%</h2>
+                </el-text></div>
+              <div><el-text class="mx-1 ">Branches</el-text></div>
+              <div><el-text class="mx-1 "
+                  type="info">{{file.summary.branches.covered}}/{{file.summary.branches.total}}</el-text></div>
+            </el-space>
+          </el-col>
+          <el-col :span="3">
+            <el-space :size="size" spacer="">
+              <div><el-text class="mx-1 ">
+                  <h2>{{file.summary.lines.pct}}%</h2>
+                </el-text></div>
+              <div><el-text class="mx-1 ">Lines</el-text></div>
+              <div><el-text class="mx-1 "
+                  type="info">{{file.summary.lines.covered}}/{{file.summary.lines.total}}</el-text></div>
+            </el-space>
+          </el-col>
+        </el-row>
+        <el-divider />
+      </el-header>
+      <el-main>
+        <el-row>
+        </el-row>
+        <pre>
+          <table class="coverage">
+            <tr>
+              <td class="line-count quiet">
+                <pre class="prettyprint lang-js">
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">119x</span>
+<span class="cline-any cline-yes">119x</span>
+<span class="cline-any cline-yes">119x</span>
+<span class="cline-any cline-yes">119x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">100x</span>
+<span class="cline-any cline-yes">100x</span>
+<span class="cline-any cline-yes">100x</span>
+<span class="cline-any cline-yes">100x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">3x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">22x</span>
+<span class="cline-any cline-yes">22x</span>
+<span class="cline-any cline-yes">72x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">72x</span>
+<span class="cline-any cline-yes">13x</span>
+<span class="cline-any cline-yes">13x</span>
+<span class="cline-any cline-yes">59x</span>
+<span class="cline-any cline-yes">25x</span>
+<span class="cline-any cline-yes">25x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-yes">34x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">618x</span>
+<span class="cline-any cline-yes">618x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">206x</span>
+<span class="cline-any cline-yes">206x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">103x</span>
+<span class="cline-any cline-yes">103x</span>
+<span class="cline-any cline-yes">103x</span>
+<span class="cline-any cline-yes">103x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">5x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-yes">1x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-yes">94x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">4x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-yes">6x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+                </pre>
+        </td>
+        <td class="text">
+          <pre class="prettyprint linenums lang-js">
+// SPDX-License-Identifier: GPL-3.0-or-later 
+ 
+import { ThemeColors } from &#39;../design/Tokens&#39;; 
+import { canvasColor } from &#39;./InkGeometry&#39;; 
+ 
+// Pages in the dark theme (PAG-23, design/dark-pages.md). With &quot;Tinted&quot; the page turns dark gray 
+// and ink is adjusted for display only; stored colors never change. With &quot;Paper&quot; (the default) 
+// and in the light theme, pages and ink are drawn as they are. 
+ 
+/** How the page itself is painted. */ 
+export class PagePaint { 
+  page: string; 
+  templateLine: string; 
+  /** Hairline around the page. */ 
+  edge: string; 
+  tinted: boolean; 
+ 
+  constructor(page: string, templateLine: string, edge: string, tinted: boolean) { 
+    this.page = page; 
+    this.templateLine = templateLine; 
+    this.edge = edge; 
+    this.tinted = tinted; 
+  } 
+} 
+ 
+export function pagePaint(colors: ThemeColors, darkTheme: boolean, tintedSetting: boolean): PagePaint { 
+  if (darkTheme &amp;&amp; tintedSetting) { 
+    return new PagePaint(colors.pageTinted, colors.templateLineTinted, colors.pageEdgeTinted, true); 
+  } 
+  return new PagePaint(colors.page, colors.templateLine, colors.outline, false); 
+} 
+ 
+class Rgb { 
+  r: number; 
+  g: number; 
+  b: number; 
+ 
+  constructor(r: number, g: number, b: number) { 
+    this.r = r; 
+    this.g = g; 
+    this.b = b; 
+  } 
+} 
+ 
+class Hsl { 
+  h: number; 
+  s: number; 
+  l: number; 
+ 
+  constructor(h: number, s: number, l: number) { 
+    this.h = h; 
+    this.s = s; 
+    this.l = l; 
+  } 
+} 
+ 
+/** Parses &#39;#RRGGBB&#39;, &#39;#RRGGBBAA&#39; (core) or &#39;#AARRGGBB&#39; (tokens, when `alphaFirst`). */ 
+function parseRgb(hex: string, alphaFirst: boolean): Rgb { 
+  let h = hex.startsWith(&#39;#&#39;) ? hex.substring(1) : hex; 
+  if (h.length === 8 &amp;&amp; alphaFirst) { 
+    h = h.substring(2); 
+  } 
+  return new Rgb(parseInt(h.substring(0, 2), 16) / 255, parseInt(h.substring(2, 4), 16) / 255, 
+    parseInt(h.substring(4, 6), 16) / 255); 
+} 
+ 
+function alphaOf(coreHex: string): number { 
+  const h = coreHex.startsWith(&#39;#&#39;) ? coreHex.substring(1) : coreHex; 
+  return h.length &gt;= 8 ? parseInt(h.substring(6, 8), 16) / 255 : 1; 
+} 
+ 
+function toHsl(c: Rgb): Hsl { 
+  const max = Math.max(c.r, c.g, c.b); 
+  const min = Math.min(c.r, c.g, c.b); 
+  const l = (max + min) / 2; 
+  const d = max - min; 
+  if (d === 0) { 
+    return new Hsl(0, 0, l); 
+  } 
+  const s = d / (1 - Math.abs(2 * l - 1)); 
+  let h = 0; 
+  if (max === c.r) { 
+    h = ((c.g - c.b) / d) % 6; 
+  } else if (max === c.g) { 
+    h = (c.b - c.r) / d + 2; 
+  } else { 
+    h = (c.r - c.g) / d + 4; 
+  } 
+  return new Hsl(h * 60 &lt; 0 ? h * 60 + 360 : h * 60, s, l); 
+} 
+ 
+function fromHsl(c: Hsl): Rgb { 
+  const chroma = (1 - Math.abs(2 * c.l - 1)) * c.s; 
+  const hp = c.h / 60; 
+  const x = chroma * (1 - Math.abs(hp % 2 - 1)); 
+  let r = 0; 
+  let g = 0; 
+  let b = 0; 
+  if (hp &lt; 1) { 
+    r = chroma; 
+    g = x; 
+  } else if (hp &lt; 2) { 
+    r = x; 
+    g = chroma; 
+  } else if (hp &lt; 3) { 
+    g = chroma; 
+    b = x; 
+  } else if (hp &lt; 4) { 
+    g = x; 
+    b = chroma; 
+  } else if (hp &lt; 5) { 
+    r = x; 
+    b = chroma; 
+  } else { 
+    r = chroma; 
+    b = x; 
+  } 
+  const m = c.l - chroma / 2; 
+  return new Rgb(r + m, g + m, b + m); 
+} 
+ 
+function channel(v: number): number { 
+  return v &lt;= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); 
+} 
+ 
+function luminance(c: Rgb): number { 
+  return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b); 
+} 
+ 
+/** WCAG 2 contrast ratio. */ 
+function contrast(a: Rgb, b: Rgb): number { 
+  const la = luminance(a); 
+  const lb = luminance(b); 
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); 
+} 
+ 
+/** WCAG 2 contrast ratio of two &#39;#RRGGBB&#39; colors. */ 
+export function contrastOf(a: string, b: string): number { 
+  return contrast(parseRgb(a, false), parseRgb(b, false)); 
+} 
+ 
+/** Parses the rgba() string this file produces, back to &#39;#RRGGBB&#39;. */ 
+export function rgbaToHex(rgba: string): string { 
+  const m = /rgba\((\d+),(\d+),(\d+)/.exec(rgba); 
+  if (m === null) { 
+    return &#39;#000000&#39;; 
+  } 
+  const hex = (v: string) =&gt; Number(v).toString(16).padStart(2, &#39;0&#39;); 
+  return `#${hex(m[1])}${hex(m[2])}${hex(m[3])}`.toUpperCase(); 
+} 
+ 
+/** a + (b - a) * t per channel. */ 
+function mix(a: Rgb, b: Rgb, t: number): Rgb { 
+  return new Rgb(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t); 
+} 
+ 
+function css(c: Rgb, alpha: number): string { 
+  const r = Math.round(Math.min(1, Math.max(0, c.r)) * 255); 
+  const g = Math.round(Math.min(1, Math.max(0, c.g)) * 255); 
+  const b = Math.round(Math.min(1, Math.max(0, c.b)) * 255); 
+  return `rgba(${r},${g},${b},${alpha.toFixed(3)})`; 
+} 
+ 
+const cache: Map&lt;string, string&gt; = new Map(); 
+ 
+/** 
+ * The canvas color for a stroke. `coreHex` is the stored &#39;#RRGGBBAA&#39;; `opacity` the tool&#39;s 
+ * opacity from the core. On a tinted page the rules of design/dark-pages.md apply: 
+ * neutral ink flips its lightness, white ink stays near white, colored ink is lifted to 5:1, 
+ * highlighters are dimmed. 
+ */ 
+export function inkDisplayColor(coreHex: string, opacity: number, tool: string, paint: PagePaint, 
+  colors: ThemeColors): string { 
+  if (!paint.tinted) { 
+    return canvasColor(coreHex, opacity); 
+  } 
+  const key = `${coreHex}|${opacity}|${tool}|${paint.page}`; 
+  const hit = cache.get(key); 
+  if (hit !== undefined) { 
+    return hit; 
+  } 
+  const page = parseRgb(paint.page, true); 
+  const ink = parseRgb(coreHex, false); 
+  const alpha = alphaOf(coreHex) * opacity; 
+  const hsl = toHsl(ink); 
+  const chroma = Math.max(ink.r, ink.g, ink.b) - Math.min(ink.r, ink.g, ink.b); 
+  let result = &#39;&#39;; 
+  if (tool === &#39;highlighter&#39; || (hsl.l &gt;= 0.72 &amp;&amp; chroma &gt;= 0.10)) { 
+    // Rule 4: a translucent highlighter keeps its color and is dimmed through alpha. 
+    result = alpha &lt; 1 ? css(ink, alpha * 0.62) : css(mix(ink, page, 0.62), alpha); 
+  } else if (chroma &lt; 0.10 &amp;&amp; hsl.l &gt;= 0.9) { 
+    // Rule 2: white ink. 
+    result = css(parseRgb(&#39;#F4F6F6&#39;, false), alpha); 
+  } else if (chroma &lt; 0.10) { 
+    // Rule 1: neutral ink flips its lightness onto the page. 
+    result = css(mix(parseRgb(colors.inkDisplayCap, true), page, hsl.l), alpha); 
+  } else { 
+    // Rule 3: colored ink keeps its hue; lightness rises until 5:1 against the page. 
+    let lifted = ink; 
+    let l = hsl.l; 
+    while (contrast(lifted, page) &lt; 5 &amp;&amp; l &lt; 0.97) { 
+      l = Math.min(0.97, l + 0.01); 
+      lifted = fromHsl(new Hsl(hsl.h, hsl.s, l)); 
+    } 
+    result = css(lifted, alpha); 
+  } 
+  cache.set(key, result); 
+  return result; 
+} 
+
+              </pre>
+        </td>
+        </tr>
+        </table>
+        </pre>
+      </el-main>
+      <el-footer align="middle" class="footer">
+        Code coverage generated by <el-link href="https://github.com/SMAT-Lab/bjc" type="primary"
+          target="_blank">bjc</el-link> at {{date}}
+      </el-footer>
+    </el-container>
+  </div>
+</body>
+
+<script>
+  const App = {
+    data() {
+      return {"date":"Mon Oct 26 2026 20:48:37 GMT+0100 (Central European Standard Time)","file":{"version":"bjc v1.0.0","versionCode":10000,"path":"/Users/ali/Documents/inkstead-m0/harmony/entry/src/main/ets/editor/DarkPages.ets","hash":"55658c2eaafabcedcaa4e835d3a1734e0dc00f6c040f256f0dd584a0e0fe555d","lineCnt":210,"count":0,"projectPath":"/Users/ali/Documents/inkstead-m0/harmony","functions":[{"name":"PagePaint.constructor","count":7,"regions":[{"startLoc":{"line":18,"col":3},"endLoc":{"line":23,"col":4},"count":7,"ignored":0},{"startLoc":{"line":19,"col":5},"endLoc":{"line":23,"col":4},"count":7,"ignored":0}],"branches":[],"ignored":0,"index":0},{"name":"pagePaint","count":7,"regions":[{"startLoc":{"line":26,"col":1},"endLoc":{"line":31,"col":2},"count":7,"ignored":0},{"startLoc":{"line":27,"col":35},"endLoc":{"line":29,"col":4},"count":4,"ignored":0},{"startLoc":{"line":30,"col":3},"endLoc":{"line":31,"col":2},"count":3,"ignored":0}],"branches":[{"startLoc":{"line":27,"col":7},"endLoc":{"line":27,"col":33},"trueCount":4,"falseCount":3,"group":[],"ignored":0}],"ignored":0,"index":1},{"name":"Rgb.constructor","count":119,"regions":[{"startLoc":{"line":38,"col":3},"endLoc":{"line":42,"col":4},"count":119,"ignored":0},{"startLoc":{"line":39,"col":5},"endLoc":{"line":42,"col":4},"count":119,"ignored":0}],"branches":[],"ignored":0,"index":2},{"name":"Hsl.constructor","count":100,"regions":[{"startLoc":{"line":50,"col":3},"endLoc":{"line":54,"col":4},"count":100,"ignored":0},{"startLoc":{"line":51,"col":5},"endLoc":{"line":54,"col":4},"count":100,"ignored":0}],"branches":[],"ignored":0,"index":3},{"name":"parseRgb","count":24,"regions":[{"startLoc":{"line":58,"col":1},"endLoc":{"line":65,"col":2},"count":24,"ignored":0},{"startLoc":{"line":60,"col":37},"endLoc":{"line":62,"col":4},"count":0,"ignored":0},{"startLoc":{"line":63,"col":3},"endLoc":{"line":65,"col":2},"count":24,"ignored":0}],"branches":[{"startLoc":{"line":59,"col":11},"endLoc":{"line":59,"col":55},"trueCount":24,"falseCount":0,"group":[],"ignored":0},{"startLoc":{"line":60,"col":7},"endLoc":{"line":60,"col":35},"trueCount":0,"falseCount":24,"group":[],"ignored":0}],"ignored":0,"index":4},{"name":"alphaOf","count":6,"regions":[{"startLoc":{"line":67,"col":1},"endLoc":{"line":70,"col":2},"count":6,"ignored":0},{"startLoc":{"line":68,"col":3},"endLoc":{"line":70,"col":2},"count":6,"ignored":0}],"branches":[{"startLoc":{"line":68,"col":13},"endLoc":{"line":68,"col":69},"trueCount":6,"falseCount":0,"group":[],"ignored":0},{"startLoc":{"line":69,"col":10},"endLoc":{"line":69,"col":67},"trueCount":6,"falseCount":0,"group":[],"ignored":0}],"ignored":0,"index":5},{"name":"toHsl","count":6,"regions":[{"startLoc":{"line":72,"col":1},"endLoc":{"line":90,"col":2},"count":6,"ignored":0},{"startLoc":{"line":84,"col":10},"endLoc":{"line":88,"col":4},"count":3,"ignored":0},{"startLoc":{"line":77,"col":16},"endLoc":{"line":79,"col":4},"count":2,"ignored":0},{"startLoc":{"line":82,"col":20},"endLoc":{"line":84,"col":4},"count":1,"ignored":0},{"startLoc":{"line":84,"col":27},"endLoc":{"line":86,"col":4},"count":1,"ignored":0},{"startLoc":{"line":86,"col":10},"endLoc":{"line":88,"col":4},"count":2,"ignored":0},{"startLoc":{"line":89,"col":3},"endLoc":{"line":90,"col":2},"count":4,"ignored":0}],"branches":[{"startLoc":{"line":77,"col":7},"endLoc":{"line":77,"col":14},"trueCount":2,"falseCount":4,"group":[],"ignored":0},{"startLoc":{"line":82,"col":7},"endLoc":{"line":82,"col":18},"trueCount":1,"falseCount":3,"group":[],"ignored":0},{"startLoc":{"line":84,"col":14},"endLoc":{"line":84,"col":25},"trueCount":1,"falseCount":2,"group":[],"ignored":0},{"startLoc":{"line":89,"col":18},"endLoc":{"line":89,"col":52},"trueCount":0,"falseCount":4,"group":[],"ignored":0}],"ignored":0,"index":6},{"name":"fromHsl","count":94,"regions":[{"startLoc":{"line":92,"col":1},"endLoc":{"line":120,"col":2},"count":94,"ignored":0},{"startLoc":{"line":102,"col":10},"endLoc":{"line":117,"col":4},"count":72,"ignored":0},{"startLoc":{"line":105,"col":10},"endLoc":{"line":117,"col":4},"count":72,"ignored":0},{"startLoc":{"line":108,"col":10},"endLoc":{"line":117,"col":4},"count":59,"ignored":0},{"startLoc":{"line":111,"col":10},"endLoc":{"line":117,"col":4},"count":34,"ignored":0},{"startLoc":{"line":99,"col":15},"endLoc":{"line":102,"col":4},"count":22,"ignored":0},{"startLoc":{"line":102,"col":22},"endLoc":{"line":105,"col":4},"count":0,"ignored":0},{"startLoc":{"line":105,"col":22},"endLoc":{"line":108,"col":4},"count":13,"ignored":0},{"startLoc":{"line":108,"col":22},"endLoc":{"line":111,"col":4},"count":25,"ignored":0},{"startLoc":{"line":111,"col":22},"endLoc":{"line":114,"col":4},"count":34,"ignored":0},{"startLoc":{"line":114,"col":10},"endLoc":{"line":117,"col":4},"count":0,"ignored":0},{"startLoc":{"line":118,"col":3},"endLoc":{"line":120,"col":2},"count":94,"ignored":0}],"branches":[{"startLoc":{"line":99,"col":7},"endLoc":{"line":99,"col":13},"trueCount":22,"falseCount":72,"group":[],"ignored":0},{"startLoc":{"line":102,"col":14},"endLoc":{"line":102,"col":20},"trueCount":0,"falseCount":72,"group":[],"ignored":0},{"startLoc":{"line":105,"col":14},"endLoc":{"line":105,"col":20},"trueCount":13,"falseCount":59,"group":[],"ignored":0},{"startLoc":{"line":108,"col":14},"endLoc":{"line":108,"col":20},"trueCount":25,"falseCount":34,"group":[],"ignored":0},{"startLoc":{"line":111,"col":14},"endLoc":{"line":111,"col":20},"trueCount":34,"falseCount":0,"group":[],"ignored":0}],"ignored":0,"index":7},{"name":"channel","count":618,"regions":[{"startLoc":{"line":122,"col":1},"endLoc":{"line":124,"col":2},"count":618,"ignored":0},{"startLoc":{"line":123,"col":3},"endLoc":{"line":124,"col":2},"count":618,"ignored":0}],"branches":[{"startLoc":{"line":123,"col":10},"endLoc":{"line":123,"col":71},"trueCount":0,"falseCount":618,"group":[],"ignored":0}],"ignored":0,"index":8},{"name":"luminance","count":206,"regions":[{"startLoc":{"line":126,"col":1},"endLoc":{"line":128,"col":2},"count":206,"ignored":0},{"startLoc":{"line":127,"col":3},"endLoc":{"line":128,"col":2},"count":206,"ignored":0}],"branches":[],"ignored":0,"index":9},{"name":"contrast","count":103,"regions":[{"startLoc":{"line":131,"col":1},"endLoc":{"line":135,"col":2},"count":103,"ignored":0},{"startLoc":{"line":132,"col":3},"endLoc":{"line":135,"col":2},"count":103,"ignored":0}],"branches":[],"ignored":0,"index":10},{"name":"contrastOf","count":5,"regions":[{"startLoc":{"line":138,"col":1},"endLoc":{"line":140,"col":2},"count":5,"ignored":0},{"startLoc":{"line":139,"col":3},"endLoc":{"line":140,"col":2},"count":5,"ignored":0}],"branches":[],"ignored":0,"index":11},{"name":"rgbaToHex","count":6,"regions":[{"startLoc":{"line":143,"col":1},"endLoc":{"line":150,"col":2},"count":6,"ignored":0},{"startLoc":{"line":145,"col":19},"endLoc":{"line":147,"col":4},"count":0,"ignored":0},{"startLoc":{"line":148,"col":3},"endLoc":{"line":150,"col":2},"count":6,"ignored":0}],"branches":[{"startLoc":{"line":145,"col":7},"endLoc":{"line":145,"col":17},"trueCount":0,"falseCount":6,"group":[],"ignored":0}],"ignored":0,"index":12},{"name":"anonymous_0","count":18,"regions":[{"startLoc":{"line":148,"col":15},"endLoc":{"line":148,"col":69},"count":18,"ignored":0}],"branches":[],"ignored":0,"index":13},{"name":"mix","count":1,"regions":[{"startLoc":{"line":153,"col":1},"endLoc":{"line":155,"col":2},"count":1,"ignored":0},{"startLoc":{"line":154,"col":3},"endLoc":{"line":155,"col":2},"count":1,"ignored":0}],"branches":[],"ignored":0,"index":14},{"name":"css","count":6,"regions":[{"startLoc":{"line":157,"col":1},"endLoc":{"line":162,"col":2},"count":6,"ignored":0},{"startLoc":{"line":158,"col":3},"endLoc":{"line":162,"col":2},"count":6,"ignored":0}],"branches":[],"ignored":0,"index":15},{"name":"inkDisplayColor","count":7,"regions":[{"startLoc":{"line":172,"col":1},"endLoc":{"line":209,"col":2},"count":7,"ignored":0},{"startLoc":{"line":191,"col":10},"endLoc":{"line":206,"col":4},"count":6,"ignored":0},{"startLoc":{"line":194,"col":10},"endLoc":{"line":206,"col":4},"count":5,"ignored":0},{"startLoc":{"line":197,"col":10},"endLoc":{"line":206,"col":4},"count":4,"ignored":0},{"startLoc":{"line":188,"col":68},"endLoc":{"line":191,"col":4},"count":0,"ignored":0},{"startLoc":{"line":191,"col":45},"endLoc":{"line":194,"col":4},"count":1,"ignored":0},{"startLoc":{"line":194,"col":29},"endLoc":{"line":197,"col":4},"count":1,"ignored":0},{"startLoc":{"line":201,"col":5},"endLoc":{"line":204,"col":6},"count":94,"ignored":0},{"startLoc":{"line":174,"col":22},"endLoc":{"line":176,"col":4},"count":1,"ignored":0},{"startLoc":{"line":179,"col":26},"endLoc":{"line":181,"col":4},"count":0,"ignored":0},{"startLoc":{"line":207,"col":3},"endLoc":{"line":209,"col":2},"count":6,"ignored":0},{"startLoc":{"line":205,"col":5},"endLoc":{"line":206,"col":4},"count":4,"ignored":0}],"branches":[{"startLoc":{"line":174,"col":7},"endLoc":{"line":174,"col":20},"trueCount":1,"falseCount":6,"group":[],"ignored":0},{"startLoc":{"line":179,"col":7},"endLoc":{"line":179,"col":24},"trueCount":0,"falseCount":6,"group":[],"ignored":0},{"startLoc":{"line":188,"col":7},"endLoc":{"line":188,"col":66},"trueCount":0,"falseCount":6,"group":[],"ignored":0},{"startLoc":{"line":190,"col":14},"endLoc":{"line":190,"col":83},"trueCount":0,"falseCount":0,"group":[],"ignored":0},{"startLoc":{"line":191,"col":14},"endLoc":{"line":191,"col":43},"trueCount":1,"falseCount":5,"group":[],"ignored":0},{"startLoc":{"line":194,"col":14},"endLoc":{"line":194,"col":27},"trueCount":1,"falseCount":4,"group":[],"ignored":0}],"ignored":0,"index":16}],"exeLine":{"0":3,"1":4,"2":11,"3":12,"4":13,"5":15,"6":16,"7":18,"8":19,"9":20,"10":21,"11":22,"12":26,"13":27,"14":28,"15":30,"16":33,"17":34,"18":35,"19":36,"20":38,"21":39,"22":40,"23":41,"24":45,"25":46,"26":47,"27":48,"28":50,"29":51,"30":52,"31":53,"32":58,"33":59,"34":60,"35":61,"36":63,"37":64,"38":67,"39":68,"40":69,"41":72,"42":73,"43":74,"44":75,"45":76,"46":77,"47":78,"48":80,"49":81,"50":82,"51":83,"52":84,"53":85,"54":86,"55":87,"56":89,"57":92,"58":93,"59":94,"60":95,"61":96,"62":97,"63":98,"64":99,"65":100,"66":101,"67":102,"68":103,"69":104,"70":105,"71":106,"72":107,"73":108,"74":109,"75":110,"76":111,"77":112,"78":113,"79":114,"80":115,"81":116,"82":118,"83":119,"84":122,"85":123,"86":126,"87":127,"88":131,"89":132,"90":133,"91":134,"92":138,"93":139,"94":143,"95":144,"96":145,"97":146,"98":148,"99":149,"100":153,"101":154,"102":157,"103":158,"104":159,"105":160,"106":161,"107":164,"108":172,"109":173,"110":174,"111":175,"112":177,"113":178,"114":179,"115":180,"116":182,"117":183,"118":184,"119":185,"120":186,"121":187,"122":188,"123":190,"124":191,"125":193,"126":194,"127":196,"128":197,"129":199,"130":200,"131":201,"132":202,"133":203,"134":205,"135":207,"136":208},"summary":{"lines":{"total":121,"covered":112,"pct":92.56,"executedLineCount":[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,7,7,7,7,7,-1,-1,-1,7,7,4,-1,3,-1,-1,-1,-1,-1,-1,-1,119,119,119,119,-1,-1,-1,-1,-1,-1,-1,-1,100,100,100,100,-1,-1,-1,-1,24,24,24,0,-1,24,24,-1,-1,6,6,6,-1,-1,6,6,6,6,6,6,2,-1,6,6,4,1,3,1,2,2,-1,4,-1,-1,94,94,94,94,94,94,94,94,22,22,72,0,0,72,13,13,59,25,25,34,34,34,0,0,0,-1,94,94,-1,-1,618,618,-1,-1,206,206,-1,-1,-1,103,103,103,103,-1,-1,-1,5,5,-1,-1,-1,6,6,6,0,-1,18,6,-1,-1,-1,1,1,-1,-1,6,6,6,6,6,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,7,7,7,1,-1,7,7,6,0,-1,7,7,7,7,7,7,6,-1,0,6,-1,1,5,-1,1,1,-1,4,4,94,94,94,-1,4,-1,6,6,-1,-1]},"functions":{"total":17,"covered":17,"pct":100},"branches":{"total":44,"covered":31,"pct":70.45}}},"title":"DarkPages.ets.html","relativeHome":"../index.html"};
+    }
+  };
+
+  const app = Vue.createApp(App);
+  app.use(ElementPlus);
+  app.mount("#app");
+
+  window.onload = function () {
+    prettyPrint();
+  }
+</script>
+
+<style scoped>
+  table.coverage {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0 0 0;
+    padding: 0;
+  }
+
+  table.coverage td {
+    margin: 0;
+    padding: 0;
+    vertical-align: top;
+  }
+
+  table.coverage td.line-count {
+    width: 12%;
+    text-align: right;
+    padding: 0 5px 0 20px;
+  }
+
+  table.coverage td.line-coverage {
+    text-align: right;
+    padding-right: 10px;
+    min-width: 20px;
+  }
+
+  table.coverage td span.cline-any {
+    display: inline-block;
+    padding: 0 5px;
+    width: 100%;
+    height: 18px;
+  }
+
+  .low,
+  .cline-no {
+    background: #FCE1E5
+  }
+
+  .high,
+  .cline-yes {
+    background: rgb(230, 245, 208)
+  }
+
+  span.cline-neutral {
+    background: #eaeaea;
+  }
+
+  pre.prettyprint {
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .el-main {
+    box-sizing: border-box;
+    display: block;
+    flex: 1;
+    flex-basis: auto;
+    overflow: auto;
+    padding: var(--el-main-padding)
+  }
+
+  .el-container {
+    min-height: 100vh;
+    height: 100%;
+  }
+
+  .footer {
+    font-size: small;
+  }
+
+  .el-row {
+    margin-bottom: 20px;
+  }
+
+  .el-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .el-col {
+    border-radius: 4px;
+  }
+
+  .green {
+    color: var(--el-color-success);
+  }
+
+  .red {
+    color: var(--el-color-error);
+  }
+
+  .linenums li {
+    height: 18px;
+    line-height: 18px;
+  }
+
+  li.L0,
+  li.L1,
+  li.L2,
+  li.L3,
+  li.L5,
+  li.L6,
+  li.L7,
+  li.L8 {
+    list-style-type: decimal
+  }
+
+  .el-col-5 {
+    max-width: 100%;
+  }
+
+  .el-col-3 {
+    max-width: 100%;
+  }
+
+</style>
+
+</html>

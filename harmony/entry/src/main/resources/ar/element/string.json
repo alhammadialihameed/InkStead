@@ -1165,8 +1165,52 @@
       "value": "آخر مزامنة"
     },
     {
-      "name": "pair_confirm_label",
-      "value": "تأكد من أن الجهاز اللوحي الآخر يعرض الرمز نفسه"
+      "name": "pair_request_title",
+      "value": "إضافة %s؟"
+    },
+    {
+      "name": "pair_request_body",
+      "value": "أضِفه فقط إذا كان %s يعرض الرمز نفسه."
+    },
+    {
+      "name": "pair_add",
+      "value": "إضافة"
+    },
+    {
+      "name": "pair_dont_add",
+      "value": "عدم الإضافة"
+    },
+    {
+      "name": "pair_answer_failed",
+      "value": "تعذّر الرد على الجهاز اللوحي الآخر: %s"
+    },
+    {
+      "name": "pair_added_title",
+      "value": "تمت إضافة %s"
+    },
+    {
+      "name": "pair_added_body",
+      "value": "ملاحظاتك وأقلامك وإعداداتك في طريقها إليه. يظهر الآن ضمن أجهزتك."
+    },
+    {
+      "name": "pair_declined",
+      "value": "لم تتم إضافة %s."
+    },
+    {
+      "name": "pair_declined_body",
+      "value": "احصل على رمز جديد لإضافة جهاز."
+    },
+    {
+      "name": "join_check_title",
+      "value": "تحقّق من الرمز"
+    },
+    {
+      "name": "join_check_body",
+      "value": "يعرض جهازك الآخر رمزًا أيضًا. إذا كان هو نفسه، فاضغط على «إضافة» هناك."
+    },
+    {
+      "name": "join_waiting",
+      "value": "في انتظار جهازك الآخر…"
     }
   ]
 }

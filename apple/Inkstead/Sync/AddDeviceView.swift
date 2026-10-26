@@ -7,7 +7,8 @@ import UIKit
 
 /// "Add a device" (SYN-06, flow 7): a QR code that works once for five
 /// minutes, the same offer as a typed code for devices without a camera,
-/// and a short how-to. Closes by itself once the new device has joined.
+/// and a short how-to. When a new device answers, the person compares its
+/// code and adds it or not; only an added device gets the keys.
 struct AddDeviceView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -18,6 +19,11 @@ struct AddDeviceView: View {
     @State private var showsCode = false
     @State private var knownDevices: Set<String> = []
     @State private var joined: SyncDevice?
+    /// The request being answered; the store's goes away once answered.
+    @State private var answering: PairingRequestInfo?
+    /// The name of a device the person did not add; the offer is used up.
+    @State private var turnedAway: String?
+    @State private var answerFailure: String?
 
     var body: some View {
         NavigationStack {
@@ -25,6 +31,10 @@ struct AddDeviceView: View {
                 VStack(spacing: Tokens.Spacing.s6) {
                     if let joined {
                         joinedView(joined)
+                    } else if let turnedAway {
+                        turnedAwayView(turnedAway)
+                    } else if let request = answering ?? store.pairingRequest {
+                        requestView(request)
                     } else {
                         codeArea
                         steps
@@ -44,6 +54,14 @@ struct AddDeviceView: View {
             }
         }
         .task { await start() }
+        .alert(
+            Text("Adding did not work"),
+            isPresented: Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: answerFailure ?? "")
+        }
         .onChange(of: store.syncInfo.deviceCount) { _, _ in
             Task { await checkForNewDevice() }
         }
@@ -90,21 +108,6 @@ struct AddDeviceView: View {
                         Text("This code is no longer valid. Show a new code.")
                             .font(.footnote)
                             .foregroundStyle(colors.danger)
-                    }
-
-                    if let confirm = offer.confirmCode, left > 0 {
-                        VStack(spacing: Tokens.Spacing.s1) {
-                            Text("Check that the other device shows the same code")
-                                .font(.footnote)
-                                .foregroundStyle(colors.onSurfaceMuted)
-                            // Digits stay left to right in Arabic too (SYN-06).
-                            Text(verbatim: confirm)
-                                .font(.title.monospacedDigit().weight(.semibold))
-                                .tracking(4)
-                                .foregroundStyle(colors.onSurface)
-                                .environment(\.layoutDirection, .leftToRight)
-                                .accessibilityIdentifier("sync.confirmCode")
-                        }
                     }
 
                     typedCode(offer.code, valid: left > 0)
@@ -177,6 +180,86 @@ struct AddDeviceView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // MARK: Request
+
+    /// "Add Pixel Tablet?" with the code both devices show.
+    private func requestView(_ request: PairingRequestInfo) -> some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            Image(systemName: request.device.systemImage)
+                .font(.system(size: 44))
+                .foregroundStyle(colors.accent)
+                .accessibilityHidden(true)
+            Text(verbatim: L10n.tr("Add \(request.deviceName)?"))
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+            // Digits stay left to right in Arabic too (SYN-06).
+            Text(verbatim: SyncCodes.formattedConfirmCode(request.confirmCode))
+                .font(.system(size: 52, weight: .semibold).monospacedDigit())
+                .foregroundStyle(colors.onSurface)
+                .environment(\.layoutDirection, .leftToRight)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .accessibilityLabel(Text(verbatim: request.confirmCode.map(String.init).joined(separator: " ")))
+                .accessibilityIdentifier("sync.confirmCode")
+            Text(verbatim: L10n.tr("Add it only if \(request.deviceName) shows the same code."))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .multilineTextAlignment(.center)
+            VStack(spacing: Tokens.Spacing.s2) {
+                Button {
+                    Task { await answer(request, accept: true) }
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        if answering != nil { ProgressView() }
+                        Text("Add")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("sync.acceptDevice")
+                Button {
+                    Task { await answer(request, accept: false) }
+                } label: {
+                    Text("Don't add")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("sync.rejectDevice")
+            }
+            .disabled(answering != nil)
+            .frame(maxWidth: 360)
+        }
+        .padding(.top, Tokens.Spacing.s8)
+    }
+
+    private func turnedAwayView(_ name: String) -> some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            Image(systemName: "xmark.circle")
+                .font(.system(size: 56))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+            Text(verbatim: L10n.tr("\(name) was not added"))
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+            Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .multilineTextAlignment(.center)
+            Button {
+                turnedAway = nil
+                offer = nil
+                Task { await refresh() }
+            } label: {
+                Label("Show a new code", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("sync.newCode")
+        }
+        .padding(.top, Tokens.Spacing.s12)
+    }
+
     private func joinedView(_ device: SyncDevice) -> some View {
         VStack(spacing: Tokens.Spacing.s4) {
             Image(systemName: "checkmark.circle.fill")
@@ -215,6 +298,25 @@ struct AddDeviceView: View {
         } catch {
             offer = nil
             failure = error.localizedDescription
+        }
+    }
+
+    private func answer(_ request: PairingRequestInfo, accept: Bool) async {
+        guard answering == nil else { return }
+        answering = request
+        do {
+            try await store.answerPairing(accept: accept)
+            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) {
+                answering = nil
+                if accept {
+                    if joined == nil { joined = request.device }
+                } else {
+                    turnedAway = request.deviceName
+                }
+            }
+        } catch {
+            answering = nil
+            answerFailure = error.localizedDescription
         }
     }
 

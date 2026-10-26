@@ -47,6 +47,29 @@
         }
       }
     },
+    "%@ was not added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ was not added"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is niet toegevoegd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تتم إضافة %@"
+          }
+        }
+      }
+    },
     "%@ · This device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -631,6 +654,52 @@
         }
       }
     },
+    "Add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة"
+          }
+        }
+      }
+    },
+    "Add %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ toevoegen?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد إضافة %@؟"
+          }
+        }
+      }
+    },
     "Add a device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -677,6 +746,29 @@
         }
       }
     },
+    "Add it only if %@ shows the same code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add it only if %@ shows the same code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg het alleen toe als %@ dezelfde code toont."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضفه فقط إذا كان %@ يعرض الرمز نفسه."
+          }
+        }
+      }
+    },
     "Add page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +782,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إضافة صفحة"
+          }
+        }
+      }
+    },
+    "Adding did not work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding did not work"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toevoegen is niet gelukt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّرت الإضافة"
           }
         }
       }
@@ -1263,25 +1378,25 @@
         }
       }
     },
-    "Check that the other device shows the same code" : {
+    "Check the code" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check that the other device shows the same code"
+            "value" : "Check the code"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Controleer of het andere apparaat dezelfde code toont"
+            "value" : "Controleer de code"
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تأكد من أن الجهاز الآخر يعرض الرمز نفسه"
+            "value" : "تحقق من الرمز"
           }
         }
       }
@@ -2007,6 +2122,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إغلاق"
+          }
+        }
+      }
+    },
+    "Don't add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't add"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدم الإضافة"
           }
         }
       }
@@ -3208,6 +3346,29 @@
         }
       }
     },
+    "It did not get your notes or keys. This code no longer works; show a new one to add a device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It did not get your notes or keys. This code no longer works; show a new one to add a device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het heeft je notities en sleutels niet gekregen. Deze code werkt niet meer; toon een nieuwe om een apparaat toe te voegen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يحصل على ملاحظاتك أو مفاتيحك. لم يعد هذا الرمز يعمل؛ اعرض رمزًا جديدًا لإضافة جهاز."
+          }
+        }
+      }
+    },
     "Italic" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3796,6 +3957,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "نُقل إلى سلة المهملات"
+          }
+        }
+      }
+    },
+    "My %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mijn %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ الخاص بي"
           }
         }
       }
@@ -7683,6 +7867,29 @@
         }
       }
     },
+    "Waiting for your other device…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for your other device…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op je andere apparaat…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار جهازك الآخر…"
+          }
+        }
+      }
+    },
     "Waiting to send" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8028,6 +8235,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تنتقل منه ملاحظاتك وأقلامك وإعداداتك. لا حاجة إلى حساب أو كلمة مرور."
+          }
+        }
+      }
+    },
+    "Your other device shows a code too. If it is the same, tap Add there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other device shows a code too. If it is the same, tap Add there."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je andere apparaat toont ook een code. Is die hetzelfde, tik daar dan op Toevoegen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض جهازك الآخر رمزًا أيضًا. إذا كان هو نفسه، فاضغط على إضافة هناك."
           }
         }
       }

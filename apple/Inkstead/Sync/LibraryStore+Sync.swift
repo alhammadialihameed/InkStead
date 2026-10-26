@@ -125,6 +125,7 @@ extension LibraryStore {
         indexRefresh?.cancel()
         AppSettings.shared.detach()
         syncInfo = .off
+        pairingRequest = nil
         handoff = nil
     }
 
@@ -167,9 +168,23 @@ extension LibraryStore {
     }
 
     func refreshSyncStatus() {
-        guard let backend else { syncInfo = .off; return }
+        guard let backend else {
+            syncInfo = .off
+            pairingRequest = nil
+            return
+        }
         let info = backend.syncStatus()
         if info != syncInfo { syncInfo = info }
+        let request = backend.pairingRequest()
+        if request != pairingRequest { pairingRequest = request }
+    }
+
+    /// Adds the device waiting in Add a device, or turns it away. Only an
+    /// added device gets the keys.
+    func answerPairing(accept: Bool) async throws {
+        guard let backend else { return }
+        defer { refreshSyncStatus() }
+        try await Task.detached(priority: .userInitiated) { try backend.answerPairing(accept: accept) }.value
     }
 
     // MARK: Lifecycle

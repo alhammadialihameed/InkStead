@@ -8,12 +8,13 @@ import inkstead, {
   InkLibrary,
   InkPoint,
   ItemKind,
+  JoinPending,
   MdSpan,
   NoteProperty,
   StrokeStyle
 } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
-import { StubLibrary, stubOutline } from './StubCore';
+import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 
 /** The core version, and whether it came from the native library. */
@@ -70,7 +71,7 @@ let rootPath: string = '';
 /** True when the packaged library has the M2b sync API (open with keys, join, recover). */
 export function hasNativeSync(): boolean {
   return hasNativeLibrary() && typeof inkstead.openLibraryWith === 'function' &&
-    typeof inkstead.joinLibrary === 'function' && typeof inkstead.recoverLibrary === 'function';
+    typeof inkstead.startJoin === 'function' && typeof inkstead.recoverLibrary === 'function';
 }
 
 /** Whether this library object has the sync methods (the stub always has them). */
@@ -194,7 +195,7 @@ export function isLibraryOpen(): boolean {
 }
 
 /**
- * Makes a library that came from joinLibrary or recoverLibrary the app's library. The old
+ * Makes a library that came from a join or recoverLibrary the app's library. The old
  * library's folder stays on disk untouched.
  */
 function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean): InkLibrary {
@@ -224,24 +225,54 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
 }
 
 /**
- * Joins a library from another device with a QR payload or a typed code (SYN-06). Resolves once
- * the library structure is in; notes keep arriving afterwards. The stub makes a sample library
- * with sync on.
+ * A join that waits for the person on the other device (SYN-06 step 7): show confirmCode(), then
+ * finish() makes the joined library the app's library once the other device added this one.
  */
-export async function joinInkLibrary(context: common.Context, offer: string, serverUrl: string,
-  deviceName: string, platform: string): Promise<InkLibrary> {
+export class PendingJoin {
+  private pending: JoinPending;
+  private dir: string;
+  private native: boolean;
+
+  constructor(pending: JoinPending, dir: string, native: boolean) {
+    this.pending = pending;
+    this.dir = dir;
+    this.native = native;
+  }
+
+  /** Six digits, the same as on the other device. */
+  confirmCode(): string {
+    return this.pending.confirmCode();
+  }
+
+  async finish(context: common.Context): Promise<InkLibrary> {
+    const lib: InkLibrary = await this.pending.finish();
+    return adopt(context, lib, this.dir, this.native);
+  }
+
+  /** finish() then rejects. */
+  cancel(): void {
+    this.pending.cancel();
+  }
+}
+
+/**
+ * Starts joining a library from another device with a QR payload or a typed code (SYN-06).
+ * Resolves once this device's keys are sent; the other device then has to add it. The stub
+ * waits a moment and then brings a sample library with sync on.
+ */
+export async function startInkJoin(context: common.Context, offer: string, serverUrl: string,
+  deviceName: string, platform: string): Promise<PendingJoin> {
   if (hasNativeSync()) {
     const dir = newLibraryDir(context);
     ensureDir(dir);
     const keys = libraryDirs(context).keys;
     ensureDir(keys);
     const server: string | null = serverUrl.trim().length > 0 ? serverUrl.trim() : null;
-    const lib: InkLibrary = await inkstead.joinLibrary(offer.trim(), server, dir, keys, deviceName, platform);
-    return adopt(context, lib, dir, true);
+    const pending: JoinPending = await inkstead.startJoin(offer.trim(), server, dir, keys, deviceName, platform);
+    return new PendingJoin(pending, dir, true);
   }
-  const stub = StubLibrary.withSamples();
-  stub.enableSync(serverUrl.trim().length > 0 ? serverUrl.trim() : 'https://sync.example.com', deviceName, platform);
-  return adopt(context, stub, '', false);
+  const server = serverUrl.trim().length > 0 ? serverUrl.trim() : 'https://sync.example.com';
+  return new PendingJoin(new StubJoinPending(server, deviceName, platform), '', false);
 }
 
 /** Restores a library from the recovery code (SYN-08). */

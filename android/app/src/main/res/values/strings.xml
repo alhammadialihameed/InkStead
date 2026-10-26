@@ -337,8 +337,13 @@
     <string name="pair_show_qr">Show the QR code</string>
     <string name="pair_type_this">Type this code on the new device. It also asks for the server address: %1$s</string>
     <string name="pair_qr_description">Pairing code for your other device</string>
-    <string name="pair_confirm">Check that your other device shows this code too</string>
     <string name="pair_waiting">Waiting for your other device…</string>
+    <string name="pair_request_title">Add %1$s?</string>
+    <string name="pair_request_detail">Add it only if %1$s shows the same code.</string>
+    <string name="pair_request_add">Add</string>
+    <string name="pair_request_decline">Don’t add</string>
+    <string name="pair_adding">Adding %1$s…</string>
+    <string name="pair_declined">%1$s was not added. Make a new code to add a device.</string>
     <string name="join_title">Pair with your other device</string>
     <string name="join_detail">Your notes, pens and settings come over from it. No account or password needed.</string>
     <string name="join_step1">On your other device, open Settings › Sync and devices</string>
@@ -356,6 +361,9 @@
     <string name="join_working_detail">You can start as soon as the list is in. The rest arrives in the background.</string>
     <string name="join_existing">Notes already on this device stay in their own folder here; the paired library opens instead.</string>
     <string name="join_done">Paired. Your library is coming over.</string>
+    <string name="join_connecting">Connecting to your other device…</string>
+    <string name="join_check_title">Check the code</string>
+    <string name="join_check_detail">Your other device shows a code too. If it is the same, tap Add there.</string>
     <string name="recover_title">Restore with your recovery code</string>
     <string name="recover_detail">Enter the code you saved when you turned on sync. This device gets its own keys and joins your library.</string>
     <string name="recover_code_label">Recovery code</string>

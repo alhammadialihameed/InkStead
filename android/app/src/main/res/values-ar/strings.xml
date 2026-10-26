@@ -358,8 +358,13 @@
     <string name="pair_show_qr">عرض رمز QR</string>
     <string name="pair_type_this">اكتب هذا الرمز على الجهاز الجديد. سيطلب أيضًا عنوان الخادم: %1$s</string>
     <string name="pair_qr_description">رمز الاقتران لجهازك الآخر</string>
-    <string name="pair_confirm">تحقّق من أن جهازك الآخر يعرض هذا الرمز أيضًا</string>
     <string name="pair_waiting">بانتظار جهازك الآخر…</string>
+    <string name="pair_request_title">إضافة %1$s؟</string>
+    <string name="pair_request_detail">أضِفه فقط إذا كان %1$s يعرض الرمز نفسه.</string>
+    <string name="pair_request_add">إضافة</string>
+    <string name="pair_request_decline">لا تُضِفه</string>
+    <string name="pair_adding">جارٍ إضافة %1$s…</string>
+    <string name="pair_declined">لم تتم إضافة %1$s. أنشئ رمزًا جديدًا لإضافة جهاز.</string>
     <string name="join_title">اقترن بجهازك الآخر</string>
     <string name="join_detail">تنتقل منه ملاحظاتك وأقلامك وإعداداتك. لا حاجة إلى حساب أو كلمة مرور.</string>
     <string name="join_step1">على جهازك الآخر، افتح الإعدادات › المزامنة والأجهزة</string>
@@ -377,6 +382,9 @@
     <string name="join_working_detail">يمكنك البدء بمجرد وصول القائمة. يصل الباقي في الخلفية.</string>
     <string name="join_existing">تبقى الملاحظات الموجودة على هذا الجهاز في مجلدها الخاص هنا، وتُفتح المكتبة المقترنة بدلًا منها.</string>
     <string name="join_done">تم الاقتران. مكتبتك في الطريق.</string>
+    <string name="join_connecting">جارٍ الاتصال بجهازك الآخر…</string>
+    <string name="join_check_title">تحقّق من الرمز</string>
+    <string name="join_check_detail">يعرض جهازك الآخر رمزًا أيضًا. إذا كان هو نفسه، فاضغط إضافة هناك.</string>
     <string name="recover_title">الاستعادة باستخدام رمز الاسترداد</string>
     <string name="recover_detail">أدخل الرمز الذي حفظته عند تشغيل المزامنة. سيحصل هذا الجهاز على مفاتيحه الخاصة وينضم إلى مكتبتك.</string>
     <string name="recover_code_label">رمز الاسترداد</string>

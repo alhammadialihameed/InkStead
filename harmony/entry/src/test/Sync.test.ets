@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { Handoff, LibraryChange, TextEdit } from 'libinkstead_ohos.so';
-import { StubLibrary } from '../main/ets/core/StubCore';
+import { Handoff, InkLibrary, LibraryChange, PairingRequest, TextEdit } from 'libinkstead_ohos.so';
+import { StubJoinPending, StubLibrary } from '../main/ets/core/StubCore';
 import {
   applyEdits,
   changeFrom,
   ChangeView,
   codeRows,
   concerns,
+  friendlyDeviceName,
   isPairingPayload,
   jsonString,
+  normPairingRequest,
   offersHandoff,
   serverAddress,
   shiftCaret,
+  spacedCode,
   statusKind,
   SyncView
 } from '../main/ets/core/SyncModel';
@@ -107,6 +110,26 @@ export default function syncTest() {
       expect(jsonString('3')).assertEqual('');
       expect(jsonString('not json')).assertEqual('');
     });
+
+    it('namesTheDeviceAsPeopleKnowIt', 0, () => {
+      expect(friendlyDeviceName('HUAWEI MatePad Pro 13.2', 'HUAWEI', 'PCE-W40')).assertEqual('HUAWEI MatePad Pro 13.2');
+      expect(friendlyDeviceName(' ', 'HUAWEI', 'PCE-W40')).assertEqual('HUAWEI PCE-W40');
+      expect(friendlyDeviceName(undefined, 'HUAWEI', 'HUAWEI PCE-W40')).assertEqual('HUAWEI PCE-W40');
+      expect(friendlyDeviceName('', '', 'PCE-W40')).assertEqual('PCE-W40');
+      expect(friendlyDeviceName('', 'HUAWEI', '')).assertEqual('HUAWEI');
+      expect(friendlyDeviceName(undefined, undefined, undefined)).assertEqual('HarmonyOS');
+    });
+
+    it('showsTheConfirmationCode', 0, () => {
+      expect(spacedCode('482913')).assertEqual('482 913');
+      expect(spacedCode('012345')).assertEqual('012 345');
+      expect(spacedCode('12345')).assertEqual('12345');
+      expect(normPairingRequest(null) === undefined).assertTrue();
+      expect(normPairingRequest({ deviceName: 'iPad', platform: 'iPadOS', confirmCode: '' }) === undefined).assertTrue();
+      const r = normPairingRequest({ deviceName: 'iPad', platform: 'iPadOS', confirmCode: '482913' });
+      expect(r?.platform).assertEqual('ipados');
+      expect(r?.deviceName).assertEqual('iPad');
+    });
   });
 
   describe('StubSync', () => {
@@ -131,6 +154,82 @@ export default function syncTest() {
       expect(SyncView.from(lib.syncStatus()).state).assertEqual('offline');
       lib.disableSync();
       expect(SyncView.from(lib.syncStatus()).state).assertEqual('off');
+    });
+
+    it('addsADeviceOnlyWhenAnswered', 0, () => {
+      const lib = new StubLibrary();
+      lib.enableSync('https://sync.example.com', 'MatePad', 'harmonyos');
+      const changes: string[] = [];
+      lib.setObserver((first: LibraryChange | null | undefined, second?: LibraryChange) => {
+        const c = changeFrom(first, second);
+        if (c !== undefined) {
+          changes.push(c.kind);
+        }
+      });
+      lib.pairingOffer();
+      expect(lib.pairingRequest() === undefined).assertTrue();
+      lib.simulatePairingRequest('Galaxy Tab S9', 'android');
+      expect(changes.indexOf('status') >= 0).assertTrue();
+      const r: PairingRequest | undefined = normPairingRequest(lib.pairingRequest());
+      expect(r?.deviceName).assertEqual('Galaxy Tab S9');
+      expect(/^[0-9]{6}$/.test(r === undefined ? '' : r.confirmCode)).assertTrue();
+      // Nothing is added before the answer.
+      expect(lib.devices().length).assertEqual(1);
+      lib.answerPairing(true);
+      expect(lib.pairingRequest() === undefined).assertTrue();
+      expect(lib.devices().length).assertEqual(2);
+      expect(lib.devices()[1].name).assertEqual('Galaxy Tab S9');
+      expect(SyncView.from(lib.syncStatus()).deviceCount).assertEqual(2);
+
+      lib.pairingOffer();
+      lib.simulatePairingRequest('Stranger', 'ios');
+      lib.answerPairing(false);
+      expect(lib.pairingRequest() === undefined).assertTrue();
+      expect(lib.devices().length).assertEqual(2);
+      let threw = false;
+      try {
+        lib.answerPairing(true);
+      } catch (e) {
+        threw = true;
+      }
+      expect(threw).assertTrue();
+
+      // A new offer drops a request nobody answered.
+      lib.pairingOffer();
+      lib.simulatePairingRequest('Other', 'ios');
+      lib.pairingOffer();
+      expect(lib.pairingRequest() === undefined).assertTrue();
+      lib.disableSync();
+    });
+
+    it('joinsOnceTheOtherDeviceAdds', 0, async () => {
+      const pending = new StubJoinPending('https://sync.example.com', 'MatePad', 'harmonyos', 0);
+      expect(/^[0-9]{6}$/.test(pending.confirmCode())).assertTrue();
+      const lib: InkLibrary = await pending.finish();
+      const v = SyncView.from(lib.syncStatus());
+      expect(v.state).assertEqual('online');
+      expect(v.server).assertEqual('https://sync.example.com');
+      expect(lib.devices()[0].name).assertEqual('MatePad');
+    });
+
+    it('cancelsAJoin', 0, async () => {
+      const pending = new StubJoinPending('https://sync.example.com', 'MatePad', 'harmonyos', 60000);
+      const waiting = pending.finish();
+      pending.cancel();
+      let message = '';
+      try {
+        await waiting;
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(message.length > 0).assertTrue();
+      let again = '';
+      try {
+        await pending.finish();
+      } catch (e) {
+        again = (e as Error).message;
+      }
+      expect(again).assertEqual(message);
     });
 
     it('keepsSettingsAndHasNoRemoteEdits', 0, () => {
