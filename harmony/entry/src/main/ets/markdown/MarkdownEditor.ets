@@ -106,7 +106,7 @@ export struct MarkdownEditor {
   @State infoOpen: boolean = false;
   @State infoSheet: boolean = false;
   @State props: NoteProperty[] = [];
-  @State outline: OutlineEntry[] = [];
+  @State outlineEntries: OutlineEntry[] = [];
   @State pickerItems: LibraryItem[] = [];
   @State pickerQuery: string = '';
   @State pickerOpen: boolean = false;
@@ -535,7 +535,7 @@ export struct MarkdownEditor {
       notePath: this.session.path,
       noteTitle: this.title,
       properties: this.props,
-      outline: this.outline,
+      outlineEntries: this.outlineEntries,
       onJump: (offset: number) => this.jumpTo(offset),
       onOpenNote: (path: string, line: number) => {
         this.infoSheet = false;
@@ -551,7 +551,7 @@ export struct MarkdownEditor {
     const text = this.session.text;
     this.spans = markdownSpans(text);
     this.props = noteProperties(text);
-    this.outline = outlineOf(text, this.spans);
+    this.outlineEntries = outlineOf(text, this.spans);
     this.canUndo = this.session.canUndo();
     this.canRedo = this.session.canRedo();
     if (this.mode === 'reading') {

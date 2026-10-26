@@ -136,7 +136,7 @@ export struct LibraryView {
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
-        this.toolbar()
+        this.toolbarRow()
         if (this.itemCount === 0) {
           if (this.folderPath.length === 0) {
             EmptyState({
@@ -205,7 +205,7 @@ export struct LibraryView {
   // Toolbar: breadcrumb, sort, view, new
 
   @Builder
-  toolbar() {
+  toolbarRow() {
     Row({ space: Spacing.s1 }) {
       Scroll() {
         Row() {
