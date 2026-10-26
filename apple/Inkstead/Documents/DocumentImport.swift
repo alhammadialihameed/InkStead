@@ -1,0 +1,407 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Turning web pages (DOC-12) and Office files (DOC-11) into PDFs in the
+// library, with a hidden web view that has its own empty session.
+
+import SwiftUI
+import UIKit
+import WebKit
+
+// MARK: - Paper
+
+enum PaperSize: String, CaseIterable, Identifiable {
+    case a4, letter, longPage
+
+    var id: String { rawValue }
+
+    /// Letter in North America, A4 elsewhere (DOC-11 settings).
+    static var forLocale: PaperSize {
+        let letterRegions: Set<String> = ["US", "CA", "MX", "PH", "CL", "CO", "VE", "PR", "GT", "CR", "PA", "DO", "SV", "NI", "HN"]
+        return letterRegions.contains(Locale.current.region?.identifier ?? "") ? .letter : .a4
+    }
+
+    /// The page in points; nil for one long page.
+    var size: CGSize? {
+        switch self {
+        case .a4: CGSize(width: 595.28, height: 841.89)
+        case .letter: CGSize(width: 612, height: 792)
+        case .longPage: nil
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .a4: "A4"
+        case .letter: "Letter"
+        case .longPage: "One long page"
+        }
+    }
+}
+
+enum DocumentImportError: LocalizedError {
+    case invalidAddress
+    case needsSignIn
+    case loadFailed
+    case emptyResult
+    case openDocument
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidAddress: L10n.tr("This is not a web address")
+        case .needsSignIn: L10n.tr("This page asks you to sign in")
+        case .loadFailed: L10n.tr("The page could not be loaded")
+        case .emptyResult: L10n.tr("Nothing to save on this page")
+        case .openDocument: L10n.tr("OpenDocument files can't be converted on this device yet. Save the file as .docx or PDF first.")
+        }
+    }
+}
+
+// MARK: - Hidden web view
+
+/// Loads one page or file in a web view the user never sees, then prints it.
+@MainActor
+final class WebPDFRenderer: NSObject, WKNavigationDelegate {
+    private let webView: WKWebView
+    private var continuation: CheckedContinuation<Void, Error>?
+    private var committed = false
+
+    override init() {
+        let configuration = WKWebViewConfiguration()
+        // DOC-12: no cookies or logins from anywhere else, nothing kept.
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.suppressesIncrementalRendering = true
+        webView = WKWebView(frame: CGRect(x: -10_000, y: 0, width: 820, height: 1_100), configuration: configuration)
+        super.init()
+        webView.navigationDelegate = self
+        webView.isUserInteractionEnabled = false
+        webView.alpha = 0.01
+        // Some pages only lay out inside a window.
+        Self.hostWindow?.addSubview(webView)
+    }
+
+    func close() {
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.removeFromSuperview()
+    }
+
+    private static var hostWindow: UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first { $0.isKeyWindow }
+    }
+
+    var title: String? {
+        let title = webView.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title?.isEmpty == false ? title : nil
+    }
+
+    /// Loads a web page; after 15 seconds whatever arrived counts (infinite scroll).
+    func load(_ url: URL) async throws {
+        try await wait { self.webView.load(URLRequest(url: url, timeoutInterval: 30)) }
+    }
+
+    /// Loads a local file, which the web view lays out natively (Office, iWork, RTF).
+    func load(file url: URL) async throws {
+        try await wait { self.webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent()) }
+    }
+
+    private func wait(_ start: @escaping () -> Void) async throws {
+        committed = false
+        let timeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(15))
+            guard let self, !Task.isCancelled else { return }
+            self.finish(self.committed ? nil : DocumentImportError.loadFailed)
+        }
+        defer { timeout.cancel() }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            self.continuation = continuation
+            start()
+        }
+        // Let late layout (web fonts, images) settle.
+        try? await Task.sleep(for: .milliseconds(400))
+    }
+
+    private func finish(_ error: Error?) {
+        guard let continuation else { return }
+        self.continuation = nil
+        if let error {
+            continuation.resume(throwing: error)
+        } else {
+            continuation.resume()
+        }
+    }
+
+    /// The page's HTML, for the core's reader view.
+    func html() async -> String? {
+        try? await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String
+    }
+
+    /// The page as PDF: paginated with the print renderer, or one long page.
+    func pdf(paper: PaperSize, margin: CGFloat = 36) async throws -> Data {
+        guard let size = paper.size else {
+            let configuration = WKPDFConfiguration()
+            return try await webView.pdf(configuration: configuration)
+        }
+        let renderer = UIPrintPageRenderer()
+        renderer.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
+        let paperRect = CGRect(origin: .zero, size: size)
+        let printable = paperRect.insetBy(dx: margin, dy: margin)
+        renderer.setValue(NSValue(cgRect: paperRect), forKey: "paperRect")
+        renderer.setValue(NSValue(cgRect: printable), forKey: "printableRect")
+        let pages = renderer.numberOfPages
+        guard pages > 0 else { throw DocumentImportError.emptyResult }
+        let data = NSMutableData()
+        UIGraphicsBeginPDFContextToData(data, paperRect, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: pages))
+        for page in 0..<pages {
+            UIGraphicsBeginPDFPage()
+            renderer.drawPage(at: page, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+        return data as Data
+    }
+
+    // MARK: WKNavigationDelegate
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        committed = true
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        finish(nil)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finish(committed ? nil : DocumentImportError.loadFailed)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finish(DocumentImportError.loadFailed)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if navigationResponse.isForMainFrame, let http = navigationResponse.response as? HTTPURLResponse,
+           http.statusCode == 401 || http.statusCode == 403 {
+            finish(DocumentImportError.needsSignIn)
+            return .cancel
+        }
+        return .allow
+    }
+}
+
+// MARK: - Library
+
+enum DocumentImporter {
+    static let webFolderName = "Web"
+
+    /// Writes `data` as `<stem>.pdf` in a fresh temporary folder.
+    static func temporaryPDF(_ data: Data, stem: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(WebPageTitle.fileName(for: stem)).appendingPathExtension("pdf")
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    /// The "Web" folder at the root, created the first time.
+    static func webFolder(in backend: LibraryBackend) throws -> String {
+        if let entry = try? backend.item(webFolderName), entry.kind == .folder { return entry.path }
+        return try backend.createFolder(in: "", name: webFolderName).path
+    }
+
+    /// DOC-12 full page: the site as it shows itself, laid out for print.
+    @MainActor
+    static func saveWebPage(_ address: String, paper: PaperSize, readerView: Bool, backend: LibraryBackend) async throws -> LibraryEntry {
+        guard let url = normalizedURL(address) else { throw DocumentImportError.invalidAddress }
+        let renderer = WebPDFRenderer()
+        defer { renderer.close() }
+        try await renderer.load(url)
+        if readerView, let documents = backend.documents, let html = await renderer.html() {
+            // Reader view goes through the core, which keeps the main text only.
+            let folder = try webFolder(in: backend)
+            let urlString = url.absoluteString
+            return try await Task.detached(priority: .userInitiated) {
+                try documents.importWebPage(url: urlString, html: html, into: folder)
+            }.value
+        }
+        let data = try await renderer.pdf(paper: paper)
+        let title = renderer.title ?? url.host() ?? L10n.tr("Web page")
+        return try await Task.detached(priority: .userInitiated) {
+            let file = try temporaryPDF(data, stem: title)
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            let folder = try webFolder(in: backend)
+            return try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+        }.value
+    }
+
+    /// DOC-11 method 1: the system lays out the Office file and prints it.
+    @MainActor
+    static func convertOffice(_ source: URL, into folder: String, paper: PaperSize, backend: LibraryBackend) async throws -> LibraryEntry {
+        if DocumentFileTypes.isOpenDocument(source) { throw DocumentImportError.openDocument }
+        // Work on a private copy: the picked file is security scoped.
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
+        let copy = work.appendingPathComponent(source.lastPathComponent)
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        try FileManager.default.copyItem(at: source, to: copy)
+
+        let renderer = WebPDFRenderer()
+        defer { renderer.close() }
+        try await renderer.load(file: copy)
+        let data = try await renderer.pdf(paper: paper == .longPage ? .forLocale : paper)
+        let stem = source.deletingPathExtension().lastPathComponent
+        return try await Task.detached(priority: .userInitiated) {
+            let file = try temporaryPDF(data, stem: stem)
+            return try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+        }.value
+    }
+
+    /// Adds https:// when the scheme is missing; only http and https pages.
+    static func normalizedURL(_ text: String) -> URL? {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(" ") else { return nil }
+        if !text.lowercased().hasPrefix("http://"), !text.lowercased().hasPrefix("https://") {
+            text = "https://" + text
+        }
+        guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https", let host = url.host(), host.contains(".") else { return nil }
+        return url
+    }
+}
+
+extension LibraryStore {
+    /// Import with M3 rules: Office files become PDFs (the original is kept
+    /// next to it), OpenDocument files are explained, the rest is copied.
+    func importDocuments(_ urls: [URL], into folder: String) {
+        let office = urls.filter { DocumentFileTypes.isOffice($0) || DocumentFileTypes.isOpenDocument($0) }
+        let plain = urls.filter { !office.contains($0) }
+        if !plain.isEmpty { importFiles(plain, into: folder) }
+        guard !office.isEmpty, let backend else { return }
+        Task { @MainActor in
+            var failed: [String] = []
+            var openDocument = false
+            for url in office {
+                do {
+                    _ = try await DocumentImporter.convertOffice(url, into: folder, paper: .forLocale, backend: backend)
+                    // DOC-11: keep the original next to the PDF.
+                    importFiles([url], into: folder)
+                } catch DocumentImportError.openDocument {
+                    openDocument = true
+                    importFiles([url], into: folder)
+                } catch {
+                    failed.append(url.lastPathComponent)
+                    importFiles([url], into: folder)
+                }
+            }
+            changed()
+            if openDocument {
+                errorMessage = DocumentImportError.openDocument.errorDescription
+            } else if !failed.isEmpty {
+                errorMessage = L10n.tr("These files could not be converted to PDF: \(failed.joined(separator: ", "))")
+            } else {
+                show(L10n.tr("Converted to PDF. Layout may differ from the original."))
+            }
+        }
+    }
+}
+
+// MARK: - Web page sheet
+
+/// "New → Web page": paste an address, choose reader view or full page.
+struct WebPageImportSheet: View {
+    var onSaved: (LibraryEntry) -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var address = ""
+    @State private var readerView = true
+    @State private var paper = PaperSize.forLocale
+    @State private var saving = false
+    @State private var failure: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("https://", text: $address)
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused)
+                        .submitLabel(.go)
+                        .onSubmit(save)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .accessibilityIdentifier("web.address")
+                } header: {
+                    Text("Web address")
+                }
+                Section {
+                    Picker("Layout", selection: $readerView) {
+                        Text("Reader view").tag(true)
+                        Text("Full page").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    if !readerView {
+                        Picker("Paper", selection: $paper) {
+                            ForEach(PaperSize.allCases) { size in
+                                Text(size.title).tag(size)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Saved as a PDF in the Web folder. The page opens without your browser's cookies or logins.")
+                }
+                if let failure {
+                    Section {
+                        Text(verbatim: failure)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .disabled(saving)
+            .navigationTitle("Web page")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Save", action: save)
+                            .disabled(DocumentImporter.normalizedURL(address) == nil)
+                            .accessibilityIdentifier("web.save")
+                    }
+                }
+            }
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func save() {
+        guard !saving, let backend = store.backend else { return }
+        saving = true
+        failure = nil
+        Task { @MainActor in
+            do {
+                let entry = try await DocumentImporter.saveWebPage(address, paper: paper, readerView: readerView, backend: backend)
+                saving = false
+                store.changed()
+                onSaved(entry)
+                dismiss()
+            } catch {
+                saving = false
+                failure = error.localizedDescription
+            }
+        }
+    }
+}

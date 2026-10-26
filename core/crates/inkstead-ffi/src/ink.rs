@@ -375,6 +375,19 @@ pub struct InkPage {
 }
 
 impl InkPage {
+    /// A page of a PDF's ink notebook (M3).
+    pub(crate) fn for_document(
+        id: core::PageId,
+        notebook: Arc<Mutex<core::Notebook>>,
+    ) -> Result<Arc<Self>, InksteadError> {
+        let editor = lock(&notebook).open_editor(&id)?;
+        Ok(Arc::new(InkPage {
+            id,
+            notebook,
+            editor,
+        }))
+    }
+
     fn editor(&self) -> MutexGuard<'_, core::PageEditor> {
         lock(&self.editor)
     }

@@ -53,6 +53,7 @@ enum CoreBridge {
         openLock.lock()
         defer { openLock.unlock() }
         if let backend = open[path]?.backend { return backend }
+        PDFiumLocator.export()
         let backend = try CoreLibraryBackend(
             path: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false), deviceID: SyncIdentity.deviceID
         )

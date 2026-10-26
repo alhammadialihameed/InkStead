@@ -14,6 +14,9 @@ name: Inkstead
 include:
   - path: project.core.yml
     enable: ${INKSTEAD_CORE}
+  # PDFium for the core's PDF code (M3), from scripts/fetch-pdfium.sh.
+  - path: project.pdfium.yml
+    enable: ${INKSTEAD_PDFIUM}
 
 options:
   bundleIdPrefix: org.inkstead
@@ -33,10 +36,24 @@ settings:
     # Leave signing to the person building; set DEVELOPMENT_TEAM locally or in CI.
     CODE_SIGN_STYLE: Automatic
 
+# The ePub reader (DOC-08) runs on Readium's navigator. Pinned to one release;
+# update on purpose, after reading its changelog.
+packages:
+  Readium:
+    url: https://github.com/readium/swift-toolkit.git
+    exactVersion: 3.11.0
+
 targets:
   Inkstead:
     type: application
     platform: iOS
+    dependencies:
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
     sources:
       - path: Inkstead
         excludes:

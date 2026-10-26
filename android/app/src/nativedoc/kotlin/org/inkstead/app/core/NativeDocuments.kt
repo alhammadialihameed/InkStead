@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.core
+
+import org.inkstead.app.document.DocHit
+import org.inkstead.app.document.DocKind
+import org.inkstead.app.document.DocRect
+import org.inkstead.app.document.DocSize
+import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.document.DocumentSupport
+import org.inkstead.app.document.EpubLocation
+import org.inkstead.app.document.FieldKind
+import org.inkstead.app.document.FormField
+import org.inkstead.app.document.Highlight
+import org.inkstead.app.document.OutlineEntry
+import org.inkstead.app.document.TextRun
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.ink.InkPageHandle
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.core.InkDocument
+import org.inkstead.core.DocHit as FfiDocHit
+import org.inkstead.core.DocKind as FfiDocKind
+import org.inkstead.core.DocRect as FfiDocRect
+import org.inkstead.core.EpubLocation as FfiEpubLocation
+import org.inkstead.core.FieldKind as FfiFieldKind
+import org.inkstead.core.FormField as FfiFormField
+import org.inkstead.core.Highlight as FfiHighlight
+import org.inkstead.core.OutlineEntry as FfiOutlineEntry
+import org.inkstead.core.TextRun as FfiTextRun
+
+/**
+ * [DocumentSupport] on top of the M3 UniFFI bindings (InkLibrary.openDocument and InkDocument).
+ * Only translates types. DocumentBridge finds this object by name; it is compiled only when the
+ * bindings carry the document API, and it needs a library opened by [NativeCore].
+ *
+ * UniFFI names as in NativeCore: records are data classes with camelCase fields, enums are
+ * UPPER_SNAKE_CASE, u32 is UInt, u8 is UByte, `Vec<u8>` is ByteArray, and errors are thrown as
+ * InksteadException.
+ */
+object NativeDocuments : DocumentSupport {
+    override val isNative: Boolean = true
+
+    private fun ffi(library: InkLibraryHandle) =
+        (library as? NativeLibrary)?.lib ?: throw IllegalArgumentException("Documents need a library opened by the native core")
+
+    override fun openDocument(library: InkLibraryHandle, path: String): DocumentHandle =
+        NativeDocument(path, ffi(library).openDocument(path))
+
+    override fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem {
+        val item = ffi(library).importWebPage(url, html, parent)
+        return library.item(item.path)
+    }
+}
+
+private class NativeDocument(override val path: String, private val doc: InkDocument) : DocumentHandle {
+    override fun kind(): DocKind = when (doc.kind()) {
+        FfiDocKind.PDF -> DocKind.Pdf
+        FfiDocKind.EPUB -> DocKind.Epub
+    }
+
+    override fun title(): String = doc.title()
+
+    override fun pageCount(): Int = doc.pageCount().toInt()
+
+    override fun pageSize(page: Int): DocSize = doc.pageSize(page.u()).let { DocSize(it.width, it.height) }
+
+    override fun outline(): List<OutlineEntry> = doc.outline().map { it.toApp() }
+
+    override fun pageText(page: Int): List<TextRun> = doc.pageText(page.u()).map { it.toApp() }
+
+    override fun search(query: String, limit: Int): List<DocHit> = doc.search(query, limit.u()).map { it.toApp() }
+
+    override fun renderPage(page: Int, scale: Float): ByteArray = doc.renderPage(page.u(), scale)
+
+    override fun renderTile(page: Int, scale: Float, rect: DocRect): ByteArray = doc.renderTile(page.u(), scale, rect.toFfi())
+
+    override fun openInkPage(page: Int): InkPageHandle = NativePage(doc.openInkPage(page.u()))
+
+    override fun margin(page: Int): Float = doc.margin(page.u())
+
+    override fun setMargin(page: Int, widthPt: Float) = doc.setMargin(page.u(), widthPt)
+
+    override fun highlights(): List<Highlight> = doc.highlights().map { it.toApp() }
+
+    override fun addHighlight(page: Int?, rects: List<DocRect>, cfi: String?, quote: String, color: String, note: String): Highlight =
+        doc.addHighlight(page?.u(), rects.map { it.toFfi() }, cfi, quote, color, note).toApp()
+
+    override fun updateHighlight(id: String, color: String, note: String) = doc.updateHighlight(id, color, note)
+
+    override fun deleteHighlight(id: String) = doc.deleteHighlight(id)
+
+    override fun formFields(page: Int): List<FormField> = doc.formFields(page.u()).map { it.toApp() }
+
+    override fun setFormValue(fieldId: String, value: String) = doc.setFormValue(fieldId, value)
+
+    override fun exportPdf(destPath: String, flatten: Boolean) = doc.exportPdf(destPath, flatten)
+
+    override fun excerpt(page: Int, rect: DocRect, png: ByteArray, notePath: String): String =
+        doc.excerpt(page.u(), rect.toFfi(), png, notePath)
+
+    override fun epubPosition(): EpubLocation? = doc.epubPosition()?.let { EpubLocation(it.href, it.cfi, it.progression) }
+
+    override fun setEpubPosition(location: EpubLocation) =
+        doc.setEpubPosition(FfiEpubLocation(href = location.href, cfi = location.cfi, progression = location.progression))
+
+    override fun epubToc(): List<OutlineEntry> = doc.epubToc().map { it.toApp() }
+
+    override fun epubResource(href: String): ByteArray = doc.epubResource(href)
+
+    override fun save() = doc.save()
+}
+
+private fun Int.u(): UInt = coerceAtLeast(0).toUInt()
+
+private fun DocRect.toFfi() = FfiDocRect(x = x, y = y, width = width, height = height)
+
+private fun FfiDocRect.toApp() = DocRect(x = x, y = y, width = width, height = height)
+
+private fun FfiOutlineEntry.toApp() = OutlineEntry(title = title, level = level.toInt(), page = page?.toInt(), href = href)
+
+private fun FfiTextRun.toApp() = TextRun(text = text, rects = rects.map { it.toApp() })
+
+private fun FfiDocHit.toApp() = DocHit(page = page?.toInt(), href = href, rects = rects.map { it.toApp() }, snippet = snippet)
+
+private fun FfiHighlight.toApp() = Highlight(
+    id = id,
+    page = page?.toInt(),
+    rects = rects.map { it.toApp() },
+    cfi = cfi,
+    quote = quote,
+    color = color,
+    note = note,
+    createdMs = createdMs,
+)
+
+private fun FfiFieldKind.toApp(): FieldKind = when (this) {
+    FfiFieldKind.TEXT -> FieldKind.Text
+    FfiFieldKind.CHECKBOX -> FieldKind.Checkbox
+    FfiFieldKind.RADIO -> FieldKind.Radio
+}
+
+private fun FfiFormField.toApp() = FormField(
+    id = id,
+    name = name,
+    kind = kind.toApp(),
+    page = page.toInt(),
+    rect = rect.toApp(),
+    value = value,
+    options = options,
+    readOnly = readOnly,
+)

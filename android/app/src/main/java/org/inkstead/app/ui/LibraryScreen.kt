@@ -25,9 +25,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,6 +63,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.document.DocFiles
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.FolderLayout
@@ -70,7 +72,6 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortField
-import java.io.File
 
 /** The pending dialog of the folder screen. */
 private sealed interface FolderDialog {
@@ -464,7 +465,8 @@ private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit,
 }
 
 /** Single files only in M2: Markdown, plain text and images (ORG-15). */
-private val IMPORT_TYPES = arrayOf("text/*", "image/*", "application/octet-stream")
+/** Text, images, PDFs and EPUBs (M3). */
+private val IMPORT_TYPES = DocFiles.importTypes
 
 /**
  * Copies a picked document to a private temporary file under its own name, then lets the core

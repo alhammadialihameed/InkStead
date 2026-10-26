@@ -210,6 +210,10 @@ private struct FileArt: View {
                     .strokeBorder(colors.outline, lineWidth: 1)
             )
             .task(id: entry.path) {
+                if !entry.isImage, let url = store.backend?.fileURL(for: entry.path), DocumentThumbnails.handles(url) {
+                    thumbnail = await DocumentThumbnails.thumbnail(for: url, modified: entry.modified)
+                    return
+                }
                 guard entry.isImage, let url = store.backend?.fileURL(for: entry.path) else { return }
                 thumbnail = await Task.detached(priority: .utility) {
                     UIImage(contentsOfFile: url.path(percentEncoded: false))?

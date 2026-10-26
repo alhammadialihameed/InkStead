@@ -36,6 +36,8 @@ class NavigationTest {
             OpenDoc.Notebook("b-01J", path = "Biology.inkn"),
             OpenDoc.Note("A/B: notes.md"),
             OpenDoc.Note("Plan.md", line = 12),
+            OpenDoc.Document("Papers/Chapter: 3.pdf"),
+            OpenDoc.Document("Book.epub", page = 11),
         )
         docs.forEach { assertEquals(it, OpenDoc.decode(it.encode())) }
         assertNull(OpenDoc.decode(null))

@@ -1,6 +1,29 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (annotated)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (annotated)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (met aantekeningen)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (مع التعليقات)"
+          }
+        }
+      }
+    },
     "%@ can no longer sync" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24,6 +47,29 @@
         }
       }
     },
+    "%@ highlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ highlight"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeren in %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمييز %@"
+          }
+        }
+      }
+    },
     "%@ joined" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -43,6 +89,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "انضم %@"
+          }
+        }
+      }
+    },
+    "%@ read" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ read"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gelezen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قُرئ %@"
           }
         }
       }
@@ -614,6 +683,29 @@
         }
       }
     },
+    "A4" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A4"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A4"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A4"
+          }
+        }
+      }
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -654,6 +746,29 @@
         }
       }
     },
+    "Add a note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف ملاحظة"
+          }
+        }
+      }
+    },
     "Add device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -677,6 +792,52 @@
         }
       }
     },
+    "Add margin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add margin"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marge toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة هامش"
+          }
+        }
+      }
+    },
+    "Add note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة ملاحظة"
+          }
+        }
+      }
+    },
     "Add page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +851,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إضافة صفحة"
+          }
+        }
+      }
+    },
+    "Add to collection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to collection"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aan verzameling toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة إلى المجموعة"
           }
         }
       }
@@ -741,6 +925,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "كل الملاحظات"
+          }
+        }
+      }
+    },
+    "All pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All pages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle pagina's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الصفحات"
           }
         }
       }
@@ -861,6 +1068,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تطبيق"
+          }
+        }
+      }
+    },
+    "Apply to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply to"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toepassen op"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق على"
           }
         }
       }
@@ -1223,6 +1453,29 @@
         }
       }
     },
+    "Cancel selection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel selection"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selectie annuleren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء التحديد"
+          }
+        }
+      }
+    },
     "Change paper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1326,6 +1579,52 @@
         }
       }
     },
+    "Clip to note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip to note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knippen naar notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتطاع إلى ملاحظة"
+          }
+        }
+      }
+    },
+    "Clipped to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipped to %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geknipt naar %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقتُطع إلى %@"
+          }
+        }
+      }
+    },
     "Close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1390,6 +1689,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "طيّ"
+          }
+        }
+      }
+    },
+    "Color" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleur"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللون"
           }
         }
       }
@@ -1555,6 +1877,75 @@
         }
       }
     },
+    "Contents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contents"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhoud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحتويات"
+          }
+        }
+      }
+    },
+    "Contents and pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contents and pages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhoud en pagina's"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحتويات والصفحات"
+          }
+        }
+      }
+    },
+    "Contents, bookmarks and notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contents, bookmarks and notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inhoud, bladwijzers en notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحتويات والإشارات المرجعية والملاحظات"
+          }
+        }
+      }
+    },
     "Continue in %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1578,6 +1969,29 @@
         }
       }
     },
+    "Converted to PDF. Layout may differ from the original." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converted to PDF. Layout may differ from the original."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omgezet naar pdf. De opmaak kan afwijken van het origineel."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُوِّل إلى PDF. قد يختلف التنسيق عن الأصل."
+          }
+        }
+      }
+    },
     "Copied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1597,6 +2011,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تم النسخ"
+          }
+        }
+      }
+    },
+    "Copied with a link to p. %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied with a link to p. %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gekopieerd met een link naar p. %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُسخ مع رابط إلى ص. %lld"
           }
         }
       }
@@ -1796,6 +2233,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حذف"
+          }
+        }
+      }
+    },
+    "Delete highlight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete highlight"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markering verwijderen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف التمييز"
           }
         }
       }
@@ -2045,6 +2505,29 @@
         }
       }
     },
+    "Drag a rectangle around the part to clip" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag a rectangle around the part to clip"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trek een rechthoek om het deel dat je wilt knippen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب مستطيلًا حول الجزء الذي تريد اقتطاعه"
+          }
+        }
+      }
+    },
     "Draw a loop around ink" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2058,6 +2541,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ارسم حلقة حول الحبر"
+          }
+        }
+      }
+    },
+    "Draw with finger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draw with finger"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekenen met vinger"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسم بالإصبع"
           }
         }
       }
@@ -2092,6 +2598,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تكرار الصفحة"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل"
           }
         }
       }
@@ -2384,6 +2913,75 @@
         }
       }
     },
+    "Excerpt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excerpt"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragment"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقتطف"
+          }
+        }
+      }
+    },
+    "Excerpt pen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excerpt pen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragmentpen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم الاقتطاف"
+          }
+        }
+      }
+    },
+    "Excerpts - %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excerpts - %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragmenten - %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقتطفات - %@"
+          }
+        }
+      }
+    },
     "Expand" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2397,6 +2995,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "توسيع"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير"
+          }
+        }
+      }
+    },
+    "Export as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteren als pdf"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير بصيغة PDF"
           }
         }
       }
@@ -2420,6 +3064,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تصدير سجل التشخيص"
+          }
+        }
+      }
+    },
+    "Extra margin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra margin"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra marge"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هامش إضافي"
           }
         }
       }
@@ -2458,6 +3125,29 @@
         }
       }
     },
+    "Find a note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoek een notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن ملاحظة"
+          }
+        }
+      }
+    },
     "First notebook" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2488,6 +3178,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تظهر هنا مجموعات البطاقات التعليمية والمراجعات."
+          }
+        }
+      }
+    },
+    "Flattened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flattened"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samengevoegd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدمج"
           }
         }
       }
@@ -2634,6 +3347,29 @@
         }
       }
     },
+    "From p. %lld of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From p. %lld of %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van p. %lld uit %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من ص. %lld في %@"
+          }
+        }
+      }
+    },
     "From this iPad" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2680,6 +3416,29 @@
         }
       }
     },
+    "Full page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volledige pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة كاملة"
+          }
+        }
+      }
+    },
     "General" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2720,6 +3479,29 @@
         }
       }
     },
+    "Go" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتقال"
+          }
+        }
+      }
+    },
     "Go to Settings › Sync and devices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2756,6 +3538,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "انتقل إلى ملاحظة أو دفتر أو مجلد"
+          }
+        }
+      }
+    },
+    "Go to page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ga naar pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانتقال إلى صفحة"
           }
         }
       }
@@ -2902,6 +3707,52 @@
         }
       }
     },
+    "Highlight fields" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight fields"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velden markeren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمييز الحقول"
+          }
+        }
+      }
+    },
+    "Highlight removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight removed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markering verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُزيل التمييز"
+          }
+        }
+      }
+    },
     "Highlighter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2915,6 +3766,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قلم تمييز"
+          }
+        }
+      }
+    },
+    "Highlights and ink you add show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights and ink you add show up here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markeringen en inkt die je toevoegt verschijnen hier."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يظهر هنا ما تضيفه من تمييز وحبر."
           }
         }
       }
@@ -3141,6 +4015,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "زيادة المسافة البادئة"
+          }
+        }
+      }
+    },
+    "Ink and highlights stay editable in other PDF apps, and form fields stay fillable." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ink and highlights stay editable in other PDF apps, and form fields stay fillable."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkt en markeringen blijven bewerkbaar in andere pdf-apps en formuliervelden blijven invulbaar."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبقى الحبر والتمييز قابلين للتعديل في تطبيقات PDF الأخرى، وتبقى حقول النموذج قابلة للتعبئة."
+          }
+        }
+      }
+    },
+    "Ink in the margin is hidden, not deleted. It comes back with the margin." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ink in the margin is hidden, not deleted. It comes back with the margin."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkt in de marge wordt verborgen, niet verwijderd. Hij komt terug met de marge."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُخفى الحبر الموجود في الهامش ولا يُحذف. ويعود مع الهامش."
+          }
+        }
+      }
+    },
+    "Ink, highlights and form values become part of the page. They look the same everywhere." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ink, highlights and form values become part of the page. They look the same everywhere."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkt, markeringen en formulierwaarden worden deel van de pagina. Ze zien er overal hetzelfde uit."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يصبح الحبر والتمييز وقيم النموذج جزءًا من الصفحة، وتبدو كما هي في كل مكان."
           }
         }
       }
@@ -3391,6 +4334,29 @@
         }
       }
     },
+    "Larger text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larger text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grotere tekst"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص أكبر"
+          }
+        }
+      }
+    },
     "Lasso" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3473,6 +4439,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "آخر مزامنة: %@"
+          }
+        }
+      }
+    },
+    "Layout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opmaak"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التخطيط"
+          }
+        }
+      }
+    },
+    "Letter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letter"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letter"
           }
         }
       }
@@ -3609,6 +4621,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مباشر"
+          }
+        }
+      }
+    },
+    "Margin added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margin added"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marge toegevoegd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُضيف الهامش"
+          }
+        }
+      }
+    },
+    "Margin removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Margin removed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marge verwijderd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُزيل الهامش"
           }
         }
       }
@@ -4017,6 +5075,29 @@
         }
       }
     },
+    "No contents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No contents"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen inhoud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد محتويات"
+          }
+        }
+      }
+    },
     "No folders yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4064,6 +5145,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا توجد ملاحظات ترتبط بهذه الملاحظة بعد"
+          }
+        }
+      }
+    },
+    "No notes yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No notes yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد ملاحظات بعد"
           }
         }
       }
@@ -4148,6 +5252,29 @@
         }
       }
     },
+    "Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملاحظة"
+          }
+        }
+      }
+    },
     "Note info" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4161,6 +5288,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "معلومات الملاحظة"
+          }
+        }
+      }
+    },
+    "Note saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note saved"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie bewaard"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظت الملاحظة"
           }
         }
       }
@@ -4375,6 +5525,29 @@
         }
       }
     },
+    "Nothing to save on this page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to save on this page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niets te bewaren op deze pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يُحفظ في هذه الصفحة"
+          }
+        }
+      }
+    },
     "Now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4581,6 +5754,29 @@
         }
       }
     },
+    "One long page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One long page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eén lange pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحة واحدة طويلة"
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4617,6 +5813,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "افتح Inkstead على الجهاز الجديد"
+          }
+        }
+      }
+    },
+    "Open annotations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open annotations"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aantekeningen openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح التعليقات"
           }
         }
       }
@@ -4678,6 +5897,29 @@
         }
       }
     },
+    "OpenDocument files can't be converted on this device yet. Save the file as .docx or PDF first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDocument files can't be converted on this device yet. Save the file as .docx or PDF first."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenDocument-bestanden kunnen op dit apparaat nog niet worden omgezet. Bewaar het bestand eerst als .docx of pdf."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تحويل ملفات OpenDocument على هذا الجهاز بعد. احفظ الملف أولًا بصيغة docx أو PDF."
+          }
+        }
+      }
+    },
     "Or save it in your password manager." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4735,6 +5977,29 @@
         }
       }
     },
+    "Original only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original only"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen origineel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأصل فقط"
+          }
+        }
+      }
+    },
     "Outdent" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4786,6 +6051,29 @@
         }
       }
     },
+    "Page %@ · %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %@ · %lld of %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %@ · %lld van %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %@ · %lld من %lld"
+          }
+        }
+      }
+    },
     "Page %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4826,6 +6114,52 @@
         }
       }
     },
+    "Page %lld of %lld · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld of %lld · %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld van %lld · %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %lld من %lld · %@"
+          }
+        }
+      }
+    },
+    "Page %lld · ink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld · ink"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld · inkt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %lld · حبر"
+          }
+        }
+      }
+    },
     "Page deleted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4839,6 +6173,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حُذفت الصفحة"
+          }
+        }
+      }
+    },
+    "Page number or label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page number or label"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paginanummer of -label"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رقم الصفحة أو تسميتها"
           }
         }
       }
@@ -4925,6 +6282,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رمز الإقران للمسح"
+          }
+        }
+      }
+    },
+    "Paper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paper"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papier"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الورق"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachtwoord"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمة المرور"
           }
         }
       }
@@ -5225,6 +6628,29 @@
         }
       }
     },
+    "Reader view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reader view"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leesweergave"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض القارئ"
+          }
+        }
+      }
+    },
     "Reading" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5238,6 +6664,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "القراءة"
+          }
+        }
+      }
+    },
+    "Reading progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading progress"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leesvoortgang"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقدّم القراءة"
           }
         }
       }
@@ -5380,6 +6829,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إزالة الإشارة المرجعية"
+          }
+        }
+      }
+    },
+    "Remove margin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove margin"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marge verwijderen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة الهامش"
           }
         }
       }
@@ -5607,6 +7079,29 @@
         }
       }
     },
+    "Save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ"
+          }
+        }
+      }
+    },
     "Save current pen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5620,6 +7115,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حفظ القلم الحالي"
+          }
+        }
+      }
+    },
+    "Save next to the original" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save next to the original"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaren naast het origineel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ بجانب الأصل"
           }
         }
       }
@@ -5641,6 +7159,29 @@
         }
       }
     },
+    "Saved as a PDF in the Web folder. The page opens without your browser's cookies or logins." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved as a PDF in the Web folder. The page opens without your browser's cookies or logins."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaard als pdf in de map Web. De pagina opent zonder de cookies en logins van je browser."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ بصيغة PDF في مجلد Web. تُفتح الصفحة دون ملفات تعريف الارتباط أو تسجيلات الدخول الخاصة بمتصفحك."
+          }
+        }
+      }
+    },
     "Saved as files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5654,6 +7195,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "محفوظة كملفات"
+          }
+        }
+      }
+    },
+    "Saved next to the original" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved next to the original"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaard naast het origineel"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظ بجانب الأصل"
           }
         }
       }
@@ -5700,6 +7264,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "امسح هذا الرمز بجهازك الآخر"
+          }
+        }
+      }
+    },
+    "Scroll instead of pages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll instead of pages"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrollen in plaats van bladeren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التمرير بدلًا من الصفحات"
           }
         }
       }
@@ -5755,6 +7342,52 @@
         }
       }
     },
+    "Search in this book" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search in this book"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken in dit boek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث في هذا الكتاب"
+          }
+        }
+      }
+    },
+    "Search in this document" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search in this document"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken in dit document"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث في هذا المستند"
+          }
+        }
+      }
+    },
     "Search notes, notebooks and files" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5768,6 +7401,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ابحث في الملاحظات والدفاتر والملفات"
+          }
+        }
+      }
+    },
+    "Search this book" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search this book"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doorzoek dit boek"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث في هذا الكتاب"
           }
         }
       }
@@ -5802,6 +7458,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "البحث، وفي خط اليد أيضًا"
+          }
+        }
+      }
+    },
+    "Select text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst selecteren"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد النص"
+          }
+        }
+      }
+    },
+    "Select text and choose Highlight or Add note." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select text and choose Highlight or Add note."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer tekst en kies Markeer of Notitie toevoegen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدّد نصًا واختر تمييز أو إضافة ملاحظة."
+          }
+        }
+      }
+    },
+    "Send to…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sturen naar…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال إلى…"
           }
         }
       }
@@ -5885,6 +7610,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Sepia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sepia"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sepia"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بني فاتح"
           }
         }
       }
@@ -6142,6 +7890,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الحجم"
+          }
+        }
+      }
+    },
+    "Smaller text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleinere tekst"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص أصغر"
           }
         }
       }
@@ -6608,6 +8379,121 @@
         }
       }
     },
+    "Text and display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text and display"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekst en weergave"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص والعرض"
+          }
+        }
+      }
+    },
+    "Text size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text size"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekstgrootte"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم النص"
+          }
+        }
+      }
+    },
+    "That password is not right" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That password is not right"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dat wachtwoord klopt niet"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلمة المرور هذه غير صحيحة"
+          }
+        }
+      }
+    },
+    "The PDF as it came in, without your notes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The PDF as it came in, without your notes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pdf zoals hij binnenkwam, zonder je notities."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف PDF كما وصل، دون ملاحظاتك."
+          }
+        }
+      }
+    },
+    "The PDF file is not changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The PDF file is not changed."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het pdf-bestand verandert niet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتغيّر ملف PDF."
+          }
+        }
+      }
+    },
     "The app changes language at once. Menus from the system follow after the next launch." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6717,6 +8603,52 @@
         }
       }
     },
+    "The original PDF is never changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original PDF is never changed."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De originele pdf verandert nooit."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتغيّر ملف PDF الأصلي أبدًا."
+          }
+        }
+      }
+    },
+    "The page could not be loaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page could not be loaded"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pagina kon niet worden geladen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تحميل الصفحة"
+          }
+        }
+      }
+    },
     "The pen box holds 24 pens" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6820,6 +8752,52 @@
         }
       }
     },
+    "There is no page %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no page %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er is geen pagina %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد صفحة %@"
+          }
+        }
+      }
+    },
+    "These files could not be converted to PDF: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These files could not be converted to PDF: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze bestanden konden niet naar pdf worden omgezet: %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تحويل هذه الملفات إلى PDF: %@"
+          }
+        }
+      }
+    },
     "These files could not be imported: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6856,6 +8834,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تُنقل إلى مجلد باسم «%@» في المكتبة التي تنضم إليها وتُزامَن مع أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "This PDF doesn't allow changes, so it can't be exported with your notes. Your notes stay in the Markdown file next to it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF doesn't allow changes, so it can't be exported with your notes. Your notes stay in the Markdown file next to it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf staat geen wijzigingen toe, dus hij kan niet met je notities worden geëxporteerd. Je notities blijven in het Markdown-bestand ernaast."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يسمح ملف PDF هذا بالتغييرات، لذا لا يمكن تصديره مع ملاحظاتك. تبقى ملاحظاتك في ملف Markdown المجاور له."
+          }
+        }
+      }
+    },
+    "This PDF doesn't allow copying text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF doesn't allow copying text"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf staat het kopiëren van tekst niet toe"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يسمح ملف PDF هذا بنسخ النص"
+          }
+        }
+      }
+    },
+    "This PDF doesn't allow copying text, so the excerpt is an image only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF doesn't allow copying text, so the excerpt is an image only."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf staat het kopiëren van tekst niet toe, dus het fragment is alleen een afbeelding."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يسمح ملف PDF هذا بنسخ النص، لذا يكون المقتطف صورة فقط."
+          }
+        }
+      }
+    },
+    "This PDF has a form" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF has a form"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf heeft een formulier"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي ملف PDF هذا على نموذج"
+          }
+        }
+      }
+    },
+    "This PDF has no table of contents." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF has no table of contents."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf heeft geen inhoudsopgave."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يحتوي ملف PDF هذا على جدول محتويات."
+          }
+        }
+      }
+    },
+    "This PDF is protected with a password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF is protected with a password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf is beveiligd met een wachtwoord"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف PDF هذا محمي بكلمة مرور"
+          }
+        }
+      }
+    },
+    "This book can't be opened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This book can't be opened"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit boek kan niet worden geopend"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر فتح هذا الكتاب"
+          }
+        }
+      }
+    },
+    "This book is DRM-protected. Inkstead can't open it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This book is DRM-protected. Inkstead can't open it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit boek is beveiligd met DRM. Inkstead kan het niet openen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الكتاب محمي بتقنية DRM. لا يستطيع Inkstead فتحه."
+          }
+        }
+      }
+    },
+    "This build of Inkstead has no ePub reader" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This build of Inkstead has no ePub reader"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze build van Inkstead heeft geen ePub-lezer"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتضمن هذا الإصدار من Inkstead قارئ ePub"
           }
         }
       }
@@ -7015,6 +9200,29 @@
         }
       }
     },
+    "This file is damaged" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is damaged"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit bestand is beschadigd"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الملف تالف"
+          }
+        }
+      }
+    },
     "This folder is empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7051,6 +9259,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هذا جهازي الأول"
+          }
+        }
+      }
+    },
+    "This is not a web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not a web address"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit is geen webadres"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا ليس عنوان ويب"
           }
         }
       }
@@ -7106,6 +9337,52 @@
         }
       }
     },
+    "This page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الصفحة"
+          }
+        }
+      }
+    },
+    "This page asks you to sign in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This page asks you to sign in"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pagina vraagt je in te loggen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطلب هذه الصفحة تسجيل الدخول"
+          }
+        }
+      }
+    },
     "This page was deleted on another device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7148,6 +9425,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يستغرق هذا لحظة. تستمر الملاحظات في الوصول في الخلفية بعد ذلك."
+          }
+        }
+      }
+    },
+    "This version of Inkstead can't open documents" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Inkstead can't open documents"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze versie van Inkstead kan geen documenten openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع هذا الإصدار من Inkstead فتح المستندات"
           }
         }
       }
@@ -7371,6 +9671,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اثنتا عشرة مجموعة من أربعة أحرف، من وقت تشغيل المزامنة."
+          }
+        }
+      }
+    },
+    "Type" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soort"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النوع"
           }
         }
       }
@@ -7706,6 +10029,75 @@
         }
       }
     },
+    "Web address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web address"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webadres"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان الويب"
+          }
+        }
+      }
+    },
+    "Web page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webpagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحة ويب"
+          }
+        }
+      }
+    },
+    "Web page as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web page as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webpagina als pdf"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحة ويب بصيغة PDF"
+          }
+        }
+      }
+    },
     "Where" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7787,6 +10179,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "العرض %@ مم"
+          }
+        }
+      }
+    },
+    "Width: %@ of the page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Width: %@ of the page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Breedte: %@ van de pagina"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العرض: %@ من الصفحة"
+          }
+        }
+      }
+    },
+    "With annotation layers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With annotation layers"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met aantekeningenlagen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مع طبقات التعليقات"
           }
         }
       }

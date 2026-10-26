@@ -15,6 +15,8 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing } from '../design/Tokens';
 import { NotebookEditor } from '../editor/NotebookEditor';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
+import { isDocPath } from '../document/DocModel';
+import { DocumentView } from '../document/DocumentView';
 import { HandoffBar } from '../sync/HandoffBar';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
 
@@ -47,6 +49,9 @@ struct Index {
   @State place: string = 'allNotes';
   @State folderPath: string = '';
   @State selectedTag: string = '';
+  /** The PDF or EPUB open in its reader (M3). */
+  @State openDocument: string = '';
+  @State openDocumentPage: number = -1;
   /** Notes to go back to after following links. */
   private noteHistory: string[] = [];
 
@@ -66,6 +71,10 @@ struct Index {
     }
     if (this.openNotebook.length > 0) {
       this.openNotebook = '';
+      return true;
+    }
+    if (this.openDocument.length > 0) {
+      this.openDocument = '';
       return true;
     }
     if (this.openNote.length > 0) {
@@ -110,7 +119,7 @@ struct Index {
         this.content()
       }
 
-      if (this.openNotebook.length === 0 && this.openNote.length === 0) {
+      if (this.openNotebook.length === 0 && this.openNote.length === 0 && this.openDocument.length === 0) {
         Column() {
           HandoffBar({
             openPath: '',
@@ -164,6 +173,19 @@ struct Index {
         onClose: () => {
           this.openNotebook = '';
           this.openNotebookPage = '';
+        }
+      })
+    } else if (this.openDocument.length > 0) {
+      DocumentView({
+        docPath: this.openDocument,
+        initialPage: this.openDocumentPage,
+        onClose: () => {
+          this.openDocument = '';
+          this.openDocumentPage = -1;
+        },
+        onOpenNote: (path: string) => {
+          this.openDocument = '';
+          this.openPath(path, -1);
         }
       })
     } else if (this.openNote.length > 0) {
@@ -265,6 +287,9 @@ struct Index {
   /** Folders open in the library; notebooks and notes open their editor. */
   private openItem(item: LibraryItem, line: number, pageId: string = ''): void {
     const api = LibraryApi.of(getContext(this));
+    if (!isDocPath(item.path)) {
+      this.openDocument = '';
+    }
     switch (item.kind) {
       case 'folder':
         this.openNote = '';
@@ -290,6 +315,12 @@ struct Index {
         this.openNote = item.path;
         break;
       default:
+        if (isDocPath(item.path)) {
+          this.openNote = '';
+          this.openDocumentPage = line >= 0 ? line : -1;
+          this.openDocument = item.path;
+          break;
+        }
         this.toast($r('app.string.cannot_open_file'));
     }
   }

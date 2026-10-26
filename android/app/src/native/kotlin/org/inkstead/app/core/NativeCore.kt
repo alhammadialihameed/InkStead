@@ -136,7 +136,7 @@ object NativeCore : InkCore {
         ffiNoteProperties(text).map { NoteProperty(key = it.key, value = it.value) }
 }
 
-private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
+internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
     override fun listNotebooks(): List<NotebookInfo> =
         lib.listNotebooks().filter { it.kind == NotebookKind.INK }.map { NotebookInfo(it.id, it.title, it.modifiedMs) }
 
@@ -296,7 +296,7 @@ private class NativeNotebook(private val nb: InkNotebook) : InkNotebookHandle {
     override fun pageSvg(pageId: String): String = nb.pageSvg(pageId)
 }
 
-private class NativePage(private val page: InkPage) : InkPageHandle {
+internal class NativePage(private val page: InkPage) : InkPageHandle {
     override fun summary(): PageSummary = page.summary().toApp()
 
     override fun strokes(): List<StrokeView> = page.strokes().map { it.toApp() }

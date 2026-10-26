@@ -1167,6 +1167,334 @@
     {
       "name": "pair_confirm_label",
       "value": "تأكد من أن الجهاز اللوحي الآخر يعرض الرمز نفسه"
+    },
+    {
+      "name": "doc_tab_contents",
+      "value": "المحتويات"
+    },
+    {
+      "name": "doc_tab_pages",
+      "value": "الصفحات"
+    },
+    {
+      "name": "doc_tab_annotations",
+      "value": "التعليقات"
+    },
+    {
+      "name": "doc_no_outline",
+      "value": "لا يحتوي هذا المستند على جدول محتويات."
+    },
+    {
+      "name": "doc_no_annotations",
+      "value": "تظهر هنا التظليلات والملاحظات التي تضيفها."
+    },
+    {
+      "name": "doc_page_short",
+      "value": "ص %d"
+    },
+    {
+      "name": "doc_go_to_page",
+      "value": "الانتقال إلى صفحة"
+    },
+    {
+      "name": "doc_go",
+      "value": "انتقال"
+    },
+    {
+      "name": "doc_sidebar",
+      "value": "الشريط الجانبي"
+    },
+    {
+      "name": "doc_extra_margin",
+      "value": "هامش إضافي"
+    },
+    {
+      "name": "doc_export",
+      "value": "تصدير"
+    },
+    {
+      "name": "doc_zoom_in",
+      "value": "تكبير"
+    },
+    {
+      "name": "doc_zoom_out",
+      "value": "تصغير"
+    },
+    {
+      "name": "doc_fit_width",
+      "value": "ملاءمة العرض"
+    },
+    {
+      "name": "doc_highlight_fields",
+      "value": "إبراز الحقول"
+    },
+    {
+      "name": "doc_has_form",
+      "value": "يحتوي ملف PDF هذا على حقول يمكنك تعبئتها."
+    },
+    {
+      "name": "doc_damaged",
+      "value": "يبدو أن هذا الملف تالف ولا يمكن فتحه."
+    },
+    {
+      "name": "doc_open_failed",
+      "value": "تعذّر فتح هذا الملف."
+    },
+    {
+      "name": "doc_tool_text",
+      "value": "تحديد النص"
+    },
+    {
+      "name": "doc_tool_excerpt",
+      "value": "قلم الاقتباس"
+    },
+    {
+      "name": "doc_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "doc_add_note",
+      "value": "إضافة ملاحظة"
+    },
+    {
+      "name": "doc_clip_to_note",
+      "value": "قص إلى ملاحظة"
+    },
+    {
+      "name": "doc_add_to_collection",
+      "value": "إضافة إلى المجموعة"
+    },
+    {
+      "name": "doc_note_placeholder",
+      "value": "اكتب ملاحظة"
+    },
+    {
+      "name": "doc_highlight_color",
+      "value": "لون التظليل %d"
+    },
+    {
+      "name": "doc_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "doc_search_placeholder",
+      "value": "البحث في المستند"
+    },
+    {
+      "name": "doc_searching",
+      "value": "جارٍ البحث..."
+    },
+    {
+      "name": "doc_margin_width",
+      "value": "عرض الهامش"
+    },
+    {
+      "name": "doc_margin_all_pages",
+      "value": "كل الصفحات"
+    },
+    {
+      "name": "doc_margin_hint",
+      "value": "يضيف مساحة بجانب الصفحة لملاحظاتك. لا يتغير ملف PDF نفسه."
+    },
+    {
+      "name": "doc_remove_margin",
+      "value": "إزالة الهامش"
+    },
+    {
+      "name": "doc_apply",
+      "value": "تطبيق"
+    },
+    {
+      "name": "doc_margin_removed",
+      "value": "تمت إزالة الهامش"
+    },
+    {
+      "name": "doc_export_flattened",
+      "value": "مدمج"
+    },
+    {
+      "name": "doc_export_flattened_hint",
+      "value": "يصبح الحبر والتظليلات وقيم النماذج جزءًا من الصفحات. يظهر بالشكل نفسه في كل مكان."
+    },
+    {
+      "name": "doc_export_layers",
+      "value": "مع طبقات التعليقات"
+    },
+    {
+      "name": "doc_export_layers_hint",
+      "value": "تبقى التعليقات منفصلة، فيمكن لتطبيقات PDF الأخرى تعديلها أو إخفاؤها."
+    },
+    {
+      "name": "doc_export_where",
+      "value": "تُحفظ النسخة بجانب الأصل، الذي يبقى كما هو."
+    },
+    {
+      "name": "doc_exporting",
+      "value": "جارٍ التصدير..."
+    },
+    {
+      "name": "doc_export_action",
+      "value": "تصدير"
+    },
+    {
+      "name": "doc_exported",
+      "value": "حُفظ باسم %s"
+    },
+    {
+      "name": "doc_export_failed",
+      "value": "تعذّر التصدير"
+    },
+    {
+      "name": "doc_no_such_page",
+      "value": "اختر صفحة من 1 إلى %d"
+    },
+    {
+      "name": "doc_copied",
+      "value": "تم النسخ"
+    },
+    {
+      "name": "doc_excerpt_added",
+      "value": "أضيف الاقتباس إلى الملاحظة"
+    },
+    {
+      "name": "doc_open_note",
+      "value": "فتح الملاحظة"
+    },
+    {
+      "name": "epub_text_and_display",
+      "value": "النص والعرض"
+    },
+    {
+      "name": "epub_text_size",
+      "value": "حجم النص"
+    },
+    {
+      "name": "epub_smaller_text",
+      "value": "نص أصغر"
+    },
+    {
+      "name": "epub_larger_text",
+      "value": "نص أكبر"
+    },
+    {
+      "name": "epub_theme",
+      "value": "السمة"
+    },
+    {
+      "name": "epub_font",
+      "value": "الخط"
+    },
+    {
+      "name": "epub_line_spacing",
+      "value": "تباعد الأسطر"
+    },
+    {
+      "name": "epub_margins",
+      "value": "الهوامش"
+    },
+    {
+      "name": "epub_justify",
+      "value": "ضبط النص"
+    },
+    {
+      "name": "epub_paginated",
+      "value": "تقليب الصفحات"
+    },
+    {
+      "name": "epub_two_columns",
+      "value": "عمودان في الوضع الأفقي"
+    },
+    {
+      "name": "epub_search_placeholder",
+      "value": "البحث في الكتاب"
+    },
+    {
+      "name": "epub_open_web_link",
+      "value": "هل تريد فتح هذا الرابط في المتصفح؟"
+    },
+    {
+      "name": "epub_progress",
+      "value": "الموضع %d من %d · %s"
+    },
+    {
+      "name": "epub_progress_chapter",
+      "value": "الصفحة %d من %d في هذا الفصل"
+    },
+    {
+      "name": "epub_theme_light",
+      "value": "فاتح"
+    },
+    {
+      "name": "epub_theme_sepia",
+      "value": "سيبيا"
+    },
+    {
+      "name": "epub_theme_dark",
+      "value": "داكن"
+    },
+    {
+      "name": "epub_theme_black",
+      "value": "أسود"
+    },
+    {
+      "name": "epub_font_publisher",
+      "value": "الأصلي"
+    },
+    {
+      "name": "epub_font_serif",
+      "value": "مذيّل"
+    },
+    {
+      "name": "epub_font_sans",
+      "value": "غير مذيّل"
+    },
+    {
+      "name": "epub_font_dyslexic",
+      "value": "سهل القراءة"
+    },
+    {
+      "name": "epub_margins_narrow",
+      "value": "ضيقة"
+    },
+    {
+      "name": "epub_margins_normal",
+      "value": "عادية"
+    },
+    {
+      "name": "epub_margins_wide",
+      "value": "واسعة"
+    },
+    {
+      "name": "web_import",
+      "value": "صفحة ويب"
+    },
+    {
+      "name": "web_import_hint",
+      "value": "حفظ صفحة بصيغة PDF"
+    },
+    {
+      "name": "web_import_heading",
+      "value": "حفظ صفحة الويب بصيغة PDF"
+    },
+    {
+      "name": "web_import_action",
+      "value": "حفظ"
+    },
+    {
+      "name": "web_import_bad_url",
+      "value": "هذا ليس عنوان ويب"
+    },
+    {
+      "name": "web_import_saving",
+      "value": "جارٍ حفظ الصفحة..."
+    },
+    {
+      "name": "web_import_done",
+      "value": "حُفظت صفحة الويب بصيغة PDF"
+    },
+    {
+      "name": "web_import_failed",
+      "value": "تعذّر حفظ الصفحة"
     }
   ]
 }

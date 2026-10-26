@@ -281,3 +281,70 @@ and the suites run in Node; nothing that imports ArkUI or a kit has been compile
 8. The keyboard resizes the editor (`setKeyboardAvoidMode(RESIZE)`) instead of covering it.
 9. Search and reindex speed on a library with a few thousand notes.
 10. Tests: Library, Markdown and DarkPages suites next to the M1 ones.
+
+## PDF and EPUB (M3)
+
+PDFs and EPUBs are plain files in the library. Import them with "+" › Import (the picker now
+offers `.pdf` and `.epub`) or save a web page as a PDF with "+" › Web page. Tapping one opens
+`document/DocumentView`, which picks the PDF or the EPUB reader. `File.pdf.md`, `Book.epub.md`
+and `File.pdf.ink/` are hidden in the list next to their document (`withoutDocSiblings`), and the
+grid shows the first page or the cover (`DocThumb`).
+
+- **PDF reader** (`PdfReader`, `PdfCanvas`, `PdfSession`, `PdfLayout`): one continuous,
+  zoomable canvas pair (pages and ink, plus the live stroke) instead of PDF Kit's `PdfView`,
+  because `PdfView` does not expose the page geometry an ink overlay needs. Page bitmaps come from
+  the core (`renderPage`/`renderTile`, when the core has PDFium) or from PDF Kit, with a small
+  cache; zoomed views get sharp tiles. Ink uses the M1 `InkPage` per page (`openInkPage`), with
+  undo across pages. Text selection (pen or long press), highlights with notes, search, outline,
+  page thumbnails, go to page, extra margin, form fields (text, checkbox, radio) as an overlay
+  that writes through `setFormValue`, the Excerpt Pen and export (flattened or with annotation
+  layers). The page shown is shared for "Continue where you left off".
+- **EPUB reader** (`EpubReader`, `EpubSession`, `EpubBook`, `rawfile/reader/`): an incognito
+  ArkWeb view. Chapters come from the core (`epubResource`) through `onInterceptRequest` under the
+  private origin `https://book.inkstead.invalid`; anything else is blocked, and the book's own
+  scripts are stripped. `reader.js` paginates, turns pages, reports the location and selection,
+  and draws highlights. Settings (size, theme, font, line spacing, margins, justify, paged or
+  scrolling, two columns) become readium-css `--USER__*` variables and sync as `epub.reader`.
+- **Positions and highlights** in an EPUB are stored in the `cfi` field as Readium Locator JSON
+  (`{"href","type","locations":{"progression","totalProgression","position"},"text":{"highlight","before","after"}}`),
+  the same format the Readium toolkits on iPad and Android write. Highlights are found by href and
+  text quote, then by progression. Older EPUB CFI values still open.
+- **Engines on HarmonyOS**: no prebuilt PDFium exists for OHOS, so the core's PDF features are
+  built without PDFium here (the core's cargo feature is off for OHOS). The app then uses PDF Kit
+  (`PdfKitEngine`, `PdfKitDuck.ts`) for page images, text, search and flattened export. Every
+  PDF Kit call goes through `PdfKitDuck.ts`, so a renamed API only needs fixing there. Export with
+  separate annotation layers needs the core. Office files are not converted on HarmonyOS (no
+  reasonable route without a native converter); import them as files.
+- **readium-css** is fetched, not committed: run `scripts/fetch-readium-css.sh` once (pinned
+  `@readium/css` 2.0.5, sha256 checked). It writes `entry/src/main/resources/rawfile/readium-css/`.
+  Without it the reader uses `reader/reader-fallback.css`.
+- Assumptions about the core: pages count from 0 (`CORE_PAGE_BASE` in `DocModel` is the one
+  place to change), EPUB hrefs are paths from the root of the zip, and byte results arrive as a
+  `Uint8Array` (`bytesOf` also takes an `ArrayBuffer` or a number array).
+- The stub core opens a 3-page PDF with blank pages (sample text, outline and a small form) and a
+  two-chapter EPUB, so the readers work without the native core.
+
+## To check in DevEco Studio (M3)
+
+Written without a compiler or a device. The pure files (`DocModel`, `PdfText`, `PdfLayout`,
+`EpubBook`, `StubDocument`) and the `Document` suite ran in Node; `PdfSession`, `EpubSession`,
+`PdfKitEngine` and `DocumentBridge` were type-checked with `tsc` against stubbed kits. Check:
+
+1. ArkTS compiles, in particular `@Observed`/`@ObjectLink` form field boxes, `Canvas` with
+   `OffscreenCanvas` for export, `Web` with `javaScriptProxy`, `onInterceptRequest` and
+   `incognitoMode`, and `Record<string, Object>` literals in `EpubBook`.
+2. PDF Kit names in `PdfKitDuck.ts` and `PdfKitEngine.ets`: `pdfService.PdfDocument`,
+   `loadDocument`, `getPageCount`, `getPage`, `getWidth`/`getHeight`, `getCustomPagePixelMap`
+   (else `getPagePixelMap`), `getGraphicsObjects` with text objects and their bounds (y is
+   flipped from PDF user space), `addImageObject`, `saveDocument`, `releaseDocument`.
+3. The napi names match `index.d.ts` once inkstead-ohos has the M3 exports (`openDocument`,
+   `importWebPage`, `InkDocument` methods in camelCase, `DocKind`/`FieldKind` as lowercase
+   strings) and that `renderPage` fails cleanly when the core has no PDFium.
+4. A 1,000-page PDF opens fast and scrolls without loading every page; pinch zoom stays sharp.
+5. The pen draws on pages and in the margin, fingers pan and zoom, and a two-finger tap undoes.
+6. EPUB: chapters load from the private origin, readium-css paginates (also right to left for an
+   Arabic book), taps and swipes turn pages, highlights reappear after reopening, and a position
+   written on the iPad or Android opens at the same spot.
+7. Web page to PDF: the hidden web view loads the page, and the core writes the PDF.
+8. Arabic: the readers' bars, sheets and sidebar mirror; page canvases do not.
+9. Tests: the Document suite next to the others.

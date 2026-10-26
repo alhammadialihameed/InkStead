@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Merged into project.yml when INKSTEAD_PDFIUM=YES (scripts/generate.sh sets
+# it when Frameworks/PDFium.xcframework exists). The core loads PDFium at run
+# time, so the framework is only embedded, not linked against: the app finds
+# it at Frameworks/PDFium.framework/PDFium and passes the path to the core
+# through INKSTEAD_PDFIUM (see Inkstead/Documents/DocumentFiles.swift).
+
+targets:
+  Inkstead:
+    dependencies:
+      - framework: Frameworks/PDFium.xcframework
+        embed: true
+        link: false
+        codeSign: true

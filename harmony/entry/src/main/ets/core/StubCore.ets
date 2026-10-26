@@ -6,6 +6,7 @@ import {
   DeviceInfo,
   Handoff,
   IndexStatus,
+  InkDocument,
   InkLibrary,
   InkNote,
   InkNotebook,
@@ -31,6 +32,7 @@ import {
 } from 'libinkstead_ohos.so';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
+import { stubDocument } from './StubDocument';
 
 // An in-memory stand-in for the Rust core, used when libinkstead_ohos.so is not packaged (for
 // example on a fresh checkout in the emulator). It implements the same interfaces with simple
@@ -484,6 +486,12 @@ class StubNotebook implements InkNotebook {
   }
 }
 
+/** A fresh ink page for a PDF page in the stub (M3). */
+export function newStubInkPage(): InkPage {
+  const book = new StubNotebook(newId('d'), 'PDF ink');
+  return book.openPage(book.pages()[0].id);
+}
+
 /** Crockford base32 without I, L, O and U, as in the core's codes. */
 const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -516,6 +524,7 @@ export class StubLibrary implements InkLibrary {
   private recovery: string = '';
   private observer: LibraryObserver | null = null;
   private settings: Map<string, string> = new Map();
+  private documents: Map<string, InkDocument> = new Map();
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -533,6 +542,9 @@ export class StubLibrary implements InkLibrary {
       '## Method\n\n- [x] Measure each length three times\n- [ ] Keep the swing **under 15°**\n\n' +
       '> The period depends only on the length.\n\n#lab #physics/mechanics\n');
     lib.tree.markOpened(pendulum.path);
+    // M3: a PDF and an EPUB to try the readers with (the stub's documents are fakes).
+    lib.tree.add(new StubNode(lib.tree.newPath('', 'Cell biology.pdf'), 'file'));
+    lib.tree.add(new StubNode(lib.tree.newPath('', 'A Short History of Timekeeping.epub'), 'file'));
     return lib;
   }
 
@@ -697,6 +709,34 @@ export class StubLibrary implements InkLibrary {
 
   itemsWithTag(tag: string): LibraryItem[] {
     return this.tree.itemsWithTag(tag);
+  }
+
+  // M3: documents
+
+  openDocument(path: string): InkDocument {
+    this.tree.get(path);
+    let doc = this.documents.get(path);
+    if (doc === undefined) {
+      doc = stubDocument(path, () => newStubInkPage(), (notePath: string, markdown: string) => {
+        const note = this.tree.get(notePath);
+        note.text = note.text + markdown;
+        note.modifiedMs = Date.now();
+      });
+      this.documents.set(path, doc);
+    }
+    return doc;
+  }
+
+  importWebPage(url: string, html: string, parent: string): LibraryItem {
+    const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+    let title = m === null ? '' : m[1].replace(/\s+/g, ' ').trim();
+    if (title.length === 0) {
+      title = url.replace(/^[a-z]+:\/\//i, '').split('/')[0];
+    }
+    const safe = title.replace(/[\/\\:*?"<>|]/g, '-').substring(0, 120);
+    const node = new StubNode(this.tree.newPath(parent, `${safe}.pdf`), 'file');
+    node.bytes = html.length;
+    return this.tree.toItem(this.tree.add(node));
   }
 
   // Sync

@@ -367,6 +367,21 @@ pub struct InkPage {
     editor: Arc<Mutex<core::PageEditor>>,
 }
 
+impl InkPage {
+    /// A page of a PDF's ink notebook (M3).
+    pub(crate) fn for_document(
+        id: core::PageId,
+        notebook: Arc<Mutex<core::Notebook>>,
+    ) -> Result<Self> {
+        let editor = lock(&notebook).open_editor(&id).map_err(to_js_error)?;
+        Ok(InkPage {
+            id,
+            notebook,
+            editor,
+        })
+    }
+}
+
 fn stroke_ids(ids: &[String]) -> Vec<core::StrokeId> {
     ids.iter()
         .filter_map(|id| core::StrokeId::parse(id).ok())

@@ -34,7 +34,7 @@ MyLibrary/
     └── Cells.md
 ```
 
-Planned in the architecture but not written by the M2 core: `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, and `.inkstead/covers/`. The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
+Planned in the architecture but not written by the M2 core: `assets/`, `audio/` and `cover.webp` inside notebooks, and `.inkstead/covers/`. Since M3 the core writes `File.pdf.ink/`, `File.pdf.md` and `Book.epub.md` next to PDFs and EPUBs; see [annotation-format.md](annotation-format.md). The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
 
 ## Opening a library
 
@@ -375,6 +375,7 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 | `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`) |
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
 | `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`) |
+| `ann:<item-id>` | Annotations of a PDF or EPUB (M3), see [annotation-format.md](annotation-format.md#crdt-document-annitem-id) |
 | `manifest` | `meta`, `entries`, see [Manifest](#manifest) |
 | `settings` | `meta`, `penbox`, `values`, `positions`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
 
