@@ -16,6 +16,9 @@
 //!   `div.embed-note.embed-cycle`.
 //! - Raw HTML is shown as text, front matter is left out (the apps show it
 //!   as a properties block).
+//! - Obsidian block ids (` ^id` at the end of a paragraph, or a paragraph
+//!   that is only `^id`) are not shown; they become an empty
+//!   `<a class="block-id" id="^id"></a>` so `#^id` can scroll to them.
 
 use std::path::Path;
 
@@ -156,9 +159,69 @@ pub fn to_html(text: &str, note_path: &str, ctx: &HtmlContext<'_>) -> String {
     render(text, note_path, ctx, &mut vec![note_path.to_owned()])
 }
 
+/// `^id` with an id of ASCII letters, digits and `-`.
+fn block_id(s: &str) -> Option<&str> {
+    let id = s.strip_prefix('^')?;
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')).then_some(id)
+}
+
+fn block_id_anchor(id: &str) -> String {
+    format!("<a class=\"block-id\" id=\"^{}\"></a>", escape(id))
+}
+
+/// Hides block ids: the last text of a paragraph ending in ` ^id`, or a
+/// line that is only `^id` (on its own or after a line break).
+fn hide_block_ids<'a>(arena: &'a Arena<'a>, root: &'a AstNode<'a>) {
+    let paragraphs: Vec<_> = root
+        .descendants()
+        .filter(|n| matches!(n.data().value, NodeValue::Paragraph))
+        .collect();
+    for para in paragraphs {
+        let Some(last) = para.last_child() else {
+            continue;
+        };
+        let NodeValue::Text(t) = last.data().value.clone() else {
+            continue;
+        };
+        let trimmed = t.trim_end();
+        let (before, candidate) = match trimmed.rfind(char::is_whitespace) {
+            Some(i) => (&trimmed[..i], trimmed[i..].trim_start()),
+            None => ("", trimmed),
+        };
+        let Some(id) = block_id(candidate) else {
+            continue;
+        };
+        let line_start = before.is_empty()
+            && last.previous_sibling().is_none_or(|p| {
+                matches!(p.data().value, NodeValue::SoftBreak | NodeValue::LineBreak)
+            });
+        let after_space = trimmed.len() > candidate.len();
+        if !(after_space || line_start) {
+            continue;
+        }
+        let anchor = arena.alloc(AstNode::from(NodeValue::Raw(block_id_anchor(id))));
+        if before.trim().is_empty() && line_start {
+            // The id on a line of its own: drop the line (and its break).
+            if let Some(prev) = last.previous_sibling() {
+                prev.detach();
+            }
+            last.detach();
+            if para.first_child().is_none() {
+                para.insert_before(anchor);
+                para.detach();
+                continue;
+            }
+        } else {
+            last.data_mut().value = NodeValue::Text(before.trim_end().to_owned().into());
+        }
+        para.append(anchor);
+    }
+}
+
 fn render(text: &str, note_path: &str, ctx: &HtmlContext<'_>, stack: &mut Vec<String>) -> String {
     let arena = Arena::new();
     let root = parse(&arena, text);
+    hide_block_ids(&arena, root);
     let nodes: Vec<_> = root.descendants().collect();
     for node in nodes {
         let value = node.data().value.clone();
@@ -392,6 +455,40 @@ mod tests {
         assert!(!html.contains("<script>"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("embed-cycle"));
+    }
+
+    #[test]
+    fn block_ids_are_hidden() {
+        let html = ctx_render(
+            "> Source: [[Cells|text, p. 1]] ^kxapw03ekd0\n\nA paragraph ^h8w8035cd4a\n\n> [!quote|yellow] [[Cells|p. 12]]\n> The cell.\n\n^h01jbx4q8r\n\nLine one\n^abc-1\n\n- item ^li1\n\nNot an id: x^y, 2^10, ^ alone, a ^b_c and `code ^id`\n",
+        );
+        for id in ["kxapw03ekd0", "h8w8035cd4a", "h01jbx4q8r", "abc-1", "li1"] {
+            assert!(
+                !html.contains(&format!("^{id}<")) && !html.contains(&format!(" ^{id}")),
+                "{id} shown: {html}"
+            );
+            assert!(
+                html.contains(&format!("<a class=\"block-id\" id=\"^{id}\"></a>")),
+                "{id}: {html}"
+            );
+        }
+        assert!(
+            html.contains(">text, p. 1</a><a class=\"block-id\""),
+            "{html}"
+        );
+        assert!(
+            html.contains("<p>A paragraph<a class=\"block-id\" id=\"^h8w8035cd4a\"></a></p>"),
+            "{html}"
+        );
+        assert!(!html.contains("<p><a class=\"block-id\""), "{html}");
+        assert!(
+            html.contains("<p>Line one<a class=\"block-id\" id=\"^abc-1\"></a></p>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("Not an id: x^y, 2^10, ^ alone, a ^b_c and <code>code ^id</code>"),
+            "{html}"
+        );
     }
 
     #[test]
