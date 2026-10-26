@@ -31,6 +31,13 @@ struct LibraryToast: Identifiable, Equatable {
     static func == (a: LibraryToast, b: LibraryToast) -> Bool { a.id == b.id }
 }
 
+/// An item that moved from one path to another.
+struct PathChange: Equatable {
+    let id = UUID()
+    let from: String
+    let to: String
+}
+
 /// The open library for the views: the backend, the search index, what is
 /// presented, and the changes the screens reload on. One per app window.
 ///
@@ -52,6 +59,8 @@ final class LibraryStore {
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.
     private(set) var presentedOrigin: String?
+    /// The last move or rename made from the library, so an open editor can follow its note.
+    private(set) var lastMove: PathChange?
     var toast: LibraryToast?
     var errorMessage: String?
     var showsQuickSwitcher = false
@@ -219,11 +228,13 @@ final class LibraryStore {
         guard entry.parent != folder else { return entry }
         guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
         MarkdownEditorModel.moveStoredMode(from: entry.path, to: moved.path)
+        lastMove = PathChange(from: entry.path, to: moved.path)
         let origin = entry.parent
         let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
         show(L10n.tr("Moved to \(folderName)")) { [weak self] in
             guard let restored = self?.perform({ try $0.move(moved.path, to: origin) }) else { return }
             MarkdownEditorModel.moveStoredMode(from: moved.path, to: restored.path)
+            self?.lastMove = PathChange(from: moved.path, to: restored.path)
         }
         return moved
     }
