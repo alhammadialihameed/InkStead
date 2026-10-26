@@ -32,6 +32,10 @@ struct MarkdownEditorScreen: View {
                 onOpenNote: { path, line, heading in
                     try? backend.markOpened(path)
                     stack.append(NoteRef(path: path, line: line, heading: heading))
+                },
+                onRenamed: { path in
+                    // Back must reopen the note under its new name.
+                    if !stack.isEmpty { stack[stack.count - 1].path = path }
                 }
             )
             .id(current.id)
@@ -54,6 +58,7 @@ private struct NoteLoader: View {
     let backTitle: Text
     let onBack: () -> Void
     let onOpenNote: (String, Int?, String?) -> Void
+    let onRenamed: (String) -> Void
 
     @State private var model: MarkdownEditorModel?
     @State private var failure: String?
@@ -77,6 +82,9 @@ private struct NoteLoader: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(colors.surface)
             }
+        }
+        .onChange(of: model?.path) { _, path in
+            if let path, path != ref.path { onRenamed(path) }
         }
         .task {
             guard model == nil, failure == nil else { return }
