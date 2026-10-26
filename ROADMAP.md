@@ -6,23 +6,23 @@ Order inside a milestone: core first, then iPad, Android and HarmonyOS in parall
 
 ## M0: Foundation
 
-- [ ] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0 for the sync server), CI
-- [ ] Rust core with Swift, Kotlin and ArkTS bindings (hello world on all three)
-- [ ] Library and ink format specs in `docs/`
-- [ ] Empty apps with navigation and a tablet sidebar layout
-- [ ] CRDT-based data model (yrs) from day one, so live sync doesn't have to be bolted on later
-- [ ] Design tokens as JSON, generated into Swift, Kotlin and ArkTS
+- [x] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0 for the sync server), CI
+- [x] Rust core with Swift, Kotlin and ArkTS bindings (hello world on all three)
+- [x] Library and ink format specs in `docs/`
+- [x] Empty apps with navigation and a tablet sidebar layout
+- [x] CRDT-based data model (yrs) from day one, so live sync doesn't have to be bolted on later
+- [x] Design tokens as JSON, generated into Swift, Kotlin and ArkTS
 - [ ] Confirm which regions AppGallery serves HarmonyOS NEXT apps in
 
 ## M1: Pen and notebooks
 
-- [ ] Low-latency ink with pressure and tilt; pen draws, finger scrolls
-- [ ] Ballpoint, fountain pen, pencil, highlighter; width, color, presets
-- [ ] Eraser (stroke and partial), lasso (move, scale), unlimited undo
-- [ ] Notebooks with paper templates, several templates per notebook
-- [ ] Page overview with thumbnails; add, move and duplicate pages
-- [ ] Bookmarks
-- [ ] Saved in the open ink format, with an SVG preview per page
+- [x] Low-latency ink with pressure and tilt; pen draws, finger scrolls
+- [x] Ballpoint, fountain pen, pencil, highlighter; width, color, presets
+- [x] Eraser (stroke and partial), lasso (move, scale), unlimited undo
+- [x] Notebooks with paper templates, several templates per notebook
+- [x] Page overview with thumbnails; add, move and duplicate pages
+- [x] Bookmarks
+- [x] Saved in the open ink format, with an SVG preview per page
 
 ## M2: Library, Markdown and search
 
