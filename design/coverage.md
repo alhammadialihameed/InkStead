@@ -14,7 +14,7 @@ Legend: **ready** means the components exist, **prototype** means the screen is 
 | Study and tasks (06) | Checkbox, Motion (counts, streak) | new: flashcard, review buttons, study statistics, streak calendar, timer, focus mode, todo.txt and calendar.txt screens |
 | Library and search (07) | ListRow, NotebookTile, SearchField, Tag, EmptyState, Tabs | new: search results with snippets and filters, quick switcher, version history, trash, import flow and report, quick capture |
 | Sync (08) | SyncStatus, Banner, Sheet, Switch | new: pairing with QR code, recovery code, device list, sharing and roles, presence cursors, plan and payment sheet |
-| Interface (09) and platforms (10) | Themes, Motion, Tabs, Toolbar, app frame ([app-frame.md](app-frame.md)) | prototype: settings screens, app lock. new: onboarding with pairing, Tasks screen, document tabs, quick switcher, split view layouts, phone layouts, dark theme screens |
+| Interface (09) and platforms (10) | Themes, Motion, Tabs, Toolbar, app frame ([app-frame.md](app-frame.md)) | prototype: settings screens, app lock, onboarding (hand, first library, first note, tips), Tasks screen, scanning, phone layouts, dark theme with page choice ([dark-pages.md](dark-pages.md)). new: document tabs, quick switcher, split view layouts |
 
 ## Order of the flow prototypes
 

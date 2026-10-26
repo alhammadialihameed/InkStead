@@ -326,21 +326,21 @@ Settings (separate screen or window)
 1. Choose System (follows the device's light/dark setting), Light, Dark or Paper.
 2. Light and Dark use the platform's surface colors with the Inkstead accent.
 3. Paper is a warm light theme: off-white surfaces, slightly brown text, no pure white and no pure black. It's meant for long reading and writing sessions.
-4. Page color is separate from the theme. A notebook with white pages stays white in dark theme unless **Tint pages** is on.
-5. With Tint pages in dark theme, the page turns dark gray, template lines get lighter, and low-luminance ink colors (black, dark blue) are lightened for display. The stored color doesn't change, and export always uses the real colors.
-6. In dark theme, PDFs can optionally be shown inverted ("Dark PDF"); images inside the PDF stay normal.
+4. Page color is separate from the theme. Settings › Appearance › **Pages in dark theme** offers Paper (the default: pages stay white, ink exactly as written) or Tinted.
+5. With Tinted, the page turns dark gray, template lines get a matching lighter tone, neutral ink is shown light, colored ink is lifted to at least 5:1 against the page and highlighters are dimmed. This is display only: the stored color doesn't change, and export, print and share always use the real colors. The exact rules are in `design/dark-pages.md`.
+6. In dark theme, PDFs can be shown inverted ("Dark PDF"); images inside the PDF stay normal. Dark PDF is on by default when pages are Tinted and off with Paper, and can be changed either way.
 7. Markdown follows the theme completely.
 8. Switching is immediate with a short transition (none under reduced motion).
 
 **Settings:**
 - `ui.theme`: system, light, dark, paper. Default system.
-- `ui.theme.darkPages`: tint pages in dark theme. Default off.
-- `ui.theme.darkPdf`: dark PDF. Default off.
+- `ui.theme.darkPages`: paper, tinted. Default paper.
+- `ui.theme.darkPdf`: dark PDF. Default follows `darkPages` (on with tinted).
 - `ui.theme.scheduleDark`: paper by day and dark at night, following the system. Default off.
 
 **Edge cases:**
-- An ink color that would vanish in dark mode (black on dark gray): the display transform keeps at least 3:1 contrast with the page.
-- Highlighter in dark theme: not inverted, but with slightly lower opacity so the text stays readable.
+- An ink color that would vanish on a tinted page (black on dark gray): the display transform keeps at least 5:1 contrast with the page. White ink is shown near-white with a thin dark outline so it stays visible.
+- Highlighter on a tinted page: not inverted, but dimmed. Typed text on a dimmed highlight is shown in the light ink color so it keeps 4.5:1.
 - Different theme on another device: the theme syncs, but System means each device's own system setting.
 - E-ink mode overrides the theme (UI-10).
 

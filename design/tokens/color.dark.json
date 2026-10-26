@@ -99,17 +99,32 @@
     "page": {
       "$type": "color",
       "$value": "#ffffff",
-      "$description": "Default notebook page color. Pages stay this color in the dark theme unless Tint pages is on."
+      "$description": "Default notebook page color. In the dark theme pages keep this color unless Pages in dark theme is set to Tinted."
     },
     "page-tinted": {
       "$type": "color",
       "$value": "#25292a",
-      "$description": "Page color in the dark theme with Tint pages on."
+      "$description": "Page color in the dark theme when Pages in dark theme is set to Tinted."
     },
     "template-line": {
       "$type": "color",
       "$value": "#bcd0e2",
       "$description": "Ruled lines, dots and grids on pages."
+    },
+    "template-line-tinted": {
+      "$type": "color",
+      "$value": "#434a4e",
+      "$description": "Ruled lines, dots and grids on a tinted page (Pages in dark theme: Tinted). Same visual weight as template-line on a white page."
+    },
+    "page-edge-tinted": {
+      "$type": "color",
+      "$value": "#ffffff14",
+      "$description": "1px inset hairline around a tinted page, so it separates from the surface behind it."
+    },
+    "ink-display-cap": {
+      "$type": "color",
+      "$value": "#ececec",
+      "$description": "Lightest color a dark neutral ink is shown at on a tinted page. Display only; stored ink keeps its real color."
     },
     "lasso": {
       "$type": "color",
