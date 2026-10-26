@@ -15,6 +15,7 @@ import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
+import androidx.graphics.surface.SurfaceControlCompat
 import org.inkstead.app.ink.Affine
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorState
@@ -151,6 +152,10 @@ class InkSurfaceView(
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(dryRetry)
+        removeCallbacks(dryApplied)
+        dryInFlight = false
+        dryAgain = false
         frontRenderer?.release(true)
         frontRenderer = null
         controller?.removeSceneListener(sceneListener)
@@ -167,6 +172,7 @@ class InkSurfaceView(
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        dryInFlight = false
         renderDry()
     }
 
@@ -191,12 +197,59 @@ class InkSurfaceView(
         override fun onDrawMultiBufferedLayer(canvas: Canvas, bufferWidth: Int, bufferHeight: Int, params: Collection<WetFrame>) {
             dry?.let { SceneRenderer.drawDry(canvas, it) }
         }
+
+        override fun onMultiBufferedLayerRenderComplete(
+            frontBufferedLayerSurfaceControl: SurfaceControlCompat,
+            multiBufferedLayerSurfaceControl: SurfaceControlCompat,
+            transaction: SurfaceControlCompat.Transaction,
+        ) {
+            val listening = runCatching {
+                transaction.addTransactionCommittedListener(
+                    context.mainExecutor,
+                    object : SurfaceControlCompat.TransactionCommittedListener {
+                        override fun onTransactionCommitted() = postOnAnimation(dryApplied)
+                    },
+                )
+            }.isSuccess
+            if (!listening) post { postOnAnimation(dryApplied) }
+        }
     }
+
+    // The dry layer has three buffers, and one comes back only when the system has shown a
+    // newer one. Sending dry frames faster than they are shown used them all up; the render
+    // thread then waited for good and nothing new appeared, although every stroke was saved.
+    // So one dry frame is in flight at a time and later requests are folded into the next one.
+    private var dryInFlight = false
+    private var dryAgain = false
+
+    private val dryApplied: Runnable = Runnable {
+        removeCallbacks(dryRetry)
+        dryInFlight = false
+        if (dryAgain) {
+            dryAgain = false
+            renderDry()
+        }
+    }
+
+    /** In case a frame is never reported as shown (the surface went away). */
+    private val dryRetry: Runnable = Runnable { dryApplied.run() }
 
     private fun renderDry() {
         if (holdDryRender) return
         val r = frontRenderer
-        if (r != null && r.isValid()) r.renderMultiBufferedLayer(emptyList()) else drawFallback()
+        if (r == null || !r.isValid()) {
+            drawFallback()
+            return
+        }
+        if (dryInFlight) {
+            if (!dryAgain) {
+                dryAgain = true
+                postDelayed(dryRetry, DRY_TIMEOUT_MS)
+            }
+            return
+        }
+        dryInFlight = true
+        r.renderMultiBufferedLayer(emptyList())
     }
 
     private fun renderWet(frame: WetFrame) {
@@ -217,7 +270,7 @@ class InkSurfaceView(
         // yet, and until then the front buffer only queues frames, so quick strokes stayed
         // invisible. Drawing the dry layer (which holds the new stroke) also hides the front
         // buffer in the same transaction.
-        r.renderMultiBufferedLayer(emptyList())
+        renderDry()
     }
 
     private fun clearWet() {
@@ -692,6 +745,7 @@ class InkSurfaceView(
         private const val TAG = "InkSurfaceView"
         private const val NO_POINTER = -1
         private const val PEN_GRACE_MS = 300L
+        private const val DRY_TIMEOUT_MS = 1000L
         private const val TAP_TIMEOUT_MS = 250L
         private const val TAP_SLOP_DP = 10f
         private const val PALM_MAJOR_DP = 40f
