@@ -42,6 +42,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.TransportText
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
@@ -69,6 +70,9 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
         Column(Modifier.weight(1f).padding(start = Spacing.s2)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            transportsLine(status)?.let { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
     if (open) {
@@ -119,7 +123,12 @@ private fun SyncStatusDialog(
                 }
                 Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
                     DetailRow(stringResource(R.string.sync_detail_sync), syncStateName(status.state))
-                    DetailRow(stringResource(R.string.sync_detail_server), hostOf(status.server), ltr = true)
+                    DetailRow(
+                        stringResource(R.string.sync_detail_server),
+                        TransportText.serverOf(status)?.let(::hostOf) ?: stringResource(R.string.server_none),
+                        ltr = TransportText.serverOf(status) != null,
+                    )
+                    DetailRow(stringResource(R.string.sync_detail_transports), transportsSummary(status))
                     DetailRow(
                         stringResource(R.string.sync_detail_waiting),
                         if (status.pending == 0) stringResource(R.string.sync_waiting_nothing) else status.pending.toString(),

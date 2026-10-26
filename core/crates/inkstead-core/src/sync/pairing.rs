@@ -8,10 +8,9 @@
 //! the server. The two devices talk through the server's relay, encrypted
 //! with a key derived from the secret.
 //!
-//! Deviation: the offering device accepts the first device that answers
-//! with the secret, without asking its user to compare a 6-digit code (the
-//! app contract has no call for that). The 160-bit secret, the single-use
-//! slot and the 5-minute limit protect the pairing.
+//! When the new device has sent its keys, both devices show a 6-digit code
+//! derived from the secret and those keys, and the offering device asks its
+//! user whether to add the device. Keys go out only after that.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,17 +22,69 @@ use tokio_tungstenite::tungstenite::Message as WsMessage;
 
 use super::config::Shared;
 use super::crypto::{
-    BoxKey, SignKey, crockford_decode, crockford_groups, decrypt, encrypt, pair_channel_key,
-    pair_from_code, person_meta_key, random, seal,
+    BoxKey, SignKey, confirm_code, crockford_decode, crockford_groups, decrypt, encrypt,
+    pair_channel_key, pair_from_code, person_meta_key, random, seal,
 };
 use super::engine::{Engine, seal_meta};
 use super::http::Api;
-use super::{PairingOffer, SyncState};
+use super::{PairingOffer, PairingRequest, SyncState};
 use crate::error::{Error, Result};
 use crate::util::{b64_decode, b64_encode, now_ms};
 
 /// How long an offer stays valid.
 pub(crate) const OFFER_TIME: Duration = Duration::from_secs(300);
+
+type Ws =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// A new device waiting for the offering device's user.
+pub(crate) struct Pending {
+    pub request: PairingRequest,
+    answer: Option<tokio::sync::oneshot::Sender<bool>>,
+}
+
+impl Pending {
+    /// A request from another way of pairing (LAN, cloud folder).
+    pub(crate) fn new(request: PairingRequest, answer: tokio::sync::oneshot::Sender<bool>) -> Self {
+        Pending {
+            request,
+            answer: Some(answer),
+        }
+    }
+
+    /// False when it was answered already.
+    pub(crate) fn answer(&mut self, accept: bool) -> bool {
+        self.answer.take().is_some_and(|tx| tx.send(accept).is_ok())
+    }
+}
+
+/// Clears the waiting device when the offer ends, however it ends.
+struct ClearPending<'a>(&'a Engine);
+
+impl Drop for ClearPending<'_> {
+    fn drop(&mut self) {
+        let had = self
+            .0
+            .pairing
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .is_some();
+        if had {
+            self.0.notify_status_change();
+        }
+    }
+}
+
+/// Waits until the other end of the pairing channel goes away.
+async fn closed(ws: &mut Ws) {
+    loop {
+        match ws.next().await {
+            Some(Ok(WsMessage::Close(_))) | Some(Err(_)) | None => return,
+            Some(Ok(_)) => {}
+        }
+    }
+}
 
 fn percent_encode(text: &str) -> String {
     let mut out = String::new();
@@ -179,11 +230,11 @@ async fn run_offer(engine: &Arc<Engine>, pair_id: [u8; 16], secret: [u8; 32]) ->
         .await
         .map_err(|e| Error::Sync(format!("cannot open the pairing channel: {e}")))?;
     let key = pair_channel_key(&secret);
-    let request = loop {
+    let (request, request_frame) = loop {
         match ws.next().await {
             Some(Ok(WsMessage::Binary(bytes))) => {
                 if let Some(pair_frame::M::Request(r)) = open_frame(&key, &bytes) {
-                    break r;
+                    break (r, bytes);
                 }
             }
             Some(Ok(WsMessage::Close(_))) | None => {
@@ -202,6 +253,33 @@ async fn run_offer(engine: &Arc<Engine>, pair_id: [u8; 16], secret: [u8; 32]) ->
         )?;
         let _ = ws.send(WsMessage::Binary(reject.into())).await;
         return Err(Error::Sync("the new device sent invalid keys".into()));
+    }
+    // The user compares the codes and adds the device, or not.
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    *engine.pairing.lock().unwrap_or_else(|e| e.into_inner()) = Some(Pending {
+        request: PairingRequest {
+            device_name: request.name.clone(),
+            platform: request.platform.clone(),
+            confirm_code: confirm_code(&secret, &request_frame),
+        },
+        answer: Some(tx),
+    });
+    let _clear = ClearPending(engine);
+    engine.notify_status_change();
+    let accepted = tokio::select! {
+        answer = rx => answer.unwrap_or(false),
+        _ = closed(&mut ws) => return Err(Error::Sync("the new device left".into())),
+    };
+    if !accepted {
+        let reject = frame_bytes(
+            &key,
+            pair_frame::M::Reject(pb::PairReject {
+                reason: "it was not added".into(),
+            }),
+        )?;
+        let _ = ws.send(WsMessage::Binary(reject.into())).await;
+        let _ = tokio::time::timeout(Duration::from_secs(5), ws.close(None)).await;
+        return Ok(());
     }
     // Add the device to the person's list, then give it the keys.
     let identity = cfg.shared.identity();
@@ -266,14 +344,23 @@ async fn run_offer(engine: &Arc<Engine>, pair_id: [u8; 16], secret: [u8; 32]) ->
     Ok(())
 }
 
-/// The new device's side: sends its keys and waits for the library keys.
-pub(crate) async fn join(
+/// A new device that sent its keys and waits for the other device's user.
+pub(crate) struct Joining {
+    api: Api,
+    ws: Ws,
+    key: [u8; 32],
+    pub confirm_code: String,
+}
+
+/// The new device's side, first half: sends its keys. The code it returns
+/// is the one the other device shows.
+pub(crate) async fn start_join(
     offer: &ParsedOffer,
     device: &SignKey,
     boxes: &BoxKey,
     name: &str,
     platform: &str,
-) -> Result<Shared> {
+) -> Result<Joining> {
     let api = Api::new(&offer.server_url)?;
     let url = api.ws_url(&format!(
         "/v1/pair/{}?role=join",
@@ -305,19 +392,34 @@ pub(crate) async fn join(
             platform: platform.to_owned(),
         }),
     )?;
+    let code = confirm_code(&offer.secret, &request);
     ws.send(WsMessage::Binary(request.into()))
         .await
         .map_err(|e| Error::Sync(format!("the pairing channel broke: {e}")))?;
+    Ok(Joining {
+        api,
+        ws,
+        key,
+        confirm_code: code,
+    })
+}
+
+/// The second half: waits until the other device's user added this one,
+/// and takes the library keys.
+pub(crate) async fn finish_join(joining: Joining, boxes: &BoxKey) -> Result<Shared> {
+    let Joining {
+        api,
+        mut ws,
+        key,
+        confirm_code: _,
+    } = joining;
     let accept = tokio::time::timeout(OFFER_TIME, async {
         loop {
             match ws.next().await {
                 Some(Ok(WsMessage::Binary(bytes))) => match open_frame(&key, &bytes) {
                     Some(pair_frame::M::Accept(a)) => return Ok(a),
-                    Some(pair_frame::M::Reject(r)) => {
-                        return Err(Error::Sync(format!(
-                            "The other device refused: {}",
-                            r.reason
-                        )));
+                    Some(pair_frame::M::Reject(_)) => {
+                        return Err(Error::Sync("The other device did not add this one.".into()));
                     }
                     _ => {}
                 },

@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SyncTransportsTest {
+    private fun status(server: String?, vararg transports: Transport, state: SyncState = SyncState.Online) =
+        SyncStatus(state, server, pending = 0, lastSyncedMs = 1, deviceCount = 2, message = null, transports = transports.toList())
+
+    @Test
+    fun oldStatusesHaveNoTransports() {
+        val s = SyncStatus(SyncState.Online, "https://a.example", 0, 1, 1, null)
+        assertEquals(emptyList<Transport>(), s.transports)
+        assertEquals(0, s.lanPeers)
+        assertEquals(emptyList<Transport>(), TransportText.active(SyncStatus.Off))
+    }
+
+    @Test
+    fun activeTransportsAreOrderedAndUnique() {
+        val s = status("https://a.example", Transport.Dropbox, Transport.Lan, Transport.Server, Transport.Lan)
+        assertEquals(listOf(Transport.Server, Transport.Lan, Transport.Dropbox), TransportText.active(s))
+        assertTrue(TransportText.usesCloud(s, CloudProvider.Dropbox))
+        assertFalse(TransportText.usesCloud(s, CloudProvider.GoogleDrive))
+        // Sync off hides whatever the core still reports.
+        assertEquals(emptyList<Transport>(), TransportText.active(s.copy(state = SyncState.Off)))
+    }
+
+    @Test
+    fun lanOnlyHasNoServer() {
+        assertNull(TransportText.serverOf(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
+        assertNull(TransportText.serverOf(status("LAN")))
+        assertNull(TransportText.serverOf(status(null, Transport.GoogleDrive)))
+        assertNull(TransportText.serverOf(status("  ")))
+        assertEquals("https://a.example", TransportText.serverOf(status("https://a.example")))
+    }
+
+    @Test
+    fun providersMapToTransports() {
+        CloudProvider.entries.forEach { p -> assertEquals(p, TransportText.providerOf(TransportText.transportOf(p))) }
+        assertNull(TransportText.providerOf(Transport.Server))
+        assertNull(TransportText.providerOf(Transport.Lan))
+        assertEquals("Google Drive", TransportText.providerName(CloudProvider.GoogleDrive))
+        assertEquals("Dropbox", TransportText.providerName(CloudProvider.Dropbox))
+    }
+
+    @Test
+    fun recognisesTheOAuthRedirect() {
+        assertTrue(TransportText.isOAuthRedirect("org.inkstead.app:/oauth?code=abc&state=xyz"))
+        assertTrue(TransportText.isOAuthRedirect("org.inkstead.app:///oauth/?code=abc"))
+        assertTrue(TransportText.isOAuthRedirect(TransportText.OAUTH_REDIRECT_URI))
+        assertFalse(TransportText.isOAuthRedirect("org.inkstead.app:/other?code=abc"))
+        assertFalse(TransportText.isOAuthRedirect("https://evil.example/oauth?code=abc"))
+        assertFalse(TransportText.isOAuthRedirect("inkstead://pair?v=1"))
+        assertFalse(TransportText.isOAuthRedirect(null))
+    }
+
+    @Test
+    fun readsQueryParameters() {
+        val url = "org.inkstead.app:/oauth?code=4%2F0Ab&state=s1&scope=a+b"
+        assertEquals("4/0Ab", TransportText.queryParam(url, "code"))
+        assertEquals("s1", TransportText.queryParam(url, "state"))
+        assertEquals("a b", TransportText.queryParam(url, "scope"))
+        assertNull(TransportText.queryParam(url, "error"))
+        assertNull(TransportText.queryParam("org.inkstead.app:/oauth", "code"))
+        assertEquals("t", TransportText.queryParam("org.inkstead.app:/oauth?x=1#state=t", "state"))
+    }
+
+    @Test
+    fun cancelledSignInIsAnError() {
+        assertTrue(TransportText.isOAuthError("org.inkstead.app:/oauth?error=access_denied&state=s1"))
+        assertFalse(TransportText.isOAuthError("org.inkstead.app:/oauth?code=c&state=s1"))
+    }
+
+    @Test
+    fun clientIdsCountWhenSet() {
+        assertFalse(TransportText.isConfigured(""))
+        assertFalse(TransportText.isConfigured("   "))
+        assertFalse(TransportText.isConfigured(null))
+        assertTrue(TransportText.isConfigured("123.apps.googleusercontent.com"))
+    }
+
+    @Test
+    fun serviceTypesAndTxt() {
+        assertTrue(TransportText.isInksteadServiceType("_inkstead._tcp."))
+        assertTrue(TransportText.isInksteadServiceType("._inkstead._tcp"))
+        assertTrue(TransportText.isInksteadServiceType("_inkstead._tcp.local."))
+        assertFalse(TransportText.isInksteadServiceType("_http._tcp."))
+        assertFalse(TransportText.isInksteadServiceType(null))
+        val txt = TransportText.txtStrings(mapOf("v" to "1".toByteArray(), "h" to "a1b2".toByteArray(), "flag" to null))
+        assertEquals(mapOf("v" to "1", "h" to "a1b2", "flag" to ""), txt)
+    }
+}

@@ -17,12 +17,16 @@ import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LanAdapter
+import org.inkstead.app.library.LanPeer
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
@@ -37,6 +41,7 @@ import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TrashEntry
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNote
@@ -44,6 +49,8 @@ import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
+import org.inkstead.core.cloudAuthStartForJoin as ffiCloudAuthStartForJoin
+import org.inkstead.core.joinLibraryFromCloud as ffiJoinLibraryFromCloud
 import org.inkstead.core.coreVersion as ffiCoreVersion
 import org.inkstead.core.joinLibrary as ffiJoinLibrary
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
@@ -57,6 +64,10 @@ import org.inkstead.core.recoverLibrary as ffiRecoverLibrary
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
 import org.inkstead.core.Affine as FfiAffine
 import org.inkstead.core.ChangeKind as FfiChangeKind
+import org.inkstead.core.CloudAuthRequest as FfiCloudAuthRequest
+import org.inkstead.core.CloudProvider as FfiCloudProvider
+import org.inkstead.core.LanAdapter as FfiLanAdapter
+import org.inkstead.core.Transport as FfiTransport
 import org.inkstead.core.DeviceInfo as FfiDeviceInfo
 import org.inkstead.core.Handoff as FfiHandoff
 import org.inkstead.core.IndexStatus as FfiIndexStatus
@@ -122,6 +133,21 @@ object NativeCore : InkCore {
     ): InkLibraryHandle = NativeLibrary(ffiRecoverLibrary(recoveryCode, serverUrl, targetDir, appDataDir, deviceName, platform))
 
     override fun newDeviceId(): String = ffiNewDeviceId()
+
+    override fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest =
+        ffiCloudAuthStartForJoin(provider.toFfi(), clientId, redirectUri).toApp()
+
+    override fun joinLibraryFromCloud(
+        provider: CloudProvider,
+        clientId: String,
+        redirectUrl: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): InkLibraryHandle = NativeLibrary(
+        ffiJoinLibraryFromCloud(provider.toFfi(), clientId, redirectUrl, targetDir, appDataDir, deviceName, platform),
+    )
 
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
@@ -246,6 +272,40 @@ private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
     override fun setPosition(path: String, pageId: String?) = lib.setPosition(path, pageId)
 
     override fun handoff(): Handoff? = lib.handoff()?.toApp()
+
+    // LAN and own cloud (M2b part 2)
+
+    override fun setLanAdapter(adapter: LanAdapter?) {
+        lib.setLanAdapter(adapter?.let { a ->
+            object : FfiLanAdapter {
+                override fun startAdvertising(serviceName: String, port: UShort, txt: Map<String, String>) =
+                    a.startAdvertising(serviceName, port.toInt(), txt)
+
+                override fun stopAdvertising() = a.stopAdvertising()
+
+                override fun startBrowsing() = a.startBrowsing()
+
+                override fun stopBrowsing() = a.stopBrowsing()
+            }
+        })
+    }
+
+    override fun lanServiceFound(serviceName: String, host: String, port: Int, txt: Map<String, String>) =
+        lib.lanServiceFound(serviceName, host, port.coerceIn(0, 65535).toUShort(), txt)
+
+    override fun lanServiceLost(serviceName: String) = lib.lanServiceLost(serviceName)
+
+    override fun setLanEnabled(enabled: Boolean) = lib.setLanEnabled(enabled)
+
+    override fun lanPeers(): List<LanPeer> =
+        lib.lanPeers().map { LanPeer(deviceId = it.deviceId, name = it.name, connected = it.connected) }
+
+    override fun cloudAuthStart(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest =
+        lib.cloudAuthStart(provider.toFfi(), clientId, redirectUri).toApp()
+
+    override fun cloudAuthFinish(redirectUrl: String): SyncStatus = lib.cloudAuthFinish(redirectUrl).toApp()
+
+    override fun disableCloudSync(provider: CloudProvider) = lib.disableCloudSync(provider.toFfi())
 }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {
@@ -483,7 +543,23 @@ private fun FfiSyncStatus.toApp() = SyncStatus(
     lastSyncedMs = lastSyncedMs,
     deviceCount = deviceCount.toInt(),
     message = message,
+    transports = transports.map { it.toApp() },
+    lanPeers = lanPeers.toInt(),
 )
+
+private fun FfiTransport.toApp(): Transport = when (this) {
+    FfiTransport.SERVER -> Transport.Server
+    FfiTransport.LAN -> Transport.Lan
+    FfiTransport.GOOGLE_DRIVE -> Transport.GoogleDrive
+    FfiTransport.DROPBOX -> Transport.Dropbox
+}
+
+private fun CloudProvider.toFfi(): FfiCloudProvider = when (this) {
+    CloudProvider.GoogleDrive -> FfiCloudProvider.GOOGLE_DRIVE
+    CloudProvider.Dropbox -> FfiCloudProvider.DROPBOX
+}
+
+private fun FfiCloudAuthRequest.toApp() = CloudAuthRequest(url = url, state = state)
 
 private fun FfiDeviceInfo.toApp() = DeviceInfo(
     id = id,

@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+/// How turning on a way to sync ended.
+enum SyncSetupResult: Equatable {
+    /// Sync runs. The recovery code to show once, when this made the keys.
+    case done(recoveryCode: String?)
+    /// The person closed the sign-in page; nothing changed.
+    case cancelled
+    /// It did not work; the reason is in `errorMessage`.
+    case failed
+}
+
+extension LibraryStore {
+    // MARK: Same Wi-Fi (SYN-09)
+
+    /// "Same Wi-Fi only": the first device turns on sync without a server.
+    func enableLanOnlySync(deviceName: String) async -> SyncSetupResult {
+        guard let backend else { return .failed }
+        SyncIdentity.deviceName = deviceName
+        let platform = SyncIdentity.platform
+        do {
+            // No recovery code to show: restoring with it needs a server.
+            _ = try await Task.detached(priority: .userInitiated) {
+                try backend.enableLanOnlySync(deviceName: deviceName, platform: platform)
+            }.value
+            refreshSyncStatus()
+            AppSettings.shared.attach(backend)
+            return .done(recoveryCode: nil)
+        } catch {
+            errorMessage = error.localizedDescription
+            return .failed
+        }
+    }
+
+    func setLanEnabled(_ enabled: Bool) {
+        backend?.setLanEnabled(enabled)
+        refreshSyncStatus()
+    }
+
+    // MARK: Own cloud (SYN-29)
+
+    /// Signs in to the provider and syncs through it from then on. On a
+    /// library without sync this is the first device: the core makes the keys.
+    func connectCloud(_ service: CloudService, signIn: CloudSignIn) async -> SyncSetupResult {
+        guard let backend else { return .failed }
+        guard service.isConfigured else {
+            errorMessage = CloudSignInError.notConfigured.localizedDescription
+            return .failed
+        }
+        let wasOff = !syncInfo.isEnabled
+        let redirectURI = service.redirectURI
+        do {
+            let request = try backend.cloudAuthStart(service, clientID: service.clientID, redirectURI: redirectURI)
+            // The stub's request already is its own redirect; there is no page to show.
+            let callback: URL
+            if backend.isStub {
+                callback = request.url
+            } else {
+                callback = try await signIn.run(url: request.url, redirectURI: redirectURI)
+            }
+            guard CloudSignIn.isRedirect(callback, for: redirectURI) else { throw CloudSignInError.badURL }
+            let redirect = callback.absoluteString
+            let code = try await Task.detached(priority: .userInitiated) {
+                _ = try backend.cloudAuthFinish(redirectURL: redirect)
+                return wasOff ? (try? backend.recoveryCode()) : nil
+            }.value
+            refreshSyncStatus()
+            AppSettings.shared.attach(backend)
+            return .done(recoveryCode: code)
+        } catch CloudSignInError.cancelled {
+            return .cancelled
+        } catch {
+            errorMessage = error.localizedDescription
+            return .failed
+        }
+    }
+
+    /// Stops syncing through the provider on this device. The folder in the
+    /// cloud stays, so other devices keep working.
+    func disconnectCloud(_ service: CloudService) {
+        guard let backend else { return }
+        do {
+            try backend.disableCloudSync(service)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        refreshSyncStatus()
+    }
+}

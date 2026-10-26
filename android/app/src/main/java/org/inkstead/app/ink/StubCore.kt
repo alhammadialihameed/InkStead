@@ -2,11 +2,14 @@
 
 package org.inkstead.app.ink
 
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.LibrarySync
+import org.inkstead.app.library.LibraryTransports
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
@@ -55,6 +58,28 @@ class StubCore : InkCore {
         return newSyncingLibrary(targetDir, serverUrl, deviceName, platform)
     }
 
+    override fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest =
+        StubSync.authRequest(provider, clientId, redirectUri)
+
+    /** Like [joinLibrary]: a new empty library that syncs through [provider]. */
+    override fun joinLibraryFromCloud(
+        provider: CloudProvider,
+        clientId: String,
+        redirectUrl: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): InkLibraryHandle {
+        require(org.inkstead.app.library.TransportText.isOAuthRedirect(redirectUrl)) { "This is not a sign-in redirect." }
+        check(!org.inkstead.app.library.TransportText.isOAuthError(redirectUrl)) { "Sign-in was cancelled." }
+        val sync = StubSync()
+        sync.enableCloud(provider, deviceName, platform)
+        val library = StubLibrary(sync)
+        synchronized(this) { libraries[targetDir] = library }
+        return library
+    }
+
     @Synchronized
     private fun newSyncingLibrary(path: String, server: String, deviceName: String, platform: String): InkLibraryHandle {
         val library = StubLibrary()
@@ -84,7 +109,7 @@ class StubCore : InkCore {
     }
 }
 
-private class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync {
+private class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync, LibraryTransports by sync {
     private val notebooks = LinkedHashMap<String, StubNotebook>()
     private var presets: List<PenPreset> = PenDefaults.presets
     private val tree = StubTree()

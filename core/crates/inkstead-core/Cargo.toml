@@ -21,11 +21,13 @@ similar.workspace = true
 zstd.workspace = true
 blake3.workspace = true
 inkstead-sync-proto.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util"] }
 tokio-tungstenite.workspace = true
 rustls.workspace = true
 reqwest.workspace = true
 futures-util.workspace = true
+snow.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+axum.workspace = true

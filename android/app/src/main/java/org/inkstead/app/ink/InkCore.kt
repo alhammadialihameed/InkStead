@@ -2,9 +2,12 @@
 
 package org.inkstead.app.ink
 
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibrarySync
+import org.inkstead.app.library.LibraryTransports
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
@@ -50,6 +53,27 @@ interface InkCore {
 
     fun newDeviceId(): String
 
+    /**
+     * Starts signing in to [provider] on a device that wants to join a library through the
+     * user's own cloud (SYN-29). Open the URL in the browser, then call [joinLibraryFromCloud].
+     */
+    fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest =
+        throw UnsupportedOperationException("Own cloud sync is not available in this build.")
+
+    /**
+     * Joins the library whose devices sync through [provider], with the URL the browser came
+     * back with. The existing device still has to approve. Blocks like [joinLibrary].
+     */
+    fun joinLibraryFromCloud(
+        provider: CloudProvider,
+        clientId: String,
+        redirectUrl: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): InkLibraryHandle = throw UnsupportedOperationException("Own cloud sync is not available in this build.")
+
     /** The outline polygon for a stroke in progress, `x0, y0, x1, y1, ...` in pt. */
     fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray
 
@@ -74,7 +98,7 @@ interface InkCore {
  * stable ids sync uses. Search, reindex and listing can take a while on a large library, so the
  * app calls them off the main thread. The sync calls never wait for the network.
  */
-interface InkLibraryHandle : LibrarySync {
+interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** Handwritten notebooks, newest first. */
     fun listNotebooks(): List<NotebookInfo>
 

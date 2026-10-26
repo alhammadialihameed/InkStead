@@ -19,6 +19,8 @@ enum LibrarySwitch {
         /// A QR payload or typed code, with the server when the person gave one.
         case pairing(offer: String, serverURL: String?)
         case recovery(code: String, serverURL: String)
+        /// Through the person's own cloud (SYN-29), after signing in there.
+        case cloud(service: CloudService, redirectURL: String)
     }
 
     /// The items at the top of the library that would come along: everything
@@ -79,6 +81,8 @@ enum LibrarySwitch {
             return try UncheckedSendable(CoreBridge.joinLibrary(offer: offer, serverURL: serverURL, path: path))
         case .recovery(let code, let serverURL):
             return try UncheckedSendable(CoreBridge.recoverLibrary(recoveryCode: code, serverURL: serverURL, path: path))
+        case .cloud(let service, let redirectURL):
+            return try UncheckedSendable(CoreBridge.joinLibraryFromCloud(service, redirectURL: redirectURL, path: path))
         }
     }
 

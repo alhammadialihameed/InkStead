@@ -170,6 +170,55 @@ export interface InkLibrary {
   setPosition(path: string, pageId: string | null | undefined): void;
   /** The latest position from another device, when it is newer than this device's own. */
   handoff(): Handoff | null | undefined;
+
+  // M2b part 2: LAN sync (SYN-09) and sync through your own cloud (SYN-29).
+  /**
+   * Discovery runs in the app (`@ohos.net.mdns`); the core calls the adapter on the JS thread
+   * and gets the results back through lanServiceFound and lanServiceLost. null removes it.
+   */
+  setLanAdapter(adapter: LanAdapter | null): void;
+  /** A `_inkstead._tcp` service the adapter resolved. txt carries only the discovery tag. */
+  lanServiceFound(serviceName: string, host: string, port: number, txt: Record<string, string>): void;
+  lanServiceLost(serviceName: string): void;
+  /** Synced setting, default on; stored per device. */
+  setLanEnabled(enabled: boolean): void;
+  lanPeers(): LanPeer[];
+  /** OAuth 2 with PKCE: open `url` in the browser; the redirect comes back to cloudAuthFinish. */
+  cloudAuthStart(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest;
+  /**
+   * Exchanges the code and starts cloud sync. On a device without sync this also creates the
+   * keys, like enableSync. The app accepts a plain status or a Promise of one.
+   */
+  cloudAuthFinish(redirectUrl: string): SyncStatus | Promise<SyncStatus>;
+  disableCloudSync(provider: CloudProvider): void;
+}
+
+// M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
+// 'googledrive', and 'google_drive' or 'GoogleDrive' are read the same way).
+
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
+
+export type CloudProvider = 'googledrive' | 'dropbox';
+
+export interface LanPeer {
+  deviceId: string;
+  name: string;
+  connected: boolean;
+}
+
+/** Called by the core on the JS thread. txt is the TXT record as text values. */
+export interface LanAdapter {
+  startAdvertising(serviceName: string, port: number, txt: Record<string, string>): void;
+  stopAdvertising(): void;
+  startBrowsing(): void;
+  stopBrowsing(): void;
+}
+
+export interface CloudAuthRequest {
+  /** Open in the system browser. */
+  url: string;
+  /** The OAuth state; the redirect carries it back. */
+  state: string;
 }
 
 // M2b: sync. napi string enums are lowercase, like ItemKind; the app normalizes them anyway.
@@ -186,6 +235,10 @@ export interface SyncStatus {
   deviceCount: number;
   /** Human-readable error, English. */
   message?: string | null;
+  /** M2b part 2: the transports in use right now. Missing from older cores. */
+  transports?: Transport[] | null;
+  /** M2b part 2: devices of this library connected over the local network. */
+  lanPeers?: number | null;
 }
 
 export interface DeviceInfo {
@@ -409,3 +462,14 @@ export const joinLibrary: (offer: string, serverUrl: string | null | undefined, 
 /** Restores a library from the recovery code. Async like joinLibrary. */
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string,
   appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;
+
+// M2b part 2
+/** Second device, before joinLibraryFromCloud: the sign-in URL for the cloud the library uses. */
+export const cloudAuthStartForJoin: (provider: CloudProvider, clientId: string,
+  redirectUri: string) => CloudAuthRequest;
+/**
+ * Second device: joins through the cloud folder (rendezvous file) after its own sign-in. The
+ * existing device still approves the pairing. Async like joinLibrary.
+ */
+export const joinLibraryFromCloud: (provider: CloudProvider, clientId: string, redirectUrl: string,
+  targetDir: string, appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;

@@ -1,0 +1,63 @@
+# LAN sync, version 1
+
+How devices of one library sync directly over the local network (SYN-09), with or without a server, as written in `core/crates/inkstead-core/src/sync/lan/`. The envelopes are the same as with a server ([sync-client.md](sync-client.md)); only the way they travel differs. What every transport shares is in [Transports](sync-client.md#transports-syn-09-syn-29).
+
+## Discovery
+
+The core never sends multicast itself (iPadOS allows Bonjour only through Network.framework). The app passes a `LanAdapter`:
+
+| Call from the core | What the app does |
+|---|---|
+| `start_advertising(service_name, port, txt)` | Advertise `service_name` of type `_inkstead._tcp` on `port` with the TXT entries. Called again each hour with a new TXT record; replace the old advertisement. |
+| `stop_advertising()` | Stop advertising. |
+| `start_browsing()`, `stop_browsing()` | Browse for `_inkstead._tcp`; report results with `lan_service_found(service_name, host, port, txt)` and `lan_service_lost(service_name)`. |
+
+`service_name` is `inkstead-` and 12 random hex digits, new each time LAN sync starts. TXT holds only:
+
+- `v=1`;
+- `h=<tag>`: the first 8 bytes, base64url, of keyed BLAKE3 over `"inkstead-lan-h1" ‖ hour` (hour = Unix time / 3600 as a big-endian i64). The key is subkey 7 (`crypto_kdf`, context `inkstlk1`) of the library key of the first epoch.
+
+A device accepts a service whose tag matches the current hour, the one before or the one after. Devices without the library key cannot tell which library a service belongs to, and the tag changes every hour. No names, ids or library names are advertised (SYN-28).
+
+Besides discovery, a device that joined over the LAN keeps the address it joined through (store key `lan_hints`) and tries it every 20 seconds while no LAN peer is connected.
+
+## Connection
+
+TCP to the advertised port (the core listens on IPv4 and, when possible, IPv6 on the same port). The connecting device sends one byte: `L` for sync, `P` for pairing.
+
+Every Noise message travels as a 2-byte big-endian length and the message. After the handshake, an application message is a 4-byte big-endian length and its bytes, split into Noise transport messages of at most 65,519 bytes of plaintext. Messages above 64 MiB are refused.
+
+Sync uses `Noise_XX_25519_ChaChaPoly_BLAKE2s` with each device's box key (X25519) as the static key and the prologue `"inkstead-lan-v1" ‖ space id`. A device from another library fails the handshake. After the handshake each side looks up the other's static key among the active devices of the library (the roster and, with a server, its device list) and closes the connection when it is not there.
+
+When two devices connect to each other at the same time, they keep the connection started by the device whose key sorts first.
+
+## Messages
+
+The first byte is the type; JSON bodies use base64url for keys.
+
+| Type | Body |
+|---|---|
+| 1 `Hello` | `{"v":1, "device", "have": {sender: highest client_msg_id}, "roster"}` |
+| 2 `Envelopes` | repeated `u32 BE length ‖ Envelope` (protobuf, `seq` 0), up to about 1 MiB |
+| 3 `Ack` | `{"have": {sender: highest client_msg_id}}` for the senders just received |
+| 4 `CaughtUp` | empty: the sender has sent everything it had when the session started |
+| 5 `Roster` | the roster, sent again when it changes |
+| 6 `Ping` | empty, every 15 seconds; a session silent for 45 seconds ends |
+
+Both sides send `Hello` first and merge the roster they receive (a device that finds itself removed stops syncing). Then each sends, per sender, the envelopes above the other's `have`, then `CaughtUp`, and from then on every envelope that reaches its store, its own and those it got from others. A device sends envelopes of every sender except the peer itself, so a LAN of three devices relays changes even when two of them never meet.
+
+Envelopes are checked as from a server: the space, a known sender, the signature, the key epoch, then decrypted. A `(sender, client_msg_id)` already in the store is skipped, so a change that arrives through the server and the LAN is applied once.
+
+## Adding a device over the LAN
+
+On a device whose library has no server, `pairing_offer()` makes a LAN offer:
+
+`inkstead://pair?v=1&s=lan&p=<pair id>&k=<secret>&f=<fingerprint>&a=<addresses>`
+
+with pair id, secret and fingerprint as for a server offer ([sync-client.md](sync-client.md#adding-a-device-syn-06)) and `a` the device's addresses (`ip:port`, comma-separated, percent-encoded; the loopback address last). The typed code alone is not enough: it carries no address.
+
+The new device (`start_join` with the QR payload) tries each address, sends `P`, and runs `Noise_NNpsk0_25519_ChaChaPoly_BLAKE2s` with the PSK `crypto_kdf(secret, 1, "inkpair1")` and the prologue `"inkstead-lan-pair-v1" ‖ pair id`. It then sends a `PairFrame` with `PairRequest`. Both devices show the 6-digit code `BLAKE3(secret ‖ request frame)`, first 4 bytes as a big-endian number mod 1,000,000. The offering device asks its user through `pairing_request()` and `answer_pairing(accept)`, as with a server. On yes it adds the device to the roster with a keybox for every epoch and answers `PairAccept` (keys sealed to the new box key, `extra` = the shared part of `sync.json` without keys); on no, `PairReject`. The new device writes `sync.json`, keeps the address in `lan_hints`, opens the library, and receives everything over the LAN.
+
+## Settings
+
+`set_lan_enabled(bool)` turns LAN sync on or off on this device (stored in the cache, on by default); `lan_enabled()` reads it. `pause()` stops it and `resume()` starts it again. `lan_peers()` lists the library's other devices with `connected`; `sync_status().lan_peers` counts the connected ones and `transports` contains `Lan` while one is connected.

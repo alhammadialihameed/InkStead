@@ -159,6 +159,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   lines), `StubSyncTest` (the stub's single always-online device, offers, settings, join),
   `QrCodesTest` (encode, then read back from a camera-like frame with padded rows), and in
   `EditorControllerTest` strokes and pages arriving from another device.
+- M2b part 2: `SyncTransportsTest` (active transports, LAN only without a server, the OAuth
+  redirect and its parameters, service types and TXT records) and `StubTransportsTest` (the
+  stub's peer nearby, LAN on and off, signing in to a cloud, a cloud next to a server, joining
+  through a cloud); `AppFrameTest` turns on Same Wi-Fi only and switches LAN off and on.
 - Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, turning on sync with the
   stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
@@ -228,6 +232,72 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   which is remembered; the previous library folder stays on disk untouched.
 - The QR finder is CameraX with ZXing core: no Google Play services, so it works on Huawei
   devices. A device without a camera gets only the typed code.
+
+## LAN and own cloud sync (M2b part 2)
+
+- Settings › Sync and devices with sync off is now "Choose how to sync" (flow 7): Inkstead Sync,
+  your own cloud (Google Drive, Dropbox), your own server (the M2b form) and Same Wi-Fi only.
+  Same Wi-Fi only calls `enableSync("lan", ...)`: no server, as in the QR payload `s=lan`.
+- With sync on, "How this library syncs" lists the server (reachable or not), Google Drive and
+  Dropbox with Connect and Disconnect, and Same Wi-Fi with an on/off switch and the devices
+  found nearby (`lanPeers`). The switch is kept per device in shared preferences and passed to
+  `setLanEnabled` whenever a library opens. The status card in the sidebar and its details show
+  the active transports (`SyncStatus.transports`).
+- LAN discovery (SYN-09) is `sync/NsdLanAdapter`, the core's `LanAdapter`: `registerService`
+  advertises `_inkstead._tcp` with the port and TXT record the core gives, `discoverServices`
+  browses while a multicast lock is held, and services are resolved with
+  `registerServiceInfoCallback` on Android 14 and newer (it follows address changes) or one at a
+  time with `resolveService` below that. Found and lost services go to `lanServiceFound` and
+  `lanServiceLost` of the open library; this device's own service is skipped. The stub core gets
+  no adapter and always reports one made-up device nearby.
+- Own cloud (SYN-29): the core makes the sign-in URL (OAuth 2 with PKCE), the app opens it in a
+  Custom Tab (`androidx.browser`; any browser when there is none), and the redirect
+  `org.inkstead.app:/oauth?...` comes back to `sync/OAuthRedirectActivity`, which hands it to the
+  screen that started signing in (`OAuthRedirects`) and brings the app to the front. That screen
+  calls `cloudAuthFinish`, or `joinLibraryFromCloud` on the join page ("Or join through your own
+  cloud"), where the existing device still has to approve. The core exchanges and refreshes the
+  tokens. With the stub core the redirect is made up at once, so the screens can be tried
+  without an account.
+
+### OAuth client ids and Inkstead Sync
+
+The ids are not part of the source. Without them Google Drive and Dropbox show "Not configured in
+this build" and cannot be picked; Inkstead Sync does the same without an address. Set them in
+`~/.gradle/gradle.properties` (or pass `-P...` to Gradle); they end up in `BuildConfig`:
+
+```properties
+inkstead.googleDriveClientId=1234567890-abc.apps.googleusercontent.com
+inkstead.dropboxClientId=abcdefghijklmno
+inkstead.syncUrl=https://sync.example.org
+```
+
+- Google: in the Google Cloud console make an OAuth client of type Android for the package
+  `org.inkstead.app` with the SHA-1 of your signing key, enable the Drive API, and add the
+  `drive.file` and `drive.appdata` scopes to the consent screen. Android clients accept the
+  package name as the redirect scheme (`org.inkstead.app:/oauth`).
+- Dropbox: in the App Console make an app with "App folder" access, allow PKCE (no secret is
+  used), and add `org.inkstead.app:/oauth` as a redirect URI.
+
+### Check on the Mac (M2b part 2)
+
+- `NativeCore` was compile-checked against hand-written bindings that follow the M2b part 2
+  contract. Check the generated names: `Transport` and `CloudProvider` as UPPER_SNAKE_CASE enums,
+  `LanAdapter` as a Kotlin interface with `port: UShort` and `txt: Map<String, String>`,
+  `SyncStatus.lanPeers` as UInt, and the free functions `cloudAuthStartForJoin` and
+  `joinLibraryFromCloud`. Older bindings without `setLanAdapter`, `cloudAuthStart` and
+  `joinLibraryFromCloud` make the app fall back to the stub.
+- The UI code was compile-checked against Compose Multiplatform 1.6 desktop jars and Android 14
+  stubs, not against the BOM and SDK 36; `androidx.browser:browser:1.8.0` resolves.
+- Two Android devices, or one next to the iPad, on one Wi-Fi with the server stopped: they find
+  each other (with Android 13 and with 14 or newer, for both resolve paths), live edits arrive,
+  and the peer leaves the list when one device turns LAN sync off. Also check Wi-Fi with client
+  isolation (nothing found, server sync keeps working) and whether Android 16 asks for a local
+  network permission for this target SDK.
+- With client ids set: signing in to Google Drive and Dropbox in a Custom Tab returns to the
+  app, the redirect is caught on Chrome and on a non-Chrome browser (Huawei), cancelling shows
+  the core's message, and a second device joins through the same account.
+- Background polling with WorkManager (SYN-29) is not done yet: the cloud is only polled while
+  the app is open.
 
 ## Notes
 

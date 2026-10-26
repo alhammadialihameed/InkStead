@@ -222,8 +222,11 @@ private fun SyncOff(
     var working by remember { mutableStateOf(false) }
     var tried by remember { mutableStateOf(false) }
     val url = SyncText.normalizeServer(server)
+    var method by rememberSaveable { mutableStateOf(SyncMethod.Server) }
 
-    Card {
+    ChooseHowToSync(method, onSelect = { method = it })
+    SyncMethodPanel(method, repository, onEnabled, onFailed)
+    if (method == SyncMethod.Server) Card {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.sync_turn_on), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
             Spacer(Modifier.height(Spacing.s1))
@@ -333,13 +336,15 @@ private fun SyncOn(
                     color = ink.onSurface,
                 )
                 Text(
-                    "⁦${hostOf(status.server)}⁩ · " + stringResource(R.string.sync_e2e),
+                    transportsSummary(status) + " · " + stringResource(R.string.sync_e2e),
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
                 )
             }
         }
     }
+
+    TransportsSection(repository, onFailed)
 
     SectionTitle(stringResource(R.string.sync_devices))
     Card {
@@ -552,6 +557,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(top = Spacing.s3),
     )
+    JoinThroughCloud(repository, onJoined = onJoined, onFailed = onFailed)
 }
 
 /** "I lost my other devices" (SYN-08): the recovery code and the server. */

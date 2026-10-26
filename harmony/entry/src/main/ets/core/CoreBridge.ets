@@ -4,6 +4,8 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, {
+  CloudAuthRequest,
+  CloudProvider,
   IndexStatus,
   InkLibrary,
   InkPoint,
@@ -71,6 +73,24 @@ let rootPath: string = '';
 export function hasNativeSync(): boolean {
   return hasNativeLibrary() && typeof inkstead.openLibraryWith === 'function' &&
     typeof inkstead.joinLibrary === 'function' && typeof inkstead.recoverLibrary === 'function';
+}
+
+/** True when the packaged library can join a library through a cloud folder (M2b part 2). */
+export function hasNativeCloudJoin(): boolean {
+  return hasNativeSync() && typeof inkstead.cloudAuthStartForJoin === 'function' &&
+    typeof inkstead.joinLibraryFromCloud === 'function';
+}
+
+/** Whether this library object has LAN sync (SYN-09); the stub has it. */
+export function libraryHasLan(lib: InkLibrary): boolean {
+  return librarySyncs(lib) && typeof lib.setLanAdapter === 'function' && typeof lib.lanPeers === 'function' &&
+    typeof lib.lanServiceFound === 'function';
+}
+
+/** Whether this library object can sync through your own cloud (SYN-29); the stub can. */
+export function libraryHasCloud(lib: InkLibrary): boolean {
+  return librarySyncs(lib) && typeof lib.cloudAuthStart === 'function' &&
+    typeof lib.cloudAuthFinish === 'function';
 }
 
 /** Whether this library object has the sync methods (the stub always has them). */
@@ -202,6 +222,9 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   if (old !== undefined && librarySyncs(old)) {
     try {
       old.setObserver(null);
+      if (libraryHasLan(old)) {
+        old.setLanAdapter(null);
+      }
       old.pause();
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
@@ -241,6 +264,53 @@ export async function joinInkLibrary(context: common.Context, offer: string, ser
   }
   const stub = StubLibrary.withSamples();
   stub.enableSync(serverUrl.trim().length > 0 ? serverUrl.trim() : 'https://sync.example.com', deviceName, platform);
+  return adopt(context, stub, '', false);
+}
+
+/** The OAuth state the stub's join sign-in expects back. */
+let stubJoinState: string = '';
+
+/**
+ * Second device, joining through your own cloud (SYN-29): the sign-in URL. With a core that
+ * cannot do this the device can still join with a code; callers check hasNativeCloudJoin or
+ * use the stub.
+ */
+export function cloudAuthForJoin(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest {
+  if (hasNativeCloudJoin()) {
+    return inkstead.cloudAuthStartForJoin(provider, clientId, redirectUri);
+  }
+  if (hasNativeSync()) {
+    throw new Error('This build of the core cannot join through a cloud folder.');
+  }
+  stubJoinState = `${Date.now().toString(36)}`;
+  return {
+    url: `https://auth.example.com/authorize?state=${stubJoinState}&redirect_uri=${encodeURIComponent(redirectUri)}`,
+    state: stubJoinState
+  };
+}
+
+/**
+ * Joins the library in the cloud folder after the sign-in (rendezvous file). Resolves once the
+ * other device has approved and the structure is in. The stub makes a sample library with sync
+ * on.
+ */
+export async function joinInkLibraryFromCloud(context: common.Context, provider: CloudProvider, clientId: string,
+  redirectUrl: string, deviceName: string, platform: string): Promise<InkLibrary> {
+  if (hasNativeCloudJoin()) {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const lib: InkLibrary = await inkstead.joinLibraryFromCloud(provider, clientId, redirectUrl, dir, keys,
+      deviceName, platform);
+    return adopt(context, lib, dir, true);
+  }
+  if (stubJoinState.length === 0 || redirectUrl.indexOf(`state=${stubJoinState}`) < 0) {
+    throw new Error('sign-in does not match');
+  }
+  stubJoinState = '';
+  const stub = StubLibrary.withSamples();
+  stub.enableSync('', deviceName, platform);
   return adopt(context, stub, '', false);
 }
 

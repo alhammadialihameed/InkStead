@@ -19,6 +19,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
+import org.inkstead.app.library.TransportText
 
 /** The icon for a status line (SYN-12): cloud with tick, arrows, crossed out, or a warning. */
 @DrawableRes
@@ -58,7 +59,7 @@ fun syncDetail(status: SyncStatus, nowMs: Long): String = when (SyncText.line(st
     SyncText.Line.Off -> stringResource(R.string.sync_line_off_detail)
     SyncText.Line.UpToDate -> stringResource(R.string.sync_line_up_to_date_detail, relativeTime(status.lastSyncedMs, nowMs))
     SyncText.Line.Syncing -> pluralStringResource(R.plurals.sync_changes_sending, status.pending, status.pending)
-    SyncText.Line.Connecting -> stringResource(R.string.sync_line_connecting_detail, hostOf(status.server))
+    SyncText.Line.Connecting -> stringResource(R.string.sync_line_connecting_detail, connectingTarget(status))
     SyncText.Line.Offline -> stringResource(R.string.sync_line_offline_detail)
     SyncText.Line.OfflineWaiting -> pluralStringResource(R.plurals.sync_changes_waiting, status.pending, status.pending)
     SyncText.Line.Attention -> status.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.sync_line_attention_detail)
@@ -107,4 +108,12 @@ fun rememberNow(periodMs: Long = 30_000): Long {
         }
     }
     return now
+}
+
+/** What "Reaching ..." names: the server, else the active transports, else the local network. */
+@Composable
+private fun connectingTarget(status: SyncStatus): String {
+    TransportText.serverOf(status)?.let { return hostOf(it) }
+    val labels = TransportText.active(status).map { transportLabel(it, status) }
+    return if (labels.isNotEmpty()) labels.joinToString(" · ") else stringResource(R.string.lan_title)
 }

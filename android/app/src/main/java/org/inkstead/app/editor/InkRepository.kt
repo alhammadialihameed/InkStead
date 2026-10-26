@@ -22,14 +22,19 @@ import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.NotebookInfo
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.LanDiscovery
 import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.TransportText
+import org.inkstead.app.sync.NsdLanAdapter
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
@@ -60,6 +65,11 @@ class InkRepository(
     val defaultDeviceName: String = "Android",
     /** Makes the folder for a joined or recovered library. */
     private val newLibraryDir: () -> File = { File(libraryPath + "-" + System.currentTimeMillis()) },
+    /** The platform's LAN discovery (SYN-09); null for previews and tests. */
+    private val lanDiscovery: LanDiscovery? = null,
+    /** Whether LAN sync was on when the app last ran, and where to remember it. */
+    lanEnabled: Boolean = true,
+    private val saveLanEnabled: (Boolean) -> Unit = {},
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -96,6 +106,10 @@ class InkRepository(
     var settingsRevision by mutableIntStateOf(0)
         private set
 
+    /** LAN sync on this device (SYN-09). The core keeps its own copy; this one is for the UI. */
+    var lanEnabled by mutableStateOf(lanEnabled)
+        private set
+
     private val documentListeners = CopyOnWriteArrayList<(String?) -> Unit>()
 
     /** Sync calls that need no answer run here, in order, off the main thread. */
@@ -113,6 +127,11 @@ class InkRepository(
 
     private fun attach(lib: InkLibraryHandle) {
         runCatching { lib.setObserver(observer) }
+        lanDiscovery?.let { discovery ->
+            discovery.sink = lib
+            runCatching { lib.setLanAdapter(discovery) }
+        }
+        runCatching { lib.setLanEnabled(lanEnabled) }
         online?.let { value -> runCatching { lib.setOnline(value) } }
         mainExecutor.execute { refreshSync() }
     }
@@ -263,6 +282,47 @@ class InkRepository(
         switchTo { dir -> core.recoverLibrary(recoveryCode, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
     }
 
+    // LAN and own cloud (M2b part 2)
+
+    /** Turns LAN sync on or off on this device and remembers it. */
+    fun setLanSync(value: Boolean) {
+        if (lanEnabled == value) return
+        lanEnabled = value
+        saveLanEnabled(value)
+        later { setLanEnabled(value) }
+    }
+
+    /** Starts signing in to [provider] for the open library. Open the URL in the browser. */
+    suspend fun cloudAuthStart(provider: CloudProvider, clientId: String): CloudAuthRequest =
+        io { cloudAuthStart(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+
+    /**
+     * Finishes signing in with the redirect URL and starts syncing through that cloud. Returns
+     * the recovery code, which is new when this turned sync on.
+     */
+    suspend fun cloudAuthFinish(redirectUrl: String): String? {
+        val code = io {
+            cloudAuthFinish(redirectUrl)
+            runCatching { recoveryCode() }.getOrNull()
+        }
+        refreshSync()
+        return code
+    }
+
+    suspend fun disableCloudSync(provider: CloudProvider) {
+        io { disableCloudSync(provider) }
+        refreshSync()
+    }
+
+    /** Starts signing in on a device that joins through the cloud; then call [joinFromCloud]. */
+    suspend fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String): CloudAuthRequest =
+        withContext(Dispatchers.IO) { core.cloudAuthStartForJoin(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+
+    /** Joins a library through [provider] and makes it the open one, like [join]. */
+    suspend fun joinFromCloud(provider: CloudProvider, clientId: String, redirectUrl: String, deviceName: String) {
+        switchTo { dir -> core.joinLibraryFromCloud(provider, clientId, redirectUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+    }
+
     /** The keys folder; previews and tests without one use a folder next to the library. */
     private fun keysDir(): String = appDataDir ?: "$libraryPath-keys"
 
@@ -274,7 +334,10 @@ class InkRepository(
         }
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {
-                opened?.let { old -> runCatching { old.setObserver(null) } }
+                opened?.let { old ->
+                    runCatching { old.setObserver(null) }
+                    runCatching { old.setLanAdapter(null) }
+                }
                 opened = handle
                 libraryPath = dir.absolutePath
             }
@@ -288,6 +351,7 @@ class InkRepository(
         private const val PREFS = "inkstead"
         private const val KEY_DEVICE_ID = "deviceId"
         private const val KEY_LIBRARY = "libraryPath"
+        private const val KEY_LAN_ENABLED = "lanEnabled"
         private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
         private const val DOCUMENT_RELOAD_MS = 2000L
@@ -321,6 +385,10 @@ class InkRepository(
                 rememberLibrary = { path -> if (core.isNative) prefs.edit().putString(KEY_LIBRARY, path).apply() },
                 defaultDeviceName = deviceName(app),
                 newLibraryDir = { File(app.filesDir, "$DEFAULT_LIBRARY-${System.currentTimeMillis()}") },
+                // The stub has no real devices to find, so it gets no discovery on the network.
+                lanDiscovery = if (core.isNative) NsdLanAdapter(app) else null,
+                lanEnabled = prefs.getBoolean(KEY_LAN_ENABLED, true),
+                saveLanEnabled = { prefs.edit().putBoolean(KEY_LAN_ENABLED, it).apply() },
             )
         }
 

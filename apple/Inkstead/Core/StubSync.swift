@@ -17,6 +17,10 @@ struct StubSyncState {
     var devices: [SyncDevice] = []
     var settings: [String: String] = [:]
     var position: (path: String, pageID: String?)?
+    // Same Wi-Fi and own cloud (StubTransports.swift).
+    var lanEnabled = LanPreference.isEnabled
+    var clouds: Set<CloudService> = []
+    var cloudAuth: [String: CloudService] = [:]
 }
 
 extension StubLibraryBackend {
@@ -27,7 +31,8 @@ extension StubLibraryBackend {
             let phase: SyncPhase = state.online && !state.paused ? .online : .offline
             return SyncInfo(
                 phase: phase, server: state.server, pending: 0, lastSyncedMs: state.lastSyncedMs,
-                deviceCount: state.devices.count, message: nil
+                deviceCount: state.devices.count, message: nil,
+                transports: Self.stubTransports(state), lanPeers: Self.stubLanPeers(state).count
             )
         }
     }
@@ -54,13 +59,16 @@ extension StubLibraryBackend {
             syncState.enabled = false
             syncState.server = nil
             syncState.devices = []
+            syncState.clouds = []
         }
         events.post(LibraryEvent(kind: .status, path: nil))
     }
 
     func pairingOffer() throws -> PairingInfo {
         try locked {
-            guard syncState.enabled, let server = syncState.server else { throw StubError.invalid("sync is off") }
+            guard syncState.enabled else { throw StubError.invalid("sync is off") }
+            // Without a server (same Wi-Fi or own cloud) the offer names no server: "s=lan".
+            let server = syncState.server ?? "lan"
             let pair = Self.randomBase64URL(bytes: 16)
             let secret = Self.randomBase64URL(bytes: 32)
             let fingerprint = Self.randomBase64URL(bytes: 8)

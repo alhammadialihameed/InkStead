@@ -1167,6 +1167,174 @@
     {
       "name": "pair_confirm_label",
       "value": "تأكد من أن الجهاز اللوحي الآخر يعرض الرمز نفسه"
+    },
+    {
+      "name": "choose_title",
+      "value": "اختر طريقة المزامنة"
+    },
+    {
+      "name": "choose_hosted",
+      "value": "Inkstead Sync"
+    },
+    {
+      "name": "choose_hosted_sub",
+      "value": "أقل من ثانية · قريبًا"
+    },
+    {
+      "name": "choose_cloud",
+      "value": "سحابتك الخاصة"
+    },
+    {
+      "name": "choose_cloud_sub",
+      "value": "بضع ثوانٍ · مجانًا"
+    },
+    {
+      "name": "choose_server",
+      "value": "خادمك الخاص"
+    },
+    {
+      "name": "choose_server_sub",
+      "value": "أقل من ثانية · مجانًا"
+    },
+    {
+      "name": "choose_lan",
+      "value": "شبكة Wi-Fi نفسها فقط"
+    },
+    {
+      "name": "choose_lan_sub",
+      "value": "فوري في المنزل · مجانًا"
+    },
+    {
+      "name": "choose_cloud_note",
+      "value": "لا يُستخدم إلا مجلد Inkstead الخاص. يحتوي على أجزاء مشفّرة، ولا يحتوي أبدًا على ملاحظات مقروءة."
+    },
+    {
+      "name": "choose_lan_note",
+      "value": "تتزامن أجهزتك اللوحية مباشرةً مع بعضها كلما كانت على شبكة Wi-Fi نفسها، دون خادم أو إنترنت."
+    },
+    {
+      "name": "choose_e2e",
+      "value": "كل خيار مشفّر من طرف إلى طرف. لا يستطيع أحد، ولا نحن، قراءة ملاحظاتك."
+    },
+    {
+      "name": "choose_continue_cloud",
+      "value": "المتابعة باستخدام %s"
+    },
+    {
+      "name": "choose_continue_lan",
+      "value": "استخدام شبكة Wi-Fi نفسها فقط"
+    },
+    {
+      "name": "choose_lan_done",
+      "value": "تتم المزامنة مباشرةً مع الأجهزة اللوحية على شبكة Wi-Fi هذه"
+    },
+    {
+      "name": "cloud_not_configured",
+      "value": "غير مُعدّ في هذا الإصدار"
+    },
+    {
+      "name": "cloud_waiting",
+      "value": "أكمل تسجيل الدخول إلى %s في المتصفح. يتابع Inkstead عند عودتك."
+    },
+    {
+      "name": "cloud_finishing",
+      "value": "جارٍ ربط %s…"
+    },
+    {
+      "name": "cloud_failed",
+      "value": "تعذّر الربط: %s"
+    },
+    {
+      "name": "cloud_connected_toast",
+      "value": "تم الربط بـ %s. يجري رفع مكتبتك."
+    },
+    {
+      "name": "cloud_needs_core",
+      "value": "لا يستطيع هذا الإصدار من النواة المزامنة عبر سحابة بعد."
+    },
+    {
+      "name": "lan_needs_core",
+      "value": "لا يدعم هذا الإصدار من النواة المزامنة عبر الشبكة المحلية بعد."
+    },
+    {
+      "name": "transports_title",
+      "value": "طرق المزامنة"
+    },
+    {
+      "name": "transport_active_row",
+      "value": "نشط الآن"
+    },
+    {
+      "name": "transport_none",
+      "value": "لا شيء الآن"
+    },
+    {
+      "name": "transport_server",
+      "value": "الخادم"
+    },
+    {
+      "name": "transport_lan",
+      "value": "شبكة Wi-Fi نفسها"
+    },
+    {
+      "name": "lan_toggle",
+      "value": "المزامنة عبر شبكة Wi-Fi نفسها"
+    },
+    {
+      "name": "lan_toggle_hint",
+      "value": "تتزامن الأجهزة اللوحية على هذه الشبكة مباشرةً، حتى دون خادم."
+    },
+    {
+      "name": "lan_nearby",
+      "value": "الأجهزة القريبة: %d"
+    },
+    {
+      "name": "lan_none_nearby",
+      "value": "لا توجد أجهزة قريبة على هذه الشبكة"
+    },
+    {
+      "name": "lan_peer_connected",
+      "value": "متصل عبر شبكة Wi-Fi هذه"
+    },
+    {
+      "name": "lan_peer_seen",
+      "value": "على شبكة Wi-Fi هذه"
+    },
+    {
+      "name": "cloud_add",
+      "value": "إضافة %s"
+    },
+    {
+      "name": "cloud_connected",
+      "value": "مرتبط"
+    },
+    {
+      "name": "cloud_folder_hint",
+      "value": "أجزاء مشفّرة في مجلد Inkstead الخاص"
+    },
+    {
+      "name": "cloud_disconnect",
+      "value": "فصل"
+    },
+    {
+      "name": "cloud_disconnect_title",
+      "value": "فصل %s؟"
+    },
+    {
+      "name": "cloud_disconnect_body",
+      "value": "يتوقف هذا الجهاز اللوحي عن المزامنة عبرها. يبقى مجلد Inkstead في سحابتك حتى تحذفه."
+    },
+    {
+      "name": "join_cloud_title",
+      "value": "الانضمام عبر سحابتك الخاصة"
+    },
+    {
+      "name": "join_cloud_body",
+      "value": "سجّل الدخول إلى الحساب نفسه الذي يتزامن معه جهازك اللوحي الآخر، ثم وافق على هذا الجهاز هناك."
+    },
+    {
+      "name": "join_cloud_approve",
+      "value": "وافق على هذا الجهاز اللوحي من جهازك الآخر للإنهاء."
     }
   ]
 }

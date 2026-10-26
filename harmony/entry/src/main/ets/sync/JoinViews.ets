@@ -12,9 +12,11 @@ import { isPairingPayload, PLATFORM, serverAddress } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { CloudJoinCard } from './TransportViews';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
-// typing its code (SYN-06), or with the recovery code when no other device is left (SYN-08).
+// typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
+// with the recovery code when no other device is left (SYN-08).
 
 /** A labelled text field in the style of the settings cards. */
 @Component
@@ -174,6 +176,9 @@ export struct JoinView {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+
+      // SYN-29: no server, the other tablet syncs through Dropbox or Google Drive.
+      CloudJoinCard({ deviceName: this.deviceName })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)

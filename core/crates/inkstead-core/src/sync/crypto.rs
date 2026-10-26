@@ -30,8 +30,7 @@ pub(crate) mod subkey {
     pub const BLOB: u64 = 2;
     pub const BID: u64 = 3;
     pub const TAG: u64 = 4;
-    /// Reserved for presence messages (not sent yet).
-    #[allow(dead_code)]
+    /// Presence and other ephemeral messages.
     pub const AW: u64 = 5;
     /// Reserved for the encrypted library name in a profile (not used yet).
     #[allow(dead_code)]
@@ -336,6 +335,19 @@ pub(crate) fn recovery_keys(secret: &[u8; 28]) -> ([u8; 32], [u8; 32]) {
 
 /// Pair id and secret from the 20 bytes of a typed pairing code
 /// (docs/sync-protocol.md 7.2).
+/// The 6-digit code both screens show while pairing (SYN-06,
+/// docs/sync-protocol.md 7.3): from the secret and the encrypted
+/// `PairRequest` frame, so a device that joined with a photographed code
+/// shows a different number.
+pub(crate) fn confirm_code(secret: &[u8; 32], request_frame: &[u8]) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(secret);
+    hasher.update(request_frame);
+    let hash = hasher.finalize();
+    let n = u32::from_be_bytes(hash.as_bytes()[..4].try_into().unwrap_or_default());
+    format!("{:06}", n % 1_000_000)
+}
+
 pub(crate) fn pair_from_code(code: &[u8]) -> ([u8; 16], [u8; 32]) {
     let id = blake3::derive_key("inkstead pair id v1", code);
     let mut pair_id = [0u8; 16];
