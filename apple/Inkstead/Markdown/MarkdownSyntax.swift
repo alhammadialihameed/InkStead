@@ -304,23 +304,37 @@ enum MarkdownPreview {
     }
 
     /// Up to `count` non-empty lines with the Markdown markers taken off.
-    static func lines(_ text: String, count: Int = 3) -> [String] {
+    /// A first heading equal to `title` is skipped, since the tile shows the
+    /// title already.
+    static func lines(_ text: String, count: Int = 3, title: String? = nil) -> [String] {
         var result: [String] = []
         var inCode = false
+        var isFirst = true
         for raw in body(text).components(separatedBy: "\n") {
             var line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("```") || line.hasPrefix("~~~") { inCode.toggle(); continue }
+            if line.hasPrefix("```") || line.hasPrefix("~~~") { inCode.toggle(); isFirst = false; continue }
             if inCode || line.isEmpty { continue }
+            let isHeading = line.range(of: #"^#{1,6}\s+"#, options: .regularExpression) != nil
             if line.range(of: #"^(#{1,6}|>|[-*+]|\d+[.)])\s+"#, options: .regularExpression) != nil {
                 line = line.replacingOccurrences(of: #"^(#{1,6}|>|[-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?"#, with: "", options: .regularExpression)
             }
             line = line.replacingOccurrences(of: #"\*\*|__|~~|==|`"#, with: "", options: .regularExpression)
             line = line.replacingOccurrences(of: #"!?\[\[([^\]|]*\|)?([^\]]*)\]\]"#, with: "$2", options: .regularExpression)
             if line.isEmpty { continue }
+            defer { isFirst = false }
+            if isFirst, isHeading, let title, isSameTitle(line, title) { continue }
             result.append(line)
             if result.count == count { break }
         }
         return result
+    }
+
+    /// A heading matches the title when they differ only in case and
+    /// surrounding spaces, or by trailing `#` of a closed ATX heading.
+    private static func isSameTitle(_ heading: String, _ title: String) -> Bool {
+        let clean = heading.replacingOccurrences(of: #"\s+#+$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return clean.compare(title.trimmingCharacters(in: .whitespaces), options: [.caseInsensitive]) == .orderedSame
     }
 
     /// The first `count` tags in the text, with `#`.

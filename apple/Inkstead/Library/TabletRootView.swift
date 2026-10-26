@@ -31,6 +31,7 @@ struct TabletRootView: View {
             }
             .id(selection)
         }
+        .libraryToast(store)
         .libraryChrome(store)
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }

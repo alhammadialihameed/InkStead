@@ -7,6 +7,8 @@ import UIKit
 struct NotebookEditorScreen: View {
     let notebook: NotebookItem
     let library: LibraryBackend
+    /// The place the notebook was opened from, named on Back.
+    var origin: String?
     let onClose: () -> Void
 
     @State private var model: NotebookEditorModel?
@@ -17,14 +19,14 @@ struct NotebookEditorScreen: View {
     var body: some View {
         Group {
             if let model {
-                NotebookEditorView(model: model, onClose: close)
+                NotebookEditorView(model: model, backTitle: origin.map { Text(verbatim: $0) } ?? Text("Back"), onClose: close)
             } else if let failure {
                 ContentUnavailableView {
                     Label("This notebook can't be opened", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(failure)
                 } actions: {
-                    Button("Back to All notes", action: onClose)
+                    Button(action: onClose) { origin.map { Text(verbatim: $0) } ?? Text("Back") }
                 }
                 .background(colors.surface)
             } else {
@@ -53,6 +55,7 @@ struct NotebookEditorScreen: View {
 /// (flow 2 of the prototypes).
 struct NotebookEditorView: View {
     @Bindable var model: NotebookEditorModel
+    let backTitle: Text
     let onClose: () -> Void
 
     @State private var showsPanel = false
@@ -67,7 +70,7 @@ struct NotebookEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             EditorTitleBar(
-                model: model, isCompact: isCompact, showsPanel: showsPanel,
+                model: model, isCompact: isCompact, backTitle: backTitle, showsPanel: showsPanel,
                 onBack: onClose,
                 onPanel: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsPanel.toggle() } },
                 onAddPage: { paperSheet = .add },
@@ -199,6 +202,7 @@ struct InkCanvas: UIViewRepresentable {
 private struct EditorTitleBar: View {
     @Bindable var model: NotebookEditorModel
     let isCompact: Bool
+    let backTitle: Text
     let showsPanel: Bool
     let onBack: () -> Void
     let onPanel: () -> Void
@@ -209,7 +213,7 @@ private struct EditorTitleBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            BarButton(label: "All notes", id: "editor.back", action: onBack) {
+            BarButton(text: backTitle, id: "editor.back", action: onBack) {
                 Image(systemName: "chevron.left").font(.body.weight(.semibold))
             }
             BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
@@ -311,11 +315,23 @@ private struct EditorTitleBar: View {
 
 /// A 44 pt title bar button with an optional pressed state.
 private struct BarButton<Label: View>: View {
-    let label: LocalizedStringKey
+    let label: Text
     let id: String
     var isOn = false
     let action: () -> Void
     @ViewBuilder let content: () -> Label
+
+    init(label: LocalizedStringKey, id: String, isOn: Bool = false, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Label) {
+        self.init(text: Text(label), id: id, isOn: isOn, action: action, content: content)
+    }
+
+    init(text: Text, id: String, isOn: Bool = false, action: @escaping () -> Void, @ViewBuilder content: @escaping () -> Label) {
+        self.label = text
+        self.id = id
+        self.isOn = isOn
+        self.action = action
+        self.content = content
+    }
 
     @Environment(\.inkColors) private var colors
     @Environment(\.isEnabled) private var isEnabled
@@ -332,7 +348,7 @@ private struct BarButton<Label: View>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
+        .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

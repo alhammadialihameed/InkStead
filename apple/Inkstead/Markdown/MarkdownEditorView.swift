@@ -17,17 +17,25 @@ struct MarkdownEditorScreen: View {
 
     @Environment(LibraryStore.self) private var store
     @State private var stack: [NoteRef]
+    /// The place the note was opened from, named on the first Back.
+    @State private var origin: String?
 
-    init(path: String, line: Int?, onClose: @escaping () -> Void) {
+    init(path: String, line: Int?, origin: String? = nil, onClose: @escaping () -> Void) {
         self.onClose = onClose
         _stack = State(initialValue: [NoteRef(path: path, line: line)])
+        _origin = State(initialValue: origin)
+    }
+
+    private var backTitle: Text {
+        guard stack.count == 1, let origin else { return Text("Back") }
+        return Text(verbatim: origin)
     }
 
     var body: some View {
         if let current = stack.last, let backend = store.backend {
             NoteLoader(
                 ref: current, library: backend,
-                backTitle: stack.count > 1 ? Text("Back") : Text("All notes"),
+                backTitle: backTitle,
                 onBack: back,
                 onOpenNote: { path, line, heading in
                     try? backend.markOpened(path)
@@ -208,6 +216,7 @@ struct MarkdownEditorView: View {
                     onOpenLink: open,
                     onOpenPath: { openPath($0, heading: nil) }
                 )
+                .libraryToast(store)
             } else {
                 VStack(spacing: 0) {
                     if model.mode == .live, !model.properties.isEmpty {
@@ -227,6 +236,8 @@ struct MarkdownEditorView: View {
                 }
                 .frame(maxWidth: 768)
                 .frame(maxWidth: .infinity)
+                // Inside the inset, so the toast sits above the formatting bar.
+                .libraryToast(store)
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: Tokens.Spacing.s2) {
                         if model.linkQuery != nil {

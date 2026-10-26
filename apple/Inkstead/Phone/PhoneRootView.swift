@@ -16,34 +16,40 @@ struct PhoneRootView: View {
     @State private var notesNavigator = LibraryNavigator(rootFolder: nil)
 
     var body: some View {
+        // The toast sits inside each tab, so it stays above the tab bar.
         TabView(selection: $tab) {
             Tab("Today", systemImage: "sun.max", value: PhoneTab.today) {
                 NavigationStack {
                     TodayView()
                         .toolbar { settingsItem }
                 }
+                .libraryToast(store)
             }
             Tab("Notes", systemImage: LibrarySection.allNotes.systemImage, value: PhoneTab.notes) {
                 NotesStack(navigator: notesNavigator) {
                     NotesHomeView()
                         .toolbar { settingsItem }
                 }
+                .libraryToast(store)
             }
             Tab("Study", systemImage: LibrarySection.study.systemImage, value: PhoneTab.study) {
                 NavigationStack {
                     PlaceholderScreen(section: .study)
                 }
+                .libraryToast(store)
             }
             Tab("Tasks", systemImage: LibrarySection.tasks.systemImage, value: PhoneTab.tasks) {
                 NavigationStack {
                     PlaceholderScreen(section: .tasks)
                 }
+                .libraryToast(store)
             }
             Tab("Voice", systemImage: LibrarySection.voiceNotes.systemImage, value: PhoneTab.voice) {
                 NavigationStack {
                     PlaceholderScreen(section: .voiceNotes)
                         .navigationTitle(Text("Voice"))
                 }
+                .libraryToast(store)
             }
         }
         .libraryChrome(store)

@@ -81,6 +81,14 @@ final class MarkdownEditorModel {
         MarkdownMode(rawValue: UserDefaults.standard.string(forKey: modeKey(path)) ?? "") ?? .live
     }
 
+    /// Keeps the remembered view when a note gets a new path (rename, move).
+    static func moveStoredMode(from oldPath: String, to newPath: String) {
+        let defaults = UserDefaults.standard
+        guard oldPath != newPath, let stored = defaults.string(forKey: modeKey(oldPath)) else { return }
+        defaults.set(stored, forKey: modeKey(newPath))
+        defaults.removeObject(forKey: modeKey(oldPath))
+    }
+
     func setMode(_ mode: MarkdownMode) {
         self.mode = mode
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(path))
@@ -242,6 +250,8 @@ final class MarkdownEditorModel {
         do {
             let entry = try library.rename(path, to: name)
             let reopened = try library.openNote(entry.path)
+            Self.moveStoredMode(from: path, to: entry.path)
+            UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))
             note = reopened
             path = entry.path
             title = entry.name

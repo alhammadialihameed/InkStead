@@ -146,7 +146,7 @@ private struct NoteCard: View {
                 guard let backend = store.backend else { return }
                 let path = entry.path
                 let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
-                lines = MarkdownPreview.lines(text, count: 3)
+                lines = MarkdownPreview.lines(text, count: 3, title: entry.name)
                 tags = MarkdownPreview.tags(text, count: 2)
             }
     }
@@ -341,22 +341,35 @@ struct ToastBar: View {
     }
 }
 
+/// The toast over its content, at the bottom of the content's safe area.
+/// A view of its own, so it updates wherever it is placed (inside a tab or
+/// a safe area inset too).
+private struct LibraryToastHost: View {
+    let store: LibraryStore
+
+    var body: some View {
+        if let toast = store.toast {
+            ToastBar(toast: toast) { store.toast = nil }
+                .padding(.bottom, Tokens.Spacing.s6)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: toast.id) {
+                    // Several screens can host the toast (each tab, an editor);
+                    // one that goes away cancels its wait and leaves the toast.
+                    guard (try? await Task.sleep(for: .seconds(10))) != nil else { return }
+                    if store.toast?.id == toast.id {
+                        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { store.toast = nil }
+                    }
+                }
+        }
+    }
+}
+
 extension View {
     /// Shows the library store's toast at the bottom; it goes after 10 s
     /// (the Undo window of ORG-03 and ORG-05).
     func libraryToast(_ store: LibraryStore) -> some View {
         overlay(alignment: .bottom) {
-            if let toast = store.toast {
-                ToastBar(toast: toast) { store.toast = nil }
-                    .padding(.bottom, Tokens.Spacing.s6)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: toast.id) {
-                        try? await Task.sleep(for: .seconds(10))
-                        if store.toast?.id == toast.id {
-                            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { store.toast = nil }
-                        }
-                    }
-            }
+            LibraryToastHost(store: store)
         }
     }
 }
