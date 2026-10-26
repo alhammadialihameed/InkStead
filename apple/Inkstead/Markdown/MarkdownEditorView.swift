@@ -314,7 +314,12 @@ struct MarkdownEditorView: View {
         if path.lowercased().hasSuffix(".md") {
             onOpenNote(path, nil, heading)
         } else {
-            store.open(path: path)
+            // `[[File.pdf#page=N]]` (DOC-10 source links): the reader starts at page N.
+            var pageID: String?
+            if let heading, heading.lowercased().hasPrefix("page="), let page = Int(heading.dropFirst(5)), page > 0 {
+                pageID = String(page - 1)
+            }
+            store.open(path: path, pageID: pageID)
         }
     }
 

@@ -94,6 +94,7 @@ private struct OutlineList: View {
                         }
                     }
                     .padding(.leading, CGFloat(min(item.level, 4)) * 16)
+                    .wholeRowTappable()
                 }
                 .buttonStyle(.plain)
                 // DOC-04: an entry that points nowhere is grayed out.
@@ -120,7 +121,7 @@ private struct PageGrid: View {
                     ForEach(0..<model.pageCount, id: \.self) { index in
                         Button { model.go(toPage: index) } label: {
                             VStack(spacing: Tokens.Spacing.s1) {
-                                PageThumbnail(pdf: model.pdf, index: index)
+                                PDFPageThumbnail(pdf: model.pdf, index: index)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 2)
                                             .strokeBorder(index == model.currentPage ? colors.accent : colors.outline,
@@ -154,7 +155,7 @@ private struct PageGrid: View {
 }
 
 /// A page thumbnail, made when it scrolls into view (DOC-14).
-private struct PageThumbnail: View {
+private struct PDFPageThumbnail: View {
     let pdf: PDFDocument
     let index: Int
 
@@ -302,11 +303,12 @@ struct DocumentSearchPanel: View {
                                     .font(.caption)
                                     .foregroundStyle(colors.onSurfaceMuted)
                             }
-                            SnippetText(snippet: hit.snippet, highlight: colors.accent)
+                            DocSnippetText(snippet: hit.snippet, highlight: colors.accent)
                                 .font(.subheadline)
                                 .foregroundStyle(colors.onSurface)
                                 .lineLimit(3)
                         }
+                        .wholeRowTappable()
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(model.focusedHit?.id == hit.id ? colors.surfaceRaised : Color.clear)
@@ -320,7 +322,7 @@ struct DocumentSearchPanel: View {
 }
 
 /// A snippet with its matches in bold and the accent color.
-struct SnippetText: View {
+struct DocSnippetText: View {
     let snippet: String
     let highlight: Color
 
@@ -328,5 +330,13 @@ struct SnippetText: View {
         DocSnippet.parts(snippet).reduce(Text(verbatim: "")) { text, part in
             text + (part.isMatch ? Text(verbatim: part.text).bold().foregroundStyle(highlight) : Text(verbatim: part.text))
         }
+    }
+}
+
+extension View {
+    /// A plain-style button in a list row only takes taps on its text; this
+    /// makes the empty part of the row count too.
+    func wholeRowTappable() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
     }
 }

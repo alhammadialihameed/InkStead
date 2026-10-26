@@ -211,12 +211,13 @@ final class LibraryStore {
     // MARK: Opening
 
     /// Opens an item; `origin` names the screen it was opened from, for Back.
-    func open(_ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil) {
+    /// `pageID` is a page to start at (a page index for PDFs).
+    func open(_ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil, pageID: String? = nil) {
         guard let backend else { return }
         if entry.kind != .folder {
             presentedOrigin = origin
             presentedPath = entry.path
-            requestedPageID = nil
+            requestedPageID = pageID
             backend.setPosition(path: entry.path, pageID: nil)
             dismissHandoff()
         }
@@ -239,12 +240,12 @@ final class LibraryStore {
         try? backend.markOpened(entry.path)
     }
 
-    func open(path: String, line: Int? = nil, from origin: String? = nil) {
+    func open(path: String, line: Int? = nil, from origin: String? = nil, pageID: String? = nil) {
         guard let backend, let entry = try? backend.item(path) else {
             show(L10n.tr("This item is no longer in the library"))
             return
         }
-        open(entry, line: line, from: origin)
+        open(entry, line: line, from: origin, pageID: pageID)
     }
 
     // MARK: Changes

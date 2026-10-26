@@ -20,12 +20,18 @@ enum DocumentThumbnails {
     }
 
     /// The tile image, cached until the file changes.
-    static func thumbnail(for url: URL, modified: Date) async -> UIImage? {
+    /// `cover` reads an ePub's cover through the core; the system has no ePub thumbnails on iOS.
+    static func thumbnail(for url: URL, modified: Date, cover: (() -> Data?)? = nil) async -> UIImage? {
         let key = "\(url.path(percentEncoded: false))|\(modified.timeIntervalSince1970)" as NSString
         if let cached = cache.object(forKey: key) { return cached }
         let image: UIImage?
         if url.pathExtension.lowercased() == "pdf" {
             image = await Task.detached(priority: .utility) { firstPage(of: url) }.value
+        } else if url.pathExtension.lowercased() == "epub", let cover,
+                  let picture = await Task.detached(priority: .utility, operation: {
+                      cover().flatMap(UIImage.init(data:)).map { $0.preparingThumbnail(of: tileSize) ?? $0 }
+                  }).value {
+            image = picture
         } else {
             image = await quickLook(url)
         }

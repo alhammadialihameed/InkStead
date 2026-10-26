@@ -121,6 +121,8 @@ protocol DocumentLibrary: AnyObject {
     func openDocument(_ path: String) throws -> DocumentBackend
     /// DOC-12 through the core: turns the page's HTML into `<title>.pdf` in `parent`.
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry
+    /// A library tile: an EPUB's cover image (PNG or JPEG), nil when there is none.
+    func epubCover(_ path: String) -> Data?
 }
 
 /// An open PDF or EPUB. Every method may be called from a background thread.
@@ -158,8 +160,13 @@ protocol DocumentBackend: AnyObject {
     func setEpubPosition(_ position: EpubPosition) throws
     func epubTOC() throws -> [DocOutlineItem]
     func epubResource(_ href: String) throws -> Data
+    /// The PDF page to open at (from 0): the newest of all devices; nil before the first.
+    func readingPage() -> Int?
+    func setReadingPage(_ page: Int) throws
     /// Writes the `.md` and the ink; on pause and close.
     func save() throws
+    /// Like `save`, and always writes the reading position into the `.md`; on close.
+    func close() throws
 }
 
 extension LibraryBackend {

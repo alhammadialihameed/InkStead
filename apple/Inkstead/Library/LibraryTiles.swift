@@ -205,13 +205,18 @@ private struct FileArt: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            // A wide first page fills past the tile; keep taps inside the tile.
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .strokeBorder(colors.outline, lineWidth: 1)
             )
             .task(id: entry.path) {
                 if !entry.isImage, let url = store.backend?.fileURL(for: entry.path), DocumentThumbnails.handles(url) {
-                    thumbnail = await DocumentThumbnails.thumbnail(for: url, modified: entry.modified)
+                    let library = store.backend as? DocumentLibrary, path = entry.path
+                    thumbnail = await DocumentThumbnails.thumbnail(for: url, modified: entry.modified) {
+                        library?.epubCover(path)
+                    }
                     return
                 }
                 guard entry.isImage, let url = store.backend?.fileURL(for: entry.path) else { return }

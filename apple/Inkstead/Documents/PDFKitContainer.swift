@@ -70,12 +70,27 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         applyToolMode()
     }
 
+    /// PDFKit's page views take no touches outside markup mode, so the overlays
+    /// (highlights, note icons, form fields) are asked first from here; anything
+    /// they don't want goes to PDFKit as before (text selection, scrolling).
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        for overlay in overlays.values where overlay.window != nil && !overlay.isHidden {
+            if let hit = overlay.hitTest(convert(point, to: overlay), with: event) { return hit }
+        }
+        return super.hitTest(point, with: event)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard !didStart, bounds.width > 0 else { return }
         didStart = true
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
-        if startPage > 0 { go(toPage: startPage, rect: nil) }
+        if startPage > 0 {
+            go(toPage: startPage, rect: nil)
+            // PDFKit doesn't always post a page change for this first jump; the
+            // page label and the reading position would stay on page 1.
+            DispatchQueue.main.async { [weak self] in self?.pageChanged() }
+        }
     }
 
     func setColors(background: UIColor, paper: UIColor, line: UIColor) {

@@ -189,12 +189,15 @@ struct PDFReaderView: View {
             }
             .disabled(!model.canUndo)
             .keyboardShortcut("z", modifiers: .command)
-            DocBarButton(label: "Redo", id: "pdf.redo", action: model.redo) {
-                InkIconView(icon: .redo, size: 20)
+            // On a phone the bar has no room for Redo and the title; Redo moves to More.
+            if !isCompact {
+                DocBarButton(label: "Redo", id: "pdf.redo", action: model.redo) {
+                    InkIconView(icon: .redo, size: 20)
+                }
+                .disabled(!model.canRedo)
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                divider
             }
-            .disabled(!model.canRedo)
-            .keyboardShortcut("z", modifiers: [.command, .shift])
-            if !isCompact { divider }
             DocBarButton(label: "Search", id: "pdf.search", isOn: sidebarVisible && sidebarTab == .search) {
                 sidebarTab = .search
                 showsSidebar = true
@@ -260,6 +263,10 @@ struct PDFReaderView: View {
 
     private var moreMenu: some View {
         Menu {
+            if isCompact {
+                Button(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
+                    .disabled(!model.canRedo)
+            }
             Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
             Button { showsMargin = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
             Button { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
@@ -328,7 +335,7 @@ struct PDFReaderView: View {
     }
 
     private func close() {
-        model.saveNow()
+        model.closeNow()
         onClose()
     }
 }
