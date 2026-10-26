@@ -53,7 +53,7 @@ fi
 cd "$core_dir"
 build() {
   local rust_target="$1" abi="$2"
-  cargo build "${cargo_profile[@]}" -p inkstead-ohos --target "$rust_target"
+  cargo build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ohos --target "$rust_target"
   mkdir -p "$harmony_dir/entry/libs/$abi"
   cp "target/$rust_target/$out_profile/libinkstead_ohos.so" "$harmony_dir/entry/libs/$abi/"
   echo "Copied entry/libs/$abi/libinkstead_ohos.so"

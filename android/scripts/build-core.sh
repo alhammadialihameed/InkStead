@@ -31,7 +31,7 @@ cargo_profile=(--release)
 # arm64-v8a for devices, x86_64 for the emulator on Intel Macs. The emulator on Apple
 # silicon is arm64-v8a.
 cargo ndk --platform 29 -t arm64-v8a -t x86_64 -o "$jni_dir" \
-  build "${cargo_profile[@]}" -p inkstead-ffi
+  build ${cargo_profile[@]+"${cargo_profile[@]}"} -p inkstead-ffi
 
 # PDFium, loaded by the core at run time, goes next to libinkstead_ffi.so. cargo-ndk also
 # copies pdfium-render's own cdylib, which nothing loads.
