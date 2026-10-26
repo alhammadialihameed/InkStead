@@ -168,6 +168,130 @@ pub(crate) fn tag_key(tag: &str) -> String {
     crate::text::nfc(tag.trim_start_matches('#')).to_lowercase()
 }
 
+/// One line of Markdown as plain text, for search snippets and link
+/// context: block markers (quotes, callouts, headings, list items, tasks),
+/// emphasis, code ticks, `%%comments%%` and link syntax are dropped; link
+/// text and tags stay. `[[Note#Heading|Alias]]` gives "Alias",
+/// `[[Note#Heading]]` gives "Note > Heading".
+pub fn plain_line(line: &str) -> String {
+    let mut s = line.trim_start();
+    loop {
+        let before = s;
+        if let Some(r) = s.strip_prefix('>') {
+            s = r.trim_start();
+        }
+        if s.starts_with("[!")
+            && let Some(end) = s.find(']')
+        {
+            s = s[end + 1..].trim_start_matches(['+', '-']).trim_start();
+        }
+        let hashes = s.bytes().take_while(|&b| b == b'#').count();
+        if (1..=6).contains(&hashes) && (s.len() == hashes || s[hashes..].starts_with([' ', '\t']))
+        {
+            s = s[hashes..].trim_start();
+        }
+        for marker in ["- ", "* ", "+ "] {
+            if let Some(r) = s.strip_prefix(marker) {
+                s = r.trim_start();
+            }
+        }
+        let digits = s.bytes().take_while(u8::is_ascii_digit).count();
+        if (1..=9).contains(&digits)
+            && (s[digits..].starts_with(". ") || s[digits..].starts_with(") "))
+        {
+            s = s[digits + 2..].trim_start();
+        }
+        for task in ["[ ] ", "[x] ", "[X] "] {
+            if let Some(r) = s.strip_prefix(task) {
+                s = r.trim_start();
+            }
+        }
+        if s == before {
+            break;
+        }
+    }
+
+    let chars: Vec<char> = s.chars().collect();
+    let at = |i: usize| chars.get(i).copied();
+    let rest = |i: usize| chars[i..].iter().collect::<String>();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let next = at(i + 1);
+        if c == '\\' && next.is_some_and(|n| n.is_ascii_punctuation()) {
+            out.push(chars[i + 1]);
+            i += 2;
+            continue;
+        }
+        let bang = c == '!' && next == Some('[');
+        let open = if bang { i + 1 } else { i };
+        if at(open) == Some('[') && at(open + 1) == Some('[') {
+            let tail = rest(open + 2);
+            if let Some(end) = tail.find("]]") {
+                let inner = &tail[..end];
+                let text = match inner.split_once('|') {
+                    Some((_, alias)) => alias.trim().to_owned(),
+                    None => {
+                        let mut parts = inner.split('#').map(str::trim).filter(|p| !p.is_empty());
+                        let mut text = parts.next().unwrap_or("").to_owned();
+                        for p in parts {
+                            text.push_str(" > ");
+                            text.push_str(p.trim_start_matches('^'));
+                        }
+                        text
+                    }
+                };
+                out.push_str(&text);
+                i = open + 2 + tail[..end + 2].chars().count();
+                continue;
+            }
+        }
+        if at(open) == Some('[') {
+            let tail = rest(open + 1);
+            if let Some(mid) = tail.find("](")
+                && let Some(close) = tail[mid + 2..].find(')')
+            {
+                out.push_str(&tail[..mid]);
+                i = open + 1 + tail[..mid + 2 + close + 1].chars().count();
+                continue;
+            }
+        }
+        if c == '%' && next == Some('%') {
+            let tail = rest(i + 2);
+            i = match tail.find("%%") {
+                Some(end) => i + 2 + tail[..end + 2].chars().count(),
+                None => chars.len(),
+            };
+            continue;
+        }
+        if (c == '*' || c == '_' || c == '~' || c == '=') && next == Some(c) {
+            i += 2;
+            continue;
+        }
+        if c == '`' {
+            i += 1;
+            continue;
+        }
+        let prev = if i == 0 { None } else { at(i - 1) };
+        if c == '*'
+            && !(prev.is_none_or(char::is_whitespace) && next.is_none_or(char::is_whitespace))
+        {
+            i += 1;
+            continue;
+        }
+        if c == '_'
+            && !(prev.is_some_and(char::is_alphanumeric) && next.is_some_and(char::is_alphanumeric))
+        {
+            i += 1;
+            continue;
+        }
+        out.push(c);
+        i += 1;
+    }
+    out.trim_end().to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,6 +310,32 @@ mod tests {
             ["#a", "#b/c", "#1a", "#ملاحظات", "#x"]
         );
         assert_eq!(tags("# Heading"), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn plain_lines() {
+        assert_eq!(plain_line("## A **bold** _move_"), "A bold move");
+        assert_eq!(
+            plain_line("- [x] See [[Lesson 10]] #bio/cell"),
+            "See Lesson 10 #bio/cell"
+        );
+        assert_eq!(
+            plain_line("> [!note]+ Read [[Cells#Membrane|the membrane]]"),
+            "Read the membrane"
+        );
+        assert_eq!(
+            plain_line("1. ![[Plan#Goals]] and [site](https://x.org) `code`"),
+            "Plan > Goals and site code"
+        );
+        assert_eq!(
+            plain_line("snake_case 2 * 3 ==hi== ~~no~~ %%hidden%% \\*star\\*"),
+            "snake_case 2 * 3 hi no  *star*"
+        );
+        assert_eq!(
+            plain_line("#tag stays, # heading goes"),
+            "#tag stays, # heading goes"
+        );
+        assert_eq!(plain_line("# heading"), "heading");
     }
 
     #[test]

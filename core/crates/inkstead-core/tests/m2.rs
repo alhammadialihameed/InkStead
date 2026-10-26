@@ -421,6 +421,12 @@ fn trash_restore_purge() {
     let list = lib.list_trash().unwrap();
     assert_eq!(list.len(), 3);
     assert_eq!(lib.restore_trash(&note.id).unwrap().path, "Notes.md");
+    // A restored item is back in the recents, with its old time.
+    lib.mark_opened("Notes.md").unwrap();
+    let opened = lib.trash_item("Notes.md").unwrap();
+    assert!(lib.recent(10).unwrap().iter().all(|i| i.path != "Notes.md"));
+    lib.restore_trash(&opened.id).unwrap();
+    assert_eq!(lib.recent(10).unwrap()[0].path, "Notes.md");
     // A taken name gets " (2)".
     lib.create_folder("", "Old").unwrap();
     assert_eq!(lib.restore_trash(&folder.id).unwrap().path, "Old (2)");
@@ -756,10 +762,7 @@ fn backlinks_mentions_tags_and_resolution() {
         .collect();
     assert_eq!(lines, [("Notes/Lecture.md", 6)]);
     assert_eq!(back[0].source_title, "Lecture");
-    assert_eq!(
-        back[0].context,
-        "Also ![[Cells]] and [x](../Biology/Cells.md)."
-    );
+    assert_eq!(back[0].context, "Also Cells and x.");
     let back = lib.backlinks("Cells.md").unwrap();
     let lines: Vec<u32> = back.iter().map(|b| b.line).collect();
     assert_eq!(lines, [1, 6]);

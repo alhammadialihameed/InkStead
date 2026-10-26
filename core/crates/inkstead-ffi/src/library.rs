@@ -611,7 +611,7 @@ mod tests {
         assert!(lib.index_status().ready);
         let hits = lib.search("tag:#bio see".into(), 10).unwrap();
         assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].snippet, "\u{2}See\u{3} [[Lesson 10]] #bio/cell");
+        assert_eq!(hits[0].snippet, "\u{2}See\u{3} Lesson 10 #bio/cell");
         let back = lib.backlinks("Courses/Lesson 10.md".into()).unwrap();
         assert_eq!(back[0].source_path, "Courses/Lesson 2.md");
         assert_eq!(lib.tags().unwrap()[1].tag, "bio/cell");

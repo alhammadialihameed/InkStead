@@ -23,6 +23,8 @@ pub const TRASH_DIR: &str = "trash";
 pub const RETENTION_DAYS: u32 = 30;
 const DAY_MS: i64 = 86_400_000;
 const TRASH_FORMAT: u64 = 1;
+/// Key in the entry's JSON for the recents it had: `[[path, openedMs], ...]`.
+const RECENT_KEY: &str = "recent";
 
 /// One item in the trash.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,6 +158,12 @@ impl Library {
         fs::create_dir_all(&dir).at(&dir)?;
         let name = paths::name(&item.path).to_owned();
         let from = paths::fs_path(self.root(), &item.path);
+        // Recents come back on restore, so they are kept with the entry.
+        let mut extra = serde_json::Map::new();
+        let recents = self.recents_within(&item.path);
+        if !recents.is_empty() {
+            extra.insert(RECENT_KEY.to_owned(), serde_json::json!(recents));
+        }
         let meta = TrashMeta {
             format: TRASH_FORMAT,
             name: name.clone(),
@@ -163,7 +171,7 @@ impl Library {
             original_parent: item.parent.clone(),
             trashed_ms: now_ms(),
             device: self.device_id().to_string(),
-            extra: serde_json::Map::new(),
+            extra,
         };
         let json = serde_json::to_value(&meta).unwrap_or(serde_json::Value::Null);
         write_atomic(
@@ -239,6 +247,11 @@ impl Library {
         };
         let new_name = unique_name(&dir, &stem, &suffix)?;
         let target = dir.join(&new_name);
+        let recents: Vec<(String, i64)> = self
+            .read_meta(id)
+            .and_then(|m| m.extra.get(RECENT_KEY).cloned())
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
         fs::rename(&from, &target).at(&target)?;
         let rel = paths::join(&parent, &new_name);
         let _ = fs::remove_file(self.trash_dir().join(format!("{id}.json")));
@@ -251,6 +264,12 @@ impl Library {
             .collect();
         self.adopt_notes(&notes, None)?;
         self.index_refresh(&[rel.as_str()]);
+        let old = paths::join(&entry.original_parent, &name);
+        let recents: Vec<(String, i64)> = recents
+            .into_iter()
+            .filter_map(|(p, at)| paths::rebase(&p, &old, &rel).map(|p| (p, at)))
+            .collect();
+        self.add_recents(&recents);
         self.item(&rel)
     }
 

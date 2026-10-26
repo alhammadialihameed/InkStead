@@ -21,7 +21,7 @@ use crate::doc::note::SaveHook;
 use crate::doc::notebook::BOOK_FILE;
 use crate::error::{Error, Result};
 use crate::library::Library;
-use crate::markdown::{self, Lines, html, props, tag_key};
+use crate::markdown::{self, Lines, html, plain_line, props, tag_key};
 use crate::paths;
 use crate::text::{fold, fold_with_map, natural_cmp};
 use crate::tree::{ItemKind, LibraryItem, Scanned};
@@ -59,7 +59,7 @@ pub struct LinkRef {
     pub source_title: String,
     /// Line, from 0.
     pub line: u32,
-    /// The text of that line.
+    /// The text of that line, without Markdown syntax.
     pub context: String,
 }
 
@@ -147,14 +147,15 @@ fn read_content(root: &Path, s: &Scanned) -> Content {
     }
 }
 
-/// A snippet of `body` around the first match of `terms` (folded), with
+/// A plain-text snippet of `body` around the first match of `terms` (folded), with
 /// matches wrapped in U+0002 and U+0003, and its line. Without a match: the
 /// first line with text.
 fn snippet(body: &str, terms: &[String]) -> (String, u32) {
     let skip = props::front_matter(body).map_or(0, |(_, block)| block.end);
     let fm_lines = body[..skip].matches('\n').count();
     if !terms.is_empty() {
-        for (n, line) in body.lines().enumerate() {
+        for (n, raw) in body.lines().enumerate() {
+            let line = &plain_line(raw);
             let (folded, map) = fold_with_map(line);
             let mut hits: Vec<(usize, usize)> = Vec::new();
             for term in terms {
@@ -186,9 +187,10 @@ fn snippet(body: &str, terms: &[String]) -> (String, u32) {
             return (window(line, &ranges), n as u32);
         }
     }
-    for (n, line) in body.lines().enumerate().skip(fm_lines) {
+    for (n, raw) in body.lines().enumerate().skip(fm_lines) {
+        let line = plain_line(raw);
         if !line.trim().is_empty() {
-            return (window(line, &[]), n as u32);
+            return (window(&line, &[]), n as u32);
         }
     }
     (String::new(), 0)
@@ -583,6 +585,34 @@ impl Library {
         lock(&self.index.recent_mem).retain(|(p, _)| !paths::is_within(p, path));
     }
 
+    /// The recents at or below `path`, with when they were opened.
+    pub(crate) fn recents_within(&self, path: &str) -> Vec<(String, i64)> {
+        self.recent_paths()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(p, _)| paths::is_within(p, path))
+            .collect()
+    }
+
+    /// Puts recents back with their original times (after a restore).
+    pub(crate) fn add_recents(&self, entries: &[(String, i64)]) {
+        let db = lock(&self.index.db);
+        for (path, at) in entries {
+            match db.as_ref() {
+                Some(index) => {
+                    let _ = index.mark_opened(path, *at);
+                }
+                None => {
+                    let mut mem = lock(&self.index.recent_mem);
+                    mem.retain(|(p, _)| p != path);
+                    mem.push((path.clone(), *at));
+                    mem.sort_by_key(|e| std::cmp::Reverse(e.1));
+                    mem.truncate(super::MAX_RECENT as usize);
+                }
+            }
+        }
+    }
+
     pub(crate) fn rename_recents(&self, from: &str, to: &str) {
         if let Some(index) = lock(&self.index.db).as_ref() {
             let _ = index.rename_recents(from, to);
@@ -621,10 +651,7 @@ impl Library {
                     continue;
                 }
                 seen.insert((row.path.clone(), line));
-                let context = body
-                    .lines()
-                    .nth(line as usize)
-                    .unwrap_or("")
+                let context = plain_line(body.lines().nth(line as usize).unwrap_or(""))
                     .trim()
                     .to_owned();
                 out.push(LinkRef {
@@ -670,10 +697,7 @@ impl Library {
         let mut out = Vec::new();
         for (source, (title, body)) in candidates {
             for line in mention_lines(&body, &names) {
-                let context = body
-                    .lines()
-                    .nth(line as usize)
-                    .unwrap_or("")
+                let context = plain_line(body.lines().nth(line as usize).unwrap_or(""))
                     .trim()
                     .to_owned();
                 out.push(LinkRef {
@@ -844,7 +868,12 @@ mod tests {
         assert_eq!(s, "The \u{2}café\u{3} is open.");
         assert_eq!(line, 4);
         let (s, line) = snippet(body, &[]);
-        assert_eq!((s.as_str(), line), ("# Title", 3));
+        assert_eq!((s.as_str(), line), ("Title", 3));
+        let (s, _) = snippet(
+            "Read **the [[Cells|cell]] wall** today",
+            &["cell".to_owned()],
+        );
+        assert_eq!(s, "Read the \u{2}cell\u{3} wall today");
         let long = format!("{} needle {}", "a".repeat(100), "b".repeat(300));
         let (s, _) = snippet(&long, &["needle".to_owned()]);
         assert!(s.starts_with('\u{2026}') && s.ends_with('\u{2026}'));
