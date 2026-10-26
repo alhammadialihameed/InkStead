@@ -200,7 +200,9 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions) {
                     .clickable(onClick = { actions.onWidth(w) })
                     .semantics { contentDescription = label; role = Role.Button; selected = on },
             ) {
+                val dark = isSystemInDarkTheme()
                 val c = if (on) ink.surfaceRaised else Color(InkColor.toArgb(style.color))
+                    .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
                 Canvas(Modifier.size(width = 32.dp, height = 24.dp)) {
                     val px = (w * 1.6f).coerceIn(1.5f, 16f) * density / 2
                     drawLine(c, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = px, cap = StrokeCap.Round)
