@@ -620,6 +620,22 @@ impl Library {
             .set_position(&self.log, &position)
     }
 
+    /// Puts this device's name on its saved position. A position saved
+    /// before sync was on has no name, and other devices would offer to
+    /// continue "from" nobody.
+    pub(crate) fn name_own_position(&self, name: &str) -> Result<()> {
+        let settings = self.settings.get(&self.log)?;
+        let me = self.device_id().to_string();
+        let Some(mut own) = settings.positions().into_iter().find(|p| p.device == me) else {
+            return Ok(());
+        };
+        if own.device_name == name {
+            return Ok(());
+        }
+        own.device_name = name.to_owned();
+        settings.set_position(&self.log, &own)
+    }
+
     /// The latest position of another device, when it is newer than this
     /// device's own (continue where you left off, SYN-11). The path is
     /// where the item is now; `None` when it is gone.

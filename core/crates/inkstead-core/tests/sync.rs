@@ -190,12 +190,15 @@ fn two_and_three_devices_sync_live() {
     assert!(names.contains(&"Galaxy Tab".to_owned()), "{names:?}");
     assert_eq!(b.lib.recovery_code().unwrap(), code);
 
-    // Third device with the typed code.
+    // Third device with the typed code, reaching the server by another
+    // address than A (an emulator on A's machine): it keeps its own.
     let offer = a.lib.pairing_offer().unwrap();
-    let c = join(&offer.code, Some(&server.url), "Phone");
+    let c_url = server.url.replace("127.0.0.1", "localhost");
+    let c = join(&offer.code, Some(&c_url), "Phone");
     wait_until("the note on C", 10_000, || {
         c.read("Biology/Cells.md").is_some()
     });
+    assert_eq!(c.lib.sync_status().server.as_deref(), Some(c_url.as_str()));
 
     // Live edits: an open note on B gets them as text edits.
     let note_b = b.lib.open_note("Biology/Cells.md").unwrap();
@@ -207,6 +210,11 @@ fn two_and_three_devices_sync_live() {
     let edits = note_b.take_remote_edits().unwrap();
     assert!(!edits.is_empty());
     assert_eq!(note_b.text(), "# Cells\nMitochondria\n");
+    // The open note's file has the edit too, for other apps.
+    assert_eq!(
+        b.read("Biology/Cells.md").as_deref(),
+        Some("# Cells\nMitochondria\n")
+    );
     wait_until("the edit on C's file", 5_000, || {
         c.read("Biology/Cells.md").as_deref() == Some("# Cells\nMitochondria\n")
     });
@@ -222,6 +230,15 @@ fn two_and_three_devices_sync_live() {
         note_b.relative_path() == "Biology/Cell biology.md"
     });
     assert!(a.read("Biology/Cells.md").is_none());
+    // A's device list was fetched before C first connected; C's live edit
+    // shows A that C is online.
+    let phone = a
+        .lib
+        .devices()
+        .into_iter()
+        .find(|d| d.name == "Phone")
+        .unwrap();
+    assert!(phone.last_seen_ms > 0, "{phone:?}");
 
     // Handoff: A opens a note; B sees it.
     a.lib.set_position("Biology/Cell biology.md", None).unwrap();
@@ -434,6 +451,44 @@ fn files_travel_as_blobs() {
         .unwrap();
     wait_until("the second file on B", 15_000, || {
         fs::read(b.root().join("Notes.pdf")).ok().as_deref() == Some(b"%PDF-1.7 tiny".as_slice())
+    });
+    settle(&[&a, &b]);
+}
+
+#[test]
+fn handoff_names_a_position_from_before_sync() {
+    let server = start_server();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    lib.create_note("", "Plans").unwrap();
+    lib.set_position("Plans.md", None).unwrap();
+    lib.enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    assert!(lib.wait_synced_for_test(20_000), "{:?}", lib.sync_status());
+    let a = Device {
+        lib,
+        _root: root,
+        _data: data,
+    };
+
+    let b = join(
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Galaxy Tab",
+    );
+    wait_until("the handoff on B", 10_000, || {
+        b.lib
+            .handoff()
+            .unwrap()
+            .is_some_and(|h| h.path == "Plans.md" && h.device_name == "Study iPad")
     });
     settle(&[&a, &b]);
 }
