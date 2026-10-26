@@ -11,10 +11,10 @@ use std::sync::Arc;
 
 use crate::book::BookFile;
 use crate::crdt::origin;
-use crate::doc::note::{Note, note_doc_id};
 use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
 use crate::error::{Error, IoContext, Result};
-use crate::library::Library;
+use crate::ids::ItemId;
+use crate::library::{ChangeKind, Library};
 use crate::paths;
 use crate::text::{natural_cmp, nfc};
 use crate::util::{mtime_ms, safe_file_stem, unique_name};
@@ -198,7 +198,10 @@ pub(crate) struct Scanned {
 
 impl Library {
     /// Lists the visible entries of a folder (one level), unsorted.
-    fn read_folder(&self, rel: &str) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
+    pub(crate) fn read_folder(
+        &self,
+        rel: &str,
+    ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
         let dir = paths::fs_path(self.root(), rel);
         let mut out = Vec::new();
         for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
@@ -364,7 +367,10 @@ impl Library {
         let name = unique_name(&dir, &safe_file_stem(name), "")?;
         let abs = dir.join(&name);
         fs::create_dir(&abs).at(&abs)?;
-        self.item(&paths::join(&parent, &name))
+        let rel = paths::join(&parent, &name);
+        self.register_new(&rel, ItemKind::Folder, None)?;
+        self.notify(ChangeKind::Tree, None);
+        self.item(&rel)
     }
 
     /// Creates a Markdown note `<title>.md` in `parent`, starting with the
@@ -377,8 +383,10 @@ impl Library {
         let rel = paths::join(&parent, &name);
         let content = format!("# {title}\n");
         crate::util::write_atomic(&dir.join(&name), content.as_bytes())?;
-        self.adopt_notes(std::slice::from_ref(&rel), None)?;
+        let id = self.register_new(&rel, ItemKind::Note, None)?;
+        self.adopt_note_file(&id, &rel, true)?;
         self.index_refresh(&[rel.as_str()]);
+        self.notify(ChangeKind::Tree, None);
         self.item(&rel)
     }
 
@@ -392,44 +400,12 @@ impl Library {
             &safe_file_stem(&title),
             &format!(".{NOTEBOOK_EXTENSION}"),
         )?;
-        Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
+        let notebook = Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
         let rel = paths::join(&parent, &name);
+        self.register_new(&rel, ItemKind::Notebook, Some(notebook.id().as_str()))?;
         self.index_refresh(&[rel.as_str()]);
+        self.notify(ChangeKind::Tree, None);
         self.item(&rel)
-    }
-
-    /// Makes the documents of notes the core just put at `rels` match their
-    /// files. A path can have log records left by an earlier note there
-    /// (renamed, moved or trashed since); those would otherwise come back.
-    /// `doc_ids` is the set from [`crate::crdt::log::CrdtLog::doc_ids`] when
-    /// the caller has it.
-    pub(crate) fn adopt_notes(
-        &self,
-        rels: &[String],
-        doc_ids: Option<&std::collections::HashSet<String>>,
-    ) -> Result<()> {
-        let owned;
-        let ids = match doc_ids {
-            Some(ids) => ids,
-            None => {
-                owned = self.log().doc_ids()?;
-                &owned
-            }
-        };
-        for rel in rels {
-            if !ids.contains(&note_doc_id(rel)) {
-                continue;
-            }
-            let abs = paths::fs_path(self.root(), rel);
-            let text = fs::read(&abs).at(&abs)?;
-            let Ok(text) = String::from_utf8(text) else {
-                continue;
-            };
-            let note = Note::open(Arc::clone(self.log()), rel.clone(), abs, None)?;
-            note.set_text_with_origin(&text, origin::IMPORT);
-            note.save()?;
-        }
-        Ok(())
     }
 
     /// Renames an item. For a note `new_name` is the name without `.md`, for
@@ -482,15 +458,30 @@ impl Library {
                     "{disk_name} already exists in this folder"
                 )));
             }
-            self.relocate(&item, &target)?;
+            self.relocate(&item, &target, None)?;
         }
         if item.kind == ItemKind::Notebook && item.name != new_name {
-            let notebook =
-                Notebook::open(Arc::clone(self.log()), paths::fs_path(self.root(), &target))?;
-            notebook.set_title(&new_name);
-            notebook.save()?;
+            let abs = paths::fs_path(self.root(), &target);
+            let shared = item
+                .notebook_id
+                .as_deref()
+                .and_then(|id| crate::ids::NotebookId::parse(id).ok())
+                .and_then(|id| self.open_notebook_if_live(&id));
+            match shared {
+                Some(book) => {
+                    let book = book.lock().unwrap_or_else(|e| e.into_inner());
+                    book.set_title(&new_name);
+                    book.save()?;
+                }
+                None => {
+                    let notebook = Notebook::open(Arc::clone(self.log()), abs)?;
+                    notebook.set_title(&new_name);
+                    notebook.save()?;
+                }
+            }
             self.index_refresh(&[target.as_str()]);
         }
+        self.notify(ChangeKind::Tree, None);
         self.item(&target)
     }
 
@@ -528,14 +519,32 @@ impl Library {
             },
         };
         let target = paths::join(&parent, &unique_name(&dir, &stem, &suffix)?);
-        self.relocate(&item, &target)?;
+        let parent_id = if parent.is_empty() {
+            None
+        } else {
+            Some(
+                self.id_locked(&parent)
+                    .ok_or_else(|| Error::NotFound(format!("folder {parent}")))?,
+            )
+        };
+        self.relocate(&item, &target, Some(parent_id))?;
+        self.notify(ChangeKind::Tree, None);
         self.item(&target)
     }
 
-    /// Moves `item` to the item path `target` on disk and brings notes,
+    /// Moves `item` to the item path `target` on disk and in the manifest
+    /// (a new name, and with `parent` a new folder), and brings open notes,
     /// links, the index and the recents along.
-    fn relocate(&self, item: &LibraryItem, target: &str) -> Result<()> {
+    fn relocate(
+        &self,
+        item: &LibraryItem,
+        target: &str,
+        parent: Option<Option<ItemId>>,
+    ) -> Result<()> {
         let old = item.path.clone();
+        let id = self
+            .id_locked(&old)
+            .ok_or_else(|| Error::NotFound(format!("item {old}")))?;
         let before: Vec<String> = self.walk("")?.into_iter().map(|s| s.path).collect();
         let moved: HashMap<String, String> = before
             .iter()
@@ -548,39 +557,17 @@ impl Library {
                 note.save()?;
             }
         }
-        let from = paths::fs_path(self.root(), &old);
-        let to = paths::fs_path(self.root(), paths::parent(target)).join(paths::name(target));
-        if from.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase() {
-            // A change of case only: go through a temporary name, for file
-            // systems that ignore case.
-            let tmp = from.with_file_name(format!(".{}.inkstead-tmp", paths::name(&old)));
-            fs::rename(&from, &tmp).at(&from)?;
-            fs::rename(&tmp, &to).at(&to)?;
-        } else {
-            fs::rename(&from, &to).at(&to)?;
+        self.move_on_disk(&old, target)?;
+        self.manifest
+            .set_name(&id, paths::name(target), origin::LOCAL_UI);
+        if let Some(parent) = parent {
+            self.manifest
+                .set_parent(&id, parent.as_ref(), &self.hlc.now(), origin::LOCAL_UI);
         }
-        // Notes: carry open ones over, and make sure no old document shows
-        // up at the new paths.
-        let doc_ids = self.log().doc_ids()?;
-        let mut to_adopt = Vec::new();
-        for (from_path, to_path) in &moved {
-            if !to_path.ends_with(".md") {
-                continue;
-            }
-            match self.take_open_note(from_path) {
-                Some(note) => {
-                    let abs = paths::fs_path(self.root(), to_path);
-                    note.relocate(
-                        to_path.clone(),
-                        abs,
-                        doc_ids.contains(&note_doc_id(to_path)),
-                    )?;
-                    self.register_note(to_path, &note);
-                }
-                None => to_adopt.push(to_path.clone()),
-            }
-        }
-        self.adopt_notes(&to_adopt, Some(&doc_ids))?;
+        self.commit_manifest()?;
+        self.cache.move_items(&old, target)?;
+        self.cache.move_files(&old, target)?;
+        self.follow_move(&old, target);
         crate::relink::update_links(self, &before, &moved)?;
         self.index_refresh(&[old.as_str(), target]);
         self.rename_recents(&old, target);
@@ -615,12 +602,18 @@ impl Library {
             (false, None) => String::new(),
         };
         let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
-        crate::util::write_atomic(&dir.join(&name), &bytes)?;
+        let abs = dir.join(&name);
+        crate::util::write_atomic(&abs, &bytes)?;
         let rel = paths::join(&parent, &name);
         if as_note {
-            self.adopt_notes(std::slice::from_ref(&rel), None)?;
+            let id = self.register_new(&rel, ItemKind::Note, None)?;
+            self.adopt_note_file(&id, &rel, true)?;
+        } else {
+            self.register_new(&rel, ItemKind::File, None)?;
+            self.log().wrote_file(&abs, &bytes);
         }
         self.index_refresh(&[rel.as_str()]);
+        self.notify(ChangeKind::Tree, None);
         self.item(&rel)
     }
 }

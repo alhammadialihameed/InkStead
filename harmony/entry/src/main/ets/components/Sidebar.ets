@@ -10,6 +10,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { InkIcon } from './InkIcon';
 
 const SIDEBAR_TAGS_MAX = 12;
@@ -29,8 +30,8 @@ class FolderRow {
 
 /**
  * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
- * tree, Tags with the tag tree, Voice notes, Study, Tasks, Trash, then sync status and the
- * settings gear at the bottom.
+ * tree, Tags with the tag tree, Voice notes, Study, Tasks, Trash, then the sync status card and
+ * the settings gear at the bottom.
  */
 @Component
 export struct Sidebar {
@@ -49,6 +50,8 @@ export struct Sidebar {
   onSelectTag: (tag: string) => void = () => {
   };
   onOpenSettings: () => void = () => {
+  };
+  onOpenSync: () => void = () => {
   };
 
   aboutToAppear(): void {
@@ -228,10 +231,7 @@ export struct Sidebar {
   @Builder
   footer() {
     Row({ space: Spacing.s2 }) {
-      InkIcon({ path: IconPaths.synced, iconSize: 20, color: this.c().onSurfaceMuted })
-      Text($r('app.string.sync_status_local'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
+      SyncStatusCard({ onOpen: () => this.onOpenSync() })
         .layoutWeight(1)
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.settings, color: this.c().onSurface })
@@ -244,7 +244,7 @@ export struct Sidebar {
       .onClick(() => this.onOpenSettings())
     }
     .width('100%')
-    .padding(edges(Spacing.s4, Spacing.s2, Spacing.s1, Spacing.s1))
+    .padding(edges(Spacing.s3, Spacing.s2, Spacing.s2, Spacing.s2))
   }
 
   private addFolders(api: LibraryApi, path: string, depth: number, rows: FolderRow[]): void {

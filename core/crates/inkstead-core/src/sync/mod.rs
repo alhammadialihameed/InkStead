@@ -1,0 +1,768 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Live sync through an inkstead-sync server (SYN-04 to SYN-12, SYN-18).
+//!
+//! A library is one space on the server. The person who owns it has an
+//! identity key; each device has its own device and box keys. Everything
+//! the server stores is encrypted with the library key of the current
+//! epoch (see [`crypto`]). The protocol is in `docs/sync-protocol.md`; how
+//! this client uses it is in `docs/formats/sync-client.md`.
+//!
+//! All network work runs on one tokio runtime owned by the core. Calls
+//! from the apps return at once; only [`join_library`] and
+//! [`recover_library`] wait for the network.
+
+pub(crate) mod blobs;
+pub(crate) mod config;
+pub(crate) mod crypto;
+pub(crate) mod engine;
+pub(crate) mod http;
+pub(crate) mod pairing;
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use inkstead_sync_proto::Message as _;
+use inkstead_sync_proto::signing::{device_entry_signing_bytes, membership_entry_signing_bytes};
+use inkstead_sync_proto::v1::{DeviceAction, DeviceListEntry, MemberAction, MembershipEntry, Role};
+use reqwest::Method;
+use serde_json::json;
+
+use self::config::{Shared, SyncConfig};
+use self::crypto::{BoxKey, SignKey, person_meta_key, random, recovery_keys, seal};
+use self::engine::{Engine, seal_meta};
+use self::http::{Api, split_invite};
+use crate::crdt::stored_state;
+use crate::error::{Error, Result};
+use crate::library::{
+    ChangeKind, DEVICE_NAME_KEY, INKSTEAD_DIR, LIBRARY_FILE, Library, OpenOptions,
+};
+use crate::util::{b64_encode, now_ms};
+
+/// The state shown in the sync status chip (SYN-12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SyncState {
+    Off,
+    Connecting,
+    Online,
+    Offline,
+    Error,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncStatus {
+    pub state: SyncState,
+    pub server: Option<String>,
+    /// Local updates not yet acknowledged by the server.
+    pub pending: u32,
+    pub last_synced_ms: i64,
+    pub device_count: u32,
+    /// What went wrong, in English, for the status card and diagnostics.
+    pub message: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceInfo {
+    /// The device key, base64url.
+    pub id: String,
+    pub name: String,
+    /// `ipados`, `ios`, `android`, `harmonyos`.
+    pub platform: String,
+    pub last_seen_ms: i64,
+    pub this_device: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PairingOffer {
+    /// Show as a QR code as it is.
+    pub qr_payload: String,
+    /// The typed code: 8 groups of 4 characters.
+    pub code: String,
+    pub expires_ms: i64,
+}
+
+/// The core's runtime for network work.
+pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("inkstead-sync")
+            .enable_all()
+            .build()
+            .expect("the sync runtime starts")
+    })
+}
+
+/// The sync engine of a library, when sync is on.
+#[derive(Default)]
+pub(crate) struct SyncSlot {
+    pub(crate) inner: Mutex<Option<Arc<Engine>>>,
+}
+
+impl Drop for SyncSlot {
+    fn drop(&mut self) {
+        if let Some(engine) = self.inner.get_mut().ok().and_then(Option::take) {
+            engine.stop();
+        }
+    }
+}
+
+fn platform_ok(platform: &str) -> Result<()> {
+    if platform.is_empty() || platform.len() > 32 {
+        return Err(Error::InvalidArgument(format!(
+            "{platform:?} is not a platform name"
+        )));
+    }
+    Ok(())
+}
+
+/// Puts the full state of every document in the outbox (the first upload).
+fn enqueue_everything(lib: &Library) -> Result<()> {
+    let mut docs: Vec<String> = lib.log().doc_ids()?.into_iter().collect();
+    // The manifest and settings first, so other devices see the tree early.
+    docs.sort_by_key(|d| {
+        (
+            d != crate::manifest::MANIFEST_DOC,
+            d != crate::penbox::SETTINGS_DOC,
+            d.clone(),
+        )
+    });
+    let now = now_ms();
+    for doc in docs {
+        if doc.starts_with("md:") && !doc.starts_with("md:i-") {
+            // History of an M2 note under its old path id; the note has
+            // its own document now.
+            continue;
+        }
+        if let Some(state) = stored_state(lib.log(), &doc)? {
+            lib.cache.push_outbox(&doc, &state, now)?;
+        }
+    }
+    Ok(())
+}
+
+/// The recovery bundle: everything a device needs to rejoin.
+fn recovery_bundle(shared: &Shared) -> Result<(Vec<u8>, Vec<u8>)> {
+    let secret = shared
+        .recovery_secret()
+        .ok_or_else(|| Error::Sync("no recovery code".into()))?;
+    let (rid, key) = recovery_keys(&secret);
+    let json = serde_json::to_vec(shared).map_err(|e| Error::Sync(e.to_string()))?;
+    Ok((
+        rid.to_vec(),
+        crypto::encrypt(&key, &json, b"inkstead-recovery-v1")?,
+    ))
+}
+
+pub(crate) async fn upload_recovery(api: &Api, token: &str, shared: &Shared) -> Result<()> {
+    let (rid, bundle) = recovery_bundle(shared)?;
+    api.bytes(
+        Method::PUT,
+        &format!("/v1/recovery/{}", b64_encode(&rid)),
+        Some(token),
+        Some((bundle, Vec::new())),
+    )
+    .await?;
+    Ok(())
+}
+
+/// Registers the person, this device and the library space (the first
+/// device of a library). Safe to repeat.
+pub(crate) async fn register(engine: &Engine) -> Result<()> {
+    let cfg = engine.config();
+    let api = &engine.api;
+    let device = cfg.device();
+    let identity = cfg.shared.identity();
+    let meta = seal_meta(
+        &person_meta_key(&cfg.shared.identity_seed()),
+        &cfg.device_name,
+        &cfg.platform,
+    )?;
+    let entry = DeviceListEntry {
+        idx: 0,
+        prev_hash: Vec::new(),
+        action: DeviceAction::Add as i32,
+        device_pk: device.public.to_vec(),
+        box_pk: cfg.boxes().public.to_vec(),
+        at_ms: cfg.created_ms,
+        sealed_meta: meta,
+    };
+    let entry_bytes = entry.encode_to_vec();
+    let challenge = api.challenge(&device.public).await?;
+    let time_ms = now_ms();
+    let mut body = json!({
+        "identity_pk": b64_encode(&identity.public),
+        "device_entry": {
+            "entry": b64_encode(&entry_bytes),
+            "sig": b64_encode(&identity.sign(&device_entry_signing_bytes(&entry_bytes))),
+        },
+        "challenge": b64_encode(&challenge),
+        "time_ms": time_ms,
+        "server_url": api.base,
+        "device_sig": b64_encode(&api.auth_signature(&device, &challenge, time_ms)),
+    });
+    if let Some(invite) = &cfg.invite {
+        body["invite"] = json!(invite);
+    }
+    let v = api
+        .json(Method::POST, "/v1/persons", None, Some(body))
+        .await?;
+    let token = v["token"]
+        .as_str()
+        .ok_or_else(|| Error::Sync("the server sent no token".into()))?
+        .to_owned();
+    api.set_token(
+        token.clone(),
+        v["expires_ms"].as_i64().unwrap_or(now_ms() + 3_000_000),
+    );
+    let member = MembershipEntry {
+        idx: 0,
+        prev_hash: Vec::new(),
+        action: MemberAction::Add as i32,
+        person_id: identity.public.to_vec(),
+        role: Role::Owner as i32,
+        at_ms: cfg.created_ms,
+        signer: identity.public.to_vec(),
+    };
+    let member_bytes = member.encode_to_vec();
+    api.json(
+        Method::POST,
+        "/v1/spaces",
+        Some(&token),
+        Some(json!({
+            "space_id": b64_encode(&cfg.shared.space_id),
+            "kind": "library",
+            "membership": {
+                "entry": b64_encode(&member_bytes),
+                "sig": b64_encode(&identity.sign(&membership_entry_signing_bytes(&member_bytes))),
+            },
+        })),
+    )
+    .await?;
+    for epoch in cfg.shared.keys.keys() {
+        if let Some(key) = cfg.shared.key(*epoch) {
+            let sealed = seal(&key, &cfg.boxes().public)?;
+            api.put_keybox(
+                &token,
+                &cfg.shared.space_id,
+                &device.public,
+                *epoch,
+                &sealed,
+            )
+            .await?;
+        }
+    }
+    upload_recovery(api, &token, &cfg.shared).await?;
+    engine.update_config(|c| {
+        c.registered = true;
+        c.invite = None;
+    })
+}
+
+impl Library {
+    /// Opens a library for the apps: shared, and syncing when sync was
+    /// turned on for it on this device.
+    pub fn open_shared(root: impl AsRef<Path>, options: OpenOptions) -> Result<Arc<Library>> {
+        let lib = Arc::new(Library::open_with(root, options)?);
+        lib.start_sync_if_set_up()?;
+        Ok(lib)
+    }
+
+    fn start_sync_if_set_up(self: &Arc<Self>) -> Result<()> {
+        let Some(dir) = self.data_dir() else {
+            return Ok(());
+        };
+        let Some(cfg) = SyncConfig::load(&dir)? else {
+            return Ok(());
+        };
+        self.start_engine(dir, cfg)
+    }
+
+    fn start_engine(self: &Arc<Self>, dir: PathBuf, cfg: SyncConfig) -> Result<()> {
+        let _ = self.cache.set(DEVICE_NAME_KEY, cfg.device_name.as_bytes());
+        self.hub.outbox_on.store(true, Ordering::SeqCst);
+        let engine = Engine::start(self, dir, cfg)?;
+        let old = self
+            .sync
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .replace(engine);
+        if let Some(old) = old {
+            old.stop();
+        }
+        self.notify(ChangeKind::Status, None);
+        Ok(())
+    }
+
+    pub(crate) fn sync_engine(&self) -> Option<Arc<Engine>> {
+        self.sync
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    fn engine_or_err(&self) -> Result<Arc<Engine>> {
+        self.sync_engine()
+            .ok_or_else(|| Error::InvalidArgument("sync is off for this library".into()))
+    }
+
+    /// The sync status (SYN-12).
+    pub fn sync_status(&self) -> SyncStatus {
+        match self.sync_engine() {
+            Some(engine) => engine.status(),
+            None => SyncStatus {
+                state: SyncState::Off,
+                server: None,
+                pending: 0,
+                last_synced_ms: 0,
+                device_count: 1,
+                message: None,
+            },
+        }
+    }
+
+    /// Turns sync on for the first device of a library: makes the keys,
+    /// the recovery code and the space, and uploads everything. Returns at
+    /// once; registration and the upload run in the background (the status
+    /// shows how far they are). `server_url` may carry an invite
+    /// (`?invite=` or an `inkstead://server` link).
+    pub fn enable_sync(
+        self: &Arc<Self>,
+        server_url: &str,
+        device_name: &str,
+        platform: &str,
+    ) -> Result<SyncStatus> {
+        platform_ok(platform)?;
+        let dir = self.data_dir().ok_or_else(|| {
+            Error::InvalidArgument("sync needs the app data folder (open_library_with)".into())
+        })?;
+        if let Some(engine) = self.sync_engine() {
+            return Ok(engine.status());
+        }
+        let (url, invite) = split_invite(server_url);
+        let url = http::normalize_server_url(&url)?;
+        let mut shared = Shared {
+            server_url: url,
+            identity_seed: random::<32>().to_vec(),
+            space_id: random::<16>().to_vec(),
+            library_id: self.id().to_owned(),
+            library_name: self.name().to_owned(),
+            keys: Default::default(),
+            recovery_secret: random::<28>().to_vec(),
+        };
+        shared.set_key(1, &random::<32>());
+        let cfg = SyncConfig {
+            shared,
+            device_seed: random::<32>().to_vec(),
+            box_seed: random::<32>().to_vec(),
+            device_name: device_name.trim().to_owned(),
+            platform: platform.to_owned(),
+            registered: false,
+            invite,
+            created_ms: now_ms(),
+        };
+        cfg.save(&dir)?;
+        self.cache.clear_outbox()?;
+        self.cache.remove(engine::LAST_SEQ_KEY)?;
+        enqueue_everything(self)?;
+        self.start_engine(dir, cfg)?;
+        Ok(self.sync_status())
+    }
+
+    /// Stops syncing on this device. The library and its files stay; the
+    /// keys for this library are forgotten here.
+    pub fn disable_sync(&self) -> Result<()> {
+        let engine = self
+            .sync
+            .inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(engine) = engine {
+            engine.stop();
+        }
+        self.hub.outbox_on.store(false, Ordering::SeqCst);
+        self.cache.clear_outbox()?;
+        self.cache.remove(engine::LAST_SEQ_KEY)?;
+        if let Some(dir) = self.data_dir() {
+            SyncConfig::remove(&dir)?;
+        }
+        self.notify(ChangeKind::Status, None);
+        Ok(())
+    }
+
+    /// An offer to add a device (SYN-06), valid for 5 minutes. The offer
+    /// waits in the background; the new device joins with
+    /// [`join_library`].
+    pub fn pairing_offer(&self) -> Result<PairingOffer> {
+        let engine = self.engine_or_err()?;
+        if !engine.config().registered {
+            return Err(Error::Sync(
+                "sync is still being set up; try again in a moment".into(),
+            ));
+        }
+        pairing::offer(&engine)
+    }
+
+    /// The person's devices, as last read from the server.
+    pub fn devices(&self) -> Vec<DeviceInfo> {
+        self.sync_engine().map(|e| e.devices()).unwrap_or_default()
+    }
+
+    /// Removes a device from sync and rotates the library key (SYN-08).
+    /// Runs in the background; the status reports a failure.
+    pub fn revoke_device(&self, id: &str) -> Result<()> {
+        let engine = self.engine_or_err()?;
+        let device_pk = crate::util::b64_decode(id)
+            .filter(|b| b.len() == 32)
+            .ok_or_else(|| Error::InvalidArgument(format!("{id:?} is not a device id")))?;
+        if device_pk == engine.config().device().public {
+            return Err(Error::InvalidArgument(
+                "this device can't remove itself; turn sync off instead".into(),
+            ));
+        }
+        let task = Arc::clone(&engine);
+        runtime().spawn(async move {
+            if let Err(e) = revoke(&task, &device_pk).await {
+                let state = task.status().state;
+                task.set_state_message(state, Some(format!("Removing the device failed: {e}")));
+            }
+        });
+        Ok(())
+    }
+
+    /// The recovery code (SYN-08): 12 groups of 4 characters.
+    pub fn recovery_code(&self) -> Result<String> {
+        let engine = self.engine_or_err()?;
+        let secret = engine
+            .config()
+            .shared
+            .recovery_secret()
+            .ok_or_else(|| Error::Sync("no recovery code".into()))?;
+        Ok(crypto::recovery_code(&secret))
+    }
+
+    /// The apps report network changes here.
+    pub fn set_online(&self, online: bool) {
+        if let Some(engine) = self.sync_engine() {
+            engine.set_online(online);
+        }
+    }
+
+    /// The app went to the background: the connection closes and files
+    /// still behind are written.
+    pub fn pause(&self) -> Result<()> {
+        if let Some(engine) = self.sync_engine() {
+            engine.set_paused(true);
+        }
+        let _guard = self.lock_tree();
+        self.write_dirty()?;
+        self.compact_if_needed()?;
+        Ok(())
+    }
+
+    /// Compacts this device's log when it has grown (SYN-03).
+    pub(crate) fn compact_if_needed(&self) -> Result<usize> {
+        let stats = self.log().stats()?;
+        if stats.own_records < 2_000 && stats.own_segment_bytes < 16 * 1024 * 1024 {
+            return Ok(0);
+        }
+        self.compact_log()
+    }
+
+    /// Compacts this device's log now: every document's records become one.
+    pub fn compact_log(&self) -> Result<usize> {
+        self.log().compact(&Default::default())
+    }
+
+    /// The app came back: the folder is read again for changes made
+    /// outside Inkstead (SYN-02), and sync reconnects.
+    pub fn resume(&self) -> Result<()> {
+        {
+            let _guard = self.lock_tree();
+            self.write_dirty()?;
+            self.reconcile_locked(true, &Default::default())?;
+        }
+        if let Some(engine) = self.sync_engine() {
+            engine.set_paused(false);
+            engine.sync_now();
+        }
+        Ok(())
+    }
+
+    /// Connects now instead of waiting for the next retry.
+    pub fn sync_now(&self) {
+        if let Some(engine) = self.sync_engine() {
+            engine.sync_now();
+            engine.run_blobs();
+        }
+    }
+
+    /// Sets the blob of a file item (after its upload).
+    pub(crate) fn set_blob(
+        &self,
+        id: &crate::ids::ItemId,
+        blob: &crate::manifest::BlobRef,
+    ) -> Result<()> {
+        let _guard = self.lock_tree();
+        self.manifest
+            .set_blob(id, Some(blob), crate::crdt::origin::LOCAL_UI);
+        self.commit_manifest()
+    }
+
+    /// Writes the tree again (after blobs arrived).
+    pub(crate) fn write_tree(&self) -> Result<()> {
+        let _guard = self.lock_tree();
+        self.reconcile_locked(false, &Default::default())?;
+        Ok(())
+    }
+
+    /// Test hook: waits until sync has caught up (first catch-up done and
+    /// the outbox empty), at most `timeout_ms`.
+    #[doc(hidden)]
+    pub fn wait_synced_for_test(&self, timeout_ms: u64) -> bool {
+        let Some(engine) = self.sync_engine() else {
+            return false;
+        };
+        let deadline = std::time::Instant::now() + Duration::from_millis(timeout_ms);
+        let live = runtime().block_on(engine.wait_live(Duration::from_millis(timeout_ms)));
+        if !live {
+            return false;
+        }
+        while std::time::Instant::now() < deadline {
+            if self.cache.outbox_len() == 0 {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+}
+
+async fn revoke(engine: &Arc<Engine>, device_pk: &[u8]) -> Result<()> {
+    let cfg = engine.config();
+    let token = engine.api.device_token(&cfg.device()).await?;
+    let list = engine.refresh_devices().await?;
+    if !list.is_active(device_pk) {
+        return Ok(());
+    }
+    engine
+        .api
+        .append_device_entry(
+            &token,
+            &cfg.shared.identity(),
+            &list,
+            DeviceAction::Remove,
+            device_pk,
+            &[],
+            Vec::new(),
+        )
+        .await?;
+    // A new key for the devices that remain.
+    let epoch = cfg.shared.current_epoch() + 1;
+    let key: [u8; 32] = random();
+    let list = engine.refresh_devices().await?;
+    let mut boxes = Vec::new();
+    for d in list.active() {
+        boxes.push(json!({ "device": b64_encode(&d.device_pk), "sealed": b64_encode(&seal(&key, &d.box_pk)?) }));
+    }
+    engine
+        .api
+        .json(
+            Method::PUT,
+            &format!("/v1/spaces/{}/keyboxes", b64_encode(&cfg.shared.space_id)),
+            Some(&token),
+            Some(json!({ "epoch": epoch, "keyboxes": boxes })),
+        )
+        .await?;
+    engine.update_config(|c| c.shared.set_key(epoch, &key))?;
+    upload_recovery(&engine.api, &token, &engine.config().shared).await?;
+    engine.sync_now();
+    Ok(())
+}
+
+/// Prepares `target_dir` for a library that comes from another device:
+/// `library.json` with the library's id and name.
+fn prepare_target(target: &Path, shared: &Shared) -> Result<()> {
+    let hidden = target.join(INKSTEAD_DIR);
+    let path = hidden.join(LIBRARY_FILE);
+    if let Ok(bytes) = std::fs::read(&path) {
+        let info: crate::library::LibraryInfo =
+            serde_json::from_slice(&bytes).map_err(|source| Error::Json {
+                path: path.clone(),
+                source,
+            })?;
+        if info.id != shared.library_id {
+            return Err(Error::InvalidArgument(
+                "this folder already holds another library; choose an empty folder".into(),
+            ));
+        }
+        return Ok(());
+    }
+    std::fs::create_dir_all(&hidden).map_err(|source| Error::Io {
+        path: hidden.clone(),
+        source,
+    })?;
+    let info = json!({
+        "id": shared.library_id,
+        "name": shared.library_name,
+        "format": crate::library::LIBRARY_FORMAT,
+        "created": crate::util::rfc3339_utc(now_ms()),
+    });
+    crate::util::write_atomic(&path, crate::util::to_pretty_json(&info).as_bytes())
+}
+
+/// Opens the joined library and waits until the manifest is in.
+fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<Arc<Library>> {
+    let target = PathBuf::from(target_dir);
+    std::fs::create_dir_all(&target).map_err(|source| Error::Io {
+        path: target.clone(),
+        source,
+    })?;
+    prepare_target(&target, &cfg.shared)?;
+    let app_data = PathBuf::from(app_data_dir);
+    let data_dir = app_data.join("libraries").join(&cfg.shared.library_id);
+    cfg.save(&data_dir)?;
+    let lib = Library::open_shared(
+        &target,
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(app_data),
+        },
+    )?;
+    if let Some(engine) = lib.sync_engine() {
+        let live = runtime().block_on(engine.wait_live(Duration::from_secs(60)));
+        if !live {
+            // Content keeps arriving; the status shows the problem.
+            let _ = live;
+        }
+    }
+    Ok(lib)
+}
+
+/// Joins a library from another device (SYN-06), with the QR payload or
+/// the typed code (then `server_url` is needed). Waits for the network:
+/// call it off the main thread. Returns once the folder tree is in; the
+/// content keeps arriving in the background.
+pub fn join_library(
+    offer: &str,
+    server_url: Option<&str>,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<Arc<Library>> {
+    platform_ok(platform)?;
+    let parsed = pairing::parse_offer(offer, server_url)?;
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let shared = runtime().block_on(pairing::join(
+        &parsed,
+        &device,
+        &boxes,
+        device_name,
+        platform,
+    ))?;
+    let cfg = SyncConfig {
+        shared,
+        device_seed: device_seed.to_vec(),
+        box_seed: box_seed.to_vec(),
+        device_name: device_name.trim().to_owned(),
+        platform: platform.to_owned(),
+        registered: true,
+        invite: None,
+        created_ms: now_ms(),
+    };
+    finish_join(target_dir, app_data_dir, cfg)
+}
+
+/// Recovers a library with its recovery code on a new device (SYN-08).
+/// Waits for the network: call it off the main thread.
+pub fn recover_library(
+    recovery_code: &str,
+    server_url: &str,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<Arc<Library>> {
+    platform_ok(platform)?;
+    let secret = crypto::parse_recovery_code(recovery_code).ok_or_else(|| {
+        Error::InvalidArgument("this recovery code is not valid; check each group".into())
+    })?;
+    let (rid, key) = recovery_keys(&secret);
+    let api = Api::new(&split_invite(server_url).0)?;
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let shared = runtime().block_on(async {
+        let (_, bundle) = api
+            .bytes(
+                Method::GET,
+                &format!("/v1/recovery/{}", b64_encode(&rid)),
+                None,
+                None,
+            )
+            .await
+            .map_err(|_| {
+                Error::Sync("No library was found for this recovery code on this server.".into())
+            })?;
+        let json = crypto::decrypt(&key, &bundle, b"inkstead-recovery-v1")
+            .map_err(|_| Error::Sync("The recovery data can't be opened with this code.".into()))?;
+        let mut shared: Shared = serde_json::from_slice(&json)
+            .map_err(|_| Error::Sync("The recovery data can't be read.".into()))?;
+        shared.server_url = api.base.clone();
+        // Add this device with the person's identity key.
+        let identity = shared.identity();
+        let (id_token, _) = api.login(&identity).await?;
+        let list = api.device_list(&id_token, &identity.public).await?;
+        let meta = seal_meta(
+            &person_meta_key(&shared.identity_seed()),
+            device_name,
+            platform,
+        )?;
+        api.append_device_entry(
+            &id_token,
+            &identity,
+            &list,
+            DeviceAction::Add,
+            &device.public,
+            &boxes.public,
+            meta,
+        )
+        .await?;
+        let token = api.device_token(&device).await?;
+        for epoch in shared.keys.keys() {
+            if let Some(k) = shared.key(*epoch) {
+                api.put_keybox(
+                    &token,
+                    &shared.space_id,
+                    &device.public,
+                    *epoch,
+                    &seal(&k, &boxes.public)?,
+                )
+                .await?;
+            }
+        }
+        Ok::<Shared, Error>(shared)
+    })?;
+    let cfg = SyncConfig {
+        shared,
+        device_seed: device_seed.to_vec(),
+        box_seed: box_seed.to_vec(),
+        device_name: device_name.trim().to_owned(),
+        platform: platform.to_owned(),
+        registered: true,
+        invite: None,
+        created_ms: now_ms(),
+    };
+    finish_join(target_dir, app_data_dir, cfg)
+}

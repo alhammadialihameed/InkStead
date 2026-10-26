@@ -10,7 +10,7 @@ package org.inkstead.app.library
  *
  * Items are addressed by their path relative to the library root, with "/" separators and NFC
  * normalized. The root is "". Paths are only kept in app-local settings (view and sort per
- * folder); stable ids arrive with sync.
+ * folder); the core maps them to the stable ids that sync uses.
  *
  * This package has no Android imports, so its logic is tested on the JVM.
  */
@@ -102,5 +102,8 @@ interface NoteHandle {
     fun redo(): Boolean
     fun canUndo(): Boolean
     fun canRedo(): Boolean
+
+    /** Edits other devices made since the last call, to apply in order. Empty when none. */
+    fun takeRemoteEdits(): List<RemoteTextEdit>
     fun save()
 }

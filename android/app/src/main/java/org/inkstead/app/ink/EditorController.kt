@@ -124,6 +124,9 @@ class EditorController(
     private val sceneListeners = ArrayList<() -> Unit>()
     var onMessage: (EditorMessage) -> Unit = {}
 
+    /** Called with the page id each time a page comes on screen, for "continue where you left off". */
+    var onPageShown: (String) -> Unit = {}
+
     init {
         val presets = runCatching { library.penPresets() }.getOrDefault(PenDefaults.presets)
         state = EditorState(
@@ -168,9 +171,13 @@ class EditorController(
     private fun loadPage(index: Int) {
         val summary = state.pages[index]
         val handle = pageHandle(summary.id)
+        // The strokes read below already hold what other devices sent; drop it from the queue so
+        // it is not applied a second time.
+        runCatching { handle.takeRemoteChange() }
         scene.reset(handle.summary(), handle.strokes())
         update { it.copy(currentIndex = index, selection = null, canUndo = handle.canUndo(), canRedo = handle.canRedo()) }
         sceneChanged()
+        onPageShown(summary.id)
     }
 
     // Tools and pens
@@ -340,6 +347,14 @@ class EditorController(
 
     // Pages
 
+    /** Opens the page with [pageId], as when continuing from another device. False when it is gone. */
+    fun goToPageId(pageId: String): Boolean {
+        val index = state.pages.indexOfFirst { it.id == pageId }
+        if (index < 0) return false
+        goToPage(index)
+        return true
+    }
+
     fun goToPage(index: Int) {
         if (index !in state.pages.indices || index == state.currentIndex) return
         scheduleSave(state.currentPage.id, now = true)
@@ -407,6 +422,51 @@ class EditorController(
             scene.updateSummary(pages[index])
             sceneChanged()
         }
+    }
+
+    // Other devices
+
+    /**
+     * Brings in what other devices changed in this notebook: added, moved or deleted pages, and
+     * strokes on the open pages. Local undo history stays; the core keeps it consistent.
+     */
+    fun remoteChanged() {
+        val pages = runCatching { notebook.pages() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val currentId = state.currentPage.id
+        if (pages != state.pages) {
+            val index = pages.indexOfFirst { it.id == currentId }
+            openPages.keys.retainAll(pages.map { it.id }.toSet())
+            if (index < 0) {
+                // The page on screen was deleted on another device: show its neighbour.
+                val next = state.currentIndex.coerceAtMost(pages.lastIndex)
+                update { it.copy(pages = pages, currentIndex = next) }
+                loadPage(next)
+                return
+            }
+            update { it.copy(pages = pages, currentIndex = index) }
+            scene.updateSummary(pages[index])
+        }
+        val touched = ArrayList<String>()
+        for ((id, handle) in openPages.toList()) {
+            val change = runCatching { handle.takeRemoteChange() }.getOrNull() ?: continue
+            if (change.isEmpty) continue
+            touched += id
+            if (id == currentId) {
+                scene.apply(change)
+                val selection = state.selection?.takeUnless { sel -> sel.ids.any { it in change.removed } }
+                update { it.copy(selection = selection, canUndo = handle.canUndo(), canRedo = handle.canRedo()) }
+            }
+        }
+        if (touched.isNotEmpty()) {
+            update { st -> st.copy(savedVersions = st.savedVersions + touched.associateWith { (st.savedVersions[it] ?: 0) + 1 }) }
+        }
+        sceneChanged()
+    }
+
+    /** Reloads the pen box after another device changed the presets (SYN-10). */
+    fun presetsChanged() {
+        val presets = runCatching { library.penPresets() }.getOrNull() ?: return
+        update { it.copy(presets = presets, activePresetId = it.activePresetId?.takeIf { id -> presets.any { p -> p.id == id } }) }
     }
 
     fun pageSvg(pageId: String): String = runCatching { notebook.pageSvg(pageId) }.getOrDefault("")

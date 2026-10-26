@@ -1,6 +1,6 @@
 # Library format, version 1
 
-A library is a regular folder. Inkstead adds one hidden folder, `.inkstead/`, and otherwise stores notes as files that other programs can open. This document describes the layout exactly as `inkstead-core` reads and writes it in M2 (`core/crates/inkstead-core/src/library.rs`, `tree.rs`, `trash.rs`, `ignore.rs`, `relink.rs`, `book.rs`, `doc/`, `penbox.rs`, `template.rs`, `crdt/`). The page files are described in [ink-format.md](ink-format.md).
+A library is a regular folder. Inkstead adds one hidden folder, `.inkstead/`, and otherwise stores notes as files that other programs can open. This document describes the layout exactly as `inkstead-core` reads and writes it in M2b (`core/crates/inkstead-core/src/library.rs`, `manifest.rs`, `materialize.rs`, `cache.rs`, `tree.rs`, `trash.rs`, `ignore.rs`, `relink.rs`, `book.rs`, `doc/`, `penbox.rs`, `template.rs`, `crdt/`). The page files are described in [ink-format.md](ink-format.md); what a device keeps for sync, and what goes to the server, in [sync-client.md](sync-client.md).
 
 ## Layout
 
@@ -12,11 +12,12 @@ MyLibrary/
 │   ├── local/
 │   │   └── device.json          this copy's device id (M0 fallback, see below)
 │   ├── trash/
-│   │   ├── t-<ULID>/            one folder per trashed item
+│   │   ├── i-<ULID>/            one folder per trashed item, named by its item id
 │   │   │   └── Old note.md      the item itself, under its name
-│   │   └── t-<ULID>.json        where it came from
+│   │   └── i-<ULID>.json        where it came from
 │   └── crdt/
 │       ├── d-<ULID>/            one folder per device; only that device writes in it
+│       │   ├── pack-000001.pack compacted documents (SYN-03)
 │       │   ├── seg-000001.log
 │       │   └── seg-000002.log
 │       └── d-<ULID>/
@@ -33,18 +34,20 @@ MyLibrary/
     └── Cells.md
 ```
 
-Planned in the architecture but not written by the M2 core: `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, `.inkstead/covers/`, and the manifest document. The search index and caches never go in the library; they live in app-private storage (see [Search index](#search-index)).
+Planned in the architecture but not written by the M2 core: `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, and `.inkstead/covers/`. The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
 
 ## Opening a library
 
-`open_library(path)`:
+`open_library_with(path, app_data_dir, device_id)` (and the older `open_library(path)`, which keeps the cache in memory):
 
 1. Creates the folder if it does not exist. A path that is a file is refused.
 2. Creates `.inkstead/` if needed.
 3. Reads `.inkstead/library.json`, or creates it with a new id when it is missing.
-4. Chooses the device id: the one the app passes, or the one in `.inkstead/local/device.json` (created when missing).
-
-Nothing else is written on open.
+4. Chooses the device id: the one the app passes, or the one in `.inkstead/local/device.json` (created when missing). A library used before with another device id opens normally; the new id simply gets its own log folder.
+5. Opens the cache in `<app_data_dir>/libraries/<library id>/crdt-cache.sqlite`.
+6. Loads the [manifest](#manifest). The first time (a library from M2 or earlier, or a folder made by other apps) every item on disk gets an entry; a note's M2 history (document `md:<path>`) is copied to its new document as one snapshot record.
+7. Reads the folder for changes made outside Inkstead and writes what the manifest says (see [Changes made outside Inkstead](#changes-made-outside-inkstead)).
+8. Starts sync when `<app_data_dir>/libraries/<library id>/sync.json` exists.
 
 ## `.inkstead/library.json`
 
@@ -199,14 +202,18 @@ A page's `template` names its paper pattern. The apps draw it from the name with
 
 A missing template, or a name not in this table (for example one written by a newer version), is drawn blank and kept as it is.
 
-## Pen box
+## Pen box and synced settings
 
-The pen presets (PEN-09) live in a library-wide Yrs document with id `settings`, so they follow the library. Its roots:
+The pen presets (PEN-09), synced app settings (SYN-10) and each device's last position (SYN-11) live in a library-wide Yrs document with id `settings`, so they follow the library. Its roots:
 
 | Root | Content |
 |---|---|
 | `meta` | `schema` (1), `penboxSet` (true once the pen box was saved) |
 | `penbox` | preset id → map `name`, `order` (order key), `style` (the same value as a stroke's `style` in a page document: `tool`, `brush`, `color`, `width`, ...) |
+| `values` | setting key → a JSON value as a string (`theme`, `language`, `darkPages`, `editor.mode`, ...); written by `set_setting`, read by `setting` |
+| `positions` | device id → map `item` (item id), `path` (item path when written), `page` (page id or `""`), `at` (Unix ms), `device` (device name) |
+
+`handoff()` returns the newest position of another device when it is newer than this device's own, with the item's current path (found by item id, so it survives renames).
 
 Until `penboxSet` is true the apps show six defaults and nothing is written: `pen-ballpoint-black`, `pen-ballpoint-blue`, `pen-ballpoint-red` (ballpoint, 0.5 mm = 1.42 pt), `pen-fountain-black` (0.7 mm = 1.98 pt), `pen-pencil-gray` (0.6 mm = 1.7 pt) and `pen-highlighter-yellow` (5 mm = 14.17 pt), in the colors of the default palette. The ids are fixed, so two devices starting fresh never duplicate them. Saving replaces the whole list (at most 24); presets without an id get `pen-<ULID>`, and unchanged presets are not rewritten. There is no readable mirror file for the settings document.
 
@@ -260,7 +267,7 @@ Open notes are saved before a rename or move and follow it. Links in other notes
 
 ## Trash
 
-`trash_item(path)` moves the item into `.inkstead/trash/<id>/<name>`, where `<id>` is `t-` and a ULID and `<name>` the item's file or folder name, and writes `.inkstead/trash/<id>.json` next to that folder:
+`trash_item(path)` marks the item trashed in the manifest (`trashedAt`, `trashedBy`, `originalParent`, `trashedSv`), then moves it into `.inkstead/trash/<id>/<name>`, where `<id>` is the item id (`i-` and a ULID) and `<name>` the item's file or folder name, and writes `.inkstead/trash/<id>.json` next to that folder. Other devices do the same when the manifest change reaches them. Libraries from M2 may still hold `t-<ULID>` entries; they are listed and restored as before.
 
 ```json
 {
@@ -282,20 +289,22 @@ Open notes are saved before a rename or move and follow it. Links in other notes
 | `trashedMs` | integer | When it was trashed, Unix milliseconds. |
 | `device` | string | The device that trashed it. |
 
-Unknown fields are kept. The JSON file is written first (atomically), then the item is moved. A `t-*` folder without its JSON file (a crash in between) is still listed: name from the folder's single entry, kind from the entry, time from the folder's modification time, original folder the root.
+Unknown fields are kept. The JSON file is written first (atomically), then the item is moved. A trash folder without its JSON file (a crash in between) is still listed: name from the folder's single entry, kind from the entry, time from the folder's modification time, original folder from the manifest (the root for `t-` entries).
+
+An edit wins over a delete: when another device changed a trashed item's documents after it was trashed (their state is ahead of `trashedSv`), the item comes back to its folder by itself.
 
 Links to a trashed item are left as they are; they show as missing until it comes back.
 
 - `list_trash()` lists entries, newest first. `days_left` counts whole days, rounded up, until 30 days after `trashedMs`; 0 means due.
 - `restore_trash(id)` moves the item back into `originalParent`, or into the root when that folder no longer exists. A taken name gets ` (2)`, ` (3)`, .... Both trash files are removed.
-- `delete_trash(id)` and `empty_trash()` delete for good.
+- `delete_trash(id)` and `empty_trash()` delete for good, and remove the entries from the manifest.
 - `purge_trash(days)` deletes entries trashed more than `days` days ago; the apps call it with 30 at start.
 
 ## Markdown notes
 
 Any `*.md` file is a note. The file holds the whole note, front matter included; the core does not add anything to it.
 
-A note's document id is `md:` and its item path (for example `md:Courses/Cells.md`); there is no stable note id until the manifest (SYN-01). When the core renames or moves a note, the new path's document gets the note's full state as one update with origin `rename`. Log records already stored under the new path (left by an earlier note there that was renamed, moved or trashed) would otherwise come back. So whenever the core puts a note at a path, by create, rename, move, restore or import, and the log has records for that path, it loads that document, sets its text to the file's text (origin `import`) and saves. The file is the truth in that case.
+A note's document id is `md:` and its item id (for example `md:i-01JBX4P0000000000000000000`), so renames and moves leave the document as it is. In M2 the id was `md:` and the item path; the first open of such a library copies that history to the new id (see [Opening a library](#opening-a-library)).
 
 ### Links
 
@@ -365,14 +374,15 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 |---|---|
 | `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`) |
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
-| `md:<relative path>` | `body` (text: the whole file), `meta` (map: `schema`) |
-| `settings` | `meta`, `penbox`, see [Pen box](#pen-box) |
+| `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`) |
+| `manifest` | `meta`, `entries`, see [Manifest](#manifest) |
+| `settings` | `meta`, `penbox`, `values`, `positions`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
 
-`schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a document, `rename` for link updates and for a note's state copied to its new path. Note undo tracks only `local-ui`.
+`schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a document (and changes made outside Inkstead), `rename` for link updates. Note undo tracks only `local-ui`.
 
 A page is its own document rather than a Yrs subdocument of the notebook, so a page is loaded only when it is opened.
 
-When a document has no records in any log but its file exists (a page made by another app, a library copied without `.inkstead/`), the file is imported into a new document. Two devices that import the same file independently would each insert its content; for notebooks and pages this is harmless (the same keys get the same values), for Markdown notes the text would appear twice. The manifest and external-change handling (SYN-01, SYN-02) remove this case.
+When a document has no records in any log but its file exists (a page made by another app, a library copied without `.inkstead/`), the file is imported into a new document. Two devices that import the same file independently would each insert its content; for notebooks and pages this is harmless (the same keys get the same values), for Markdown notes the text would appear twice. Since M2b a note's document is keyed by its item id, and a new item gets a new id, so this happens only when two devices create the manifest entry for the same file on their own; the second import then sees the first one's text and changes nothing.
 
 ### Log files
 
@@ -397,10 +407,67 @@ u32 LE   CRC-32C (Castagnoli) of the payload
 |---|---|
 | 1 `update` | a Yrs update, v1 encoding |
 | 2 `checkpoint` | reserved for version markers (ORG-12); not written yet, skipped by readers |
-| 3 `snapshot` | the full state of a document as one Yrs v1 update; not written yet, read like an update |
+| 3 `snapshot` | the full state of a document as one Yrs v1 update; read like an update |
+| 4 `packed` | in packs only: the compacted state of a document, a zstd-compressed Yrs v1 update |
 
 Other kinds are skipped. A segment with a higher format version is refused. Reading stops at the first record that is cut off or fails its CRC (a crash during a write); the records before it count. Before appending, a device truncates a damaged tail of its own newest segment. Each append is synced to disk.
 
 Saving a document appends the changes made since the last save as one merged update record, then rewrites the readable file. Updates from other devices that were applied to an open document are also written to this device's log, which is harmless because applying a Yrs update twice changes nothing. To load a document, the core applies the records for its id from all device folders; the order does not matter.
 
-Not in M0: packs and compaction (SYN-03), the private state cache, version markers, and detection of files changed outside Inkstead (SYN-02).
+Updates that arrive from other devices through sync are appended to this device's log (as `update` records) before they are applied, so they survive a crash and can be compacted.
+
+### Packs and compaction
+
+A device compacts its own folder (SYN-03) when the app pauses and its segments hold at least 2,000 records or 16 MiB. Every document's records from its segments and older packs are merged into one state and written as a `packed` record in a new pack `pack-NNNNNN.pack` (header `INKSTPAK`, format version u32 LE = 1, then records as in a segment). The pack is written atomically (a temporary file, synced, then renamed) before the old segments and packs are deleted. Documents of items deleted for good are left out. Other devices' folders are never touched. Packs have no trailing index; readers build one in memory when they open the log.
+
+Not written yet: version markers (ORG-12).
+
+## Manifest
+
+The `manifest` document (SYN-01) holds the folder tree. Every folder, notebook, note and other file is an entry with a stable item id (`i-` and a ULID):
+
+| Root | Content |
+|---|---|
+| `meta` | `schema` (1), `migrated` (true once the first folder scan filled it) |
+| `entries` | item id → map with the keys below |
+
+| Key | Meaning |
+|---|---|
+| `kind` | `folder`, `notebook`, `note` or `file` |
+| `name` | the file or folder name as chosen (`Plan.md`, `Biology.ink`) |
+| `parent` | parent item id, `""` for the root |
+| `created`, `createdBy` | Unix ms and device id |
+| `moved` | hybrid logical clock time of the last change of `parent`: 13-digit Unix ms, `-`, 4-digit hex counter, `-`, device id, so it sorts as text |
+| `notebook` | for notebooks: the `book.json` id |
+| `trashedAt`, `trashedBy`, `originalParent`, `trashedSv` | set while the item is in the trash; `trashedSv` is JSON `{docId: base64 state vector}` of the item's documents when it was trashed |
+| `blob` | for files synced as blobs: map `id` (hex), `size` |
+
+Each property is its own key, so a rename on one device and a move on another both apply, and two renames of the same item end with one name everywhere. When the tree is written to disk:
+
+- Two items with the same name in one folder (compared without case): the one created later gets ` (2)`, ` (3)`, ... on disk; the manifest keeps the chosen name.
+- A cycle of moves made on two devices (A into B, B into A): the item with the latest `moved` time goes to the root.
+- An entry whose parent is gone goes to the root.
+
+## Changes made outside Inkstead
+
+The core records, in the [cache](#app-private-cache), where each item is on disk and the size, modification time and BLAKE3 hash of each file it wrote. When the library opens and when the app resumes (`resume()`), it reads the folder (SYN-02):
+
+- A new file or folder gets a manifest entry. A new note's text goes into its document.
+- A missing item together with a new one with the same content (the same hash, the same notebook id, or a folder whose children moved with it) is a rename or move: the entry keeps its id and open notes follow.
+- A missing item goes to the trash; other devices see it trashed. A missing file that was never synced as a blob is removed from the manifest.
+- A note changed outside is merged three ways (the last text the core wrote, the file, and the document), so edits made at the same time in the app and elsewhere both stay. An open note hears it as a `Document` change.
+- A changed `book.json` or page file is read into its document by id.
+
+The core's own writes are recorded as it makes them, so they never look like outside changes.
+
+## App-private cache
+
+`<app_data_dir>/libraries/<library id>/crdt-cache.sqlite` (SQLite, WAL) can be deleted at any time; it is rebuilt from the folder and the log. Tables:
+
+| Table | Content |
+|---|---|
+| `meta` | key → value: `sync_last_seq` (the server position received so far), `sync_msg_counter` (next message id), `sync_devices` (the last device list), `sync_last_synced`, `device_name` |
+| `mat_items` | item id → path on disk, kind, trashed |
+| `mat_files` | path → size, modification time, BLAKE3 hash, and for notes the text last written (`base` of the three-way merge) |
+| `outbox` | local updates not yet confirmed by the sync server: document id, update, time, message id |
+

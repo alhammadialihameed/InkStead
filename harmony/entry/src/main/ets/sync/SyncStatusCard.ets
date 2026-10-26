@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { edges } from '../common/Format';
+import { InkIcon } from '../components/InkIcon';
+import { SyncCenter } from '../core/SyncCenter';
+import { statusKind, SyncView } from '../core/SyncModel';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+
+/**
+ * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
+ * "On this tablet, saved as files" card. A tap opens Sync and devices.
+ */
+@Component
+export struct SyncStatusCard {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
+  @State view: SyncView = new SyncView();
+  /** True in the sidebar; false gives a plain row for settings lists. */
+  @Prop compact: boolean = true;
+  onOpen: () => void = () => {
+  };
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.view = SyncCenter.status();
+  }
+
+  build() {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: statusIcon(this.kind()), iconSize: 22, color: statusColor(this.kind(), this.c()) })
+      Column({ space: 2 }) {
+        Text(statusTitle(this.kind()))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+        Text(statusDetail(this.view))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+    .borderRadius(Radius.m)
+    .backgroundColor(this.compact ? this.c().surfaceSunken : Color.Transparent)
+    .accessibilityGroup(true)
+    .onClick(() => this.onOpen())
+    .id('syncStatusCard')
+  }
+
+  private kind(): string {
+    return statusKind(this.view);
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

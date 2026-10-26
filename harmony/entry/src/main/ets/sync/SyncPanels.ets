@@ -1,0 +1,512 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { bundleManager } from '@kit.AbilityKit';
+import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
+import { image } from '@kit.ImageKit';
+import { promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { generateBarcode, scanCore } from '@kit.ScanKit';
+import { DeviceInfo, PairingOffer } from 'libinkstead_ohos.so';
+import { DeviceSettings } from '../common/DeviceSettings';
+import { edges } from '../common/Format';
+import { InkIcon } from '../components/InkIcon';
+import { coreVersion, errorText } from '../core/CoreBridge';
+import { diagnosticsText, SyncCenter } from '../core/SyncCenter';
+import { codeRows, SyncView } from '../core/SyncModel';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { countdown, relativeTime, stateLabel } from './SyncText';
+
+// The sheets of Sync and devices: the recovery code, "Add a device" with the QR code, and
+// diagnostics.
+
+/** Pixels of the generated QR image; it is shown at QR_VP. */
+const QR_PX = 600;
+const QR_VP = 240;
+
+/** Left-to-right isolate, so codes and digits keep their order in Arabic (SYN-06 edge cases). */
+export function ltr(value: string): string {
+  return `⁦${value}⁩`;
+}
+
+export function copyText(value: string, done: ResourceStr): void {
+  try {
+    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
+    pasteboard.getSystemPasteboard().setData(data).then(() => {
+      promptAction.showToast({ message: done, duration: 2000 });
+    }).catch((err: BusinessError) => {
+      hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}d', err.code);
+    });
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}s', errorText(e));
+  }
+}
+
+/**
+ * The recovery code (SYN-08), shown once after sync is turned on and again from Options.
+ * "I saved it" closes the sheet.
+ */
+@Component
+export struct RecoveryCodePanel {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop code: string = '';
+  onSaved: () => void = () => {
+  };
+
+  build() {
+    Column({ space: Spacing.s4 }) {
+      InkIcon({ path: IconPaths.key, iconSize: 32, color: this.c().accent })
+      Text($r('app.string.recovery_title'))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+      Text($r('app.string.recovery_body'))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+
+      Column({ space: Spacing.s2 }) {
+        ForEach(codeRows(this.code, 3), (row: string) => {
+          Text(ltr(row))
+            .fontSize(TypeSize.headline)
+            .fontFamily('monospace')
+            .fontColor(this.c().onSurface)
+            .copyOption(CopyOptions.LocalDevice)
+        }, (row: string) => row)
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
+      .padding(Spacing.s4)
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceSunken)
+      .id('recoveryCode')
+
+      Row({ space: Spacing.s3 }) {
+        Button($r('app.string.recovery_copy'))
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => copyText(this.code, $r('app.string.recovery_copied')))
+          .id('recoveryCopy')
+        Button($r('app.string.recovery_saved'))
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => this.onSaved())
+          .id('recoverySaved')
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s6)
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** One numbered step of the pairing instructions. */
+class Step {
+  n: number;
+  title: Resource;
+  body: Resource;
+
+  constructor(n: number, title: Resource, body: Resource) {
+    this.n = n;
+    this.title = title;
+    this.body = body;
+  }
+}
+
+const PAIR_STEPS: Step[] = [
+  new Step(1, $r('app.string.pair_step1'), $r('app.string.pair_step1_body')),
+  new Step(2, $r('app.string.pair_step2'), $r('app.string.pair_step2_body')),
+  new Step(3, $r('app.string.pair_step3'), $r('app.string.pair_step3_body'))
+];
+
+/**
+ * "Add a device" (SYN-06): a QR code and the typed code from the core's pairing offer, valid for
+ * five minutes and once. When it runs out, "Get a new code" asks the core for another.
+ */
+@Component
+export struct PairingPanel {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @State qr: image.PixelMap | undefined = undefined;
+  @State code: string = '';
+  /** Digits both devices show (SYN-06 step 7), '' when the core sends none. */
+  @State confirmCode: string = '';
+  @State remainingMs: number = 0;
+  @State failure: string = '';
+  onDone: () => void = () => {
+  };
+  private expiresMs: number = 0;
+  private timer: number = -1;
+
+  aboutToAppear(): void {
+    this.newOffer();
+  }
+
+  aboutToDisappear(): void {
+    clearInterval(this.timer);
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: Spacing.s4 }) {
+        Text($r('app.string.pair_title'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.pair_scan_body'))
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+        Text($r('app.string.pair_scan_sub'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().onSurfaceMuted)
+
+        Stack() {
+          if (this.failure.length > 0) {
+            Text($r('app.string.pair_failed', this.failure))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().danger)
+              .padding(Spacing.s4)
+              .textAlign(TextAlign.Center)
+          } else if (this.expired()) {
+            Column({ space: Spacing.s3 }) {
+              Text($r('app.string.pair_expired'))
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().onSurface)
+                .textAlign(TextAlign.Center)
+              Button($r('app.string.pair_new_code'))
+                .fontColor(this.c().onAccent)
+                .backgroundColor(this.c().accent)
+                .height(Size.hitTarget)
+                .onClick(() => this.newOffer())
+                .id('pairNewCode')
+            }
+            .padding(Spacing.s4)
+          } else if (this.qr !== undefined) {
+            Image(this.qr as image.PixelMap)
+              .width(QR_VP)
+              .height(QR_VP)
+              .interpolation(ImageInterpolation.None)
+              .accessibilityText($r('app.string.pair_qr_label'))
+              .id('pairQr')
+          } else {
+            LoadingProgress().width(48).height(48).color(this.c().accent)
+          }
+        }
+        .width(QR_VP + Spacing.s8)
+        .height(QR_VP + Spacing.s8)
+        .borderRadius(Radius.l)
+        // A QR code needs dark on light in every theme.
+        .backgroundColor('#FFFFFF')
+        .border({ width: 1, color: this.c().outline })
+        .alignSelf(ItemAlign.Center)
+
+        if (!this.expired() && this.failure.length === 0 && this.code.length > 0) {
+          Text($r('app.string.pair_expires', countdown(this.remainingMs)))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+            .alignSelf(ItemAlign.Center)
+          Column({ space: Spacing.s1 }) {
+            Text($r('app.string.pair_typed_code'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+            Text(ltr(this.code))
+              .fontSize(TypeSize.headline)
+              .fontFamily('monospace')
+              .fontColor(this.c().onSurface)
+              .copyOption(CopyOptions.LocalDevice)
+              .id('pairCode')
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Center)
+          .padding(Spacing.s3)
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceSunken)
+        }
+
+        if (this.confirmCode.length > 0 && this.failure.length === 0 && !this.expired()) {
+          ConfirmCode({ code: this.confirmCode })
+        }
+
+        ForEach(PAIR_STEPS, (step: Step) => {
+          Row({ space: Spacing.s3 }) {
+            Text(`${step.n}`)
+              .fontSize(TypeSize.footnote)
+              .fontWeight(FontWeights.callout)
+              .fontColor(this.c().onAccentContainer)
+              .textAlign(TextAlign.Center)
+              .width(24)
+              .height(24)
+              .borderRadius(12)
+              .backgroundColor(this.c().accentContainer)
+            Column({ space: 2 }) {
+              Text(step.title)
+                .fontSize(TypeSize.subhead)
+                .fontWeight(FontWeights.callout)
+                .fontColor(this.c().onSurface)
+              Text(step.body)
+                .fontSize(TypeSize.footnote)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Top)
+        }, (step: Step) => `${step.n}`)
+
+        Button($r('app.string.done'))
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget)
+          .width('100%')
+          .onClick(() => this.onDone())
+          .id('pairDone')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(Spacing.s6)
+    }
+    .width('100%')
+    .height('100%')
+    .align(Alignment.Top)
+  }
+
+  private expired(): boolean {
+    return this.code.length > 0 && this.remainingMs <= 0;
+  }
+
+  private newOffer(): void {
+    clearInterval(this.timer);
+    this.failure = '';
+    this.qr = undefined;
+    const lib = SyncCenter.library();
+    if (lib === undefined) {
+      return;
+    }
+    let offer: PairingOffer;
+    try {
+      offer = lib.pairingOffer();
+    } catch (e) {
+      this.failure = errorText(e);
+      return;
+    }
+    this.code = offer.code;
+    const confirm = offer.confirmCode;
+    this.confirmCode = confirm === undefined || confirm === null ? '' : confirm;
+    this.expiresMs = Number(offer.expiresMs);
+    this.tick();
+    this.timer = setInterval(() => this.tick(), 1000);
+    const options: generateBarcode.CreateOptions = {
+      scanType: scanCore.ScanType.QR_CODE,
+      width: QR_PX,
+      height: QR_PX,
+      margin: 1
+    };
+    generateBarcode.createBarcode(offer.qrPayload, options).then((pixels: image.PixelMap) => {
+      this.qr = pixels;
+    }).catch((err: BusinessError) => {
+      hilog.error(0x0000, 'Inkstead', 'QR code failed: %{public}d %{public}s', err.code, err.message);
+      this.failure = err.message;
+    });
+  }
+
+  private tick(): void {
+    this.remainingMs = Math.max(0, this.expiresMs - Date.now());
+    if (this.remainingMs <= 0) {
+      clearInterval(this.timer);
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** "Check that both screens show the same code", with the digits left to right in every language. */
+@Component
+export struct ConfirmCode {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop code: string = '';
+
+  build() {
+    Column({ space: Spacing.s1 }) {
+      Text($r('app.string.pair_confirm_label'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      Text(ltr(this.spaced()))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontFamily('monospace')
+        .fontColor(this.c().onSurface)
+        .id('pairConfirmCode')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+    .padding(Spacing.s3)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.c().accentContainer)
+  }
+
+  /** "482913" as "482 913". */
+  private spaced(): string {
+    const c = this.code;
+    return c.length === 6 && /^[0-9]+$/.test(c) ? `${c.substring(0, 3)} ${c.substring(3)}` : c;
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+function readAppVersion(): string {
+  try {
+    return bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).versionName;
+  } catch (e) {
+    return '';
+  }
+}
+
+/**
+ * Diagnostics (SYN-12): state, server, what is waiting, the last error, a connection test and
+ * "Copy diagnostics", which holds only times, states and counts.
+ */
+@Component
+export struct DiagnosticsPanel {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
+  @State view: SyncView = new SyncView();
+  @State devices: DeviceInfo[] = [];
+  @State testing: boolean = false;
+  private core: string = coreVersion().value;
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.view = SyncCenter.status();
+    this.devices = SyncCenter.devices();
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: Spacing.s4 }) {
+        Text($r('app.string.diag_title'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+        Column() {
+          this.row($r('app.string.diag_state'), stateLabel(this.view.state))
+          Divider().color(this.c().outline)
+          this.row($r('app.string.sync_server_row'), this.view.server.length > 0 ? ltr(this.view.server) : '-')
+          Divider().color(this.c().outline)
+          this.row($r('app.string.sync_waiting_row'), this.view.pending > 0 ?
+            $r('app.plural.sync_pending', this.view.pending, this.view.pending) : $r('app.string.sync_nothing'))
+          Divider().color(this.c().outline)
+          this.row($r('app.string.diag_last_synced'), this.view.lastSyncedMs > 0 ?
+            relativeTime(this.view.lastSyncedMs) : $r('app.string.sync_never_synced'))
+          Divider().color(this.c().outline)
+          this.row($r('app.string.sync_your_devices'),
+            $r('app.plural.sync_devices', this.view.deviceCount, this.view.deviceCount))
+          Divider().color(this.c().outline)
+          this.row($r('app.string.diag_core'), ltr(this.core))
+          Divider().color(this.c().outline)
+          this.row($r('app.string.diag_device_id'), ltr(DeviceSettings.deviceId().substring(0, 8)))
+          if (this.view.message.length > 0) {
+            Divider().color(this.c().outline)
+            Column({ space: Spacing.s1 }) {
+              Text($r('app.string.diag_message'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+              // The core's messages are in English.
+              Text(this.view.message)
+                .fontSize(TypeSize.subhead)
+                .fontColor(this.c().danger)
+                .direction(Direction.Ltr)
+                .copyOption(CopyOptions.LocalDevice)
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+          }
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+
+        Row({ space: Spacing.s3 }) {
+          Button() {
+            if (this.testing) {
+              LoadingProgress().width(24).height(24).color(this.c().accent)
+            } else {
+              Text($r('app.string.diag_test')).fontColor(this.c().accent).fontSize(TypeSize.callout)
+            }
+          }
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .enabled(!this.testing && this.view.isOn())
+          .onClick(() => this.test())
+          .id('diagTest')
+          Button($r('app.string.diag_copy'))
+            .fontColor(this.c().accent)
+            .backgroundColor(this.c().accentContainer)
+            .height(Size.hitTarget)
+            .layoutWeight(1)
+            .onClick(() => copyText(diagnosticsText(this.view, this.devices, this.core, readAppVersion()),
+              $r('app.string.diag_copied')))
+            .id('diagCopy')
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+      .padding(Spacing.s6)
+    }
+    .width('100%')
+    .height('100%')
+    .align(Alignment.Top)
+  }
+
+  @Builder
+  row(label: Resource, value: ResourceStr) {
+    Row({ space: Spacing.s3 }) {
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(value)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: '60%' })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+  }
+
+  /** Asks the core to sync now and shows what the status is a few seconds later. */
+  private test(): void {
+    this.testing = true;
+    SyncCenter.syncNow();
+    setTimeout(() => {
+      this.testing = false;
+      this.reload();
+    }, 3000);
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

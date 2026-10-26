@@ -6,10 +6,8 @@
 //! included; `meta` (map) holds `schema`. Text positions are UTF-16 code
 //! units, as in Swift, Kotlin and ArkTS strings.
 //!
-//! In M2 a note is identified by its path relative to the library root. The
-//! manifest with stable item ids (SYN-01) replaces this in M2b. Until then
-//! the core keeps the document of a path equal to the file it puts there
-//! (see [`crate::library::Library`] for rename, move and create).
+//! The document id is `md:<item id>`, with the note's id in the manifest
+//! (SYN-01), so it stays the same when the note is renamed or moved.
 
 use std::collections::HashSet;
 use std::fs;
@@ -17,17 +15,18 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use yrs::undo::{Options as UndoOptions, UndoManager};
-use yrs::{Any, GetString, Map, Origin, ReadTxn, StateVector, Text, TextRef, Transact};
+use yrs::{Any, GetString, Map, Origin, Text, TextRef, Transact};
 
-use crate::crdt::log::{CrdtLog, RecordKind};
+use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::{Error, IoContext, Result};
+use crate::ids::ItemId;
 use crate::text::utf16_to_byte;
 use crate::util::write_if_changed;
 
 /// Document id of a note.
-pub fn note_doc_id(relative_path: &str) -> String {
-    format!("md:{relative_path}")
+pub fn note_doc_id(item: &ItemId) -> String {
+    format!("md:{item}")
 }
 
 /// Called after a note is saved, with its item path and text. The library
@@ -40,6 +39,9 @@ struct Inner {
     state: DocState,
     body: TextRef,
     undo: UndoManager<()>,
+    /// Updates from other devices (or from the file, changed outside
+    /// Inkstead) waiting for [`Note::take_remote_edits`].
+    queued: Vec<Vec<u8>>,
 }
 
 /// An open Markdown note. Safe to share between threads; calls are
@@ -50,9 +52,9 @@ pub struct Note {
     inner: Mutex<Inner>,
 }
 
-fn load_state(log: &CrdtLog, relative_path: &str) -> Result<(DocState, TextRef, yrs::MapRef)> {
+fn load_state(log: &CrdtLog, doc_id: String) -> Result<(DocState, TextRef, yrs::MapRef)> {
     let mut roots = None;
-    let state = DocState::load(log, note_doc_id(relative_path), |doc| {
+    let state = DocState::load(log, doc_id, |doc| {
         roots = Some((
             doc.get_or_insert_text("body"),
             doc.get_or_insert_map("meta"),
@@ -128,11 +130,12 @@ impl Note {
     /// exists, the file's text is imported.
     pub(crate) fn open(
         log: Arc<CrdtLog>,
+        doc_id: String,
         relative_path: String,
         path: PathBuf,
         hook: Option<SaveHook>,
     ) -> Result<Self> {
-        let (state, body, meta) = load_state(&log, &relative_path)?;
+        let (state, body, meta) = load_state(&log, doc_id)?;
         if state.is_new() {
             let text = read_file(&path)?;
             let mut txn = state.doc.transact_mut_with(origin::IMPORT);
@@ -151,8 +154,14 @@ impl Note {
                 state,
                 body,
                 undo,
+                queued: Vec::new(),
             }),
         })
+    }
+
+    /// The document id (`md:<item id>`).
+    pub fn doc_id(&self) -> String {
+        self.lock().state.doc_id.clone()
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -330,6 +339,7 @@ impl Note {
                 fs::create_dir_all(parent).at(parent)?;
             }
             write_if_changed(&inner.path, text.as_bytes())?;
+            self.log.wrote_file(&inner.path, text.as_bytes());
             (inner.relative_path.clone(), text)
         };
         if let Some(hook) = &self.hook {
@@ -338,50 +348,42 @@ impl Note {
         Ok(())
     }
 
-    /// Points the note at a new path after its file was moved. `history`
-    /// says whether the log already has records for the new document id
-    /// (left behind by an earlier note at that path).
-    pub(crate) fn relocate(
-        &self,
-        relative_path: String,
-        path: PathBuf,
-        history: bool,
-    ) -> Result<()> {
+    /// Points the note at a new path after its file was moved. The
+    /// document stays the same.
+    pub(crate) fn relocate(&self, relative_path: String, path: PathBuf) {
         let mut inner = self.lock();
-        inner.state.flush(&self.log)?;
-        let new_id = note_doc_id(&relative_path);
-        if history {
-            let text = inner.body.get_string(&inner.state.doc.transact());
-            let (state, body, _) = load_state(&self.log, &relative_path)?;
-            {
-                let old = body.get_string(&state.doc.transact());
-                let (start, len, insert) = diff_utf16(&old, &text);
-                let mut txn = state.doc.transact_mut_with(origin::IMPORT);
-                if len > 0 {
-                    body.remove_range(&mut txn, start, len);
-                }
-                if !insert.is_empty() {
-                    body.insert(&mut txn, start, insert);
-                }
-            }
-            state.flush(&self.log)?;
-            inner.undo = undo_manager(&state, &body);
-            inner.state = state;
-            inner.body = body;
-        } else {
-            // Carry the whole history over under the new id; the open
-            // document, and its undo history, stay as they are.
-            let full = inner
-                .state
-                .doc
-                .transact()
-                .encode_state_as_update_v1(&StateVector::default());
-            self.log.append(RecordKind::Update, &new_id, &full)?;
-            inner.state.doc_id = new_id;
-        }
         inner.relative_path = relative_path;
         inner.path = path;
-        Ok(())
+    }
+
+    /// Keeps an update from another device until the app takes it with
+    /// [`Note::take_remote_edits`], so the text the app shows and the text
+    /// its edits refer to stay the same.
+    pub(crate) fn queue_remote(&self, update: Vec<u8>) {
+        self.lock().queued.push(update);
+    }
+
+    /// True when updates wait for [`Note::take_remote_edits`].
+    pub fn has_remote_edits(&self) -> bool {
+        !self.lock().queued.is_empty()
+    }
+
+    /// Applies the updates from other devices received since the last call
+    /// and returns the text edits they made, in order (each against the
+    /// text after the ones before it), so the app can apply them to its
+    /// text view without moving the cursor. Empty when there are none.
+    pub fn take_remote_edits(&self) -> Result<Vec<crate::merge::Edit>> {
+        let mut inner = self.lock();
+        if inner.queued.is_empty() {
+            return Ok(Vec::new());
+        }
+        let before = inner.body.get_string(&inner.state.doc.transact());
+        let queued = std::mem::take(&mut inner.queued);
+        for update in &queued {
+            inner.state.apply_logged(update)?;
+        }
+        let after = inner.body.get_string(&inner.state.doc.transact());
+        Ok(crate::merge::diff_sequential(&before, &after))
     }
 
     pub fn state_vector(&self) -> Vec<u8> {

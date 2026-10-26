@@ -18,6 +18,8 @@ export struct TabletFrame {
   @Prop columns: number = 4;
   onOpenSettings: () => void = () => {
   };
+  onOpenSync: () => void = () => {
+  };
   onOpenItem: (item: LibraryItem) => void = () => {
   };
   onOpenHit: (path: string, line: number) => void = () => {
@@ -48,7 +50,8 @@ export struct TabletFrame {
           this.selectedTag = tag;
           this.place = 'tags';
         },
-        onOpenSettings: this.onOpenSettings
+        onOpenSettings: this.onOpenSettings,
+        onOpenSync: this.onOpenSync
       })
 
       Column() {

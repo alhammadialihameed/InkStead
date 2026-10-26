@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { SyncCenter } from '../core/SyncCenter';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -20,13 +21,18 @@ export default class EntryAbility extends UIAbility {
     DeviceSettings.init(this.context);
   }
 
-  /** The editors watch this key and save. */
+  /** The editors watch this key and save; then sync pauses. */
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
+    SyncCenter.onBackground();
   }
 
-  /** The library watches this key and brings the index up to date (files may have changed). */
+  /**
+   * Sync resumes (and rescans the folder), and the library watches this key and brings the index
+   * up to date (files may have changed).
+   */
   onForeground(): void {
+    SyncCenter.onForeground();
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
   }
 

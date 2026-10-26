@@ -4,6 +4,7 @@ package org.inkstead.app.ink
 
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibrarySync
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
@@ -29,6 +30,24 @@ interface InkCore {
     /** Opens (and if needed creates) the library folder at [path], as the device [deviceId]. */
     fun openLibrary(path: String, deviceId: String?): InkLibraryHandle
 
+    /**
+     * Opens the library like [openLibrary] and keeps the sync keys in [appDataDir], a folder in
+     * app-private storage that is not backed up (never inside the library).
+     */
+    fun openLibraryWith(path: String, appDataDir: String, deviceId: String?): InkLibraryHandle =
+        openLibrary(path, deviceId)
+
+    /**
+     * Joins the library another device offers (SYN-06): [offer] is the scanned QR payload or the
+     * typed code; [serverUrl] is needed for a typed code. [appDataDir] holds the keys, as in
+     * [openLibraryWith]. Returns once the manifest is in; the
+     * content keeps arriving in the background. Blocks on the network: never on the main thread.
+     */
+    fun joinLibrary(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
+
+    /** Restores the library from the server with the recovery code (SYN-08). Blocks like [joinLibrary]. */
+    fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle
+
     fun newDeviceId(): String
 
     /** The outline polygon for a stroke in progress, `x0, y0, x1, y1, ...` in pt. */
@@ -51,10 +70,11 @@ interface InkCore {
 }
 
 /**
- * An open library. Items are addressed by path (see [LibraryItem]). Search, reindex and
- * listing can take a while on a large library, so the app calls them off the main thread.
+ * An open library. Items are addressed by path (see [LibraryItem]); the core maps them to the
+ * stable ids sync uses. Search, reindex and listing can take a while on a large library, so the
+ * app calls them off the main thread. The sync calls never wait for the network.
  */
-interface InkLibraryHandle {
+interface InkLibraryHandle : LibrarySync {
     /** Handwritten notebooks, newest first. */
     fun listNotebooks(): List<NotebookInfo>
 
@@ -192,6 +212,9 @@ interface InkPageHandle {
     fun canUndo(): Boolean
 
     fun canRedo(): Boolean
+
+    /** Strokes other devices added or removed since the last call. Empty when there are none. */
+    fun takeRemoteChange(): PageChange
 
     /** Writes the `.inkj` and the SVG preview. */
     fun save()

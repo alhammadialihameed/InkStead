@@ -29,7 +29,10 @@ Inkstead/
                          reading view (WKWebView), formatting bar, link picker, outline and info panels
   Search/                search screen and quick switcher
   Phone/                 iPhone tab bar: Today, Notes, Study, Tasks, Voice
-  Settings/              settings sheet: language, theme, About
+  Settings/              settings sheet: language, theme, dark pages, sync and devices, About
+  Sync/                  sync (M2b): status card and details, Sync and devices, turn on sync, recovery
+                         code, Add a device (QR), Join a library (camera or typed code), restore,
+                         diagnostics, "Continue where you left off", replacing the library on join
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -180,6 +183,35 @@ To check on the Mac and on a device:
 - Typing feel in long notes: styling runs on every keystroke from `markdownSpans`.
 - The reading view shows images inside the library and follows links back into the app.
 - Drag and drop between the grid, the list and the sidebar folders.
+
+## Sync (M2b)
+
+The core runs sync on its own threads; the app only calls it and listens. `LibraryStore` subscribes to the
+library's events (`LibraryObserver` in the core, fanned out by `LibraryEventHub`) and hops to the main thread:
+tree changes reload the lists (at most every 150 ms) and the search index catches up 2 s after the last one;
+document changes make the open note apply `takeRemoteEdits()` (cursor kept on the same characters, no scroll)
+and the open notebook apply `takeRemoteChange()` and reload its page list; settings changes reapply theme,
+language, dark pages and the pen box; status changes update the sidebar card.
+
+- Device id: made once with `newDeviceId()` and kept in the app's preferences. Device keys live in
+  Application Support/Sync (left out of backups), passed to the core as `appDataDir`. Moving them to the
+  Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`) is still open.
+- Network: `NWPathMonitor` calls `setOnline`. Lifecycle: entering the background calls `pause()`, coming back
+  calls `resume()` (which also rescans the folder).
+- Synced settings: keys `theme` ("system", "light", "dark"), `language` ("system", "en", "nl", "ar") and
+  `darkPages` (true/false), as JSON. The pen box goes through the core's `penPresets()`/`setPenPresets()`.
+- Joining or restoring replaces the library in Documents: the old contents move to Application Support/
+  Earlier libraries/<date>, the core joins into the empty folder, and the old visible items come back in a
+  folder "From this iPad" (an untouched starter notebook is left behind). If the join fails, everything moves
+  back.
+- Scanning uses VisionKit's `DataScannerViewController`, or `AVCaptureMetadataOutput` where VisionKit is not
+  supported. The camera, Face ID and local network prompts are set in `project.yml` and translated in
+  `Resources/InfoPlist.xcstrings`.
+- Without the core, the stub fakes sync: once turned on, it is always online with this device as the only one.
+
+To try it on a Mac: run `inkstead-sync` (see sync-server/README.md), turn on sync on one simulator with
+`http://<mac>:<port>`, then on a second simulator or the Android emulator choose Join a library and type
+the code (simulators have no camera).
 
 ## Design tokens
 

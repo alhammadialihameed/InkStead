@@ -3,11 +3,13 @@
 package org.inkstead.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -46,7 +48,7 @@ import org.inkstead.app.design.LocalInkColors
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBack: () -> Unit, onOpenSync: () -> Unit = {}) {
     val ink = LocalInkColors.current
     Scaffold(
         topBar = {
@@ -122,7 +124,12 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                     }
                 }
                 Group(title = null) {
-                    SettingRow(R.string.settings_sync_and_devices, value = null)
+                    SettingRow(
+                        R.string.settings_sync_and_devices,
+                        value = null,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
+                        chevron = true,
+                    )
                 }
                 Group(title = stringResource(R.string.settings_about)) {
                     SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
@@ -194,7 +201,7 @@ private fun Group(title: String?, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier = Modifier) {
+private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier = Modifier, chevron: Boolean = false) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -212,6 +219,9 @@ private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier
         )
         if (value != null) {
             Text(text = value, style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+        }
+        if (chevron) {
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
         }
     }
 }

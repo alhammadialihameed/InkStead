@@ -9,6 +9,7 @@ import {
   SearchHit,
   SortOrder,
   TagCount,
+  TextEdit,
   TrashEntry
 } from 'libinkstead_ohos.so';
 import { naturalCompare } from '../common/TextUtil';
@@ -50,7 +51,7 @@ class StubTrashed {
   }
 }
 
-class TextEdit {
+class StubTextEdit {
   start: number;
   removed: string;
   inserted: string;
@@ -119,8 +120,8 @@ function kindRank(kind: ItemKind): number {
 /** A Markdown note held by the stub tree, with undo of whole edits. */
 export class StubNote implements InkNote {
   private node: StubNode;
-  private undoStack: TextEdit[] = [];
-  private redoStack: TextEdit[] = [];
+  private undoStack: StubTextEdit[] = [];
+  private redoStack: StubTextEdit[] = [];
 
   constructor(node: StubNode) {
     this.node = node;
@@ -142,7 +143,7 @@ export class StubNote implements InkNote {
     const t = this.node.text;
     const s = Math.max(0, Math.min(t.length, start));
     const e = Math.max(s, Math.min(t.length, s + len));
-    const edit = new TextEdit(s, t.substring(s, e), text);
+    const edit = new StubTextEdit(s, t.substring(s, e), text);
     if (edit.removed.length === 0 && edit.inserted.length === 0) {
       return;
     }
@@ -197,7 +198,12 @@ export class StubNote implements InkNote {
     // Kept in memory.
   }
 
-  private apply(edit: TextEdit, reverse: boolean): void {
+  /** The stub is a single device, so nothing ever arrives from elsewhere. */
+  takeRemoteEdits(): TextEdit[] {
+    return [];
+  }
+
+  private apply(edit: StubTextEdit, reverse: boolean): void {
     const t = this.node.text;
     const remove = reverse ? edit.inserted : edit.removed;
     const insert = reverse ? edit.removed : edit.inserted;

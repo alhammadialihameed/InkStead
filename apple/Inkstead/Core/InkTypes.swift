@@ -120,8 +120,9 @@ enum Units {
 // MARK: - Backends
 
 /// The library the app works in. Implemented by the core adapter and by the stub.
-/// The folder, Markdown and search part is in LibraryTypes.swift.
-protocol LibraryBackend: FolderBackend {
+/// The folder, Markdown and search part is in LibraryTypes.swift, sync in
+/// SyncTypes.swift.
+protocol LibraryBackend: FolderBackend, SyncBackend {
     var isStub: Bool { get }
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem
@@ -162,4 +163,6 @@ protocol PageBackend: AnyObject {
     func canUndo() -> Bool
     func canRedo() -> Bool
     func save() throws
+    /// Strokes other devices added or removed since the last call (M2b).
+    func takeRemoteChange() -> InkPageChange
 }

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, IoContext, Result};
-use crate::ids::new_library_id as new_ulid;
+use crate::ids::ItemId;
 use crate::library::{INKSTEAD_DIR, Library};
 use crate::paths;
 use crate::text::nfc;
@@ -29,7 +29,8 @@ const RECENT_KEY: &str = "recent";
 /// One item in the trash.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrashEntry {
-    /// `t-<ULID>`.
+    /// The item id (`i-<ULID>`), or `t-<ULID>` for entries trashed
+    /// before the manifest existed.
     pub id: String,
     /// Display name, as in [`LibraryItem::name`].
     pub name: String,
@@ -57,7 +58,7 @@ struct TrashMeta {
 }
 
 fn valid_id(id: &str) -> bool {
-    id.starts_with("t-")
+    (id.starts_with("t-") || id.starts_with("i-"))
         && id.len() <= 64
         && id[2..]
             .chars()
@@ -131,7 +132,10 @@ impl Library {
                 id: id.to_owned(),
                 name: display,
                 kind,
-                original_parent: meta.map(|m| m.original_parent).unwrap_or_default(),
+                original_parent: match meta {
+                    Some(m) => m.original_parent,
+                    None => self.manifest_original_parent(id).unwrap_or_default(),
+                },
                 trashed_ms,
                 days_left: days_left(trashed_ms, now),
             },
@@ -139,8 +143,53 @@ impl Library {
         ))
     }
 
+    /// Writes `.inkstead/trash/<id>.json` for an item the core moves to
+    /// the trash.
+    pub(crate) fn write_trash_json(
+        &self,
+        id: &str,
+        name: &str,
+        kind: ItemKind,
+        original_parent: &str,
+        trashed_ms: i64,
+        device: &str,
+    ) -> Result<()> {
+        let mut extra = serde_json::Map::new();
+        // Recents come back on restore, so they are kept with the entry.
+        let old = paths::join(original_parent, name);
+        let recents = self.recents_within(&old);
+        if !recents.is_empty() {
+            extra.insert(RECENT_KEY.to_owned(), serde_json::json!(recents));
+        }
+        let meta = TrashMeta {
+            format: TRASH_FORMAT,
+            name: name.to_owned(),
+            kind: kind.as_str().to_owned(),
+            original_parent: original_parent.to_owned(),
+            trashed_ms,
+            device: device.to_owned(),
+            extra,
+        };
+        let json = serde_json::to_value(&meta).unwrap_or(serde_json::Value::Null);
+        fs::create_dir_all(self.trash_dir()).at(self.trash_dir())?;
+        write_atomic(
+            &self.trash_dir().join(format!("{id}.json")),
+            to_pretty_json(&json).as_bytes(),
+        )
+    }
+
+    /// Where a trashed item came from, by the manifest.
+    fn manifest_original_parent(&self, id: &str) -> Option<String> {
+        let tree = self.tree();
+        let entry = tree.entry(&ItemId::parse(id).ok()?)?;
+        let parent = entry.original_parent.as_ref().or(entry.parent.as_ref())?;
+        tree.path(parent).map(str::to_owned)
+    }
+
     /// Moves an item to the trash. Links to it are left as they are (they
-    /// show as missing until it is restored).
+    /// show as missing until it is restored). Other devices move it to
+    /// their trash too; an edit made there before they learn of it brings
+    /// it back (ORG-05).
     pub fn trash_item(&self, path: &str) -> Result<TrashEntry> {
         let _guard = self.lock_tree();
         let item: LibraryItem = self.item(path)?;
@@ -149,44 +198,44 @@ impl Library {
                 "the library root cannot be trashed".into(),
             ));
         }
-        for (open, note) in self.open_notes_within(&item.path) {
+        let id = self
+            .id_locked(&item.path)
+            .ok_or_else(|| Error::NotFound(format!("item {}", item.path)))?;
+        for (_, note) in self.open_notes_within(&item.path) {
             note.save()?;
-            self.forget_note(&open);
         }
-        let id = format!("t-{}", new_ulid());
-        let dir = self.trash_dir().join(&id);
-        fs::create_dir_all(&dir).at(&dir)?;
-        let name = paths::name(&item.path).to_owned();
-        let from = paths::fs_path(self.root(), &item.path);
-        // Recents come back on restore, so they are kept with the entry.
-        let mut extra = serde_json::Map::new();
-        let recents = self.recents_within(&item.path);
-        if !recents.is_empty() {
-            extra.insert(RECENT_KEY.to_owned(), serde_json::json!(recents));
+        for book in self.open_notebooks() {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            if book
+                .dir()
+                .starts_with(paths::fs_path(self.root(), &item.path))
+            {
+                book.save()?;
+            }
         }
-        let meta = TrashMeta {
-            format: TRASH_FORMAT,
-            name: name.clone(),
-            kind: item.kind.as_str().to_owned(),
-            original_parent: item.parent.clone(),
-            trashed_ms: now_ms(),
-            device: self.device_id().to_string(),
-            extra,
-        };
-        let json = serde_json::to_value(&meta).unwrap_or(serde_json::Value::Null);
-        write_atomic(
-            &self.trash_dir().join(format!("{id}.json")),
-            to_pretty_json(&json).as_bytes(),
-        )?;
-        fs::rename(&from, dir.join(&name)).at(&from)?;
+        let tree = self.tree();
+        let parent = tree.entry(&id).and_then(|e| e.parent.clone());
+        let sv = self.trash_state_vectors(&tree, &id)?;
+        let trashed_ms = now_ms();
+        self.manifest.trash(
+            &id,
+            trashed_ms,
+            &sv,
+            self.device_id().as_str(),
+            parent.as_ref(),
+            crate::crdt::origin::LOCAL_UI,
+        );
+        self.commit_manifest()?;
+        let report = self.apply_tree(&std::collections::HashSet::new())?;
+        self.after_reconcile(&report);
         self.index_refresh(&[item.path.as_str()]);
         self.remove_recents(&item.path);
         Ok(TrashEntry {
-            id,
+            id: id.to_string(),
             name: item.name,
             kind: item.kind,
             original_parent: item.parent,
-            trashed_ms: meta.trashed_ms,
+            trashed_ms,
             days_left: RETENTION_DAYS,
         })
     }
@@ -222,6 +271,78 @@ impl Library {
         if !valid_id(id) {
             return Err(Error::InvalidArgument(format!("{id:?} is not a trash id")));
         }
+        if id.starts_with("t-") {
+            return self.restore_legacy(id);
+        }
+        let item_id = ItemId::parse(id)
+            .map_err(|_| Error::InvalidArgument(format!("{id:?} is not a trash id")))?;
+        let tree = self.tree();
+        let entry = tree
+            .entry(&item_id)
+            .filter(|e| e.trashed_at.is_some())
+            .cloned()
+            .ok_or_else(|| Error::NotFound(format!("trash entry {id}")))?;
+        let recents: Vec<(String, i64)> = self
+            .read_meta(id)
+            .and_then(|m| m.extra.get(RECENT_KEY).cloned())
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
+        let old_parent = self
+            .read_meta(id)
+            .map(|m| m.original_parent)
+            .unwrap_or_default();
+        let parent = entry.original_parent.clone().filter(|p| {
+            tree.path(p).is_some() && tree.entry(p).is_some_and(|e| e.kind == ItemKind::Folder)
+        });
+        // A name taken in the folder meanwhile gets " (2)", " (3)", ...
+        let folder = parent.as_ref().and_then(|p| tree.path(p)).unwrap_or("");
+        let dir = paths::fs_path(self.root(), folder);
+        let base = crate::manifest::disk_name(entry.kind, &entry.name);
+        let taken = |name: &str| {
+            tree.id_at(&paths::join(folder, name)).is_some()
+                || fs::symlink_metadata(dir.join(name)).is_ok()
+        };
+        let mut n = 1;
+        let name = loop {
+            let candidate = crate::manifest::numbered(entry.kind, &base, n);
+            if !taken(&candidate) {
+                break candidate;
+            }
+            n += 1;
+        };
+        if name != entry.name {
+            self.manifest
+                .set_name(&item_id, &name, crate::crdt::origin::LOCAL_UI);
+        }
+        self.manifest.untrash(
+            &item_id,
+            parent.as_ref(),
+            &self.hlc.now(),
+            crate::crdt::origin::LOCAL_UI,
+        );
+        self.commit_manifest()?;
+        let report = self.apply_tree(&std::collections::HashSet::new())?;
+        self.after_reconcile(&report);
+        let rel = self
+            .tree()
+            .path(&item_id)
+            .map(str::to_owned)
+            .ok_or_else(|| Error::NotFound(format!("trash entry {id}")))?;
+        let _ = fs::remove_file(self.trash_dir().join(format!("{id}.json")));
+        let _ = fs::remove_dir_all(self.trash_dir().join(id));
+        self.index_refresh(&[rel.as_str()]);
+        let old = paths::join(&old_parent, &entry.name);
+        let recents: Vec<(String, i64)> = recents
+            .into_iter()
+            .filter_map(|(p, at)| paths::rebase(&p, &old, &rel).map(|p| (p, at)))
+            .collect();
+        self.add_recents(&recents);
+        self.item(&rel)
+    }
+
+    /// Restores an entry trashed before the manifest existed: the files go
+    /// back and are read like items added outside Inkstead.
+    fn restore_legacy(&self, id: &str) -> Result<LibraryItem> {
         let (entry, from) = self
             .trash_entry(id, now_ms())
             .ok_or_else(|| Error::NotFound(format!("trash entry {id}")))?;
@@ -256,13 +377,8 @@ impl Library {
         let rel = paths::join(&parent, &new_name);
         let _ = fs::remove_file(self.trash_dir().join(format!("{id}.json")));
         let _ = fs::remove_dir_all(self.trash_dir().join(id));
-        let notes: Vec<String> = self
-            .walk(&rel)?
-            .into_iter()
-            .filter(|s| s.kind == ItemKind::Note)
-            .map(|s| s.path)
-            .collect();
-        self.adopt_notes(&notes, None)?;
+        let report = self.scan_external_locked()?;
+        self.after_reconcile(&report);
         self.index_refresh(&[rel.as_str()]);
         let old = paths::join(&entry.original_parent, &name);
         let recents: Vec<(String, i64)> = recents
@@ -280,10 +396,32 @@ impl Library {
             return Err(Error::InvalidArgument(format!("{id:?} is not a trash id")));
         }
         let dir = self.trash_dir().join(id);
-        if !dir.exists() {
+        let known = ItemId::parse(id)
+            .ok()
+            .filter(|i| self.tree().entry(i).is_some_and(|e| e.trashed_at.is_some()));
+        if !dir.exists() && known.is_none() {
             return Err(Error::NotFound(format!("trash entry {id}")));
         }
+        self.forget_trashed(id)?;
         self.remove_trash_files(id)
+    }
+
+    /// Removes a trashed item and everything inside it from the manifest,
+    /// so other devices delete it too.
+    fn forget_trashed(&self, id: &str) -> Result<()> {
+        let Ok(item) = ItemId::parse(id) else {
+            return Ok(());
+        };
+        let tree = self.tree();
+        if tree.entry(&item).is_none_or(|e| e.trashed_at.is_none()) {
+            return Ok(());
+        }
+        self.manifest
+            .remove(&tree.subtree(&item), crate::crdt::origin::LOCAL_UI);
+        self.commit_manifest()?;
+        self.cache.remove_item(id)?;
+        self.notify(crate::library::ChangeKind::Tree, None);
+        Ok(())
     }
 
     fn remove_trash_files(&self, id: &str) -> Result<()> {
@@ -306,6 +444,7 @@ impl Library {
         let entries = self.list_trash()?;
         let _guard = self.lock_tree();
         for entry in entries {
+            self.forget_trashed(&entry.id)?;
             self.remove_trash_files(&entry.id)?;
         }
         Ok(())
@@ -320,6 +459,7 @@ impl Library {
         let cutoff = now_ms() - i64::from(retention_days) * DAY_MS;
         let mut purged = 0;
         for entry in entries.iter().filter(|e| e.trashed_ms <= cutoff) {
+            self.forget_trashed(&entry.id)?;
             self.remove_trash_files(&entry.id)?;
             purged += 1;
         }

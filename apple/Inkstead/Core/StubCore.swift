@@ -457,6 +457,11 @@ final class StubPageBackend: PageBackend {
         locked { !store.redoStack.isEmpty }
     }
 
+    /// The stub has no other devices.
+    func takeRemoteChange() -> InkPageChange {
+        InkPageChange()
+    }
+
     func save() throws {}
 
     /// Points along the path no further apart than `step`.

@@ -4,7 +4,7 @@
 //! `.inkstead/` folder. The layout is described in
 //! `docs/formats/library-format.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, Weak};
@@ -13,13 +13,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::book::BookFile;
-use crate::crdt::log::CrdtLog;
-use crate::doc::note::Note;
+use crate::cache::{Cache, FileRecord};
+use crate::crdt::log::{CrdtLog, LogHooks};
+use crate::doc::note::{Note, note_doc_id};
 use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
 use crate::error::{Error, IoContext, Result};
-use crate::ids::{DeviceId, NotebookId, new_library_id};
+use crate::hlc::Hlc;
+use crate::ids::{DeviceId, ItemId, NotebookId, new_library_id};
 use crate::ignore::IgnoreRules;
 use crate::index::api::IndexSlot;
+use crate::manifest::{Manifest, Tree, compute_tree};
 use crate::paths;
 use crate::penbox::{PenPreset, SettingsSlot};
 use crate::util::{
@@ -38,6 +41,18 @@ pub const LOCAL_DIR: &str = "local";
 pub const DEVICE_FILE: &str = "device.json";
 /// Version of `library.json` this core writes and the highest it reads.
 pub const LIBRARY_FORMAT: u64 = 1;
+
+/// Key of this device's name in the cache.
+pub(crate) const DEVICE_NAME_KEY: &str = "device_name";
+
+/// The latest position of another device (SYN-11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Handoff {
+    pub path: String,
+    pub page_id: Option<String>,
+    pub device_name: String,
+    pub at_ms: i64,
+}
 
 /// Contents of `.inkstead/library.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -97,6 +112,102 @@ pub struct OpenOptions {
     /// installation in app-private storage and pass it here. When `None`,
     /// the id is read from (or created in) `.inkstead/local/device.json`.
     pub device_id: Option<DeviceId>,
+    /// The app's private data folder (never in the library). The core keeps
+    /// the cache (`libraries/<id>/crdt-cache.sqlite`) and the sync keys
+    /// there. Without it the cache lives in memory and sync is not
+    /// available.
+    pub app_data_dir: Option<PathBuf>,
+}
+
+/// What changed, for the apps' observer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ChangeKind {
+    /// Folders or items changed: refresh lists.
+    Tree,
+    /// The content of the item at `path` changed.
+    Document,
+    /// The sync status changed.
+    Status,
+    /// Synced settings changed.
+    Settings,
+    /// Another device has a newer position (continue where you left off).
+    Handoff,
+}
+
+/// One change reported to the observer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LibraryChange {
+    pub kind: ChangeKind,
+    pub path: Option<String>,
+}
+
+/// Receives [`LibraryChange`]s. Called on a core thread.
+pub type Observer = Arc<dyn Fn(LibraryChange) + Send + Sync>;
+
+/// What the log tells the rest of the library.
+pub(crate) struct Hub {
+    root: PathBuf,
+    cache: Arc<Cache>,
+    /// True while sync is set up: local updates go to the outbox.
+    pub(crate) outbox_on: std::sync::atomic::AtomicBool,
+    /// Wakes the sync engine when the outbox grows.
+    pub(crate) outbox_wake: Arc<tokio::sync::Notify>,
+    observer: RwLock<Option<Observer>>,
+}
+
+impl Hub {
+    pub(crate) fn notify(&self, change: LibraryChange) {
+        let observer = self
+            .observer
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(observer) = observer {
+            observer(change);
+        }
+    }
+
+    /// The item path of a file inside the library.
+    fn rel_of(&self, path: &Path) -> Option<String> {
+        let rest = path.strip_prefix(&self.root).ok()?;
+        let parts: Vec<String> = rest
+            .components()
+            .map(|c| crate::text::nfc(&c.as_os_str().to_string_lossy()))
+            .collect();
+        Some(parts.join("/"))
+    }
+}
+
+/// What the core knows about a file it wrote or checked.
+pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
+    let meta = fs::metadata(path).ok()?;
+    let base = path
+        .extension()
+        .is_some_and(|e| e == "md")
+        .then(|| String::from_utf8(bytes.to_vec()).ok())
+        .flatten();
+    Some(FileRecord {
+        size: meta.len(),
+        mtime: mtime_ms(&meta),
+        hash: *blake3::hash(bytes).as_bytes(),
+        base,
+    })
+}
+
+impl LogHooks for Hub {
+    fn local_update(&self, doc_id: &str, update: &[u8]) {
+        if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
+            let _ = self.cache.push_outbox(doc_id, update, now_ms());
+            self.outbox_wake.notify_one();
+        }
+    }
+
+    fn file_written(&self, path: &Path, bytes: &[u8]) {
+        let (Some(rel), Some(record)) = (self.rel_of(path), file_record(path, bytes)) else {
+            return;
+        };
+        let _ = self.cache.set_file(&rel, &record);
+    }
 }
 
 /// An open library. Safe to share between threads: changes to the folder
@@ -111,7 +222,21 @@ pub struct Library {
     /// Notes the apps have open, so a second open shares the first and a
     /// rename or move can carry them along.
     notes: Mutex<HashMap<String, Weak<Note>>>,
+    /// Notebooks the apps have open, so updates from other devices reach
+    /// them.
+    notebooks: Mutex<HashMap<NotebookId, Weak<Mutex<Notebook>>>>,
     tree: Mutex<()>,
+    pub(crate) cache: Arc<Cache>,
+    pub(crate) manifest: Manifest,
+    tree_cache: Mutex<Option<Arc<Tree>>>,
+    pub(crate) hlc: Hlc,
+    pub(crate) hub: Arc<Hub>,
+    /// `<app-data>`, when the app passed one.
+    app_data: Option<PathBuf>,
+    /// Documents whose readable file is behind (their note or page was open
+    /// with updates the app had not taken yet).
+    pub(crate) dirty: Mutex<HashSet<String>>,
+    pub(crate) sync: crate::sync::SyncSlot,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -142,9 +267,37 @@ impl Library {
             Some(device) => device,
             None => read_or_create_device(&hidden.join(LOCAL_DIR))?,
         };
-        let log = Arc::new(CrdtLog::new(hidden.join(CRDT_DIR), device));
+        let log = Arc::new(CrdtLog::new(hidden.join(CRDT_DIR), device.clone()));
         let ignore = RwLock::new(IgnoreRules::load(&root));
-        Ok(Library {
+        if let Some(dir) = &options.app_data_dir
+            && paths_overlap(&root, dir)
+        {
+            return Err(Error::InvalidArgument(
+                "the app data folder must be outside the library".into(),
+            ));
+        }
+        let cache = Arc::new(match &options.app_data_dir {
+            Some(dir) => Cache::open(&dir.join("libraries").join(&info.id))?,
+            None => Cache::in_memory()?,
+        });
+        let hub = Arc::new(Hub {
+            root: root.clone(),
+            cache: Arc::clone(&cache),
+            outbox_on: std::sync::atomic::AtomicBool::new(false),
+            outbox_wake: Arc::new(tokio::sync::Notify::new()),
+            observer: RwLock::new(None),
+        });
+        // Updates made while the library opens must reach the outbox too.
+        if let Some(dir) = &options.app_data_dir
+            && crate::sync::config::SyncConfig::path(&dir.join("libraries").join(&info.id))
+                .is_file()
+        {
+            hub.outbox_on
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        log.set_hooks(Arc::clone(&hub) as Arc<dyn LogHooks>);
+        let manifest = Manifest::load(&log)?;
+        let lib = Library {
             root,
             info,
             log,
@@ -152,8 +305,97 @@ impl Library {
             ignore,
             index: Arc::default(),
             notes: Mutex::default(),
+            notebooks: Mutex::default(),
             tree: Mutex::default(),
-        })
+            cache,
+            manifest,
+            tree_cache: Mutex::new(None),
+            hlc: Hlc::new(device.as_str()),
+            hub,
+            app_data: options.app_data_dir,
+            dirty: Mutex::default(),
+            sync: crate::sync::SyncSlot::default(),
+        };
+        lib.startup()?;
+        Ok(lib)
+    }
+
+    /// Fills the manifest from the folder the first time (an M2 library or
+    /// a new one), and otherwise reads changes made outside Inkstead.
+    fn startup(&self) -> Result<()> {
+        let _guard = self.lock_tree();
+        if !self.manifest.is_migrated() {
+            self.migrate()?;
+        } else {
+            self.reconcile_locked(true, &HashSet::new())?;
+        }
+        Ok(())
+    }
+
+    /// `<app-data>` as the app passed it.
+    pub fn app_data_dir(&self) -> Option<&Path> {
+        self.app_data.as_deref()
+    }
+
+    /// `<app-data>/libraries/<id>/`, when there is an app data folder.
+    pub(crate) fn data_dir(&self) -> Option<PathBuf> {
+        self.app_data
+            .as_ref()
+            .map(|d| d.join("libraries").join(&self.info.id))
+    }
+
+    /// The folder tree from the manifest.
+    pub(crate) fn tree(&self) -> Arc<Tree> {
+        let mut slot = lock(&self.tree_cache);
+        if let Some(t) = slot.as_ref() {
+            return Arc::clone(t);
+        }
+        let tree = Arc::new(compute_tree(self.manifest.entries()));
+        *slot = Some(Arc::clone(&tree));
+        tree
+    }
+
+    /// Writes manifest changes to the log and forgets the computed tree.
+    pub(crate) fn commit_manifest(&self) -> Result<()> {
+        *lock(&self.tree_cache) = None;
+        self.manifest.flush(&self.log)
+    }
+
+    pub(crate) fn forget_tree(&self) {
+        *lock(&self.tree_cache) = None;
+    }
+
+    /// The manifest id of the live item at `path`, reading the folder for
+    /// items it does not know yet (added outside Inkstead).
+    pub(crate) fn item_id(&self, path: &str) -> Option<ItemId> {
+        if path.is_empty() {
+            return None;
+        }
+        if let Some(id) = self.tree().id_at(path) {
+            return Some(id.clone());
+        }
+        let _guard = self.lock_tree();
+        self.id_locked(path)
+    }
+
+    /// [`Library::item_id`] for callers that hold the tree lock.
+    pub(crate) fn id_locked(&self, path: &str) -> Option<ItemId> {
+        if let Some(id) = self.tree().id_at(path) {
+            return Some(id.clone());
+        }
+        if let Ok(report) = self.scan_external_locked() {
+            self.after_reconcile(&report);
+        }
+        self.tree().id_at(path).cloned()
+    }
+
+    /// Installs or removes the observer.
+    pub fn set_observer(&self, observer: Option<Observer>) {
+        *self.hub.observer.write().unwrap_or_else(|e| e.into_inner()) = observer;
+    }
+
+    pub(crate) fn notify(&self, kind: ChangeKind, path: Option<String>) {
+        self.hub.notify(LibraryChange { kind, path });
     }
 
     pub(crate) fn log(&self) -> &Arc<CrdtLog> {
@@ -173,6 +415,29 @@ impl Library {
     /// Serializes changes to the folder tree.
     pub(crate) fn lock_tree(&self) -> MutexGuard<'_, ()> {
         lock(&self.tree)
+    }
+
+    /// Every open note with its path.
+    pub(crate) fn open_notes(&self) -> Vec<(String, Arc<Note>)> {
+        let mut notes = lock(&self.notes);
+        notes.retain(|_, w| w.strong_count() > 0);
+        notes
+            .iter()
+            .filter_map(|(p, w)| w.upgrade().map(|n| (p.clone(), n)))
+            .collect()
+    }
+
+    /// The open notebook with this id, if the app has one.
+    pub(crate) fn open_notebook_if_live(&self, id: &NotebookId) -> Option<Arc<Mutex<Notebook>>> {
+        let mut books = lock(&self.notebooks);
+        books.retain(|_, w| w.strong_count() > 0);
+        books.get(id).and_then(Weak::upgrade)
+    }
+
+    pub(crate) fn open_notebooks(&self) -> Vec<Arc<Mutex<Notebook>>> {
+        let mut books = lock(&self.notebooks);
+        books.retain(|_, w| w.strong_count() > 0);
+        books.values().filter_map(Weak::upgrade).collect()
     }
 
     pub(crate) fn open_note_if_live(&self, path: &str) -> Option<Arc<Note>> {
@@ -294,8 +559,15 @@ impl Library {
             &safe_file_stem(title),
             &format!(".{NOTEBOOK_EXTENSION}"),
         )?;
+        let _guard = self.lock_tree();
         let notebook = Notebook::create(Arc::clone(&self.log), self.root.join(&name), title)?;
-        notebook_summary(notebook.dir(), &name).ok_or_else(|| {
+        self.register_new(
+            &name,
+            crate::tree::ItemKind::Notebook,
+            Some(notebook.id().as_str()),
+        )?;
+        self.index_refresh(&[name.as_str()]);
+        notebook_summary(&notebook.dir(), &name).ok_or_else(|| {
             Error::NotFound(format!("{} after creating it", notebook.dir().display()))
         })
     }
@@ -314,14 +586,119 @@ impl Library {
             .set_pen_presets(&self.log, presets)
     }
 
-    /// Opens a notebook by id.
-    pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
+    /// A synced setting (SYN-10): a JSON string, or `None` when not set.
+    pub fn setting(&self, key: &str) -> Result<Option<String>> {
+        Ok(self.settings.get(&self.log)?.value(key))
+    }
+
+    /// Sets a synced setting (a JSON string). Other devices get it with the
+    /// next sync and their observer hears `Settings`.
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<()> {
+        self.settings
+            .get(&self.log)?
+            .set_value(&self.log, key, value)
+    }
+
+    /// Records where this device is (SYN-11): the item open now and the
+    /// page in a notebook. Apps call it when an item or page opens.
+    pub fn set_position(&self, path: &str, page_id: Option<&str>) -> Result<()> {
+        let rel = paths::normalize(path)?;
+        let item = self
+            .item_id(&rel)
+            .map(|i| i.to_string())
+            .unwrap_or_default();
+        let position = crate::penbox::Position {
+            device: self.device_id().to_string(),
+            device_name: self.cache.get_str(DEVICE_NAME_KEY).unwrap_or_default(),
+            item,
+            path: rel,
+            page: page_id.map(str::to_owned),
+            at_ms: now_ms(),
+        };
+        self.settings
+            .get(&self.log)?
+            .set_position(&self.log, &position)
+    }
+
+    /// The latest position of another device, when it is newer than this
+    /// device's own (continue where you left off, SYN-11). The path is
+    /// where the item is now; `None` when it is gone.
+    pub fn handoff(&self) -> Result<Option<Handoff>> {
+        let positions = self.settings.get(&self.log)?.positions();
+        let me = self.device_id().to_string();
+        let mine = positions
+            .iter()
+            .find(|p| p.device == me)
+            .map_or(0, |p| p.at_ms);
+        let Some(latest) = positions
+            .into_iter()
+            .filter(|p| p.device != me && p.at_ms > mine)
+            .max_by_key(|p| p.at_ms)
+        else {
+            return Ok(None);
+        };
+        let tree = self.tree();
+        let path = ItemId::parse(&latest.item)
+            .ok()
+            .and_then(|id| tree.path(&id).map(str::to_owned))
+            .or_else(|| tree.id_at(&latest.path).map(|_| latest.path.clone()));
+        Ok(path.map(|path| Handoff {
+            path,
+            page_id: latest.page,
+            device_name: latest.device_name,
+            at_ms: latest.at_ms,
+        }))
+    }
+
+    /// An update to the settings document from another device.
+    pub(crate) fn apply_settings_update(&self, update: &[u8]) -> Result<()> {
+        let settings = self.settings.get(&self.log)?;
+        let before = settings.positions();
+        settings.apply_logged(update)?;
+        if settings.positions() != before {
+            self.notify(ChangeKind::Handoff, None);
+        }
+        self.notify(ChangeKind::Settings, None);
+        Ok(())
+    }
+
+    /// The folder of a notebook, by id.
+    pub(crate) fn notebook_dir(&self, id: &NotebookId) -> Result<PathBuf> {
+        let tree = self.tree();
+        let found = tree.paths.iter().find(|(item, _)| {
+            tree.entry(item)
+                .is_some_and(|e| e.notebook.as_deref() == Some(id.as_str()))
+        });
+        if let Some((_, path)) = found {
+            let dir = paths::fs_path(&self.root, path);
+            if dir.join(BOOK_FILE).is_file() {
+                return Ok(dir);
+            }
+        }
         let summary = self
             .list_notebooks()?
             .into_iter()
             .find(|s| s.kind == NotebookKind::Ink && s.id == id.as_str())
             .ok_or_else(|| Error::NotFound(format!("notebook {id}")))?;
-        Notebook::open(Arc::clone(&self.log), self.root.join(&summary.path))
+        Ok(self.root.join(&summary.path))
+    }
+
+    /// Opens a notebook by id. Each call loads its own copy; the apps use
+    /// [`Library::open_notebook_shared`], which updates from other devices
+    /// reach.
+    pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
+        Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)
+    }
+
+    /// Opens a notebook by id, sharing one instance while it is open.
+    /// Updates from other devices are applied to it.
+    pub fn open_notebook_shared(&self, id: &NotebookId) -> Result<Arc<Mutex<Notebook>>> {
+        if let Some(book) = self.open_notebook_if_live(id) {
+            return Ok(book);
+        }
+        let book = Arc::new(Mutex::new(self.open_notebook(id)?));
+        lock(&self.notebooks).insert(id.clone(), Arc::downgrade(&book));
+        Ok(book)
     }
 
     /// Opens a Markdown note by item path. Opening a note that is already
@@ -334,7 +711,7 @@ impl Library {
                 "{path:?} is not a note path"
             )));
         }
-        let mut notes = lock(&self.notes);
+        let notes = lock(&self.notes);
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
             return Ok(note);
         }
@@ -342,8 +719,17 @@ impl Library {
         if !abs.is_file() {
             return Err(Error::NotFound(format!("note {rel}")));
         }
+        drop(notes);
+        let id = self
+            .item_id(&rel)
+            .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
+        let mut notes = lock(&self.notes);
+        if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
+            return Ok(note);
+        }
         let note = Arc::new(Note::open(
             Arc::clone(&self.log),
+            note_doc_id(&id),
             rel.clone(),
             abs,
             self.save_hook(),
@@ -351,6 +737,31 @@ impl Library {
         notes.insert(rel, Arc::downgrade(&note));
         Ok(note)
     }
+
+    /// The open note at `rel`, or a fresh unshared copy loaded from the
+    /// log. `None` when the path is not a note in the manifest.
+    pub(crate) fn load_note(&self, rel: &str) -> Result<Option<Arc<Note>>> {
+        if let Some(note) = self.open_note_if_live(rel) {
+            return Ok(Some(note));
+        }
+        let Some(id) = self.tree().id_at(rel).cloned() else {
+            return Ok(None);
+        };
+        Ok(Some(Arc::new(Note::open(
+            Arc::clone(&self.log),
+            note_doc_id(&id),
+            rel.to_owned(),
+            paths::fs_path(&self.root, rel),
+            self.save_hook(),
+        )?)))
+    }
+}
+
+/// True when one path is inside the other.
+fn paths_overlap(a: &Path, b: &Path) -> bool {
+    let canon = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let (a, b) = (canon(a), canon(b));
+    a.starts_with(&b) || b.starts_with(&a)
 }
 
 fn is_companion(stem: &str) -> bool {

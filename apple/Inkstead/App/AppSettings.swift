@@ -54,19 +54,28 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
-/// App-wide settings kept on this device: theme and language. Changes apply
-/// at once; the language is also handed to the system for the next launch,
-/// so system menus and alerts follow it too.
+/// App-wide settings: theme, language and dark pages. They are kept on this
+/// device and, once a library is open, in the core's synced settings too
+/// (SYN-10), so they follow the person to their other devices. The local copy
+/// is the fallback when the core has none. Changes apply at once; the
+/// language is also handed to the system for the next launch, so system menus
+/// and alerts follow it too.
 @Observable
 final class AppSettings {
     static let shared = AppSettings()
 
     private static let themeKey = "ui.theme"
     private static let languageKey = "ui.language"
+    private static let darkPagesKey = "ui.darkPages"
 
     private let defaults: UserDefaults
     private(set) var theme: AppTheme
     private(set) var language: AppLanguage
+    /// Pages turn dark with the dark theme. Off: pages stay white.
+    private(set) var darkPages: Bool
+
+    /// The open library's synced settings, while one is attached.
+    @ObservationIgnored private weak var synced: SyncBackend?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -74,14 +83,30 @@ final class AppSettings {
         // A launch argument such as `-ui.language ar` lands in the defaults too,
         // which the UI tests use for the Arabic screenshots.
         language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
+        darkPages = defaults.object(forKey: Self.darkPagesKey) as? Bool ?? false
     }
 
     func setTheme(_ theme: AppTheme) {
+        applyTheme(theme)
+        push(SyncedSetting.theme, SyncedSetting.encode(theme.rawValue))
+    }
+
+    func setLanguage(_ language: AppLanguage) {
+        applyLanguage(language)
+        push(SyncedSetting.language, SyncedSetting.encode(language.rawValue))
+    }
+
+    func setDarkPages(_ on: Bool) {
+        applyDarkPages(on)
+        push(SyncedSetting.darkPages, SyncedSetting.encode(on))
+    }
+
+    private func applyTheme(_ theme: AppTheme) {
         self.theme = theme
         defaults.set(theme.rawValue, forKey: Self.themeKey)
     }
 
-    func setLanguage(_ language: AppLanguage) {
+    private func applyLanguage(_ language: AppLanguage) {
         self.language = language
         defaults.set(language.rawValue, forKey: Self.languageKey)
         if language == .system {
@@ -89,6 +114,46 @@ final class AppSettings {
         } else {
             defaults.set([language.rawValue], forKey: "AppleLanguages")
         }
+    }
+
+    private func applyDarkPages(_ on: Bool) {
+        darkPages = on
+        defaults.set(on, forKey: Self.darkPagesKey)
+    }
+
+    // MARK: Synced settings
+
+    /// Uses the library's synced settings from now on: takes the values
+    /// that are there and fills in the ones that are missing from this device.
+    func attach(_ backend: SyncBackend) {
+        synced = backend
+        pullSynced()
+        if backend.setting(SyncedSetting.theme) == nil { push(SyncedSetting.theme, SyncedSetting.encode(theme.rawValue)) }
+        if backend.setting(SyncedSetting.language) == nil { push(SyncedSetting.language, SyncedSetting.encode(language.rawValue)) }
+        if backend.setting(SyncedSetting.darkPages) == nil { push(SyncedSetting.darkPages, SyncedSetting.encode(darkPages)) }
+    }
+
+    func detach() {
+        synced = nil
+    }
+
+    /// Applies the synced values; called when another device changed them.
+    func pullSynced() {
+        guard let synced else { return }
+        if let value = SyncedSetting.string(synced.setting(SyncedSetting.theme)), let theme = AppTheme(rawValue: value), theme != self.theme {
+            applyTheme(theme)
+        }
+        if let value = SyncedSetting.string(synced.setting(SyncedSetting.language)), let language = AppLanguage(rawValue: value),
+           language != self.language {
+            applyLanguage(language)
+        }
+        if let value = SyncedSetting.bool(synced.setting(SyncedSetting.darkPages)), value != darkPages {
+            applyDarkPages(value)
+        }
+    }
+
+    private func push(_ key: String, _ value: String) {
+        try? synced?.setSetting(key, value: value)
     }
 
     var languageCode: String { language.resolvedCode }
@@ -116,6 +181,44 @@ final class AppSettings {
     }
 
     var locale: Locale { localeOverride ?? .current }
+}
+
+/// The synced setting keys this app reads and writes, shared with the
+/// Android and HarmonyOS apps (SYN-10). Values are JSON text.
+enum SyncedSetting {
+    /// "system", "light" or "dark".
+    static let theme = "theme"
+    /// "system", "en", "nl" or "ar".
+    static let language = "language"
+    /// true or false.
+    static let darkPages = "darkPages"
+
+    static func encode(_ value: String) -> String {
+        guard let data = try? JSONEncoder().encode(value) else { return "\"\"" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func encode(_ value: Bool) -> String {
+        value ? "true" : "false"
+    }
+
+    /// A JSON string value; a bare word is taken as it is.
+    static func string(_ json: String?) -> String? {
+        guard let json else { return nil }
+        if let data = json.data(using: .utf8), let value = try? JSONDecoder().decode(String.self, from: data) {
+            return value
+        }
+        let trimmed = json.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func bool(_ json: String?) -> Bool? {
+        switch json?.trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "true": true
+        case "false": false
+        default: nil
+        }
+    }
 }
 
 /// Localized strings for code that needs a `String` rather than a `Text`

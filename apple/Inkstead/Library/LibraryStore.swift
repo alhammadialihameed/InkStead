@@ -67,6 +67,28 @@ final class LibraryStore {
     /// A folder to show, from the quick switcher; the shell navigates to it.
     var folderRequest: String?
 
+    // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
+
+    /// The sync status of the library, refreshed on every status event.
+    var syncInfo = SyncInfo.off
+    /// The position another device left off at, while the banner may show it.
+    var handoff: HandoffInfo?
+    /// The last document another device changed; open editors pull its edits.
+    var remoteDocument: RemoteDocumentChange?
+    /// Bumped when synced settings changed elsewhere (pen box, theme).
+    var settingsRevision = 0
+    /// The path of the item `presented` shows, for positions (SYN-11).
+    var presentedPath: String?
+    /// A page to open once the notebook editor is up (from "Continue").
+    var requestedPageID: String?
+    /// True while the library is being replaced by a joined or recovered one.
+    var isSwitchingLibrary = false
+    @ObservationIgnored var eventSubscription: LibraryEventSubscription?
+    @ObservationIgnored var networkMonitor: NetworkMonitor?
+    @ObservationIgnored var treeRefresh: Task<Void, Never>?
+    @ObservationIgnored var indexRefresh: Task<Void, Never>?
+    @ObservationIgnored var libraryObservers: [NSObjectProtocol] = []
+
     /// The library is a plain folder; for now the app's Documents folder,
     /// which Files shows as "On My iPad › Inkstead".
     static var libraryURL: URL {
@@ -83,7 +105,7 @@ final class LibraryStore {
     }
 
     func load() {
-        guard !isLoaded else { return }
+        guard !isLoaded, !isSwitchingLibrary else { return }
         do {
             if backend == nil {
                 backend = try CoreBridge.openLibrary(path: Self.libraryURL.path(percentEncoded: false))
@@ -94,13 +116,38 @@ final class LibraryStore {
                 DemoContent.seed(backend)
             } else if (try? backend.listFolder("", sort: SortSpec()))?.isEmpty ?? false {
                 // A new library starts with one notebook, so there is something to write in.
-                _ = try? backend.createNotebook(in: "", title: L10n.tr("First notebook"))
+                if let starter = try? backend.createNotebook(in: "", title: L10n.tr("First notebook")) {
+                    StarterContent.remember(starter)
+                }
             }
             isLoaded = true
             attachIndex()
+            startSync()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Closes the library before its folder is replaced (joining another
+    /// device's library). Screens show nothing until `adopt(_:)`.
+    func closeLibrary() {
+        stopSync()
+        presented = nil
+        presentedPath = nil
+        backend = nil
+        isLoaded = false
+        indexState = .empty
+        tags = []
+        revision += 1
+    }
+
+    /// Takes over a library opened elsewhere (joined or recovered), or
+    /// reopens the folder when `backend` is nil.
+    func adopt(_ backend: LibraryBackend?) {
+        self.backend = backend
+        isLoaded = false
+        load()
+        revision += 1
     }
 
     // MARK: Index
@@ -155,7 +202,13 @@ final class LibraryStore {
     /// Opens an item; `origin` names the screen it was opened from, for Back.
     func open(_ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil) {
         guard let backend else { return }
-        if entry.kind != .folder { presentedOrigin = origin }
+        if entry.kind != .folder {
+            presentedOrigin = origin
+            presentedPath = entry.path
+            requestedPageID = nil
+            backend.setPosition(path: entry.path, pageID: nil)
+            dismissHandoff()
+        }
         switch entry.kind {
         case .folder:
             folderRequest = entry.path

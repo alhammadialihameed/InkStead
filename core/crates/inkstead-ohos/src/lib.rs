@@ -14,15 +14,17 @@
 //! ```
 //!
 //! M1 adds notebooks, pages and the pen box, M2 the library tree, trash,
-//! Markdown notes and search; see `index.d.ts`.
+//! Markdown notes and search, M2b sync; see `index.d.ts`.
 
 use std::sync::{Arc, Mutex, Weak};
 
 mod ink;
 mod library;
+mod sync;
 
 pub use ink::*;
 pub use library::*;
+pub use sync::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
@@ -85,6 +87,7 @@ pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibr
         path,
         core::OpenOptions {
             device_id: Some(device),
+            app_data_dir: None,
         },
     )
 }
@@ -106,10 +109,15 @@ pub(crate) fn last_opened() -> Option<Arc<core::Library>> {
 }
 
 impl InkLibrary {
-    fn open(path: String, options: core::OpenOptions) -> Result<Self> {
-        let inner = Arc::new(core::Library::open_with(path, options).map_err(to_js_error)?);
+    pub(crate) fn open(path: String, options: core::OpenOptions) -> Result<Self> {
+        Ok(Self::wrap(
+            core::Library::open_shared(path, options).map_err(to_js_error)?,
+        ))
+    }
+
+    pub(crate) fn wrap(inner: Arc<core::Library>) -> Self {
         *LAST_OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::downgrade(&inner));
-        Ok(InkLibrary { inner })
+        InkLibrary { inner }
     }
 
     fn with<T>(&self, f: impl FnOnce(&core::Library) -> T) -> T {
@@ -156,7 +164,7 @@ impl InkLibrary {
     pub fn open_notebook(&self, id: String) -> Result<InkNotebook> {
         let id = core::NotebookId::parse(&id).map_err(|e| Error::from_reason(e.to_string()))?;
         let notebook = self
-            .with(|lib| lib.open_notebook(&id))
+            .with(|lib| lib.open_notebook_shared(&id))
             .map_err(to_js_error)?;
         Ok(InkNotebook::new(notebook))
     }

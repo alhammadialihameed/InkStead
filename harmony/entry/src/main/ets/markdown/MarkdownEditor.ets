@@ -12,6 +12,8 @@ import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, errorText, libraryRootPath, markdownHtml, markdownSpans, noteProperties } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { SyncCenter } from '../core/SyncCenter';
+import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -124,6 +126,7 @@ export struct MarkdownEditor {
   private linkQuery: LinkQuery | undefined = undefined;
   /** Caret to restore when the editor is rebuilt after a view change, or -1. */
   private resumeCaret: number = -1;
+  private remoteListener: number = -1;
 
   aboutToAppear(): void {
     try {
@@ -132,9 +135,11 @@ export struct MarkdownEditor {
       hilog.warn(0x0000, 'Inkstead', 'keyboard avoid mode: %{public}s', errorText(e));
     }
     this.load();
+    this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
   }
 
   aboutToDisappear(): void {
+    SyncCenter.removeDocumentListener(this.remoteListener);
     clearTimeout(this.restyleTimer);
     this.session.close();
     try {
@@ -167,6 +172,7 @@ export struct MarkdownEditor {
     this.pickerOpen = false;
     this.resumeCaret = -1;
     LibraryApi.of(getContext(this)).markOpened(this.notePath);
+    SyncCenter.setPosition(this.session.path, undefined);
     this.refresh(true);
   }
 
@@ -719,6 +725,43 @@ export struct MarkdownEditor {
   }
 
   // Edits
+
+  /**
+   * Another device edited this note. The edits go into the text where they belong, and the
+   * cursor (or selection) stays on the same text: it moves only by what was inserted or removed
+   * before it.
+   */
+  private onRemoteChange(path: string): void {
+    if (!this.loaded || !concerns(path, this.session.path)) {
+      return;
+    }
+    const edits = this.session.takeRemoteEdits();
+    if (edits.length === 0) {
+      return;
+    }
+    if (this.mode === 'reading' || !this.richReady) {
+      this.refresh(false);
+      return;
+    }
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    const selStart = sel.start ?? caret;
+    const selEnd = sel.end ?? caret;
+    const text = this.session.text;
+    this.spans = markdownSpans(text);
+    this.props = noteProperties(text);
+    this.outlineEntries = outlineOf(text, this.spans);
+    this.canUndo = this.session.canUndo();
+    this.canRedo = this.session.canRedo();
+    this.applyStyledText(shiftCaret(caret, edits));
+    if (selStart !== selEnd) {
+      try {
+        this.rich.setSelection(shiftCaret(selStart, edits), shiftCaret(selEnd, edits));
+      } catch (e) {
+        // The caret is already in place; losing the selection is acceptable.
+      }
+    }
+  }
 
   private onWillChange(value: StyledStringChangeValue): boolean {
     if (this.applying) {

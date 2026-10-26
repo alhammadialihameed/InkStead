@@ -63,6 +63,31 @@ class AppFrameTest {
     }
 
     @Test
+    fun turnOnSyncShowsRecoveryCodeThenStatusAndAddDevice() {
+        tablet()
+
+        // With sync off the status card opens Sync and devices.
+        compose.onNodeWithTag("syncStatus").assertTextContains("On this device")
+        compose.onNodeWithTag("syncStatus").performClick()
+        compose.onNodeWithTag("syncServer").performTextInput("sync.example.org")
+        compose.onNodeWithTag("syncTurnOn").performClick()
+
+        waitForTag("recoveryCode")
+        compose.onNodeWithTag("recoverySaved").performClick()
+        waitForTag("syncTurnOff")
+        compose.onNodeWithText("sync.example.org", substring = true).assertIsDisplayed()
+
+        compose.onNodeWithTag("syncAddDeviceRow").performClick()
+        waitForTag("pairingQr")
+        compose.onNodeWithTag("pairToggle").performClick()
+        waitForTag("code")
+
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("syncBack").performClick()
+        compose.onNodeWithTag("syncStatus").assertTextContains("Up to date")
+    }
+
+    @Test
     fun phoneShowsBottomBarWithFiveTabs() {
         compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
 

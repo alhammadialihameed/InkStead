@@ -142,6 +142,7 @@ fun MarkdownEditorScreen(
     }
     LaunchedEffect(session) {
         runCatching { repository.io { markOpened(path) } }
+        repository.setPosition(path, null)
         repository.changed()
     }
     // Save when the app goes to the background.
@@ -220,6 +221,20 @@ private fun NoteEditor(
     fun refreshHistory() {
         canUndo = session.canUndo
         canRedo = session.canRedo
+    }
+
+    // Edits from other devices land in the open text; the cursor stays on the same words.
+    DisposableEffect(session) {
+        val listener: (String?) -> Unit = { changed ->
+            if (changed == null || changed == path) {
+                session.applyRemote(value.selection.start, value.selection.end)?.let { r ->
+                    value = TextFieldValue(r.text, TextRange(r.selStart, r.selEnd))
+                    refreshHistory()
+                }
+            }
+        }
+        repository.addDocumentListener(listener)
+        onDispose { repository.removeDocumentListener(listener) }
     }
 
     fun apply(edit: TextEdit) {

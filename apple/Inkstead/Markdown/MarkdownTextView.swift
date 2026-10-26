@@ -121,8 +121,14 @@ struct MarkdownTextView: UIViewRepresentable {
             if let selection = model.takePendingSelection() {
                 let length = (textView.text as NSString).length
                 let location = min(selection.location, length)
+                let offset = textView.contentOffset
                 textView.selectedRange = NSRange(location: location, length: min(selection.length, length - location))
-                textView.scrollRangeToVisible(textView.selectedRange)
+                if model.scrollsToPendingSelection {
+                    textView.scrollRangeToVisible(textView.selectedRange)
+                } else {
+                    // Another device's edit: the view stays where the person is reading.
+                    textView.setContentOffset(offset, animated: false)
+                }
             }
             return changed
         }

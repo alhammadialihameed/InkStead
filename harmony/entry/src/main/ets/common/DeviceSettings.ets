@@ -8,13 +8,17 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 export type FingerDrawing = 'auto' | 'always' | 'never';
 
 /**
- * Settings that stay on this device (app preferences, not the library): finger drawing and
- * whether a pen has been seen. Falls back to defaults in memory when preferences fail.
+ * Settings that stay on this device (app preferences, not the library): finger drawing, whether
+ * a pen has been seen, and for sync the library folder, this device's id and the last handoff
+ * the person dismissed. Falls back to defaults in memory when preferences fail.
  */
 export class DeviceSettings {
   private static store: preferences.Preferences | undefined = undefined;
   private static fingerMode: FingerDrawing = 'auto';
   private static seenPen: boolean = false;
+  private static libraryDir: string = '';
+  private static device: string = '';
+  private static dismissedHandoff: number = 0;
 
   static init(context: common.UIAbilityContext): void {
     try {
@@ -23,6 +27,9 @@ export class DeviceSettings {
       const mode = store.getSync('pen.fingerDrawing', 'auto') as string;
       DeviceSettings.fingerMode = mode === 'always' || mode === 'never' ? mode as FingerDrawing : 'auto';
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
+      DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
+      DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
+      DeviceSettings.dismissedHandoff = store.getSync('sync.handoffDismissedAt', 0) as number;
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'preferences unavailable: %{public}s', JSON.stringify(e));
     }
@@ -61,6 +68,36 @@ export class DeviceSettings {
       default:
         return !DeviceSettings.seenPen;
     }
+  }
+
+  /** The library folder in use, '' for the default (filesDir/library). Joining a library changes it. */
+  static libraryPath(): string {
+    return DeviceSettings.libraryDir;
+  }
+
+  static setLibraryPath(path: string): void {
+    DeviceSettings.libraryDir = path;
+    DeviceSettings.write('library.path', path);
+  }
+
+  /** This install's device id for the core, '' until the first native open. */
+  static deviceId(): string {
+    return DeviceSettings.device;
+  }
+
+  static setDeviceId(id: string): void {
+    DeviceSettings.device = id;
+    DeviceSettings.write('sync.deviceId', id);
+  }
+
+  /** Time (atMs) of the last "continue where you left off" bar the person closed. */
+  static handoffDismissedAt(): number {
+    return DeviceSettings.dismissedHandoff;
+  }
+
+  static setHandoffDismissedAt(atMs: number): void {
+    DeviceSettings.dismissedHandoff = atMs;
+    DeviceSettings.write('sync.handoffDismissedAt', atMs);
   }
 
   private static write(key: string, value: preferences.ValueType): void {

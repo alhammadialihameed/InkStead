@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Libraries syncing through a real inkstead-sync server (M2b).
+//!
+//! The server is the `inkstead-sync` binary from `../sync-server`, started
+//! on a free port for each test. It is built into `core/target/sync-server`
+//! the first time, or taken from `SYNC_SERVER_BIN`. (The server can't be a
+//! dev-dependency: it links a second copy of SQLite.)
+
+use std::fs;
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+
+use inkstead_core::sync::SyncState;
+use inkstead_core::{Library, OpenOptions};
+
+fn server_binary() -> PathBuf {
+    static BIN: OnceLock<PathBuf> = OnceLock::new();
+    BIN.get_or_init(|| {
+        if let Some(bin) = std::env::var_os("SYNC_SERVER_BIN") {
+            return PathBuf::from(bin);
+        }
+        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest = core.join("../sync-server/Cargo.toml");
+        let target = core.join("target/sync-server");
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--quiet", "--locked", "--manifest-path"])
+            .arg(&manifest)
+            .arg("--target-dir")
+            .arg(&target)
+            .status()
+            .expect("cargo runs");
+        assert!(status.success(), "building the sync server failed");
+        target.join("debug/inkstead-sync")
+    })
+    .clone()
+}
+
+struct Server {
+    child: Child,
+    url: String,
+    _dir: tempfile::TempDir,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn start_server() -> Server {
+    let dir = tempfile::tempdir().unwrap();
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let child = Command::new(server_binary())
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
+        .env("INKSTEAD_DATA_DIR", dir.path())
+        .env("INKSTEAD_REGISTRATION", "open")
+        .env("INKSTEAD_LOG", "warn")
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("the sync server starts");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(Instant::now() < deadline, "the sync server did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Server {
+        child,
+        url: format!("http://127.0.0.1:{port}"),
+        _dir: dir,
+    }
+}
+
+/// A device: its library folder and its app data folder.
+struct Device {
+    lib: Arc<Library>,
+    _root: tempfile::TempDir,
+    _data: tempfile::TempDir,
+}
+
+impl Device {
+    fn root(&self) -> &Path {
+        self.lib.root()
+    }
+
+    fn read(&self, rel: &str) -> Option<String> {
+        fs::read_to_string(self.root().join(rel)).ok()
+    }
+}
+
+fn first_device(server: &Server) -> Device {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    lib.enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    assert!(lib.wait_synced_for_test(20_000), "{:?}", lib.sync_status());
+    Device {
+        lib,
+        _root: root,
+        _data: data,
+    }
+}
+
+fn join(offer: &str, server_url: Option<&str>, name: &str) -> Device {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = inkstead_core::sync::join_library(
+        offer,
+        server_url,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        name,
+        "android",
+    )
+    .unwrap();
+    Device {
+        lib,
+        _root: root,
+        _data: data,
+    }
+}
+
+fn wait_until(what: &str, timeout_ms: u64, mut f: impl FnMut() -> bool) -> Duration {
+    let start = Instant::now();
+    while !f() {
+        assert!(
+            start.elapsed() < Duration::from_millis(timeout_ms),
+            "timed out waiting for: {what}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    start.elapsed()
+}
+
+fn settle(devices: &[&Device]) {
+    for d in devices {
+        assert!(
+            d.lib.wait_synced_for_test(20_000),
+            "{:?}",
+            d.lib.sync_status()
+        );
+    }
+}
+
+#[test]
+fn two_and_three_devices_sync_live() {
+    let server = start_server();
+    let a = first_device(&server);
+    a.lib.create_folder("", "Biology").unwrap();
+    a.lib.create_note("Biology", "Cells").unwrap();
+    let book = a.lib.create_notebook_in("Biology", "Sketches").unwrap();
+    a.lib.set_setting("theme", "\"dark\"").unwrap();
+    let code = a.lib.recovery_code().unwrap();
+    assert_eq!(code.len(), 59);
+
+    // Second device with the QR payload.
+    let offer = a.lib.pairing_offer().unwrap();
+    assert!(offer.qr_payload.starts_with("inkstead://pair?v=1&s="));
+    let b = join(&offer.qr_payload, None, "Galaxy Tab");
+    wait_until("the note on B", 10_000, || {
+        b.read("Biology/Cells.md").as_deref() == Some("# Cells\n")
+    });
+    wait_until("the notebook on B", 10_000, || {
+        b.root().join(&book.path).join("book.json").is_file()
+    });
+    wait_until("the setting on B", 5_000, || {
+        b.lib.setting("theme").unwrap().as_deref() == Some("\"dark\"")
+    });
+    wait_until("both devices listed", 10_000, || a.lib.devices().len() == 2);
+    let names: Vec<String> = a.lib.devices().into_iter().map(|d| d.name).collect();
+    assert!(names.contains(&"Galaxy Tab".to_owned()), "{names:?}");
+    assert_eq!(b.lib.recovery_code().unwrap(), code);
+
+    // Third device with the typed code.
+    let offer = a.lib.pairing_offer().unwrap();
+    let c = join(&offer.code, Some(&server.url), "Phone");
+    wait_until("the note on C", 10_000, || {
+        c.read("Biology/Cells.md").is_some()
+    });
+
+    // Live edits: an open note on B gets them as text edits.
+    let note_b = b.lib.open_note("Biology/Cells.md").unwrap();
+    let note_a = a.lib.open_note("Biology/Cells.md").unwrap();
+    note_a.replace(8, 0, "Mitochondria\n").unwrap();
+    note_a.save().unwrap();
+    let took = wait_until("the edit on B", 5_000, || note_b.has_remote_edits());
+    eprintln!("edit from A reached B in {took:?}");
+    let edits = note_b.take_remote_edits().unwrap();
+    assert!(!edits.is_empty());
+    assert_eq!(note_b.text(), "# Cells\nMitochondria\n");
+    wait_until("the edit on C's file", 5_000, || {
+        c.read("Biology/Cells.md").as_deref() == Some("# Cells\nMitochondria\n")
+    });
+
+    // A rename on C reaches A and B; the open note follows.
+    c.lib
+        .rename_item("Biology/Cells.md", "Cell biology")
+        .unwrap();
+    wait_until("the rename on A", 5_000, || {
+        a.read("Biology/Cell biology.md").is_some()
+    });
+    wait_until("the rename on B", 5_000, || {
+        note_b.relative_path() == "Biology/Cell biology.md"
+    });
+    assert!(a.read("Biology/Cells.md").is_none());
+
+    // Handoff: A opens a note; B sees it.
+    a.lib.set_position("Biology/Cell biology.md", None).unwrap();
+    wait_until("the handoff on B", 5_000, || {
+        b.lib
+            .handoff()
+            .unwrap()
+            .is_some_and(|h| h.path == "Biology/Cell biology.md" && h.device_name == "Study iPad")
+    });
+
+    // Ink: a stroke added on A shows on B's open page.
+    let nb_id = inkstead_core::NotebookId::parse(book.notebook_id.as_deref().unwrap()).unwrap();
+    let book_a = a.lib.open_notebook_shared(&nb_id).unwrap();
+    let page = book_a.lock().unwrap().pages()[0].id.clone();
+    let book_b = b.lib.open_notebook_shared(&nb_id).unwrap();
+    let editor_b = book_b.lock().unwrap().open_editor(&page).unwrap();
+    {
+        let editor_a = book_a.lock().unwrap().open_editor(&page).unwrap();
+        let mut ed = editor_a.lock().unwrap();
+        ed.add_stroke(
+            inkstead_core::StrokeStyle::for_pen(
+                inkstead_core::Tool::Ballpoint,
+                inkstead_core::Color::rgba(0, 0, 0, 255),
+                1.0,
+            ),
+            vec![
+                inkstead_core::InkPoint {
+                    x: 1000,
+                    y: 1000,
+                    pressure: 5000,
+                    altitude: 0,
+                    azimuth: 0,
+                    t: 10,
+                    roll: 0,
+                },
+                inkstead_core::InkPoint {
+                    x: 2000,
+                    y: 2000,
+                    pressure: 5000,
+                    altitude: 0,
+                    azimuth: 0,
+                    t: 20,
+                    roll: 0,
+                },
+            ],
+        )
+        .unwrap();
+        ed.save().unwrap();
+    }
+    wait_until("the stroke on B", 5_000, || {
+        editor_b.lock().unwrap().has_remote_change()
+    });
+    let change = editor_b.lock().unwrap().take_remote_change().unwrap();
+    assert_eq!(change.added.len(), 1);
+    assert_eq!(a.lib.sync_status().state, SyncState::Online);
+    settle(&[&a, &b, &c]);
+}
+
+#[test]
+fn offline_edits_merge() {
+    let server = start_server();
+    let a = first_device(&server);
+    a.lib.create_folder("", "X").unwrap();
+    a.lib.create_folder("", "Y").unwrap();
+    a.lib.create_note("", "Plan").unwrap();
+    a.lib.create_note("", "Old").unwrap();
+    let b = join(&a.lib.pairing_offer().unwrap().qr_payload, None, "Tab");
+    wait_until("B has everything", 10_000, || {
+        b.read("Plan.md").is_some() && b.read("Old.md").is_some() && b.root().join("Y").is_dir()
+    });
+    settle(&[&a, &b]);
+
+    a.lib.set_online(false);
+    b.lib.set_online(false);
+    wait_until("both offline", 5_000, || {
+        a.lib.sync_status().state == SyncState::Offline
+            && b.lib.sync_status().state == SyncState::Offline
+    });
+    // Both edit the same note; B also renames it.
+    let pa = a.lib.open_note("Plan.md").unwrap();
+    pa.replace(pa.len_utf16(), 0, "from A\n").unwrap();
+    pa.save().unwrap();
+    drop(pa);
+    let pb = b.lib.open_note("Plan.md").unwrap();
+    pb.replace(0, 0, "B was here\n").unwrap();
+    pb.save().unwrap();
+    drop(pb);
+    b.lib.rename_item("Plan.md", "Plan 2026").unwrap();
+    // A move cycle: X into Y on A, Y into X on B.
+    a.lib.move_item("X", "Y").unwrap();
+    b.lib.move_item("Y", "X").unwrap();
+    // Delete on A, edit on B: the edit wins (ORG-05).
+    a.lib.trash_item("Old.md").unwrap();
+    let ob = b.lib.open_note("Old.md").unwrap();
+    ob.replace(ob.len_utf16(), 0, "still needed\n").unwrap();
+    ob.save().unwrap();
+    drop(ob);
+    // An edit made outside Inkstead on A while offline.
+    fs::write(a.root().join("Old2.md"), "made in another app\n").unwrap();
+    a.lib.resume().unwrap();
+
+    a.lib.set_online(true);
+    b.lib.set_online(true);
+    settle(&[&a, &b]);
+    let merged = "B was here\n# Plan\nfrom A\n";
+    for d in [&a, &b] {
+        wait_until("the merged note", 10_000, || {
+            d.read("Plan 2026.md").as_deref() == Some(merged)
+        });
+        assert!(d.read("Plan.md").is_none());
+        wait_until("the edited note back from the trash", 10_000, || {
+            d.read("Old.md").is_some_and(|t| t.contains("still needed"))
+        });
+        wait_until("the file made outside", 10_000, || {
+            d.read("Old2.md").is_some()
+        });
+    }
+    // One of the two folders went back to the top level; both devices agree.
+    let layout = |d: &Device| {
+        (
+            d.root().join("X").is_dir(),
+            d.root().join("Y").is_dir(),
+            d.root().join("Y/X").is_dir(),
+            d.root().join("X/Y").is_dir(),
+        )
+    };
+    wait_until("the same folders", 10_000, || layout(&a) == layout(&b));
+    let (x, y, yx, xy) = layout(&a);
+    assert!(
+        (x && xy && !y && !yx) || (y && yx && !x && !xy),
+        "{:?}",
+        layout(&a)
+    );
+}
+
+#[test]
+fn revoke_and_recover() {
+    let server = start_server();
+    let a = first_device(&server);
+    a.lib.create_note("", "Secret").unwrap();
+    let b = join(
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Lost phone",
+    );
+    wait_until("B has the note", 10_000, || b.read("Secret.md").is_some());
+    settle(&[&a, &b]);
+
+    let b_id = a
+        .lib
+        .devices()
+        .into_iter()
+        .find(|d| !d.this_device)
+        .unwrap()
+        .id;
+    a.lib.revoke_device(&b_id).unwrap();
+    wait_until("B is revoked", 10_000, || {
+        b.lib.sync_status().state == SyncState::Error
+    });
+    wait_until("A has one device", 10_000, || a.lib.devices().len() == 1);
+    a.lib.create_note("", "After").unwrap();
+    settle(&[&a]);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(b.read("After.md").is_none());
+
+    // A new device with the recovery code gets everything, in the new
+    // key epoch too.
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let d = inkstead_core::sync::recover_library(
+        &a.lib.recovery_code().unwrap(),
+        &server.url,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "New iPad",
+        "ipados",
+    )
+    .unwrap();
+    wait_until("the recovered library", 10_000, || {
+        root.path().join("Secret.md").is_file() && root.path().join("After.md").is_file()
+    });
+    let note = d.open_note("After.md").unwrap();
+    note.replace(0, 0, "x").unwrap();
+    note.save().unwrap();
+    wait_until("D's edit on A", 10_000, || {
+        a.read("After.md")
+            .is_some_and(|t| t.starts_with("x# After"))
+    });
+}
+
+#[test]
+fn files_travel_as_blobs() {
+    let server = start_server();
+    let a = first_device(&server);
+    let src = tempfile::tempdir().unwrap();
+    let image: Vec<u8> = (0..70_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    fs::write(src.path().join("Diagram.png"), &image).unwrap();
+    a.lib
+        .import_file(src.path().join("Diagram.png").to_str().unwrap(), "")
+        .unwrap();
+    let b = join(&a.lib.pairing_offer().unwrap().qr_payload, None, "Phone");
+    wait_until("the file on B", 15_000, || {
+        fs::read(b.root().join("Diagram.png")).ok().as_deref() == Some(image.as_slice())
+    });
+
+    // A file added later arrives too.
+    fs::write(src.path().join("Notes.pdf"), b"%PDF-1.7 tiny").unwrap();
+    a.lib
+        .import_file(src.path().join("Notes.pdf").to_str().unwrap(), "")
+        .unwrap();
+    wait_until("the second file on B", 15_000, || {
+        fs::read(b.root().join("Notes.pdf")).ok().as_deref() == Some(b"%PDF-1.7 tiny".as_slice())
+    });
+    settle(&[&a, &b]);
+}

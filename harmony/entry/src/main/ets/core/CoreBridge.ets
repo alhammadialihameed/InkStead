@@ -12,6 +12,7 @@ import inkstead, {
   NoteProperty,
   StrokeStyle
 } from 'libinkstead_ohos.so';
+import { DeviceSettings } from '../common/DeviceSettings';
 import { StubLibrary, stubOutline } from './StubCore';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 
@@ -66,36 +67,113 @@ let library: InkLibrary | undefined = undefined;
 let nativeLibrary: boolean = false;
 let rootPath: string = '';
 
+/** True when the packaged library has the M2b sync API (open with keys, join, recover). */
+export function hasNativeSync(): boolean {
+  return hasNativeLibrary() && typeof inkstead.openLibraryWith === 'function' &&
+    typeof inkstead.joinLibrary === 'function' && typeof inkstead.recoverLibrary === 'function';
+}
+
+/** Whether this library object has the sync methods (the stub always has them). */
+export function librarySyncs(lib: InkLibrary): boolean {
+  return typeof lib.syncStatus === 'function' && typeof lib.setObserver === 'function';
+}
+
+/** Where the app keeps the library, its index and the device keys. */
+export class LibraryDirs {
+  library: string;
+  index: string;
+  keys: string;
+
+  constructor(library: string, index: string, keys: string) {
+    this.library = library;
+    this.index = index;
+    this.keys = keys;
+  }
+}
+
 /**
- * The library for this app, opened once. The native core keeps it in `path` (created when
- * missing) and its search index in `indexDir` (app-private, never inside the library); the stub
- * keeps everything in memory and starts with a few sample notes. If the native library fails to
- * open, the stub is used so the app stays usable, and the failure is logged. A native build
- * without the M2 API also gets the stub.
+ * The folders for the app's library: filesDir/library by default, or the folder a joined or
+ * recovered library went to (DeviceSettings.libraryPath). Each library gets its own index
+ * folder. Device keys live in filesDir/keys, which is app-private and outside every library.
  */
-export function openInkLibrary(path: string, indexDir: string): InkLibrary {
+export function libraryDirs(context: common.Context): LibraryDirs {
+  const chosen = DeviceSettings.libraryPath();
+  const path = chosen.length > 0 ? chosen : `${context.filesDir}/library`;
+  const leaf = path.substring(path.lastIndexOf('/') + 1);
+  const index = chosen.length > 0 ? `${context.filesDir}/index-${leaf}` : `${context.filesDir}/index`;
+  return new LibraryDirs(path, index, `${context.filesDir}/keys`);
+}
+
+/** A new, empty folder for a library that comes in from another device. */
+export function newLibraryDir(context: common.Context): string {
+  return `${context.filesDir}/libraries/${Date.now().toString(36)}`;
+}
+
+function ensureDir(path: string): void {
+  if (!fs.accessSync(path)) {
+    fs.mkdirSync(path, true);
+  }
+}
+
+/** The device id for the core, created once per install. '' when the core cannot make one. */
+function deviceIdForOpen(): string {
+  const known = DeviceSettings.deviceId();
+  if (known.length > 0) {
+    return known;
+  }
+  try {
+    if (typeof inkstead.newDeviceId === 'function') {
+      const id = inkstead.newDeviceId();
+      DeviceSettings.setDeviceId(id);
+      return id;
+    }
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'core: newDeviceId failed: %{public}s', JSON.stringify(e));
+  }
+  return '';
+}
+
+/** Attaches the search index and purges old trash; failures are logged, never thrown. */
+function prepare(lib: InkLibrary, indexDir: string): void {
+  try {
+    ensureDir(indexDir);
+    lib.attachIndex(indexDir);
+  } catch (e) {
+    hilog.error(0x0000, 'Inkstead', 'core: attachIndex failed: %{public}s', JSON.stringify(e));
+  }
+  try {
+    lib.purgeTrash(TRASH_RETENTION_DAYS);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'core: purgeTrash failed: %{public}s', JSON.stringify(e));
+  }
+}
+
+/**
+ * The library for this app, opened once. The native core keeps it in `dirs.library` (created
+ * when missing), its search index in `dirs.index` (app-private, never inside the library) and,
+ * with the M2b API, the device keys in `dirs.keys`. The stub keeps everything in memory and
+ * starts with a few sample notes. If the native library fails to open, the stub is used so the
+ * app stays usable, and the failure is logged. A native build without the M2 API also gets the
+ * stub.
+ */
+export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
   if (library !== undefined) {
     return library;
   }
   if (hasNativeLibrary()) {
     try {
-      const lib = inkstead.openLibrary(path);
+      let lib: InkLibrary;
+      const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
+      if (deviceId.length > 0) {
+        ensureDir(dirs.keys);
+        lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
+      } else {
+        lib = inkstead.openLibrary(dirs.library);
+      }
       library = lib;
       nativeLibrary = true;
-      rootPath = path;
-      try {
-        if (!fs.accessSync(indexDir)) {
-          fs.mkdirSync(indexDir, true);
-        }
-        lib.attachIndex(indexDir);
-      } catch (e) {
-        hilog.error(0x0000, 'Inkstead', 'core: attachIndex failed: %{public}s', JSON.stringify(e));
-      }
-      try {
-        lib.purgeTrash(TRASH_RETENTION_DAYS);
-      } catch (e) {
-        hilog.warn(0x0000, 'Inkstead', 'core: purgeTrash failed: %{public}s', JSON.stringify(e));
-      }
+      rootPath = dirs.library;
+      prepare(lib, dirs.index);
       return lib;
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
@@ -105,9 +183,82 @@ export function openInkLibrary(path: string, indexDir: string): InkLibrary {
   return library;
 }
 
-/** The library in the app's files folder (filesDir/library), index in filesDir/index. */
+/** The library in the app's files folder (see libraryDirs). */
 export function appLibrary(context: common.Context): InkLibrary {
-  return openInkLibrary(`${context.filesDir}/library`, `${context.filesDir}/index`);
+  return openInkLibrary(libraryDirs(context));
+}
+
+/** True once the app's library has been opened. */
+export function isLibraryOpen(): boolean {
+  return library !== undefined;
+}
+
+/**
+ * Makes a library that came from joinLibrary or recoverLibrary the app's library. The old
+ * library's folder stays on disk untouched.
+ */
+function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean): InkLibrary {
+  const old = library;
+  if (old !== undefined && librarySyncs(old)) {
+    try {
+      old.setObserver(null);
+      old.pause();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  library = lib;
+  nativeLibrary = native;
+  rootPath = native ? path : '';
+  if (native) {
+    DeviceSettings.setLibraryPath(path);
+    // The next start opens this library with openLibraryWith, under the id the core gave it.
+    try {
+      DeviceSettings.setDeviceId(lib.deviceId());
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: deviceId failed: %{public}s', JSON.stringify(e));
+    }
+    prepare(lib, libraryDirs(context).index);
+  }
+  return lib;
+}
+
+/**
+ * Joins a library from another device with a QR payload or a typed code (SYN-06). Resolves once
+ * the library structure is in; notes keep arriving afterwards. The stub makes a sample library
+ * with sync on.
+ */
+export async function joinInkLibrary(context: common.Context, offer: string, serverUrl: string,
+  deviceName: string, platform: string): Promise<InkLibrary> {
+  if (hasNativeSync()) {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const server: string | null = serverUrl.trim().length > 0 ? serverUrl.trim() : null;
+    const lib: InkLibrary = await inkstead.joinLibrary(offer.trim(), server, dir, keys, deviceName, platform);
+    return adopt(context, lib, dir, true);
+  }
+  const stub = StubLibrary.withSamples();
+  stub.enableSync(serverUrl.trim().length > 0 ? serverUrl.trim() : 'https://sync.example.com', deviceName, platform);
+  return adopt(context, stub, '', false);
+}
+
+/** Restores a library from the recovery code (SYN-08). */
+export async function recoverInkLibrary(context: common.Context, recoveryCode: string, serverUrl: string,
+  deviceName: string, platform: string): Promise<InkLibrary> {
+  if (hasNativeSync()) {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const lib: InkLibrary = await inkstead.recoverLibrary(recoveryCode.trim(), serverUrl.trim(), dir, keys,
+      deviceName, platform);
+    return adopt(context, lib, dir, true);
+  }
+  const stub = StubLibrary.withSamples();
+  stub.enableSync(serverUrl.trim(), deviceName, platform);
+  return adopt(context, stub, '', false);
 }
 
 /** Whether the library is the native one (files on disk) or the in-memory stub. */

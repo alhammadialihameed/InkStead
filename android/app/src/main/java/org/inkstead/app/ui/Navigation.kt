@@ -59,20 +59,33 @@ sealed interface Place {
 
 /** A document open full screen over the frame. */
 sealed interface OpenDoc {
-    data class Notebook(val id: String) : OpenDoc
+    /**
+     * A notebook by id. [path] is its place in the library, for "continue where you left off"
+     * (empty when unknown); [pageId] is the page to open first.
+     */
+    data class Notebook(val id: String, val path: String = "", val pageId: String? = null) : OpenDoc
 
     /** A Markdown note; [line] is where to put the cursor (from a search hit or a backlink). */
     data class Note(val path: String, val line: Int? = null) : OpenDoc
 
     fun encode(): String = when (this) {
-        is Notebook -> "notebook:$id"
+        // Ids never contain "|"; the path goes last because it may contain anything.
+        is Notebook -> if (path.isEmpty() && pageId == null) "notebook:$id" else "notebook:$id|${pageId ?: ""}|$path"
         is Note -> "note:${line ?: ""}:$path"
     }
 
     companion object {
         fun decode(value: String?): OpenDoc? = when {
             value == null -> null
-            value.startsWith("notebook:") -> Notebook(value.removePrefix("notebook:"))
+            value.startsWith("notebook:") -> {
+                val rest = value.removePrefix("notebook:")
+                if ('|' !in rest) {
+                    Notebook(rest)
+                } else {
+                    val parts = rest.split('|', limit = 3)
+                    Notebook(parts[0], parts.getOrElse(2) { "" }, parts.getOrNull(1)?.ifEmpty { null })
+                }
+            }
             value.startsWith("note:") -> {
                 val rest = value.removePrefix("note:")
                 val line = rest.substringBefore(':').toIntOrNull()

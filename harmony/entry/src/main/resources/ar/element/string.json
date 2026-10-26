@@ -731,6 +731,442 @@
     {
       "name": "language_system",
       "value": "مثل لغة النظام"
+    },
+    {
+      "name": "sync_title",
+      "value": "المزامنة والأجهزة"
+    },
+    {
+      "name": "sync_off_heading",
+      "value": "المزامنة مع خادمك الخاص"
+    },
+    {
+      "name": "sync_off_body",
+      "value": "تُشفَّر ملاحظاتك على هذا الجهاز اللوحي قبل أن تغادره. لا يستطيع قراءتها إلا أجهزتك."
+    },
+    {
+      "name": "sync_server_label",
+      "value": "عنوان الخادم"
+    },
+    {
+      "name": "sync_server_placeholder",
+      "value": "https://sync.example.com"
+    },
+    {
+      "name": "sync_server_hint",
+      "value": "العنوان العام لخادم inkstead-sync الخاص بك. ليس لديك خادم بعد؟ يعمل كحاوية واحدة على جهاز NAS أو Raspberry Pi أو خادم سحابي صغير، ويشرح ملف README الخاص بـ inkstead-sync الطريقة."
+    },
+    {
+      "name": "sync_device_name_label",
+      "value": "اسم هذا الجهاز اللوحي"
+    },
+    {
+      "name": "sync_turn_on",
+      "value": "تشغيل المزامنة"
+    },
+    {
+      "name": "sync_connecting",
+      "value": "جارٍ الاتصال…"
+    },
+    {
+      "name": "sync_turn_on_failed",
+      "value": "تعذّر تشغيل المزامنة: %s"
+    },
+    {
+      "name": "sync_join_entry",
+      "value": "أستخدم Inkstead على جهاز لوحي آخر"
+    },
+    {
+      "name": "sync_join_entry_body",
+      "value": "اقرنه لنقل ملاحظاتك وأقلامك وإعداداتك."
+    },
+    {
+      "name": "sync_recover_entry",
+      "value": "ليس لدي جهاز آخر"
+    },
+    {
+      "name": "sync_recover_entry_body",
+      "value": "استعد ملاحظاتك المتزامنة باستخدام رمز الاسترداد."
+    },
+    {
+      "name": "sync_needs_core",
+      "value": "هذا الإصدار لا يدعم المزامنة بعد. ستتوفر مع نواة أحدث من Inkstead."
+    },
+    {
+      "name": "status_up_to_date",
+      "value": "محدّث"
+    },
+    {
+      "name": "status_syncing",
+      "value": "جارٍ المزامنة"
+    },
+    {
+      "name": "status_offline",
+      "value": "غير متصل"
+    },
+    {
+      "name": "status_attention",
+      "value": "يحتاج إلى انتباه"
+    },
+    {
+      "name": "status_local",
+      "value": "على هذا الجهاز اللوحي"
+    },
+    {
+      "name": "status_local_sub",
+      "value": "محفوظة كملفات"
+    },
+    {
+      "name": "sync_everything_sent",
+      "value": "تم إرسال كل شيء واستلامه"
+    },
+    {
+      "name": "sync_last_synced",
+      "value": "آخر مزامنة %s"
+    },
+    {
+      "name": "sync_never_synced",
+      "value": "لم تتم المزامنة بعد"
+    },
+    {
+      "name": "sync_server_row",
+      "value": "الخادم"
+    },
+    {
+      "name": "sync_connection_row",
+      "value": "الاتصال"
+    },
+    {
+      "name": "sync_waiting_row",
+      "value": "بانتظار الإرسال"
+    },
+    {
+      "name": "sync_nothing",
+      "value": "لا شيء"
+    },
+    {
+      "name": "sync_your_devices",
+      "value": "أجهزتك"
+    },
+    {
+      "name": "sync_e2e_note",
+      "value": "مشفّر من طرف إلى طرف. لا يخزّن الخادم إلا أجزاءً مقفلة لا يستطيع قراءتها."
+    },
+    {
+      "name": "device_this",
+      "value": "هذا الجهاز اللوحي"
+    },
+    {
+      "name": "device_last_seen",
+      "value": "آخر ظهور %s"
+    },
+    {
+      "name": "device_revoke",
+      "value": "إلغاء الوصول"
+    },
+    {
+      "name": "revoke_title",
+      "value": "إلغاء وصول %s؟"
+    },
+    {
+      "name": "revoke_body",
+      "value": "لن يتمكن من الإرسال أو الاستلام بعد الآن، وستتغير مفاتيح التشفير. تبقى الملاحظات الموجودة عليه كما هي؛ وإن استعدته يمكنك حذفها منه."
+    },
+    {
+      "name": "revoked_toast",
+      "value": "تم إلغاء وصول الجهاز"
+    },
+    {
+      "name": "revoke_failed",
+      "value": "تعذّر إلغاء الوصول: %s"
+    },
+    {
+      "name": "add_device",
+      "value": "إضافة جهاز"
+    },
+    {
+      "name": "sync_now",
+      "value": "مزامنة الآن"
+    },
+    {
+      "name": "diagnostics",
+      "value": "التشخيص"
+    },
+    {
+      "name": "diagnostics_hint",
+      "value": "اختبار الاتصال وسجل بلا محتوى"
+    },
+    {
+      "name": "sync_options",
+      "value": "الخيارات"
+    },
+    {
+      "name": "turn_off_sync",
+      "value": "إيقاف المزامنة"
+    },
+    {
+      "name": "turn_off_title",
+      "value": "إيقاف المزامنة على هذا الجهاز اللوحي؟"
+    },
+    {
+      "name": "turn_off_body",
+      "value": "تبقى ملاحظاتك على هذا الجهاز اللوحي كملفات. وتستمر أجهزتك الأخرى في المزامنة فيما بينها."
+    },
+    {
+      "name": "recovery_title",
+      "value": "رمز الاسترداد"
+    },
+    {
+      "name": "recovery_body",
+      "value": "إذا فقدت كل أجهزتك، فهذا الرمز هو الطريق الوحيد لاستعادة ملاحظاتك المتزامنة. لا يمكن لأحد إعادة تعيينه، ولا حتى نحن. احتفظ به في مكان آمن: في مدير كلمات المرور أو على ورق."
+    },
+    {
+      "name": "recovery_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "recovery_copied",
+      "value": "تم نسخ رمز الاسترداد"
+    },
+    {
+      "name": "recovery_saved",
+      "value": "لقد حفظته"
+    },
+    {
+      "name": "recovery_show",
+      "value": "عرض رمز الاسترداد"
+    },
+    {
+      "name": "recovery_show_hint",
+      "value": "لاستعادة ملاحظاتك إذا فُقدت كل الأجهزة"
+    },
+    {
+      "name": "pair_title",
+      "value": "إضافة جهاز"
+    },
+    {
+      "name": "pair_scan_body",
+      "value": "امسح هذا الرمز بجهازك اللوحي الآخر"
+    },
+    {
+      "name": "pair_scan_sub",
+      "value": "تنتقل دفاترك وأقلامك وإعداداتك. لا حاجة إلى حساب أو كلمة مرور."
+    },
+    {
+      "name": "pair_step1",
+      "value": "افتح Inkstead على الجهاز اللوحي الجديد"
+    },
+    {
+      "name": "pair_step1_body",
+      "value": "iPad أو Android أو Huawei. والهاتف يعمل أيضًا."
+    },
+    {
+      "name": "pair_step2",
+      "value": "انقر على «أستخدم Inkstead على جهاز لوحي آخر»"
+    },
+    {
+      "name": "pair_step2_body",
+      "value": "في الإعدادات › المزامنة والأجهزة."
+    },
+    {
+      "name": "pair_step3",
+      "value": "وجّه الكاميرا نحو هذا الرمز"
+    },
+    {
+      "name": "pair_step3_body",
+      "value": "لا توجد كاميرا؟ اكتب الرمز أدناه بدلًا من ذلك."
+    },
+    {
+      "name": "pair_expires",
+      "value": "يعمل مرة واحدة خلال %s القادمة"
+    },
+    {
+      "name": "pair_expired",
+      "value": "لم يعد هذا الرمز صالحًا. احصل على رمز جديد."
+    },
+    {
+      "name": "pair_new_code",
+      "value": "رمز جديد"
+    },
+    {
+      "name": "pair_typed_code",
+      "value": "لا يمكنك المسح؟ اكتب هذا الرمز"
+    },
+    {
+      "name": "pair_failed",
+      "value": "تعذّر إنشاء رمز الإقران: %s"
+    },
+    {
+      "name": "pair_qr_label",
+      "value": "رمز الإقران كرمز QR"
+    },
+    {
+      "name": "join_title",
+      "value": "الإقران بجهازك اللوحي الآخر"
+    },
+    {
+      "name": "join_body",
+      "value": "تنتقل منه ملاحظاتك وأقلامك وإعداداتك. لا حاجة إلى حساب أو كلمة مرور."
+    },
+    {
+      "name": "join_step1",
+      "value": "على جهازك اللوحي الآخر، افتح الإعدادات › المزامنة والأجهزة"
+    },
+    {
+      "name": "join_step2",
+      "value": "انقر على إضافة جهاز. سيظهر رمز هناك."
+    },
+    {
+      "name": "join_scan",
+      "value": "امسح الرمز"
+    },
+    {
+      "name": "join_camera_note",
+      "value": "تُستخدم الكاميرا لقراءة الرمز فقط."
+    },
+    {
+      "name": "join_type",
+      "value": "أو اكتب الرمز"
+    },
+    {
+      "name": "join_code_placeholder",
+      "value": "الرمز من الجهاز اللوحي الآخر"
+    },
+    {
+      "name": "join_server_label",
+      "value": "عنوان الخادم، مطلوب مع الرمز المكتوب"
+    },
+    {
+      "name": "join_button",
+      "value": "إقران"
+    },
+    {
+      "name": "join_working",
+      "value": "جارٍ نقل مكتبتك…"
+    },
+    {
+      "name": "join_done",
+      "value": "تم الإقران. تستمر ملاحظاتك في الوصول في الخلفية."
+    },
+    {
+      "name": "join_failed",
+      "value": "لم ينجح الإقران: %s"
+    },
+    {
+      "name": "join_replaces",
+      "value": "سيعرض هذا الجهاز اللوحي بعد ذلك المكتبة من جهازك الآخر. ما هو موجود هنا الآن يبقى في مجلده على هذا الجهاز، لكنه لن يُعرض بعد الآن."
+    },
+    {
+      "name": "scan_failed",
+      "value": "تعذّر على الكاميرا قراءة الرمز. اكتبه بدلًا من ذلك."
+    },
+    {
+      "name": "recover_title",
+      "value": "استعادة مكتبتك"
+    },
+    {
+      "name": "recover_body",
+      "value": "أدخل رمز الاسترداد الذي حفظته عند تشغيل المزامنة، وعنوان خادمك."
+    },
+    {
+      "name": "recover_code_label",
+      "value": "رمز الاسترداد"
+    },
+    {
+      "name": "recover_button",
+      "value": "استعادة"
+    },
+    {
+      "name": "recover_working",
+      "value": "جارٍ استعادة مكتبتك…"
+    },
+    {
+      "name": "recover_done",
+      "value": "تمت الاستعادة. تستمر ملاحظاتك في الوصول في الخلفية."
+    },
+    {
+      "name": "recover_failed",
+      "value": "لم تنجح الاستعادة: %s"
+    },
+    {
+      "name": "diag_title",
+      "value": "التشخيص"
+    },
+    {
+      "name": "diag_state",
+      "value": "الحالة"
+    },
+    {
+      "name": "diag_core",
+      "value": "النواة"
+    },
+    {
+      "name": "diag_device_id",
+      "value": "الجهاز"
+    },
+    {
+      "name": "diag_message",
+      "value": "آخر خطأ"
+    },
+    {
+      "name": "diag_test",
+      "value": "اختبار الاتصال"
+    },
+    {
+      "name": "diag_copy",
+      "value": "نسخ التشخيص"
+    },
+    {
+      "name": "diag_copied",
+      "value": "تم النسخ. لا يحتوي على أسماء ولا على نص الملاحظات."
+    },
+    {
+      "name": "state_off",
+      "value": "متوقفة"
+    },
+    {
+      "name": "state_connecting",
+      "value": "جارٍ الاتصال"
+    },
+    {
+      "name": "state_online",
+      "value": "متصل"
+    },
+    {
+      "name": "state_offline",
+      "value": "غير متصل"
+    },
+    {
+      "name": "state_error",
+      "value": "خطأ"
+    },
+    {
+      "name": "handoff_continue",
+      "value": "المتابعة في %s"
+    },
+    {
+      "name": "handoff_from",
+      "value": "من %s"
+    },
+    {
+      "name": "handoff_open",
+      "value": "متابعة"
+    },
+    {
+      "name": "handoff_dismiss",
+      "value": "ليس الآن"
+    },
+    {
+      "name": "handoff_missing",
+      "value": "هذا العنصر غير موجود على هذا الجهاز اللوحي بعد."
+    },
+    {
+      "name": "diag_last_synced",
+      "value": "آخر مزامنة"
+    },
+    {
+      "name": "pair_confirm_label",
+      "value": "تأكد من أن الجهاز اللوحي الآخر يعرض الرمز نفسه"
     }
   ]
 }

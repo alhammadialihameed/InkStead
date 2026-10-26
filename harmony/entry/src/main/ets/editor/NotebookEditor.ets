@@ -6,6 +6,8 @@ import { Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { InkIcon } from '../components/InkIcon';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
+import { SyncCenter } from '../core/SyncCenter';
+import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -33,7 +35,12 @@ export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
+  @StorageProp('inkstead.settingsVersion') @Watch('reloadPresets') settingsVersion: number = 0;
   @Prop notebookId: string = '';
+  /** Library path of the notebook, for sync positions and remote changes; '' when unknown. */
+  @Prop notebookPath: string = '';
+  /** Page to open first ("Continue where you left off"), '' for the first page. */
+  @Prop initialPageId: string = '';
   onClose: () => void = () => {
   };
 
@@ -67,6 +74,8 @@ export struct NotebookEditor {
 
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
+  private remoteListener: number = -1;
+  private reportedPage: string = '';
 
   aboutToAppear(): void {
     const context = getContext(this);
@@ -75,18 +84,30 @@ export struct NotebookEditor {
     c.onStateChanged = () => this.syncState();
     c.onError = (message: string) => this.toast(message);
     this.controller = c;
-    this.loaded = c.open(this.notebookId);
+    this.loaded = c.open(this.notebookId, this.initialPageId.length > 0 ? this.initialPageId : undefined);
     this.title = c.title;
     this.syncState();
-    try {
-      this.presets = this.library.penPresets();
-    } catch (e) {
-      this.presets = [];
-    }
+    this.reloadPresets();
+    this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
+      if (concerns(path, this.notebookPath)) {
+        this.controller?.pullRemote();
+        this.title = this.controller?.title ?? this.title;
+      }
+    });
   }
 
   aboutToDisappear(): void {
+    SyncCenter.removeDocumentListener(this.remoteListener);
     this.controller?.close();
+  }
+
+  /** Pen presets are synced settings; another device may have changed them. */
+  reloadPresets(): void {
+    try {
+      this.presets = this.library?.penPresets() ?? [];
+    } catch (e) {
+      this.presets = [];
+    }
   }
 
   onBackground(): void {
@@ -515,6 +536,11 @@ export struct NotebookEditor {
     this.pageIndex = c.pageIndex;
     this.canUndo = c.canUndo;
     this.canRedo = c.canRedo;
+    const page = c.currentPage;
+    if (page !== undefined && page.id !== this.reportedPage) {
+      this.reportedPage = page.id;
+      SyncCenter.setPosition(this.notebookPath, page.id);
+    }
   }
 
   private usesPanel(): boolean {

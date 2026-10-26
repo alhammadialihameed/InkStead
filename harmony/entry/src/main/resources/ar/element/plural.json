@@ -86,6 +86,64 @@
           "value": "استُورد %d ملف"
         }
       ]
+    },
+    {
+      "name": "sync_pending",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا تغييرات بالانتظار"
+        },
+        {
+          "quantity": "one",
+          "value": "تغيير واحد بالانتظار"
+        },
+        {
+          "quantity": "two",
+          "value": "تغييران بالانتظار"
+        },
+        {
+          "quantity": "few",
+          "value": "%d تغييرات بالانتظار"
+        },
+        {
+          "quantity": "many",
+          "value": "%d تغييرًا بالانتظار"
+        },
+        {
+          "quantity": "other",
+          "value": "%d تغيير بالانتظار"
+        }
+      ]
+    },
+    {
+      "name": "sync_devices",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا أجهزة"
+        },
+        {
+          "quantity": "one",
+          "value": "جهاز واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "جهازان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أجهزة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d جهازًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d جهاز"
+        }
+      ]
     }
   ]
 }

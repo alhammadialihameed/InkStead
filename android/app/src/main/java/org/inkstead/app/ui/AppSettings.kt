@@ -12,12 +12,18 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.os.LocaleListCompat
 import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.NoteView
+import org.inkstead.app.library.SyncedSettings
 
-/** Settings › Appearance › Theme (UI-07). Paper comes in M9. */
-enum class ThemeChoice(val nightMode: Int) {
-    System(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM),
-    Light(AppCompatDelegate.MODE_NIGHT_NO),
-    Dark(AppCompatDelegate.MODE_NIGHT_YES),
+/** Settings › Appearance › Theme (UI-07). Paper comes in M9. [synced] is the value in synced settings. */
+enum class ThemeChoice(val nightMode: Int, val synced: String) {
+    System(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, "system"),
+    Light(AppCompatDelegate.MODE_NIGHT_NO, "light"),
+    Dark(AppCompatDelegate.MODE_NIGHT_YES, "dark"),
+    ;
+
+    companion object {
+        fun fromSynced(value: String?): ThemeChoice? = entries.firstOrNull { it.synced == value }
+    }
 }
 
 /** Settings › General › Language (UI-08). [tag] is null for the system language. */
@@ -28,7 +34,16 @@ enum class LanguageChoice(val tag: String?) {
     Arabic("ar"),
     ;
 
+    /** The value in synced settings: the language tag, or "system". */
+    val synced: String get() = tag ?: "system"
+
     companion object {
+        fun fromSynced(value: String?): LanguageChoice? = when (value) {
+            null -> null
+            "system" -> System
+            else -> entries.firstOrNull { it.tag == value.substringBefore('-').lowercase() }
+        }
+
         fun fromTag(tag: String?): LanguageChoice {
             if (tag.isNullOrEmpty()) return System
             val language = tag.substringBefore('-').substringBefore('_').lowercase()
@@ -38,13 +53,19 @@ enum class LanguageChoice(val tag: String?) {
 }
 
 /**
- * App-local settings: theme, view and sort per folder, and the view per note. All of it stays on
- * this device until settings sync arrives (SYN-10). The language is kept by the system
- * (per-app language on Android 13 and later, AppCompat's own storage before that).
+ * App settings: theme, view and sort per folder, and the view per note. The language is kept by
+ * the system (per-app language on Android 13 and later, AppCompat's own storage before that).
+ *
+ * Theme and language also go to the synced settings when sync is on (SYN-10): [syncWriter]
+ * passes them on, and [applySynced] takes in what other devices set. The local copy stays, so
+ * the app looks the same with sync off. Views per folder and note stay on this device.
  */
 class AppSettings(private val prefs: SharedPreferences?) {
 
     private val memory = HashMap<String, String>()
+
+    /** Set by the app frame while a library is open: writes a synced setting (key, JSON value). */
+    var syncWriter: ((String, String) -> Unit)? = null
 
     private fun read(key: String): String? = if (prefs != null) prefs.getString(key, null) else memory[key]
 
@@ -56,6 +77,12 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private set
 
     fun updateTheme(choice: ThemeChoice) {
+        applyTheme(choice)
+        syncWriter?.invoke(SyncedSettings.THEME, SyncedSettings.jsonString(choice.synced))
+    }
+
+    private fun applyTheme(choice: ThemeChoice) {
+        if (choice == theme) return
         theme = choice
         write(KEY_THEME, choice.name)
         AppCompatDelegate.setDefaultNightMode(choice.nightMode)
@@ -66,8 +93,33 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
     /** Applies the language; AppCompat recreates the activity so every screen picks it up. */
     fun updateLanguage(choice: LanguageChoice) {
+        syncWriter?.invoke(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(choice.synced))
+        applyLanguage(choice)
+    }
+
+    private fun applyLanguage(choice: LanguageChoice) {
+        if (choice == language) return
         val locales = choice.tag?.let { LocaleListCompat.forLanguageTags(it) } ?: LocaleListCompat.getEmptyLocaleList()
         AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    /**
+     * Takes in the synced theme and language, read through [read] (key to JSON). A setting that
+     * was never synced gets this device's value, so the first device seeds the others.
+     */
+    fun applySynced(read: (String) -> String?) {
+        val theme = read(SyncedSettings.THEME)
+        if (theme == null) {
+            syncWriter?.invoke(SyncedSettings.THEME, SyncedSettings.jsonString(this.theme.synced))
+        } else {
+            ThemeChoice.fromSynced(SyncedSettings.parseString(theme))?.let(::applyTheme)
+        }
+        val language = read(SyncedSettings.LANGUAGE)
+        if (language == null) {
+            syncWriter?.invoke(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(this.language.synced))
+        } else {
+            LanguageChoice.fromSynced(SyncedSettings.parseString(language))?.let(::applyLanguage)
+        }
     }
 
     fun folderView(path: String): FolderView = FolderView.decode(read(KEY_FOLDER + path))

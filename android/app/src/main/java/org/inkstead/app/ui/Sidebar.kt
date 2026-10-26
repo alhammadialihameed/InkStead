@@ -52,6 +52,7 @@ import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.ui.sync.SyncStatusCard
 
 /** Places in the sidebar, in the order of design/app-frame.md. */
 enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: Int, val place: Place) {
@@ -78,6 +79,8 @@ fun ColumnScope.Sidebar(
     place: Place,
     onPlace: (Place) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSync: () -> Unit = onOpenSettings,
+    onAddDevice: () -> Unit = onOpenSync,
 ) {
     var folders by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
@@ -131,7 +134,7 @@ fun ColumnScope.Sidebar(
         SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
-    SidebarFooter(onOpenSettings)
+    SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)
 }
 
 @Composable
@@ -310,29 +313,17 @@ private fun SectionHeader(text: String) {
     )
 }
 
+/** The sync status card (SYN-12) and the settings gear. */
 @Composable
-private fun SidebarFooter(onOpenSettings: () -> Unit) {
+private fun SidebarFooter(repository: InkRepository, onOpenSettings: () -> Unit, onOpenSync: () -> Unit, onAddDevice: () -> Unit) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1),
+            .padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1),
     ) {
-        Icon(
-            painterResource(R.drawable.ic_synced),
-            contentDescription = null,
-            tint = ink.onSurfaceMuted,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = stringResource(R.string.sync_status_up_to_date),
-            style = MaterialTheme.typography.bodySmall,
-            color = ink.onSurfaceMuted,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = Spacing.s2),
-        )
+        SyncStatusCard(repository, onOpenSyncSettings = onOpenSync, onAddDevice = onAddDevice, modifier = Modifier.weight(1f))
         IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("sidebarSettings")) {
             Icon(
                 painterResource(R.drawable.ic_settings),

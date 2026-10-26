@@ -110,13 +110,27 @@ extension NotebookItem {
 // MARK: - Backends
 
 final class CoreLibraryBackend: LibraryBackend {
-    private let library: InkLibrary
+    let library: InkLibrary
     /// The library folder, for reading tile previews and opening files.
     private let root: URL
+    let events = LibraryEventHub()
 
-    init(path: String) throws {
-        library = try InksteadCore.openLibrary(path: path)
+    /// Opens the library with the device id and the folder for device keys
+    /// the app keeps in its private storage (never inside the library).
+    convenience init(path: String, appDataDir: String, deviceID: String) throws {
+        let library = try InksteadCore.openLibraryWith(path: path, appDataDir: appDataDir, deviceId: deviceID)
+        self.init(library: library, path: path)
+    }
+
+    /// Wraps a library the core already opened (join or recover).
+    init(library: InkLibrary, path: String) {
+        self.library = library
         root = URL(fileURLWithPath: path, isDirectory: true)
+        try? library.setObserver(observer: CoreLibraryObserver(hub: events))
+    }
+
+    deinit {
+        try? library.setObserver(observer: nil)
     }
 
     var isStub: Bool { false }
@@ -258,6 +272,10 @@ final class CorePageBackend: PageBackend {
 
     func save() throws {
         try page.save()
+    }
+
+    func takeRemoteChange() -> InkPageChange {
+        (try? InkPageChange(page.takeRemoteChange())) ?? InkPageChange()
     }
 }
 // MARK: - Library, Markdown and search (M2)
@@ -539,6 +557,166 @@ final class CoreNoteBackend: NoteBackend {
 
     func save() throws {
         try note.save()
+    }
+
+    func takeRemoteEdits() -> [RemoteTextEdit] {
+        let edits = (try? note.takeRemoteEdits()) ?? []
+        return edits.map { RemoteTextEdit(start: Int($0.start), length: Int($0.len), text: $0.text) }
+    }
+}
+// MARK: - Sync (M2b)
+
+extension SyncPhase {
+    init(_ state: SyncState) {
+        switch state {
+        case .off: self = .off
+        case .connecting: self = .connecting
+        case .online: self = .online
+        case .offline: self = .offline
+        case .error: self = .error
+        }
+    }
+}
+
+extension SyncInfo {
+    init(_ status: SyncStatus) {
+        self.init(
+            phase: SyncPhase(status.state), server: status.server, pending: Int(status.pending),
+            lastSyncedMs: status.lastSyncedMs, deviceCount: Int(status.deviceCount), message: status.message
+        )
+    }
+}
+
+extension SyncDevice {
+    init(_ device: DeviceInfo) {
+        self.init(
+            id: device.id, name: device.name, platform: device.platform,
+            lastSeenMs: device.lastSeenMs, isThisDevice: device.thisDevice
+        )
+    }
+}
+
+extension LibraryEvent {
+    init(_ change: LibraryChange) {
+        let kind: LibraryEventKind
+        switch change.kind {
+        case .tree: kind = .tree
+        case .document: kind = .document
+        case .status: kind = .status
+        case .settings: kind = .settings
+        case .handoff: kind = .handoff
+        }
+        self.init(kind: kind, path: change.path)
+    }
+}
+
+/// The core calls `onChange` on one of its own threads; the hub passes the
+/// event on and the listeners hop to the main thread themselves.
+final class CoreLibraryObserver: LibraryObserver, @unchecked Sendable {
+    private weak var hub: LibraryEventHub?
+
+    init(hub: LibraryEventHub) {
+        self.hub = hub
+    }
+
+    func onChange(change: LibraryChange) {
+        hub?.post(LibraryEvent(change))
+    }
+}
+
+extension CoreLibraryBackend {
+    func syncStatus() -> SyncInfo {
+        (try? SyncInfo(library.syncStatus())) ?? .off
+    }
+
+    func enableSync(serverURL: String, deviceName: String, platform: String) throws -> SyncInfo {
+        try SyncInfo(library.enableSync(serverUrl: serverURL, deviceName: deviceName, platform: platform))
+    }
+
+    func disableSync() throws {
+        try library.disableSync()
+    }
+
+    func pairingOffer() throws -> PairingInfo {
+        let offer = try library.pairingOffer()
+        let confirm = offer.confirmCode
+        return PairingInfo(
+            qrPayload: offer.qrPayload, code: offer.code, expiresMs: offer.expiresMs,
+            confirmCode: confirm.isEmpty ? nil : confirm
+        )
+    }
+
+    func devices() throws -> [SyncDevice] {
+        try library.devices().map(SyncDevice.init)
+    }
+
+    func revokeDevice(id: String) throws {
+        try library.revokeDevice(id: id)
+    }
+
+    func recoveryCode() throws -> String {
+        try library.recoveryCode()
+    }
+
+    func setOnline(_ online: Bool) {
+        try? library.setOnline(online: online)
+    }
+
+    func pauseSync() {
+        try? library.pause()
+    }
+
+    func resumeSync() {
+        try? library.resume()
+    }
+
+    func syncNow() {
+        try? library.syncNow()
+    }
+
+    func setting(_ key: String) -> String? {
+        (try? library.setting(key: key)) ?? nil
+    }
+
+    func setSetting(_ key: String, value: String) throws {
+        try library.setSetting(key: key, value: value)
+    }
+
+    func setPosition(path: String, pageID: String?) {
+        try? library.setPosition(path: path, pageId: pageID)
+    }
+
+    func handoff() -> HandoffInfo? {
+        guard let handoff = (try? library.handoff()) ?? nil else { return nil }
+        return HandoffInfo(path: handoff.path, pageID: handoff.pageId, deviceName: handoff.deviceName, atMs: handoff.atMs)
+    }
+}
+
+/// The free functions for a new device. Both wait for the network, so the
+/// app calls them off the main thread.
+enum CoreSync {
+    static func joinLibrary(
+        offer: String, serverURL: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String
+    ) throws -> CoreLibraryBackend {
+        let library = try InksteadCore.joinLibrary(
+            offer: offer, serverUrl: serverURL, targetDir: targetDir, appDataDir: appDataDir,
+            deviceName: deviceName, platform: platform
+        )
+        return CoreLibraryBackend(library: library, path: targetDir)
+    }
+
+    static func recoverLibrary(
+        recoveryCode: String, serverURL: String, targetDir: String, appDataDir: String, deviceName: String, platform: String
+    ) throws -> CoreLibraryBackend {
+        let library = try InksteadCore.recoverLibrary(
+            recoveryCode: recoveryCode, serverUrl: serverURL, targetDir: targetDir, appDataDir: appDataDir,
+            deviceName: deviceName, platform: platform
+        )
+        return CoreLibraryBackend(library: library, path: targetDir)
+    }
+
+    static func newDeviceID() -> String {
+        InksteadCore.newDeviceId()
     }
 }
 #endif

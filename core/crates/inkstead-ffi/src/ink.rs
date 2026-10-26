@@ -288,10 +288,8 @@ pub struct InkNotebook {
 }
 
 impl InkNotebook {
-    pub(crate) fn new(notebook: core::Notebook) -> Arc<Self> {
-        Arc::new(InkNotebook {
-            inner: Arc::new(Mutex::new(notebook)),
-        })
+    pub(crate) fn new(notebook: Arc<Mutex<core::Notebook>>) -> Arc<Self> {
+        Arc::new(InkNotebook { inner: notebook })
     }
 }
 
@@ -475,5 +473,15 @@ impl InkPage {
     /// off the main thread, debounced after edits and when the app pauses.
     pub fn save(&self) -> Result<(), InksteadError> {
         Ok(self.editor().save()?)
+    }
+
+    /// Applies the changes other devices made to this page since the last
+    /// call (after a `Document` change for the notebook) and returns what
+    /// to redraw. Empty when there are none.
+    pub fn take_remote_change(&self) -> PageChange {
+        self.editor()
+            .take_remote_change()
+            .map(Into::into)
+            .unwrap_or_default()
     }
 }

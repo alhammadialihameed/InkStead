@@ -16,17 +16,26 @@ import org.inkstead.app.ink.PenPreset
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
+import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.DeviceInfo
+import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.RemoteTextEdit
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortField
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.SyncState
+import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.TagCount
 import org.inkstead.app.library.TrashEntry
 import org.inkstead.core.InkLibrary
@@ -36,26 +45,37 @@ import org.inkstead.core.InkPage
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.joinLibrary as ffiJoinLibrary
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.newDeviceId as ffiNewDeviceId
 import org.inkstead.core.noteProperties as ffiNoteProperties
 import org.inkstead.core.openLibrary as ffiOpenLibrary
 import org.inkstead.core.openLibraryAsDevice as ffiOpenLibraryAsDevice
+import org.inkstead.core.openLibraryWith as ffiOpenLibraryWith
+import org.inkstead.core.recoverLibrary as ffiRecoverLibrary
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
 import org.inkstead.core.Affine as FfiAffine
+import org.inkstead.core.ChangeKind as FfiChangeKind
+import org.inkstead.core.DeviceInfo as FfiDeviceInfo
+import org.inkstead.core.Handoff as FfiHandoff
 import org.inkstead.core.IndexStatus as FfiIndexStatus
 import org.inkstead.core.ItemKind as FfiItemKind
+import org.inkstead.core.LibraryChange as FfiLibraryChange
 import org.inkstead.core.LibraryItem as FfiLibraryItem
+import org.inkstead.core.LibraryObserver as FfiLibraryObserver
 import org.inkstead.core.LinkRef as FfiLinkRef
 import org.inkstead.core.MdSpan as FfiMdSpan
 import org.inkstead.core.MdSpanKind as FfiMdSpanKind
 import org.inkstead.core.SearchHit as FfiSearchHit
 import org.inkstead.core.SortField as FfiSortField
 import org.inkstead.core.SortOrder as FfiSortOrder
+import org.inkstead.core.SyncState as FfiSyncState
+import org.inkstead.core.SyncStatus as FfiSyncStatus
 import org.inkstead.core.TrashEntry as FfiTrashEntry
 import org.inkstead.core.InkPoint as FfiInkPoint
 import org.inkstead.core.PageChange as FfiPageChange
+import org.inkstead.core.PairingOffer as FfiPairingOffer
 import org.inkstead.core.PageSummary as FfiPageSummary
 import org.inkstead.core.PenPreset as FfiPenPreset
 import org.inkstead.core.PenTool as FfiPenTool
@@ -69,8 +89,8 @@ import org.inkstead.core.StrokeView as FfiStrokeView
  * exist and carry the M2 library API (see app/build.gradle.kts).
  *
  * UniFFI names: records are data classes with camelCase fields, enums are UPPER_SNAKE_CASE,
- * unsigned integers are Kotlin UInt, ULong and UByte, and InksteadError is thrown as
- * InksteadException.
+ * unsigned integers are Kotlin UInt, ULong and UByte, InksteadError is thrown as
+ * InksteadException, and callback interfaces (LibraryObserver) are Kotlin interfaces.
  */
 object NativeCore : InkCore {
     override val isNative: Boolean = true
@@ -79,6 +99,27 @@ object NativeCore : InkCore {
 
     override fun openLibrary(path: String, deviceId: String?): InkLibraryHandle =
         NativeLibrary(if (deviceId != null) ffiOpenLibraryAsDevice(path, deviceId) else ffiOpenLibrary(path))
+
+    override fun openLibraryWith(path: String, appDataDir: String, deviceId: String?): InkLibraryHandle =
+        NativeLibrary(ffiOpenLibraryWith(path, appDataDir, deviceId ?: ffiNewDeviceId()))
+
+    override fun joinLibrary(
+        offer: String,
+        serverUrl: String?,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): InkLibraryHandle = NativeLibrary(ffiJoinLibrary(offer, serverUrl, targetDir, appDataDir, deviceName, platform))
+
+    override fun recoverLibrary(
+        recoveryCode: String,
+        serverUrl: String,
+        targetDir: String,
+        appDataDir: String,
+        deviceName: String,
+        platform: String,
+    ): InkLibraryHandle = NativeLibrary(ffiRecoverLibrary(recoveryCode, serverUrl, targetDir, appDataDir, deviceName, platform))
 
     override fun newDeviceId(): String = ffiNewDeviceId()
 
@@ -162,6 +203,49 @@ private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
     override fun tags(): List<TagCount> = lib.tags().map { TagCount(tag = it.tag, count = it.count.toInt()) }
 
     override fun itemsWithTag(tag: String): List<LibraryItem> = lib.itemsWithTag(tag).map { it.toApp() }
+
+    // Sync (M2b)
+
+    override fun setObserver(observer: LibraryObserver?) {
+        lib.setObserver(
+            observer?.let { o ->
+                object : FfiLibraryObserver {
+                    override fun onChange(change: FfiLibraryChange) = o.onChange(change.toApp())
+                }
+            },
+        )
+    }
+
+    override fun syncStatus(): SyncStatus = lib.syncStatus().toApp()
+
+    override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus =
+        lib.enableSync(serverUrl, deviceName, platform).toApp()
+
+    override fun disableSync() = lib.disableSync()
+
+    override fun pairingOffer(): PairingOffer = lib.pairingOffer().toApp()
+
+    override fun devices(): List<DeviceInfo> = lib.devices().map { it.toApp() }
+
+    override fun revokeDevice(id: String) = lib.revokeDevice(id)
+
+    override fun recoveryCode(): String = lib.recoveryCode()
+
+    override fun setOnline(online: Boolean) = lib.setOnline(online)
+
+    override fun pause() = lib.pause()
+
+    override fun resume() = lib.resume()
+
+    override fun syncNow() = lib.syncNow()
+
+    override fun setting(key: String): String? = lib.setting(key)
+
+    override fun setSetting(key: String, value: String) = lib.setSetting(key, value)
+
+    override fun setPosition(path: String, pageId: String?) = lib.setPosition(path, pageId)
+
+    override fun handoff(): Handoff? = lib.handoff()?.toApp()
 }
 
 private class NativeNote(private val note: InkNote) : NoteHandle {
@@ -182,6 +266,9 @@ private class NativeNote(private val note: InkNote) : NoteHandle {
     override fun canUndo(): Boolean = note.canUndo()
 
     override fun canRedo(): Boolean = note.canRedo()
+
+    override fun takeRemoteEdits(): List<RemoteTextEdit> =
+        note.takeRemoteEdits().map { RemoteTextEdit(start = it.start.toInt(), len = it.len.toInt(), text = it.text) }
 
     override fun save() = note.save()
 }
@@ -236,6 +323,8 @@ private class NativePage(private val page: InkPage) : InkPageHandle {
     override fun canUndo(): Boolean = page.canUndo()
 
     override fun canRedo(): Boolean = page.canRedo()
+
+    override fun takeRemoteChange(): PageChange = page.takeRemoteChange().toApp()
 
     override fun save() = page.save()
 }
@@ -378,3 +467,44 @@ private fun FfiMdSpanKind.toApp(): MdSpanKind = when (this) {
     FfiMdSpanKind.COMMENT -> MdSpanKind.Comment
     FfiMdSpanKind.SYNTAX -> MdSpanKind.Syntax
 }
+
+private fun FfiSyncState.toApp(): SyncState = when (this) {
+    FfiSyncState.OFF -> SyncState.Off
+    FfiSyncState.CONNECTING -> SyncState.Connecting
+    FfiSyncState.ONLINE -> SyncState.Online
+    FfiSyncState.OFFLINE -> SyncState.Offline
+    FfiSyncState.ERROR -> SyncState.Error
+}
+
+private fun FfiSyncStatus.toApp() = SyncStatus(
+    state = state.toApp(),
+    server = server,
+    pending = pending.toInt(),
+    lastSyncedMs = lastSyncedMs,
+    deviceCount = deviceCount.toInt(),
+    message = message,
+)
+
+private fun FfiDeviceInfo.toApp() = DeviceInfo(
+    id = id,
+    name = name,
+    platform = platform,
+    lastSeenMs = lastSeenMs,
+    thisDevice = thisDevice,
+)
+
+// confirmCode is optional in the contract; map it here (confirmCode = confirmCode) once the
+// bindings carry it, and the Add a device dialog shows it.
+private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs)
+
+private fun FfiHandoff.toApp() = Handoff(path = path, pageId = pageId, deviceName = deviceName, atMs = atMs)
+
+private fun FfiChangeKind.toApp(): ChangeKind = when (this) {
+    FfiChangeKind.TREE -> ChangeKind.Tree
+    FfiChangeKind.DOCUMENT -> ChangeKind.Document
+    FfiChangeKind.STATUS -> ChangeKind.Status
+    FfiChangeKind.SETTINGS -> ChangeKind.Settings
+    FfiChangeKind.HANDOFF -> ChangeKind.Handoff
+}
+
+private fun FfiLibraryChange.toApp() = LibraryChange(kind = kind.toApp(), path = path)

@@ -3,8 +3,10 @@
 package org.inkstead.app.editor
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,28 +21,60 @@ import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.NotebookInfo
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.LibraryChange
+import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteSession
+import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncStatus
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * The library on this device and the way into the editors. The library folder is
- * `files/Library` in the app's private storage, the search index `no_backup/index` (never inside
- * the library), and the device id lives in shared preferences.
+ * `files/Library` in the app's private storage (or the folder a joined library went into), the
+ * search index `no_backup/index` and the sync keys `no_backup/sync` (never inside the library),
+ * and the device id lives in shared preferences.
  *
  * Screens read through [io], which runs on a background thread, and call [changed] after they
- * change the library so that every list reloads.
+ * change the library so that every list reloads. Changes from other devices arrive through the
+ * core's observer: lists reload, open editors are told through [addDocumentListener], and
+ * [syncStatus], [handoff] and [settingsRevision] update on the main thread.
  */
 class InkRepository(
     val core: InkCore,
-    private val libraryPath: String,
-    private val indexPath: String?,
+    libraryPath: String,
+    private val indexRoot: String?,
     private val deviceId: () -> String?,
     private val mainExecutor: Executor,
+    /** Where the core keeps the sync keys; null for previews and tests. */
+    private val appDataDir: String? = null,
+    /** Remembers the folder of a joined or recovered library across launches. */
+    private val rememberLibrary: (String) -> Unit = {},
+    /** The device name the sync screens suggest. */
+    val defaultDeviceName: String = "Android",
+    /** Makes the folder for a joined or recovered library. */
+    private val newLibraryDir: () -> File = { File(libraryPath + "-" + System.currentTimeMillis()) },
 ) {
-    val library: InkLibraryHandle by lazy { core.openLibrary(libraryPath, deviceId()) }
+    @Volatile
+    private var libraryPath: String = libraryPath
+
+    @Volatile
+    private var opened: InkLibraryHandle? = null
+
+    /** The open library. The first call opens it. */
+    val library: InkLibraryHandle
+        get() = opened ?: synchronized(this) {
+            opened ?: open().also {
+                opened = it
+                attach(it)
+            }
+        }
 
     /** Bumped after every change to the library; lists use it as a key to reload. */
     var revision by mutableIntStateOf(0)
@@ -49,6 +83,57 @@ class InkRepository(
     /** The search index, or null before [prepare] has run. */
     var indexStatus by mutableStateOf<IndexStatus?>(null)
         private set
+
+    /** The sync status, kept current by the core's observer (SYN-12). */
+    var syncStatus by mutableStateOf(SyncStatus.Off)
+        private set
+
+    /** The latest position on another device (SYN-11), or null. */
+    var handoff by mutableStateOf<Handoff?>(null)
+        private set
+
+    /** Bumped when synced settings or pen presets changed on another device (SYN-10). */
+    var settingsRevision by mutableIntStateOf(0)
+        private set
+
+    private val documentListeners = CopyOnWriteArrayList<(String?) -> Unit>()
+
+    /** Sync calls that need no answer run here, in order, off the main thread. */
+    private val syncExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "inkstead-sync").apply { isDaemon = true } }
+
+    @Volatile
+    private var online: Boolean? = null
+
+    private var lastDocumentReload = 0L
+
+    private val observer = LibraryObserver { change -> mainExecutor.execute { onChange(change) } }
+
+    private fun open(): InkLibraryHandle =
+        if (appDataDir != null) core.openLibraryWith(libraryPath, appDataDir, deviceId()) else core.openLibrary(libraryPath, deviceId())
+
+    private fun attach(lib: InkLibraryHandle) {
+        runCatching { lib.setObserver(observer) }
+        online?.let { value -> runCatching { lib.setOnline(value) } }
+        mainExecutor.execute { refreshSync() }
+    }
+
+    private fun onChange(change: LibraryChange) {
+        when (change.kind) {
+            ChangeKind.Tree -> changed()
+            ChangeKind.Document -> {
+                documentListeners.forEach { it(change.path) }
+                // Lists show modified times and thumbnails; reload them now and then, not per stroke.
+                val now = System.currentTimeMillis()
+                if (now - lastDocumentReload > DOCUMENT_RELOAD_MS) {
+                    lastDocumentReload = now
+                    changed()
+                }
+            }
+            ChangeKind.Status -> refreshStatus()
+            ChangeKind.Settings -> settingsRevision++
+            ChangeKind.Handoff -> refreshHandoff()
+        }
+    }
 
     fun changed() {
         revision++
@@ -66,13 +151,22 @@ class InkRepository(
             io {
                 if (firstTime) {
                     purgeTrash(TRASH_RETENTION_DAYS)
-                    if (indexPath != null) attachIndex(indexPath)
+                    indexDir()?.let { attachIndex(it) }
                 }
                 reindex()
             }
         }.getOrNull()
         indexStatus = status
         changed()
+        refreshSync()
+    }
+
+    /** The index of the default library stays where M2 put it; other libraries get their own. */
+    private fun indexDir(): String? {
+        val root = indexRoot ?: return null
+        val name = File(libraryPath).name
+        val dir = if (name == DEFAULT_LIBRARY) File(root) else File(File(root).parentFile, "index-$name")
+        return dir.apply { mkdirs() }.absolutePath
     }
 
     /** The full path of a library item on disk, for images and imports. Null for the stub. */
@@ -101,22 +195,117 @@ class InkRepository(
     /** The folder a note lives in, for the context line and new notes made from links. */
     fun folderOf(path: String): String = LibraryPaths.parentOf(path)
 
+    // Sync
+
+    /**
+     * Calls [listener] on the main thread with the path of every document another device
+     * changed (null when the core does not say which). Open editors use it to pull the changes.
+     */
+    fun addDocumentListener(listener: (String?) -> Unit) {
+        documentListeners += listener
+    }
+
+    fun removeDocumentListener(listener: (String?) -> Unit) {
+        documentListeners -= listener
+    }
+
+    /** Reads status and handoff again. Main thread; both calls are cheap and never wait for the network. */
+    fun refreshSync() {
+        refreshStatus()
+        refreshHandoff()
+    }
+
+    private fun refreshStatus() {
+        syncStatus = runCatching { library.syncStatus() }.getOrDefault(SyncStatus.Off)
+    }
+
+    private fun refreshHandoff() {
+        handoff = runCatching { library.handoff() }.getOrNull()
+    }
+
+    /** Runs [block] on the sync thread and ignores failures: for calls nobody waits on. */
+    private fun later(block: InkLibraryHandle.() -> Unit) {
+        syncExecutor.execute { runCatching { library.block() } }
+    }
+
+    /** From the network monitor. Remembered, so a library opened later starts with it too. */
+    fun setOnline(value: Boolean) {
+        if (online == value) return
+        online = value
+        later { setOnline(value) }
+    }
+
+    /** The app went to the background. */
+    fun pause() = later { pause() }
+
+    /** The app came back: the core reconnects and rescans the folder (SYN-02). */
+    fun resume() = later { resume() }
+
+    fun syncNow() = later { syncNow() }
+
+    fun setPosition(path: String, pageId: String?) = later { setPosition(path, pageId) }
+
+    fun setSetting(key: String, value: String) = later { setSetting(key, value) }
+
+    /** Reads a synced setting on the calling thread; it comes from local storage. */
+    fun setting(key: String): String? = runCatching { library.setting(key) }.getOrNull()
+
+    /**
+     * Joins the library another device offers and makes it the open one. The library that was
+     * open stays on disk, untouched. Blocks on the network, so it runs on the IO dispatcher.
+     */
+    suspend fun join(offer: String, serverUrl: String?, deviceName: String) {
+        switchTo { dir -> core.joinLibrary(offer, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+    }
+
+    /** Restores the library with the recovery code (SYN-08) and makes it the open one. */
+    suspend fun recover(recoveryCode: String, serverUrl: String, deviceName: String) {
+        switchTo { dir -> core.recoverLibrary(recoveryCode, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+    }
+
+    /** The keys folder; previews and tests without one use a folder next to the library. */
+    private fun keysDir(): String = appDataDir ?: "$libraryPath-keys"
+
+    private suspend fun switchTo(make: (String) -> InkLibraryHandle) {
+        val dir = newLibraryDir()
+        val handle = withContext(Dispatchers.IO) {
+            if (core.isNative) dir.mkdirs()
+            make(dir.absolutePath)
+        }
+        withContext(Dispatchers.IO) {
+            synchronized(this@InkRepository) {
+                opened?.let { old -> runCatching { old.setObserver(null) } }
+                opened = handle
+                libraryPath = dir.absolutePath
+            }
+            rememberLibrary(dir.absolutePath)
+            attach(handle)
+        }
+        prepare(firstTime = true)
+    }
+
     companion object {
         private const val PREFS = "inkstead"
         private const val KEY_DEVICE_ID = "deviceId"
+        private const val KEY_LIBRARY = "libraryPath"
+        private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
+        private const val DOCUMENT_RELOAD_MS = 2000L
 
         fun forApp(context: Context): InkRepository {
             val app = context.applicationContext
             val core = CoreBridge.core
-            val folder = File(app.filesDir, "Library").apply { mkdirs() }
-            val index = File(app.noBackupFilesDir, "index").apply { mkdirs() }
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val folder = prefs.getString(KEY_LIBRARY, null)?.let(::File)?.takeIf { core.isNative && it.isDirectory }
+                ?: File(app.filesDir, DEFAULT_LIBRARY)
+            folder.mkdirs()
+            val index = File(app.noBackupFilesDir, "index").apply { mkdirs() }
+            val keys = File(app.noBackupFilesDir, "sync").apply { mkdirs() }
             val handler = Handler(Looper.getMainLooper())
             return InkRepository(
                 core = core,
                 libraryPath = folder.absolutePath,
-                indexPath = index.absolutePath,
+                indexRoot = index.absolutePath,
                 deviceId = {
                     // The stub has no files and no real device ids; never store one of its ids.
                     if (!core.isNative) {
@@ -128,8 +317,19 @@ class InkRepository(
                     }
                 },
                 mainExecutor = { handler.post(it) },
+                appDataDir = keys.absolutePath,
+                rememberLibrary = { path -> if (core.isNative) prefs.edit().putString(KEY_LIBRARY, path).apply() },
+                defaultDeviceName = deviceName(app),
+                newLibraryDir = { File(app.filesDir, "$DEFAULT_LIBRARY-${System.currentTimeMillis()}") },
             )
         }
+
+        /** The name the user gave the device, or the model ("Galaxy Tab S9"). */
+        fun deviceName(context: Context): String =
+            runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: Build.MODEL?.takeIf { it.isNotBlank() }
+                ?: "Android"
 
         /** An empty in-memory library, for previews and UI tests. */
         fun inMemory(): InkRepository {

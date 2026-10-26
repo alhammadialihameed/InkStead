@@ -48,6 +48,9 @@ final class StubLibraryBackend: LibraryBackend {
     private var trashed: [Trashed] = []
     private var recents: [String] = []
     private var presets: [InkPreset] = StubLibraryBackend.defaultPresets
+    /// Sync as the stub fakes it; see StubSync.swift. Guarded by `locked`.
+    var syncState = StubSyncState()
+    let events = LibraryEventHub()
 
     /// One library for the whole run of the app, so notes survive closing the editor.
     static let shared = StubLibraryBackend()
@@ -498,6 +501,8 @@ final class StubLibraryBackend: LibraryBackend {
         func canUndo() -> Bool { locked { !undoStack.isEmpty } }
         func canRedo() -> Bool { locked { !redoStack.isEmpty } }
         func save() throws {}
+        /// The stub has no other devices.
+        func takeRemoteEdits() -> [RemoteTextEdit] { [] }
     }
 
     // MARK: Index and search

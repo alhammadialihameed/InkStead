@@ -38,6 +38,32 @@
           "value": "%d bestanden geïmporteerd"
         }
       ]
+    },
+    {
+      "name": "sync_pending",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d wijziging wacht"
+        },
+        {
+          "quantity": "other",
+          "value": "%d wijzigingen wachten"
+        }
+      ]
+    },
+    {
+      "name": "sync_devices",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d apparaat"
+        },
+        {
+          "quantity": "other",
+          "value": "%d apparaten"
+        }
+      ]
     }
   ]
 }

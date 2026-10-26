@@ -731,6 +731,442 @@
     {
       "name": "language_system",
       "value": "Same as the system"
+    },
+    {
+      "name": "sync_title",
+      "value": "Sync and devices"
+    },
+    {
+      "name": "sync_off_heading",
+      "value": "Sync with your own server"
+    },
+    {
+      "name": "sync_off_body",
+      "value": "Your notes are encrypted on this tablet before they leave it. Only your own devices can read them."
+    },
+    {
+      "name": "sync_server_label",
+      "value": "Server address"
+    },
+    {
+      "name": "sync_server_placeholder",
+      "value": "https://sync.example.com"
+    },
+    {
+      "name": "sync_server_hint",
+      "value": "The public address of your inkstead-sync server. No server yet? It runs as one container on a NAS, a Raspberry Pi or a small cloud server; the inkstead-sync README explains how."
+    },
+    {
+      "name": "sync_device_name_label",
+      "value": "Name of this tablet"
+    },
+    {
+      "name": "sync_turn_on",
+      "value": "Turn on sync"
+    },
+    {
+      "name": "sync_connecting",
+      "value": "Connecting…"
+    },
+    {
+      "name": "sync_turn_on_failed",
+      "value": "Could not turn on sync: %s"
+    },
+    {
+      "name": "sync_join_entry",
+      "value": "I use Inkstead on another tablet"
+    },
+    {
+      "name": "sync_join_entry_body",
+      "value": "Pair with it to bring your notes, pens and settings over."
+    },
+    {
+      "name": "sync_recover_entry",
+      "value": "I don't have another device"
+    },
+    {
+      "name": "sync_recover_entry_body",
+      "value": "Get your synced notes back with your recovery code."
+    },
+    {
+      "name": "sync_needs_core",
+      "value": "This build has no sync yet. It comes with a newer Inkstead core."
+    },
+    {
+      "name": "status_up_to_date",
+      "value": "Up to date"
+    },
+    {
+      "name": "status_syncing",
+      "value": "Syncing"
+    },
+    {
+      "name": "status_offline",
+      "value": "Offline"
+    },
+    {
+      "name": "status_attention",
+      "value": "Needs attention"
+    },
+    {
+      "name": "status_local",
+      "value": "On this tablet"
+    },
+    {
+      "name": "status_local_sub",
+      "value": "Saved as files"
+    },
+    {
+      "name": "sync_everything_sent",
+      "value": "Everything sent and received"
+    },
+    {
+      "name": "sync_last_synced",
+      "value": "Last synced %s"
+    },
+    {
+      "name": "sync_never_synced",
+      "value": "Not synced yet"
+    },
+    {
+      "name": "sync_server_row",
+      "value": "Server"
+    },
+    {
+      "name": "sync_connection_row",
+      "value": "Connection"
+    },
+    {
+      "name": "sync_waiting_row",
+      "value": "Waiting to send"
+    },
+    {
+      "name": "sync_nothing",
+      "value": "Nothing"
+    },
+    {
+      "name": "sync_your_devices",
+      "value": "Your devices"
+    },
+    {
+      "name": "sync_e2e_note",
+      "value": "End-to-end encrypted. The server only stores locked pieces it cannot read."
+    },
+    {
+      "name": "device_this",
+      "value": "This tablet"
+    },
+    {
+      "name": "device_last_seen",
+      "value": "last seen %s"
+    },
+    {
+      "name": "device_revoke",
+      "value": "Revoke"
+    },
+    {
+      "name": "revoke_title",
+      "value": "Revoke %s?"
+    },
+    {
+      "name": "revoke_body",
+      "value": "It can no longer send or receive anything, and the encryption keys change. Notes already on it stay there; if you get it back, you can delete them on that device."
+    },
+    {
+      "name": "revoked_toast",
+      "value": "Device revoked"
+    },
+    {
+      "name": "revoke_failed",
+      "value": "Could not revoke: %s"
+    },
+    {
+      "name": "add_device",
+      "value": "Add a device"
+    },
+    {
+      "name": "sync_now",
+      "value": "Sync now"
+    },
+    {
+      "name": "diagnostics",
+      "value": "Diagnostics"
+    },
+    {
+      "name": "diagnostics_hint",
+      "value": "Connection test, and a log without content"
+    },
+    {
+      "name": "sync_options",
+      "value": "Options"
+    },
+    {
+      "name": "turn_off_sync",
+      "value": "Turn off sync"
+    },
+    {
+      "name": "turn_off_title",
+      "value": "Turn off sync on this tablet?"
+    },
+    {
+      "name": "turn_off_body",
+      "value": "Your notes stay on this tablet as files. Your other devices keep syncing with each other."
+    },
+    {
+      "name": "recovery_title",
+      "value": "Your recovery code"
+    },
+    {
+      "name": "recovery_body",
+      "value": "If you lose every device, this code is the only way back into your synced notes. Nobody can reset it, not even us. Keep it somewhere safe: a password manager, or on paper."
+    },
+    {
+      "name": "recovery_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "recovery_copied",
+      "value": "Recovery code copied"
+    },
+    {
+      "name": "recovery_saved",
+      "value": "I saved it"
+    },
+    {
+      "name": "recovery_show",
+      "value": "Show recovery code"
+    },
+    {
+      "name": "recovery_show_hint",
+      "value": "To get your notes back if every device is lost"
+    },
+    {
+      "name": "pair_title",
+      "value": "Add a device"
+    },
+    {
+      "name": "pair_scan_body",
+      "value": "Scan this code with your other tablet"
+    },
+    {
+      "name": "pair_scan_sub",
+      "value": "Your notebooks, pens and settings come over. No account or password needed."
+    },
+    {
+      "name": "pair_step1",
+      "value": "Open Inkstead on the new tablet"
+    },
+    {
+      "name": "pair_step1_body",
+      "value": "iPad, Android or Huawei. A phone works too."
+    },
+    {
+      "name": "pair_step2",
+      "value": "Tap “I use Inkstead on another tablet”"
+    },
+    {
+      "name": "pair_step2_body",
+      "value": "In Settings › Sync and devices."
+    },
+    {
+      "name": "pair_step3",
+      "value": "Point its camera at this code"
+    },
+    {
+      "name": "pair_step3_body",
+      "value": "No camera? Type the code below instead."
+    },
+    {
+      "name": "pair_expires",
+      "value": "Works once, for the next %s"
+    },
+    {
+      "name": "pair_expired",
+      "value": "This code is no longer valid. Get a new one."
+    },
+    {
+      "name": "pair_new_code",
+      "value": "Get a new code"
+    },
+    {
+      "name": "pair_typed_code",
+      "value": "Can't scan? Type this code"
+    },
+    {
+      "name": "pair_failed",
+      "value": "Could not make a pairing code: %s"
+    },
+    {
+      "name": "pair_qr_label",
+      "value": "Pairing code as a QR code"
+    },
+    {
+      "name": "join_title",
+      "value": "Pair with your other tablet"
+    },
+    {
+      "name": "join_body",
+      "value": "Your notes, pens and settings come over from it. No account or password needed."
+    },
+    {
+      "name": "join_step1",
+      "value": "On your other tablet, open Settings › Sync and devices"
+    },
+    {
+      "name": "join_step2",
+      "value": "Tap Add a device. A code appears there."
+    },
+    {
+      "name": "join_scan",
+      "value": "Scan the code"
+    },
+    {
+      "name": "join_camera_note",
+      "value": "The camera is only used to read the code."
+    },
+    {
+      "name": "join_type",
+      "value": "Or type the code"
+    },
+    {
+      "name": "join_code_placeholder",
+      "value": "Code from the other tablet"
+    },
+    {
+      "name": "join_server_label",
+      "value": "Server address, needed with a typed code"
+    },
+    {
+      "name": "join_button",
+      "value": "Pair"
+    },
+    {
+      "name": "join_working",
+      "value": "Bringing your library over…"
+    },
+    {
+      "name": "join_done",
+      "value": "Paired. Your notes keep arriving in the background."
+    },
+    {
+      "name": "join_failed",
+      "value": "Pairing did not work: %s"
+    },
+    {
+      "name": "join_replaces",
+      "value": "This tablet then shows the library from your other tablet. What is here now stays on this tablet, in its own folder, but is no longer shown."
+    },
+    {
+      "name": "scan_failed",
+      "value": "The camera could not read a code. Type it instead."
+    },
+    {
+      "name": "recover_title",
+      "value": "Recover your library"
+    },
+    {
+      "name": "recover_body",
+      "value": "Enter the recovery code you saved when you turned on sync, and the address of your server."
+    },
+    {
+      "name": "recover_code_label",
+      "value": "Recovery code"
+    },
+    {
+      "name": "recover_button",
+      "value": "Recover"
+    },
+    {
+      "name": "recover_working",
+      "value": "Recovering your library…"
+    },
+    {
+      "name": "recover_done",
+      "value": "Recovered. Your notes keep arriving in the background."
+    },
+    {
+      "name": "recover_failed",
+      "value": "Recovery did not work: %s"
+    },
+    {
+      "name": "diag_title",
+      "value": "Diagnostics"
+    },
+    {
+      "name": "diag_state",
+      "value": "State"
+    },
+    {
+      "name": "diag_core",
+      "value": "Core"
+    },
+    {
+      "name": "diag_device_id",
+      "value": "Device"
+    },
+    {
+      "name": "diag_message",
+      "value": "Last error"
+    },
+    {
+      "name": "diag_test",
+      "value": "Test connection"
+    },
+    {
+      "name": "diag_copy",
+      "value": "Copy diagnostics"
+    },
+    {
+      "name": "diag_copied",
+      "value": "Copied. It contains no names and no note text."
+    },
+    {
+      "name": "state_off",
+      "value": "Off"
+    },
+    {
+      "name": "state_connecting",
+      "value": "Connecting"
+    },
+    {
+      "name": "state_online",
+      "value": "Online"
+    },
+    {
+      "name": "state_offline",
+      "value": "Offline"
+    },
+    {
+      "name": "state_error",
+      "value": "Error"
+    },
+    {
+      "name": "handoff_continue",
+      "value": "Continue in %s"
+    },
+    {
+      "name": "handoff_from",
+      "value": "from %s"
+    },
+    {
+      "name": "handoff_open",
+      "value": "Continue"
+    },
+    {
+      "name": "handoff_dismiss",
+      "value": "Not now"
+    },
+    {
+      "name": "handoff_missing",
+      "value": "That item is not on this tablet yet."
+    },
+    {
+      "name": "diag_last_synced",
+      "value": "Last synced"
+    },
+    {
+      "name": "pair_confirm_label",
+      "value": "Check that the other tablet shows the same code"
     }
   ]
 }

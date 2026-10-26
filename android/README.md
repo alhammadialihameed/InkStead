@@ -66,6 +66,11 @@ app/src/main/java/org/inkstead/app/
   markdown/                 the Markdown editor, span styling, reading view, info panel
   ui/                       app frame, sidebar, library, places (recent, tags, trash), search
                             and quick switcher, settings
+  ui/sync/                  M2b sync screens: status card and details, Sync and devices, add a
+                            device (QR and typed code), join, recover, recovery code,
+                            diagnostics, the camera finder, the "continue" banner
+  sync/                     QrCodes (ZXing, no Android imports), NetworkMonitor, DeviceAuth
+                            (BiometricPrompt, clipboard)
 app/src/native/kotlin/      NativeCore: InkCore on top of the UniFFI bindings (see below)
 app/src/main/res/drawable/  line icons converted from design/icons (some are stand-ins, see below)
 app/src/test/               JVM unit tests
@@ -149,7 +154,13 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   `StubLibraryTest` (create, rename with link rewrite, move, trash and restore, search syntax,
   backlinks, tags), `MarkdownEditingTest` (wrap, headings, lists, wikilink completion, outline),
   `LibraryHelpersTest` (paths, natural sort, snippets, view settings) and `NavigationTest`.
-- Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, a new notebook opens
+- M2b: `SyncTypesTest` (remote edits keep the cursor, also after 100 edits above it; JSON
+  settings values; server addresses; pairing codes; countdown and handoff window; status
+  lines), `StubSyncTest` (the stub's single always-online device, offers, settings, join),
+  `QrCodesTest` (encode, then read back from a camera-like frame with padded rows), and in
+  `EditorControllerTest` strokes and pages arriving from another device.
+- Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, turning on sync with the
+  stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
   the sidebar on the right in right-to-left) and `NotebookEditorTest` (a synthesized stylus stroke is added and undone, adding
   a grid page and the pages panel, the pen box).
@@ -180,6 +191,15 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   stand-ins for the Android APIs, not against the BOM. Check that `SwipeToDismissBox`,
   `ModalBottomSheet`, `FilterChip` and `FlowRow` match the BOM's versions (the experimental
   opt-ins may now be unneeded warnings).
+- M2b: `NativeCore` was compile-checked here against hand-written bindings that follow the M2b
+  contract, not against generated ones (the core did not build at the time). Check the names,
+  `LibraryObserver` as a Kotlin interface, the `deviceId` type of `openLibraryWith`, and map
+  `PairingOffer.confirmCode` once the bindings have it (see the comment in `NativeCore`).
+- M2b: CameraX 1.4.2, ZXing core 3.5.3 and biometric 1.1.0 resolve; the QR finder reads a code
+  from the iPad and from the HarmonyOS tablet; the revoke prompt asks for the screen lock.
+- M2b end to end: server on the Mac, iPad simulator and Android tablet emulator on one library,
+  live ink and Markdown edits both ways, the Markdown cursor staying put, the status card going
+  offline and back, the "continue" banner.
 - `NativeCore` could not be compiled against real M2 bindings. Check the generated names and
   types (UInt for offsets and counts, UByte for heading levels, ULong for sizes,
   `InksteadException`).
@@ -189,6 +209,25 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   while typing in Arabic and mixed text.
 - Reading view: images inside the library load through the `file://` base URL, and links open
   notes, tags and the browser.
+
+## Sync (M2b)
+
+- The status card at the bottom of the sidebar replaces the old "Synced" line. With sync off it
+  reads "On this device / Saved as files" and opens Settings › Sync and devices.
+- Changes from other devices reach the app through `InkLibrary.setObserver`. `InkRepository`
+  hops to the main thread: `Tree` reloads lists, `Document` tells open editors (the notebook
+  editor pulls `takeRemoteChange` for its open pages, the Markdown editor applies
+  `takeRemoteEdits` and keeps the cursor), `Status`, `Settings` and `Handoff` update state.
+- `NetworkMonitor` calls `setOnline`; the activity's stop and resume call `pause` and `resume`.
+- Theme and language are written to the synced settings (`theme`, `language`, JSON strings
+  `"system"`, `"light"`, `"dark"` and `"system"`, `"en"`, `"nl"`, `"ar"`) and taken from them
+  when another device changes them; the local copy stays as the fallback. Pen presets keep going
+  through `penPresets` and `setPenPresets`; the pen box reloads on a `Settings` change.
+- Keys: the app passes `no_backup/sync` as the app data dir (`openLibraryWith`, `joinLibrary`,
+  `recoverLibrary`). A joined or restored library goes into a new folder `files/Library-<time>`,
+  which is remembered; the previous library folder stays on disk untouched.
+- The QR finder is CameraX with ZXing core: no Google Play services, so it works on Huawei
+  devices. A device without a camera gets only the typed code.
 
 ## Notes
 

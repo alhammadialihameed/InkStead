@@ -137,6 +137,12 @@ prefixed_id!(
     ObjectId,
     "o"
 );
+prefixed_id!(
+    /// An item in the library manifest (SYN-01): a folder, note, notebook
+    /// or file. It survives renames and moves. Prefix `i`.
+    ItemId,
+    "i"
+);
 
 impl LayerId {
     /// The layer every new notebook starts with.

@@ -9,6 +9,8 @@ struct NotebookEditorScreen: View {
     let library: LibraryBackend
     /// The place the notebook was opened from, named on Back.
     var origin: String?
+    /// A page to open instead of the one last used here ("Continue", SYN-11).
+    var startPageID: String?
     let onClose: () -> Void
 
     @State private var model: NotebookEditorModel?
@@ -38,7 +40,9 @@ struct NotebookEditorScreen: View {
         .task {
             guard model == nil, failure == nil else { return }
             do {
-                model = try NotebookEditorModel(library: library, notebookID: notebook.id)
+                let opened = try NotebookEditorModel(library: library, notebookID: notebook.id)
+                if let startPageID { opened.go(toPage: startPageID) }
+                model = opened
             } catch {
                 failure = error.localizedDescription
             }
@@ -64,6 +68,8 @@ struct NotebookEditorView: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    /// Absent in previews.
+    @Environment(LibraryStore.self) private var store: LibraryStore?
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -117,6 +123,16 @@ struct NotebookEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear { model.saveNow() }
+        .onChange(of: model.currentPage?.id, initial: true) { _, id in
+            store?.notePosition(pageID: id)
+        }
+        .onChange(of: store?.remoteDocument) { _, change in
+            guard let change, change.concerns(store?.presentedPath) else { return }
+            model.pullRemoteChanges()
+        }
+        .onChange(of: store?.settingsRevision) { _, _ in
+            model.reloadPresets()
+        }
         .statusBarHidden(false)
     }
 
@@ -177,9 +193,11 @@ struct InkCanvas: UIViewRepresentable {
     @Environment(\.inkColors) private var colors
 
     private var appearance: CanvasAppearance {
-        CanvasAppearance(
-            page: UIColor(colors.page),
-            templateLine: UIColor(colors.templateLine),
+        // Dark pages: the tinted page of the dark theme; the same white page in light.
+        let dark = AppSettings.shared.darkPages
+        return CanvasAppearance(
+            page: UIColor(dark ? colors.pageTinted : colors.page),
+            templateLine: UIColor(dark ? colors.templateLineTinted : colors.templateLine),
             lasso: UIColor(colors.lasso),
             surface: UIColor(colors.surfaceSunken)
         )
