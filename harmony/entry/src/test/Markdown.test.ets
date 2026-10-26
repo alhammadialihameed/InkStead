@@ -53,6 +53,15 @@ export default function markdownTest() {
       expect(stubTagsOf(text).join(',')).assertEqual('d,a/b,c');
     });
 
+    it('htmlHidesBlockIds', 0, () => {
+      const html = stubMarkdownHtml('A fact ^fact-1\n\nAnother paragraph\n^p2\n\n```\ncode ^kept\n```');
+      expect(html.indexOf('^fact-1')).assertEqual(-1);
+      expect(html.indexOf('^p2')).assertEqual(-1);
+      expect(html.indexOf('A fact') >= 0).assertTrue();
+      // Code is shown as written.
+      expect(html.indexOf('code ^kept') >= 0).assertTrue();
+    });
+
     it('htmlLinksUseTheAppScheme', 0, () => {
       const html = stubMarkdownHtml('See [[Other note]] and #tag');
       expect(html.indexOf('inkstead://') >= 0).assertTrue();

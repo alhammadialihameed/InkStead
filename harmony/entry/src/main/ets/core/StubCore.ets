@@ -5,6 +5,7 @@ import {
   ChangeKind,
   CloudAuthRequest,
   CloudProvider,
+  CoreBytes,
   DeviceInfo,
   Handoff,
   IndexStatus,
@@ -40,6 +41,17 @@ import {
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 import { stubDocument } from './StubDocument';
+import { stubMarkdownHtml } from './StubMarkdown';
+
+/** The front matter keys setDocumentMeta keeps; the core ignores the others too. */
+export const DOCUMENT_META_KEYS: string[] =
+  ['source-url', 'saved', 'author', 'published', 'source-original', 'conversion-method'];
+
+/** The <title> of a page, spaces collapsed, or ''. */
+function htmlTitle(html: string): string {
+  const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  return m === null ? '' : m[1].replace(/\s+/g, ' ').trim();
+}
 
 // An in-memory stand-in for the Rust core, used when libinkstead_ohos.so is not packaged (for
 // example on a fresh checkout in the emulator). It implements the same interfaces with simple
@@ -555,6 +567,9 @@ export class StubLibrary implements InkLibrary {
   private authState: string = '';
   private authProvider: string = '';
   private documents: Map<string, InkDocument> = new Map();
+  private docMeta: Map<string, Map<string, string>> = new Map();
+  /** When the stub last heard from its LAN peer (lanServiceFound), 0 when never. */
+  private peerSeenMs: number = 0;
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -705,6 +720,14 @@ export class StubLibrary implements InkLibrary {
     return this.tree.status();
   }
 
+  indexStatus(): IndexStatus {
+    return this.tree.status();
+  }
+
+  markdownHtml(text: string, notePath: string): string {
+    return stubMarkdownHtml(text);
+  }
+
   search(query: string, limit: number): SearchHit[] {
     return this.tree.search(query, limit);
   }
@@ -758,15 +781,59 @@ export class StubLibrary implements InkLibrary {
   }
 
   importWebPage(url: string, html: string, parent: string): LibraryItem {
-    const m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-    let title = m === null ? '' : m[1].replace(/\s+/g, ' ').trim();
+    let title = htmlTitle(html);
     if (title.length === 0) {
       title = url.replace(/^[a-z]+:\/\//i, '').split('/')[0];
     }
     const safe = title.replace(/[\/\\:*?"<>|]/g, '-').substring(0, 120);
     const node = new StubNode(this.tree.newPath(parent, `${safe}.pdf`), 'file');
     node.bytes = html.length;
-    return this.tree.toItem(this.tree.add(node));
+    const item = this.tree.toItem(this.tree.add(node));
+    // Like the core: the PDF's front matter names where it came from.
+    this.setDocumentMeta(item.path, ['source-url', 'saved'], [url, new Date().toISOString().replace(/\.\d+Z$/, 'Z')]);
+    return item;
+  }
+
+  setDocumentMeta(path: string, keys: string[], values: string[]): void {
+    if (keys.length !== values.length) {
+      throw new Error('keys and values differ in length');
+    }
+    const lower = path.toLowerCase();
+    if (!lower.endsWith('.pdf') && !lower.endsWith('.epub')) {
+      throw new Error(`not a PDF or EPUB: ${path}`);
+    }
+    this.tree.get(path);
+    let meta = this.docMeta.get(path);
+    if (meta === undefined) {
+      meta = new Map<string, string>();
+      this.docMeta.set(path, meta);
+    }
+    for (let i = 0; i < keys.length; i++) {
+      if (DOCUMENT_META_KEYS.indexOf(keys[i]) >= 0) {
+        meta.set(keys[i], values[i]);
+      }
+    }
+  }
+
+  /** Stub only: what setDocumentMeta wrote for a document, or undefined. */
+  documentMeta(path: string): Map<string, string> | undefined {
+    return this.docMeta.get(path);
+  }
+
+  documentThumbnail(path: string, maxPx: number): CoreBytes {
+    throw new Error('The stub has no thumbnails');
+  }
+
+  webPageMarkdown(url: string, html: string): string {
+    const title = htmlTitle(html);
+    const body = html.replace(/<(script|style|head)[^>]*>[\s\S]*?<\/\1>/gi, '')
+      .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, '\n\n')
+      .replace(/<[^>]+>/g, '')
+      .split('\n')
+      .map((line: string) => line.replace(/\s+/g, ' ').trim())
+      .filter((line: string) => line.length > 0);
+    const head = title.length > 0 ? [`# ${title}`, ''] : [];
+    return head.concat([`Source: <${url}>`, ''], body.join('\n\n').split('\n')).join('\n');
   }
 
   // Sync
@@ -892,7 +959,10 @@ export class StubLibrary implements InkLibrary {
     };
     const list: DeviceInfo[] = [own].concat(this.added);
     for (const p of this.lanPeers()) {
-      list.push({ id: p.deviceId, name: p.name, platform: 'android', lastSeenMs: Date.now(), thisDevice: false });
+      list.push({
+        id: p.deviceId, name: p.name, platform: 'android',
+        lastSeenMs: this.peerSeenMs > 0 ? this.peerSeenMs : Date.now(), thisDevice: false
+      });
     }
     return list;
   }
@@ -967,8 +1037,18 @@ export class StubLibrary implements InkLibrary {
     this.lanAdapter = adapter;
   }
 
+  /**
+   * The stub has no network: a found service stands for contact with its one LAN peer. Like the
+   * core, contact counts as a sync: last synced and the peer's last seen move to now.
+   */
   lanServiceFound(serviceName: string, host: string, port: number, txt: Record<string, string>): void {
-    // The stub has no network: the one fake peer is always there while LAN is on.
+    if (!this.syncOn || !this.lanOn) {
+      return;
+    }
+    const now = Date.now();
+    this.peerSeenMs = now;
+    this.syncedAt = now;
+    this.notify('status');
   }
 
   lanServiceLost(serviceName: string): void {
@@ -982,9 +1062,13 @@ export class StubLibrary implements InkLibrary {
     }
   }
 
+  lanEnabled(): boolean {
+    return this.lanOn;
+  }
+
   lanPeers(): LanPeer[] {
-    // Without discovery (no adapter, as in unit tests) nobody is nearby.
-    if (!this.syncOn || !this.lanOn || this.lanAdapter === null) {
+    // Without discovery (no adapter and no service found, as in unit tests) nobody is nearby.
+    if (!this.syncOn || !this.lanOn || (this.lanAdapter === null && this.peerSeenMs === 0)) {
       return [];
     }
     return [{ deviceId: 'stub-peer', name: 'Living room tablet', connected: true }];

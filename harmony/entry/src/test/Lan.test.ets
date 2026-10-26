@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { LanAdapter } from 'libinkstead_ohos.so';
+import { DeviceInfo, LanAdapter, LibraryChange } from 'libinkstead_ohos.so';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   cloudOption,
@@ -109,6 +109,28 @@ export default function lanTest() {
       expect(lib.lanPeers().length).assertEqual(0);
       // The stub never touches the real network.
       expect(adapter.calls.length).assertEqual(0);
+    });
+
+    it('lanContactUpdatesLastSyncedAndLastSeen', 0, () => {
+      const lib = new StubLibrary();
+      lib.enableSync('', 'MatePad', 'harmonyos');
+      const kinds: string[] = [];
+      lib.setObserver((first: LibraryChange | null | undefined, second?: LibraryChange) => {
+        const c = first ?? second;
+        if (c !== undefined && c !== null) {
+          kinds.push(`${c.kind}`);
+        }
+      });
+      const before = Date.now();
+      lib.lanServiceFound('inkstead-peer', '192.168.1.20', 7341, {});
+      // A status change goes out, so SyncCenter rereads the status and the device list.
+      expect(kinds.indexOf('status') >= 0).assertTrue();
+      expect(lib.syncStatus().lastSyncedMs >= before).assertTrue();
+      const peer = lib.devices().find((d: DeviceInfo) => !d.thisDevice);
+      expect(peer !== undefined).assertTrue();
+      expect((peer?.lastSeenMs ?? 0) >= before).assertTrue();
+      expect(SyncView.from(lib.syncStatus()).lanPeers).assertEqual(1);
+      expect(lib.lanEnabled()).assertTrue();
     });
 
     it('connectsACloudWithoutANetwork', 0, () => {

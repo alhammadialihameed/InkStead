@@ -2,6 +2,7 @@
 
 import {
   CoreBytes,
+  DocBookmark,
   DocHit,
   DocKind,
   DocRect,
@@ -121,8 +122,44 @@ class StubHighlights {
   }
 }
 
+/** Bookmarks, the reading page, the language and the annotations Markdown, shared by both kinds. */
+class StubDocExtras {
+  marks: DocBookmark[] = [];
+  readingPage: number | null = null;
+  language: string = 'en';
+
+  addBookmark(page: number | null | undefined, href: string | null | undefined, title: string): string {
+    const id = newDocId('b');
+    this.marks.push({
+      id: id,
+      page: page === undefined ? null : page,
+      href: href === undefined ? null : href,
+      title: title,
+      createdMs: Date.now()
+    });
+    return id;
+  }
+
+  removeBookmark(id: string): void {
+    this.marks = this.marks.filter((b: DocBookmark) => b.id !== id);
+  }
+
+  annotationsMarkdown(title: string, list: Highlight[]): string {
+    const heading = this.language === 'nl' ? 'Aantekeningen' : this.language === 'ar' ? 'التعليقات' : 'Annotations';
+    const lines: string[] = [`# ${title}`, '', `## ${heading}`, ''];
+    for (const h of list) {
+      lines.push(`> ${h.quote}`);
+      if (h.note.length > 0) {
+        lines.push('', h.note);
+      }
+      lines.push('');
+    }
+    return lines.join('\n');
+  }
+}
+
 export class StubPdfDocument implements InkDocument {
-  private path: string;
+  private docPath: string;
   private makeInkPage: InkPageFactory;
   private sink: ExcerptSink;
   private inkPages: Map<number, InkPage> = new Map();
@@ -130,9 +167,10 @@ export class StubPdfDocument implements InkDocument {
   private notes: StubHighlights = new StubHighlights();
   private values: Map<string, string> = new Map();
   private fields: FormField[] = [];
+  private extras: StubDocExtras = new StubDocExtras();
 
   constructor(path: string, makeInkPage: InkPageFactory, sink: ExcerptSink) {
-    this.path = path;
+    this.docPath = path;
     this.makeInkPage = makeInkPage;
     this.sink = sink;
     this.fields = [
@@ -159,8 +197,16 @@ export class StubPdfDocument implements InkDocument {
     return 'pdf';
   }
 
+  path(): string {
+    return this.docPath;
+  }
+
+  isRtl(): boolean {
+    return false;
+  }
+
   title(): string {
-    const name = this.path.substring(this.path.lastIndexOf('/') + 1);
+    const name = this.docPath.substring(this.docPath.lastIndexOf('/') + 1);
     return name.replace(/\.pdf$/i, '');
   }
 
@@ -233,6 +279,11 @@ export class StubPdfDocument implements InkDocument {
     return this.notes.add(page, rects, cfi, quote, color, note);
   }
 
+  addAnnotation(kind: string, page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined,
+    quote: string, color: string, note: string): Highlight {
+    return this.notes.add(page, rects, cfi, quote, color, note);
+  }
+
   updateHighlight(id: string, color: string, note: string): void {
     this.notes.update(id, color, note);
   }
@@ -264,7 +315,7 @@ export class StubPdfDocument implements InkDocument {
   }
 
   excerpt(page: number, rect: DocRect, png: CoreBytes, notePath: string): string {
-    const name = this.path.substring(this.path.lastIndexOf('/') + 1);
+    const name = this.docPath.substring(this.docPath.lastIndexOf('/') + 1);
     this.sink(notePath, `\n> Excerpt from p. ${page + 1}\n> Source: [[${name}#page=${page + 1}|${this.title()}, p. ${page + 1}]]\n`);
     return notePath;
   }
@@ -287,6 +338,42 @@ export class StubPdfDocument implements InkDocument {
 
   save(): void {
     // Nothing to write: the stub keeps everything in memory.
+  }
+
+  close(): void {
+    this.save();
+  }
+
+  pageLabel(page: number): string {
+    return `${page + 1}`;
+  }
+
+  bookmarks(): DocBookmark[] {
+    return this.extras.marks.slice();
+  }
+
+  addBookmark(page: number | null | undefined, href: string | null | undefined, title: string): string {
+    return this.extras.addBookmark(page, href, title);
+  }
+
+  removeBookmark(id: string): void {
+    this.extras.removeBookmark(id);
+  }
+
+  readingPage(): number | null | undefined {
+    return this.extras.readingPage;
+  }
+
+  setReadingPage(page: number): void {
+    this.extras.readingPage = page;
+  }
+
+  setLanguage(lang: string): void {
+    this.extras.language = lang;
+  }
+
+  annotationsMarkdown(): string {
+    return this.extras.annotationsMarkdown(this.title(), this.highlights());
   }
 
   private check(page: number): void {
@@ -334,13 +421,14 @@ const STUB_CH2 = chapter('Weighing the planet', [
 ]);
 
 export class StubEpubDocument implements InkDocument {
-  private path: string;
+  private docPath: string;
   private notes: StubHighlights = new StubHighlights();
   private position: EpubLocation | null = null;
   private files: Map<string, string> = new Map();
+  private extras: StubDocExtras = new StubDocExtras();
 
   constructor(path: string) {
-    this.path = path;
+    this.docPath = path;
     this.files.set('META-INF/container.xml', STUB_CONTAINER);
     this.files.set('OEBPS/content.opf', STUB_OPF);
     this.files.set('OEBPS/text/ch1.xhtml', STUB_CH1);
@@ -349,6 +437,14 @@ export class StubEpubDocument implements InkDocument {
 
   kind(): DocKind {
     return 'epub';
+  }
+
+  path(): string {
+    return this.docPath;
+  }
+
+  isRtl(): boolean {
+    return false;
   }
 
   title(): string {
@@ -430,6 +526,11 @@ export class StubEpubDocument implements InkDocument {
     return this.notes.add(null, [], cfi, quote, color, note);
   }
 
+  addAnnotation(kind: string, page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined,
+    quote: string, color: string, note: string): Highlight {
+    return this.notes.add(null, [], cfi, quote, color, note);
+  }
+
   updateHighlight(id: string, color: string, note: string): void {
     this.notes.update(id, color, note);
   }
@@ -479,6 +580,42 @@ export class StubEpubDocument implements InkDocument {
 
   save(): void {
     // Nothing to write.
+  }
+
+  close(): void {
+    this.save();
+  }
+
+  pageLabel(page: number): string {
+    return `${page + 1}`;
+  }
+
+  bookmarks(): DocBookmark[] {
+    return this.extras.marks.slice();
+  }
+
+  addBookmark(page: number | null | undefined, href: string | null | undefined, title: string): string {
+    return this.extras.addBookmark(page, href, title);
+  }
+
+  removeBookmark(id: string): void {
+    this.extras.removeBookmark(id);
+  }
+
+  readingPage(): number | null | undefined {
+    return this.extras.readingPage;
+  }
+
+  setReadingPage(page: number): void {
+    this.extras.readingPage = page;
+  }
+
+  setLanguage(lang: string): void {
+    this.extras.language = lang;
+  }
+
+  annotationsMarkdown(): string {
+    return this.extras.annotationsMarkdown(this.title(), this.highlights());
   }
 }
 

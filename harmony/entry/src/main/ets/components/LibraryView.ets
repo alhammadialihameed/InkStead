@@ -14,7 +14,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
-import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, withoutDocSiblings } from '../document/DocModel';
+import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
 import { InkIcon } from './InkIcon';
@@ -94,6 +94,8 @@ export struct LibraryView {
   /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
   @State webPromptOpen: boolean = false;
   @State webImportUrl: string = '';
+  /** DOC-12: print the whole page (web view PDF) instead of the core's text PDF. */
+  @State webImportFull: boolean = false;
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -197,7 +199,7 @@ export struct LibraryView {
 
       if (this.webPromptOpen) {
         NamePrompt({
-          heading: $r('app.string.web_import_heading'),
+          heading: this.webImportFull ? $r('app.string.web_import_full_heading') : $r('app.string.web_import_heading'),
           initial: '',
           confirmLabel: $r('app.string.web_import_action'),
           onDone: (text: string) => this.startWebImport(text),
@@ -211,16 +213,18 @@ export struct LibraryView {
         WebPageImport({
           url: this.webImportUrl,
           parent: this.folderPath,
+          fullPage: this.webImportFull,
           onDone: (item: LibraryItem) => {
             this.webImportUrl = '';
             bumpLibrary();
             this.toast($r('app.string.web_import_done'));
             this.onOpenItem(item);
           },
-          onFail: (message: string) => {
+          onFail: (reason: WebImportFailure, message: string) => {
             this.webImportUrl = '';
-            hilog.warn(0x0000, 'Inkstead', 'web import failed: %{public}s', message);
-            this.toast($r('app.string.web_import_failed'));
+            hilog.warn(0x0000, 'Inkstead', 'web import failed (%{public}s): %{public}s', reason, message);
+            this.toast(reason === 'load' ? $r('app.string.web_import_load_failed') :
+              reason === 'empty' ? $r('app.string.web_import_empty') : $r('app.string.web_import_failed'));
           },
           onCancel: () => {
             this.webImportUrl = '';
@@ -358,6 +362,12 @@ export struct LibraryView {
         .onClick(() => this.importFiles())
       MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
         .onClick(() => {
+          this.webImportFull = false;
+          this.webPromptOpen = true;
+        })
+      MenuItem({ content: $r('app.string.web_import_full'), labelInfo: $r('app.string.web_import_full_hint') })
+        .onClick(() => {
+          this.webImportFull = true;
           this.webPromptOpen = true;
         })
     }

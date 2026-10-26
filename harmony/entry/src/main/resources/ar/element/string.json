@@ -1690,7 +1690,7 @@
     },
     {
       "name": "web_import_hint",
-      "value": "حفظ صفحة بصيغة PDF"
+      "value": "النص بصيغة PDF"
     },
     {
       "name": "web_import_heading",
@@ -1715,6 +1715,26 @@
     {
       "name": "web_import_failed",
       "value": "تعذّر حفظ الصفحة"
+    },
+    {
+      "name": "web_import_full",
+      "value": "صفحة ويب بتنسيقها الكامل"
+    },
+    {
+      "name": "web_import_full_hint",
+      "value": "كما تُطبع، مع الصور"
+    },
+    {
+      "name": "web_import_full_heading",
+      "value": "حفظ صفحة الويب كاملة بصيغة PDF"
+    },
+    {
+      "name": "web_import_load_failed",
+      "value": "تعذّر تحميل الصفحة"
+    },
+    {
+      "name": "web_import_empty",
+      "value": "لا تحتوي الصفحة على نص لحفظه"
     }
   ]
 }

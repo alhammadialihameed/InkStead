@@ -281,6 +281,14 @@ function inlineHtml(raw: string): string {
   return s;
 }
 
+/** An Obsidian block id: ` ^id` at the end of a line, or a line that is only `^id`. */
+const BLOCK_ID = /(^|\s)\^[A-Za-z0-9-]+\s*$/;
+
+/** The line without its block id; the reading view hides block ids, like the core. */
+export function withoutBlockId(line: string): string {
+  return line.replace(BLOCK_ID, '');
+}
+
 /** Reading view body for the stub: headings, paragraphs, lists, tasks, quotes and code. */
 export function stubMarkdownHtml(text: string): string {
   const lines = splitLines(text);
@@ -301,8 +309,8 @@ export function stubMarkdownHtml(text: string): string {
     }
   };
   while (i < lines.length) {
-    const t = lines[i].text;
-    const fence = FENCE.exec(t);
+    const raw = lines[i].text;
+    const fence = FENCE.exec(raw);
     if (fence !== null) {
       flush();
       closeList();
@@ -313,6 +321,12 @@ export function stubMarkdownHtml(text: string): string {
         i++;
       }
       html.push(`<pre><code>${code.join('\n')}</code></pre>`);
+      i++;
+      continue;
+    }
+    const t = withoutBlockId(raw);
+    if (t.trim().length === 0 && raw.trim().length > 0) {
+      // A line that is only a block id belongs to the block above it.
       i++;
       continue;
     }

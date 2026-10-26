@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { DocHit, DocRect, DocSize, FormField, Highlight, LibraryItem, OutlineEntry, SortOrder, TextRun } from 'libinkstead_ohos.so';
+import { DocBookmark, DocHit, DocRect, DocSize, FormField, Highlight, LibraryItem, OutlineEntry, SortOrder, TextRun } from 'libinkstead_ohos.so';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   clampZoom,
   currentOutlineIndex,
+  decodeScriptResult,
   docKindOfPath,
   excerptNoteTitle,
   excerptScale,
@@ -19,6 +20,9 @@ import {
   parsePageInput,
   toCorePage,
   visibleOutline,
+  webImportFailureOf,
+  webPdfFileName,
+  webSavedStamp,
   withoutDocSiblings
 } from '../main/ets/document/DocModel';
 import { charAt, cleanQuote, findInRuns, foldForSearch, select, TextPos, wordAt } from '../main/ets/document/PdfText';
@@ -69,6 +73,25 @@ function line(text: string, x: number, y: number): TextRun {
 
 export default function documentTest() {
   describe('DocModel', () => {
+    it('namesPrintedWebPages', 0, () => {
+      expect(webPdfFileName('On clocks: a history', 'https://example.com/a')).assertEqual('On clocks- a history.pdf');
+      expect(webPdfFileName('  ', 'https://example.com/a/b?c')).assertEqual('example.com.pdf');
+      expect(webPdfFileName('Report.pdf', 'https://x.org')).assertEqual('Report.pdf');
+      expect(webPdfFileName('', '')).assertEqual('Web page.pdf');
+      expect(webPdfFileName('ساعات', 'https://x.org')).assertEqual('ساعات.pdf');
+      expect(webSavedStamp(Date.UTC(2026, 9, 27, 10, 0, 0, 250))).assertEqual('2026-10-27T10:00:00Z');
+    });
+
+    it('readsWebImportResults', 0, () => {
+      expect(decodeScriptResult('"<html></html>"')).assertEqual('<html></html>');
+      expect(decodeScriptResult('42')).assertEqual('42');
+      expect(decodeScriptResult('null')).assertEqual('');
+      expect(decodeScriptResult(undefined)).assertEqual('');
+      expect(decodeScriptResult('<html>')).assertEqual('<html>');
+      expect(webImportFailureOf('invalid argument: the page has no readable text')).assertEqual('empty');
+      expect(webImportFailureOf('disk full')).assertEqual('save');
+    });
+
     it('recognizesDocuments', 0, () => {
       expect(docKindOfPath('Papers/Cell.PDF')).assertEqual('pdf');
       expect(docKindOfPath('Book.epub')).assertEqual('epub');
@@ -348,6 +371,66 @@ export default function documentTest() {
       const item = lib.importWebPage('https://example.com/a', '<html><head><title>On clocks</title></head></html>', '');
       expect(item.name).assertEqual('On clocks.pdf');
       expect(isDocPath(item.path)).assertTrue();
+      // The core route records where the page came from.
+      const meta = lib.documentMeta(item.path);
+      expect(meta?.get('source-url')).assertEqual('https://example.com/a');
+      expect(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(meta?.get('saved') ?? '')).assertTrue();
+      // The result opens in the reader.
+      expect(`${lib.openDocument(item.path).kind()}`).assertEqual('pdf');
+    });
+
+    it('writesDocumentMeta', 0, () => {
+      const lib = StubLibrary.withSamples();
+      lib.setDocumentMeta('Cell biology.pdf', ['source-url', 'saved', 'colour'],
+        ['https://example.com/cells', '2026-10-27T10:00:00Z', 'red']);
+      const meta = lib.documentMeta('Cell biology.pdf');
+      expect(meta?.get('source-url')).assertEqual('https://example.com/cells');
+      expect(meta?.has('colour')).assertFalse();
+      // A later call replaces only the values it names.
+      lib.setDocumentMeta('Cell biology.pdf', ['saved'], ['2026-10-28T09:00:00Z']);
+      expect(lib.documentMeta('Cell biology.pdf')?.get('saved')).assertEqual('2026-10-28T09:00:00Z');
+      expect(lib.documentMeta('Cell biology.pdf')?.get('source-url')).assertEqual('https://example.com/cells');
+      let uneven = false;
+      try {
+        lib.setDocumentMeta('Cell biology.pdf', ['saved'], []);
+      } catch (e) {
+        uneven = true;
+      }
+      expect(uneven).assertTrue();
+      let notDoc = false;
+      try {
+        lib.setDocumentMeta('Welcome.md', ['saved'], ['x']);
+      } catch (e) {
+        notDoc = true;
+      }
+      expect(notDoc).assertTrue();
+    });
+
+    it('keepsBookmarksAndTheReadingPage', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('Cell biology.pdf');
+      expect(doc.path()).assertEqual('Cell biology.pdf');
+      expect(doc.isRtl()).assertFalse();
+      expect(doc.pageLabel(0)).assertEqual('1');
+      const id = doc.addBookmark(1, null, 'A short form');
+      expect(doc.bookmarks().map((b: DocBookmark) => b.title).join(',')).assertEqual('A short form');
+      doc.removeBookmark(id);
+      expect(doc.bookmarks().length).assertEqual(0);
+      doc.setReadingPage(2);
+      expect(doc.readingPage()).assertEqual(2);
+      doc.addAnnotation('underline', 0, [], null, 'The cell is the smallest unit of life.', '#FFE14DFF', 'key');
+      doc.setLanguage('nl');
+      const md = doc.annotationsMarkdown();
+      expect(md.indexOf('Aantekeningen') >= 0).assertTrue();
+      expect(md.indexOf('smallest unit') >= 0).assertTrue();
+      doc.close();
+    });
+
+    it('makesWebPageMarkdown', 0, () => {
+      const md = new StubLibrary().webPageMarkdown('https://example.com/c',
+        '<html><head><title>Clocks</title><style>p{}</style></head><body><p>Tick</p><p>Tock</p></body></html>');
+      expect(md.startsWith('# Clocks')).assertTrue();
+      expect(md.indexOf('Tick') > 0 && md.indexOf('Tock') > md.indexOf('Tick')).assertTrue();
+      expect(md.indexOf('p{}')).assertEqual(-1);
     });
 
     it('keepsEpubHighlightsAsLocators', 0, () => {

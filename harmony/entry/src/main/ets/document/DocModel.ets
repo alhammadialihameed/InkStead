@@ -409,3 +409,51 @@ export function normalizeWebUrl(input: string): string {
   }
   return text.indexOf('.') > 0 ? `https://${text}` : '';
 }
+
+/**
+ * File name for a page printed to PDF by the web view (the full-page route): the page title, or
+ * the host when there is none, without characters file systems refuse, ending in .pdf.
+ */
+export function webPdfFileName(title: string, url: string): string {
+  let name = title.replace(/\s+/g, ' ').trim();
+  if (name.length === 0) {
+    name = url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[\/?#]/)[0];
+  }
+  name = name.replace(/[\/\\:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+/, '').substring(0, 120).trim();
+  if (name.length === 0) {
+    name = 'Web page';
+  }
+  return name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`;
+}
+
+/** The `saved` value of a web page's front matter: UTC to the second, like 2026-10-27T10:00:00Z. */
+export function webSavedStamp(ms: number): string {
+  return new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
+}
+
+/**
+ * Why a web import stopped: the page did not load ('load'), it had nothing to save ('empty'),
+ * or the PDF could not be written ('save').
+ */
+export type WebImportFailure = 'load' | 'empty' | 'save';
+
+/** The failure a core error stands for: the core refuses a page without readable text. */
+export function webImportFailureOf(message: string): WebImportFailure {
+  return /no readable text/i.test(message) ? 'empty' : 'save';
+}
+
+/** runJavaScript hands results over JSON encoded; a plain string is kept as it is. */
+export function decodeScriptResult(result: string | undefined | null): string {
+  if (result === undefined || result === null) {
+    return '';
+  }
+  try {
+    const v: Object | null = JSON.parse(result) as Object | null;
+    if (v === null) {
+      return '';
+    }
+    return typeof v === 'string' ? v as string : `${v}`;
+  } catch (e) {
+    return result;
+  }
+}
