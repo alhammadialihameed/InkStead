@@ -48,8 +48,14 @@ struct TrashScreen: View {
                                 }
                                 .accessibilityIdentifier("trash.item")
                         }
-                    } footer: {
+                        // A row rather than a section footer: a plain list
+                        // gives footers the system background, not the surface.
                         Text("Items are deleted for good after 30 days.")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .listRowBackground(colors.surface)
+                            .listRowSeparator(.hidden)
+                            .accessibilityIdentifier("trash.footer")
                     }
                 }
                 .listStyle(.plain)
