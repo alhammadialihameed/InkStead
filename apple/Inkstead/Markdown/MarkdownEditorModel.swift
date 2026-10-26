@@ -249,21 +249,34 @@ final class MarkdownEditorModel {
         saveNow()
         do {
             let entry = try library.rename(path, to: name)
-            let reopened = try library.openNote(entry.path)
             Self.moveStoredMode(from: path, to: entry.path)
-            UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))
-            note = reopened
-            path = entry.path
-            title = entry.name
-            text = reopened.text()
-            externalRevision += 1
-            restyle()
-            refreshUndo()
+            try reopen(at: entry)
             return true
         } catch {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    /// Follows the note to `newPath` after it was moved elsewhere ("Move to…" or its Undo).
+    func followMove(to newPath: String) {
+        do {
+            try reopen(at: try library.item(newPath))
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func reopen(at entry: LibraryEntry) throws {
+        let reopened = try library.openNote(entry.path)
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))
+        note = reopened
+        path = entry.path
+        title = entry.name
+        text = reopened.text()
+        externalRevision += 1
+        restyle()
+        refreshUndo()
     }
 
     // MARK: Links

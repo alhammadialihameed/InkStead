@@ -137,7 +137,7 @@ struct MarkdownEditorView: View {
                 onOutline: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsOutline.toggle() } },
                 onInfo: { showsInfo.toggle() },
                 onRename: { renameText = model.title; renaming = true },
-                onMove: { moving = try? model.library.item(model.path) },
+                onMove: { model.saveNow(); moving = try? model.library.item(model.path) },
                 onDelete: deleteNote
             )
             HStack(spacing: 0) {
@@ -171,6 +171,9 @@ struct MarkdownEditorView: View {
             MoveSheet(entry: entry)
                 .environment(store)
                 .inkThemed()
+        }
+        .onChange(of: store.lastMove) { _, change in
+            if let change, change.from == model.path { model.followMove(to: change.to) }
         }
         .sheet(item: Binding(get: { tagSheet.map(TagSheetItem.init) }, set: { tagSheet = $0?.tag })) { item in
             NavigationStack {
