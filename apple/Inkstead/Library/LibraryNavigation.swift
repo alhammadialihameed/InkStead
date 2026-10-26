@@ -48,17 +48,22 @@ final class LibraryNavigator {
 }
 
 extension View {
-    /// The screens a library stack can push.
-    func libraryDestinations() -> some View {
+    /// The screens a library stack can push. The navigator is passed to each
+    /// screen here: inside a split view's detail column, pushed screens don't
+    /// see what is set on the NavigationStack around them.
+    func libraryDestinations(_ navigator: LibraryNavigator) -> some View {
         navigationDestination(for: LibraryRoute.self) { route in
-            switch route {
-            case .folder(let path):
-                FolderScreen(path: path)
-            case .tag(let tag):
-                TagItemsScreen(tag: tag)
-            case .section(let section):
-                SectionScreen(section: section)
+            Group {
+                switch route {
+                case .folder(let path):
+                    FolderScreen(path: path)
+                case .tag(let tag):
+                    TagItemsScreen(tag: tag)
+                case .section(let section):
+                    SectionScreen(section: section)
+                }
             }
+            .environment(navigator)
         }
     }
 }
