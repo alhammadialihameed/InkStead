@@ -263,7 +263,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         for (button, highlight) in zip(noteButtons, withNotes) {
             let b = highlight.bounds
             // In the page's right margin, next to the first line (DOC-03).
-            let x = min(b.maxX + 6, width - 18)
+            let x = max(b.maxX + 4, width - 20)
             let rect = CGRect(x: x, y: b.minY - 2, width: 16, height: 16).applying(toLocal)
             button.frame = rect.insetBy(dx: min(0, (rect.width - 22) / 2), dy: min(0, (rect.height - 22) / 2))
         }
@@ -275,6 +275,13 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         fieldViews.forEach { $0.removeFromSuperview() }
         fieldViews = []
         fields = model.formFields(onPage: pageIndex)
+        // PDFKit makes widgets editable on its own, above this layer, and keeps
+        // what is typed there only in memory. Our controls replace them.
+        if !fields.isEmpty, let page {
+            for annotation in page.annotations where annotation.type == "Widget" {
+                page.removeAnnotation(annotation)
+            }
+        }
         for field in fields {
             let view: UIView
             switch field.kind {

@@ -76,6 +76,10 @@ extension CoreLibraryBackend: DocumentLibrary {
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry {
         try LibraryEntry(library.importWebPage(url: url, html: html, parent: parent))
     }
+
+    func epubCover(_ path: String) -> Data? {
+        try? library.documentThumbnail(path: path, maxPx: 480)
+    }
 }
 
 // MARK: - Document
@@ -199,8 +203,20 @@ final class CoreDocumentBackend: DocumentBackend {
         try bytes(document.epubResource(href: href))
     }
 
+    func readingPage() -> Int? {
+        document.readingPage().map { Int($0) }
+    }
+
+    func setReadingPage(_ page: Int) throws {
+        try document.setReadingPage(page: u32(page))
+    }
+
     func save() throws {
         try document.save()
+    }
+
+    func close() throws {
+        try document.closeDocument()
     }
 }
 #endif

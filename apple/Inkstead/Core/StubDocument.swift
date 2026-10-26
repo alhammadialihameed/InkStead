@@ -15,6 +15,7 @@ private final class StubDocumentState {
     var margins: [Int: CGFloat] = [:]
     var formValues: [String: String] = [:]
     var position: EpubPosition?
+    var readingPage: Int?
     /// One notebook page per PDF page, as ink layers.
     let ink = StubNotebookBackend(id: newID("doc"), title: "ink")
     var inkPages: [Int: String] = [:]
@@ -78,6 +79,8 @@ extension StubLibraryBackend: DocumentLibrary {
         defer { try? FileManager.default.removeItem(at: temp) }
         return try importFile(at: temp.path(percentEncoded: false), into: parent)
     }
+
+    func epubCover(_ path: String) -> Data? { nil }
 }
 
 final class StubDocumentBackend: DocumentBackend {
@@ -208,7 +211,17 @@ final class StubDocumentBackend: DocumentBackend {
         throw StubError.notFound(href)
     }
 
+    func readingPage() -> Int? {
+        locked { state.readingPage }
+    }
+
+    func setReadingPage(_ page: Int) throws {
+        locked { state.readingPage = page }
+    }
+
     func save() throws {}
+
+    func close() throws {}
 }
 
 /// File names for saved web pages.

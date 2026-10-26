@@ -219,6 +219,8 @@ final class PDFReaderModel {
     /// The page to open at: another device's position, else this device's last one (DOC-01).
     func startPage(requested: String?) -> Int {
         if let requested, let page = Int(requested), (0..<pageCount).contains(page) { return page }
+        // The core keeps the newest position of all devices (DOC-01, DOC-07).
+        if let page = backend.readingPage(), (0..<pageCount).contains(page) { return page }
         let stored = UserDefaults.standard.integer(forKey: Self.positionKey(path))
         return (0..<pageCount).contains(stored) ? stored : 0
     }
@@ -630,9 +632,24 @@ final class PDFReaderModel {
         saveTask?.cancel()
         let pages = Array(inkPages.values)
         let backend = backend
+        let page = currentPage
         queue.async {
             for page in pages { try? page.save() }
+            try? backend.setReadingPage(page)
             try? backend.save()
+        }
+    }
+
+    /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
+    func closeNow() {
+        saveTask?.cancel()
+        let pages = Array(inkPages.values)
+        let backend = backend
+        let page = currentPage
+        queue.async {
+            for page in pages { try? page.save() }
+            try? backend.setReadingPage(page)
+            try? backend.close()
         }
     }
 
@@ -698,7 +715,11 @@ final class MarginPDFPage: PDFPage {
         let table = Self.tables[ObjectIdentifier(document)]
         Self.lock.unlock()
         guard let table else { return 0 }
-        return table.width(document.index(for: self))
+        // While PDFKit is still setting pages up, `index(for:)` answers 0 for
+        // other pages too, which gave them the first page's margin.
+        let index = document.index(for: self)
+        guard index != NSNotFound, document.page(at: index) === self else { return 0 }
+        return table.width(index)
     }
 
     override func bounds(for box: PDFDisplayBox) -> CGRect {
@@ -722,7 +743,7 @@ final class MarginPDFPage: PDFPage {
         let space = PageSpace(crop: originalCrop, rotation: rotation)
         let size = space.visibleSize
         // Draw in visible coordinates (y down) mapped into page space.
-        let o = space.toPage(.zero), x1 = space.toPage(CGPoint(x: 1, y: 0)), y1 = space.toPage(CGPoint(x: 0, y: 1))
+        let o = space.toPage(CGPoint.zero), x1 = space.toPage(CGPoint(x: 1, y: 0)), y1 = space.toPage(CGPoint(x: 0, y: 1))
         let toPage = CGAffineTransform(a: x1.x - o.x, b: x1.y - o.y, c: y1.x - o.x, d: y1.y - o.y, tx: o.x, ty: o.y)
         context.saveGState()
         context.concatenate(toPage)

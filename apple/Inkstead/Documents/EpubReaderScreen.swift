@@ -179,6 +179,14 @@ final class EpubReaderModel: EpubNavigatorEvents {
         Task.detached(priority: .utility) { try? backend.save() }
     }
 
+    /// Like `saveNow`, and puts the reading position in `Book.epub.md`; when the reader closes.
+    func closeNow() {
+        lastSave = Date()
+        if let position { try? backend.setEpubPosition(position) }
+        let backend = backend
+        Task.detached(priority: .utility) { try? backend.close() }
+    }
+
     func pullRemoteChanges() {
         reloadHighlights()
     }
@@ -241,7 +249,7 @@ struct EpubReaderScreen: View {
     }
 
     private func close() {
-        model?.saveNow()
+        model?.closeNow()
         onClose()
     }
 }
@@ -466,6 +474,7 @@ struct EpubSidebar: View {
                     .font(.subheadline.weight(item.level == 0 ? .semibold : .regular))
                     .foregroundStyle(colors.onSurface)
                     .padding(.leading, CGFloat(min(item.level, 4)) * 16)
+                    .wholeRowTappable()
             }
             .buttonStyle(.plain)
         }
@@ -531,10 +540,11 @@ struct EpubSidebar: View {
                             if let href = hit.href { model.navigator?.go(toHref: href) }
                             onDone()
                         } label: {
-                            SnippetText(snippet: hit.snippet, highlight: colors.accent)
+                            DocSnippetText(snippet: hit.snippet, highlight: colors.accent)
                                 .font(.subheadline)
                                 .foregroundStyle(colors.onSurface)
                                 .lineLimit(3)
+                                .wholeRowTappable()
                         }
                         .buttonStyle(.plain)
                     }
