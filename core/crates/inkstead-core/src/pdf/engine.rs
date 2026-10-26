@@ -582,14 +582,11 @@ impl<'g> RawPage<'g> {
         }
     }
 
-    /// The visible size: [`RawPage::size`] turned by `/Rotate`. PDFium's
-    /// page width and height ignore the rotation, while its display matrix
-    /// (used for `to_visible` and rendering) applies it at that same scale.
+    /// The visible size. On a loaded page PDFium's width and height already
+    /// follow `/Rotate`, like its display matrix (used for `to_visible` and
+    /// rendering).
     pub(crate) fn visible_size(&self) -> (f64, f64) {
-        let (w, h) = self.size();
-        // SAFETY: valid page handle.
-        let rotation = unsafe { self.g.b.FPDFPage_GetRotation(self.page) };
-        if rotation % 2 == 1 { (h, w) } else { (w, h) }
+        self.size()
     }
 
     /// User space to visible page points.
