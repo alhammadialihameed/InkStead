@@ -1,24 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Tokens
 
+# Manual only while the repository is private, to stay out of paid Actions
+# minutes. Restore the automatic triggers from git history once it is public.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "design/tokens/**"
-      - "tools/tokens/**"
-      - "apple/Inkstead/Design/Tokens.swift"
-      - "android/app/src/main/java/org/inkstead/app/design/Tokens.kt"
-      - "harmony/entry/src/main/ets/design/Tokens.ets"
-      - ".github/workflows/tokens.yml"
-  pull_request:
-    paths:
-      - "design/tokens/**"
-      - "tools/tokens/**"
-      - "apple/Inkstead/Design/Tokens.swift"
-      - "android/app/src/main/java/org/inkstead/app/design/Tokens.kt"
-      - "harmony/entry/src/main/ets/design/Tokens.ets"
-      - ".github/workflows/tokens.yml"
+  workflow_dispatch:
 
 concurrency:
   group: tokens-${{ github.ref }}

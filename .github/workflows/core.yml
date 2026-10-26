@@ -1,16 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Core
 
+# Manual only while the repository is private, to stay out of paid Actions
+# minutes. Restore the automatic triggers from git history once it is public.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "core/**"
-      - ".github/workflows/core.yml"
-  pull_request:
-    paths:
-      - "core/**"
-      - ".github/workflows/core.yml"
+  workflow_dispatch:
 
 concurrency:
   group: core-${{ github.ref }}

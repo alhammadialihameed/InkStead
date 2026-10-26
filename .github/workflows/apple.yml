@@ -1,19 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Apple
 
+# Manual only while the repository is private, to stay out of paid Actions
+# minutes. Restore the automatic triggers from git history once it is public.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apple/**"
-      - "core/**"
-      - ".github/workflows/apple.yml"
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "apple/**"
-      - "core/**"
-      - ".github/workflows/apple.yml"
 
 concurrency:
   group: apple-${{ github.ref }}
