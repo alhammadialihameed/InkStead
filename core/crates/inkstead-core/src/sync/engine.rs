@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use inkstead_sync_proto::Message as _;
@@ -30,8 +30,8 @@ use yrs::updates::encoder::Encode;
 
 use super::config::SyncConfig;
 use super::crypto::{
-    decrypt_detached_nonce, doc_tag, encrypt_detached_nonce, library_subkey, pack_payload,
-    person_meta_key, subkey, unpack_payload, verify,
+    decrypt, decrypt_detached_nonce, doc_tag, encrypt, encrypt_detached_nonce, library_subkey,
+    pack_payload, person_meta_key, subkey, unpack_payload, verify,
 };
 use super::http::{Api, DeviceList};
 use super::{DeviceInfo, SyncState, SyncStatus};
@@ -45,6 +45,19 @@ pub(crate) const LAST_SEQ_KEY: &str = "sync_last_seq";
 const MSG_COUNTER_KEY: &str = "sync_msg_counter";
 const DEVICES_KEY: &str = "sync_devices";
 const PING_EVERY: Duration = Duration::from_secs(25);
+/// "Still here" for the other devices' lists, through the server's relay
+/// for ephemeral messages (nothing is stored).
+const PRESENCE_EVERY: Duration = Duration::from_secs(30);
+const PRESENCE: &[u8] = b"presence";
+/// Ephemeral plaintexts are padded to this size.
+const AW_PAD: usize = 32;
+/// Reconnecting: the first try comes quickly, then the wait doubles up to
+/// `RETRY_FAST_MAX` while the outage is young (a server restart), and up
+/// to `RETRY_MAX` after that.
+const RETRY_FIRST: Duration = Duration::from_millis(250);
+const RETRY_FAST_MAX: Duration = Duration::from_secs(2);
+const RETRY_FAST_FOR: Duration = Duration::from_secs(60);
+const RETRY_MAX: Duration = Duration::from_secs(30);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
 /// Messages sent and not yet acknowledged, at most.
 const WINDOW: usize = 512;
@@ -96,6 +109,8 @@ pub(crate) struct Engine {
     blobs_busy: AtomicBool,
     /// A blob pass was asked for while one was running.
     blobs_again: AtomicBool,
+    /// A new device waiting for this device's user (SYN-06).
+    pub(crate) pairing: Mutex<Option<super::pairing::Pending>>,
 }
 
 impl Engine {
@@ -130,6 +145,7 @@ impl Engine {
             live,
             blobs_busy: AtomicBool::new(false),
             blobs_again: AtomicBool::new(false),
+            pairing: Mutex::new(None),
         });
         let run = Arc::clone(&engine);
         super::runtime().spawn(async move { run.run().await });
@@ -146,6 +162,10 @@ impl Engine {
 
     pub(crate) fn set_state_message(&self, state: SyncState, message: Option<String>) {
         self.set_state(state, message);
+    }
+
+    pub(crate) fn notify_status_change(&self) {
+        self.notify_status();
     }
 
     pub(crate) fn config(&self) -> SyncConfig {
@@ -345,7 +365,8 @@ impl Engine {
     // The loop.
 
     async fn run(self: Arc<Self>) {
-        let mut backoff = Duration::from_millis(500);
+        let mut backoff = RETRY_FIRST;
+        let mut outage: Option<Instant> = None;
         loop {
             if self.stopped.load(Ordering::SeqCst) || self.lib().is_none() {
                 break;
@@ -368,13 +389,9 @@ impl Engine {
                         SyncState::Error
                     };
                     self.set_state(state, Some(message));
-                    let jitter =
-                        Duration::from_millis(u64::from(super::crypto::random::<1>()[0]) * 2);
-                    tokio::select! {
-                        _ = tokio::time::sleep(backoff + jitter) => {}
-                        _ = self.control.notified() => {}
-                    }
-                    backoff = (backoff * 2).min(Duration::from_secs(30));
+                    let since = *outage.get_or_insert_with(Instant::now);
+                    self.wait_retry(backoff).await;
+                    backoff = next_backoff(backoff, since);
                     continue;
                 }
             }
@@ -399,14 +416,65 @@ impl Engine {
                 break;
             }
             if reached_live {
-                backoff = Duration::from_millis(500);
+                backoff = RETRY_FIRST;
+                outage = None;
             }
-            let jitter = Duration::from_millis(u64::from(super::crypto::random::<1>()[0]) * 2);
-            tokio::select! {
-                _ = tokio::time::sleep(backoff + jitter) => {}
-                _ = self.control.notified() => {}
-            }
-            backoff = (backoff * 2).min(Duration::from_secs(30));
+            let since = *outage.get_or_insert_with(Instant::now);
+            self.wait_retry(backoff).await;
+            backoff = next_backoff(backoff, since);
+        }
+    }
+
+    /// Awareness data: the key epoch (4 bytes, little-endian), then the
+    /// padded plaintext sealed with the epoch's `aw` key and the space id as
+    /// associated data.
+    async fn send_presence(&self, ws: &mut Ws) -> std::result::Result<(), End> {
+        let cfg = self.config();
+        let epoch = cfg.shared.current_epoch();
+        let Some(key) = cfg.shared.key(epoch) else {
+            return Ok(());
+        };
+        let mut plain = PRESENCE.to_vec();
+        plain.resize(AW_PAD, 0);
+        let sealed = encrypt(
+            &library_subkey(&key, subkey::AW),
+            &plain,
+            &cfg.shared.space_id,
+        )?;
+        let mut data = epoch.to_le_bytes().to_vec();
+        data.extend_from_slice(&sealed);
+        let aw = pb::Awareness {
+            space_id: cfg.shared.space_id.clone(),
+            sender_device: Vec::new(),
+            data,
+        };
+        send(ws, client_msg::M::Aw(aw)).await
+    }
+
+    /// True when `data` is a presence message sealed with a library key.
+    fn is_presence(&self, data: &[u8]) -> bool {
+        let cfg = self.config();
+        let Some((epoch, sealed)) = data.split_first_chunk::<4>() else {
+            return false;
+        };
+        let Some(key) = cfg.shared.key(u32::from_le_bytes(*epoch)) else {
+            return false;
+        };
+        decrypt(
+            &library_subkey(&key, subkey::AW),
+            sealed,
+            &cfg.shared.space_id,
+        )
+        .is_ok_and(|plain| plain.starts_with(PRESENCE))
+    }
+
+    /// Waits `backoff` plus up to a quarter more, or until the app asks
+    /// (back online, back in the foreground, Sync now).
+    async fn wait_retry(&self, backoff: Duration) {
+        let jitter = backoff.mul_f64(f64::from(super::crypto::random::<1>()[0]) / 1020.0);
+        tokio::select! {
+            _ = tokio::time::sleep(backoff + jitter) => {}
+            _ = self.control.notified() => {}
         }
     }
 
@@ -452,6 +520,8 @@ impl Engine {
         let mut session = Session::default();
         let mut ping = tokio::time::interval(PING_EVERY);
         ping.tick().await;
+        let mut presence = tokio::time::interval(PRESENCE_EVERY);
+        presence.tick().await;
         let mut retry: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
         if let Err(e) = self.flush(&mut ws, &mut session).await {
             return e;
@@ -510,6 +580,11 @@ impl Engine {
                 }
                 _ = ping.tick() => {
                     if let Err(e) = send(&mut ws, client_msg::M::Ping(pb::Ping { time_ms: now_ms() })).await {
+                        return e;
+                    }
+                }
+                _ = presence.tick(), if *reached_live => {
+                    if let Err(e) = self.send_presence(&mut ws).await {
                         return e;
                     }
                 }
@@ -718,6 +793,7 @@ impl Engine {
                 }
                 if info.live && !*reached_live {
                     *reached_live = true;
+                    self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);
                     self.synced();
                     let _ = self.live.send(true);
@@ -754,10 +830,13 @@ impl Engine {
                     );
                 }
             }
-            server_msg::M::Pong(_)
-            | server_msg::M::Aw(_)
-            | server_msg::M::Ch(_)
-            | server_msg::M::Welcome(_) => {}
+            server_msg::M::Aw(aw) => {
+                if aw.space_id == self.config().shared.space_id && self.is_presence(&aw.data) {
+                    self.saw_device(&aw.sender_device);
+                    self.notify_status();
+                }
+            }
+            server_msg::M::Pong(_) | server_msg::M::Ch(_) | server_msg::M::Welcome(_) => {}
         }
         Ok(None)
     }
@@ -962,6 +1041,16 @@ struct Session {
     /// A manifest update went out: new files may need uploading once the
     /// server has it.
     manifest_sent: bool,
+}
+
+/// The wait after `backoff`, for an outage that started at `since`.
+fn next_backoff(backoff: Duration, since: Instant) -> Duration {
+    let max = if since.elapsed() < RETRY_FAST_FOR {
+        RETRY_FAST_MAX
+    } else {
+        RETRY_MAX
+    };
+    (backoff * 2).min(max)
 }
 
 async fn send(ws: &mut Ws, m: client_msg::M) -> std::result::Result<(), End> {

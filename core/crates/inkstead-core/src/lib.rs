@@ -56,7 +56,10 @@ pub use library::{
 pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use penbox::PenPreset;
-pub use sync::{DeviceInfo, PairingOffer, SyncState, SyncStatus, join_library, recover_library};
+pub use sync::{
+    DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, recover_library,
+    start_join,
+};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};
