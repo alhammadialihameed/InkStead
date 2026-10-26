@@ -120,11 +120,15 @@ export interface InkLibrary {
   /** Returns the number of entries deleted. */
   purgeTrash(retentionDays: number): number;
   openNote(path: string): InkNote;
+  /** Reading view HTML for a note's text; links resolve in this library (block ids hidden). */
+  markdownHtml(text: string, notePath: string): string;
 
   /** Creates or opens <cacheDir>/index.sqlite. */
   attachIndex(cacheDir: string): IndexStatus;
   /** Incremental by size and mtime. */
   reindex(): IndexStatus;
+  /** The index's progress without reindexing. */
+  indexStatus(): IndexStatus;
   search(query: string, limit: number): SearchHit[];
   /** Fuzzy on names; an empty query gives the recently opened items. */
   quickSwitch(query: string, limit: number): LibraryItem[];
@@ -190,6 +194,7 @@ export interface InkLibrary {
   lanServiceLost(serviceName: string): void;
   /** Synced setting, default on; stored per device. */
   setLanEnabled(enabled: boolean): void;
+  lanEnabled(): boolean;
   lanPeers(): LanPeer[];
   /** OAuth 2 with PKCE: open `url` in the browser; the redirect comes back to cloudAuthFinish. */
   cloudAuthStart(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest;
@@ -206,6 +211,17 @@ export interface InkLibrary {
   openDocument(path: string): InkDocument;
   /** DOC-12, the core's HTML route: turns the page's HTML into `<title>.pdf` in `parent`. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
+  /**
+   * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
+   * Keys: source-url, saved, author, published (web pages), source-original,
+   * conversion-method (Office files); other keys are ignored. Throws when the
+   * lists differ in length or the path is not a PDF or EPUB.
+   */
+  setDocumentMeta(path: string, keys: string[], values: string[]): void;
+  /** An EPUB's cover image (PDF thumbnails need PDFium). */
+  documentThumbnail(path: string, maxPx: number): CoreBytes;
+  /** Reader-view Markdown of a web page. */
+  webPageMarkdown(url: string, html: string): string;
 }
 
 // M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
@@ -511,7 +527,9 @@ export const startJoinFromCloud: (provider: CloudProvider, clientId: string, red
 
 // M3: PDF and EPUB. Positions are PDF points with the origin at the top left of the visible page
 // (CropBox after /Rotate), y down. napi string enums are lowercase like ItemKind; the app
-// normalizes them anyway. Page numbers are 0-based in calls and records.
+// normalizes them anyway. Page numbers are 0-based in calls and records. The HarmonyOS build has
+// no PDFium: pageText, PDF search, renderPage, renderTile, formFields and exportPdf throw, and
+// PDF Kit's page size goes in with setPageSize before openInkPage.
 
 export type DocKind = 'pdf' | 'epub';
 
@@ -590,13 +608,24 @@ export interface EpubLocation {
  */
 export type CoreBytes = Uint8Array;
 
+export interface DocBookmark {
+  id: string;
+  page?: number | null;
+  href?: string | null;
+  title: string;
+  createdMs: number;
+}
+
 export interface InkDocument {
   kind(): DocKind;
+  /** The library path. */
+  path(): string;
   title(): string;
   pageCount(): number;
   pageSize(page: number): DocSize;
   /** The visible page size from PDF Kit, for a core without PDFium (needed before openInkPage). */
   setPageSize(page: number, width: number, height: number): void;
+  isRtl(): boolean;
   outline(): OutlineEntry[];
   /** Empty when the PDF forbids copying text (Q-DOC-6). */
   pageText(page: number): TextRun[];
@@ -613,6 +642,10 @@ export interface InkDocument {
   highlights(): Highlight[];
   addHighlight(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,
     color: string, note: string): Highlight;
+  /** kind: 'highlight' | 'underline' | 'strikethrough' | 'note'. */
+  addAnnotation(kind: string, page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined,
+    quote: string, color: string, note: string): Highlight;
+  /** An empty color keeps it. */
   updateHighlight(id: string, color: string, note: string): void;
   deleteHighlight(id: string): void;
   formFields(page: number): FormField[];
@@ -621,11 +654,24 @@ export interface InkDocument {
   exportPdf(destPath: string, flatten: boolean): void;
   /** Appends the image and [[File.pdf#page=N]] to the note; returns the note's path. */
   excerpt(page: number, rect: DocRect, png: CoreBytes, notePath: string): string;
+  pageLabel(page: number): string;
+  bookmarks(): DocBookmark[];
+  /** Returns the bookmark's id. */
+  addBookmark(page: number | null | undefined, href: string | null | undefined, title: string): string;
+  removeBookmark(id: string): void;
   epubPosition(): EpubLocation | null | undefined;
   setEpubPosition(loc: EpubLocation): void;
+  readingPage(): number | null | undefined;
+  setReadingPage(page: number): void;
   epubToc(): OutlineEntry[];
   /** A file from the EPUB by its path in the zip (also META-INF/container.xml and the OPF). */
   epubResource(href: string): CoreBytes;
+  /** 'en', 'nl' or 'ar': headings in Book.epub.md. */
+  setLanguage(lang: string): void;
+  /** The annotations as Markdown without anchors, for sharing. */
+  annotationsMarkdown(): string;
   /** Writes File.pdf.md / Book.epub.md and the ink; on pause and close. */
   save(): void;
+  /** Like save, and always writes the reading position. */
+  close(): void;
 }

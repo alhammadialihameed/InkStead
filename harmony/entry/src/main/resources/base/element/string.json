@@ -1690,7 +1690,7 @@
     },
     {
       "name": "web_import_hint",
-      "value": "Save a page as PDF"
+      "value": "The text, as a PDF"
     },
     {
       "name": "web_import_heading",
@@ -1715,6 +1715,26 @@
     {
       "name": "web_import_failed",
       "value": "The page could not be saved"
+    },
+    {
+      "name": "web_import_full",
+      "value": "Web page, full layout"
+    },
+    {
+      "name": "web_import_full_hint",
+      "value": "As it prints, with images"
+    },
+    {
+      "name": "web_import_full_heading",
+      "value": "Save the full web page as PDF"
+    },
+    {
+      "name": "web_import_load_failed",
+      "value": "The page could not be loaded"
+    },
+    {
+      "name": "web_import_empty",
+      "value": "The page has no text to save"
     }
   ]
 }

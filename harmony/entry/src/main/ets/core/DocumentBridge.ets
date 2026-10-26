@@ -4,9 +4,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkDocument, InkLibrary, LibraryItem } from 'libinkstead_ohos.so';
 import { normItem } from './LibraryApi';
 
-// M3 calls into the core that are not per document: opening a PDF or EPUB and the web page
-// import. A native library built before M3 has neither method; then the app says it cannot
-// open the file instead of failing.
+// M3 calls into the core that are not per document: opening a PDF or EPUB, the web page
+// import and the front matter of PDFs the app made. A native library built before M3 has none
+// of these methods; then the app says it cannot open the file instead of failing.
 
 /** True when this library can open documents (the M3 core, or the stub). */
 export function libraryOpensDocuments(lib: InkLibrary): boolean {
@@ -25,11 +25,54 @@ export function openInkDocument(lib: InkLibrary, path: string): InkDocument {
   return lib.openDocument(path);
 }
 
+/**
+ * DOC-12, the core's route: the core lays the page's text out in Inkstead Text (Arabic shaped)
+ * and writes `<title>.pdf` into `parent` itself, without PDFium, so it works on HarmonyOS. The
+ * core also writes source-url and saved into the PDF's front matter. Throws the core's error.
+ */
 export function importWebPage(lib: InkLibrary, url: string, html: string, parent: string): LibraryItem {
   if (!libraryImportsWebPages(lib)) {
-    throw new Error('This core cannot import web pages yet');
+    throw new Error('This core cannot import web pages');
   }
   return normItem(lib.importWebPage(url, html, parent));
+}
+
+/** True when the core can write the front matter of a PDF the app made (setDocumentMeta). */
+export function libraryHasDocumentMeta(lib: InkLibrary): boolean {
+  return typeof lib.setDocumentMeta === 'function';
+}
+
+/**
+ * Front matter for a PDF or EPUB the app made itself. Only the keys the core knows are kept
+ * (source-url, saved, author, published, source-original, conversion-method). Throws the core's
+ * error; does nothing on a core without the call.
+ */
+export function setDocumentMeta(lib: InkLibrary, path: string, keys: string[], values: string[]): void {
+  if (keys.length !== values.length) {
+    throw new Error('keys and values differ in length');
+  }
+  if (!libraryHasDocumentMeta(lib)) {
+    hilog.warn(0x0000, 'Inkstead', 'core: no setDocumentMeta, front matter not written');
+    return;
+  }
+  lib.setDocumentMeta(path, keys, values);
+}
+
+/**
+ * DOC-12, the full-page route: a PDF the web view printed (at `pdfPath`, outside the library)
+ * goes into `parent` like any import, then gets source-url and saved (UTC) in its front matter.
+ * The PDF stays when only the front matter fails.
+ */
+export function importPrintedWebPage(lib: InkLibrary, pdfPath: string, parent: string, url: string,
+  saved: string): LibraryItem {
+  const item = normItem(lib.importFile(pdfPath, parent));
+  try {
+    setDocumentMeta(lib, item.path, ['source-url', 'saved'], [url, saved]);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'web page front matter failed: %{public}s',
+      e instanceof Error ? e.message : `${e}`);
+  }
+  return item;
 }
 
 /**

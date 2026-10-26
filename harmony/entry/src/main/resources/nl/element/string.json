@@ -1690,7 +1690,7 @@
     },
     {
       "name": "web_import_hint",
-      "value": "Pagina als pdf bewaren"
+      "value": "De tekst, als pdf"
     },
     {
       "name": "web_import_heading",
@@ -1715,6 +1715,26 @@
     {
       "name": "web_import_failed",
       "value": "De pagina kon niet worden bewaard"
+    },
+    {
+      "name": "web_import_full",
+      "value": "Webpagina, volledige opmaak"
+    },
+    {
+      "name": "web_import_full_hint",
+      "value": "Zoals afgedrukt, met afbeeldingen"
+    },
+    {
+      "name": "web_import_full_heading",
+      "value": "Volledige webpagina als pdf bewaren"
+    },
+    {
+      "name": "web_import_load_failed",
+      "value": "De pagina kon niet worden geladen"
+    },
+    {
+      "name": "web_import_empty",
+      "value": "De pagina heeft geen tekst om te bewaren"
     }
   ]
 }
