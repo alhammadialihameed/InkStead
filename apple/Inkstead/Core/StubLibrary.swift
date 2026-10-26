@@ -361,7 +361,8 @@ final class StubLibraryBackend: LibraryBackend {
                 .filter { $0.path == node.path || $0.path.hasPrefix(node.path + "/") }
                 .sorted { $0.path.count < $1.path.count }
             for n in affected { nodes[n.path] = nil }
-            recents.removeAll { LibraryPath.isInside($0, folder: node.path) }
+            // Recents keep trashed items (hidden while in the trash), so a
+            // restore brings them back, as the core does.
             let item = TrashItem(
                 id: newID("t"), name: node.displayName, kind: node.kind,
                 originalParent: LibraryPath.parent(node.path), trashedMs: nowMs(), daysLeft: 30
@@ -389,6 +390,9 @@ final class StubLibraryBackend: LibraryBackend {
             for node in entry.nodes {
                 node.path = newPath + node.path.dropFirst(oldPath.count)
                 nodes[node.path] = node
+            }
+            if newPath != oldPath {
+                recents = recents.map { LibraryPath.isInside($0, folder: oldPath) ? newPath + $0.dropFirst(oldPath.count) : $0 }
             }
             return self.entry(top)
         }
