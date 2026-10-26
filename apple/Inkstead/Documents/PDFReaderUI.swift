@@ -169,14 +169,17 @@ struct PDFReaderView: View {
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(1)
                     Text(verbatim: model.title)
                         .font(.system(.headline, design: .serif))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
             .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
             .accessibilityHint(Text("Go to page"))
             .accessibilityIdentifier("pdf.pageNumber")
 
@@ -197,14 +200,15 @@ struct PDFReaderView: View {
                 .disabled(!model.canRedo)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 divider
+                // On a phone Search moves to More too, so the title keeps some room.
+                DocBarButton(label: "Search", id: "pdf.search", isOn: sidebarVisible && sidebarTab == .search) {
+                    sidebarTab = .search
+                    showsSidebar = true
+                } content: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .keyboardShortcut("f", modifiers: .command)
             }
-            DocBarButton(label: "Search", id: "pdf.search", isOn: sidebarVisible && sidebarTab == .search) {
-                sidebarTab = .search
-                showsSidebar = true
-            } content: {
-                Image(systemName: "magnifyingglass")
-            }
-            .keyboardShortcut("f", modifiers: .command)
             moreMenu
         }
         .padding(.horizontal, Tokens.Spacing.s3)
@@ -266,6 +270,10 @@ struct PDFReaderView: View {
             if isCompact {
                 Button(action: model.redo) { Label("Redo", systemImage: "arrow.uturn.forward") }
                     .disabled(!model.canRedo)
+                Button {
+                    sidebarTab = .search
+                    showsSidebar = true
+                } label: { Label("Search", systemImage: "magnifyingglass") }
             }
             Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
             Button { showsMargin = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
@@ -312,6 +320,8 @@ struct PDFReaderView: View {
 
     private var pageLine: String {
         guard model.pageCount > 0 else { return "" }
+        // A phone bar has room for the short form only.
+        if isCompact { return "\(model.currentPage + 1) / \(model.pageCount)" }
         let label = model.pdf.page(at: model.currentPage)?.label
         if let label, label != String(model.currentPage + 1) {
             return L10n.tr("Page \(label) · \(model.currentPage + 1) of \(model.pageCount)")
