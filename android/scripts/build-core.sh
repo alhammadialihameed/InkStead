@@ -4,6 +4,7 @@
 # Builds the Rust core for Android and generates its Kotlin bindings:
 #   app/src/main/jniLibs/<abi>/libinkstead_ffi.so   (cargo-ndk)
 #   app/uniffi/kotlin/                               (uniffi-bindgen, library mode)
+#   app/src/main/jniLibs/<abi>/libpdfium.so         (PDFium, core/scripts/fetch-pdfium.sh)
 #
 # Usage: scripts/build-core.sh [debug|release]   (default: release)
 # Needs: rustup targets aarch64-linux-android and x86_64-linux-android, cargo-ndk, and an
@@ -31,6 +32,15 @@ cargo_profile=(--release)
 # silicon is arm64-v8a.
 cargo ndk --platform 29 -t arm64-v8a -t x86_64 -o "$jni_dir" \
   build "${cargo_profile[@]}" -p inkstead-ffi
+
+# PDFium, loaded by the core at run time, goes next to libinkstead_ffi.so. cargo-ndk also
+# copies pdfium-render's own cdylib, which nothing loads.
+scripts/fetch-pdfium.sh android-arm64 android-x64
+for pair in arm64-v8a:android-arm64 x86_64:android-x64; do
+  abi=${pair%%:*}
+  rm -f "$jni_dir/$abi"/libpdfium_render-*.so
+  cp "target/pdfium/${pair#*:}/lib/libpdfium.so" "$jni_dir/$abi/"
+done
 
 # Bindings come from a host build of the same crate; its metadata is identical.
 cargo build -p inkstead-ffi
