@@ -17,6 +17,8 @@ core_dir="$(cd "$harmony_dir/../core" && pwd)"
 sdk="${OHOS_SDK_HOME:-/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony}"
 llvm="$sdk/native/llvm/bin"
 sysroot="$sdk/native/sysroot"
+# napi-build-ohos looks for the SDK here.
+export OHOS_NDK_HOME="$sdk"
 
 if [[ ! -x "$llvm/clang" ]]; then
   echo "No clang at $llvm. Set OHOS_SDK_HOME to the SDK's openharmony folder." >&2
