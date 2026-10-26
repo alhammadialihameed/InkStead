@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Builds the core for iPadOS and iOS (device and simulator) on a Mac.
-# Needs Xcode and: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+# Needs Xcode and rustup. The iOS targets are added to the pinned toolchain
+# (rust-toolchain.toml) if they are missing.
 #
 # Output (the apple app expects exactly these paths):
 #   target/apple/InksteadFFI.xcframework   static library + headers + modulemap,
@@ -15,8 +16,12 @@ export IPHONEOS_DEPLOYMENT_TARGET=18.0
 profile="${PROFILE:-release}"
 flag=$([ "$profile" = release ] && echo --release || true)
 out=target/apple
+targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
 
-for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+# Run from core/, so this adds the targets to the pinned toolchain, not to stable.
+rustup target add "${targets[@]}"
+
+for target in "${targets[@]}"; do
   cargo build -p inkstead-ffi --lib $flag --target "$target"
 done
 
