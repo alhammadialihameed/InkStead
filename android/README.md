@@ -14,6 +14,30 @@ between precise and whole-stroke erasing. The pages panel shows SVG thumbnails a
 long press a page to duplicate, move, bookmark, change its paper or delete it. Paper templates
 are blank, lined, dotted and grid, drawn from the numbers in `docs/formats/library-format.md`.
 
+M2 adds the library and Markdown notes (flows 3 to 5):
+
+- Library: the sidebar has Search, Recent, All notes with the folder tree, Tags as a tree, Trash
+  (with a count) and the settings gear; on phones it opens as a drawer. A folder shows a
+  breadcrumb, a grid or list (remembered per folder), a sort menu (name, modified, created,
+  size, kind; folders first), New (notebook, note, folder) and Import (any files, copied into
+  the folder). Long press or right click an item to rename, move or delete it; swipe a list
+  row to move it to the trash. Every trash action shows a snackbar with Undo. Trash lists what
+  was deleted with the days left, and restores, deletes or empties it. Items older than 30 days
+  are purged when the app opens.
+- Markdown editor: a `BasicTextField` styled by the core's `markdownSpans` in three views:
+  source, live preview (syntax fades except on the line with the cursor) and reading view (the
+  core's `markdownHtml` in a WebView, styled from the tokens). A formatting bar (headings, bold,
+  italic, code, list, task, quote, link, wikilink, tag), list continuation, Tab to indent and
+  Ctrl shortcuts. Typing `[[` suggests notes through `quickSwitch`; tapping a link opens the
+  note or creates it. The info panel (side panel at 840dp and wider, otherwise a bottom sheet)
+  shows the properties block, tags, backlinks, unlinked mentions with Link, and the outline.
+  Notes save one second after the last edit, and when the editor closes or the app pauses.
+- Search: a search screen with highlighted snippets, kind filters and the query syntax from the
+  core, and a quick switcher (Ctrl+O or the toolbar button) that opens or creates a note.
+- Settings: theme (System, Light, Dark) and language (System, English, Nederlands, العربية),
+  applied with `AppCompatDelegate`. Strings are in `values`, `values-nl` and `values-ar`; the
+  layout mirrors in Arabic and text takes its direction from its own first strong character.
+
 | | |
 |---|---|
 | Application id | `org.inkstead.app` (placeholder, set in `app/build.gradle.kts`) |
@@ -35,7 +59,13 @@ app/src/main/java/org/inkstead/app/
                             preview reader. Tested on the JVM.
   editor/                   the editor UI: InkSurfaceView (input and front-buffered ink),
                             SceneRenderer, tool tray, pen box, pages panel, paper picker
-  ui/                       app frame, sidebar, bottom bar, library grid, settings
+  library/                  library logic without Android imports: the M2 types and
+                            NoteHandle, paths and natural sort, Markdown editing commands,
+                            NoteSession (save timer), search snippets, view settings, and the
+                            stub library (tree, search, Markdown). Tested on the JVM.
+  markdown/                 the Markdown editor, span styling, reading view, info panel
+  ui/                       app frame, sidebar, library, places (recent, tags, trash), search
+                            and quick switcher, settings
 app/src/native/kotlin/      NativeCore: InkCore on top of the UniFFI bindings (see below)
 app/src/main/res/drawable/  line icons converted from design/icons (some are stand-ins, see below)
 app/src/test/               JVM unit tests
@@ -53,8 +83,9 @@ to the app's `InkCore`; the bindings load `libinkstead_ffi.so` through JNA. The 
 the app's private `files/Library` folder.
 
 `app/build.gradle.kts` only compiles `src/native/kotlin` when the generated bindings contain the
-M1 ink API (`fun strokeOutline(`), so stale M0 bindings fall back to the stub instead of
-breaking the build. Run `scripts/build-core.sh` again after pulling core changes.
+M1 ink API and the M2 library API (`strokeOutline`, `markdownSpans`, `listFolder`,
+`quickSwitch`), so stale bindings fall back to the stub instead of breaking the build. The
+search index lives in `noBackupFilesDir/index` and is rebuilt when the app opens. Run `scripts/build-core.sh` again after pulling core changes.
 
 `scripts/build-core.sh` writes two folders. Both are ignored by git:
 
@@ -114,9 +145,13 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   call or a missing `NativeCore`), and tests for the `ink` package: `StubCoreTest`,
   `EditorControllerTest` (strokes, undo and redo, saving, pens and presets, erasers, lasso move
   as one undo step, pages and bookmarks), `TemplatesTest`, `GeometryTest`, `StrokeInputTest`
-  (samples, prediction, tilt), `ViewTransformTest`, `SvgPreviewTest`, `ModelTest`.
+  (samples, prediction, tilt), `ViewTransformTest`, `SvgPreviewTest`, `ModelTest`; for M2
+  `StubLibraryTest` (create, rename with link rewrite, move, trash and restore, search syntax,
+  backlinks, tags), `MarkdownEditingTest` (wrap, headings, lists, wikilink completion, outline),
+  `LibraryHelpersTest` (paths, natural sort, snippets, view settings) and `NavigationTest`.
 - Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, a new notebook opens
-  the editor) and `NotebookEditorTest` (a synthesized stylus stroke is added and undone, adding
+  the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
+  the sidebar on the right in right-to-left) and `NotebookEditorTest` (a synthesized stylus stroke is added and undone, adding
   a grid page and the pages panel, the pen box).
 
 ## Input and rendering
@@ -141,6 +176,19 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   after rotating the tablet (if ink appears rotated, apply the buffer transform).
 - `androidx.lifecycle.compose.LocalLifecycleOwner` resolves through the Compose BOM.
 - Latency with a real pen; wet and dry strokes line up.
+- M2 UI code was compile-checked here against Compose Multiplatform 1.6 desktop jars with
+  stand-ins for the Android APIs, not against the BOM. Check that `SwipeToDismissBox`,
+  `ModalBottomSheet`, `FilterChip` and `FlowRow` match the BOM's versions (the experimental
+  opt-ins may now be unneeded warnings).
+- `NativeCore` could not be compiled against real M2 bindings. Check the generated names and
+  types (UInt for offsets and counts, UByte for heading levels, ULong for sizes,
+  `InksteadException`).
+- `androidx.appcompat:appcompat:1.7.1` resolves; the language setting switches without a
+  restart on Android 13 and newer, and through the AppCompat locale service below 13.
+- Live preview: heading sizes and faded syntax in the text field; the cursor stays where it was
+  while typing in Arabic and mixed text.
+- Reading view: images inside the library load through the `file://` base URL, and links open
+  notes, tags and the browser.
 
 ## Notes
 
@@ -149,5 +197,8 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   has them. The others are converted from `design/icons`.
 - The sidebar width comes from the `size.sidebar-width` token (320dp). `design/app-frame.md`
   says 264. The two should be reconciled in the tokens.
+- Not done on Android yet: opening an outside folder in place as the library (the library is
+  the app's private `files/Library`), drag and drop to move, Pinned (placeholder), toggling a
+  task checkbox in the reading view.
 - `res/values*/themes.xml` repeats the light and dark `surface` colors for the window
   background before Compose draws. Update them if those tokens change.

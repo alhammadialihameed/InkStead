@@ -17,10 +17,10 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
 
     var name: String {
         switch self {
-        case .ballpoint: "Ballpoint"
-        case .fountain: "Fountain pen"
-        case .pencil: "Pencil"
-        case .highlighter: "Highlighter"
+        case .ballpoint: L10n.tr("Ballpoint")
+        case .fountain: L10n.tr("Fountain pen")
+        case .pencil: L10n.tr("Pencil")
+        case .highlighter: L10n.tr("Highlighter")
         }
     }
 
@@ -120,7 +120,8 @@ enum Units {
 // MARK: - Backends
 
 /// The library the app works in. Implemented by the core adapter and by the stub.
-protocol LibraryBackend: AnyObject {
+/// The folder, Markdown and search part is in LibraryTypes.swift.
+protocol LibraryBackend: FolderBackend {
     var isStub: Bool { get }
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem

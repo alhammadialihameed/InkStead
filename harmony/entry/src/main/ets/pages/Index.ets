@@ -1,31 +1,82 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Breakpoints } from '../common/Breakpoints';
+import { promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LibraryItem } from 'libinkstead_ohos.so';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { PhoneFrame } from '../components/PhoneFrame';
+import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { NotebookEditor } from '../editor/NotebookEditor';
+import { appLibrary, errorText, refreshIndex } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { NotebookEditor } from '../editor/NotebookEditor';
+import { MarkdownEditor } from '../markdown/MarkdownEditor';
+
+/** How long after start or return to the app the index is brought up to date. */
+const REINDEX_DELAY_MS = 600;
 
 /**
  * The app frame: sidebar on tablets, tabs on phones, chosen by the width breakpoint. Opening a
- * notebook replaces the frame with the editor; back returns to the library.
+ * notebook or a note replaces the frame with its editor; Back returns to the library (or to the
+ * previous note after following a link). Ctrl+O opens the quick switcher anywhere.
  */
 @Entry
 @Component
 struct Index {
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
+  @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  @State showSwitcher: boolean = false;
   @State openNotebook: string = '';
+  @State openNote: string = '';
+  @State openNoteLine: number = -1;
+  @State place: string = 'allNotes';
+  @State folderPath: string = '';
+  @State selectedTag: string = '';
+  /** Notes to go back to after following links. */
+  private noteHistory: string[] = [];
+
+  aboutToAppear(): void {
+    this.scheduleReindex();
+  }
+
+  onForeground(): void {
+    this.scheduleReindex();
+  }
 
   onBackPress(): boolean {
+    if (this.showSwitcher) {
+      this.showSwitcher = false;
+      return true;
+    }
     if (this.openNotebook.length > 0) {
       this.openNotebook = '';
       return true;
     }
+    if (this.openNote.length > 0) {
+      this.closeNote();
+      return true;
+    }
     if (this.showSettings) {
       this.showSettings = false;
+      return true;
+    }
+    if (this.place === 'tags' && this.selectedTag.length > 0) {
+      this.selectedTag = '';
+      return true;
+    }
+    if (this.place !== 'allNotes') {
+      this.place = 'allNotes';
+      return true;
+    }
+    if (this.folderPath.length > 0) {
+      const i = this.folderPath.lastIndexOf('/');
+      this.folderPath = i < 0 ? '' : this.folderPath.substring(0, i);
       return true;
     }
     return false;
@@ -33,43 +84,190 @@ struct Index {
 
   build() {
     Stack() {
-      if (this.openNotebook.length > 0) {
-        NotebookEditor({
-          notebookId: this.openNotebook,
-          onClose: () => {
-            this.openNotebook = '';
-          }
-        })
-      } else if (this.showSettings) {
-        SettingsView({
-          onBack: () => {
-            this.showSettings = false;
-          }
-        })
-      } else if (Breakpoints.usesSidebar(this.breakpoint)) {
-        TabletFrame({
-          columns: Breakpoints.gridColumns(this.breakpoint),
-          onOpenSettings: () => {
-            this.showSettings = true;
-          },
-          onOpenNotebook: (id: string) => {
-            this.openNotebook = id;
-          }
-        })
+      // The language epoch alternates two identical branches, so changing the language rebuilds
+      // every component and each $r() string is looked up again.
+      if (this.languageEpoch % 2 === 0) {
+        this.content()
       } else {
-        PhoneFrame({
-          columns: Breakpoints.gridColumns(this.breakpoint),
-          onOpenSettings: () => {
-            this.showSettings = true;
+        this.content()
+      }
+
+      if (this.showSwitcher) {
+        QuickSwitcher({
+          onOpenItem: (item: LibraryItem) => {
+            this.showSwitcher = false;
+            this.openItem(item, -1);
           },
-          onOpenNotebook: (id: string) => {
-            this.openNotebook = id;
+          onCreateNote: (title: string) => {
+            this.showSwitcher = false;
+            this.createAndOpenNote(title);
+          },
+          onClose: () => {
+            this.showSwitcher = false;
           }
         })
       }
     }
     .width('100%')
     .height('100%')
+    .direction(this.layoutRtl ? Direction.Rtl : Direction.Ltr)
     .backgroundColor(inkColors(this.colorMode).surface)
+    .keyboardShortcut('o', [ModifierKey.CTRL], () => {
+      this.showSwitcher = true;
+    })
+  }
+
+  @Builder
+  content() {
+    if (this.openNotebook.length > 0) {
+      NotebookEditor({
+        notebookId: this.openNotebook,
+        onClose: () => {
+          this.openNotebook = '';
+        }
+      })
+    } else if (this.openNote.length > 0) {
+      MarkdownEditor({
+        notePath: this.openNote,
+        initialLine: this.openNoteLine,
+        onClose: () => this.closeNote(),
+        onOpenNote: (path: string, line: number) => this.followToNote(path, line),
+        onOpenTag: (tag: string) => {
+          this.noteHistory = [];
+          this.openNote = '';
+          this.selectedTag = tag;
+          this.place = 'tags';
+        },
+        onRenamed: (path: string) => {
+          this.openNote = path;
+        }
+      })
+    } else if (this.showSettings) {
+      SettingsView({
+        onBack: () => {
+          this.showSettings = false;
+        }
+      })
+    } else if (Breakpoints.usesSidebar(this.breakpoint)) {
+      TabletFrame({
+        place: $place,
+        folderPath: $folderPath,
+        selectedTag: $selectedTag,
+        columns: Breakpoints.gridColumns(this.breakpoint),
+        onOpenSettings: () => {
+          this.showSettings = true;
+        },
+        onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
+        onOpenHit: (path: string, line: number) => this.openPath(path, line),
+        onQuickSwitch: () => {
+          this.showSwitcher = true;
+        }
+      })
+    } else {
+      PhoneFrame({
+        place: $place,
+        folderPath: $folderPath,
+        selectedTag: $selectedTag,
+        columns: Breakpoints.gridColumns(this.breakpoint),
+        onOpenSettings: () => {
+          this.showSettings = true;
+        },
+        onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
+        onOpenHit: (path: string, line: number) => this.openPath(path, line),
+        onQuickSwitch: () => {
+          this.showSwitcher = true;
+        }
+      })
+    }
+  }
+
+  /** Folders open in the library; notebooks and notes open their editor. */
+  private openItem(item: LibraryItem, line: number): void {
+    const api = LibraryApi.of(getContext(this));
+    switch (item.kind) {
+      case 'folder':
+        this.openNote = '';
+        this.place = 'allNotes';
+        this.folderPath = item.path;
+        break;
+      case 'notebook': {
+        const id = item.notebookId;
+        if (id === undefined || id === null || id.length === 0) {
+          this.toast($r('app.string.notebook_open_failed'));
+          return;
+        }
+        api.markOpened(item.path);
+        this.openNote = '';
+        this.openNotebook = id;
+        break;
+      }
+      case 'note':
+        this.noteHistory = [];
+        this.openNoteLine = line;
+        this.openNote = item.path;
+        break;
+      default:
+        this.toast($r('app.string.cannot_open_file'));
+    }
+  }
+
+  private openPath(path: string, line: number): void {
+    const item = LibraryApi.of(getContext(this)).find(path);
+    if (item === undefined) {
+      this.toast($r('app.string.toast_failed'));
+      return;
+    }
+    this.openItem(item, line);
+  }
+
+  /** A link from one note to another: Back returns to the first note. */
+  private followToNote(path: string, line: number): void {
+    const item = LibraryApi.of(getContext(this)).find(path);
+    if (item === undefined) {
+      return;
+    }
+    if (item.kind !== 'note') {
+      this.openItem(item, line);
+      return;
+    }
+    if (this.openNote.length > 0 && this.openNote !== path) {
+      this.noteHistory.push(this.openNote);
+    }
+    this.openNoteLine = line;
+    this.openNote = path;
+  }
+
+  private closeNote(): void {
+    const previous = this.noteHistory.pop();
+    this.openNoteLine = -1;
+    this.openNote = previous ?? '';
+  }
+
+  private createAndOpenNote(title: string): void {
+    try {
+      const item = LibraryApi.of(getContext(this)).createNote(this.folderPath, title);
+      bumpLibrary();
+      this.openItem(item, -1);
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'createNote failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  /** On start and on return to the app: catch up with files changed by other apps (ORG-01). */
+  private scheduleReindex(): void {
+    setTimeout(() => {
+      const status = refreshIndex(appLibrary(getContext(this)));
+      hilog.info(0x0000, 'Inkstead', 'index: %{public}d of %{public}d', status.indexed, status.total);
+      bumpLibrary();
+    }, REINDEX_DELAY_MS);
+  }
+
+  private toast(message: ResourceStr): void {
+    try {
+      promptAction.showToast({ message: message, duration: 2000 });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'toast failed');
+    }
   }
 }

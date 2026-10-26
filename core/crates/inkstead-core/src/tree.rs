@@ -1,0 +1,644 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The library as a folder tree (ORG-01, 03, 04, 15): listing and sorting
+//! folders, creating folders, notes and notebooks, renaming, moving and
+//! importing. Items are addressed by item path (see [`crate::paths`]).
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+use std::sync::Arc;
+
+use crate::book::BookFile;
+use crate::crdt::origin;
+use crate::doc::note::{Note, note_doc_id};
+use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
+use crate::error::{Error, IoContext, Result};
+use crate::library::Library;
+use crate::paths;
+use crate::text::{natural_cmp, nfc};
+use crate::util::{mtime_ms, safe_file_stem, unique_name};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ItemKind {
+    Folder,
+    /// A handwritten notebook, `<Name>.ink/` with `book.json`.
+    Notebook,
+    /// A Markdown note, `<Name>.md`.
+    Note,
+    /// Any other file.
+    File,
+}
+
+impl ItemKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ItemKind::Folder => "folder",
+            ItemKind::Notebook => "notebook",
+            ItemKind::Note => "note",
+            ItemKind::File => "file",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "folder" => Some(ItemKind::Folder),
+            "notebook" => Some(ItemKind::Notebook),
+            "note" => Some(ItemKind::Note),
+            "file" => Some(ItemKind::File),
+            _ => None,
+        }
+    }
+}
+
+/// One entry of a folder listing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryItem {
+    /// Item path (relative to the library root, `/`, NFC).
+    pub path: String,
+    /// Display name: the file name without `.md` for notes, the title for
+    /// notebooks, the full name for folders and files.
+    pub name: String,
+    pub kind: ItemKind,
+    /// Item path of the folder that holds it (`""` for the root).
+    pub parent: String,
+    pub modified_ms: i64,
+    pub created_ms: i64,
+    /// Bytes on disk; for a notebook the files in its folder, for a folder 0.
+    pub size: u64,
+    /// Visible items inside a folder; 0 for other kinds.
+    pub child_count: u32,
+    /// The `book.json` id (`b-...`), for notebooks only.
+    pub notebook_id: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SortField {
+    Name,
+    Modified,
+    Created,
+    Size,
+    Kind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SortOrder {
+    pub field: SortField,
+    pub ascending: bool,
+    pub folders_first: bool,
+}
+
+impl Default for SortOrder {
+    fn default() -> Self {
+        SortOrder {
+            field: SortField::Name,
+            ascending: true,
+            folders_first: true,
+        }
+    }
+}
+
+/// Sorts a listing. Names compare naturally ("Lesson 2" before "Lesson
+/// 10"); ties fall back to the name, then the path, so the order is stable.
+pub fn sort_items(items: &mut [LibraryItem], order: SortOrder) {
+    items.sort_by(|a, b| {
+        if order.folders_first {
+            let fa = a.kind == ItemKind::Folder;
+            let fb = b.kind == ItemKind::Folder;
+            if fa != fb {
+                return fb.cmp(&fa);
+            }
+        }
+        let by_name = || natural_cmp(&a.name, &b.name).then_with(|| a.path.cmp(&b.path));
+        let ord = match order.field {
+            SortField::Name => by_name(),
+            SortField::Modified => a.modified_ms.cmp(&b.modified_ms),
+            SortField::Created => a.created_ms.cmp(&b.created_ms),
+            SortField::Size => a.size.cmp(&b.size),
+            SortField::Kind => a.kind.cmp(&b.kind),
+        };
+        let ord = if order.ascending { ord } else { ord.reverse() };
+        ord.then_with(by_name)
+    });
+}
+
+fn created_ms(meta: &fs::Metadata) -> i64 {
+    meta.created()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or_else(|| mtime_ms(meta))
+}
+
+fn dir_size(dir: &Path) -> u64 {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .filter_map(|e| e.ok())
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => dir_size(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
+}
+
+/// True for a PDF or EPUB companion (`X.pdf.md`, `X.pdf.ink/`) whose
+/// document `X.pdf` sits next to it. Those belong to the document (M3).
+fn is_companion(dir: &Path, name: &str) -> bool {
+    let stem = name
+        .strip_suffix(".md")
+        .or_else(|| name.strip_suffix(".ink"))
+        .unwrap_or(name);
+    (stem.ends_with(".pdf") || stem.ends_with(".epub")) && stem != name && dir.join(stem).is_file()
+}
+
+/// Kind of a directory entry that is visible in the library, or `None`
+/// when it is hidden (dot names, `.inksteadignore` matches, symbolic links,
+/// companions).
+pub(crate) fn classify(
+    lib: &Library,
+    dir: &Path,
+    rel: &str,
+    name: &str,
+    ft: fs::FileType,
+) -> Option<ItemKind> {
+    if name.starts_with('.') || ft.is_symlink() {
+        return None;
+    }
+    let is_dir = ft.is_dir();
+    if !is_dir && !ft.is_file() {
+        return None;
+    }
+    if lib.ignore().is_ignored(rel, is_dir) || is_companion(dir, name) {
+        return None;
+    }
+    Some(if is_dir {
+        if name.ends_with(".ink") && dir.join(name).join(BOOK_FILE).is_file() {
+            ItemKind::Notebook
+        } else {
+            ItemKind::Folder
+        }
+    } else if name.ends_with(".md") {
+        ItemKind::Note
+    } else {
+        ItemKind::File
+    })
+}
+
+/// A visible item found while walking the library.
+#[derive(Clone, Debug)]
+pub(crate) struct Scanned {
+    pub path: String,
+    pub kind: ItemKind,
+    pub size: u64,
+    pub mtime: i64,
+}
+
+impl Library {
+    /// Lists the visible entries of a folder (one level), unsorted.
+    fn read_folder(&self, rel: &str) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
+        let dir = paths::fs_path(self.root(), rel);
+        let mut out = Vec::new();
+        for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
+            let Some(name) = entry.file_name().to_str().map(nfc) else {
+                continue;
+            };
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            let child = paths::join(rel, &name);
+            if let Some(kind) = classify(self, &dir, &child, &name, ft) {
+                out.push((child, entry.path(), kind));
+            }
+        }
+        Ok(out)
+    }
+
+    fn make_item(&self, rel: &str, abs: &Path, kind: ItemKind) -> Result<LibraryItem> {
+        let meta = fs::metadata(abs).at(abs)?;
+        let file_name = paths::name(rel).to_owned();
+        let mut item = LibraryItem {
+            path: rel.to_owned(),
+            name: file_name.clone(),
+            kind,
+            parent: paths::parent(rel).to_owned(),
+            modified_ms: mtime_ms(&meta),
+            created_ms: created_ms(&meta),
+            size: if meta.is_file() { meta.len() } else { 0 },
+            child_count: 0,
+            notebook_id: None,
+        };
+        match kind {
+            ItemKind::Note => {
+                item.name = file_name
+                    .strip_suffix(".md")
+                    .unwrap_or(&file_name)
+                    .to_owned();
+            }
+            ItemKind::Notebook => {
+                let book_path = abs.join(BOOK_FILE);
+                if let Ok(book) = fs::read(&book_path)
+                    .at(&book_path)
+                    .and_then(|b| BookFile::parse(&b, &book_path))
+                {
+                    item.name = book.title;
+                    item.notebook_id = Some(book.id.to_string());
+                    if book.created > 0 {
+                        item.created_ms = book.created;
+                    }
+                } else {
+                    item.name = file_name
+                        .strip_suffix(".ink")
+                        .unwrap_or(&file_name)
+                        .to_owned();
+                }
+                item.size = dir_size(abs);
+                let mut newest = 0;
+                for entry in fs::read_dir(abs).at(abs)?.filter_map(|e| e.ok()) {
+                    let name = entry.file_name();
+                    let name = name.to_string_lossy();
+                    if (name == BOOK_FILE || name.ends_with(".inkj"))
+                        && let Ok(m) = entry.metadata()
+                    {
+                        newest = newest.max(mtime_ms(&m));
+                    }
+                }
+                if newest > 0 {
+                    item.modified_ms = newest;
+                }
+            }
+            ItemKind::Folder => {
+                item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
+            }
+            ItemKind::File => {}
+        }
+        Ok(item)
+    }
+
+    /// The item at `path`. The root (`""`) is a folder named after the
+    /// library.
+    pub fn item(&self, path: &str) -> Result<LibraryItem> {
+        let rel = paths::normalize(path)?;
+        let abs = paths::fs_path(self.root(), &rel);
+        if rel.is_empty() {
+            let mut item = self.make_item("", &abs, ItemKind::Folder)?;
+            item.name = self.name().to_owned();
+            return Ok(item);
+        }
+        let meta =
+            fs::symlink_metadata(&abs).map_err(|_| Error::NotFound(format!("item {rel}")))?;
+        let dir = abs.parent().unwrap_or(self.root());
+        let kind = classify(self, dir, &rel, paths::name(&rel), meta.file_type())
+            .ok_or_else(|| Error::NotFound(format!("item {rel}")))?;
+        self.make_item(&rel, &abs, kind)
+    }
+
+    fn folder_dir(&self, path: &str) -> Result<(String, std::path::PathBuf)> {
+        let item = self.item(path)?;
+        if item.kind != ItemKind::Folder {
+            return Err(Error::InvalidArgument(format!(
+                "{} is not a folder",
+                item.path
+            )));
+        }
+        let abs = paths::fs_path(self.root(), &item.path);
+        Ok((item.path, abs))
+    }
+
+    /// The visible items of a folder, sorted. Hidden entries (names starting
+    /// with `.`, `.inksteadignore` matches, symbolic links, PDF and EPUB
+    /// companions) are left out.
+    pub fn list_folder(&self, path: &str, sort: SortOrder) -> Result<Vec<LibraryItem>> {
+        let (rel, _) = self.folder_dir(path)?;
+        let mut items = Vec::new();
+        for (child, abs, kind) in self.read_folder(&rel)? {
+            // An entry removed while listing is skipped.
+            if let Ok(item) = self.make_item(&child, &abs, kind) {
+                items.push(item);
+            }
+        }
+        sort_items(&mut items, sort);
+        Ok(items)
+    }
+
+    /// Every visible note, notebook and file in the subtree `rel` (all of
+    /// the library for `""`), without descending into notebooks.
+    pub(crate) fn walk(&self, rel: &str) -> Result<Vec<Scanned>> {
+        let mut out = Vec::new();
+        let start = if rel.is_empty() {
+            Some(ItemKind::Folder)
+        } else {
+            self.item(rel).ok().map(|i| i.kind)
+        };
+        match start {
+            Some(ItemKind::Folder) => self.walk_into(rel, &mut out)?,
+            Some(kind) => {
+                let abs = paths::fs_path(self.root(), rel);
+                out.push(scanned(rel, &abs, kind));
+            }
+            None => {}
+        }
+        Ok(out)
+    }
+
+    fn walk_into(&self, rel: &str, out: &mut Vec<Scanned>) -> Result<()> {
+        let Ok(children) = self.read_folder(rel) else {
+            return Ok(());
+        };
+        for (child, abs, kind) in children {
+            if kind == ItemKind::Folder {
+                self.walk_into(&child, out)?;
+            } else {
+                out.push(scanned(&child, &abs, kind));
+            }
+        }
+        Ok(())
+    }
+
+    /// Creates a folder. A taken name gets " (2)", " (3)", ...
+    pub fn create_folder(&self, parent: &str, name: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(parent)?;
+        let name = unique_name(&dir, &safe_file_stem(name), "")?;
+        let abs = dir.join(&name);
+        fs::create_dir(&abs).at(&abs)?;
+        self.item(&paths::join(&parent, &name))
+    }
+
+    /// Creates a Markdown note `<title>.md` in `parent`, starting with the
+    /// line `# <title>`.
+    pub fn create_note(&self, parent: &str, title: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(parent)?;
+        let title = nfc(title.trim());
+        let name = unique_name(&dir, &safe_file_stem(&title), ".md")?;
+        let rel = paths::join(&parent, &name);
+        let content = format!("# {title}\n");
+        crate::util::write_atomic(&dir.join(&name), content.as_bytes())?;
+        self.adopt_notes(std::slice::from_ref(&rel), None)?;
+        self.index_refresh(&[rel.as_str()]);
+        self.item(&rel)
+    }
+
+    /// Creates a notebook (one lined A4 page) in `parent`.
+    pub fn create_notebook_in(&self, parent: &str, title: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(parent)?;
+        let title = nfc(title.trim());
+        let name = unique_name(
+            &dir,
+            &safe_file_stem(&title),
+            &format!(".{NOTEBOOK_EXTENSION}"),
+        )?;
+        Notebook::create(Arc::clone(self.log()), dir.join(&name), &title)?;
+        let rel = paths::join(&parent, &name);
+        self.index_refresh(&[rel.as_str()]);
+        self.item(&rel)
+    }
+
+    /// Makes the documents of notes the core just put at `rels` match their
+    /// files. A path can have log records left by an earlier note there
+    /// (renamed, moved or trashed since); those would otherwise come back.
+    /// `doc_ids` is the set from [`crate::crdt::log::CrdtLog::doc_ids`] when
+    /// the caller has it.
+    pub(crate) fn adopt_notes(
+        &self,
+        rels: &[String],
+        doc_ids: Option<&std::collections::HashSet<String>>,
+    ) -> Result<()> {
+        let owned;
+        let ids = match doc_ids {
+            Some(ids) => ids,
+            None => {
+                owned = self.log().doc_ids()?;
+                &owned
+            }
+        };
+        for rel in rels {
+            if !ids.contains(&note_doc_id(rel)) {
+                continue;
+            }
+            let abs = paths::fs_path(self.root(), rel);
+            let text = fs::read(&abs).at(&abs)?;
+            let Ok(text) = String::from_utf8(text) else {
+                continue;
+            };
+            let note = Note::open(Arc::clone(self.log()), rel.clone(), abs, None)?;
+            note.set_text_with_origin(&text, origin::IMPORT);
+            note.save()?;
+        }
+        Ok(())
+    }
+
+    /// Renames an item. For a note `new_name` is the name without `.md`, for
+    /// a notebook its title (the folder is renamed to match), for a file the
+    /// full name (its extension is kept when left out). Links to the item,
+    /// and relative links in notes inside it, are updated. Refused when the
+    /// name is taken in the folder.
+    pub fn rename_item(&self, path: &str, new_name: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let item = self.item(path)?;
+        if item.path.is_empty() {
+            return Err(Error::InvalidArgument(
+                "the library root cannot be renamed".into(),
+            ));
+        }
+        let new_name = nfc(new_name.trim());
+        let disk_name = match item.kind {
+            ItemKind::Note => {
+                let stem = new_name.strip_suffix(".md").unwrap_or(&new_name);
+                format!("{}.md", safe_file_stem(stem))
+            }
+            ItemKind::Notebook => format!("{}.{NOTEBOOK_EXTENSION}", safe_file_stem(&new_name)),
+            ItemKind::Folder => safe_file_stem(&new_name),
+            ItemKind::File => {
+                let old = paths::name(&item.path);
+                let mut name = safe_file_stem(&new_name);
+                if let (_, Some(ext)) = paths::split_ext(old)
+                    && !name
+                        .to_lowercase()
+                        .ends_with(&format!(".{}", ext.to_lowercase()))
+                {
+                    name = format!("{name}.{ext}");
+                }
+                name
+            }
+        };
+        let parent = item.parent.clone();
+        let target = paths::join(&parent, &disk_name);
+        if target != item.path {
+            let dir = paths::fs_path(self.root(), &parent);
+            let taken = fs::read_dir(&dir)
+                .at(&dir)?
+                .filter_map(|e| e.ok())
+                .any(|e| {
+                    let n = nfc(&e.file_name().to_string_lossy());
+                    n.to_lowercase() == disk_name.to_lowercase() && n != paths::name(&item.path)
+                });
+            if taken {
+                return Err(Error::InvalidArgument(format!(
+                    "{disk_name} already exists in this folder"
+                )));
+            }
+            self.relocate(&item, &target)?;
+        }
+        if item.kind == ItemKind::Notebook && item.name != new_name {
+            let notebook =
+                Notebook::open(Arc::clone(self.log()), paths::fs_path(self.root(), &target))?;
+            notebook.set_title(&new_name);
+            notebook.save()?;
+            self.index_refresh(&[target.as_str()]);
+        }
+        self.item(&target)
+    }
+
+    /// Moves an item into another folder. Refused for the root and for a
+    /// folder moved into itself or a folder inside it. A taken name gets
+    /// " (2)", " (3)", ... Relative links are updated.
+    pub fn move_item(&self, path: &str, new_parent: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let item = self.item(path)?;
+        if item.path.is_empty() {
+            return Err(Error::InvalidArgument(
+                "the library root cannot be moved".into(),
+            ));
+        }
+        let (parent, dir) = self.folder_dir(new_parent)?;
+        if paths::is_within(&parent, &item.path) {
+            return Err(Error::InvalidArgument(format!(
+                "{} cannot be moved into itself",
+                item.path
+            )));
+        }
+        if parent == item.parent {
+            return Ok(item);
+        }
+        let name = paths::name(&item.path);
+        let (stem, suffix) = match item.kind {
+            ItemKind::Folder => (name.to_owned(), String::new()),
+            ItemKind::Notebook => (
+                name.strip_suffix(".ink").unwrap_or(name).to_owned(),
+                ".ink".to_owned(),
+            ),
+            _ => match paths::split_ext(name) {
+                (stem, Some(ext)) => (stem.to_owned(), format!(".{ext}")),
+                (stem, None) => (stem.to_owned(), String::new()),
+            },
+        };
+        let target = paths::join(&parent, &unique_name(&dir, &stem, &suffix)?);
+        self.relocate(&item, &target)?;
+        self.item(&target)
+    }
+
+    /// Moves `item` to the item path `target` on disk and brings notes,
+    /// links, the index and the recents along.
+    fn relocate(&self, item: &LibraryItem, target: &str) -> Result<()> {
+        let old = item.path.clone();
+        let before: Vec<String> = self.walk("")?.into_iter().map(|s| s.path).collect();
+        let moved: HashMap<String, String> = before
+            .iter()
+            .filter_map(|p| paths::rebase(p, &old, target).map(|n| (p.clone(), n)))
+            .chain(std::iter::once((old.clone(), target.to_owned())))
+            .collect();
+        // Unsaved edits of open notes go to disk first, so they move along.
+        for (path, note) in self.open_notes_within(&old) {
+            if paths::is_within(&path, &old) {
+                note.save()?;
+            }
+        }
+        let from = paths::fs_path(self.root(), &old);
+        let to = paths::fs_path(self.root(), paths::parent(target)).join(paths::name(target));
+        if from.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase() {
+            // A change of case only: go through a temporary name, for file
+            // systems that ignore case.
+            let tmp = from.with_file_name(format!(".{}.inkstead-tmp", paths::name(&old)));
+            fs::rename(&from, &tmp).at(&from)?;
+            fs::rename(&tmp, &to).at(&to)?;
+        } else {
+            fs::rename(&from, &to).at(&to)?;
+        }
+        // Notes: carry open ones over, and make sure no old document shows
+        // up at the new paths.
+        let doc_ids = self.log().doc_ids()?;
+        let mut to_adopt = Vec::new();
+        for (from_path, to_path) in &moved {
+            if !to_path.ends_with(".md") {
+                continue;
+            }
+            match self.take_open_note(from_path) {
+                Some(note) => {
+                    let abs = paths::fs_path(self.root(), to_path);
+                    note.relocate(
+                        to_path.clone(),
+                        abs,
+                        doc_ids.contains(&note_doc_id(to_path)),
+                    )?;
+                    self.register_note(to_path, &note);
+                }
+                None => to_adopt.push(to_path.clone()),
+            }
+        }
+        self.adopt_notes(&to_adopt, Some(&doc_ids))?;
+        crate::relink::update_links(self, &before, &moved)?;
+        self.index_refresh(&[old.as_str(), target]);
+        self.rename_recents(&old, target);
+        Ok(())
+    }
+
+    /// Copies a file into `parent`. `.md`, `.markdown` and `.txt` become
+    /// notes (`.md`); other files are copied as they are. A taken name gets
+    /// " (2)", " (3)", ...
+    pub fn import_file(&self, source_path: &str, parent: &str) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(parent)?;
+        let source = Path::new(source_path);
+        let meta = fs::metadata(source).at(source)?;
+        if !meta.is_file() {
+            return Err(Error::InvalidArgument(format!(
+                "{source_path} is not a file"
+            )));
+        }
+        let file_name = source
+            .file_name()
+            .map(|n| nfc(&n.to_string_lossy()))
+            .unwrap_or_default();
+        let (stem, ext) = paths::split_ext(&file_name);
+        let ext_lower = ext.map(str::to_lowercase);
+        let bytes = fs::read(source).at(source)?;
+        let text_like = matches!(ext_lower.as_deref(), Some("md" | "markdown" | "txt"));
+        let as_note = text_like && std::str::from_utf8(&bytes).is_ok();
+        let suffix = match (as_note, ext) {
+            (true, _) => ".md".to_owned(),
+            (false, Some(ext)) => format!(".{ext}"),
+            (false, None) => String::new(),
+        };
+        let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
+        crate::util::write_atomic(&dir.join(&name), &bytes)?;
+        let rel = paths::join(&parent, &name);
+        if as_note {
+            self.adopt_notes(std::slice::from_ref(&rel), None)?;
+        }
+        self.index_refresh(&[rel.as_str()]);
+        self.item(&rel)
+    }
+}
+
+fn scanned(rel: &str, abs: &Path, kind: ItemKind) -> Scanned {
+    let (size, mtime) = if kind == ItemKind::Notebook {
+        fs::metadata(abs.join(BOOK_FILE))
+            .map(|m| (m.len(), mtime_ms(&m)))
+            .unwrap_or((0, 0))
+    } else {
+        fs::metadata(abs)
+            .map(|m| (m.len(), mtime_ms(&m)))
+            .unwrap_or((0, 0))
+    };
+    Scanned {
+        path: rel.to_owned(),
+        kind,
+        size,
+        mtime,
+    }
+}

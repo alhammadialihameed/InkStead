@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import android.content.Context
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.SortOrder
+
+private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg")
+
+fun isImage(path: String): Boolean = path.substringAfterLast('.', "").lowercase() in imageExtensions
+
+@DrawableRes
+fun iconFor(kind: ItemKind, path: String = ""): Int = when (kind) {
+    ItemKind.Folder -> R.drawable.ic_folder
+    ItemKind.Notebook -> R.drawable.ic_notebook
+    ItemKind.Note -> R.drawable.ic_note
+    ItemKind.File -> if (isImage(path)) R.drawable.ic_image else R.drawable.ic_file
+}
+
+fun kindLabel(context: Context, kind: ItemKind): String = context.getString(
+    when (kind) {
+        ItemKind.Folder -> R.string.kind_folder
+        ItemKind.Notebook -> R.string.kind_notebook
+        ItemKind.Note -> R.string.kind_note
+        ItemKind.File -> R.string.kind_file
+    },
+)
+
+/** A date in the system's format for the current language ("Oct 25, 2026"), or the time for today. */
+fun formatDate(context: Context, ms: Long): String {
+    if (ms <= 0) return ""
+    val flags = if (DateUtils.isToday(ms)) {
+        DateUtils.FORMAT_SHOW_TIME
+    } else {
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+    }
+    return DateUtils.formatDateTime(context, ms, flags)
+}
+
+fun formatSize(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+
+/** The folder name for an item's parent: "All notes" for the root. */
+fun folderLabel(context: Context, parent: String): String =
+    if (parent.isEmpty()) context.getString(R.string.all_notes) else LibraryPaths.fileName(parent)
+
+/** Wraps an inserted name in Unicode isolates so it does not reorder the sentence around it (UI-08). */
+fun isolate(name: String): String = "⁨$name⁩"
+
+/** Right-click (or a stylus button click) opens the context menu, as a long press does (UI-01). */
+fun Modifier.onSecondaryClick(action: () -> Unit): Modifier = this.then(
+    Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    action()
+                }
+            }
+        }
+    },
+)
+
+/** What the context menu of an item offers. */
+class ItemActions(
+    val onOpen: (LibraryItem) -> Unit,
+    val onRename: (LibraryItem) -> Unit,
+    val onMove: (LibraryItem) -> Unit,
+    val onTrash: (LibraryItem) -> Unit,
+)
+
+@Composable
+private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, onDismiss: () -> Unit) {
+    if (actions == null) return
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+        DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
+        HorizontalDivider(color = LocalInkColors.current.outline)
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },
+            onClick = { onDismiss(); actions.onTrash(item) },
+            modifier = Modifier.testTag("menuTrash"),
+        )
+    }
+}
+
+/** A tile in the grid view: an icon card with the name and the date below. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val showMenu by rememberUpdatedState { if (actions != null) menu = true }
+    Column(
+        modifier = modifier
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
+            .onSecondaryClick { showMenu() }
+            .testTag("item-${item.name}"),
+    ) {
+        Box {
+            Surface(
+                color = ink.surfaceRaised,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, ink.outline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(iconFor(item.kind, item.path)),
+                        contentDescription = null,
+                        tint = if (item.kind == ItemKind.Folder) ink.accent else ink.outlineStrong,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+            ItemMenu(item, actions, menu) { menu = false }
+        }
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = ink.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = Spacing.s2),
+        )
+        Text(
+            text = if (item.kind == ItemKind.Folder) {
+                pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
+            } else {
+                formatDate(context, item.modifiedMs)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A row in the list view: icon, name, kind and folder or date, size. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ItemRow(
+    item: LibraryItem,
+    actions: ItemActions?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showFolder: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val showMenu by rememberUpdatedState { if (actions != null) menu = true }
+    Box(modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
+                .onSecondaryClick { showMenu() }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                .testTag("item-${item.name}"),
+        ) {
+            Icon(
+                painterResource(iconFor(item.kind, item.path)),
+                contentDescription = null,
+                tint = if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val detail = buildList {
+                    add(kindLabel(context, item.kind))
+                    if (showFolder) add(folderLabel(context, item.parent))
+                    if (item.kind == ItemKind.Folder) {
+                        add(context.resources.getQuantityString(R.plurals.item_count, item.childCount, item.childCount))
+                    } else {
+                        add(formatDate(context, item.modifiedMs))
+                        if (item.size > 0) add(formatSize(context, item.size))
+                    }
+                }.filter { it.isNotEmpty() }.joinToString(" · ")
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            trailing?.invoke()
+        }
+        ItemMenu(item, actions, menu) { menu = false }
+    }
+}
+
+/** An empty state (UI-16): one sentence and at most two actions, never an error tone. */
+@Composable
+fun EmptyState(
+    text: String,
+    modifier: Modifier = Modifier,
+    primary: Pair<String, () -> Unit>? = null,
+    secondary: Pair<String, () -> Unit>? = null,
+) {
+    val ink = LocalInkColors.current
+    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize().testTag("emptyState")) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .padding(Spacing.s8),
+        ) {
+            Text(text, style = MaterialTheme.typography.titleMedium, color = ink.onSurfaceMuted)
+            if (primary != null || secondary != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    primary?.let { (label, action) ->
+                        Button(
+                            onClick = action,
+                            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                        ) { Text(label) }
+                    }
+                    secondary?.let { (label, action) -> TextButton(onClick = action) { Text(label, color = ink.accent) } }
+                }
+            }
+        }
+    }
+}
+
+/** Asks for a name: new folder, new note, rename. */
+@Composable
+fun NameDialog(
+    title: String,
+    initial: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
+    val focus = remember { FocusRequester() }
+    val valid = LibraryPaths.cleanName(value.text) != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(value.text.trim()) }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .testTag("nameField"),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(value.text.trim()) }, enabled = valid, modifier = Modifier.testTag("nameConfirm")) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
+                Text(confirmLabel, color = LocalInkColors.current.danger)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * "Move to…": browse the folder tree and pick a destination. The item itself (and, for a folder,
+ * everything inside it) is not offered.
+ */
+@Composable
+fun MoveDialog(
+    repository: InkRepository,
+    item: LibraryItem,
+    onDismiss: () -> Unit,
+    onMove: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    var folder by remember { mutableStateOf(item.parent) }
+    var folders by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    LaunchedEffect(folder) {
+        folders = runCatching {
+            repository.io { listFolder(folder, SortOrder.Default) }
+        }.getOrDefault(emptyList()).filter { it.kind == ItemKind.Folder && !LibraryPaths.isInside(it.path, item.path) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.move_title, isolate(item.name))) },
+        text = {
+            Column {
+                Text(
+                    folderLabel(context, folder),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = LocalInkColors.current.onSurfaceMuted,
+                    modifier = Modifier.padding(bottom = Spacing.s2),
+                )
+                LazyColumn(Modifier.heightIn(max = 360.dp).testTag("moveList")) {
+                    if (folder.isNotEmpty()) {
+                        item(key = "..") {
+                            PickerRow(R.drawable.ic_back, stringResource(R.string.move_up)) { folder = LibraryPaths.parentOf(folder) }
+                        }
+                    }
+                    items(folders, key = { it.path }) { f ->
+                        PickerRow(R.drawable.ic_folder, f.name) { folder = f.path }
+                    }
+                }
+                if (folders.isEmpty() && folder.isEmpty()) {
+                    Text(stringResource(R.string.move_no_folders), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onMove(folder) }, enabled = folder != item.parent, modifier = Modifier.testTag("moveHere")) {
+                Text(stringResource(R.string.move_here))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun PickerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Size.hitTarget)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s2),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = LocalInkColors.current.onSurfaceMuted)
+        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/** A plain section header in lists. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = modifier
+            .padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s4, bottom = Spacing.s1),
+    )
+}

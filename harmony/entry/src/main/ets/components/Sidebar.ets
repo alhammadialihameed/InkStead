@@ -1,23 +1,75 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { NavItem, SIDEBAR_BOTTOM, SIDEBAR_TOP } from '../common/Destinations';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LibraryItem } from 'libinkstead_ohos.so';
+import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_TOP } from '../common/Destinations';
+import { edges, isolate } from '../common/Format';
+import { TagNode, tagTree } from '../common/TextUtil';
+import { errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 
+const SIDEBAR_TAGS_MAX = 12;
+
+/** A visible row of the folder tree. */
+class FolderRow {
+  item: LibraryItem;
+  depth: number;
+  expanded: boolean;
+
+  constructor(item: LibraryItem, depth: number, expanded: boolean) {
+    this.item = item;
+    this.depth = depth;
+    this.expanded = expanded;
+  }
+}
+
 /**
- * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, folders,
- * Tags, Voice notes, Study, Tasks, Trash, then sync status and the settings gear at the bottom.
+ * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
+ * tree, Tags with the tag tree, Voice notes, Study, Tasks, Trash, then sync status and the
+ * settings gear at the bottom.
  */
 @Component
 export struct Sidebar {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
   @Prop selected: string = 'allNotes';
+  @Prop folderPath: string = '';
+  @Prop selectedTag: string = '';
+  @State folderRows: FolderRow[] = [];
+  @State tagRows: TagNode[] = [];
+  private expanded: string[] = [];
   onSelect: (id: string) => void = () => {
+  };
+  onSelectFolder: (path: string) => void = () => {
+  };
+  onSelectTag: (tag: string) => void = () => {
   };
   onOpenSettings: () => void = () => {
   };
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    const api = LibraryApi.of(getContext(this));
+    const rows: FolderRow[] = [];
+    try {
+      this.addFolders(api, '', 0, rows);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'sidebar folders failed: %{public}s', errorText(e));
+    }
+    this.folderRows = rows;
+    try {
+      this.tagRows = tagTree(api.tags()).filter((t: TagNode) => t.depth <= 1).slice(0, SIDEBAR_TAGS_MAX);
+    } catch (e) {
+      this.tagRows = [];
+    }
+  }
 
   build() {
     Column() {
@@ -28,17 +80,23 @@ export struct Sidebar {
             this.navRow(item)
           }, (item: NavItem) => item.id)
 
-          Text($r('app.string.folders'))
-            .fontSize(TypeSize.footnote)
-            .fontWeight(FontWeights.caption)
-            .fontColor(this.c().onSurfaceMuted)
-            .padding({ left: Spacing.s3, top: Spacing.s4, bottom: Spacing.s1 })
-          Text($r('app.string.no_folders'))
-            .fontSize(TypeSize.subhead)
-            .fontColor(this.c().onSurfaceMuted)
-            .padding({ left: Spacing.s3, top: Spacing.s2, bottom: Spacing.s4 })
+          this.sectionHeader($r('app.string.folders'))
+          if (this.folderRows.length === 0) {
+            Text($r('app.string.no_folders'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+              .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+          }
+          ForEach(this.folderRows, (row: FolderRow) => {
+            this.folderRow(row)
+          }, (row: FolderRow) => `${row.item.path}|${row.expanded}|${row.item.childCount}`)
 
-          ForEach(SIDEBAR_BOTTOM, (item: NavItem) => {
+          this.navRow({ id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag })
+          ForEach(this.tagRows, (t: TagNode) => {
+            this.tagRow(t)
+          }, (t: TagNode) => `${t.tag}|${t.count}`)
+
+          ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
             this.navRow(item)
           }, (item: NavItem) => item.id)
         }
@@ -59,6 +117,15 @@ export struct Sidebar {
   }
 
   @Builder
+  sectionHeader(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding(edges(Spacing.s3, Spacing.s3, Spacing.s4, Spacing.s1))
+  }
+
+  @Builder
   searchField() {
     Row({ space: Spacing.s2 }) {
       InkIcon({
@@ -72,11 +139,12 @@ export struct Sidebar {
     }
     .width('100%')
     .height(Size.hitTarget)
-    .padding({ left: Spacing.s3, right: Spacing.s3 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
     .margin({ bottom: Spacing.s2 })
     .borderRadius(Radius.m)
     .backgroundColor(this.isSelected('search') ? this.c().accentContainer : this.c().surfaceSunken)
     .onClick(() => this.onSelect('search'))
+    .id('sidebarSearch')
   }
 
   @Builder
@@ -92,17 +160,76 @@ export struct Sidebar {
     }
     .width('100%')
     .height(Size.hitTarget)
-    .padding({ left: Spacing.s3, right: Spacing.s3 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
     .borderRadius(Radius.m)
     .backgroundColor(this.isSelected(item.id) ? this.c().accentContainer : Color.Transparent)
     .onClick(() => this.onSelect(item.id))
+    .id(`nav-${item.id}`)
+  }
+
+  @Builder
+  folderRow(row: FolderRow) {
+    Row({ space: Spacing.s2 }) {
+      if (row.item.childCount > 0) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({
+            path: row.expanded ? IconPaths.chevronDown : IconPaths.chevronRight,
+            color: this.c().onSurfaceMuted,
+            iconSize: 16,
+            directional: !row.expanded
+          })
+        }
+        .width(28)
+        .height(28)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText(row.expanded ? $r('app.string.collapse') : $r('app.string.expand'))
+        .onClick(() => this.toggle(row.item.path))
+      } else {
+        Blank().width(28)
+      }
+      InkIcon({ path: IconPaths.folder, iconSize: 20, color: this.folderColor(row.item.path) })
+      Text(row.item.name)
+        .fontSize(TypeSize.body)
+        .fontColor(this.folderColor(row.item.path))
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .height(Size.hitTarget)
+    .padding(edges(Spacing.s1 + row.depth * Spacing.s4, Spacing.s3, 0, 0))
+    .borderRadius(Radius.m)
+    .backgroundColor(this.isFolderSelected(row.item.path) ? this.c().accentContainer : Color.Transparent)
+    .onClick(() => this.onSelectFolder(row.item.path))
+  }
+
+  @Builder
+  tagRow(t: TagNode) {
+    Row() {
+      Text(isolate(`#${t.tag.substring(t.tag.lastIndexOf('/') + 1)}`))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.isTagSelected(t.tag) ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+        .maxLines(1)
+        .layoutWeight(1)
+      if (t.count > 0) {
+        Text(`${t.count}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .width('100%')
+    .height(Size.hitTarget - 8)
+    .padding(edges(Spacing.s8 + 4 + t.depth * Spacing.s4, Spacing.s3, 0, 0))
+    .borderRadius(Radius.m)
+    .backgroundColor(this.isTagSelected(t.tag) ? this.c().accentContainer : Color.Transparent)
+    .onClick(() => this.onSelectTag(t.tag))
   }
 
   @Builder
   footer() {
     Row({ space: Spacing.s2 }) {
       InkIcon({ path: IconPaths.synced, iconSize: 20, color: this.c().onSurfaceMuted })
-      Text($r('app.string.sync_status_up_to_date'))
+      Text($r('app.string.sync_status_local'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .layoutWeight(1)
@@ -117,11 +244,47 @@ export struct Sidebar {
       .onClick(() => this.onOpenSettings())
     }
     .width('100%')
-    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s1, bottom: Spacing.s1 })
+    .padding(edges(Spacing.s4, Spacing.s2, Spacing.s1, Spacing.s1))
+  }
+
+  private addFolders(api: LibraryApi, path: string, depth: number, rows: FolderRow[]): void {
+    const items = api.list(path, { field: 'name', ascending: true, foldersFirst: true });
+    for (const item of items) {
+      if (item.kind !== 'folder') {
+        continue;
+      }
+      const open = this.expanded.indexOf(item.path) >= 0;
+      rows.push(new FolderRow(item, depth, open));
+      if (open && depth < 30) {
+        this.addFolders(api, item.path, depth + 1, rows);
+      }
+    }
+  }
+
+  private toggle(path: string): void {
+    const i = this.expanded.indexOf(path);
+    if (i >= 0) {
+      this.expanded.splice(i, 1);
+    } else {
+      this.expanded.push(path);
+    }
+    this.reload();
   }
 
   private isSelected(id: string): boolean {
-    return this.selected === id;
+    return this.selected === id && !(id === 'allNotes' && this.folderPath.length > 0);
+  }
+
+  private isFolderSelected(path: string): boolean {
+    return this.selected === 'allNotes' && this.folderPath === path;
+  }
+
+  private isTagSelected(tag: string): boolean {
+    return this.selected === 'tags' && this.selectedTag === tag;
+  }
+
+  private folderColor(path: string): string {
+    return this.isFolderSelected(path) ? this.c().onAccentContainer : this.c().onSurface;
   }
 
   private c(): ThemeColors {

@@ -2,23 +2,33 @@
 
 import {
   Affine,
+  IndexStatus,
   InkLibrary,
+  InkNote,
   InkNotebook,
   InkPage,
   InkPoint,
+  LibraryItem,
+  LinkRef,
   NotebookSummary,
   PageChange,
   PageSummary,
   PenPreset,
   Rect,
+  SearchHit,
+  SortOrder,
   StrokeStyle,
-  StrokeView
+  StrokeView,
+  TagCount,
+  TrashEntry
 } from 'libinkstead_ohos.so';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
+import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 
 // An in-memory stand-in for the Rust core, used when libinkstead_ohos.so is not packaged (for
 // example on a fresh checkout in the emulator). It implements the same interfaces with simple
-// geometry so the editor can be tried end to end. Nothing is written to disk.
+// geometry so the editors can be tried end to end. Nothing is written to disk. The library tree,
+// trash, search and links are in StubTree.ets, the Markdown functions in StubMarkdown.ets.
 
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
@@ -375,6 +385,10 @@ class StubNotebook implements InkNotebook {
     return this.notebookTitle;
   }
 
+  setTitle(title: string): void {
+    this.notebookTitle = title;
+  }
+
   pages(): PageSummary[] {
     return this.list.map((p: StubPageData) => this.summaryOf(p));
   }
@@ -461,6 +475,26 @@ class StubNotebook implements InkNotebook {
 export class StubLibrary implements InkLibrary {
   private books: StubNotebook[] = [];
   private presets: PenPreset[] = defaultPresets();
+  private tree: StubTree = new StubTree();
+
+  /** A stub library with a few notes, folders and a notebook to try the app with. */
+  static withSamples(): StubLibrary {
+    const lib = new StubLibrary();
+    lib.createFolder('', 'Lab notes');
+    lib.createNotebookIn('', 'Physics lectures');
+    const shm = lib.createNote('', 'Simple harmonic motion');
+    lib.openNote(shm.path).setText('---\ntags: [physics/mechanics, lecture]\ncourse: Physics 2\n---\n' +
+      '# Simple harmonic motion\n\nMotion where the restoring force is proportional to the ' +
+      'displacement and points back to the rest position.\n\n- Springs\n- Small pendulum swings\n\n' +
+      'For a pendulum, see [[The pendulum]]. #physics/mechanics\n');
+    const pendulum = lib.createNote('Lab notes', 'The pendulum');
+    lib.openNote(pendulum.path).setText('# The pendulum\n\nSecond lab of the mechanics unit. The setup ' +
+      'follows [[Simple harmonic motion]] and reuses the stand from [[Lab 3: springs]].\n\n' +
+      '## Method\n\n- [x] Measure each length three times\n- [ ] Keep the swing **under 15°**\n\n' +
+      '> The period depends only on the length.\n\n#lab #physics/mechanics\n');
+    lib.tree.markOpened(pendulum.path);
+    return lib;
+  }
 
   id(): string {
     return 'stub-library';
@@ -475,15 +509,14 @@ export class StubLibrary implements InkLibrary {
   }
 
   listNotebooks(): NotebookSummary[] {
-    return this.books.map((b: StubNotebook): NotebookSummary => {
-      return { id: b.id(), title: b.title(), kind: 'ink', modifiedMs: Date.now() };
+    return this.tree.notebookNodes().map((n: StubNode): NotebookSummary => {
+      return { id: n.notebookId, title: n.title, kind: 'ink', modifiedMs: n.modifiedMs };
     });
   }
 
   createNotebook(title: string): NotebookSummary {
-    const book = new StubNotebook(newId('n'), title);
-    this.books.push(book);
-    return { id: book.id(), title: book.title(), kind: 'ink', modifiedMs: Date.now() };
+    const item = this.createNotebookIn('', title);
+    return { id: item.notebookId ?? '', title: item.name, kind: 'ink', modifiedMs: item.modifiedMs };
   }
 
   openNotebook(id: string): InkNotebook {
@@ -500,6 +533,130 @@ export class StubLibrary implements InkLibrary {
 
   setPenPresets(presets: PenPreset[]): void {
     this.presets = presets.slice();
+  }
+
+  listFolder(path: string, sort: SortOrder): LibraryItem[] {
+    return this.tree.listFolder(path, sort);
+  }
+
+  item(path: string): LibraryItem {
+    return this.tree.toItem(this.tree.get(path));
+  }
+
+  createFolder(parent: string, name: string): LibraryItem {
+    const node = this.tree.add(new StubNode(this.tree.newPath(parent, name), 'folder'));
+    return this.tree.toItem(node);
+  }
+
+  createNote(parent: string, title: string): LibraryItem {
+    const node = this.tree.add(new StubNode(this.tree.newPath(parent, `${title.trim()}.md`), 'note'));
+    return this.tree.toItem(node);
+  }
+
+  createNotebookIn(parent: string, title: string): LibraryItem {
+    const book = new StubNotebook(newId('n'), title);
+    this.books.push(book);
+    const node = new StubNode(this.tree.newPath(parent, `${title.trim()}.ink`), 'notebook');
+    node.notebookId = book.id();
+    node.title = title;
+    return this.tree.toItem(this.tree.add(node));
+  }
+
+  renameItem(path: string, newName: string): LibraryItem {
+    const item = this.tree.rename(path, newName);
+    const book = this.books.find((b: StubNotebook) => b.id() === item.notebookId);
+    book?.setTitle(item.name);
+    return item;
+  }
+
+  moveItem(path: string, newParent: string): LibraryItem {
+    return this.tree.move(path, newParent);
+  }
+
+  importFile(sourcePath: string, parent: string): LibraryItem {
+    const name = baseName(sourcePath);
+    const lower = name.toLowerCase();
+    const isText = lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt');
+    const fileName = isText ? name.replace(/\.(markdown|txt)$/i, '.md') : name;
+    const node = new StubNode(this.tree.newPath(parent, fileName), isText ? 'note' : 'file');
+    node.text = isText ? `Imported from ${name}.\n` : '';
+    return this.tree.toItem(this.tree.add(node));
+  }
+
+  trashItem(path: string): TrashEntry {
+    return this.tree.trashItem(path);
+  }
+
+  listTrash(): TrashEntry[] {
+    return this.tree.listTrash();
+  }
+
+  restoreTrash(id: string): LibraryItem {
+    return this.tree.restoreTrash(id);
+  }
+
+  deleteTrash(id: string): void {
+    this.tree.deleteTrash(id);
+  }
+
+  emptyTrash(): void {
+    this.tree.emptyTrash();
+  }
+
+  purgeTrash(retentionDays: number): number {
+    return this.tree.purgeTrash(retentionDays);
+  }
+
+  openNote(path: string): InkNote {
+    const node = this.tree.get(path);
+    if (node.kind !== 'note') {
+      throw new Error(`${path} is not a note`);
+    }
+    return new StubNote(node);
+  }
+
+  attachIndex(cacheDir: string): IndexStatus {
+    return this.tree.status();
+  }
+
+  reindex(): IndexStatus {
+    return this.tree.status();
+  }
+
+  search(query: string, limit: number): SearchHit[] {
+    return this.tree.search(query, limit);
+  }
+
+  quickSwitch(query: string, limit: number): LibraryItem[] {
+    return this.tree.quickSwitch(query, limit);
+  }
+
+  markOpened(path: string): void {
+    this.tree.markOpened(path);
+  }
+
+  recent(limit: number): LibraryItem[] {
+    return this.tree.recent(limit);
+  }
+
+  backlinks(path: string): LinkRef[] {
+    return this.tree.backlinks(path);
+  }
+
+  unlinkedMentions(path: string): LinkRef[] {
+    return this.tree.unlinkedMentions(path);
+  }
+
+  resolveLink(target: string, fromPath: string): string | null | undefined {
+    return this.tree.resolveLink(target, fromPath);
+  }
+
+  tags(): TagCount[] {
+    return this.tree.tags();
+  }
+
+  itemsWithTag(tag: string): LibraryItem[] {
+    return this.tree.itemsWithTag(tag);
   }
 }
 

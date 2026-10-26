@@ -2,38 +2,71 @@
 
 package org.inkstead.app.ui
 
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens
@@ -42,6 +75,12 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.SearchHit
+import org.inkstead.app.markdown.MarkdownEditorScreen
+import org.inkstead.app.markdown.NoteNavigation
 
 /** Picks the layout from the window size class and shows the app frame. */
 @Composable
@@ -55,29 +94,241 @@ fun InksteadApp() {
 }
 
 /**
- * The shared frame: a permanent sidebar on tablets, a bottom bar on phones, and the settings
- * screen over either. [coreVersion] is read only when Settings opens.
+ * The shared frame: a permanent sidebar on tablets, a drawer and a bottom bar on phones, the
+ * editors full screen over either, and Settings. [coreVersion] is read only when Settings opens.
  */
 @Composable
 fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
+    val context = LocalContext.current
     val repository = LocalInkRepository.current ?: remember { InkRepository.inMemory() }
+    val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var placeCode by rememberSaveable { mutableStateOf(Place.AllNotes.encode()) }
+    var docCode by rememberSaveable { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var openNotebook by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSwitcher by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<LibraryItem?>(null) }
+    val place = Place.decode(placeCode)
+    val doc = OpenDoc.decode(docCode)
+    val dark = when (settings.theme) {
+        ThemeChoice.System -> isSystemInDarkTheme()
+        ThemeChoice.Light -> false
+        ThemeChoice.Dark -> true
+    }
+
+    // Purge the trash and bring the index up to date on open and whenever the app comes back.
+    LaunchedEffect(repository) { repository.prepare(firstTime = true) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, repository) {
+        var resumed = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (resumed) scope.launch { repository.prepare(firstTime = false) }
+                resumed = true
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    fun go(p: Place) {
+        placeCode = p.encode()
+    }
+
+    fun open(item: LibraryItem, line: Int? = null) {
+        when (item.kind) {
+            ItemKind.Folder -> go(Place.Folder(item.path))
+            ItemKind.Notebook -> item.notebookId?.let { id ->
+                scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+                docCode = OpenDoc.Notebook(id).encode()
+            }
+            ItemKind.Note -> docCode = OpenDoc.Note(item.path, line).encode()
+            ItemKind.File -> if (isImage(item.path) && repository.fileOf(item.path) != null) {
+                preview = item
+            } else {
+                scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+            }
+        }
+    }
+
+    fun openPath(path: String, line: Int? = null) {
+        scope.launch {
+            runCatching { repository.io { item(path) } }
+                .onSuccess { open(it, line) }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+        }
+    }
+
+    fun newNote(folder: String) {
+        scope.launch {
+            runCatching { repository.io { createNote(folder, context.getString(R.string.new_note_name)) } }
+                .onSuccess {
+                    repository.changed()
+                    open(it)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    val currentFolder = (place as? Place.Folder)?.path ?: ""
+
+    // Back closes the editor, then Settings, then walks up the folders to All notes.
+    BackHandler(enabled = doc == null && !showSettings && place != Place.AllNotes) {
+        go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
+    }
     BackHandler(enabled = showSettings) { showSettings = false }
 
-    openNotebook?.let { id ->
-        NotebookHost(repository, id, onClose = { openNotebook = null })
-        return
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(doc, showSettings) { if (doc == null) runCatching { focus.requestFocus() } }
+    val shortcuts = Modifier
+        .focusRequester(focus)
+        .focusable()
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null) return@onPreviewKeyEvent false
+            when {
+                e.key == Key.O -> { showSwitcher = true; true }
+                e.key == Key.F -> { go(Place.Search); true }
+                e.key == Key.N && !e.isShiftPressed -> { newNote(currentFolder); true }
+                e.key == Key.Comma -> { showSettings = true; true }
+                else -> false
+            }
+        }
+
+    when (val d = doc) {
+        is OpenDoc.Notebook -> {
+            NotebookHost(repository, d.id, onClose = { docCode = null })
+            return
+        }
+        is OpenDoc.Note -> {
+            MarkdownEditorScreen(
+                repository = repository,
+                settings = settings,
+                path = d.path,
+                line = d.line,
+                dark = dark,
+                navigation = NoteNavigation(
+                    onBack = { docCode = null },
+                    onOpenPath = { path, line -> openPath(path, line) },
+                    onTag = { tag ->
+                        docCode = null
+                        go(Place.Tag(tag))
+                    },
+                ),
+            )
+            return
+        }
+        null -> Unit
     }
     if (showSettings) {
-        SettingsScreen(coreVersion = coreVersion(), onBack = { showSettings = false })
+        SettingsScreen(settings = settings, coreVersion = coreVersion(), onBack = { showSettings = false })
         return
     }
-    val library: @Composable () -> Unit = { LibraryGrid(repository, onOpen = { openNotebook = it }) }
-    when (layout) {
-        AppLayout.Sidebar -> TabletFrame(library, onOpenSettings = { showSettings = true })
-        AppLayout.BottomBar -> PhoneFrame(library, onOpenSettings = { showSettings = true })
+
+    val content: @Composable () -> Unit = {
+        PlaceContent(
+            place = place,
+            repository = repository,
+            settings = settings,
+            snackbar = snackbar,
+            onOpen = { open(it) },
+            onOpenHit = { hit -> openPath(hit.path, hit.line) },
+            onPlace = ::go,
+        )
     }
+    val sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit = { onDone ->
+        Sidebar(
+            repository = repository,
+            place = place,
+            onPlace = {
+                go(it)
+                onDone()
+            },
+            onOpenSettings = {
+                showSettings = true
+                onDone()
+            },
+        )
+    }
+    Box(Modifier.fillMaxSize().then(shortcuts)) {
+        when (layout) {
+            AppLayout.Sidebar -> TabletFrame(place, sidebar, content, snackbar, onQuickOpen = { showSwitcher = true })
+            AppLayout.BottomBar -> PhoneFrame(
+                place = place,
+                sidebar = sidebar,
+                content = content,
+                snackbar = snackbar,
+                onQuickOpen = { showSwitcher = true },
+                onSearch = { go(Place.Search) },
+            )
+        }
+    }
+    if (showSwitcher) {
+        QuickSwitcher(
+            repository = repository,
+            onDismiss = { showSwitcher = false },
+            onOpen = {
+                showSwitcher = false
+                open(it)
+            },
+            onCreate = { name ->
+                showSwitcher = false
+                scope.launch {
+                    runCatching { repository.io { createNote(currentFolder, name) } }
+                        .onSuccess {
+                            repository.changed()
+                            open(it)
+                        }
+                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                }
+            },
+        )
+    }
+    preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
+}
+
+/** The content area for a place in the sidebar. */
+@Composable
+private fun PlaceContent(
+    place: Place,
+    repository: InkRepository,
+    settings: AppSettings,
+    snackbar: SnackbarHostState,
+    onOpen: (LibraryItem) -> Unit,
+    onOpenHit: (SearchHit) -> Unit,
+    onPlace: (Place) -> Unit,
+) {
+    when (place) {
+        is Place.Folder -> LibraryScreen(
+            repository = repository,
+            settings = settings,
+            folder = place.path,
+            snackbar = snackbar,
+            onOpen = onOpen,
+            onFolder = { onPlace(Place.Folder(it)) },
+        )
+        is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
+        Place.Search -> SearchScreen(repository, initialQuery = "", onOpenHit = onOpenHit, onOpen = onOpen)
+        Place.Recent -> RecentScreen(repository, onOpen)
+        Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
+        Place.Trash -> TrashScreen(repository, snackbar)
+        Place.Pinned -> EmptyState(stringResource(R.string.empty_pinned))
+        Place.VoiceNotes, Place.Study, Place.Tasks -> PlaceholderScreen()
+    }
+}
+
+@Composable
+private fun placeTitle(place: Place): String = when (place) {
+    is Place.Folder -> if (place.path.isEmpty()) stringResource(R.string.all_notes) else LibraryPaths.fileName(place.path)
+    is Place.Tag -> isolate("#" + place.tag)
+    Place.Search -> stringResource(R.string.search)
+    Place.Recent -> stringResource(R.string.recent)
+    Place.Pinned -> stringResource(R.string.pinned)
+    Place.Tags -> stringResource(R.string.tags)
+    Place.VoiceNotes -> stringResource(R.string.voice_notes)
+    Place.Study -> stringResource(R.string.study)
+    Place.Tasks -> stringResource(R.string.tasks)
+    Place.Trash -> stringResource(R.string.trash)
 }
 
 /** Opens the editor for one notebook and closes it (saving every page) when it leaves. */
@@ -85,7 +336,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 private fun NotebookHost(repository: InkRepository, notebookId: String, onClose: () -> Unit) {
     val controller = remember(notebookId) { runCatching { repository.openEditor(notebookId) }.getOrNull() }
     DisposableEffect(controller) {
-        onDispose { controller?.close() }
+        onDispose {
+            controller?.close()
+            repository.changed()
+        }
     }
     if (controller == null) {
         BackHandler(onBack = onClose)
@@ -96,8 +350,13 @@ private fun NotebookHost(repository: InkRepository, notebookId: String, onClose:
 }
 
 @Composable
-private fun TabletFrame(library: @Composable () -> Unit, onOpenSettings: () -> Unit) {
-    var selected by rememberSaveable { mutableStateOf(SidebarDestination.AllNotes) }
+private fun TabletFrame(
+    place: Place,
+    sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
+    content: @Composable () -> Unit,
+    snackbar: SnackbarHostState,
+    onQuickOpen: () -> Unit,
+) {
     val ink = LocalInkColors.current
     PermanentNavigationDrawer(
         drawerContent = {
@@ -105,82 +364,140 @@ private fun TabletFrame(library: @Composable () -> Unit, onOpenSettings: () -> U
                 modifier = Modifier.width(InkTokens.Size.sidebarWidth).testTag("sidebar"),
                 drawerContainerColor = ink.surface,
             ) {
-                Sidebar(
-                    selected = selected,
-                    onSelect = { selected = it },
-                    onOpenSettings = onOpenSettings,
-                )
+                sidebar {}
             }
         },
     ) {
         Scaffold(
-            topBar = { FrameTopBar(title = stringResource(selected.label)) },
+            topBar = { FrameTopBar(title = placeTitle(place), onQuickOpen = onQuickOpen) },
+            snackbarHost = { SnackbarHost(snackbar) },
             containerColor = ink.surface,
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                if (selected == SidebarDestination.AllNotes) {
-                    library()
-                } else {
-                    PlaceholderScreen()
-                }
-            }
+            Box(Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 }
 
 @Composable
-private fun PhoneFrame(library: @Composable () -> Unit, onOpenSettings: () -> Unit) {
+private fun PhoneFrame(
+    place: Place,
+    sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
+    content: @Composable () -> Unit,
+    snackbar: SnackbarHostState,
+    onQuickOpen: () -> Unit,
+    onSearch: () -> Unit,
+) {
     var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val ink = LocalInkColors.current
-    Scaffold(
-        topBar = {
-            FrameTopBar(
-                title = stringResource(if (selected == PhoneTab.Notes) R.string.all_notes else selected.label),
-                onOpenSettings = onOpenSettings,
-            )
-        },
-        bottomBar = {
-            NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
-                PhoneTab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = tab == selected,
-                        onClick = { selected = tab },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(stringResource(tab.label)) },
-                    )
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = ink.surface, modifier = Modifier.testTag("drawer")) {
+                sidebar {
+                    selected = PhoneTab.Notes
+                    scope.launch { drawer.close() }
                 }
             }
         },
-        containerColor = ink.surface,
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (selected == PhoneTab.Notes) library() else PlaceholderScreen()
+    ) {
+        Scaffold(
+            topBar = {
+                FrameTopBar(
+                    title = if (selected == PhoneTab.Notes) placeTitle(place) else stringResource(selected.label),
+                    onMenu = { scope.launch { drawer.open() } },
+                    onQuickOpen = onQuickOpen,
+                    onSearch = onSearch,
+                )
+            },
+            bottomBar = {
+                NavigationBar(modifier = Modifier.testTag("bottomBar"), containerColor = ink.surfaceRaised) {
+                    PhoneTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == selected,
+                            onClick = { selected = tab },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(stringResource(tab.label)) },
+                        )
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+            containerColor = ink.surface,
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                if (selected == PhoneTab.Notes) content() else PlaceholderScreen()
+            }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FrameTopBar(title: String, onOpenSettings: (() -> Unit)? = null) {
+private fun FrameTopBar(
+    title: String,
+    onMenu: (() -> Unit)? = null,
+    onQuickOpen: () -> Unit,
+    onSearch: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     TopAppBar(
-        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-        actions = {
-            if (onOpenSettings != null) {
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        painterResource(R.drawable.ic_settings),
-                        contentDescription = stringResource(R.string.settings),
-                    )
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1) },
+        navigationIcon = {
+            if (onMenu != null) {
+                IconButton(onClick = onMenu, modifier = Modifier.testTag("openDrawer")) {
+                    Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.open_sidebar))
                 }
+            }
+        },
+        actions = {
+            if (onSearch != null) {
+                IconButton(onClick = onSearch) {
+                    Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.search))
+                }
+            }
+            IconButton(onClick = onQuickOpen, modifier = Modifier.testTag("quickOpen")) {
+                Icon(painterResource(R.drawable.ic_quick_open), contentDescription = stringResource(R.string.quick_open))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = ink.surface,
             titleContentColor = ink.onSurface,
             actionIconContentColor = ink.onSurface,
+            navigationIconContentColor = ink.onSurface,
         ),
     )
+}
+
+/** A simple full-screen look at an image in the library. */
+@Composable
+private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit) {
+    var bitmap by remember(item.path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(item.path) {
+        bitmap = withContext(Dispatchers.IO) {
+            repository.fileOf(item.path)?.let { file -> runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull() }
+        }
+    }
+    Dialog(onDismissRequest = onDismiss) {
+        bitmap?.let {
+            Image(it, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
+        }
+    }
+}
+
+/** Stand-in for every place that has no screen yet. */
+@Composable
+fun PlaceholderScreen(modifier: Modifier = Modifier, text: String = stringResource(R.string.placeholder_empty)) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize()) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = LocalInkColors.current.onSurfaceMuted,
+            modifier = Modifier.padding(InkTokens.Size.hitTarget),
+        )
+    }
 }
 
 @Preview(name = "Tablet", widthDp = 1280, heightDp = 800)

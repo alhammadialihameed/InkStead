@@ -85,7 +85,7 @@ pub(crate) fn write_if_changed(path: &Path, bytes: &[u8]) -> Result<bool> {
 /// `:` becomes U+A789 (looks the same), other reserved characters become `-`,
 /// and trailing dots and spaces are removed.
 pub(crate) fn safe_file_stem(title: &str) -> String {
-    let mut out: String = title
+    let mut out: String = crate::text::nfc(title.trim())
         .trim()
         .chars()
         .map(|c| match c {
@@ -110,7 +110,7 @@ pub(crate) fn unique_name(dir: &Path, stem: &str, suffix: &str) -> Result<String
     let existing: Vec<String> = match fs::read_dir(dir) {
         Ok(entries) => entries
             .filter_map(|e| e.ok())
-            .map(|e| e.file_name().to_string_lossy().to_lowercase())
+            .map(|e| crate::text::nfc(&e.file_name().to_string_lossy()).to_lowercase())
             .collect(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e).at(dir),
@@ -123,7 +123,7 @@ pub(crate) fn unique_name(dir: &Path, stem: &str, suffix: &str) -> Result<String
             format!("{stem} ({n}){suffix}")
         };
         if !existing.contains(&candidate.to_lowercase()) {
-            return Ok(candidate);
+            return Ok(crate::text::nfc(&candidate));
         }
         n += 1;
     }

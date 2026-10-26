@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "items_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item"
+        },
+        {
+          "quantity": "other",
+          "value": "%d items"
+        }
+      ]
+    },
+    {
+      "name": "days_left",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Nog %d dag"
+        },
+        {
+          "quantity": "other",
+          "value": "Nog %d dagen"
+        }
+      ]
+    },
+    {
+      "name": "files_imported",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d bestand geïmporteerd"
+        },
+        {
+          "quantity": "other",
+          "value": "%d bestanden geïmporteerd"
+        }
+      ]
+    }
+  ]
+}

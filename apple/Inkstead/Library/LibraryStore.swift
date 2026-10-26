@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Observation
+import SwiftUI
+
+/// What is open full screen over the library.
+enum PresentedItem: Identifiable, Hashable {
+    /// A Markdown note, optionally scrolled to a line (from search or backlinks).
+    case note(path: String, line: Int?)
+    case notebook(NotebookItem)
+    /// Any other file, shown with Quick Look.
+    case file(URL)
+
+    var id: String {
+        switch self {
+        case .note(let path, let line): "note:\(path):\(line ?? -1)"
+        case .notebook(let item): "notebook:\(item.id)"
+        case .file(let url): "file:\(url.path(percentEncoded: false))"
+        }
+    }
+}
+
+/// A short message at the bottom of the screen, optionally with Undo.
+struct LibraryToast: Identifiable, Equatable {
+    let id = UUID()
+    var message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    static func == (a: LibraryToast, b: LibraryToast) -> Bool { a.id == b.id }
+}
+
+/// The open library for the views: the backend, the search index, what is
+/// presented, and the changes the screens reload on. One per app window.
+///
+/// Library calls that can take time (listing, search, reindex) run off the
+/// main thread; the core allows that. Short changes (create, rename, move,
+/// trash) run on the main thread and bump `revision` so every screen reloads.
+@MainActor
+@Observable
+final class LibraryStore {
+    private(set) var backend: LibraryBackend?
+    /// Bumped after every change to the tree; screens reload on it.
+    private(set) var revision = 0
+    private(set) var indexState = IndexState.empty
+    private(set) var isIndexing = false
+    private(set) var tags: [TagInfo] = []
+    private(set) var isLoaded = false
+
+    var presented: PresentedItem?
+    var toast: LibraryToast?
+    var errorMessage: String?
+    var showsQuickSwitcher = false
+    /// A folder to show, from the quick switcher; the shell navigates to it.
+    var folderRequest: String?
+
+    /// The library is a plain folder; for now the app's Documents folder,
+    /// which Files shows as "On My iPad › Inkstead".
+    static var libraryURL: URL {
+        URL.documentsDirectory
+    }
+
+    /// The search index lives in app-private caches, never in the library.
+    static var indexURL: URL {
+        URL.cachesDirectory.appendingPathComponent("Index", isDirectory: true)
+    }
+
+    init(backend: LibraryBackend? = nil) {
+        self.backend = backend
+    }
+
+    func load() {
+        guard !isLoaded else { return }
+        do {
+            if backend == nil {
+                backend = try CoreBridge.openLibrary(path: Self.libraryURL.path(percentEncoded: false))
+            }
+            guard let backend else { return }
+            try? backend.purgeTrash(retentionDays: 30)
+            if ProcessInfo.processInfo.arguments.contains("-demo.seed") {
+                DemoContent.seed(backend)
+            } else if (try? backend.listFolder("", sort: SortSpec()))?.isEmpty ?? false {
+                // A new library starts with one notebook, so there is something to write in.
+                _ = try? backend.createNotebook(in: "", title: L10n.tr("First notebook"))
+            }
+            isLoaded = true
+            attachIndex()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Index
+
+    private func attachIndex() {
+        guard let backend else { return }
+        let dir = Self.indexURL
+        isIndexing = true
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let first = (try? backend.attachIndex(cacheDir: dir.path(percentEncoded: false))) ?? .empty
+            await MainActor.run { self.indexState = first }
+            let status = (try? backend.reindex()) ?? first
+            let tags = (try? backend.tags()) ?? []
+            await MainActor.run {
+                self.indexState = status
+                self.tags = tags
+                self.isIndexing = false
+                self.revision += 1
+            }
+        }
+    }
+
+    /// Reads changes made outside the app; called when the app comes back.
+    func reindex() {
+        guard let backend, isLoaded, !isIndexing else { return }
+        isIndexing = true
+        Task.detached(priority: .utility) {
+            let status = (try? backend.reindex()) ?? .empty
+            let tags = (try? backend.tags()) ?? []
+            await MainActor.run {
+                self.indexState = status
+                self.tags = tags
+                self.isIndexing = false
+                self.revision += 1
+            }
+        }
+    }
+
+    /// Call after any change: screens reload and the tag list updates.
+    func changed() {
+        revision += 1
+        guard let backend else { return }
+        Task.detached(priority: .utility) {
+            let tags = (try? backend.tags()) ?? []
+            await MainActor.run { self.tags = tags }
+        }
+    }
+
+    // MARK: Opening
+
+    func open(_ entry: LibraryEntry, line: Int? = nil) {
+        guard let backend else { return }
+        switch entry.kind {
+        case .folder:
+            folderRequest = entry.path
+        case .note:
+            presented = .note(path: entry.path, line: line)
+        case .notebook:
+            guard let item = entry.notebookItem else { return }
+            presented = .notebook(item)
+        case .file:
+            guard let url = backend.fileURL(for: entry.path) else { return }
+            presented = .file(url)
+        }
+        try? backend.markOpened(entry.path)
+    }
+
+    func open(path: String, line: Int? = nil) {
+        guard let backend, let entry = try? backend.item(path) else {
+            show(L10n.tr("This item is no longer in the library"))
+            return
+        }
+        open(entry, line: line)
+    }
+
+    // MARK: Changes
+
+    @discardableResult
+    private func perform<T>(_ body: (LibraryBackend) throws -> T) -> T? {
+        guard let backend else { return nil }
+        do {
+            let result = try body(backend)
+            changed()
+            return result
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    @discardableResult
+    func createFolder(in parent: String) -> LibraryEntry? {
+        perform { try $0.createFolder(in: parent, name: L10n.tr("New folder")) }
+    }
+
+    @discardableResult
+    func createNote(in parent: String, title: String? = nil) -> LibraryEntry? {
+        perform { try $0.createNote(in: parent, title: title ?? L10n.tr("Untitled")) }
+    }
+
+    @discardableResult
+    func createNotebook(in parent: String) -> LibraryEntry? {
+        perform { try $0.createNotebook(in: parent, title: L10n.tr("Untitled notebook")) }
+    }
+
+    @discardableResult
+    func rename(_ entry: LibraryEntry, to newName: String) -> LibraryEntry? {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != entry.name else { return entry }
+        guard let renamed = perform({ try $0.rename(entry.path, to: name) }) else { return nil }
+        let oldName = entry.name
+        show(L10n.tr("Renamed")) { [weak self] in
+            self?.perform { try $0.rename(renamed.path, to: oldName) }
+        }
+        return renamed
+    }
+
+    @discardableResult
+    func move(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
+        guard entry.parent != folder else { return entry }
+        guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
+        let origin = entry.parent
+        let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
+        show(L10n.tr("Moved to \(folderName)")) { [weak self] in
+            self?.perform { try $0.move(moved.path, to: origin) }
+        }
+        return moved
+    }
+
+    func trash(_ entry: LibraryEntry) {
+        guard let item = perform({ try $0.trash(entry.path) }) else { return }
+        show(L10n.tr("Moved to trash")) { [weak self] in
+            self?.perform { try $0.restoreTrash(id: item.id) }
+        }
+    }
+
+    /// Copies files picked in Files into `folder` (ORG-15, single files).
+    func importFiles(_ urls: [URL], into folder: String) {
+        guard let backend else { return }
+        var imported = 0
+        var failed: [String] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                _ = try backend.importFile(at: url.path(percentEncoded: false), into: folder)
+                imported += 1
+            } catch {
+                failed.append(url.lastPathComponent)
+            }
+        }
+        changed()
+        if !failed.isEmpty {
+            errorMessage = L10n.tr("These files could not be imported: \(failed.joined(separator: ", "))")
+        } else if imported > 0 {
+            show(L10n.tr("Imported \(imported) files"))
+        }
+    }
+
+    func show(_ message: String, undo: (() -> Void)? = nil) {
+        withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) {
+            toast = LibraryToast(message: message, actionTitle: undo == nil ? nil : L10n.tr("Undo"), action: undo)
+        }
+    }
+}
+
+/// Sample content for screenshots and UI tests (`-demo.seed`). Only fills an
+/// empty library.
+enum DemoContent {
+    static func seed(_ backend: LibraryBackend) {
+        // Once per library: the School folder marks that it was seeded.
+        guard (try? backend.item("School")) == nil else { return }
+        do {
+            let school = try backend.createFolder(in: "", name: "School")
+            _ = try backend.createFolder(in: "", name: "Work")
+            _ = try backend.createFolder(in: "", name: "Home")
+            let labs = try backend.createFolder(in: school.path, name: "Lab notes")
+            _ = try backend.createNotebook(in: school.path, title: "Physics: lectures")
+            _ = try backend.createNotebook(in: "", title: "Sketchbook")
+
+            try write(backend, in: labs.path, title: "The pendulum", text: """
+                ---
+                course: Physics 2
+                date: 2026-10-25
+                status: draft
+                tags: [lab]
+                ---
+                # The pendulum
+
+                Second lab of the mechanics unit. The setup follows [[Simple harmonic motion]] and reuses the stand from [[Lab 3 springs]]. Goal: find g from the period.
+
+                ## Method
+
+                - [x] Set up the stand
+                - [ ] Measure each length three times
+                - [ ] Keep the swing small, under 15°
+
+                ## Result
+
+                The period of a small swing depends only on the length: **T = 2π√(L/g)**. Damping is covered in [[Damping]].
+
+                #lab #physics/mechanics
+                """)
+            try write(backend, in: school.path, title: "Simple harmonic motion", text: """
+                # Simple harmonic motion
+
+                Motion where the restoring force is *proportional* to the displacement and points back to the rest position. Springs and small pendulum swings both follow it.
+
+                > For a pendulum, ω² = g/L, which gives the period formula used in the labs.
+
+                #lecture #physics/mechanics
+                """)
+            try write(backend, in: labs.path, title: "Lab 3 springs", text: """
+                # Lab 3: springs
+
+                A spring with a mass is the cleanest case of simple harmonic motion. See [[The pendulum]] for the next lab.
+
+                #lab
+                """)
+            try write(backend, in: "", title: "ملاحظات المحاضرة", text: """
+                # ملاحظات المحاضرة
+
+                الحركة التوافقية البسيطة هي حركة تتناسب فيها القوة المعيدة مع الإزاحة. راجع [[Simple harmonic motion]].
+
+                #فيزياء
+                """)
+        } catch {
+            // Sample content is best effort.
+        }
+    }
+
+    private static func write(_ backend: LibraryBackend, in folder: String, title: String, text: String) throws {
+        let entry = try backend.createNote(in: folder, title: title)
+        let note = try backend.openNote(entry.path)
+        try note.setText(text)
+        try note.save()
+    }
+}

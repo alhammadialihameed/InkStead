@@ -4,6 +4,7 @@ import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want 
 import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { AppSettings } from '../common/AppSettings';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 
@@ -12,13 +13,21 @@ const TAG = 'Inkstead';
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,
+      this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    AppSettings.init(this.context);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
   }
 
-  /** The editor watches this key and saves the open page. */
+  /** The editors watch this key and save. */
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
+  }
+
+  /** The library watches this key and brings the index up to date (files may have changed). */
+  onForeground(): void {
+    AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
   }
 
   onConfigurationUpdate(config: Configuration): void {
@@ -42,8 +51,13 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
+  /** The system mode, unless Settings forces Light or Dark (then the forced one). */
   private storeColorMode(mode: ConfigurationConstant.ColorMode | undefined): void {
-    AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, mode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    const system = mode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+    if (AppSettings.theme() === 'system') {
+      AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE, system);
+    }
+    AppStorage.setOrCreate<number>(AppKeys.COLOR_MODE, AppSettings.effectiveColorMode(system));
   }
 
   /** Window sizes arrive in px; breakpoints are in vp. */

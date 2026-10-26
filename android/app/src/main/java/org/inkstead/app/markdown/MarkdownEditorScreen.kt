@@ -1,0 +1,754 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.markdown
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.library.MarkdownEditing
+import org.inkstead.app.library.MdSpan
+import org.inkstead.app.library.MdSpanKind
+import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.NoteSession
+import org.inkstead.app.library.NoteView
+import org.inkstead.app.library.TextEdit
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.PlaceholderScreen
+import org.inkstead.app.ui.folderLabel
+import org.inkstead.app.ui.iconFor
+import org.inkstead.app.ui.isolate
+
+/** Where the editor sends the user. */
+class NoteNavigation(
+    val onBack: () -> Unit,
+    /** Opens a library item (note, notebook) from a link or a backlink; [line] for notes. */
+    val onOpenPath: (path: String, line: Int?) -> Unit,
+    val onTag: (String) -> Unit,
+)
+
+/**
+ * The Markdown editor (MD-01): the title bar, the text in source or live preview, or the reading
+ * view, the formatting bar, wikilink completion, and the outline and info panels.
+ */
+@Composable
+fun MarkdownEditorScreen(
+    repository: InkRepository,
+    settings: AppSettings,
+    path: String,
+    line: Int?,
+    dark: Boolean,
+    navigation: NoteNavigation,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val opened = remember(path) {
+        runCatching {
+            repository.openNote(path) { scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_note_save_failed)) } }
+        }.getOrNull()
+    }
+    if (opened == null) {
+        BackHandler(onBack = navigation.onBack)
+        PlaceholderScreen(text = stringResource(R.string.note_error))
+        return
+    }
+    val (session, saver) = opened
+    DisposableEffect(session) {
+        onDispose { saver.shutdown() }
+    }
+    LaunchedEffect(session) {
+        runCatching { repository.io { markOpened(path) } }
+        repository.changed()
+    }
+    // Save when the app goes to the background.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, session) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) session.flush() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    NoteEditor(repository, settings, session, line, dark, snackbar, navigation, modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NoteEditor(
+    repository: InkRepository,
+    settings: AppSettings,
+    session: NoteSession,
+    line: Int?,
+    dark: Boolean,
+    snackbar: SnackbarHostState,
+    navigation: NoteNavigation,
+    modifier: Modifier,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val path = session.path
+    val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
+    var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
+    var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
+    var view by remember(session) { mutableStateOf(settings.noteView(path)) }
+    var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
+    var canUndo by remember(session) { mutableStateOf(session.canUndo) }
+    var canRedo by remember(session) { mutableStateOf(session.canRedo) }
+    var outlineOpen by remember { mutableStateOf(false) }
+    var infoOpen by remember { mutableStateOf(false) }
+    var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    var page by remember { mutableStateOf<String?>(null) }
+    val focus = remember { FocusRequester() }
+    val title = session.title
+
+    // Spans come from the core, off the main thread; the field shows the last ones until then.
+    LaunchedEffect(value.text) {
+        val text = value.text
+        spans = withContext(Dispatchers.Default) { runCatching { repository.core.markdownSpans(text) }.getOrDefault(emptyList()) }
+    }
+    val properties = remember(value.text) {
+        runCatching { repository.core.noteProperties(value.text) }.getOrDefault(emptyList())
+    }
+    LaunchedEffect(view, value.text, dark) {
+        if (view != NoteView.Reading) return@LaunchedEffect
+        val text = value.text
+        val body = withContext(Dispatchers.Default) { runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("") }
+        page = readingPage(body, ink, dark)
+    }
+    val query = if (view != NoteView.Reading && value.selection.collapsed) {
+        MarkdownEditing.wikilinkQuery(value.text, value.selection.start)
+    } else {
+        null
+    }
+    val queryText = query?.let { value.text.substring(it) }
+    LaunchedEffect(queryText) {
+        if (queryText == null) {
+            suggestions = emptyList()
+            return@LaunchedEffect
+        }
+        delay(60)
+        suggestions = runCatching { repository.io { quickSwitch(queryText, 8) } }.getOrDefault(emptyList())
+            .filter { it.path != path }
+    }
+    LaunchedEffect(session) {
+        if (line != null && view != NoteView.Reading) runCatching { focus.requestFocus() }
+    }
+
+    fun refreshHistory() {
+        canUndo = session.canUndo
+        canRedo = session.canRedo
+    }
+
+    fun apply(edit: TextEdit) {
+        val next = TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd))
+        if (next.text != value.text) session.edit(next.text)
+        value = next
+        refreshHistory()
+    }
+
+    fun current() = TextEdit(value.text, value.selection.start, value.selection.end)
+
+    fun onValueChange(new: TextFieldValue) {
+        var next = new
+        if (new.text != value.text) {
+            val change = MarkdownEditing.diff(value.text, new.text)
+            if (change != null && change.len == 0 && change.inserted == "\n" && new.selection.collapsed) {
+                MarkdownEditing.continueList(TextEdit(new.text, new.selection.start))?.let { e ->
+                    next = TextFieldValue(e.text, TextRange(e.selStart))
+                }
+            }
+            session.edit(next.text)
+            refreshHistory()
+        }
+        value = next
+    }
+
+    fun undo() {
+        session.undo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
+        refreshHistory()
+    }
+
+    fun redo() {
+        session.redo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
+        refreshHistory()
+    }
+
+    fun setView(new: NoteView) {
+        if (new != NoteView.Reading) lastEditView = new
+        view = new
+        settings.setNoteView(path, new)
+    }
+
+    /** Opens a wikilink target, or makes the note in this note's folder when it is missing. */
+    fun openTarget(target: String) {
+        scope.launch {
+            val resolved = runCatching { repository.io { resolveLink(target, path) } }.getOrNull()
+            if (resolved != null) {
+                navigation.onOpenPath(resolved, null)
+                return@launch
+            }
+            val name = LibraryPaths.cleanName(target) ?: return@launch
+            runCatching { repository.io { createNote(LibraryPaths.parentOf(path), name) } }
+                .onSuccess {
+                    repository.changed()
+                    navigation.onOpenPath(it.path, null)
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+        }
+    }
+
+    fun complete(target: String) {
+        val q = query ?: return
+        apply(MarkdownEditing.completeWikilink(current(), q, target))
+        suggestions = emptyList()
+    }
+
+    fun linkName(item: LibraryItem): String =
+        if (item.kind == ItemKind.File) LibraryPaths.fileName(item.path) else item.name
+
+    /** Turns an unlinked mention into a wikilink in the other note. */
+    fun linkMention(ref: LinkRef) {
+        scope.launch {
+            runCatching {
+                repository.io {
+                    val other = openNote(ref.sourcePath)
+                    val text = other.text()
+                    val start = MarkdownEditing.offsetOfLine(text, ref.line)
+                    val end = MarkdownEditing.lineEnd(text, start)
+                    val at = text.substring(start, end).indexOf(title, ignoreCase = true)
+                    if (at >= 0) {
+                        other.replace(start + at, title.length, "[[${text.substring(start + at, start + at + title.length)}]]")
+                        other.save()
+                    }
+                }
+            }.onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+            repository.changed()
+        }
+    }
+
+    BackHandler {
+        when {
+            infoOpen -> infoOpen = false
+            outlineOpen -> outlineOpen = false
+            else -> navigation.onBack()
+        }
+    }
+
+    val shortcuts = Modifier.onPreviewKeyEvent { e ->
+        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (e.key == Key.Tab && view != NoteView.Reading && !e.isCtrlPressed) {
+            val edit = current()
+            val lineStart = MarkdownEditing.lineStart(edit.text, edit.selMin)
+            val onList = Regex("^[ \\t]*([-*+]|\\d+[.)]) ").containsMatchIn(edit.text.substring(lineStart, MarkdownEditing.lineEnd(edit.text, lineStart)))
+            if (onList || e.isShiftPressed) {
+                apply(MarkdownEditing.indent(edit, outdent = e.isShiftPressed))
+                return@onPreviewKeyEvent true
+            }
+            return@onPreviewKeyEvent false
+        }
+        if (!e.isCtrlPressed) return@onPreviewKeyEvent false
+        when {
+            e.key == Key.Z && e.isShiftPressed -> { redo(); true }
+            e.key == Key.Z -> { undo(); true }
+            e.key == Key.Y -> { redo(); true }
+            e.key == Key.E -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
+            view == NoteView.Reading -> false
+            e.key == Key.B -> { apply(MarkdownEditing.wrap(current(), "**")); true }
+            e.key == Key.I -> { apply(MarkdownEditing.wrap(current(), "*")); true }
+            e.key == Key.K -> { apply(MarkdownEditing.insertLink(current())); true }
+            e.key == Key.L -> { apply(MarkdownEditing.insertWikilink(current())); true }
+            else -> false
+        }
+    }
+
+    val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
+    val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
+    fun jump(offset: Int) {
+        outlineOpen = false
+        if (view == NoteView.Reading) setView(lastEditView)
+        value = value.copy(selection = TextRange(offset.coerceIn(0, value.text.length)))
+        runCatching { focus.requestFocus() }
+    }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(ink.surface)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .then(shortcuts)
+            .testTag("markdownEditor"),
+    ) {
+        val wide = maxWidth >= 840.dp
+        Column(Modifier.fillMaxSize()) {
+            NoteTitleBar(
+                title = title,
+                folder = LibraryPaths.parentOf(path),
+                view = view,
+                canUndo = canUndo,
+                canRedo = canRedo,
+                outlineOpen = outlineOpen,
+                infoOpen = infoOpen,
+                onBack = navigation.onBack,
+                onOutline = { outlineOpen = !outlineOpen },
+                onInfo = { infoOpen = !infoOpen },
+                onUndo = ::undo,
+                onRedo = ::redo,
+                onView = ::setView,
+            )
+            HorizontalDivider(color = ink.outline)
+            Row(Modifier.weight(1f)) {
+                if (wide && outlineOpen) {
+                    OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    if (view == NoteView.Reading) {
+                        if (properties.isNotEmpty()) {
+                            PropertiesBlock(properties, Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp))
+                        }
+                        page?.let { html ->
+                            ReadingView(
+                                page = html,
+                                baseUrl = repository.fileOf("")?.toURI()?.toString(),
+                                background = ink.surface,
+                                onLink = { link ->
+                                    when (link) {
+                                        is ReadingLink.Open -> navigation.onOpenPath(link.path, null)
+                                        is ReadingLink.Create -> openTarget(link.name)
+                                        is ReadingLink.Tag -> navigation.onTag(link.tag)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else {
+                        val colors = MarkdownColors.from(ink, dark)
+                        val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
+                        val styled = remember(value.text, spans, view, selection, colors) {
+                            styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            BasicTextField(
+                                value = value,
+                                onValueChange = ::onValueChange,
+                                textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
+                                cursorBrush = SolidColor(ink.accent),
+                                visualTransformation = MarkdownTransformation(styled),
+                                decorationBox = { inner ->
+                                    Box {
+                                        if (value.text.isEmpty()) {
+                                            Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
+                                        }
+                                        inner()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                    .focusRequester(focus)
+                                    .testTag("noteText"),
+                            )
+                        }
+                        AnimatedVisibility(visible = suggestions.isNotEmpty() || queryText != null) {
+                            LinkSuggestions(
+                                query = queryText.orEmpty(),
+                                items = suggestions,
+                                onPick = { complete(linkName(it)) },
+                                onCreate = { name ->
+                                    scope.launch {
+                                        runCatching { repository.io { createNote(LibraryPaths.parentOf(path), name) } }
+                                            .onSuccess {
+                                                repository.changed()
+                                                complete(it.name)
+                                            }
+                                    }
+                                },
+                            )
+                        }
+                        FormattingBar(
+                            onAction = { action -> apply(action(current())) },
+                            link = MarkdownEditing.wikilinkAt(value.text, value.selection.start),
+                            tag = tagAt(value.text, spans, value.selection.start),
+                            onOpenLink = ::openTarget,
+                            onTag = navigation.onTag,
+                            modifier = Modifier.imePadding(),
+                        )
+                    }
+                }
+                if (wide && infoOpen && info != null) {
+                    Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                    InfoPanel(
+                        info = info,
+                        onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
+                        onTag = navigation.onTag,
+                        onLinkMention = ::linkMention,
+                        modifier = Modifier.width(320.dp).fillMaxHeight(),
+                    )
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+
+        if (!wide && outlineOpen) {
+            ModalBottomSheet(onDismissRequest = { outlineOpen = false }, containerColor = ink.surfaceRaised) {
+                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp))
+            }
+        }
+        if (!wide && infoOpen && info != null) {
+            ModalBottomSheet(onDismissRequest = { infoOpen = false }, containerColor = ink.surfaceRaised) {
+                InfoPanel(
+                    info = info,
+                    onOpenRef = {
+                        infoOpen = false
+                        navigation.onOpenPath(it.sourcePath, it.line)
+                    },
+                    onTag = navigation.onTag,
+                    onLinkMention = ::linkMention,
+                    modifier = Modifier.heightIn(max = 560.dp),
+                )
+            }
+        }
+    }
+}
+
+/** The tag under the cursor ("a/b"), for the formatting bar's chip. */
+private fun tagAt(text: String, spans: List<MdSpan>, offset: Int): String? =
+    spans.firstOrNull { it.kind == MdSpanKind.Tag && offset in it.start..it.end && it.end <= text.length }
+        ?.let { text.substring(it.start, it.end).removePrefix("#") }
+
+@Composable
+private fun rememberNoteInfo(
+    repository: InkRepository,
+    path: String,
+    properties: List<NoteProperty>,
+    text: String,
+    spans: List<MdSpan>,
+): NoteInfo {
+    var refs by remember(path) { mutableStateOf<Pair<List<LinkRef>, List<LinkRef>>>(emptyList<LinkRef>() to emptyList()) }
+    LaunchedEffect(path, repository.revision) {
+        refs = runCatching { repository.io { backlinks(path) to unlinkedMentions(path) } }
+            .getOrDefault(emptyList<LinkRef>() to emptyList())
+    }
+    // Tags from the core's spans and the "tags" property; the app does not parse Markdown itself.
+    val tags = remember(text, spans, properties) {
+        val inText = spans.filter { it.kind == MdSpanKind.Tag && it.end <= text.length }
+            .map { text.substring(it.start, it.end).removePrefix("#") }
+        val inProperties = properties.filter { it.key == "tags" }
+            .flatMap { propertyText(it.value).split(',') }
+            .map { it.trim().removePrefix("#") }
+        (inText + inProperties).filter { it.isNotEmpty() }.distinct()
+    }
+    return NoteInfo(properties, tags, refs.first, refs.second, path)
+}
+
+@Composable
+private fun NoteTitleBar(
+    title: String,
+    folder: String,
+    view: NoteView,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    outlineOpen: Boolean,
+    infoOpen: Boolean,
+    onBack: () -> Unit,
+    onOutline: () -> Unit,
+    onInfo: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onView: (NoteView) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var viewMenu by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .background(ink.surface)
+            .padding(horizontal = Spacing.s3),
+    ) {
+        BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "noteBack")
+        BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Text(
+                folderLabel(context, folder),
+                style = MaterialTheme.typography.labelSmall,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+            )
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("noteTitle"),
+            )
+        }
+        BarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, onClick = onUndo, tag = "noteUndo")
+        BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
+        Box {
+            BarButton(
+                when (view) {
+                    NoteView.Source -> R.drawable.ic_code
+                    NoteView.Live -> R.drawable.ic_text
+                    NoteView.Reading -> R.drawable.ic_eye
+                },
+                R.string.view_mode,
+                onClick = { viewMenu = true },
+                tag = "viewMode",
+            )
+            DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
+                listOf(
+                    NoteView.Source to R.string.view_source,
+                    NoteView.Live to R.string.view_live,
+                    NoteView.Reading to R.string.view_reading,
+                ).forEach { (mode, label) ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(label)) },
+                        trailingIcon = { if (mode == view) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            viewMenu = false
+                            onView(mode)
+                        },
+                        modifier = Modifier.testTag("view-${mode.name}"),
+                    )
+                }
+            }
+        }
+        BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
+    }
+}
+
+@Composable
+private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (pressed) ink.accentContainer else Color.Transparent,
+            contentColor = if (pressed) ink.onAccentContainer else ink.onSurface,
+            disabledContentColor = ink.onSurfaceMuted.copy(alpha = 0.5f),
+        ),
+        modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+    ) {
+        Icon(painterResource(icon), contentDescription = stringResource(label))
+    }
+}
+
+/** The note picker for `[[`: matching notes, and "Create note" for a new name. */
+@Composable
+private fun LinkSuggestions(query: String, items: List<LibraryItem>, onPick: (LibraryItem) -> Unit, onCreate: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val name = LibraryPaths.cleanName(query)
+    Surface(color = ink.surfaceRaised, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().testTag("linkSuggestions")) {
+        Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(R.string.link_to_note),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            )
+            items.forEach { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onPick(item) }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = Spacing.s4),
+                ) {
+                    Icon(painterResource(iconFor(item.kind, item.path)), contentDescription = null, tint = ink.onSurfaceMuted)
+                    Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(folderLabel(LocalContext.current, item.parent), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1)
+                }
+            }
+            if (name != null && items.none { it.name.equals(name, ignoreCase = true) }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onCreate(name) }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = Spacing.s4)
+                        .testTag("createLinked"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
+                    Text(stringResource(R.string.create_note_named, isolate(name)), style = MaterialTheme.typography.bodyLarge, color = ink.accent)
+                }
+            }
+        }
+    }
+}
+
+/** The formatting bar above the keyboard (MD-01): the common actions, plus link and tag chips. */
+@Composable
+private fun FormattingBar(
+    onAction: ((TextEdit) -> TextEdit) -> Unit,
+    link: String?,
+    tag: String?,
+    onOpenLink: (String) -> Unit,
+    onTag: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    Surface(color = ink.surfaceRaised, modifier = modifier.fillMaxWidth().testTag("formattingBar")) {
+        Column {
+            HorizontalDivider(color = ink.outline)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.s2),
+            ) {
+                if (link != null) {
+                    Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+                }
+                if (tag != null) {
+                    Chip(isolate("#$tag")) { onTag(tag) }
+                }
+                FormatButton("H", R.string.format_heading) { onAction(MarkdownEditing::cycleHeading) }
+                FormatButton("B", R.string.format_bold) { onAction { MarkdownEditing.wrap(it, "**") } }
+                FormatButton("I", R.string.format_italic) { onAction { MarkdownEditing.wrap(it, "*") } }
+                FormatButton("S", R.string.format_strike) { onAction { MarkdownEditing.wrap(it, "~~") } }
+                FormatButton("==", R.string.format_highlight) { onAction { MarkdownEditing.wrap(it, "==") } }
+                FormatButton("`", R.string.format_code) { onAction { MarkdownEditing.wrap(it, "`") } }
+                FormatButton("[ ]( )", R.string.format_link) { onAction(MarkdownEditing::insertLink) }
+                FormatButton("[[ ]]", R.string.format_wikilink) { onAction(MarkdownEditing::insertWikilink) }
+                FormatButton("☐", R.string.format_task) { onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") } }
+                FormatButton("•", R.string.format_bullets) { onAction { MarkdownEditing.toggleLinePrefix(it, "- ") } }
+                FormatButton("1.", R.string.format_numbers) { onAction { MarkdownEditing.toggleLinePrefix(it, "1. ") } }
+                FormatButton("❝", R.string.format_quote) { onAction { MarkdownEditing.toggleLinePrefix(it, "> ") } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FormatButton(symbol: String, label: Int, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    val description = stringResource(label)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .widthIn(min = 44.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = Spacing.s2),
+    ) {
+        Text(symbol, style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+    }
+}
+
+@Composable
+private fun Chip(text: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Surface(
+        color = ink.accentContainer,
+        contentColor = ink.onAccentContainer,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .padding(end = Spacing.s2)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("linkChip"),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+    }
+}

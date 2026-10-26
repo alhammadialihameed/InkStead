@@ -16,17 +16,44 @@ import org.inkstead.app.ink.PenPreset
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
+import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.library.MdSpan
+import org.inkstead.app.library.MdSpanKind
+import org.inkstead.app.library.NoteHandle
+import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.SearchHit
+import org.inkstead.app.library.SortField
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TrashEntry
 import org.inkstead.core.InkLibrary
+import org.inkstead.core.InkNote
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.coreVersion as ffiCoreVersion
+import org.inkstead.core.markdownHtml as ffiMarkdownHtml
+import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.newDeviceId as ffiNewDeviceId
+import org.inkstead.core.noteProperties as ffiNoteProperties
 import org.inkstead.core.openLibrary as ffiOpenLibrary
 import org.inkstead.core.openLibraryAsDevice as ffiOpenLibraryAsDevice
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
 import org.inkstead.core.Affine as FfiAffine
+import org.inkstead.core.IndexStatus as FfiIndexStatus
+import org.inkstead.core.ItemKind as FfiItemKind
+import org.inkstead.core.LibraryItem as FfiLibraryItem
+import org.inkstead.core.LinkRef as FfiLinkRef
+import org.inkstead.core.MdSpan as FfiMdSpan
+import org.inkstead.core.MdSpanKind as FfiMdSpanKind
+import org.inkstead.core.SearchHit as FfiSearchHit
+import org.inkstead.core.SortField as FfiSortField
+import org.inkstead.core.SortOrder as FfiSortOrder
+import org.inkstead.core.TrashEntry as FfiTrashEntry
 import org.inkstead.core.InkPoint as FfiInkPoint
 import org.inkstead.core.PageChange as FfiPageChange
 import org.inkstead.core.PageSummary as FfiPageSummary
@@ -39,7 +66,11 @@ import org.inkstead.core.StrokeView as FfiStrokeView
 /**
  * [InkCore] on top of the UniFFI bindings of inkstead-ffi. Only translates types; every decision
  * is the core's. CoreBridge finds this object by name, so it is only compiled when the bindings
- * exist (see app/build.gradle.kts).
+ * exist and carry the M2 library API (see app/build.gradle.kts).
+ *
+ * UniFFI names: records are data classes with camelCase fields, enums are UPPER_SNAKE_CASE,
+ * unsigned integers are Kotlin UInt, ULong and UByte, and InksteadError is thrown as
+ * InksteadException.
  */
 object NativeCore : InkCore {
     override val isNative: Boolean = true
@@ -55,6 +86,13 @@ object NativeCore : InkCore {
         ffiStrokeOutline(style.toFfi(), points.map { it.toFfi() }).toFloatArray()
 
     override fun builtinTemplates(): List<String> = ffiBuiltinTemplates()
+
+    override fun markdownSpans(text: String): List<MdSpan> = ffiMarkdownSpans(text).map { it.toApp() }
+
+    override fun markdownHtml(text: String, notePath: String): String = ffiMarkdownHtml(text, notePath)
+
+    override fun noteProperties(text: String): List<NoteProperty> =
+        ffiNoteProperties(text).map { NoteProperty(key = it.key, value = it.value) }
 }
 
 private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
@@ -69,6 +107,83 @@ private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
     override fun penPresets(): List<PenPreset> = lib.penPresets().map { it.toApp() }
 
     override fun setPenPresets(presets: List<PenPreset>) = lib.setPenPresets(presets.map { it.toFfi() })
+
+    override fun listFolder(path: String, sort: SortOrder): List<LibraryItem> =
+        lib.listFolder(path, sort.toFfi()).map { it.toApp() }
+
+    override fun item(path: String): LibraryItem = lib.item(path).toApp()
+
+    override fun createFolder(parent: String, name: String): LibraryItem = lib.createFolder(parent, name).toApp()
+
+    override fun createNote(parent: String, title: String): LibraryItem = lib.createNote(parent, title).toApp()
+
+    override fun createNotebookIn(parent: String, title: String): LibraryItem =
+        lib.createNotebookIn(parent, title).toApp()
+
+    override fun renameItem(path: String, newName: String): LibraryItem = lib.renameItem(path, newName).toApp()
+
+    override fun moveItem(path: String, newParent: String): LibraryItem = lib.moveItem(path, newParent).toApp()
+
+    override fun importFile(sourcePath: String, parent: String): LibraryItem = lib.importFile(sourcePath, parent).toApp()
+
+    override fun trashItem(path: String): TrashEntry = lib.trashItem(path).toApp()
+
+    override fun listTrash(): List<TrashEntry> = lib.listTrash().map { it.toApp() }
+
+    override fun restoreTrash(id: String): LibraryItem = lib.restoreTrash(id).toApp()
+
+    override fun deleteTrash(id: String) = lib.deleteTrash(id)
+
+    override fun emptyTrash() = lib.emptyTrash()
+
+    override fun purgeTrash(retentionDays: Int): Int = lib.purgeTrash(retentionDays.coerceAtLeast(0).toUInt()).toInt()
+
+    override fun openNote(path: String): NoteHandle = NativeNote(lib.openNote(path))
+
+    override fun attachIndex(cacheDir: String): IndexStatus = lib.attachIndex(cacheDir).toApp()
+
+    override fun reindex(): IndexStatus = lib.reindex().toApp()
+
+    override fun search(query: String, limit: Int): List<SearchHit> = lib.search(query, limit.toLimit()).map { it.toApp() }
+
+    override fun quickSwitch(query: String, limit: Int): List<LibraryItem> =
+        lib.quickSwitch(query, limit.toLimit()).map { it.toApp() }
+
+    override fun markOpened(path: String) = lib.markOpened(path)
+
+    override fun recent(limit: Int): List<LibraryItem> = lib.recent(limit.toLimit()).map { it.toApp() }
+
+    override fun backlinks(path: String): List<LinkRef> = lib.backlinks(path).map { it.toApp() }
+
+    override fun unlinkedMentions(path: String): List<LinkRef> = lib.unlinkedMentions(path).map { it.toApp() }
+
+    override fun resolveLink(target: String, fromPath: String): String? = lib.resolveLink(target, fromPath)
+
+    override fun tags(): List<TagCount> = lib.tags().map { TagCount(tag = it.tag, count = it.count.toInt()) }
+
+    override fun itemsWithTag(tag: String): List<LibraryItem> = lib.itemsWithTag(tag).map { it.toApp() }
+}
+
+private class NativeNote(private val note: InkNote) : NoteHandle {
+    override fun path(): String = note.path()
+
+    override fun title(): String = note.title()
+
+    override fun text(): String = note.text()
+
+    override fun replace(start: Int, len: Int, text: String) = note.replace(start.toUInt(), len.toUInt(), text)
+
+    override fun setText(text: String) = note.setText(text)
+
+    override fun undo(): Boolean = note.undo()
+
+    override fun redo(): Boolean = note.redo()
+
+    override fun canUndo(): Boolean = note.canUndo()
+
+    override fun canRedo(): Boolean = note.canRedo()
+
+    override fun save() = note.save()
 }
 
 private class NativeNotebook(private val nb: InkNotebook) : InkNotebookHandle {
@@ -179,3 +294,87 @@ private fun FfiPenPreset.toApp() = PenPreset(id = id, name = name, style = style
 private fun PenPreset.toFfi() = FfiPenPreset(id = id, name = name, style = style.toFfi())
 
 private fun Affine.toFfi() = FfiAffine(a = a, b = b, c = c, d = d, tx = tx, ty = ty)
+
+private fun Int.toLimit(): UInt = coerceAtLeast(0).toUInt()
+
+private fun FfiItemKind.toApp(): ItemKind = when (this) {
+    FfiItemKind.FOLDER -> ItemKind.Folder
+    FfiItemKind.NOTEBOOK -> ItemKind.Notebook
+    FfiItemKind.NOTE -> ItemKind.Note
+    FfiItemKind.FILE -> ItemKind.File
+}
+
+private fun SortField.toFfi(): FfiSortField = when (this) {
+    SortField.Name -> FfiSortField.NAME
+    SortField.Modified -> FfiSortField.MODIFIED
+    SortField.Created -> FfiSortField.CREATED
+    SortField.Size -> FfiSortField.SIZE
+    SortField.Kind -> FfiSortField.KIND
+}
+
+private fun SortOrder.toFfi() = FfiSortOrder(field = field.toFfi(), ascending = ascending, foldersFirst = foldersFirst)
+
+private fun FfiLibraryItem.toApp() = LibraryItem(
+    path = path,
+    name = name,
+    kind = kind.toApp(),
+    parent = parent,
+    modifiedMs = modifiedMs,
+    createdMs = createdMs,
+    size = size.toLong(),
+    childCount = childCount.toInt(),
+    notebookId = notebookId,
+)
+
+private fun FfiTrashEntry.toApp() = TrashEntry(
+    id = id,
+    name = name,
+    kind = kind.toApp(),
+    originalParent = originalParent,
+    trashedMs = trashedMs,
+    daysLeft = daysLeft.toInt(),
+)
+
+private fun FfiIndexStatus.toApp() = IndexStatus(indexed = indexed.toInt(), total = total.toInt(), ready = ready)
+
+private fun FfiSearchHit.toApp() = SearchHit(
+    path = path,
+    title = title,
+    kind = kind.toApp(),
+    snippet = snippet,
+    line = line.toInt(),
+)
+
+private fun FfiLinkRef.toApp() = LinkRef(
+    sourcePath = sourcePath,
+    sourceTitle = sourceTitle,
+    line = line.toInt(),
+    context = context,
+)
+
+private fun FfiMdSpan.toApp() = MdSpan(start = start.toInt(), end = end.toInt(), kind = kind.toApp(), level = level.toInt())
+
+private fun FfiMdSpanKind.toApp(): MdSpanKind = when (this) {
+    FfiMdSpanKind.HEADING -> MdSpanKind.Heading
+    FfiMdSpanKind.BOLD -> MdSpanKind.Bold
+    FfiMdSpanKind.ITALIC -> MdSpanKind.Italic
+    FfiMdSpanKind.STRIKE -> MdSpanKind.Strike
+    FfiMdSpanKind.HIGHLIGHT -> MdSpanKind.Highlight
+    FfiMdSpanKind.INLINE_CODE -> MdSpanKind.InlineCode
+    FfiMdSpanKind.CODE_BLOCK -> MdSpanKind.CodeBlock
+    FfiMdSpanKind.QUOTE -> MdSpanKind.Quote
+    FfiMdSpanKind.LIST_MARKER -> MdSpanKind.ListMarker
+    FfiMdSpanKind.TASK_OPEN -> MdSpanKind.TaskOpen
+    FfiMdSpanKind.TASK_DONE -> MdSpanKind.TaskDone
+    FfiMdSpanKind.LINK -> MdSpanKind.Link
+    FfiMdSpanKind.WIKILINK -> MdSpanKind.Wikilink
+    FfiMdSpanKind.EMBED -> MdSpanKind.Embed
+    FfiMdSpanKind.TAG -> MdSpanKind.Tag
+    FfiMdSpanKind.URL -> MdSpanKind.Url
+    FfiMdSpanKind.FRONT_MATTER -> MdSpanKind.FrontMatter
+    FfiMdSpanKind.RULE -> MdSpanKind.Rule
+    FfiMdSpanKind.TABLE -> MdSpanKind.Table
+    FfiMdSpanKind.MATH -> MdSpanKind.Math
+    FfiMdSpanKind.COMMENT -> MdSpanKind.Comment
+    FfiMdSpanKind.SYNTAX -> MdSpanKind.Syntax
+}

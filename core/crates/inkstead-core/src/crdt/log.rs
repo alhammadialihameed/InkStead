@@ -303,6 +303,25 @@ impl CrdtLog {
         Ok(out)
     }
 
+    /// The ids of all documents that have at least one update or snapshot
+    /// record, read in one pass over the log.
+    pub fn doc_ids(&self) -> Result<std::collections::HashSet<String>> {
+        let mut out = std::collections::HashSet::new();
+        for (_, path) in self.all_segments()? {
+            let bytes = fs::read(&path).at(&path)?;
+            let (records, _) = parse_segment(&bytes, &path)?;
+            out.extend(
+                records
+                    .into_iter()
+                    .filter(|r| {
+                        r.kind == RecordKind::Update as u8 || r.kind == RecordKind::Snapshot as u8
+                    })
+                    .map(|r| r.doc_id),
+            );
+        }
+        Ok(out)
+    }
+
     fn all_segments(&self) -> Result<Vec<(u32, PathBuf)>> {
         let entries = match fs::read_dir(&self.root) {
             Ok(entries) => entries,

@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+
+    <!-- App frame -->
+    <string name="search">Zoeken</string>
+    <string name="recent">Recent</string>
+    <string name="pinned">Vastgezet</string>
+    <string name="all_notes">Alle notities</string>
+    <string name="folders">Mappen</string>
+    <string name="tags">Tags</string>
+    <string name="voice_notes">Spraaknotities</string>
+    <string name="study">Studeren</string>
+    <string name="tasks">Taken</string>
+    <string name="trash">Prullenbak</string>
+    <string name="today">Vandaag</string>
+    <string name="notes">Notities</string>
+    <string name="voice">Spraak</string>
+    <string name="settings">Instellingen</string>
+    <string name="back">Terug</string>
+    <string name="open_sidebar">Zijbalk openen</string>
+    <string name="quick_open">Snel openen</string>
+    <string name="expand">Uitklappen</string>
+    <string name="collapse">Inklappen</string>
+    <string name="sync_status_up_to_date">Gesynchroniseerd, bijgewerkt</string>
+    <string name="no_folders">Nog geen mappen</string>
+    <string name="placeholder_empty">Hier staat nog niets</string>
+
+    <!-- Settings -->
+    <string name="settings_general">Algemeen</string>
+    <string name="settings_language">Taal</string>
+    <string name="settings_language_hint">Geldt alleen voor Inkstead. Je notities veranderen niet.</string>
+    <string name="language_system">Systeemtaal</string>
+    <string name="settings_appearance">Weergave</string>
+    <string name="settings_theme">Thema</string>
+    <string name="theme_system">Zoals het systeem</string>
+    <string name="theme_light">Licht</string>
+    <string name="theme_dark">Donker</string>
+    <string name="settings_sync_and_devices">Synchronisatie en apparaten</string>
+    <string name="settings_about">Over</string>
+    <string name="about_app_version">App-versie</string>
+    <string name="about_core_version">Kernversie</string>
+    <string name="about_core_stub">%1$s (stub, native kern niet meegeleverd)</string>
+    <string name="about_license">Licentie</string>
+
+    <!-- Library -->
+    <string name="new_action">Nieuw</string>
+    <string name="import_action">Importeren</string>
+    <string name="new_notebook">Nieuw notitieboek</string>
+    <string name="new_note">Nieuwe notitie</string>
+    <string name="new_folder">Nieuwe map</string>
+    <string name="new_folder_name">Nieuwe map</string>
+    <string name="new_note_name">Naamloos</string>
+    <string name="first_notebook_title">Mijn notitieboek</string>
+    <string name="create">Maken</string>
+    <string name="kind_folder">Map</string>
+    <string name="kind_notebook">Notitieboek</string>
+    <string name="kind_note">Markdown-notitie</string>
+    <string name="kind_file">Bestand</string>
+    <string name="library_error">De bibliotheek kon niet worden geopend.</string>
+    <string name="empty_library">Hier staat nog niets. Begin met schrijven.</string>
+    <string name="empty_folder">Deze map is leeg.</string>
+    <string name="empty_recent">Notities die je opent, verschijnen hier.</string>
+    <string name="empty_pinned">Zet notities vast om ze hier te zien.</string>
+    <string name="empty_tags">Gebruik #tags in je notities.</string>
+    <string name="empty_trash">De prullenbak is leeg.</string>
+    <string name="sort">Sorteren</string>
+    <string name="sort_name">Naam</string>
+    <string name="sort_modified">Gewijzigd</string>
+    <string name="sort_created">Gemaakt</string>
+    <string name="sort_size">Grootte</string>
+    <string name="sort_kind">Soort</string>
+    <string name="sort_ascending">Oplopend</string>
+    <string name="sort_descending">Aflopend</string>
+    <string name="sort_folders_first">Mappen eerst</string>
+    <string name="view_as_list">Als lijst tonen</string>
+    <string name="view_as_grid">Als raster tonen</string>
+    <string name="action_open">Openen</string>
+    <string name="action_rename">Naam wijzigen</string>
+    <string name="action_move">Verplaatsen naar…</string>
+    <string name="action_trash">Naar prullenbak</string>
+    <string name="move_title">%1$s verplaatsen</string>
+    <string name="move_here">Hierheen verplaatsen</string>
+    <string name="move_up">Eén map omhoog</string>
+    <string name="move_no_folders">Er zijn nog geen mappen.</string>
+    <string name="toast_moved_to_trash">%1$s naar de prullenbak verplaatst</string>
+    <string name="toast_action_failed">Dat is niet gelukt. Er is niets veranderd.</string>
+    <string name="toast_cannot_open">Inkstead kan dit item nog niet openen.</string>
+    <string name="toast_import_failed">%1$d bestanden konden niet worden geïmporteerd.</string>
+
+    <!-- Trash -->
+    <string name="trash_hint">Items worden na 30 dagen definitief verwijderd.</string>
+    <string name="trashed_on">Verwijderd op %1$s</string>
+    <string name="restore">Terugzetten</string>
+    <string name="delete_permanently">Definitief verwijderen</string>
+    <string name="delete_permanently_title">Definitief verwijderen?</string>
+    <string name="delete_permanently_text">%1$s wordt definitief verwijderd. Dit kun je niet ongedaan maken.</string>
+    <string name="empty_trash_action">Prullenbak legen</string>
+    <string name="empty_trash_title">Prullenbak legen?</string>
+    <string name="toast_restored">%1$s staat weer in %2$s</string>
+
+    <!-- Search and quick switcher -->
+    <string name="search_placeholder">Zoek in titels, tekst en #tags</string>
+    <string name="search_hint">Zoeken vindt titels, tekst en tags. Probeer \"precieze woorden\", -woord, tag:#onderwerp of path:Map.</string>
+    <string name="search_nothing_found">Niets gevonden voor ‘%1$s’.</string>
+    <string name="search_clear_filters">Filters wissen</string>
+    <string name="search_indexing">Er wordt in %1$d%% van de bibliotheek gezocht. Resultaten vullen zich aan tijdens het indexeren.</string>
+    <string name="clear_search">Zoekopdracht wissen</string>
+    <string name="filter_notes">Notities</string>
+    <string name="filter_notebooks">Notitieboeken</string>
+    <string name="filter_files">Bestanden</string>
+    <string name="quick_switcher_placeholder">Zoek een notitie op naam</string>
+    <string name="create_note_named">Notitie %1$s maken</string>
+
+    <!-- Markdown editor -->
+    <string name="note_error">Deze notitie kon niet worden geopend.</string>
+    <string name="editor_placeholder">Begin met schrijven</string>
+    <string name="toast_note_save_failed">De notitie kon niet worden bewaard. Je tekst staat er nog.</string>
+    <string name="view_mode">Weergave</string>
+    <string name="view_source">Bron</string>
+    <string name="view_live">Live voorbeeld</string>
+    <string name="view_reading">Lezen</string>
+    <string name="note_info">Notitie-info</string>
+    <string name="outline">Overzicht</string>
+    <string name="outline_empty">Koppen verschijnen hier.</string>
+    <string name="properties">Eigenschappen</string>
+    <string name="properties_empty">Geen eigenschappen. Zet YAML-front matter boven aan de notitie.</string>
+    <string name="backlinks">Gelinkte vermeldingen</string>
+    <string name="empty_backlinks">Nog geen notities linken hierheen.</string>
+    <string name="unlinked_mentions">Ongelinkte vermeldingen</string>
+    <string name="unlinked_mentions_empty">Geen andere notitie noemt deze titel.</string>
+    <string name="link_mention">Linken</string>
+    <string name="file_path">Bestand</string>
+    <string name="link_to_note">Naar een notitie linken</string>
+    <string name="open_link">%1$s openen</string>
+    <string name="format_heading">Kop</string>
+    <string name="format_bold">Vet</string>
+    <string name="format_italic">Cursief</string>
+    <string name="format_strike">Doorhalen</string>
+    <string name="format_highlight">Markeren</string>
+    <string name="format_code">Code</string>
+    <string name="format_link">Link</string>
+    <string name="format_wikilink">Naar een notitie linken</string>
+    <string name="format_task">Takenlijst</string>
+    <string name="format_bullets">Opsomming</string>
+    <string name="format_numbers">Genummerde lijst</string>
+    <string name="format_quote">Citaat</string>
+
+    <!-- Notebook editor title bar -->
+    <string name="editor_back">Bibliotheek</string>
+    <string name="editor_pages_panel">Pagina\'s</string>
+    <string name="editor_context">Pagina %1$d van %2$d</string>
+    <string name="undo">Ongedaan maken</string>
+    <string name="redo">Opnieuw</string>
+    <string name="bookmark_page">Bladwijzer voor deze pagina</string>
+    <string name="remove_bookmark">Bladwijzer verwijderen</string>
+    <string name="add_page">Pagina toevoegen</string>
+    <string name="more">Meer</string>
+    <string name="change_paper">Papier wijzigen</string>
+    <string name="duplicate_page">Pagina dupliceren</string>
+    <string name="delete_page">Pagina verwijderen</string>
+
+    <!-- Tools -->
+    <string name="tools">Gereedschap</string>
+    <string name="tool_ballpoint">Balpen</string>
+    <string name="tool_fountain">Vulpen</string>
+    <string name="tool_pencil">Potlood</string>
+    <string name="tool_highlighter">Markeerstift</string>
+    <string name="tool_eraser">Gum</string>
+    <string name="tool_lasso">Lasso</string>
+    <string name="pen_type_fountain">Vulpen</string>
+    <string name="color_swatch">Kleur %1$s</string>
+    <string name="more_colors">Meer kleuren en peninstellingen</string>
+    <string name="pen_box">Pennendoos</string>
+    <string name="pen_box_hint">Tik op een pen om hem te gebruiken</string>
+    <string name="save_current_pen">Huidige pen bewaren</string>
+    <string name="delete_preset">Pen verwijderen</string>
+    <string name="no_presets">Bewaar je favoriete pen</string>
+    <string name="close">Sluiten</string>
+    <string name="width_mm">%1$s mm</string>
+    <string name="width_option">Breedte %1$s mm</string>
+    <string name="width">Breedte</string>
+    <string name="eraser_precise">Precies</string>
+    <string name="eraser_whole">Hele streek</string>
+    <string name="eraser_size">Grootte %1$s mm</string>
+    <string name="preset_name">Mijn pen %1$d</string>
+
+    <!-- Selection -->
+    <string name="selection">Selectie</string>
+    <string name="selection_count">%1$d streken</string>
+    <string name="delete">Verwijderen</string>
+    <string name="done">Klaar</string>
+
+    <!-- Pages panel -->
+    <string name="tab_pages">Pagina\'s</string>
+    <string name="tab_bookmarks">Bladwijzers</string>
+    <string name="page_number">Pagina %1$d</string>
+    <string name="bookmarked">Met bladwijzer</string>
+    <string name="no_bookmarks">Nog geen bladwijzers. Tik op het lint boven aan een pagina.</string>
+    <string name="move_earlier">Naar voren</string>
+    <string name="move_later">Naar achteren</string>
+    <string name="page_actions">Acties voor pagina %1$d</string>
+
+    <!-- Paper -->
+    <string name="paper">Papier</string>
+    <string name="template_blank">Blanco</string>
+    <string name="template_lined">Gelinieerd</string>
+    <string name="template_dotted">Gestippeld</string>
+    <string name="template_grid">Ruitjes</string>
+    <string name="where">Waar</string>
+    <string name="position_after">Na deze pagina</string>
+    <string name="position_before">Voor deze pagina</string>
+    <string name="position_end">Aan het eind</string>
+    <string name="cancel">Annuleren</string>
+    <string name="apply">Toepassen</string>
+    <string name="paper_hint">Elke pagina kan eigen papier hebben. Je kunt het later wijzigen via het paginamenu.</string>
+
+    <!-- Notebook editor toasts -->
+    <string name="toast_undone">Ongedaan gemaakt</string>
+    <string name="toast_redone">Opnieuw gedaan</string>
+    <string name="toast_nothing_to_undo">Niets om ongedaan te maken</string>
+    <string name="toast_eraser_precise">Gum: precies</string>
+    <string name="toast_eraser_whole">Gum: hele streek</string>
+    <string name="toast_page_added">Pagina toegevoegd</string>
+    <string name="toast_page_deleted">Pagina verwijderd</string>
+    <string name="toast_bookmarked">Bladwijzer toegevoegd</string>
+    <string name="toast_bookmark_removed">Bladwijzer verwijderd</string>
+    <string name="toast_save_failed">De pagina kon niet worden bewaard. Je inkt staat er nog.</string>
+    <string name="toast_pen_only">Alleen pen: je pen schrijft, vingers scrollen en zoomen.</string>
+    <string name="toast_preset_saved">Bewaard in de pennendoos</string>
+    <string name="toast_edit_failed">Dat is niet gelukt. Er is niets veranderd.</string>
+
+    <!-- Counts -->
+    <plurals name="item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="note_count">
+        <item quantity="one">%d notitie</item>
+        <item quantity="other">%d notities</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="one">nog %d dag</item>
+        <item quantity="other">nog %d dagen</item>
+    </plurals>
+    <plurals name="search_result_count">
+        <item quantity="one">%d resultaat</item>
+        <item quantity="other">%d resultaten</item>
+    </plurals>
+    <plurals name="toast_imported">
+        <item quantity="one">%d bestand geïmporteerd</item>
+        <item quantity="other">%d bestanden geïmporteerd</item>
+    </plurals>
+    <plurals name="empty_trash_text">
+        <item quantity="one">%d item wordt definitief verwijderd. Dit kun je niet ongedaan maken.</item>
+        <item quantity="other">%d items worden definitief verwijderd. Dit kun je niet ongedaan maken.</item>
+    </plurals>
+</resources>

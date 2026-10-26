@@ -33,7 +33,17 @@ export const PHONE_TABS: NavItem[] = [
   { id: 'voice', label: $r('app.string.voice'), icon: IconPaths.mic }
 ];
 
-/** Ids that show the library grid. */
+/** Sidebar, below the folder tree and the Tags row with its tag tree. */
+export const SIDEBAR_AFTER_TAGS: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => item.id !== 'tags');
+
+/** Places the phone's Notes tab can show through its menu. */
+export const PHONE_NOTES_MENU: NavItem[] = [
+  { id: 'recent', label: $r('app.string.recent'), icon: IconPaths.recent },
+  { id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag },
+  { id: 'trash', label: $r('app.string.trash'), icon: IconPaths.trash }
+];
+
+/** Ids that show the library folder screen. */
 export function showsLibrary(id: string): boolean {
   return id === 'allNotes' || id === 'notes';
 }

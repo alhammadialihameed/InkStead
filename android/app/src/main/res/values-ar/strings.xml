@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+
+    <!-- App frame -->
+    <string name="search">بحث</string>
+    <string name="recent">الأخيرة</string>
+    <string name="pinned">المثبتة</string>
+    <string name="all_notes">كل الملاحظات</string>
+    <string name="folders">المجلدات</string>
+    <string name="tags">الوسوم</string>
+    <string name="voice_notes">الملاحظات الصوتية</string>
+    <string name="study">الدراسة</string>
+    <string name="tasks">المهام</string>
+    <string name="trash">المهملات</string>
+    <string name="today">اليوم</string>
+    <string name="notes">الملاحظات</string>
+    <string name="voice">الصوت</string>
+    <string name="settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="open_sidebar">فتح الشريط الجانبي</string>
+    <string name="quick_open">فتح سريع</string>
+    <string name="expand">توسيع</string>
+    <string name="collapse">طي</string>
+    <string name="sync_status_up_to_date">تمت المزامنة، كل شيء محدّث</string>
+    <string name="no_folders">لا توجد مجلدات بعد</string>
+    <string name="placeholder_empty">لا شيء هنا بعد</string>
+
+    <!-- Settings -->
+    <string name="settings_general">عام</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_language_hint">يسري على Inkstead فقط، ولا تتغير ملاحظاتك.</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="theme_system">مطابقة النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_sync_and_devices">المزامنة والأجهزة</string>
+    <string name="settings_about">حول</string>
+    <string name="about_app_version">إصدار التطبيق</string>
+    <string name="about_core_version">إصدار النواة</string>
+    <string name="about_core_stub">%1$s (بديل مؤقت، النواة الأصلية غير مضمّنة)</string>
+    <string name="about_license">الترخيص</string>
+
+    <!-- Library -->
+    <string name="new_action">جديد</string>
+    <string name="import_action">استيراد</string>
+    <string name="new_notebook">دفتر جديد</string>
+    <string name="new_note">ملاحظة جديدة</string>
+    <string name="new_folder">مجلد جديد</string>
+    <string name="new_folder_name">مجلد جديد</string>
+    <string name="new_note_name">بلا عنوان</string>
+    <string name="first_notebook_title">دفتري</string>
+    <string name="create">إنشاء</string>
+    <string name="kind_folder">مجلد</string>
+    <string name="kind_notebook">دفتر</string>
+    <string name="kind_note">ملاحظة Markdown</string>
+    <string name="kind_file">ملف</string>
+    <string name="library_error">تعذّر فتح المكتبة.</string>
+    <string name="empty_library">لا شيء هنا بعد. ابدأ الكتابة.</string>
+    <string name="empty_folder">هذا المجلد فارغ.</string>
+    <string name="empty_recent">تظهر هنا الملاحظات التي تفتحها.</string>
+    <string name="empty_pinned">ثبّت الملاحظات لتراها هنا.</string>
+    <string name="empty_tags">استخدم #الوسوم في ملاحظاتك.</string>
+    <string name="empty_trash">سلة المهملات فارغة.</string>
+    <string name="sort">ترتيب</string>
+    <string name="sort_name">الاسم</string>
+    <string name="sort_modified">تاريخ التعديل</string>
+    <string name="sort_created">تاريخ الإنشاء</string>
+    <string name="sort_size">الحجم</string>
+    <string name="sort_kind">النوع</string>
+    <string name="sort_ascending">تصاعدي</string>
+    <string name="sort_descending">تنازلي</string>
+    <string name="sort_folders_first">المجلدات أولًا</string>
+    <string name="view_as_list">عرض كقائمة</string>
+    <string name="view_as_grid">عرض كشبكة</string>
+    <string name="action_open">فتح</string>
+    <string name="action_rename">إعادة تسمية</string>
+    <string name="action_move">نقل إلى…</string>
+    <string name="action_trash">نقل إلى المهملات</string>
+    <string name="move_title">نقل %1$s</string>
+    <string name="move_here">النقل إلى هنا</string>
+    <string name="move_up">مجلد واحد للأعلى</string>
+    <string name="move_no_folders">لا توجد مجلدات بعد.</string>
+    <string name="toast_moved_to_trash">نُقل %1$s إلى المهملات</string>
+    <string name="toast_action_failed">لم ينجح ذلك، ولم يتغير شيء.</string>
+    <string name="toast_cannot_open">لا يستطيع Inkstead فتح هذا العنصر بعد.</string>
+    <string name="toast_import_failed">تعذّر استيراد بعض الملفات (%1$d).</string>
+
+    <!-- Trash -->
+    <string name="trash_hint">تُحذف العناصر نهائيًا بعد 30 يومًا.</string>
+    <string name="trashed_on">حُذف في %1$s</string>
+    <string name="restore">استعادة</string>
+    <string name="delete_permanently">حذف نهائي</string>
+    <string name="delete_permanently_title">هل تريد الحذف نهائيًا؟</string>
+    <string name="delete_permanently_text">سيُحذف %1$s نهائيًا، ولا يمكن التراجع عن ذلك.</string>
+    <string name="empty_trash_action">إفراغ المهملات</string>
+    <string name="empty_trash_title">هل تريد إفراغ سلة المهملات؟</string>
+    <string name="toast_restored">أُعيد %1$s إلى %2$s</string>
+
+    <!-- Search and quick switcher -->
+    <string name="search_placeholder">ابحث في العناوين والنصوص و#الوسوم</string>
+    <string name="search_hint">يعثر البحث على العناوين والنصوص والوسوم. جرّب \"كلمات مطابقة\" أو ‎-كلمة أو tag:#موضوع أو path:مجلد.</string>
+    <string name="search_nothing_found">لم يُعثر على شيء لـ«%1$s».</string>
+    <string name="search_clear_filters">مسح عوامل التصفية</string>
+    <string name="search_indexing">يجري البحث في %1$d%% من المكتبة، وتكتمل النتائج مع تقدّم الفهرسة.</string>
+    <string name="clear_search">مسح البحث</string>
+    <string name="filter_notes">الملاحظات</string>
+    <string name="filter_notebooks">الدفاتر</string>
+    <string name="filter_files">الملفات</string>
+    <string name="quick_switcher_placeholder">ابحث عن ملاحظة باسمها</string>
+    <string name="create_note_named">إنشاء الملاحظة %1$s</string>
+
+    <!-- Markdown editor -->
+    <string name="note_error">تعذّر فتح هذه الملاحظة.</string>
+    <string name="editor_placeholder">ابدأ الكتابة</string>
+    <string name="toast_note_save_failed">تعذّر حفظ الملاحظة، لكن نصك ما زال هنا.</string>
+    <string name="view_mode">طريقة العرض</string>
+    <string name="view_source">المصدر</string>
+    <string name="view_live">معاينة مباشرة</string>
+    <string name="view_reading">القراءة</string>
+    <string name="note_info">معلومات الملاحظة</string>
+    <string name="outline">المخطط</string>
+    <string name="outline_empty">تظهر العناوين هنا.</string>
+    <string name="properties">الخصائص</string>
+    <string name="properties_empty">لا توجد خصائص. أضف ترويسة YAML في أعلى الملاحظة.</string>
+    <string name="backlinks">الإشارات المرتبطة</string>
+    <string name="empty_backlinks">لا توجد ملاحظات ترتبط بهذه بعد.</string>
+    <string name="unlinked_mentions">الإشارات غير المرتبطة</string>
+    <string name="unlinked_mentions_empty">لا تذكر أي ملاحظة أخرى هذا العنوان.</string>
+    <string name="link_mention">ربط</string>
+    <string name="file_path">الملف</string>
+    <string name="link_to_note">ربط بملاحظة</string>
+    <string name="open_link">فتح %1$s</string>
+    <string name="format_heading">عنوان</string>
+    <string name="format_bold">عريض</string>
+    <string name="format_italic">مائل</string>
+    <string name="format_strike">يتوسطه خط</string>
+    <string name="format_highlight">تمييز</string>
+    <string name="format_code">شيفرة</string>
+    <string name="format_link">رابط</string>
+    <string name="format_wikilink">ربط بملاحظة</string>
+    <string name="format_task">قائمة مهام</string>
+    <string name="format_bullets">قائمة نقطية</string>
+    <string name="format_numbers">قائمة مرقّمة</string>
+    <string name="format_quote">اقتباس</string>
+
+    <!-- Notebook editor title bar -->
+    <string name="editor_back">المكتبة</string>
+    <string name="editor_pages_panel">الصفحات</string>
+    <string name="editor_context">الصفحة %1$d من %2$d</string>
+    <string name="undo">تراجع</string>
+    <string name="redo">إعادة</string>
+    <string name="bookmark_page">إضافة إشارة مرجعية لهذه الصفحة</string>
+    <string name="remove_bookmark">إزالة الإشارة المرجعية</string>
+    <string name="add_page">إضافة صفحة</string>
+    <string name="more">المزيد</string>
+    <string name="change_paper">تغيير الورق</string>
+    <string name="duplicate_page">تكرار الصفحة</string>
+    <string name="delete_page">حذف الصفحة</string>
+
+    <!-- Tools -->
+    <string name="tools">الأدوات</string>
+    <string name="tool_ballpoint">قلم حبر جاف</string>
+    <string name="tool_fountain">قلم حبر سائل</string>
+    <string name="tool_pencil">قلم رصاص</string>
+    <string name="tool_highlighter">قلم تمييز</string>
+    <string name="tool_eraser">ممحاة</string>
+    <string name="tool_lasso">أداة التحديد الحر</string>
+    <string name="pen_type_fountain">حبر سائل</string>
+    <string name="color_swatch">اللون %1$s</string>
+    <string name="more_colors">مزيد من الألوان وإعدادات القلم</string>
+    <string name="pen_box">علبة الأقلام</string>
+    <string name="pen_box_hint">اضغط على قلم لاستخدامه</string>
+    <string name="save_current_pen">حفظ القلم الحالي</string>
+    <string name="delete_preset">حذف القلم</string>
+    <string name="no_presets">احفظ قلمك المفضل</string>
+    <string name="close">إغلاق</string>
+    <string name="width_mm">%1$s مم</string>
+    <string name="width_option">العرض %1$s مم</string>
+    <string name="width">العرض</string>
+    <string name="eraser_precise">دقيقة</string>
+    <string name="eraser_whole">الخط كاملًا</string>
+    <string name="eraser_size">الحجم %1$s مم</string>
+    <string name="preset_name">قلمي %1$d</string>
+
+    <!-- Selection -->
+    <string name="selection">التحديد</string>
+    <string name="selection_count">الخطوط: %1$d</string>
+    <string name="delete">حذف</string>
+    <string name="done">تم</string>
+
+    <!-- Pages panel -->
+    <string name="tab_pages">الصفحات</string>
+    <string name="tab_bookmarks">الإشارات المرجعية</string>
+    <string name="page_number">الصفحة %1$d</string>
+    <string name="bookmarked">عليها إشارة مرجعية</string>
+    <string name="no_bookmarks">لا توجد إشارات مرجعية بعد. اضغط على الشريط أعلى الصفحة.</string>
+    <string name="move_earlier">نقل إلى الأمام</string>
+    <string name="move_later">نقل إلى الخلف</string>
+    <string name="page_actions">إجراءات الصفحة %1$d</string>
+
+    <!-- Paper -->
+    <string name="paper">الورق</string>
+    <string name="template_blank">فارغ</string>
+    <string name="template_lined">مسطّر</string>
+    <string name="template_dotted">منقّط</string>
+    <string name="template_grid">مربعات</string>
+    <string name="where">الموضع</string>
+    <string name="position_after">بعد هذه الصفحة</string>
+    <string name="position_before">قبل هذه الصفحة</string>
+    <string name="position_end">في النهاية</string>
+    <string name="cancel">إلغاء</string>
+    <string name="apply">تطبيق</string>
+    <string name="paper_hint">يمكن أن يكون لكل صفحة ورقها الخاص، ويمكنك تغييره لاحقًا من قائمة الصفحة.</string>
+
+    <!-- Notebook editor toasts -->
+    <string name="toast_undone">تم التراجع</string>
+    <string name="toast_redone">تمت الإعادة</string>
+    <string name="toast_nothing_to_undo">لا شيء للتراجع عنه</string>
+    <string name="toast_eraser_precise">الممحاة: دقيقة</string>
+    <string name="toast_eraser_whole">الممحاة: الخط كاملًا</string>
+    <string name="toast_page_added">أُضيفت الصفحة</string>
+    <string name="toast_page_deleted">حُذفت الصفحة</string>
+    <string name="toast_bookmarked">أُضيفت إشارة مرجعية للصفحة</string>
+    <string name="toast_bookmark_removed">أُزيلت الإشارة المرجعية</string>
+    <string name="toast_save_failed">تعذّر حفظ الصفحة، لكن حبرك ما زال هنا.</string>
+    <string name="toast_pen_only">القلم فقط: القلم يكتب، والأصابع للتمرير والتكبير.</string>
+    <string name="toast_preset_saved">حُفظ في علبة الأقلام</string>
+    <string name="toast_edit_failed">لم ينجح ذلك، ولم يتغير شيء.</string>
+
+    <!-- Counts -->
+    <plurals name="item_count">
+        <item quantity="zero">لا عناصر</item>
+        <item quantity="one">عنصر واحد</item>
+        <item quantity="two">عنصران</item>
+        <item quantity="few">%d عناصر</item>
+        <item quantity="many">%d عنصرًا</item>
+        <item quantity="other">%d عنصر</item>
+    </plurals>
+    <plurals name="note_count">
+        <item quantity="zero">لا ملاحظات</item>
+        <item quantity="one">ملاحظة واحدة</item>
+        <item quantity="two">ملاحظتان</item>
+        <item quantity="few">%d ملاحظات</item>
+        <item quantity="many">%d ملاحظةً</item>
+        <item quantity="other">%d ملاحظة</item>
+    </plurals>
+    <plurals name="days_left">
+        <item quantity="zero">لم يبقَ أي يوم</item>
+        <item quantity="one">بقي يوم واحد</item>
+        <item quantity="two">بقي يومان</item>
+        <item quantity="few">بقيت %d أيام</item>
+        <item quantity="many">بقي %d يومًا</item>
+        <item quantity="other">بقي %d يوم</item>
+    </plurals>
+    <plurals name="search_result_count">
+        <item quantity="zero">لا نتائج</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%d نتائج</item>
+        <item quantity="many">%d نتيجةً</item>
+        <item quantity="other">%d نتيجة</item>
+    </plurals>
+    <plurals name="toast_imported">
+        <item quantity="zero">لم يُستورد أي ملف</item>
+        <item quantity="one">استُورد ملف واحد</item>
+        <item quantity="two">استُورد ملفان</item>
+        <item quantity="few">استُوردت %d ملفات</item>
+        <item quantity="many">استُورد %d ملفًا</item>
+        <item quantity="other">استُورد %d ملف</item>
+    </plurals>
+    <plurals name="empty_trash_text">
+        <item quantity="zero">لا عناصر لحذفها.</item>
+        <item quantity="one">سيُحذف عنصر واحد نهائيًا، ولا يمكن التراجع عن ذلك.</item>
+        <item quantity="two">سيُحذف عنصران نهائيًا، ولا يمكن التراجع عن ذلك.</item>
+        <item quantity="few">ستُحذف %d عناصر نهائيًا، ولا يمكن التراجع عن ذلك.</item>
+        <item quantity="many">سيُحذف %d عنصرًا نهائيًا، ولا يمكن التراجع عن ذلك.</item>
+        <item quantity="other">سيُحذف %d عنصر نهائيًا، ولا يمكن التراجع عن ذلك.</item>
+    </plurals>
+</resources>

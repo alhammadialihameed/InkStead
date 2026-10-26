@@ -1,0 +1,736 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "تطبيق Inkstead."
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "ملاحظات للأجهزة اللوحية بالقلم."
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Inkstead"
+    },
+    {
+      "name": "search",
+      "value": "بحث"
+    },
+    {
+      "name": "recent",
+      "value": "الأخيرة"
+    },
+    {
+      "name": "pinned",
+      "value": "المثبّتة"
+    },
+    {
+      "name": "all_notes",
+      "value": "كل الملاحظات"
+    },
+    {
+      "name": "folders",
+      "value": "المجلدات"
+    },
+    {
+      "name": "tags",
+      "value": "الوسوم"
+    },
+    {
+      "name": "voice_notes",
+      "value": "الملاحظات الصوتية"
+    },
+    {
+      "name": "study",
+      "value": "الدراسة"
+    },
+    {
+      "name": "tasks",
+      "value": "المهام"
+    },
+    {
+      "name": "trash",
+      "value": "سلة المهملات"
+    },
+    {
+      "name": "today",
+      "value": "اليوم"
+    },
+    {
+      "name": "notes",
+      "value": "الملاحظات"
+    },
+    {
+      "name": "voice",
+      "value": "الصوت"
+    },
+    {
+      "name": "settings",
+      "value": "الإعدادات"
+    },
+    {
+      "name": "back",
+      "value": "رجوع"
+    },
+    {
+      "name": "sync_status_up_to_date",
+      "value": "متزامن ومحدّث"
+    },
+    {
+      "name": "sync_status_local",
+      "value": "على هذا الجهاز فقط"
+    },
+    {
+      "name": "no_folders",
+      "value": "لا توجد مجلدات بعد"
+    },
+    {
+      "name": "placeholder_title",
+      "value": "بلا عنوان"
+    },
+    {
+      "name": "placeholder_empty",
+      "value": "لا يوجد شيء هنا بعد"
+    },
+    {
+      "name": "settings_sync_and_devices",
+      "value": "المزامنة والأجهزة"
+    },
+    {
+      "name": "settings_about",
+      "value": "حول"
+    },
+    {
+      "name": "settings_appearance",
+      "value": "المظهر"
+    },
+    {
+      "name": "settings_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "about_app_version",
+      "value": "إصدار التطبيق"
+    },
+    {
+      "name": "about_core_version",
+      "value": "إصدار النواة"
+    },
+    {
+      "name": "about_core_stub",
+      "value": "%s (بديل مؤقت، النواة الأصلية غير مضمّنة)"
+    },
+    {
+      "name": "about_license",
+      "value": "الترخيص"
+    },
+    {
+      "name": "about_license_value",
+      "value": "GPL-3.0-or-later"
+    },
+    {
+      "name": "add_page",
+      "value": "إضافة صفحة"
+    },
+    {
+      "name": "after_this_page",
+      "value": "بعد هذه الصفحة"
+    },
+    {
+      "name": "apply",
+      "value": "تطبيق"
+    },
+    {
+      "name": "at_the_end",
+      "value": "في النهاية"
+    },
+    {
+      "name": "bookmark_page",
+      "value": "وضع إشارة مرجعية على هذه الصفحة"
+    },
+    {
+      "name": "remove_bookmark",
+      "value": "إزالة الإشارة المرجعية"
+    },
+    {
+      "name": "bookmarks",
+      "value": "الإشارات المرجعية"
+    },
+    {
+      "name": "cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "change_paper",
+      "value": "تغيير الورق"
+    },
+    {
+      "name": "delete",
+      "value": "حذف"
+    },
+    {
+      "name": "delete_page",
+      "value": "حذف الصفحة"
+    },
+    {
+      "name": "done",
+      "value": "تم"
+    },
+    {
+      "name": "duplicate_page",
+      "value": "تكرار الصفحة"
+    },
+    {
+      "name": "eraser_precise",
+      "value": "دقيق"
+    },
+    {
+      "name": "eraser_whole",
+      "value": "الخط بأكمله"
+    },
+    {
+      "name": "finger_drawing",
+      "value": "الرسم بالإصبع"
+    },
+    {
+      "name": "finger_auto",
+      "value": "تلقائي"
+    },
+    {
+      "name": "finger_always",
+      "value": "دائمًا"
+    },
+    {
+      "name": "finger_never",
+      "value": "أبدًا"
+    },
+    {
+      "name": "more",
+      "value": "المزيد"
+    },
+    {
+      "name": "move_earlier",
+      "value": "تقديم الصفحة"
+    },
+    {
+      "name": "move_later",
+      "value": "تأخير الصفحة"
+    },
+    {
+      "name": "new_notebook",
+      "value": "دفتر جديد"
+    },
+    {
+      "name": "no_bookmarks",
+      "value": "لا توجد إشارات مرجعية بعد. استخدم زر الإشارة المرجعية في شريط العنوان لتمييز صفحة."
+    },
+    {
+      "name": "notebook_open_failed",
+      "value": "تعذّر فتح هذا الدفتر."
+    },
+    {
+      "name": "page_of",
+      "value": "الصفحة %d من %d"
+    },
+    {
+      "name": "pages",
+      "value": "الصفحات"
+    },
+    {
+      "name": "pen_box",
+      "value": "علبة الأقلام"
+    },
+    {
+      "name": "pen_box_hint",
+      "value": "اضغط على قلم لاستخدامه"
+    },
+    {
+      "name": "redo",
+      "value": "إعادة"
+    },
+    {
+      "name": "save_preset",
+      "value": "حفظ القلم"
+    },
+    {
+      "name": "selection_count",
+      "value": "المحدد: %d"
+    },
+    {
+      "name": "toast_failed",
+      "value": "لم ينجح ذلك. حاول مرة أخرى."
+    },
+    {
+      "name": "toast_page_added",
+      "value": "أُضيفت الصفحة %d"
+    },
+    {
+      "name": "toast_pen_found",
+      "value": "تم العثور على قلم. من الآن يكتب القلم، وتُستخدم الأصابع للتمرير والتكبير."
+    },
+    {
+      "name": "toast_preset_saved",
+      "value": "حُفظ في علبة الأقلام"
+    },
+    {
+      "name": "toast_undone",
+      "value": "تم التراجع"
+    },
+    {
+      "name": "tool_ballpoint",
+      "value": "قلم حبر جاف"
+    },
+    {
+      "name": "tool_eraser",
+      "value": "ممحاة"
+    },
+    {
+      "name": "tool_fountain",
+      "value": "قلم حبر"
+    },
+    {
+      "name": "tool_highlighter",
+      "value": "قلم تمييز"
+    },
+    {
+      "name": "tool_lasso",
+      "value": "التحديد الحر"
+    },
+    {
+      "name": "tool_pencil",
+      "value": "قلم رصاص"
+    },
+    {
+      "name": "undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "untitled_notebook",
+      "value": "دفتر بلا عنوان"
+    },
+    {
+      "name": "untitled_note",
+      "value": "بلا عنوان"
+    },
+    {
+      "name": "cannot_open_file",
+      "value": "لا يستطيع Inkstead فتح هذا النوع من الملفات بعد."
+    },
+    {
+      "name": "note_open_failed",
+      "value": "تعذّر فتح هذه الملاحظة."
+    },
+    {
+      "name": "empty_library",
+      "value": "لا يوجد شيء هنا بعد. ابدأ الكتابة."
+    },
+    {
+      "name": "empty_folder",
+      "value": "هذا المجلد فارغ."
+    },
+    {
+      "name": "empty_recent",
+      "value": "تظهر هنا الملاحظات التي تفتحها."
+    },
+    {
+      "name": "empty_tags",
+      "value": "استخدم #الوسوم في ملاحظاتك."
+    },
+    {
+      "name": "empty_trash",
+      "value": "سلة المهملات فارغة."
+    },
+    {
+      "name": "empty_backlinks",
+      "value": "لا توجد ملاحظات ترتبط بهذه الملاحظة بعد."
+    },
+    {
+      "name": "new_item",
+      "value": "جديد"
+    },
+    {
+      "name": "notebook",
+      "value": "دفتر"
+    },
+    {
+      "name": "notebook_hint",
+      "value": "صفحات للقلم"
+    },
+    {
+      "name": "markdown_note",
+      "value": "ملاحظة Markdown"
+    },
+    {
+      "name": "markdown_note_hint",
+      "value": "نص وروابط و#وسوم"
+    },
+    {
+      "name": "folder",
+      "value": "مجلد"
+    },
+    {
+      "name": "new_folder",
+      "value": "مجلد جديد"
+    },
+    {
+      "name": "new_note",
+      "value": "ملاحظة جديدة"
+    },
+    {
+      "name": "import",
+      "value": "استيراد"
+    },
+    {
+      "name": "import_hint",
+      "value": "Markdown ونصوص وصور"
+    },
+    {
+      "name": "import_partial",
+      "value": "تم استيراد %d من أصل %d"
+    },
+    {
+      "name": "create",
+      "value": "إنشاء"
+    },
+    {
+      "name": "open",
+      "value": "فتح"
+    },
+    {
+      "name": "rename",
+      "value": "إعادة تسمية"
+    },
+    {
+      "name": "move_to",
+      "value": "نقل إلى"
+    },
+    {
+      "name": "move_to_ellipsis",
+      "value": "نقل إلى…"
+    },
+    {
+      "name": "move_to_trash",
+      "value": "نقل إلى سلة المهملات"
+    },
+    {
+      "name": "library_root",
+      "value": "كل الملاحظات"
+    },
+    {
+      "name": "name_taken",
+      "value": "يوجد هنا بالفعل عنصر باسم «%s»."
+    },
+    {
+      "name": "toast_moved",
+      "value": "تم النقل"
+    },
+    {
+      "name": "toast_moved_to_trash",
+      "value": "نُقل إلى سلة المهملات"
+    },
+    {
+      "name": "toast_restored",
+      "value": "تمت الاستعادة"
+    },
+    {
+      "name": "sort",
+      "value": "ترتيب"
+    },
+    {
+      "name": "sort_by",
+      "value": "ترتيب حسب"
+    },
+    {
+      "name": "sort_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "sort_modified",
+      "value": "تاريخ التعديل"
+    },
+    {
+      "name": "sort_created",
+      "value": "تاريخ الإنشاء"
+    },
+    {
+      "name": "sort_size",
+      "value": "الحجم"
+    },
+    {
+      "name": "sort_kind",
+      "value": "النوع"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "تصاعدي"
+    },
+    {
+      "name": "sort_descending",
+      "value": "تنازلي"
+    },
+    {
+      "name": "folders_first",
+      "value": "المجلدات أولًا"
+    },
+    {
+      "name": "view_grid",
+      "value": "عرض كشبكة"
+    },
+    {
+      "name": "view_list",
+      "value": "عرض كقائمة"
+    },
+    {
+      "name": "collapse",
+      "value": "طي"
+    },
+    {
+      "name": "expand",
+      "value": "توسيع"
+    },
+    {
+      "name": "restore",
+      "value": "استعادة"
+    },
+    {
+      "name": "delete_permanently",
+      "value": "حذف نهائي"
+    },
+    {
+      "name": "delete_permanently_title",
+      "value": "حذف نهائيًا؟"
+    },
+    {
+      "name": "delete_permanently_message",
+      "value": "سيُحذف «%s» من هذا الجهاز. لا يمكن التراجع عن ذلك."
+    },
+    {
+      "name": "empty_trash_action",
+      "value": "إفراغ سلة المهملات"
+    },
+    {
+      "name": "empty_trash_title",
+      "value": "إفراغ سلة المهملات؟"
+    },
+    {
+      "name": "empty_trash_message",
+      "value": "سيُحذف كل ما في سلة المهملات من هذا الجهاز. لا يمكن التراجع عن ذلك."
+    },
+    {
+      "name": "trash_explainer",
+      "value": "تُحذف العناصر نهائيًا بعد 30 يومًا."
+    },
+    {
+      "name": "trash_meta",
+      "value": "من %s · حُذف في %s"
+    },
+    {
+      "name": "search_placeholder",
+      "value": "بحث"
+    },
+    {
+      "name": "search_hint",
+      "value": "يعثر البحث على العناوين والنصوص و#الوسوم. جرّب tag:#فيزياء أو path:المدرسة أو \"كلمات مطابقة\"."
+    },
+    {
+      "name": "search_nothing",
+      "value": "لم يُعثر على شيء لـ«%s»."
+    },
+    {
+      "name": "clear_filters",
+      "value": "مسح عوامل التصفية"
+    },
+    {
+      "name": "filter_all",
+      "value": "الكل"
+    },
+    {
+      "name": "filter_notes",
+      "value": "الملاحظات"
+    },
+    {
+      "name": "filter_notebooks",
+      "value": "الدفاتر"
+    },
+    {
+      "name": "filter_files",
+      "value": "الملفات"
+    },
+    {
+      "name": "quick_switcher",
+      "value": "فتح ملاحظة"
+    },
+    {
+      "name": "switcher_placeholder",
+      "value": "اكتب اسم ملاحظة"
+    },
+    {
+      "name": "create_note_named",
+      "value": "إنشاء ملاحظة «%s»"
+    },
+    {
+      "name": "note_placeholder",
+      "value": "ابدأ الكتابة"
+    },
+    {
+      "name": "note_view",
+      "value": "طريقة العرض"
+    },
+    {
+      "name": "note_info",
+      "value": "معلومات الملاحظة"
+    },
+    {
+      "name": "view_live",
+      "value": "مباشر"
+    },
+    {
+      "name": "view_source",
+      "value": "المصدر"
+    },
+    {
+      "name": "view_reading",
+      "value": "القراءة"
+    },
+    {
+      "name": "open_notes_in",
+      "value": "فتح الملاحظات في"
+    },
+    {
+      "name": "properties",
+      "value": "الخصائص"
+    },
+    {
+      "name": "no_properties",
+      "value": "لا توجد خصائص."
+    },
+    {
+      "name": "outline",
+      "value": "المخطط"
+    },
+    {
+      "name": "no_headings",
+      "value": "لا توجد عناوين بعد."
+    },
+    {
+      "name": "linked_mentions",
+      "value": "الإشارات المرتبطة"
+    },
+    {
+      "name": "unlinked_mentions",
+      "value": "الإشارات غير المرتبطة"
+    },
+    {
+      "name": "no_unlinked_mentions",
+      "value": "لا توجد إشارات غير مرتبطة."
+    },
+    {
+      "name": "link_action",
+      "value": "ربط"
+    },
+    {
+      "name": "file_path",
+      "value": "الملف"
+    },
+    {
+      "name": "link_to_note",
+      "value": "رابط إلى ملاحظة"
+    },
+    {
+      "name": "fmt_heading1",
+      "value": "عنوان 1"
+    },
+    {
+      "name": "fmt_heading2",
+      "value": "عنوان 2"
+    },
+    {
+      "name": "fmt_heading3",
+      "value": "عنوان 3"
+    },
+    {
+      "name": "fmt_bold",
+      "value": "غامق"
+    },
+    {
+      "name": "fmt_italic",
+      "value": "مائل"
+    },
+    {
+      "name": "fmt_strike",
+      "value": "يتوسطه خط"
+    },
+    {
+      "name": "fmt_highlight",
+      "value": "تمييز"
+    },
+    {
+      "name": "fmt_code",
+      "value": "شيفرة برمجية"
+    },
+    {
+      "name": "fmt_wikilink",
+      "value": "رابط إلى ملاحظة"
+    },
+    {
+      "name": "fmt_link",
+      "value": "رابط ويب"
+    },
+    {
+      "name": "fmt_task",
+      "value": "مهمة"
+    },
+    {
+      "name": "fmt_bullet",
+      "value": "قائمة نقطية"
+    },
+    {
+      "name": "fmt_numbered",
+      "value": "قائمة مرقّمة"
+    },
+    {
+      "name": "fmt_quote",
+      "value": "اقتباس"
+    },
+    {
+      "name": "theme",
+      "value": "السمة"
+    },
+    {
+      "name": "theme_system",
+      "value": "مثل النظام"
+    },
+    {
+      "name": "theme_light",
+      "value": "فاتح"
+    },
+    {
+      "name": "theme_dark",
+      "value": "داكن"
+    },
+    {
+      "name": "pages_in_dark_theme",
+      "value": "الصفحات في المظهر الداكن"
+    },
+    {
+      "name": "pages_in_dark_theme_hint",
+      "value": "لا تتغير ألوان الحبر في ملفاتك أبدًا."
+    },
+    {
+      "name": "pages_paper",
+      "value": "ورقية"
+    },
+    {
+      "name": "pages_tinted",
+      "value": "معتّمة"
+    },
+    {
+      "name": "language",
+      "value": "اللغة"
+    },
+    {
+      "name": "language_system",
+      "value": "مثل لغة النظام"
+    }
+  ]
+}

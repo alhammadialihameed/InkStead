@@ -1,0 +1,684 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// A note to show, with where to scroll.
+struct NoteRef: Identifiable, Hashable {
+    let id = UUID()
+    var path: String
+    var line: Int?
+    var heading: String?
+}
+
+/// The Markdown editor full screen (flow 3). Following a link pushes the
+/// next note; Back returns to the previous one, then to the library.
+struct MarkdownEditorScreen: View {
+    let onClose: () -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @State private var stack: [NoteRef]
+
+    init(path: String, line: Int?, onClose: @escaping () -> Void) {
+        self.onClose = onClose
+        _stack = State(initialValue: [NoteRef(path: path, line: line)])
+    }
+
+    var body: some View {
+        if let current = stack.last, let backend = store.backend {
+            NoteLoader(
+                ref: current, library: backend,
+                backTitle: stack.count > 1 ? Text("Back") : Text("All notes"),
+                onBack: back,
+                onOpenNote: { path, line, heading in
+                    try? backend.markOpened(path)
+                    stack.append(NoteRef(path: path, line: line, heading: heading))
+                }
+            )
+            .id(current.id)
+        }
+    }
+
+    private func back() {
+        if stack.count > 1 {
+            stack.removeLast()
+        } else {
+            onClose()
+        }
+    }
+}
+
+/// Opens the note and shows the editor, or an error if it can't be opened.
+private struct NoteLoader: View {
+    let ref: NoteRef
+    let library: LibraryBackend
+    let backTitle: Text
+    let onBack: () -> Void
+    let onOpenNote: (String, Int?, String?) -> Void
+
+    @State private var model: MarkdownEditorModel?
+    @State private var failure: String?
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Group {
+            if let model {
+                MarkdownEditorView(model: model, backTitle: backTitle, onBack: onBack, onOpenNote: onOpenNote)
+            } else if let failure {
+                ContentUnavailableView {
+                    Label("This note can't be opened", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(verbatim: failure)
+                } actions: {
+                    Button(action: onBack) { backTitle }
+                }
+                .background(colors.surface)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colors.surface)
+            }
+        }
+        .task {
+            guard model == nil, failure == nil else { return }
+            do {
+                model = try MarkdownEditorModel(library: library, path: ref.path, line: ref.line, heading: ref.heading)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// Title bar, text (live or source) or reading view, the formatting bar,
+/// the wikilink picker, and the outline and info panels.
+struct MarkdownEditorView: View {
+    @Bindable var model: MarkdownEditorModel
+    let backTitle: Text
+    let onBack: () -> Void
+    let onOpenNote: (String, Int?, String?) -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    @State private var showsOutline = false
+    @State private var showsInfo = false
+    @State private var renaming = false
+    @State private var renameText = ""
+    @State private var moving: LibraryEntry?
+    @State private var tagSheet: String?
+
+    private var isCompact: Bool { sizeClass == .compact }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            MarkdownTitleBar(
+                model: model, isCompact: isCompact, backTitle: backTitle, showsOutline: showsOutline, showsInfo: showsInfo,
+                onBack: close,
+                onOutline: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsOutline.toggle() } },
+                onInfo: { showsInfo.toggle() },
+                onRename: { renameText = model.title; renaming = true },
+                onMove: { moving = try? model.library.item(model.path) },
+                onDelete: deleteNote
+            )
+            HStack(spacing: 0) {
+                if showsOutline && !isCompact {
+                    OutlinePanel(model: model) { range in reveal(range) }
+                        .frame(width: Tokens.Size.sidebarWidth)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    Divider()
+                }
+                editorArea
+            }
+        }
+        .background(colors.surface)
+        .inspector(isPresented: $showsInfo) {
+            NoteInfoPanel(model: model, onOpenNote: onOpenNote, onClose: { showsInfo = false })
+                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
+            NavigationStack {
+                OutlinePanel(model: model) { range in
+                    showsOutline = false
+                    reveal(range)
+                }
+                .navigationTitle(Text("Outline"))
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium, .large])
+            .inkThemed()
+        }
+        .sheet(item: $moving) { entry in
+            MoveSheet(entry: entry)
+                .environment(store)
+                .inkThemed()
+        }
+        .sheet(item: Binding(get: { tagSheet.map(TagSheetItem.init) }, set: { tagSheet = $0?.tag })) { item in
+            NavigationStack {
+                TagItemsScreen(tag: item.tag)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { tagSheet = nil }
+                        }
+                    }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        .alert(Text("Rename note"), isPresented: $renaming) {
+            TextField(text: $renameText) { Text("Name") }
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") {
+                if model.rename(to: renameText) { store.changed() }
+            }
+        }
+        .alert(
+            Text("Something went wrong"),
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: model.errorMessage ?? "")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.saveNow() }
+        }
+        .onDisappear { model.saveNow() }
+    }
+
+    @ViewBuilder
+    private var editorArea: some View {
+        Group {
+            if model.mode == .reading {
+                ReadingView(
+                    html: model.library.markdownHTML(model.text, notePath: model.path),
+                    colors: colors,
+                    isRightToLeft: layoutDirection == .rightToLeft,
+                    onOpenLink: open,
+                    onOpenPath: { openPath($0, heading: nil) }
+                )
+            } else {
+                VStack(spacing: 0) {
+                    if model.mode == .live, !model.properties.isEmpty {
+                        PropertiesStrip(properties: model.properties) { showsInfo = true }
+                            .padding(.horizontal, Tokens.Spacing.s6)
+                            .padding(.top, Tokens.Spacing.s3)
+                    }
+                    MarkdownTextView(
+                        model: model,
+                        revision: model.externalRevision,
+                        revealRevision: model.revealRevision,
+                        mode: model.mode,
+                        colors: colors,
+                        onOpenLink: open
+                    )
+                    .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
+                }
+                .frame(maxWidth: 768)
+                .frame(maxWidth: .infinity)
+                .safeAreaInset(edge: .bottom) {
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        if model.linkQuery != nil {
+                            LinkPicker(model: model)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
+                        FormattingBar(model: model)
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .padding(.bottom, Tokens.Spacing.s2)
+                    .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.linkQuery == nil)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func reveal(_ range: NSRange) {
+        if model.mode == .reading { model.setMode(.live) }
+        model.reveal(range)
+    }
+
+    private func close() {
+        model.saveNow()
+        onBack()
+    }
+
+    private func deleteNote() {
+        model.saveNow()
+        if let entry = try? model.library.item(model.path) {
+            store.trash(entry)
+        }
+        onBack()
+    }
+
+    /// Follows a tapped link (MD-05 step 4 and 5).
+    private func open(_ target: MarkdownLinkTarget) {
+        switch target {
+        case .wiki(let link):
+            if link.target.isEmpty {
+                if let heading = link.heading, let line = model.line(ofHeading: heading),
+                   let range = MarkdownText.rangeOfLine(line, in: model.text as NSString) {
+                    reveal(range)
+                }
+                return
+            }
+            model.saveNow()
+            guard let path = model.targetPath(for: link) else { return }
+            store.changed()
+            openPath(path, heading: link.heading)
+        case .url(let url):
+            openURL(url)
+        case .relative(let target):
+            let clean = target.components(separatedBy: "#").first ?? target
+            let path = Self.normalize(LibraryPath.join(LibraryPath.parent(model.path), clean))
+            openPath(path, heading: nil)
+        case .tag(let tag):
+            tagSheet = tag
+        }
+    }
+
+    private func openPath(_ path: String, heading: String?) {
+        model.saveNow()
+        if path.lowercased().hasSuffix(".md") {
+            onOpenNote(path, nil, heading)
+        } else {
+            store.open(path: path)
+        }
+    }
+
+    /// Resolves `.` and `..` in a library path.
+    static func normalize(_ path: String) -> String {
+        var parts: [String] = []
+        for part in path.split(separator: "/") {
+            switch part {
+            case ".": continue
+            case "..": if !parts.isEmpty { parts.removeLast() }
+            default: parts.append(String(part))
+            }
+        }
+        return parts.joined(separator: "/")
+    }
+}
+
+private struct TagSheetItem: Identifiable {
+    let tag: String
+    var id: String { tag }
+}
+
+// MARK: - Title bar
+
+/// The 60 pt editor title bar (design/app-frame.md): Back and the outline
+/// button, the folder above the title, then undo, redo, the view switch,
+/// info, share and more.
+private struct MarkdownTitleBar: View {
+    let model: MarkdownEditorModel
+    let isCompact: Bool
+    let backTitle: Text
+    let showsOutline: Bool
+    let showsInfo: Bool
+    let onBack: () -> Void
+    let onOutline: () -> Void
+    let onInfo: () -> Void
+    let onRename: () -> Void
+    let onMove: () -> Void
+    let onDelete: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    private var context: String {
+        let folder = LibraryPath.parent(model.path)
+        guard !folder.isEmpty else { return L10n.tr("All notes") }
+        return folder.split(separator: "/").joined(separator: " › ")
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
+                Image(systemName: "chevron.backward")
+            }
+            if !isCompact {
+                TitleBarButton(label: Text("Outline"), id: "markdown.outline", isOn: showsOutline, action: onOutline) {
+                    Image(systemName: "sidebar.leading")
+                }
+            }
+            Button(action: onRename) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: context)
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(1)
+                    Text(verbatim: model.title)
+                        .font(.system(.headline, design: .serif))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, Tokens.Spacing.s1)
+            .accessibilityHint(Text("Rename note"))
+            .accessibilityIdentifier("markdown.title")
+
+            Spacer(minLength: Tokens.Spacing.s2)
+
+            TitleBarButton(label: Text("Undo"), id: "markdown.undo", action: model.undo) {
+                Image(systemName: "arrow.uturn.backward")
+            }
+            .disabled(!model.canUndo)
+            if !isCompact {
+                TitleBarButton(label: Text("Redo"), id: "markdown.redo", action: model.redo) {
+                    Image(systemName: "arrow.uturn.forward")
+                }
+                .disabled(!model.canRedo)
+                Divider().frame(height: 24).padding(.horizontal, Tokens.Spacing.s1)
+            }
+
+            modePicker
+
+            TitleBarButton(label: Text("Note info"), id: "markdown.info", isOn: showsInfo, action: onInfo) {
+                Image(systemName: "info.circle")
+            }
+            if !isCompact, let url = model.library.fileURL(for: model.path) {
+                ShareLink(item: url) {
+                    Image(systemName: "square.and.arrow.up")
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                }
+                .accessibilityLabel(Text("Share"))
+            }
+            Menu {
+                if isCompact {
+                    Button { onOutline() } label: { Label("Outline", systemImage: "list.bullet.indent") }
+                    Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                        .disabled(!model.canRedo)
+                }
+                Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
+                Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                Divider()
+                Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("More"))
+            .accessibilityIdentifier("markdown.more")
+        }
+        .font(.body)
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(height: 60)
+        .background(colors.surface)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(colors.outline).frame(height: 1)
+        }
+    }
+
+    @ViewBuilder
+    private var modePicker: some View {
+        let selection = Binding(get: { model.mode }, set: { model.setMode($0) })
+        if isCompact {
+            Menu {
+                Picker(selection: selection) {
+                    ForEach(MarkdownMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                } label: {
+                    Text("View")
+                }
+            } label: {
+                Image(systemName: model.mode == .reading ? "book" : (model.mode == .source ? "chevron.left.forwardslash.chevron.right" : "text.cursor"))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text("View"))
+            .accessibilityIdentifier("markdown.mode")
+        } else {
+            Picker(selection: selection) {
+                ForEach(MarkdownMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            } label: {
+                Text("View")
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .accessibilityIdentifier("markdown.mode")
+        }
+        // Cmd-E switches views (MD-01 step 2).
+        Button { model.setMode(model.mode.next) } label: { EmptyView() }
+            .keyboardShortcut("e", modifiers: .command)
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct TitleBarButton<Content: View>: View {
+    let label: Text
+    let id: String
+    var isOn = false
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                        .fill(isOn ? colors.accentContainer : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: - Formatting bar
+
+/// The formatting bar (MD-01 step 3): heading, bold, italic, strikethrough,
+/// highlight, code, link, wikilink, task, lists and quote.
+private struct FormattingBar: View {
+    let model: MarkdownEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 2) {
+                button(.heading, Text("Heading")) { Text(verbatim: "H").font(.system(.body, design: .serif).weight(.semibold)) }
+                button(.bold, Text("Bold")) { Image(systemName: "bold") }
+                button(.italic, Text("Italic")) { Image(systemName: "italic") }
+                button(.strike, Text("Strikethrough")) { Image(systemName: "strikethrough") }
+                button(.highlight, Text("Highlight")) { Image(systemName: "highlighter") }
+                button(.code, Text("Code")) { Image(systemName: "chevron.left.forwardslash.chevron.right") }
+                divider
+                button(.link, Text("Link")) { Image(systemName: "link") }
+                button(.wikilink, Text("Link to a note")) { Text(verbatim: "[[ ]]").font(.system(.footnote, design: .monospaced).weight(.semibold)) }
+                divider
+                button(.task, Text("Task")) { Image(systemName: "checkmark.square") }
+                button(.bullet, Text("Bulleted list")) { Image(systemName: "list.bullet") }
+                button(.numbered, Text("Numbered list")) { Image(systemName: "list.number") }
+                button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
+            }
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.vertical, 6)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 620)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Formatting"))
+        .accessibilityIdentifier("markdown.formatting")
+    }
+
+    private var divider: some View {
+        Rectangle().fill(colors.outline).frame(width: 1, height: 24).padding(.horizontal, 4)
+    }
+
+    private func button<Icon: View>(_ action: MarkdownFormatting.Action, _ label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+        Button {
+            model.format(action)
+        } label: {
+            icon()
+                .foregroundStyle(colors.onSurface)
+                .frame(minWidth: 40, minHeight: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("format.\(action.rawValue)")
+    }
+}
+
+// MARK: - Wikilink picker
+
+/// The note picker that opens after `[[` (MD-01 step 4, MD-05 step 7).
+private struct LinkPicker: View {
+    let model: MarkdownEditorModel
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    private var query: String { model.linkQuery?.query ?? "" }
+
+    private var canCreate: Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return !q.isEmpty && !model.linkSuggestions.contains { $0.name.caseInsensitiveCompare(q) == .orderedSame }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Link to a note")
+                Spacer()
+                Text(model.linkSuggestions.count, format: .number)
+            }
+            .font(.caption)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s2)
+
+            ForEach(model.linkSuggestions) { entry in
+                Button {
+                    model.completeLink(with: MarkdownEditorModel.linkName(for: entry))
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: entry.kind.systemImage)
+                            .foregroundStyle(colors.accent)
+                        Text(verbatim: entry.name)
+                            .foregroundStyle(colors.onSurface)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(verbatim: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent))
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("linkPicker.note")
+            }
+
+            if canCreate {
+                Divider().padding(.horizontal, Tokens.Spacing.s1)
+                Button(action: create) {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Image(systemName: "plus")
+                        Text("Create note “\(query)”")
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(colors.accent)
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("linkPicker.create")
+            }
+        }
+        .padding(Tokens.Spacing.s1)
+        .frame(maxWidth: 440)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.12), radius: 22, y: 10)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+    }
+
+    private func create() {
+        let name = query.trimmingCharacters(in: .whitespaces)
+        do {
+            let entry = try model.library.createNote(in: LibraryPath.parent(model.path), title: name)
+            model.completeLink(with: LibraryPath.stem(entry.path))
+            store.changed()
+        } catch {
+            model.errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Properties strip
+
+/// The note's properties as chips above the text in live view (MD-10).
+private struct PropertiesStrip: View {
+    let properties: [PropertyEntry]
+    let onOpen: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                ForEach(properties) { property in
+                    if property.key == "tags" || property.key == "tag" {
+                        ForEach(property.listValues, id: \.self) { tag in
+                            Text(verbatim: tag.hasPrefix("#") ? tag : "#" + tag)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(colors.onAccentContainer)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.accentContainer))
+                        }
+                    } else {
+                        Text(verbatim: property.displayValue)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(colors.onSurface)
+                            .padding(.horizontal, 9)
+                            .frame(height: 24)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(colors.surfaceRaised))
+                            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(colors.outline, lineWidth: 1))
+                            .accessibilityLabel(Text(verbatim: "\(property.key): \(property.displayValue)"))
+                    }
+                }
+            }
+        }
+        .onTapGesture(perform: onOpen)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Properties"))
+    }
+}

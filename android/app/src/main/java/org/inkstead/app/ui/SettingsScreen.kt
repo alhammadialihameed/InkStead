@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.BuildConfig
@@ -36,10 +40,13 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
-/** Settings, with the About section that shows the core version. */
+/**
+ * Settings (UI-03): General (language), Appearance (theme), Sync and devices, and About with the
+ * core version. Changes apply at once; there is no Save button.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(coreVersion: CoreBridge.Version, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBack: () -> Unit) {
     val ink = LocalInkColors.current
     Scaffold(
         topBar = {
@@ -71,6 +78,49 @@ fun SettingsScreen(coreVersion: CoreBridge.Version, onBack: () -> Unit) {
                     .widthIn(max = 640.dp)
                     .padding(horizontal = Spacing.s4),
             ) {
+                Group(title = stringResource(R.string.settings_general)) {
+                    Text(
+                        stringResource(R.string.settings_language),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ink.onSurface,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                    )
+                    Text(
+                        stringResource(R.string.settings_language_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(horizontal = Spacing.s4),
+                    )
+                    val language = settings.language
+                    LanguageChoice.entries.forEach { choice ->
+                        ChoiceRow(
+                            label = languageLabel(choice),
+                            selected = choice == language,
+                            onClick = { settings.updateLanguage(choice) },
+                            tag = "language-${choice.name}",
+                        )
+                    }
+                }
+                Group(title = stringResource(R.string.settings_appearance)) {
+                    Text(
+                        stringResource(R.string.settings_theme),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ink.onSurface,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                    )
+                    listOf(
+                        ThemeChoice.System to R.string.theme_system,
+                        ThemeChoice.Light to R.string.theme_light,
+                        ThemeChoice.Dark to R.string.theme_dark,
+                    ).forEach { (choice, label) ->
+                        ChoiceRow(
+                            label = stringResource(label),
+                            selected = settings.theme == choice,
+                            onClick = { settings.updateTheme(choice) },
+                            tag = "theme-${choice.name}",
+                        )
+                    }
+                }
                 Group(title = null) {
                     SettingRow(R.string.settings_sync_and_devices, value = null)
                 }
@@ -88,6 +138,36 @@ fun SettingsScreen(coreVersion: CoreBridge.Version, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Language names are shown in their own language, except "System". */
+@Composable
+private fun languageLabel(choice: LanguageChoice): String = when (choice) {
+    LanguageChoice.System -> stringResource(R.string.language_system)
+    LanguageChoice.English -> "English"
+    LanguageChoice.Dutch -> "Nederlands"
+    LanguageChoice.Arabic -> "العربية"
+}
+
+@Composable
+private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s1)
+            .testTag(tag),
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(selectedColor = ink.accent, unselectedColor = ink.outlineStrong),
+        )
     }
 }
 

@@ -2,6 +2,17 @@
 
 package org.inkstead.app.ink
 
+import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.library.MdSpan
+import org.inkstead.app.library.NoteHandle
+import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.SearchHit
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TrashEntry
+
 /**
  * The core API as the app sees it. [org.inkstead.app.core.CoreBridge] picks the native
  * implementation (the Rust core through UniFFI) when it is packaged, and [StubCore] otherwise.
@@ -25,12 +36,29 @@ interface InkCore {
 
     /** Template names the core knows: at least "blank", "lined", "dotted" and "grid". */
     fun builtinTemplates(): List<String>
+
+    /** Style ranges for the source and live preview views of the Markdown editor. */
+    fun markdownSpans(text: String): List<MdSpan>
+
+    /**
+     * The reading view body (no `<html>` wrapper). Wikilinks become `inkstead://open?path=...`
+     * (or `?create=Name`, class "unresolved"), tags `inkstead://tag/a/b`, images `file://` URLs.
+     */
+    fun markdownHtml(text: String, notePath: String): String
+
+    /** The YAML front matter as key and value pairs. */
+    fun noteProperties(text: String): List<NoteProperty>
 }
 
+/**
+ * An open library. Items are addressed by path (see [LibraryItem]). Search, reindex and
+ * listing can take a while on a large library, so the app calls them off the main thread.
+ */
 interface InkLibraryHandle {
     /** Handwritten notebooks, newest first. */
     fun listNotebooks(): List<NotebookInfo>
 
+    /** A notebook in the library root. */
     fun createNotebook(title: String): NotebookInfo
 
     fun openNotebook(id: String): InkNotebookHandle
@@ -39,6 +67,77 @@ interface InkLibraryHandle {
     fun penPresets(): List<PenPreset>
 
     fun setPenPresets(presets: List<PenPreset>)
+
+    // Folders and items (ORG-01, 03, 04)
+
+    /** The children of a folder, without `.inkstead`, dotfiles and ignored items. */
+    fun listFolder(path: String, sort: SortOrder): List<LibraryItem>
+
+    fun item(path: String): LibraryItem
+
+    /** Makes "New folder (2)" when the name is taken. */
+    fun createFolder(parent: String, name: String): LibraryItem
+
+    fun createNote(parent: String, title: String): LibraryItem
+
+    fun createNotebookIn(parent: String, title: String): LibraryItem
+
+    /** Renames and updates `[[links]]` and relative links that point at the item. */
+    fun renameItem(path: String, newName: String): LibraryItem
+
+    /** Refuses to move a folder into itself. */
+    fun moveItem(path: String, newParent: String): LibraryItem
+
+    /** Copies a file from outside the library into [parent], with a unique name. */
+    fun importFile(sourcePath: String, parent: String): LibraryItem
+
+    // Trash (ORG-05)
+
+    fun trashItem(path: String): TrashEntry
+
+    fun listTrash(): List<TrashEntry>
+
+    /** Back to the original folder, or the root when that folder is gone. */
+    fun restoreTrash(id: String): LibraryItem
+
+    fun deleteTrash(id: String)
+
+    fun emptyTrash()
+
+    /** Deletes what has been in the trash longer than [retentionDays]; returns how many. */
+    fun purgeTrash(retentionDays: Int): Int
+
+    // Markdown notes (MD-01, 05..10)
+
+    fun openNote(path: String): NoteHandle
+
+    // Index and search (ORG-08..13). The index lives in app-private storage.
+
+    fun attachIndex(cacheDir: String): IndexStatus
+
+    /** Incremental; call on open and when the app comes back. */
+    fun reindex(): IndexStatus
+
+    fun search(query: String, limit: Int): List<SearchHit>
+
+    /** Fuzzy match on names; an empty query gives the recently opened items. */
+    fun quickSwitch(query: String, limit: Int): List<LibraryItem>
+
+    fun markOpened(path: String)
+
+    fun recent(limit: Int): List<LibraryItem>
+
+    fun backlinks(path: String): List<LinkRef>
+
+    fun unlinkedMentions(path: String): List<LinkRef>
+
+    /** The path a wikilink target resolves to from [fromPath], or null when it is missing. */
+    fun resolveLink(target: String, fromPath: String): String?
+
+    fun tags(): List<TagCount>
+
+    /** Items with the tag or a tag nested below it. */
+    fun itemsWithTag(tag: String): List<LibraryItem>
 }
 
 interface InkNotebookHandle {

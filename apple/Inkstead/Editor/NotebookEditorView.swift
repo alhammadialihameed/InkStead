@@ -271,7 +271,7 @@ private struct EditorTitleBar: View {
 
     private var pageLine: String {
         guard !model.pages.isEmpty else { return "" }
-        return "Page \(model.currentIndex + 1) of \(model.pages.count)"
+        return L10n.tr("Page \(model.currentIndex + 1) of \(model.pages.count)")
     }
 
     private func nextPage() {

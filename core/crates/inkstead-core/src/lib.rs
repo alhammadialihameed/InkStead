@@ -14,11 +14,20 @@ pub mod doc;
 pub mod edit;
 pub mod error;
 pub mod ids;
+pub mod ignore;
+pub mod index;
 pub mod ink;
 pub mod library;
+pub mod markdown;
 pub mod order;
+pub mod paths;
 pub mod penbox;
+mod relink;
+pub mod resolve;
 pub mod template;
+pub mod text;
+pub mod trash;
+pub mod tree;
 mod util;
 
 pub use book::{BookFile, Direction, Layer, PageEntry};
@@ -28,13 +37,41 @@ pub use doc::page::Page;
 pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};
 pub use ids::{DeviceId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
+pub use index::api::{IndexStatus, LinkRef, SearchHit, TagCount};
 pub use ink::inkj::InkjFile;
 pub use ink::{
     Brush, Color, InkPoint, LineStyle, NewStroke, Orientation, PaperSize, Stroke, StrokeStyle, Tool,
 };
 pub use library::{Library, LibraryInfo, NotebookKind, NotebookSummary, OpenOptions};
+pub use markdown::props::Property;
+pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use penbox::PenPreset;
 pub use template::builtin_templates;
+pub use trash::TrashEntry;
+pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};
+
+/// Style ranges for the Markdown editor (MD-01), in UTF-16 code units.
+pub fn markdown_spans(text: &str) -> Vec<MdSpan> {
+    markdown::spans::spans(text)
+}
+
+/// The reading view of a note outside any library: every wikilink renders
+/// as unresolved and images keep their paths. Use
+/// [`Library::markdown_html`] for a note in a library.
+pub fn markdown_html_standalone(text: &str, note_path: &str) -> String {
+    let resolver = resolve::Resolver::default();
+    let ctx = markdown::html::HtmlContext {
+        root: std::path::Path::new("/"),
+        resolver: &resolver,
+        read_note: &|_| None,
+    };
+    markdown::html::to_html(text, note_path, &ctx)
+}
+
+/// A note's YAML front matter as key and value pairs, in file order (MD-10).
+pub fn note_properties(text: &str) -> Vec<Property> {
+    markdown::props::properties(text)
+}
 
 /// Version of this crate.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");

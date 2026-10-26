@@ -1,0 +1,91 @@
+{
+  "plural": [
+    {
+      "name": "items_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا عناصر"
+        },
+        {
+          "quantity": "one",
+          "value": "عنصر واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "عنصران"
+        },
+        {
+          "quantity": "few",
+          "value": "%d عناصر"
+        },
+        {
+          "quantity": "many",
+          "value": "%d عنصرًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d عنصر"
+        }
+      ]
+    },
+    {
+      "name": "days_left",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يتبقَّ أي يوم"
+        },
+        {
+          "quantity": "one",
+          "value": "يتبقى يوم واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "يتبقى يومان"
+        },
+        {
+          "quantity": "few",
+          "value": "تتبقى %d أيام"
+        },
+        {
+          "quantity": "many",
+          "value": "يتبقى %d يومًا"
+        },
+        {
+          "quantity": "other",
+          "value": "يتبقى %d يوم"
+        }
+      ]
+    },
+    {
+      "name": "files_imported",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لم يُستورد أي ملف"
+        },
+        {
+          "quantity": "one",
+          "value": "استُورد ملف واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "استُورد ملفان"
+        },
+        {
+          "quantity": "few",
+          "value": "استُوردت %d ملفات"
+        },
+        {
+          "quantity": "many",
+          "value": "استُورد %d ملفًا"
+        },
+        {
+          "quantity": "other",
+          "value": "استُورد %d ملف"
+        }
+      ]
+    }
+  ]
+}

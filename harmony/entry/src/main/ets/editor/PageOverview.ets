@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { PageSummary } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
@@ -109,7 +110,7 @@ export struct PageOverview {
         }
         if (p.bookmarked) {
           InkIcon({ path: IconPaths.bookmark, color: this.c().danger, iconSize: 18 })
-            .margin({ top: 2, right: 4 })
+            .margin({ top: LengthMetrics.vp(2), end: LengthMetrics.vp(4) })
         }
       }
       .width('100%')

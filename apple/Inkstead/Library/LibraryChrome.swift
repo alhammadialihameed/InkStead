@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import QuickLook
+import SwiftUI
+
+/// What every shell (iPad and iPhone) puts around the library: the editors
+/// full screen over it, Quick Look for other files, the quick switcher, the
+/// toast, errors, and a reindex when the app comes back.
+private struct LibraryChrome: ViewModifier {
+    @Bindable var store: LibraryStore
+
+    @Environment(\.scenePhase) private var scenePhase
+    /// What the quick switcher chose; opened once its sheet is gone, since
+    /// a full screen editor can't be presented while the sheet dismisses.
+    @State private var switcherChoice: LibraryEntry?
+
+    private var editorItem: Binding<PresentedItem?> {
+        Binding(
+            get: {
+                if case .file = store.presented { return nil }
+                return store.presented
+            },
+            set: { store.presented = $0 }
+        )
+    }
+
+    private var fileURL: Binding<URL?> {
+        Binding(
+            get: {
+                if case .file(let url) = store.presented { return url }
+                return nil
+            },
+            set: { if $0 == nil { store.presented = nil } }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(store)
+            .libraryToast(store)
+            .task { store.load() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { store.reindex() }
+            }
+            .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
+                Group {
+                    switch item {
+                    case .note(let path, let line):
+                        MarkdownEditorScreen(path: path, line: line) { store.presented = nil }
+                    case .notebook(let notebook):
+                        if let backend = store.backend {
+                            NotebookEditorScreen(notebook: notebook, library: backend) { store.presented = nil }
+                        }
+                    case .file:
+                        EmptyView()
+                    }
+                }
+                .environment(store)
+                .libraryToast(store)
+                .inkThemed()
+            }
+            .quickLookPreview(fileURL)
+            .sheet(isPresented: $store.showsQuickSwitcher, onDismiss: {
+                if let entry = switcherChoice {
+                    switcherChoice = nil
+                    store.open(entry)
+                }
+            }) {
+                QuickSwitcher { switcherChoice = $0 }
+                    .environment(store)
+                    .inkThemed()
+            }
+            .alert(
+                Text("Something went wrong"),
+                isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: store.errorMessage ?? "")
+            }
+    }
+}
+
+extension View {
+    func libraryChrome(_ store: LibraryStore) -> some View {
+        modifier(LibraryChrome(store: store))
+    }
+}

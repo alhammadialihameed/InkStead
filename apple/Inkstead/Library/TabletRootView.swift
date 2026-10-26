@@ -6,34 +6,72 @@ import SwiftUI
 /// With the automatic split style the sidebar shows in landscape and slides
 /// over in portrait (Q-UI-12).
 struct TabletRootView: View {
-    @State private var selection: LibrarySection = .allNotes
+    @State private var store = LibraryStore()
+    @State private var selection: SidebarSelection = .section(.allNotes)
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @State private var showsSettings = false
 
     /// The sidebar width from design/app-frame.md.
-    private let sidebarWidth: CGFloat = 264
+    private let sidebarWidth: CGFloat = Tokens.Size.sidebarWidth
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {
             AppSidebar(
                 selection: selection,
-                onSelect: { section in
-                    selection = section
+                onSelect: { selected in
+                    selection = selected
                     compactColumn = .detail
                 },
                 onSettings: { showsSettings = true }
             )
             .navigationSplitViewColumnWidth(sidebarWidth)
         } detail: {
-            NavigationStack {
-                SectionScreen(section: selection)
+            DetailStack(selection: selection) { folder in
+                selection = .folder(folder)
             }
             .id(selection)
+        }
+        .libraryChrome(store)
+        .onChange(of: store.folderRequest) { _, folder in
+            guard let folder else { return }
+            store.folderRequest = nil
+            selection = folder.isEmpty ? .section(.allNotes) : .folder(folder)
+            compactColumn = .detail
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView()
                 .inkThemed()
         }
+    }
+}
+
+/// The detail column: one navigation stack per sidebar selection.
+private struct DetailStack: View {
+    let selection: SidebarSelection
+    let onShowFolder: (String) -> Void
+
+    @State private var navigator: LibraryNavigator
+
+    init(selection: SidebarSelection, onShowFolder: @escaping (String) -> Void) {
+        self.selection = selection
+        self.onShowFolder = onShowFolder
+        let root: String?
+        switch selection {
+        case .folder(let path): root = path
+        case .section(.allNotes): root = ""
+        default: root = nil
+        }
+        _navigator = State(initialValue: LibraryNavigator(rootFolder: root))
+    }
+
+    var body: some View {
+        @Bindable var navigator = navigator
+        NavigationStack(path: $navigator.stack) {
+            SidebarDetail(selection: selection)
+                .libraryDestinations()
+        }
+        .environment(navigator)
+        .onAppear { navigator.showElsewhere = onShowFolder }
     }
 }
 

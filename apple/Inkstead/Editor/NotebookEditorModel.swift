@@ -22,8 +22,8 @@ enum EraserMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .precise: "Precise"
-        case .wholeStroke: "Whole stroke"
+        case .precise: L10n.tr("Precise")
+        case .wholeStroke: L10n.tr("Whole stroke")
         }
     }
 }
@@ -36,9 +36,9 @@ enum PagePosition: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .afterCurrent: "After this page"
-        case .beforeCurrent: "Before this page"
-        case .atEnd: "At the end"
+        case .afterCurrent: L10n.tr("After this page")
+        case .beforeCurrent: L10n.tr("Before this page")
+        case .atEnd: L10n.tr("At the end")
         }
     }
 }
@@ -206,7 +206,7 @@ final class NotebookEditorModel {
             // Tapping the active eraser toggles its mode (PEN-10).
             if next == .eraser {
                 eraserMode = eraserMode == .precise ? .wholeStroke : .precise
-                toast = EditorToast(message: "Eraser: \(eraserMode.title.lowercased())")
+                toast = EditorToast(message: L10n.tr("Eraser: \(eraserMode.title)"))
             }
             return
         }
@@ -245,14 +245,14 @@ final class NotebookEditorModel {
     /// Saves the current pen as a new preset (PEN-09: up to 24).
     func saveCurrentPreset() {
         guard presets.count < 24 else {
-            toast = EditorToast(message: "The pen box holds 24 pens")
+            toast = EditorToast(message: L10n.tr("The pen box holds 24 pens"))
             return
         }
         let style = activeStyleValue
         let width = String(format: "%.1f mm", Units.toMM(Double(style.width)))
         let preset = InkPreset(
             id: "pp-" + UUID().uuidString.lowercased(),
-            name: "\(InkPalette.name(for: style.color)) \(width)",
+            name: "\(InkPalette.title(for: style.color)) \(width)",
             style: style
         )
         updatePresets(presets + [preset])
@@ -286,7 +286,7 @@ final class NotebookEditorModel {
         do {
             let change = try page.undo()
             apply(change)
-            if !change.isEmpty { toast = EditorToast(message: "Undone", actionTitle: "Redo") }
+            if !change.isEmpty { toast = EditorToast(message: L10n.tr("Undone"), actionTitle: L10n.tr("Redo")) }
         } catch {
             report(error)
         }
@@ -398,7 +398,7 @@ final class NotebookEditorModel {
             let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
             page = nil
             try open(index: index)
-            toast = EditorToast(message: "Page deleted")
+            toast = EditorToast(message: L10n.tr("Page deleted"))
         } catch {
             report(error)
         }
@@ -561,7 +561,7 @@ extension NotebookEditorModel: InkCanvasDelegate {
         if draws != fingerDraws {
             fingerDraws = draws
             canvas?.updateFingerMode()
-            toast = EditorToast(message: "Apple Pencil writes, fingers scroll and zoom")
+            toast = EditorToast(message: L10n.tr("Apple Pencil writes, fingers scroll and zoom"))
         }
     }
 

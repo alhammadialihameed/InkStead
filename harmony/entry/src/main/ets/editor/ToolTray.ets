@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { LengthMetrics } from '@kit.ArkUI';
 import { PenPreset, PenTool } from 'libinkstead_ohos.so';
 import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -193,7 +194,7 @@ export struct PenBox {
         Text(this.widthLabel())
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
-          .margin({ left: Spacing.s2 })
+          .margin({ start: LengthMetrics.vp(Spacing.s2) })
       }
       .width('100%')
 

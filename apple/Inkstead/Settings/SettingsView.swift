@@ -1,14 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 
-/// The settings sheet. In M0 only About has content.
+/// The settings sheet: language and theme, sync (later) and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.title).tag(language)
+                        }
+                    } label: {
+                        Label("Language", systemImage: "globe")
+                    }
+                    .accessibilityIdentifier("settings.language")
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: {
+                        Label("Open iOS Settings", systemImage: "gear")
+                    }
+                } header: {
+                    Text("General")
+                } footer: {
+                    Text("The app changes language at once. Menus from the system follow after the next launch.")
+                }
+                Section {
+                    Picker(selection: Binding(get: { settings.theme }, set: { settings.setTheme($0) })) {
+                        ForEach(AppTheme.allCases) { theme in
+                            Text(theme.title).tag(theme)
+                        }
+                    } label: {
+                        Label("Theme", systemImage: "circle.lefthalf.filled")
+                    }
+                    .accessibilityIdentifier("settings.theme")
+                } header: {
+                    Text("Appearance")
+                }
                 Section {
                     NavigationLink {
                         ContentUnavailableView(

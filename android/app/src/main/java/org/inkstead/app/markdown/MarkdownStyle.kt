@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.markdown
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextDecoration
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.library.MarkdownEditing
+import org.inkstead.app.library.MdSpan
+import org.inkstead.app.library.MdSpanKind
+
+/** The colors the editor styles Markdown with, taken from the current theme's tokens. */
+data class MarkdownColors(
+    val text: Color,
+    val muted: Color,
+    val accent: Color,
+    val tagBackground: Color,
+    val tagText: Color,
+    val codeBackground: Color,
+    val highlight: Color,
+) {
+    companion object {
+        fun from(ink: InkTokens.Colors, dark: Boolean) = MarkdownColors(
+            text = ink.onSurface,
+            muted = ink.onSurfaceMuted,
+            accent = ink.accent,
+            tagBackground = ink.accentContainer,
+            tagText = ink.onAccentContainer,
+            codeBackground = ink.surfaceSunken,
+            // The yellow highlighter, dimmed in the dark theme so the light text stays readable.
+            highlight = InkTokens.Ink.hlYellow.copy(alpha = if (dark) 0.35f else 0.6f),
+        )
+    }
+}
+
+/** The base text style of the editor: Markdown body from the tokens. */
+val MarkdownBodyStyle = TextStyle(
+    fontSize = InkTokens.TypeSize.mdBody,
+    lineHeight = InkTokens.LineHeight.mdBody,
+    fontWeight = InkTokens.FontWeights.mdBody,
+)
+
+/**
+ * Builds the styled source for the source and live views from the core's spans (MD-01). The
+ * text itself never changes, so offsets map one to one. In live view the syntax markers fade
+ * except on the lines that hold the cursor or selection, like Obsidian's Live Preview.
+ *
+ * Spans may be from a slightly older text while the core catches up; every range is clamped.
+ */
+fun styleMarkdown(
+    text: String,
+    spans: List<MdSpan>,
+    colors: MarkdownColors,
+    live: Boolean,
+    selection: IntRange,
+): AnnotatedString {
+    val builder = AnnotatedString.Builder(text)
+    val activeStart = MarkdownEditing.lineStart(text, selection.first.coerceIn(0, text.length))
+    val activeEnd = MarkdownEditing.lineEnd(text, selection.last.coerceIn(0, text.length))
+    val headingLines = HashSet<Int>()
+    val code = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, background = colors.codeBackground)
+
+    for (s in spans) {
+        val start = s.start.coerceIn(0, text.length)
+        val end = s.end.coerceIn(start, text.length)
+        if (start == end) continue
+        val style: SpanStyle? = when (s.kind) {
+            MdSpanKind.Heading -> {
+                val lineStart = MarkdownEditing.lineStart(text, start)
+                val lineEnd = MarkdownEditing.lineEnd(text, start)
+                if (lineEnd > lineStart && headingLines.add(lineStart)) {
+                    builder.addStyle(ParagraphStyle(lineHeight = headingLineHeight(s.level)), lineStart, lineEnd)
+                }
+                SpanStyle(fontSize = headingSize(s.level), fontWeight = FontWeight.SemiBold)
+            }
+            MdSpanKind.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
+            MdSpanKind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
+            MdSpanKind.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+            MdSpanKind.Highlight -> SpanStyle(background = colors.highlight)
+            MdSpanKind.InlineCode, MdSpanKind.CodeBlock, MdSpanKind.Math -> code
+            MdSpanKind.Quote -> SpanStyle(color = colors.muted, fontStyle = FontStyle.Italic)
+            MdSpanKind.ListMarker -> SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
+            MdSpanKind.TaskOpen -> null
+            MdSpanKind.TaskDone -> SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough)
+            MdSpanKind.Link, MdSpanKind.Url -> SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
+            MdSpanKind.Wikilink, MdSpanKind.Embed -> SpanStyle(color = colors.accent)
+            MdSpanKind.Tag -> SpanStyle(color = colors.tagText, background = colors.tagBackground)
+            MdSpanKind.FrontMatter -> SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            MdSpanKind.Rule, MdSpanKind.Comment -> SpanStyle(color = colors.muted)
+            MdSpanKind.Table -> SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            MdSpanKind.Syntax -> {
+                val active = start <= activeEnd && end >= activeStart
+                if (live && !active) {
+                    SpanStyle(color = colors.muted.copy(alpha = FADED_ALPHA))
+                } else {
+                    SpanStyle(color = colors.muted)
+                }
+            }
+        }
+        if (style != null) builder.addStyle(style, start, end)
+    }
+    return builder.toAnnotatedString()
+}
+
+private const val FADED_ALPHA = 0.18f
+
+private fun headingSize(level: Int) = when (level) {
+    1 -> InkTokens.TypeSize.mdH1
+    2 -> InkTokens.TypeSize.mdH2
+    3 -> InkTokens.TypeSize.mdH3
+    else -> InkTokens.TypeSize.mdBody
+}
+
+private fun headingLineHeight(level: Int) = when (level) {
+    1 -> InkTokens.LineHeight.mdH1
+    2 -> InkTokens.LineHeight.mdH2
+    3 -> InkTokens.LineHeight.mdH3
+    else -> InkTokens.LineHeight.mdBody
+}
+
+/** Shows [styled] when it matches the field's text, plain text otherwise. Offsets are unchanged. */
+class MarkdownTransformation(private val styled: AnnotatedString) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val shown = if (styled.text == text.text) styled else text
+        return TransformedText(shown, OffsetMapping.Identity)
+    }
+
+    override fun equals(other: Any?): Boolean = other is MarkdownTransformation && other.styled == styled
+
+    override fun hashCode(): Int = styled.hashCode()
+}

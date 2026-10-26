@@ -6,18 +6,23 @@
 //! included; `meta` (map) holds `schema`. Text positions are UTF-16 code
 //! units, as in Swift, Kotlin and ArkTS strings.
 //!
-//! In M0 a note is identified by its path relative to the library root. The
-//! manifest with stable item ids (SYN-01) replaces this in M2.
+//! In M2 a note is identified by its path relative to the library root. The
+//! manifest with stable item ids (SYN-01) replaces this in M2b. Until then
+//! the core keeps the document of a path equal to the file it puts there
+//! (see [`crate::library::Library`] for rename, move and create).
 
+use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use yrs::{Any, GetString, Map, Text, TextRef, Transact};
+use yrs::undo::{Options as UndoOptions, UndoManager};
+use yrs::{Any, GetString, Map, Origin, ReadTxn, StateVector, Text, TextRef, Transact};
 
-use crate::crdt::log::CrdtLog;
+use crate::crdt::log::{CrdtLog, RecordKind};
 use crate::crdt::{DocState, SCHEMA, origin};
 use crate::error::{Error, IoContext, Result};
+use crate::text::utf16_to_byte;
 use crate::util::write_if_changed;
 
 /// Document id of a note.
@@ -25,126 +30,387 @@ pub fn note_doc_id(relative_path: &str) -> String {
     format!("md:{relative_path}")
 }
 
-/// An open Markdown note.
-pub struct Note {
+/// Called after a note is saved, with its item path and text. The library
+/// uses it to keep the search index current.
+pub(crate) type SaveHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+struct Inner {
     relative_path: String,
     path: PathBuf,
-    log: Arc<CrdtLog>,
     state: DocState,
     body: TextRef,
+    undo: UndoManager<()>,
+}
+
+/// An open Markdown note. Safe to share between threads; calls are
+/// serialized inside.
+pub struct Note {
+    log: Arc<CrdtLog>,
+    hook: Option<SaveHook>,
+    inner: Mutex<Inner>,
+}
+
+fn load_state(log: &CrdtLog, relative_path: &str) -> Result<(DocState, TextRef, yrs::MapRef)> {
+    let mut roots = None;
+    let state = DocState::load(log, note_doc_id(relative_path), |doc| {
+        roots = Some((
+            doc.get_or_insert_text("body"),
+            doc.get_or_insert_map("meta"),
+        ));
+    })?;
+    let Some((body, meta)) = roots else {
+        unreachable!("roots are created by DocState::load");
+    };
+    Ok((state, body, meta))
+}
+
+fn undo_manager(state: &DocState, body: &TextRef) -> UndoManager<()> {
+    let mut tracked = HashSet::new();
+    tracked.insert(Origin::from(origin::LOCAL_UI));
+    let mut undo = UndoManager::with_options(UndoOptions {
+        // Every edit call is its own undo step; the apps group typing.
+        capture_timeout_millis: 0,
+        tracked_origins: tracked,
+        ..UndoOptions::default()
+    });
+    undo.expand_scope(&state.doc, body);
+    undo
+}
+
+fn read_file(path: &PathBuf) -> Result<String> {
+    match fs::read(path) {
+        Ok(bytes) => String::from_utf8(bytes).map_err(|_| Error::Format {
+            path: path.clone(),
+            message: "not valid UTF-8".into(),
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(e).at(path),
+    }
+}
+
+/// The smallest single replacement that turns `old` into `new`: common
+/// prefix and suffix are kept. Returns the UTF-16 start and length in `old`
+/// and the text to insert.
+pub(crate) fn diff_utf16<'a>(old: &str, new: &'a str) -> (u32, u32, &'a str) {
+    let mut prefix_bytes = 0;
+    let mut prefix_units = 0u32;
+    for (a, b) in old.chars().zip(new.chars()) {
+        if a != b {
+            break;
+        }
+        prefix_bytes += a.len_utf8();
+        prefix_units += a.len_utf16() as u32;
+    }
+    let mut suffix_bytes = 0;
+    let mut suffix_units = 0u32;
+    for (a, b) in old[prefix_bytes..]
+        .chars()
+        .rev()
+        .zip(new[prefix_bytes..].chars().rev())
+    {
+        if a != b {
+            break;
+        }
+        suffix_bytes += a.len_utf8();
+        suffix_units += a.len_utf16() as u32;
+    }
+    let old_units: u32 = old.encode_utf16().count() as u32;
+    let delete = old_units - prefix_units - suffix_units;
+    (
+        prefix_units,
+        delete,
+        &new[prefix_bytes..new.len() - suffix_bytes],
+    )
 }
 
 impl Note {
     /// Opens a note. When the log has nothing for it yet and the file
     /// exists, the file's text is imported.
-    pub(crate) fn open(log: Arc<CrdtLog>, relative_path: String, path: PathBuf) -> Result<Self> {
-        let mut roots = None;
-        let state = DocState::load(&log, note_doc_id(&relative_path), |doc| {
-            roots = Some((
-                doc.get_or_insert_text("body"),
-                doc.get_or_insert_map("meta"),
-            ));
-        })?;
-        let Some((body, meta)) = roots else {
-            unreachable!("roots are created by DocState::load");
-        };
+    pub(crate) fn open(
+        log: Arc<CrdtLog>,
+        relative_path: String,
+        path: PathBuf,
+        hook: Option<SaveHook>,
+    ) -> Result<Self> {
+        let (state, body, meta) = load_state(&log, &relative_path)?;
         if state.is_new() {
-            let text = match fs::read(&path) {
-                Ok(bytes) => String::from_utf8(bytes).map_err(|_| Error::Format {
-                    path: path.clone(),
-                    message: "not valid UTF-8".into(),
-                })?,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-                Err(e) => return Err(e).at(&path),
-            };
+            let text = read_file(&path)?;
             let mut txn = state.doc.transact_mut_with(origin::IMPORT);
             meta.insert(&mut txn, "schema", Any::from(SCHEMA));
             if !text.is_empty() {
                 body.insert(&mut txn, 0, &text);
             }
         }
+        let undo = undo_manager(&state, &body);
         Ok(Note {
-            relative_path,
-            path,
             log,
-            state,
-            body,
+            hook,
+            inner: Mutex::new(Inner {
+                relative_path,
+                path,
+                state,
+                body,
+                undo,
+            }),
         })
     }
 
-    /// The note's id in M0: its path relative to the library, with `/`.
-    pub fn id(&self) -> &str {
-        &self.relative_path
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    /// The note's item path: relative to the library root, with `/`.
+    pub fn id(&self) -> String {
+        self.lock().relative_path.clone()
+    }
+
+    /// Same as [`Note::id`].
+    pub fn relative_path(&self) -> String {
+        self.id()
+    }
+
+    /// The `.md` file on disk.
+    pub fn path(&self) -> PathBuf {
+        self.lock().path.clone()
     }
 
     /// The file name without `.md`.
     pub fn title(&self) -> String {
-        self.path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default()
+        let inner = self.lock();
+        let name = crate::paths::name(&inner.relative_path);
+        name.strip_suffix(".md").unwrap_or(name).to_owned()
     }
 
     pub fn text(&self) -> String {
-        self.body.get_string(&self.state.doc.transact())
+        let inner = self.lock();
+        inner.body.get_string(&inner.state.doc.transact())
     }
 
     /// Length in UTF-16 code units.
     pub fn len_utf16(&self) -> u32 {
-        self.body.len(&self.state.doc.transact())
+        let inner = self.lock();
+        inner.body.len(&inner.state.doc.transact())
     }
 
-    fn check_range(&self, index: u32, len: u32) -> Result<()> {
-        let total = self.len_utf16();
+    fn check_range(inner: &Inner, index: u32, len: u32) -> Result<()> {
+        let txn = inner.state.doc.transact();
+        let total = inner.body.len(&txn);
         if index.checked_add(len).is_none_or(|end| end > total) {
             return Err(Error::InvalidArgument(format!(
                 "range {index}+{len} is outside the text (length {total})"
             )));
         }
+        // A range must not split a surrogate pair.
+        let text = inner.body.get_string(&txn);
+        if utf16_to_byte(&text, index).is_none() || utf16_to_byte(&text, index + len).is_none() {
+            return Err(Error::InvalidArgument(format!(
+                "range {index}+{len} splits a character"
+            )));
+        }
         Ok(())
     }
 
-    /// Inserts text at a UTF-16 offset.
+    fn replace_locked(
+        inner: &mut Inner,
+        start: u32,
+        len: u32,
+        text: &str,
+        origin: &str,
+    ) -> Result<()> {
+        Self::check_range(inner, start, len)?;
+        if len == 0 && text.is_empty() {
+            return Ok(());
+        }
+        {
+            let mut txn = inner.state.doc.transact_mut_with(origin);
+            if len > 0 {
+                inner.body.remove_range(&mut txn, start, len);
+            }
+            if !text.is_empty() {
+                inner.body.insert(&mut txn, start, text);
+            }
+        }
+        inner.undo.reset();
+        Ok(())
+    }
+
+    /// Inserts text at a UTF-16 offset. One undo step.
     pub fn insert(&self, index: u32, text: &str) -> Result<()> {
-        self.check_range(index, 0)?;
-        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
-        self.body.insert(&mut txn, index, text);
+        Self::replace_locked(&mut self.lock(), index, 0, text, origin::LOCAL_UI)
+    }
+
+    /// Deletes `len` UTF-16 code units starting at `index`. One undo step.
+    pub fn delete(&self, index: u32, len: u32) -> Result<()> {
+        Self::replace_locked(&mut self.lock(), index, len, "", origin::LOCAL_UI)
+    }
+
+    /// Replaces `len` UTF-16 code units at `start` with `text`, like an edit
+    /// in a text view. One undo step.
+    pub fn replace(&self, start: u32, len: u32, text: &str) -> Result<()> {
+        Self::replace_locked(&mut self.lock(), start, len, text, origin::LOCAL_UI)
+    }
+
+    /// Replaces the whole text. Only the changed middle part is edited, so
+    /// concurrent edits elsewhere survive. One undo step.
+    pub fn set_text(&self, text: &str) {
+        self.set_text_with_origin(text, origin::LOCAL_UI);
+    }
+
+    pub(crate) fn set_text_with_origin(&self, text: &str, origin: &str) {
+        let mut inner = self.lock();
+        let old = inner.body.get_string(&inner.state.doc.transact());
+        let (start, len, insert) = diff_utf16(&old, text);
+        // The range comes from the text itself, so it is always valid.
+        let _ = Self::replace_locked(&mut inner, start, len, insert, origin);
+    }
+
+    /// Applies several replacements (UTF-16 start, length, new text, all
+    /// against the current text and not overlapping) in one transaction.
+    pub(crate) fn apply_edits(
+        &self,
+        mut edits: Vec<(u32, u32, String)>,
+        origin: &str,
+    ) -> Result<()> {
+        let mut inner = self.lock();
+        for (start, len, _) in &edits {
+            Self::check_range(&inner, *start, *len)?;
+        }
+        edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+        {
+            let mut txn = inner.state.doc.transact_mut_with(origin);
+            for (start, len, text) in &edits {
+                if *len > 0 {
+                    inner.body.remove_range(&mut txn, *start, *len);
+                }
+                if !text.is_empty() {
+                    inner.body.insert(&mut txn, *start, text);
+                }
+            }
+        }
+        inner.undo.reset();
         Ok(())
     }
 
-    /// Deletes `len` UTF-16 code units starting at `index`.
-    pub fn delete(&self, index: u32, len: u32) -> Result<()> {
-        self.check_range(index, len)?;
-        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
-        self.body.remove_range(&mut txn, index, len);
-        Ok(())
+    /// Undoes this device's last edit. Edits from other devices are never
+    /// undone. Returns false when there was nothing to undo.
+    pub fn undo(&self) -> bool {
+        let mut inner = self.lock();
+        let done = inner.undo.undo_blocking();
+        inner.undo.reset();
+        done
+    }
+
+    pub fn redo(&self) -> bool {
+        let mut inner = self.lock();
+        let done = inner.undo.redo_blocking();
+        inner.undo.reset();
+        done
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.lock().undo.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.lock().undo.can_redo()
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.state.has_pending()
+        self.lock().state.has_pending()
     }
 
     /// Writes new changes to this device's log, then rewrites the `.md` file
-    /// if its content changed.
+    /// atomically if its content changed.
     pub fn save(&self) -> Result<()> {
-        self.state.flush(&self.log)?;
-        write_if_changed(&self.path, self.text().as_bytes())?;
+        let (rel, text) = {
+            let inner = self.lock();
+            inner.state.flush(&self.log)?;
+            let text = inner.body.get_string(&inner.state.doc.transact());
+            if let Some(parent) = inner.path.parent() {
+                fs::create_dir_all(parent).at(parent)?;
+            }
+            write_if_changed(&inner.path, text.as_bytes())?;
+            (inner.relative_path.clone(), text)
+        };
+        if let Some(hook) = &self.hook {
+            hook(&rel, &text);
+        }
+        Ok(())
+    }
+
+    /// Points the note at a new path after its file was moved. `history`
+    /// says whether the log already has records for the new document id
+    /// (left behind by an earlier note at that path).
+    pub(crate) fn relocate(
+        &self,
+        relative_path: String,
+        path: PathBuf,
+        history: bool,
+    ) -> Result<()> {
+        let mut inner = self.lock();
+        inner.state.flush(&self.log)?;
+        let new_id = note_doc_id(&relative_path);
+        if history {
+            let text = inner.body.get_string(&inner.state.doc.transact());
+            let (state, body, _) = load_state(&self.log, &relative_path)?;
+            {
+                let old = body.get_string(&state.doc.transact());
+                let (start, len, insert) = diff_utf16(&old, &text);
+                let mut txn = state.doc.transact_mut_with(origin::IMPORT);
+                if len > 0 {
+                    body.remove_range(&mut txn, start, len);
+                }
+                if !insert.is_empty() {
+                    body.insert(&mut txn, start, insert);
+                }
+            }
+            state.flush(&self.log)?;
+            inner.undo = undo_manager(&state, &body);
+            inner.state = state;
+            inner.body = body;
+        } else {
+            // Carry the whole history over under the new id; the open
+            // document, and its undo history, stay as they are.
+            let full = inner
+                .state
+                .doc
+                .transact()
+                .encode_state_as_update_v1(&StateVector::default());
+            self.log.append(RecordKind::Update, &new_id, &full)?;
+            inner.state.doc_id = new_id;
+        }
+        inner.relative_path = relative_path;
+        inner.path = path;
         Ok(())
     }
 
     pub fn state_vector(&self) -> Vec<u8> {
-        self.state.state_vector()
+        self.lock().state.state_vector()
     }
 
     pub fn encode_since(&self, state_vector: &[u8]) -> Result<Vec<u8>> {
-        self.state.encode_since(state_vector)
+        self.lock().state.encode_since(state_vector)
     }
 
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
-        self.state.apply_remote(update)
+        self.lock().state.apply_remote(update)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diffs() {
+        assert_eq!(diff_utf16("abc", "abc"), (3, 0, ""));
+        assert_eq!(diff_utf16("abc", "abXc"), (2, 0, "X"));
+        assert_eq!(
+            diff_utf16("hello world", "hello brave world"),
+            (6, 0, "brave ")
+        );
+        assert_eq!(diff_utf16("a😀b", "a😃b"), (1, 2, "😃"));
+        assert_eq!(diff_utf16("aaa", "aa"), (2, 1, ""));
+        assert_eq!(diff_utf16("", "x"), (0, 0, "x"));
     }
 }

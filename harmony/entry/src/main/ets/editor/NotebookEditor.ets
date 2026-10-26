@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { promptAction } from '@kit.ArkUI';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { InkLibrary, PageSummary, PenPreset, PenTool } from 'libinkstead_ohos.so';
 import { Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
@@ -221,7 +221,7 @@ export struct NotebookEditor {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      .margin({ left: Spacing.s2 })
+      .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
@@ -250,6 +250,7 @@ export struct NotebookEditor {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
       InkIcon({
         path: icon,
+        directional: id === 'editorBack',
         color: !this.barEnabled(id) ? this.c().outlineStrong :
           (this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface)
       })

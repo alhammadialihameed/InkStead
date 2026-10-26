@@ -2,20 +2,30 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** The app frame on the stub core: every test starts with an empty in-memory library. */
 @RunWith(AndroidJUnit4::class)
 class AppFrameTest {
 
@@ -24,15 +34,31 @@ class AppFrameTest {
 
     private val version = CoreBridge.Version("9.9.9", isNative = true)
 
+    private fun tablet() = compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+
+    private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun create(kind: String, name: String? = null) {
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-$kind").performClick()
+        if (name != null) {
+            compose.onNodeWithTag("nameField").performTextReplacement(name)
+        }
+        compose.onNodeWithTag("nameConfirm").performClick()
+    }
+
     @Test
-    fun tabletShowsSidebarAndCoreVersionInSettings() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    fun tabletShowsSidebarEmptyLibraryAndCoreVersionInSettings() {
+        tablet()
 
         compose.onNodeWithTag("sidebar").assertIsDisplayed()
-        compose.onNodeWithTag("libraryGrid").assertIsDisplayed()
+        compose.onNodeWithTag("library").assertIsDisplayed()
+        waitForTag("emptyState")
         compose.onNodeWithText("Voice notes").assertIsDisplayed()
 
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithTag("sidebarSettings").performClick()
         compose.onNodeWithTag("coreVersion").assertTextContains("9.9.9")
     }
 
@@ -44,15 +70,72 @@ class AppFrameTest {
         listOf("Today", "Notes", "Study", "Tasks", "Voice").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
-        compose.onNodeWithTag("libraryGrid").assertIsDisplayed()
+        compose.onNodeWithTag("library").assertIsDisplayed()
     }
 
     @Test
-    fun newNotebookOpensTheEditor() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+    fun newNotebookOpensTheInkEditor() {
+        tablet()
 
-        compose.onNodeWithTag("newNotebook").performClick()
-        compose.onNodeWithTag("notebookEditor").assertIsDisplayed()
+        create("Notebook")
+        waitForTag("notebookEditor")
         compose.onNodeWithTag("pageContext").assertTextContains("Page 1 of 1")
+    }
+
+    @Test
+    fun newNoteOpensTheMarkdownEditor() {
+        tablet()
+
+        create("Note")
+        waitForTag("markdownEditor")
+        compose.onNodeWithTag("noteText").assertTextContains("# Untitled", substring = true)
+        compose.onNodeWithTag("noteBack").performClick()
+        waitForTag("item-Untitled.md")
+    }
+
+    @Test
+    fun newFolderGoesToTheTrashAndComesBack() {
+        tablet()
+
+        create("Folder")
+        waitForTag("item-New folder")
+        compose.onNodeWithTag("item-New folder").performTouchInput { longClick() }
+        compose.onNodeWithTag("menuTrash").performClick()
+        waitForTag("emptyState")
+
+        compose.onNodeWithText("Trash").performClick()
+        waitForTag("trash-New folder")
+        compose.onNodeWithTag("restore").performClick()
+
+        compose.onNodeWithText("All notes").performClick()
+        waitForTag("item-New folder")
+    }
+
+    @Test
+    fun searchFindsTheTextOfANote() {
+        tablet()
+
+        create("Note", "Plants")
+        waitForTag("noteText")
+        compose.onNodeWithTag("noteText").performTextInput("Photosynthesis needs light. ")
+        compose.onNodeWithTag("noteBack").performClick()
+
+        compose.onNodeWithTag("sidebarSearch").performClick()
+        waitForTag("searchField")
+        compose.onNodeWithTag("searchField").performTextInput("photosynthesis")
+        waitForTag("hit-Plants")
+    }
+
+    @Test
+    fun sidebarSitsOnTheRightInRightToLeft() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                InksteadTheme { AppFrame(AppLayout.Sidebar) { version } }
+            }
+        }
+
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val sidebar = compose.onNodeWithTag("sidebar").fetchSemanticsNode().boundsInRoot
+        assertTrue("sidebar should touch the right edge", sidebar.right >= root.right - 1f)
     }
 }

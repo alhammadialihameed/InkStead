@@ -1,0 +1,449 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// How a folder is shown: grid or list, and its sort (ORG-04). Remembered
+/// per folder in app-local settings.
+struct FolderViewOptions: Codable, Equatable {
+    enum Layout: String, Codable {
+        case grid, list
+    }
+
+    var layout: Layout = .grid
+    var sort = SortSpec()
+
+    private static func key(_ path: String) -> String { "library.view." + path }
+
+    static func load(for path: String, defaults: UserDefaults = .standard) -> FolderViewOptions {
+        guard let data = defaults.data(forKey: key(path)),
+              let options = try? JSONDecoder().decode(FolderViewOptions.self, from: data) else {
+            return FolderViewOptions()
+        }
+        return options
+    }
+
+    func save(for path: String, defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) {
+            defaults.set(data, forKey: Self.key(path))
+        }
+    }
+}
+
+extension SortKey {
+    var title: LocalizedStringKey {
+        switch self {
+        case .name: "Name"
+        case .modified: "Date modified"
+        case .created: "Date created"
+        case .size: "Size"
+        case .kind: "Kind"
+        }
+    }
+}
+
+/// The file types Import accepts in M2: Markdown, plain text and images.
+enum ImportTypes {
+    static var all: [UTType] {
+        var types: [UTType] = [.plainText, .text, .image]
+        if let markdown = UTType("net.daringfireball.markdown") { types.insert(markdown, at: 0) }
+        return types
+    }
+}
+
+/// One folder of the library: breadcrumb, grid or list, sort, the New menu,
+/// Import, and the item actions (UI-01, ORG-03, ORG-04).
+struct FolderScreen: View {
+    let path: String
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(LibraryNavigator.self) private var navigator
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    @State private var items: [LibraryEntry] = []
+    @State private var recents: [LibraryEntry] = []
+    @State private var options = FolderViewOptions()
+    @State private var isLoaded = false
+    @State private var renaming: LibraryEntry?
+    @State private var renameText = ""
+    @State private var moving: LibraryEntry?
+    @State private var importing = false
+    @State private var dropTarget: String?
+
+    init(path: String) {
+        self.path = path
+        _options = State(initialValue: FolderViewOptions.load(for: path))
+    }
+
+    private var title: String {
+        path.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(path)
+    }
+
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: sizeClass == .compact ? 104 : 132, maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+    }
+
+    var body: some View {
+        content
+            .background(colors.surface)
+            .navigationTitle(title)
+            .toolbar { toolbar }
+            .task(id: "\(store.revision)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
+                await load()
+            }
+            .onChange(of: options) { _, new in new.save(for: path) }
+            .fileImporter(isPresented: $importing, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result {
+                    store.importFiles(urls, into: path)
+                }
+            }
+            .alert(
+                Text("Rename"),
+                isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
+            ) {
+                TextField(text: $renameText) { Text("Name") }
+                    .accessibilityIdentifier("rename.field")
+                Button("Cancel", role: .cancel) { renaming = nil }
+                Button("Rename") {
+                    if let entry = renaming { store.rename(entry, to: renameText) }
+                    renaming = nil
+                }
+                .accessibilityIdentifier("rename.confirm")
+            }
+            .sheet(item: $moving) { entry in
+                MoveSheet(entry: entry)
+                    .environment(store)
+                    .inkThemed()
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if options.layout == .list {
+            List {
+                header
+                    .listRowBackground(colors.surface)
+                    .listRowSeparator(.hidden)
+                ForEach(items) { entry in
+                    Button { activate(entry) } label: {
+                        EntryRow(entry: entry, isDropTarget: dropTarget == entry.path)
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(colors.surface)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) { store.trash(entry) } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+                    .contextMenu { menu(for: entry) }
+                    .draggable(entry.path)
+                    .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                    .accessibilityIdentifier("library.\(entry.kind.rawValue)")
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                    header
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Tokens.Spacing.s6) {
+                        ForEach(items) { entry in
+                            Button { activate(entry) } label: {
+                                EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu { menu(for: entry) }
+                            .draggable(entry.path)
+                            .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                            .accessibilityIdentifier("library.\(entry.kind.rawValue)")
+                        }
+                    }
+                }
+                .padding(Tokens.Spacing.s6)
+            }
+        }
+    }
+
+    /// Breadcrumb, index progress, the Recent strip on the library home,
+    /// and the empty state.
+    @ViewBuilder
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            if !path.isEmpty {
+                Breadcrumb(path: path) { navigator.goToFolder($0) }
+            }
+            IndexBanner()
+            if path.isEmpty, !recents.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                    Text("Recent")
+                        .font(.headline)
+                        .foregroundStyle(colors.onSurface)
+                        .accessibilityAddTraits(.isHeader)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Tokens.Spacing.s4) {
+                            ForEach(recents) { entry in
+                                Button { store.open(entry) } label: { RecentTile(entry: entry) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+            }
+            if isLoaded, items.isEmpty {
+                EmptyFolder(
+                    onNotebook: { newNotebook() },
+                    onNote: { newNote() },
+                    onImport: { importing = true }
+                )
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                store.showsQuickSwitcher = true
+            } label: {
+                Label("Quick switcher", systemImage: "arrow.up.forward.square")
+            }
+            .keyboardShortcut("o", modifiers: .command)
+            .accessibilityIdentifier("library.quickSwitcher")
+
+            Menu {
+                Picker(selection: $options.sort.key) {
+                    ForEach(SortKey.allCases) { key in
+                        Text(key.title).tag(key)
+                    }
+                } label: {
+                    Text("Sort by")
+                }
+                Picker(selection: $options.sort.ascending) {
+                    Text("Ascending").tag(true)
+                    Text("Descending").tag(false)
+                } label: {
+                    Text("Order")
+                }
+                Toggle(isOn: $options.sort.foldersFirst) {
+                    Text("Folders first")
+                }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityIdentifier("library.sort")
+
+            Button {
+                options.layout = options.layout == .grid ? .list : .grid
+            } label: {
+                if options.layout == .grid {
+                    Label("Show as list", systemImage: "list.bullet")
+                } else {
+                    Label("Show as grid", systemImage: "square.grid.2x2")
+                }
+            }
+            .accessibilityIdentifier("library.layout")
+
+            Button {
+                importing = true
+            } label: {
+                Label("Import", systemImage: "square.and.arrow.down")
+            }
+            .accessibilityIdentifier("library.import")
+
+            Menu {
+                Button { newNotebook() } label: { Label("Notebook", systemImage: "book.closed") }
+                    .accessibilityIdentifier("new.notebook")
+                Button { newNote() } label: { Label("Markdown note", systemImage: "doc.text") }
+                    .accessibilityIdentifier("new.note")
+                Button { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
+                    .accessibilityIdentifier("new.folder")
+                Divider()
+                Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
+            } label: {
+                Label("New", systemImage: "plus")
+            }
+            .disabled(store.backend == nil)
+            .accessibilityIdentifier("library.new")
+        }
+    }
+
+    @ViewBuilder
+    private func menu(for entry: LibraryEntry) -> some View {
+        Button { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        Button {
+            renameText = entry.name
+            renaming = entry
+        } label: {
+            Label("Rename", systemImage: "pencil")
+        }
+        Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        Divider()
+        Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
+    }
+
+    private func activate(_ entry: LibraryEntry) {
+        if entry.kind == .folder {
+            navigator.push(.folder(entry.path))
+        } else {
+            store.open(entry)
+        }
+    }
+
+    private func move(_ paths: [String], into folder: LibraryEntry) -> Bool {
+        var moved = false
+        for movedPath in paths where movedPath != folder.path {
+            if let entry = items.first(where: { $0.path == movedPath }) ?? (try? store.backend?.item(movedPath)) {
+                if store.move(entry, to: folder.path) != nil { moved = true }
+            }
+        }
+        return moved
+    }
+
+    private func newNotebook() {
+        if let entry = store.createNotebook(in: path) { store.open(entry) }
+    }
+
+    private func newNote() {
+        if let entry = store.createNote(in: path) { store.open(entry) }
+    }
+
+    private func newFolder() {
+        // ORG-03: the new folder is named "New folder" with the name field ready.
+        if let entry = store.createFolder(in: path) {
+            renameText = entry.name
+            renaming = entry
+        }
+    }
+
+    private func load() async {
+        guard let backend = store.backend else { return }
+        let path = path
+        let sort = options.sort
+        let isRoot = path.isEmpty
+        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry]) in
+            let items = (try? backend.listFolder(path, sort: sort)) ?? []
+            let recents = isRoot ? ((try? backend.recent(limit: 8)) ?? []) : []
+            return (items, recents)
+        }.value
+        items = result.0
+        recents = result.1
+        isLoaded = true
+    }
+}
+
+/// Makes folders accept dragged items (ORG-03); other items ignore drops.
+private struct FolderDrop: ViewModifier {
+    let entry: LibraryEntry
+    @Binding var dropTarget: String?
+    let onDrop: ([String], LibraryEntry) -> Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if entry.kind == .folder {
+            content.dropDestination(for: String.self) { paths, _ in
+                onDrop(paths, entry)
+            } isTargeted: { targeted in
+                dropTarget = targeted ? entry.path : (dropTarget == entry.path ? nil : dropTarget)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// The path above the list; each segment jumps to that folder (ORG-03).
+/// Mirrors in right-to-left layouts.
+struct Breadcrumb: View {
+    let path: String
+    let onSelect: (String) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                ForEach(LibraryPath.ancestors(path), id: \.self) { folder in
+                    if !folder.isEmpty {
+                        Image(systemName: "chevron.forward")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    Button {
+                        onSelect(folder)
+                    } label: {
+                        if folder.isEmpty {
+                            Text("All notes")
+                        } else {
+                            Text(verbatim: LibraryPath.lastComponent(folder))
+                        }
+                    }
+                    .font(.subheadline.weight(folder == path ? .semibold : .regular))
+                    .foregroundStyle(folder == path ? colors.onSurface : colors.accent)
+                    .disabled(folder == path)
+                    .accessibilityIdentifier("breadcrumb.segment")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Path"))
+    }
+}
+
+/// "Updating index: 12,400 of 80,000" while the index builds (ORG-01).
+struct IndexBanner: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let state = store.indexState
+        if store.isIndexing, !state.ready, state.total > 0 {
+            HStack(spacing: Tokens.Spacing.s3) {
+                ProgressView(value: state.fraction)
+                    .frame(width: 80)
+                Text("Updating index: \(state.indexed) of \(state.total)")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.vertical, Tokens.Spacing.s2)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
+        }
+    }
+}
+
+/// UI-16: an empty folder with its three actions.
+private struct EmptyFolder: View {
+    let onNotebook: () -> Void
+    let onNote: () -> Void
+    let onImport: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            Text("This folder is empty")
+                .font(.system(.title3, design: .serif).weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+            Text("Notebooks, markdown notes and files you add show up here.")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s3) { actions }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { actions }
+            }
+            .buttonStyle(.bordered)
+            .font(.subheadline)
+        }
+        .padding(.vertical, Tokens.Spacing.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button(action: onNotebook) { Label("Create notebook", systemImage: "book.closed") }
+        Button(action: onNote) { Label("Create markdown note", systemImage: "doc.text") }
+        Button(action: onImport) { Label("Import files", systemImage: "square.and.arrow.down") }
+    }
+}

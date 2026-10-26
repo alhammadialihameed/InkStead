@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// The three views of MD-01.
+enum MarkdownMode: String, CaseIterable, Identifiable {
+    case live, source, reading
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .live: "Live"
+        case .source: "Source"
+        case .reading: "Reading"
+        }
+    }
+
+    var next: MarkdownMode {
+        switch self {
+        case .live: .source
+        case .source: .reading
+        case .reading: .live
+        }
+    }
+}
+
+/// Fonts and colors for the editor, from the design tokens.
+struct MarkdownTheme {
+    var text: UIColor
+    var muted: UIColor
+    var faded: UIColor
+    var accent: UIColor
+    var accentContainer: UIColor
+    var sunken: UIColor
+    var highlight: UIColor
+    var danger: UIColor
+    /// Font size multiplier from Dynamic Type.
+    var scale: CGFloat
+
+    init(colors: Tokens.Color, scale: CGFloat = 1) {
+        text = UIColor(colors.onSurface)
+        muted = UIColor(colors.onSurfaceMuted)
+        faded = UIColor(colors.onSurfaceMuted).withAlphaComponent(0.22)
+        accent = UIColor(colors.accent)
+        accentContainer = UIColor(colors.accentContainer)
+        sunken = UIColor(colors.surfaceSunken)
+        highlight = UIColor(Tokens.Ink.hlYellow).withAlphaComponent(0.45)
+        danger = UIColor(colors.danger)
+        self.scale = scale
+    }
+
+    func bodyFont(_ mode: MarkdownMode) -> UIFont {
+        mode == .source ? mono(Tokens.TypeSize.code) : serif(Tokens.TypeSize.mdBody, weight: .regular)
+    }
+
+    func serif(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size * scale, weight: weight)
+        guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
+        return UIFont(descriptor: descriptor, size: size * scale)
+    }
+
+    func mono(_ size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+        UIFont.monospacedSystemFont(ofSize: size * scale, weight: weight)
+    }
+
+    func headingFont(level: Int, mode: MarkdownMode) -> UIFont {
+        if mode == .source { return mono(Tokens.TypeSize.code + CGFloat(max(0, 4 - level)), weight: .bold) }
+        let size: CGFloat
+        switch level {
+        case 1: size = Tokens.TypeSize.mdH1
+        case 2: size = Tokens.TypeSize.mdH2
+        case 3: size = Tokens.TypeSize.mdH3
+        default: size = Tokens.TypeSize.mdBody
+        }
+        return serif(size, weight: .semibold)
+    }
+
+    func lineHeight(_ mode: MarkdownMode, arabic: Bool) -> CGFloat {
+        if mode == .source { return Tokens.LineHeight.code * scale }
+        return (arabic ? Tokens.LineHeight.arBody : Tokens.LineHeight.mdBody) * scale
+    }
+
+    func headingLineHeight(level: Int) -> CGFloat {
+        switch level {
+        case 1: Tokens.LineHeight.mdH1 * scale
+        case 2: Tokens.LineHeight.mdH2 * scale
+        case 3: Tokens.LineHeight.mdH3 * scale
+        default: Tokens.LineHeight.mdBody * scale
+        }
+    }
+}
+
+/// Applies the core's spans to the text view's storage. Source mode shows
+/// every marker; live mode fades the markers (`syntax` spans) on every line
+/// except the one with the cursor, like Obsidian's live preview.
+enum MarkdownStyler {
+    static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?, theme: MarkdownTheme) {
+        let text = storage.string as NSString
+        let whole = NSRange(location: 0, length: text.length)
+        guard whole.length > 0 else { return }
+
+        storage.beginEditing()
+        defer { storage.endEditing() }
+
+        storage.setAttributes([
+            .font: theme.bodyFont(mode),
+            .foregroundColor: theme.text,
+        ], range: whole)
+
+        // Paragraph styles per line: natural direction from the first strong
+        // character (MD-01), and a taller line for Arabic (UI-08).
+        var location = 0
+        while location < text.length {
+            var start = 0, end = 0, contentsEnd = 0
+            text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: location, length: 0))
+            let line = NSRange(location: start, length: end - start)
+            let arabic = startsRightToLeft(text.substring(with: NSRange(location: start, length: contentsEnd - start)))
+            storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.lineHeight(mode, arabic: arabic)), range: line)
+            if end <= location { break }
+            location = end
+        }
+
+        for span in spans {
+            let range = clamp(span.range, to: whole)
+            guard range.length > 0 else { continue }
+            apply(span, range: range, storage: storage, mode: mode, theme: theme)
+        }
+        fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true)
+    }
+
+    /// Updates only the marker colors, for a cursor move in live mode.
+    static func fadeSyntax(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?, theme: MarkdownTheme, inEditing: Bool = false) {
+        let whole = NSRange(location: 0, length: storage.length)
+        if !inEditing { storage.beginEditing() }
+        for span in spans where span.kind == .syntax {
+            let range = clamp(span.range, to: whole)
+            guard range.length > 0 else { continue }
+            let onCursorLine = cursorLine.map { NSIntersectionRange($0, range).length > 0 || NSLocationInRange(range.location, NSRange(location: $0.location, length: $0.length + 1)) } ?? false
+            let color = mode == .live && !onCursorLine ? theme.faded : theme.muted
+            storage.addAttribute(.foregroundColor, value: color, range: range)
+        }
+        if !inEditing { storage.endEditing() }
+    }
+
+    private static func apply(_ span: MarkdownSpan, range: NSRange, storage: NSTextStorage, mode: MarkdownMode, theme: MarkdownTheme) {
+        switch span.kind {
+        case .heading:
+            storage.addAttribute(.font, value: theme.headingFont(level: span.level, mode: mode), range: range)
+            if mode != .source {
+                storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.headingLineHeight(level: span.level), spacingBefore: 8), range: range)
+            }
+        case .bold:
+            addTrait(.traitBold, storage: storage, range: range)
+        case .italic:
+            addTrait(.traitItalic, storage: storage, range: range)
+        case .strike:
+            storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+        case .highlight:
+            storage.addAttribute(.backgroundColor, value: theme.highlight, range: range)
+        case .inlineCode:
+            storage.addAttribute(.font, value: theme.mono(Tokens.TypeSize.code), range: range)
+            storage.addAttribute(.backgroundColor, value: theme.sunken, range: range)
+        case .codeBlock, .table:
+            storage.addAttribute(.font, value: theme.mono(Tokens.TypeSize.code), range: range)
+            if span.kind == .codeBlock {
+                storage.addAttribute(.backgroundColor, value: theme.sunken, range: range)
+                // Code is always left to right (UI-08).
+                let style = paragraph(height: theme.lineHeight(.source, arabic: false), direction: .leftToRight)
+                storage.addAttribute(.paragraphStyle, value: style, range: range)
+            }
+        case .quote:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+            let style = paragraph(height: theme.lineHeight(mode, arabic: false), indent: 16)
+            storage.addAttribute(.paragraphStyle, value: style, range: range)
+        case .listMarker, .taskOpen:
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+        case .taskDone:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        case .link, .url, .wikilink, .embed:
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+            storage.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+            storage.addAttribute(.underlineColor, value: theme.accent.withAlphaComponent(0.35), range: range)
+        case .tag:
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+            storage.addAttribute(.backgroundColor, value: theme.accentContainer.withAlphaComponent(0.6), range: range)
+        case .frontMatter:
+            storage.addAttribute(.font, value: theme.mono(Tokens.TypeSize.caption), range: range)
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        case .rule, .comment:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        case .math:
+            addTrait(.traitItalic, storage: storage, range: range)
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+        case .syntax:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        }
+    }
+
+    private static func addTrait(_ trait: UIFontDescriptor.SymbolicTraits, storage: NSTextStorage, range: NSRange) {
+        storage.enumerateAttribute(.font, in: range) { value, subrange, _ in
+            guard let font = value as? UIFont else { return }
+            let traits = font.fontDescriptor.symbolicTraits.union(trait)
+            if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
+                storage.addAttribute(.font, value: UIFont(descriptor: descriptor, size: font.pointSize), range: subrange)
+            }
+        }
+    }
+
+    static func paragraph(height: CGFloat, indent: CGFloat = 0, spacingBefore: CGFloat = 0,
+                          direction: NSWritingDirection = .natural) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = height
+        style.maximumLineHeight = height
+        style.baseWritingDirection = direction
+        style.alignment = .natural
+        style.firstLineHeadIndent = indent
+        style.headIndent = indent
+        style.paragraphSpacingBefore = spacingBefore
+        return style
+    }
+
+    private static func clamp(_ range: NSRange, to whole: NSRange) -> NSRange {
+        NSIntersectionRange(range, whole)
+    }
+
+    /// True when the first strong character of `line` is right-to-left:
+    /// a letter from the Hebrew, Arabic and related blocks.
+    static func startsRightToLeft(_ line: String) -> Bool {
+        for scalar in line.unicodeScalars where scalar.properties.isAlphabetic {
+            let v = scalar.value
+            let rtl = (0x0590...0x08FF).contains(v) || (0xFB1D...0xFDFF).contains(v) || (0xFE70...0xFEFF).contains(v)
+                || (0x10800...0x10FFF).contains(v) || (0x1E800...0x1EFFF).contains(v)
+            return rtl
+        }
+        return false
+    }
+}
+
+/// The smallest replacement that turns `old` into `new`, so syncing the text
+/// view after an undo keeps the scroll position.
+enum TextDiff {
+    static func replacement(from old: NSString, to new: NSString) -> (range: NSRange, text: String)? {
+        if old.isEqual(to: new as String) { return nil }
+        let oldLength = old.length, newLength = new.length
+        var prefix = 0
+        let limit = min(oldLength, newLength)
+        while prefix < limit, old.character(at: prefix) == new.character(at: prefix) { prefix += 1 }
+        var suffix = 0
+        while suffix < limit - prefix,
+              old.character(at: oldLength - 1 - suffix) == new.character(at: newLength - 1 - suffix) {
+            suffix += 1
+        }
+        // Keep surrogate pairs whole.
+        if prefix > 0, prefix < oldLength, UTF16.isTrailSurrogate(old.character(at: prefix)) { prefix -= 1 }
+        if suffix > 0, oldLength - suffix > prefix, UTF16.isTrailSurrogate(old.character(at: oldLength - suffix)) { suffix -= 1 }
+        let range = NSRange(location: prefix, length: oldLength - suffix - prefix)
+        let text = new.substring(with: NSRange(location: prefix, length: newLength - suffix - prefix))
+        return (range, text)
+    }
+}

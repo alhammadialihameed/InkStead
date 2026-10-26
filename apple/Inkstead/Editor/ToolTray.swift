@@ -22,10 +22,10 @@ struct ToolTray: View {
                     model.selectTool(.pen(pen))
                 }
             }
-            ToolButton(icon: .eraser, label: "Eraser", id: "tool.eraser", isSelected: model.tool == .eraser, dot: nil) {
+            ToolButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", isSelected: model.tool == .eraser, dot: nil) {
                 model.selectTool(.eraser)
             }
-            ToolButton(icon: .lasso, label: "Lasso", id: "tool.lasso", isSelected: model.tool == .lasso, dot: nil) {
+            ToolButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", isSelected: model.tool == .lasso, dot: nil) {
                 model.selectTool(.lasso)
             }
 
@@ -106,8 +106,8 @@ struct PhoneToolBar: View {
                 ForEach(InkTool.allCases) { pen in
                     fanButton(icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)", tool: .pen(pen))
                 }
-                fanButton(icon: .eraser, label: "Eraser", id: "tool.eraser", tool: .eraser)
-                fanButton(icon: .lasso, label: "Lasso", id: "tool.lasso", tool: .lasso)
+                fanButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", tool: .eraser)
+                fanButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", tool: .lasso)
                 PenBoxButton(model: model)
                     .transition(.scale.combined(with: .opacity))
             }
@@ -129,7 +129,7 @@ struct PhoneToolBar: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(expanded ? "Close tools" : "Tools")
+            .accessibilityLabel(expanded ? Text("Close tools") : Text("Tools"))
             .accessibilityIdentifier("tool.fan")
         }
         .padding(Tokens.Spacing.s1)
@@ -224,7 +224,7 @@ struct ColorSwatch: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(entry.name)
+        .accessibilityLabel(entry.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

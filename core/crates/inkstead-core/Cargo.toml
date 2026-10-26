@@ -12,6 +12,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 ulid.workspace = true
 yrs.workspace = true
+comrak.workspace = true
+rusqlite.workspace = true
+unicode-normalization.workspace = true
+yaml-rust2.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

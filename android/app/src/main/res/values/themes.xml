@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <!-- Only the window before Compose draws. Colors match InkTokens.light.surface. -->
-    <style name="Theme.Inkstead" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Only the window before Compose draws. Colors match InkTokens.light.surface. The parent is
+         AppCompat so that AppCompatDelegate can force light or dark and set the app language. -->
+    <style name="Theme.Inkstead" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

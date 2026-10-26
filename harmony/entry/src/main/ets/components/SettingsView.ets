@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { bundleManager } from '@kit.AbilityKit';
+import {
+  AppSettings,
+  DarkPagesChoice,
+  LanguageChoice,
+  NoteView,
+  ThemeChoice
+} from '../common/AppSettings';
+import { edges } from '../common/Format';
 import { coreVersion, CoreVersion } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -15,10 +23,50 @@ function readAppVersion(): string {
   }
 }
 
-/** Settings, with the About section that shows the core version. */
+/** One choice of a segmented control or a radio list. */
+class Choice {
+  id: string;
+  label: ResourceStr;
+
+  constructor(id: string, label: ResourceStr) {
+    this.id = id;
+    this.label = label;
+  }
+}
+
+const THEMES: Choice[] = [
+  new Choice('system', $r('app.string.theme_system')),
+  new Choice('light', $r('app.string.theme_light')),
+  new Choice('dark', $r('app.string.theme_dark'))
+];
+
+const DARK_PAGES: Choice[] = [
+  new Choice('paper', $r('app.string.pages_paper')),
+  new Choice('tinted', $r('app.string.pages_tinted'))
+];
+
+const NOTE_VIEWS: Choice[] = [
+  new Choice('live', $r('app.string.view_live')),
+  new Choice('source', $r('app.string.view_source')),
+  new Choice('reading', $r('app.string.view_reading'))
+];
+
+// Language names are written in their own language, so everyone can find theirs.
+const LANGUAGES: Choice[] = [
+  new Choice('system', $r('app.string.language_system')),
+  new Choice('en', 'English'),
+  new Choice('nl', 'Nederlands'),
+  new Choice('ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629')
+];
+
+/** Settings: Appearance (theme, pages in dark theme), language, Markdown, and About. */
 @Component
 export struct SettingsView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @State theme: string = AppSettings.theme();
+  @State darkPages: string = AppSettings.darkPages();
+  @State language: string = AppSettings.language();
+  @State noteView: string = AppSettings.defaultNoteView();
   onBack: () => void = () => {
   };
   private core: CoreVersion = coreVersion();
@@ -28,7 +76,7 @@ export struct SettingsView {
     Column() {
       Row({ space: Spacing.s1 }) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
-          InkIcon({ path: IconPaths.back, color: this.c().onSurface })
+          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
         }
         .width(Size.hitTarget)
         .height(Size.hitTarget)
@@ -42,23 +90,61 @@ export struct SettingsView {
       }
       .width('100%')
       .height(Size.toolbarHeight)
-      .padding({ left: Spacing.s2, right: Spacing.s4 })
+      .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
 
       Scroll() {
         Column() {
+          this.groupTitle($r('app.string.settings_appearance'))
+          Column() {
+            this.segmentRow($r('app.string.theme'), THEMES, this.theme, 'theme')
+            Divider().color(this.c().outline)
+            this.segmentRow($r('app.string.pages_in_dark_theme'), DARK_PAGES, this.darkPages, 'darkPages')
+            Text($r('app.string.pages_in_dark_theme_hint'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .width('100%')
+              .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s3))
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('appearance')
+
+          this.groupTitle($r('app.string.language'))
+          Column() {
+            ForEach(LANGUAGES, (choice: Choice, i: number) => {
+              if (i > 0) {
+                Divider().color(this.c().outline)
+              }
+              this.radioRow(choice)
+            }, (choice: Choice) => choice.id)
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .id('language')
+
+          this.groupTitle($r('app.string.settings_markdown'))
+          Column() {
+            this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+
           Column() {
             this.row($r('app.string.settings_sync_and_devices'), '')
           }
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
-          .margin({ top: Spacing.s4 })
+          .margin({ top: Spacing.s6 })
 
           Text($r('app.string.settings_about'))
             .fontSize(TypeSize.footnote)
             .fontWeight(FontWeights.caption)
             .fontColor(this.c().onSurfaceMuted)
-            .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2 })
+            .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
           Column() {
             this.row($r('app.string.about_app_version'), this.appVersion)
             Divider().color(this.c().outline)
@@ -78,6 +164,7 @@ export struct SettingsView {
         .alignItems(HorizontalAlign.Start)
         .constraintSize({ maxWidth: 640 })
         .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+        .width('100%')
       }
       .layoutWeight(1)
       .align(Alignment.Top)
@@ -85,6 +172,100 @@ export struct SettingsView {
     .width('100%')
     .height('100%')
     .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  groupTitle(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
+  }
+
+  @Builder
+  segmentRow(label: Resource, choices: Choice[], current: string, key: string) {
+    Column({ space: Spacing.s2 }) {
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+      Row({ space: 2 }) {
+        ForEach(choices, (choice: Choice) => {
+          Text(choice.label)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.selectedIn(key, choice.id) ? this.c().onAccentContainer : this.c().onSurface)
+            .textAlign(TextAlign.Center)
+            .layoutWeight(1)
+            .height(Size.hitTarget - 8)
+            .borderRadius(Radius.m)
+            .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
+            .accessibilityText(choice.label)
+            .onClick(() => this.choose(key, choice.id))
+            .id(`${key}-${choice.id}`)
+        }, (choice: Choice) => choice.id)
+      }
+      .width('100%')
+      .padding(2)
+      .borderRadius(Radius.m + 2)
+      .backgroundColor(this.c().surfaceSunken)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+  }
+
+  @Builder
+  radioRow(choice: Choice) {
+    Row() {
+      Text(choice.label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      if (this.language === choice.id) {
+        InkIcon({ path: IconPaths.check, color: this.c().accent })
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .onClick(() => this.choose('language', choice.id))
+    .id(`language-${choice.id}`)
+  }
+
+  private selectedIn(key: string, id: string): boolean {
+    switch (key) {
+      case 'theme':
+        return this.theme === id;
+      case 'darkPages':
+        return this.darkPages === id;
+      case 'noteView':
+        return this.noteView === id;
+      default:
+        return this.language === id;
+    }
+  }
+
+  private choose(key: string, id: string): void {
+    switch (key) {
+      case 'theme':
+        this.theme = id;
+        AppSettings.setTheme(id as ThemeChoice);
+        break;
+      case 'darkPages':
+        this.darkPages = id;
+        AppSettings.setDarkPages(id as DarkPagesChoice);
+        break;
+      case 'noteView':
+        this.noteView = id;
+        AppSettings.setDefaultNoteView(id as NoteView);
+        break;
+      default:
+        if (this.language !== id) {
+          this.language = id;
+          AppSettings.setLanguage(id as LanguageChoice);
+        }
+    }
   }
 
   @Builder

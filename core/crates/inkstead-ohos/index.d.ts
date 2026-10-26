@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Type declarations for libinkstead_ohos.so (kept by hand; must match src/lib.rs).
+// Type declarations for libinkstead_ohos.so (kept by hand; must match src/lib.rs and src/library.rs).
 
 export type NotebookKind = 'ink' | 'markdown';
 
@@ -24,6 +24,54 @@ export class InkLibrary {
   penPresets(): PenPreset[];
   /** Replaces the pen box (at most 24). */
   setPenPresets(presets: PenPreset[]): void;
+
+  // M2: the library tree, trash, notes and search. Paths are relative to the
+  // library root with '/', '' is the root. Methods marked "throws" throw an
+  // Error with a readable message.
+  /** Throws. */
+  listFolder(path: string, sort: SortOrder): LibraryItem[];
+  /** Throws when the item is not there. */
+  item(path: string): LibraryItem;
+  createFolder(parent: string, name: string): LibraryItem;
+  /** A new note '<title>.md' that starts with '# <title>'. */
+  createNote(parent: string, title: string): LibraryItem;
+  createNotebookIn(parent: string, title: string): LibraryItem;
+  /** Links to the item in other notes are updated. Throws when the name is taken. */
+  renameItem(path: string, newName: string): LibraryItem;
+  /** Links are updated; a taken name gets ' (2)'. */
+  moveItem(path: string, newParent: string): LibraryItem;
+  /** Copies a file into the library; .md, .markdown and .txt become notes. */
+  importFile(sourcePath: string, parent: string): LibraryItem;
+  trashItem(path: string): TrashEntry;
+  listTrash(): TrashEntry[];
+  /** Back to the original folder, or to the root when that folder is gone. */
+  restoreTrash(id: string): LibraryItem;
+  deleteTrash(id: string): void;
+  emptyTrash(): void;
+  /** Deletes entries older than retentionDays; returns how many. */
+  purgeTrash(retentionDays: number): number;
+  /** One shared instance per path; it follows renames and moves. */
+  openNote(path: string): InkNote;
+  /** Reading view HTML for a note's text; links resolve in this library. */
+  markdownHtml(text: string, notePath: string): string;
+  /** The index lives in cacheDir, never inside the library. */
+  attachIndex(cacheDir: string): IndexStatus;
+  reindex(): IndexStatus;
+  indexStatus(): IndexStatus;
+  /** Query syntax: words, "phrase", a OR b, -word, pre*, tag:, path:, kind:, title:. */
+  search(query: string, limit: number): SearchHit[];
+  /** Fuzzy match on names; an empty query gives recent items. */
+  quickSwitch(query: string, limit: number): LibraryItem[];
+  markOpened(path: string): void;
+  recent(limit: number): LibraryItem[];
+  backlinks(path: string): LinkRef[];
+  unlinkedMentions(path: string): LinkRef[];
+  /** The path a link target points to, or null. */
+  resolveLink(target: string, fromPath: string): string | null;
+  /** Every tag with its count; parents of nested tags are counted too. */
+  tags(): TagCount[];
+  /** Items with the tag or one of its children. */
+  itemsWithTag(tag: string): LibraryItem[];
 }
 
 export const coreVersion: () => string;
@@ -146,3 +194,110 @@ export class InkPage {
 export const strokeOutline: (style: StrokeStyle, points: InkPoint[]) => number[];
 /** 'blank', 'lined', 'dotted', 'grid' */
 export const builtinTemplates: () => string[];
+
+// M2: the library tree, trash, Markdown notes and search.
+
+export type ItemKind = 'folder' | 'notebook' | 'note' | 'file';
+
+export interface LibraryItem {
+  /** Relative to the library root, '/' between names. */
+  path: string;
+  name: string;
+  kind: ItemKind;
+  parent: string;
+  modifiedMs: number;
+  createdMs: number;
+  /** Bytes; for a notebook all its files, for a folder 0. */
+  size: number;
+  childCount: number;
+  /** Set for notebooks. */
+  notebookId?: string;
+}
+
+export type SortField = 'name' | 'modified' | 'created' | 'size' | 'kind';
+
+export interface SortOrder {
+  field: SortField;
+  ascending: boolean;
+  foldersFirst: boolean;
+}
+
+export interface TrashEntry {
+  id: string;
+  name: string;
+  kind: ItemKind;
+  originalParent: string;
+  trashedMs: number;
+  daysLeft: number;
+}
+
+export interface IndexStatus {
+  indexed: number;
+  total: number;
+  ready: boolean;
+}
+
+export interface SearchHit {
+  path: string;
+  title: string;
+  kind: ItemKind;
+  /** Matches are wrapped in U+0002 ... U+0003. */
+  snippet: string;
+  /** From 0. */
+  line: number;
+}
+
+export interface LinkRef {
+  sourcePath: string;
+  sourceTitle: string;
+  /** From 0. */
+  line: number;
+  context: string;
+}
+
+export interface TagCount {
+  /** Without '#'; nested tags use '/'. */
+  tag: string;
+  count: number;
+}
+
+export interface NoteProperty {
+  key: string;
+  value: string;
+}
+
+export type MdSpanKind =
+  | 'heading' | 'bold' | 'italic' | 'strike' | 'highlight' | 'inlineCode' | 'codeBlock'
+  | 'quote' | 'listMarker' | 'taskOpen' | 'taskDone' | 'link' | 'wikilink' | 'embed'
+  | 'tag' | 'url' | 'frontMatter' | 'rule' | 'table' | 'math' | 'comment' | 'syntax';
+
+/** start and end are UTF-16 offsets; level is the heading level, else 0. */
+export interface MdSpan {
+  start: number;
+  end: number;
+  kind: MdSpanKind;
+  level: number;
+}
+
+/** Offsets are UTF-16 code units. */
+export class InkNote {
+  path(): string;
+  title(): string;
+  text(): string;
+  /** Throws when the range is outside the text. */
+  replace(start: number, len: number, text: string): void;
+  setText(text: string): void;
+  undo(): boolean;
+  redo(): boolean;
+  canUndo(): boolean;
+  canRedo(): boolean;
+  /** Writes the CRDT log and the .md file. Throws on failure. */
+  save(): void;
+}
+
+/** Style ranges for the editors. */
+export const markdownSpans: (text: string) => MdSpan[];
+/** Reading view HTML; links resolve in the library opened last. */
+export const markdownHtml: (text: string, notePath: string) => string;
+/** Front matter properties, in order. */
+export const noteProperties: (text: string) => NoteProperty[];

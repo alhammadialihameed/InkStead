@@ -11,7 +11,7 @@ members = [
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.88"
+rust-version = "1.89"
 repository = "https://github.com/inkstead/inkstead"
 
 [workspace.dependencies]
@@ -23,6 +23,10 @@ ulid = "=3.0.0"
 yrs = { version = "=0.28.0", features = ["sync"] }
 uniffi = "=0.32.2"
 tempfile = "=3.27.0"
+comrak = { version = "=0.59.0", default-features = false }
+rusqlite = { version = "=0.41.0", default-features = false, features = ["bundled"] }
+unicode-normalization = "=0.1.26"
+yaml-rust2 = { version = "=0.13.0", default-features = false }
 
 [profile.release]
 lto = true

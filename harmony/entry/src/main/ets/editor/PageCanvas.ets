@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Affine, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { ConfigurationConstant } from '@kit.AbilityKit';
+import { LengthMetrics } from '@kit.ArkUI';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { EditorController } from './EditorController';
 import {
   applyAffine,
-  canvasColor,
   insetRect,
   predictTail,
   rectContains,
@@ -56,6 +58,7 @@ const HANDLE_VP = 14;
 @Component
 export struct PageCanvas {
   @StorageProp('inkstead.colorMode') @Watch('onColorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.tintedPages') @Watch('onColorMode') tintedPages: boolean = false;
   controller: EditorController | undefined = undefined;
   @Prop @Watch('onToolChange') tool: string = 'ballpoint';
   @Prop color: string = '#1A1A1AFF';
@@ -164,6 +167,7 @@ export struct PageCanvas {
     .width('100%')
     .height('100%')
     .clip(true)
+    .direction(Direction.Ltr) // page content never mirrors (UI-08)
     .backgroundColor(this.c().surfaceSunken)
     .onAreaChange((oldArea: Area, newArea: Area) => {
       const first = this.viewW <= 0 || this.viewH <= 0;
@@ -180,7 +184,7 @@ export struct PageCanvas {
       Text($r('app.string.selection_count', this.selectionCount))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .padding({ left: Spacing.s3, right: Spacing.s2 })
+        .padding({ start: LengthMetrics.vp(Spacing.s3), end: LengthMetrics.vp(Spacing.s2) })
       Button($r('app.string.delete'))
         .fontSize(TypeSize.callout)
         .fontWeight(FontWeights.callout)
@@ -301,17 +305,18 @@ export struct PageCanvas {
     }
     // Paper with a hairline edge.
     ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
-    ctx.fillStyle = colors.page;
+    const paint = this.paint();
+    ctx.fillStyle = paint.page;
     ctx.fillRect(0, 0, this.pageW, this.pageH);
     const hair = px2vp(1) / this.viewScale;
-    ctx.strokeStyle = colors.outline;
+    ctx.strokeStyle = paint.edge;
     ctx.lineWidth = hair;
     ctx.strokeRect(0, 0, this.pageW, this.pageH);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.pageW, this.pageH);
     ctx.clip();
-    drawTemplate(ctx, this.template, this.pageW, this.pageH, colors.templateLine, hair);
+    drawTemplate(ctx, this.template, this.pageW, this.pageH, paint.templateLine, hair);
     const strokes = this.controller?.strokes ?? [];
     const live = new Set<string>();
     // Highlighters go under the ink.
@@ -343,7 +348,7 @@ export struct PageCanvas {
       path = this.outlinePath(s.outline);
       this.paths.set(s.id, path);
     }
-    ctx.fillStyle = canvasColor(s.style.color, s.opacity);
+    ctx.fillStyle = inkDisplayColor(s.style.color, s.opacity, s.style.tool, this.paint(), this.c());
     ctx.fill(path);
   }
 
@@ -396,7 +401,8 @@ export struct PageCanvas {
     const tail = predictTail(this.points);
     const pts = tail === undefined ? this.points : this.points.concat([tail]);
     const outline = strokeOutline(this.strokeStyle, pts);
-    ctx.fillStyle = canvasColor(this.strokeStyle.color, this.liveOpacity(this.strokeStyle.tool));
+    ctx.fillStyle = inkDisplayColor(this.strokeStyle.color, this.liveOpacity(this.strokeStyle.tool),
+      this.strokeStyle.tool, this.paint(), this.c());
     ctx.fill(this.outlinePath(outline));
   }
 
@@ -415,7 +421,7 @@ export struct PageCanvas {
     const r = this.eraserRadius;
     if (this.eraserPartial) {
       // Preview the cut by painting the trail in the paper color; the core decides on pen-up.
-      ctx.strokeStyle = colors.page;
+      ctx.strokeStyle = this.paint().page;
       ctx.lineWidth = r * 2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -930,6 +936,11 @@ export struct PageCanvas {
       azimuth: angles[1],
       tMs: Math.max(0, Math.round((timestampNs - this.drawStartNs) / 1e6))
     };
+  }
+
+  /** Page, template lines and edge; dark gray with Tinted pages in the dark theme (PAG-23). */
+  private paint(): PagePaint {
+    return pagePaint(this.c(), this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
   }
 
   private c(): ThemeColors {
