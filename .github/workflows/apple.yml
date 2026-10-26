@@ -8,6 +8,7 @@ on:
       - "apple/**"
       - "core/**"
       - ".github/workflows/apple.yml"
+  workflow_dispatch:
   pull_request:
     paths:
       - "apple/**"
@@ -26,6 +27,8 @@ env:
   XCODE_VERSION: "16.4"
   XCODEGEN_VERSION: "2.43.0"
   SIMULATOR: "platform=iOS Simulator,name=iPad Air 11-inch (M2),OS=latest"
+  SCREENSHOT_IPAD: "iPad Air 11-inch (M2)"
+  SCREENSHOT_IPHONE: "iPhone 16"
 
 jobs:
   test:
@@ -65,16 +68,62 @@ jobs:
       - name: Generate the Xcode project
         run: ./apple/scripts/generate.sh
 
+      - name: Build for testing
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Inkstead.xcodeproj \
+            -scheme Inkstead \
+            -destination "${SIMULATOR}" \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO
+
       - name: Test
         working-directory: apple
         run: |
           set -o pipefail
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project Inkstead.xcodeproj \
             -scheme Inkstead \
             -destination "${SIMULATOR}" \
+            -derivedDataPath build/dd \
             -resultBundlePath build/TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO
+            -skip-testing:InksteadUITests/ScreenshotUITests
+
+      # Light and dark screenshots on an iPad and an iPhone, uploaded as an
+      # artifact. The iPhone build reuses the same simulator build products.
+      - name: Screenshots
+        working-directory: apple
+        run: |
+          set -o pipefail
+          out="$PWD/build/screenshots"
+          mkdir -p "$out"
+          for device in "${SCREENSHOT_IPAD}" "${SCREENSHOT_IPHONE}"; do
+            udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if x['name']==sys.argv[1]))" "$device")
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            for appearance in light dark; do
+              xcrun simctl ui "$udid" appearance "$appearance"
+              TEST_RUNNER_SCREENSHOT_DIR="$out" TEST_RUNNER_SCREENSHOT_APPEARANCE="$appearance" \
+                xcodebuild test-without-building \
+                  -project Inkstead.xcodeproj \
+                  -scheme Inkstead \
+                  -destination "id=${udid}" \
+                  -derivedDataPath build/dd \
+                  -only-testing:InksteadUITests/ScreenshotUITests
+            done
+            xcrun simctl shutdown "$udid" || true
+          done
+          ls -l "$out"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: apple-screenshots
+          path: apple/build/screenshots/
+          if-no-files-found: warn
 
       - name: Upload test results
         if: failure()
