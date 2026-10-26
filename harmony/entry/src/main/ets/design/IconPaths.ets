@@ -14,6 +14,17 @@ export class IconPaths {
   static readonly plus: string = 'M 12 5 L 12 19 M 5 12 L 19 12';
   static readonly check: string = 'M 5 12.5 L 9.5 17 L 19 7.5';
   static readonly sidebar: string = 'M 4 5 L 20 5 L 20 19 L 4 19 Z M 9.5 5 L 9.5 19';
+  static readonly ballpoint: string = 'M 17.5 3.6 C 18.328 2.772 19.672 2.772 20.5 3.6 C 21.328 4.428 21.328 5.772 20.5 6.6 L 9 18.1 L 5 19.1 L 6 15.1 Z M 15.4 5.7 L 18.4 8.7';
+  static readonly fountainPen: string = 'M 12 3 L 17 9 L 15 18 L 9 18 L 7 9 Z M 12 3 L 12 10.5 M 12 12.2 C 11.997 11.483 11.415 10.904 10.698 10.905 C 9.981 10.906 9.4 11.488 9.4 12.205 C 9.4 12.922 9.981 13.504 10.698 13.505 C 11.415 13.506 11.997 12.927 12 12.21 M 9 18 L 15 18 L 15 20.5 L 9 20.5 Z';
+  static readonly pencil: string = 'M 4.5 19.5 L 5.6 14.9 L 15.6 4.9 C 16.378 4.138 17.622 4.138 18.4 4.9 L 19.1 5.6 C 19.862 6.378 19.862 7.622 19.1 8.4 L 9.1 18.4 Z M 14.2 6.3 L 17.7 9.8 M 5.6 14.9 L 9.1 18.4';
+  static readonly highlighter: string = 'M 8.5 13.5 L 15.8 4.3 C 16.035 4.003 16.381 3.814 16.758 3.777 C 17.135 3.739 17.511 3.856 17.8 4.1 L 19.9 6.2 C 20.144 6.489 20.261 6.865 20.223 7.242 C 20.186 7.619 19.997 7.965 19.7 8.2 L 10.5 15.5 Z M 8.5 13.5 L 7.5 17 L 9 18.5 L 12.5 17.5 M 7.5 18.5 L 5 21 L 9 21';
+  static readonly eraser: string = 'M 8.5 19.5 L 3.9 14.9 C 3.328 14.317 3.328 13.383 3.9 12.8 L 12.8 3.9 C 13.383 3.328 14.317 3.328 14.9 3.9 L 20.1 9.1 C 20.672 9.683 20.672 10.617 20.1 11.2 L 12 19.5 Z M 8.2 8.6 L 15.4 15.8 M 12 19.5 L 20 19.5';
+  static readonly lasso: string = 'M 12 4.5 C 16.4 4.5 20 6.6 20 9.2 C 20 11.8 16.4 13.8 12 13.8 C 7.6 13.8 4 11.8 4 9.2 C 4 6.6 7.6 4.5 12 4.5 Z M 7.4 13.1 C 6.4 13.7 5.9 14.6 6.2 15.5 C 6.7 17.1 8.8 17.4 9.4 19 C 9.7 19.7 9.5 20.4 9 21';
+  static readonly undo: string = 'M 9 6.5 L 4.5 11 L 9 15.5 M 5 11 L 14.5 11 C 17.261 11 19.5 13.239 19.5 16 C 19.5 18.761 17.261 21 14.5 21 L 12 21';
+  static readonly redo: string = 'M 15 6.5 L 19.5 11 L 15 15.5 M 19 11 L 9.5 11 C 6.739 11 4.5 13.239 4.5 16 C 4.5 18.761 6.739 21 9.5 21 L 12 21';
+  static readonly chevronDown: string = 'M 6 9.5 L 12 15.5 L 18 9.5';
+  // The SVG draws dots with a 2.5 stroke; short dashes give the same look at 1.75.
+  static readonly more: string = 'M 5.5 12 L 6.5 12 M 11.5 12 L 12.5 12 M 17.5 12 L 18.5 12';
   static readonly close: string = 'M 6 6 L 18 18 M 18 6 L 6 18';
   // stand-in
   static readonly recent: string = 'M 12 3.5 C 16.694 3.5 20.5 7.306 20.5 12 C 20.5 16.694 16.694 20.5 12 20.5 C 7.306 20.5 3.5 16.694 3.5 12 C 3.5 7.306 7.306 3.5 12 3.5 Z M 12 7.5 L 12 12 L 15 14';
@@ -35,4 +46,14 @@ export class IconPaths {
   static readonly back: string = 'M 15 5 L 8 12 L 15 19';
   // stand-in
   static readonly chevronRight: string = 'M 9.5 5.5 L 16 12 L 9.5 18.5';
+  // stand-in
+  static readonly bookmark: string = 'M 7 3.5 L 17 3.5 L 17 20.5 L 12 16.5 L 7 20.5 Z';
+  // stand-in
+  static readonly pages: string = 'M 4.5 4.5 L 10.5 4.5 L 10.5 10.5 L 4.5 10.5 Z M 13.5 4.5 L 19.5 4.5 L 19.5 10.5 L 13.5 10.5 Z M 4.5 13.5 L 10.5 13.5 L 10.5 19.5 L 4.5 19.5 Z M 13.5 13.5 L 19.5 13.5 L 19.5 19.5 L 13.5 19.5 Z';
+  // stand-in
+  static readonly duplicate: string = 'M 8.5 8.5 L 19.5 8.5 L 19.5 19.5 L 8.5 19.5 Z M 15.5 8.5 L 15.5 4.5 L 4.5 4.5 L 4.5 15.5 L 8.5 15.5';
+  // stand-in
+  static readonly arrowUp: string = 'M 12 19.5 L 12 4.5 M 6 10.5 L 12 4.5 L 18 10.5';
+  // stand-in
+  static readonly arrowDown: string = 'M 12 4.5 L 12 19.5 M 6 13.5 L 12 19.5 L 18 13.5';
 }

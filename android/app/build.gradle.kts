@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** True when scripts/build-core.sh has generated bindings that include the M1 ink API. */
+val hasInkBindings: Boolean = providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.contains("fun strokeOutline(") == true
+
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
@@ -41,6 +46,9 @@ android {
             // Kotlin bindings that uniffi-bindgen writes (scripts/build-core.sh). The folder may
             // be missing or empty; CoreBridge then falls back to its stub.
             kotlin.directories += "uniffi/kotlin"
+            // NativeCore adapts the bindings to the app's InkCore. It only compiles against
+            // bindings with the M1 ink API, so older or missing bindings leave it out.
+            if (hasInkBindings) kotlin.directories += "src/native/kotlin"
         }
     }
 }
@@ -52,6 +60,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material3.adaptive)
+    // Front-buffered rendering for wet ink (PEN-01).
+    implementation(libs.androidx.graphics.core)
     // The UniFFI Kotlin bindings load the Rust library through JNA. The AAR carries
     // libjnidispatch.so for every Android ABI.
     implementation(libs.jna) {

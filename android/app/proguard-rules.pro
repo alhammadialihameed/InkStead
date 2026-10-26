@@ -4,3 +4,5 @@
 -keep class org.inkstead.core.** { *; }
 -keep class uniffi.inkstead_ffi.** { *; }
 -dontwarn java.awt.**
+# CoreBridge loads the adapter by name.
+-keep class org.inkstead.app.core.NativeCore { *; }

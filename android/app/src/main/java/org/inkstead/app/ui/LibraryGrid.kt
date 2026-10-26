@@ -3,6 +3,7 @@
 package org.inkstead.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,27 +14,53 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.NotebookInfo
 
-private const val PLACEHOLDER_TILES = 8
-
-/** The "All notes" grid. M0 shows empty placeholder tiles; the library arrives in M1. */
+/**
+ * The "All notes" grid: one tile per notebook and a tile to make a new one. On first use, when
+ * the library is empty, it makes a notebook so there is something to write in.
+ */
 @Composable
-fun LibraryGrid(modifier: Modifier = Modifier) {
+fun LibraryGrid(repository: InkRepository, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    var notebooks by remember { mutableStateOf<List<NotebookInfo>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val firstTitle = stringResource(R.string.first_notebook_title)
+    LaunchedEffect(repository) {
+        runCatching {
+            repository.notebooks().ifEmpty {
+                repository.createNotebook(firstTitle)
+                repository.notebooks()
+            }
+        }.onSuccess { notebooks = it }.onFailure { failed = true }
+    }
+    if (failed) {
+        PlaceholderScreen(text = stringResource(R.string.library_error), modifier = modifier)
+        return
+    }
+    val newTitle = stringResource(R.string.new_notebook_title, (notebooks?.size ?: 0) + 1)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
         contentPadding = PaddingValues(Spacing.s4),
@@ -43,14 +70,32 @@ fun LibraryGrid(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .testTag("libraryGrid"),
     ) {
-        items(PLACEHOLDER_TILES) { PlaceholderTile() }
+        item(key = "new") {
+            Tile(
+                title = stringResource(R.string.new_notebook),
+                icon = R.drawable.ic_plus,
+                tag = "newNotebook",
+                onClick = {
+                    runCatching { repository.createNotebook(newTitle) }
+                        .onSuccess { created -> onOpen(created.id) }
+                        .onFailure { failed = true }
+                },
+            )
+        }
+        items(notebooks.orEmpty(), key = { it.id }) { nb ->
+            Tile(title = nb.title, icon = R.drawable.ic_notebook, tag = "notebook-${nb.title}", onClick = { onOpen(nb.id) })
+        }
     }
 }
 
 @Composable
-private fun PlaceholderTile() {
+private fun Tile(title: String, icon: Int, tag: String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    Column {
+    Column(
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag),
+    ) {
         Surface(
             color = ink.surfaceRaised,
             shape = MaterialTheme.shapes.medium,
@@ -61,7 +106,7 @@ private fun PlaceholderTile() {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    painterResource(R.drawable.ic_notebook),
+                    painterResource(icon),
                     contentDescription = null,
                     tint = ink.outlineStrong,
                     modifier = Modifier.padding(Spacing.s4),
@@ -69,9 +114,10 @@ private fun PlaceholderTile() {
             }
         }
         Text(
-            text = stringResource(R.string.placeholder_title),
+            text = title,
             style = MaterialTheme.typography.titleSmall,
             color = ink.onSurface,
+            maxLines = 2,
             modifier = Modifier.padding(top = Spacing.s2),
         )
     }
@@ -79,10 +125,10 @@ private fun PlaceholderTile() {
 
 /** Stand-in for every place that has no screen yet. */
 @Composable
-fun PlaceholderScreen(modifier: Modifier = Modifier) {
+fun PlaceholderScreen(modifier: Modifier = Modifier, text: String = stringResource(R.string.placeholder_empty)) {
     Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxSize()) {
         Text(
-            text = stringResource(R.string.placeholder_empty),
+            text = text,
             style = MaterialTheme.typography.bodyLarge,
             color = LocalInkColors.current.onSurfaceMuted,
             modifier = Modifier.padding(Size.hitTarget),

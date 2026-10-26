@@ -1,0 +1,469 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Notebooks, pages, strokes and the pen box (M1), the same API as the
+//! UniFFI bindings. Numbers are JS numbers (f64); the core rounds them to
+//! the ink format's units.
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use inkstead_core as core;
+use napi_derive_ohos::napi;
+use napi_ohos::{Error, Result};
+
+use crate::to_js_error;
+
+fn invalid(detail: impl ToString) -> Error {
+    Error::from_reason(detail.to_string())
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum PenTool {
+    Ballpoint,
+    Fountain,
+    Pencil,
+    Highlighter,
+}
+
+impl From<&core::Tool> for PenTool {
+    fn from(tool: &core::Tool) -> Self {
+        match tool {
+            core::Tool::Fountain => PenTool::Fountain,
+            core::Tool::Pencil => PenTool::Pencil,
+            core::Tool::Highlighter => PenTool::Highlighter,
+            _ => PenTool::Ballpoint,
+        }
+    }
+}
+
+impl From<PenTool> for core::Tool {
+    fn from(tool: PenTool) -> Self {
+        match tool {
+            PenTool::Ballpoint => core::Tool::Ballpoint,
+            PenTool::Fountain => core::Tool::Fountain,
+            PenTool::Pencil => core::Tool::Pencil,
+            PenTool::Highlighter => core::Tool::Highlighter,
+        }
+    }
+}
+
+/// One pen sample: `x`, `y` in pt; `pressure` 0..1 (negative or NaN:
+/// unknown); `altitude` and `azimuth` in radians (NaN: unknown; a negative
+/// altitude is unknown too); `tMs` since the stroke started.
+#[napi(object)]
+pub struct InkPoint {
+    pub x: f64,
+    pub y: f64,
+    pub pressure: f64,
+    pub altitude: f64,
+    pub azimuth: f64,
+    pub t_ms: u32,
+}
+
+impl InkPoint {
+    fn to_core(&self) -> Option<core::InkPoint> {
+        if !(self.x.is_finite() && self.y.is_finite()) {
+            return None;
+        }
+        let mut p = core::InkPoint::new(self.x, self.y, self.t_ms);
+        if self.pressure.is_finite() && self.pressure >= 0.0 {
+            p = p.with_pressure(self.pressure);
+        }
+        if self.altitude.is_finite() && self.altitude >= 0.0 {
+            p = p.with_altitude(self.altitude.to_degrees());
+        }
+        if self.azimuth.is_finite() {
+            p = p.with_azimuth(self.azimuth.to_degrees());
+        }
+        Some(p)
+    }
+}
+
+fn core_points(points: &[InkPoint]) -> Vec<core::InkPoint> {
+    points.iter().filter_map(InkPoint::to_core).collect()
+}
+
+fn path_points(points: &[InkPoint]) -> Vec<(f64, f64)> {
+    points
+        .iter()
+        .filter(|p| p.x.is_finite() && p.y.is_finite())
+        .map(|p| (p.x, p.y))
+        .collect()
+}
+
+#[napi(object)]
+pub struct StrokeStyle {
+    pub tool: PenTool,
+    /// `#RRGGBBAA` (`#RRGGBB` is accepted).
+    pub color: String,
+    /// Base width in pt.
+    pub width: f64,
+}
+
+impl StrokeStyle {
+    fn to_core(&self) -> Result<core::StrokeStyle> {
+        let color = core::Color::parse(&self.color).map_err(invalid)?;
+        if !(self.width.is_finite() && self.width > 0.0) {
+            return Err(invalid("stroke width must be positive"));
+        }
+        let tool = match self.tool {
+            PenTool::Ballpoint => core::Tool::Ballpoint,
+            PenTool::Fountain => core::Tool::Fountain,
+            PenTool::Pencil => core::Tool::Pencil,
+            PenTool::Highlighter => core::Tool::Highlighter,
+        };
+        Ok(core::StrokeStyle::for_pen(tool, color, self.width))
+    }
+}
+
+impl From<&core::StrokeStyle> for StrokeStyle {
+    fn from(s: &core::StrokeStyle) -> Self {
+        StrokeStyle {
+            tool: (&s.tool).into(),
+            color: s.color.as_str().to_owned(),
+            width: s.width,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[napi(object)]
+pub struct StrokeView {
+    pub id: String,
+    pub style: StrokeStyle,
+    pub bbox: Rect,
+    /// Closed polygon `x0, y0, x1, y1, ...` in pt; fill with the nonzero
+    /// rule.
+    pub outline: Vec<f64>,
+    pub opacity: f64,
+}
+
+impl From<core::StrokeView> for StrokeView {
+    fn from(v: core::StrokeView) -> Self {
+        let [x0, y0, x1, y1] = v.bbox;
+        StrokeView {
+            id: v.id.to_string(),
+            style: (&v.style).into(),
+            bbox: Rect {
+                x: x0,
+                y: y0,
+                width: x1 - x0,
+                height: y1 - y0,
+            },
+            outline: v.outline.into_iter().map(f64::from).collect(),
+            opacity: v.opacity,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct PageChange {
+    pub added: Vec<StrokeView>,
+    pub removed: Vec<String>,
+}
+
+impl From<core::PageChange> for PageChange {
+    fn from(c: core::PageChange) -> Self {
+        PageChange {
+            added: c.added.into_iter().map(Into::into).collect(),
+            removed: c.removed.into_iter().map(|id| id.to_string()).collect(),
+        }
+    }
+}
+
+#[napi(object)]
+pub struct Affine {
+    pub a: f64,
+    pub b: f64,
+    pub c: f64,
+    pub d: f64,
+    pub tx: f64,
+    pub ty: f64,
+}
+
+#[napi(object)]
+pub struct PageSummary {
+    pub id: String,
+    pub index: u32,
+    pub template: String,
+    pub width: f64,
+    pub height: f64,
+    pub bookmarked: bool,
+    pub modified_ms: i64,
+}
+
+impl From<core::PageSummary> for PageSummary {
+    fn from(p: core::PageSummary) -> Self {
+        PageSummary {
+            id: p.id.to_string(),
+            index: p.index,
+            template: p.template,
+            width: p.width,
+            height: p.height,
+            bookmarked: p.bookmarked,
+            modified_ms: p.modified_ms,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct PenPreset {
+    pub id: String,
+    pub name: String,
+    pub style: StrokeStyle,
+}
+
+impl From<core::PenPreset> for PenPreset {
+    fn from(p: core::PenPreset) -> Self {
+        PenPreset {
+            id: p.id,
+            name: p.name,
+            style: (&p.style).into(),
+        }
+    }
+}
+
+impl PenPreset {
+    pub(crate) fn into_core(self) -> Result<core::PenPreset> {
+        Ok(core::PenPreset {
+            style: self.style.to_core()?,
+            id: self.id,
+            name: self.name,
+        })
+    }
+}
+
+/// Outline of the stroke being drawn, from the points so far.
+#[napi]
+pub fn stroke_outline(style: StrokeStyle, points: Vec<InkPoint>) -> Vec<f64> {
+    let Ok(style) = style.to_core() else {
+        return Vec::new();
+    };
+    core::ink::geometry::outline(&style, &core_points(&points), None)
+        .into_iter()
+        .map(f64::from)
+        .collect()
+}
+
+#[napi]
+pub fn builtin_templates() -> Vec<String> {
+    core::builtin_templates()
+}
+
+fn page_id(id: &str) -> Result<core::PageId> {
+    core::PageId::parse(id).map_err(invalid)
+}
+
+#[napi]
+pub struct InkNotebook {
+    inner: Arc<Mutex<core::Notebook>>,
+}
+
+impl InkNotebook {
+    pub(crate) fn new(notebook: core::Notebook) -> Self {
+        InkNotebook {
+            inner: Arc::new(Mutex::new(notebook)),
+        }
+    }
+}
+
+#[napi]
+impl InkNotebook {
+    #[napi]
+    pub fn id(&self) -> String {
+        lock(&self.inner).id().to_string()
+    }
+
+    #[napi]
+    pub fn title(&self) -> String {
+        lock(&self.inner).title()
+    }
+
+    #[napi]
+    pub fn pages(&self) -> Vec<PageSummary> {
+        lock(&self.inner)
+            .page_summaries()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn add_page(&self, at: u32, template: String) -> Result<PageSummary> {
+        lock(&self.inner)
+            .insert_page(at as usize, &template)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn move_page(&self, from: u32, to: u32) -> Result<()> {
+        lock(&self.inner)
+            .move_page(from as usize, to as usize)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn duplicate_page(&self, page_id: String) -> Result<PageSummary> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner)
+            .duplicate_page(&id)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn delete_page(&self, page_id: String) -> Result<()> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner).delete_page(&id).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn set_template(&self, page_id: String, template: String) -> Result<()> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner)
+            .set_template(&id, &template)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn set_bookmark(&self, page_id: String, bookmarked: bool) -> Result<()> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner)
+            .set_bookmark(&id, bookmarked)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn open_page(&self, page_id: String) -> Result<InkPage> {
+        let id = self::page_id(&page_id)?;
+        let editor = lock(&self.inner).open_editor(&id).map_err(to_js_error)?;
+        Ok(InkPage {
+            id,
+            notebook: Arc::clone(&self.inner),
+            editor,
+        })
+    }
+
+    #[napi]
+    pub fn page_svg(&self, page_id: String) -> Result<String> {
+        let id = self::page_id(&page_id)?;
+        lock(&self.inner).page_svg(&id).map_err(to_js_error)
+    }
+}
+
+#[napi]
+pub struct InkPage {
+    id: core::PageId,
+    notebook: Arc<Mutex<core::Notebook>>,
+    editor: Arc<Mutex<core::PageEditor>>,
+}
+
+fn stroke_ids(ids: &[String]) -> Vec<core::StrokeId> {
+    ids.iter()
+        .filter_map(|id| core::StrokeId::parse(id).ok())
+        .collect()
+}
+
+#[napi]
+impl InkPage {
+    fn editor(&self) -> MutexGuard<'_, core::PageEditor> {
+        lock(&self.editor)
+    }
+
+    #[napi]
+    pub fn summary(&self) -> Result<PageSummary> {
+        lock(&self.notebook)
+            .page_summary(&self.id)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn strokes(&self) -> Vec<StrokeView> {
+        self.editor()
+            .strokes()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn add_stroke(&self, style: StrokeStyle, points: Vec<InkPoint>) -> Result<StrokeView> {
+        let style = style.to_core()?;
+        self.editor()
+            .add_stroke(style, core_points(&points))
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn erase_strokes_at(&self, path: Vec<InkPoint>, radius: f64) -> PageChange {
+        self.editor()
+            .erase_strokes_at(&path_points(&path), radius)
+            .into()
+    }
+
+    #[napi]
+    pub fn erase_partial(&self, path: Vec<InkPoint>, radius: f64) -> PageChange {
+        self.editor()
+            .erase_partial(&path_points(&path), radius)
+            .into()
+    }
+
+    #[napi]
+    pub fn select_lasso(&self, polygon: Vec<f64>) -> Vec<String> {
+        let polygon: Vec<(f64, f64)> = polygon.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+        self.editor()
+            .select_lasso(&polygon)
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect()
+    }
+
+    #[napi]
+    pub fn transform(&self, ids: Vec<String>, m: Affine) -> PageChange {
+        let m = [m.a, m.b, m.c, m.d, m.tx, m.ty];
+        self.editor().transform(&stroke_ids(&ids), &m).into()
+    }
+
+    #[napi]
+    pub fn delete(&self, ids: Vec<String>) -> PageChange {
+        self.editor().delete(&stroke_ids(&ids)).into()
+    }
+
+    #[napi]
+    pub fn undo(&self) -> PageChange {
+        self.editor().undo().into()
+    }
+
+    #[napi]
+    pub fn redo(&self) -> PageChange {
+        self.editor().redo().into()
+    }
+
+    #[napi]
+    pub fn can_undo(&self) -> bool {
+        self.editor().can_undo()
+    }
+
+    #[napi]
+    pub fn can_redo(&self) -> bool {
+        self.editor().can_redo()
+    }
+
+    #[napi]
+    pub fn save(&self) -> Result<()> {
+        self.editor().save().map_err(to_js_error)
+    }
+}

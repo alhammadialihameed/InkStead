@@ -17,6 +17,8 @@ export struct PhoneFrame {
   @Prop columns: number = 2;
   onOpenSettings: () => void = () => {
   };
+  onOpenNotebook: (id: string) => void = () => {
+  };
 
   build() {
     Tabs({ barPosition: BarPosition.End, index: this.tabIndex }) {
@@ -25,7 +27,7 @@ export struct PhoneFrame {
           Column() {
             FrameHeader({ titleId: tab.id, showSettings: true, onOpenSettings: this.onOpenSettings })
             if (showsLibrary(tab.id)) {
-              LibraryGrid({ columns: this.columns })
+              LibraryGrid({ columns: this.columns, onOpenNotebook: this.onOpenNotebook })
             } else {
               PlaceholderView()
             }

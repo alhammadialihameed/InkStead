@@ -91,6 +91,14 @@ pub struct PageEntry {
     pub orientation: Orientation,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<String>,
+    /// Bookmark (PAG-10): an object with optional `name` and `color`.
+    /// Absent means no bookmark.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bookmark: Option<Map<String, Value>>,
+    /// When the page was deleted, Unix milliseconds. A deleted page stays
+    /// in the list (and its file stays) so it can be restored.
+    #[serde(default, rename = "deletedAt", skip_serializing_if = "Option::is_none")]
+    pub deleted_at: Option<i64>,
     /// Fields this version does not know, kept as they are.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -188,6 +196,7 @@ impl BookFile {
         pages.sort_by(|a, b| a.order.cmp(&b.order).then_with(|| a.id.cmp(&b.id)));
         for page in &mut pages {
             page.extra = sorted_object(std::mem::take(&mut page.extra));
+            page.bookmark = page.bookmark.take().map(sorted_object);
         }
         let book = BookJson {
             format: FORMAT.to_owned(),

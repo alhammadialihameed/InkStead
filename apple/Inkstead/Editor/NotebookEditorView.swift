@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// Opens a notebook and shows the editor, or an error if it can't be opened.
+struct NotebookEditorScreen: View {
+    let notebook: NotebookItem
+    let library: LibraryBackend
+    let onClose: () -> Void
+
+    @State private var model: NotebookEditorModel?
+    @State private var failure: String?
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Group {
+            if let model {
+                NotebookEditorView(model: model, onClose: close)
+            } else if let failure {
+                ContentUnavailableView {
+                    Label("This notebook can't be opened", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure)
+                } actions: {
+                    Button("Back to All notes", action: onClose)
+                }
+                .background(colors.surface)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colors.surface)
+            }
+        }
+        .task {
+            guard model == nil, failure == nil else { return }
+            do {
+                model = try NotebookEditorModel(library: library, notebookID: notebook.id)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    private func close() {
+        model?.flushSaves()
+        onClose()
+    }
+}
+
+/// The notebook editor: title bar, the page, the tool tray and the page panel
+/// (flow 2 of the prototypes).
+struct NotebookEditorView: View {
+    @Bindable var model: NotebookEditorModel
+    let onClose: () -> Void
+
+    @State private var showsPanel = false
+    @State private var paperSheet: PaperSheet?
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var isCompact: Bool { sizeClass == .compact }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EditorTitleBar(
+                model: model, isCompact: isCompact, showsPanel: showsPanel,
+                onBack: onClose,
+                onPanel: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsPanel.toggle() } },
+                onAddPage: { paperSheet = .add },
+                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } }
+            )
+            HStack(spacing: 0) {
+                if showsPanel && !isCompact {
+                    PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+                        .frame(width: 300)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    Rectangle().fill(colors.outline).frame(width: 1)
+                }
+                pageArea
+            }
+        }
+        .background(colors.surfaceSunken)
+        .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
+            NavigationStack {
+                PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
+                    .navigationTitle("Pages")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsPanel = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+            .inkThemed()
+        }
+        .sheet(item: $paperSheet) { sheet in
+            TemplatePickerSheet(model: model, sheet: sheet)
+                .inkThemed()
+        }
+        .alert(
+            "Something went wrong",
+            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { model.saveNow() }
+        }
+        .onDisappear { model.saveNow() }
+        .statusBarHidden(false)
+    }
+
+    private var pageArea: some View {
+        ZStack(alignment: .bottom) {
+            InkCanvas(model: model)
+                .ignoresSafeArea(edges: .bottom)
+
+            VStack(spacing: Tokens.Spacing.s3) {
+                if let toast = model.toast {
+                    ToastView(toast: toast) {
+                        model.redo()
+                        model.toast = nil
+                    }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: toast.id) {
+                        try? await Task.sleep(for: .seconds(3))
+                        if model.toast?.id == toast.id {
+                            withAnimation { model.toast = nil }
+                        }
+                    }
+                }
+                if !model.selection.isEmpty {
+                    SelectionBar(model: model)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if isCompact {
+                    PhoneToolBar(model: model)
+                } else {
+                    ToolTray(model: model)
+                }
+            }
+            .padding(.bottom, Tokens.Spacing.s4)
+            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.selection.isEmpty)
+            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.toast)
+        }
+    }
+}
+
+/// Which paper sheet is open: adding a page, or changing a page's paper.
+enum PaperSheet: Identifiable, Hashable {
+    case add
+    case change(String)
+
+    var id: String {
+        switch self {
+        case .add: "add"
+        case .change(let page): "change-\(page)"
+        }
+    }
+}
+
+// MARK: - Canvas
+
+struct InkCanvas: UIViewRepresentable {
+    let model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    private var appearance: CanvasAppearance {
+        CanvasAppearance(
+            page: UIColor(colors.page),
+            templateLine: UIColor(colors.templateLine),
+            lasso: UIColor(colors.lasso),
+            surface: UIColor(colors.surfaceSunken)
+        )
+    }
+
+    func makeUIView(context: Context) -> InkCanvasView {
+        let view = InkCanvasView(frame: .zero)
+        model.attach(view, appearance: appearance)
+        return view
+    }
+
+    func updateUIView(_ view: InkCanvasView, context: Context) {
+        model.updateAppearance(appearance)
+        view.updateFingerMode()
+    }
+}
+
+// MARK: - Title bar
+
+private struct EditorTitleBar: View {
+    @Bindable var model: NotebookEditorModel
+    let isCompact: Bool
+    let showsPanel: Bool
+    let onBack: () -> Void
+    let onPanel: () -> Void
+    let onAddPage: () -> Void
+    let onChangePaper: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            BarButton(label: "All notes", id: "editor.back", action: onBack) {
+                Image(systemName: "chevron.left").font(.body.weight(.semibold))
+            }
+            BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                InkIconView(icon: .sidebar, size: 20)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(pageLine)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("editor.pageNumber")
+                Text(model.title)
+                    .font(.system(.headline, design: .serif))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+            }
+            .padding(.leading, Tokens.Spacing.s1)
+
+            Spacer(minLength: Tokens.Spacing.s2)
+
+            if !isCompact {
+                BarButton(label: "Previous page", id: "editor.previousPage", action: { model.go(to: model.currentIndex - 1) }) {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(model.currentIndex == 0)
+                BarButton(label: "Next page", id: "editor.nextPage", action: nextPage) {
+                    Image(systemName: model.currentIndex + 1 < model.pages.count ? "chevron.down" : "plus")
+                }
+                divider
+            }
+            BarButton(label: "Undo", id: "editor.undo", action: model.undo) {
+                InkIconView(icon: .undo, size: 20)
+            }
+            .disabled(!model.canUndo)
+            .keyboardShortcut("z", modifiers: .command)
+            BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
+                InkIconView(icon: .redo, size: 20)
+            }
+            .disabled(!model.canRedo)
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            if !isCompact { divider }
+            BarButton(
+                label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
+                id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
+                action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
+            ) {
+                Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
+                    .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
+            }
+            moreMenu
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(height: 60)
+        .background(colors.surface)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(colors.outline).frame(height: 1)
+        }
+    }
+
+    private var pageLine: String {
+        guard !model.pages.isEmpty else { return "" }
+        return "Page \(model.currentIndex + 1) of \(model.pages.count)"
+    }
+
+    private func nextPage() {
+        if model.currentIndex + 1 < model.pages.count {
+            model.go(to: model.currentIndex + 1)
+        } else {
+            onAddPage()
+        }
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(colors.outline)
+            .frame(width: 1, height: 24)
+            .padding(.horizontal, Tokens.Spacing.s1)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button("Add page", systemImage: "plus", action: onAddPage)
+            if let page = model.currentPage {
+                Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
+                Button("Change paper", systemImage: "doc.richtext", action: onChangePaper)
+                Divider()
+                Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
+            }
+        } label: {
+            InkIconView(icon: .more, size: 20)
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("editor.more")
+    }
+}
+
+/// A 44 pt title bar button with an optional pressed state.
+private struct BarButton<Label: View>: View {
+    let label: LocalizedStringKey
+    let id: String
+    var isOn = false
+    let action: () -> Void
+    @ViewBuilder let content: () -> Label
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceMuted.opacity(0.5)))
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(
+                    RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                        .fill(isOn ? colors.accentContainer : Color.clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+// MARK: - Toast and selection bar
+
+private struct ToastView: View {
+    let toast: EditorToast
+    let onAction: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Text(toast.message)
+                .font(.subheadline)
+            if let action = toast.actionTitle {
+                Button(action, action: onAction)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accentContainer)
+            }
+        }
+        .foregroundStyle(colors.surface)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(Capsule().fill(colors.onSurface))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("editor.toast")
+    }
+}
+
+private struct SelectionBar: View {
+    let model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            Text(model.selection.count == 1 ? "1 stroke" : "\(model.selection.count) strokes")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.horizontal, Tokens.Spacing.s3)
+            Rectangle().fill(colors.outline).frame(width: 1, height: 28)
+            Button(role: .destructive, action: model.deleteSelection) {
+                Label("Delete", systemImage: "trash")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(colors.danger)
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityIdentifier("selection.delete")
+            Button(action: model.clearSelection) {
+                Text("Done")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .accessibilityIdentifier("selection.done")
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(.vertical, Tokens.Spacing.s1)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+    }
+}

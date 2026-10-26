@@ -12,14 +12,20 @@
 //! library.listNotebooks(): NotebookSummary[]
 //! library.createNotebook(title: string): NotebookSummary
 //! ```
+//!
+//! M1 adds notebooks, pages and the pen box; see `index.d.ts`.
 
 use std::sync::Mutex;
+
+mod ink;
+
+pub use ink::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
 use napi_ohos::{Error, Result};
 
-fn to_js_error(e: core::Error) -> Error {
+pub(crate) fn to_js_error(e: core::Error) -> Error {
     Error::from_reason(e.to_string())
 }
 
@@ -132,5 +138,32 @@ impl InkLibrary {
                 .map(Into::into)
                 .map_err(to_js_error)
         })
+    }
+
+    #[napi]
+    pub fn open_notebook(&self, id: String) -> Result<InkNotebook> {
+        let id = core::NotebookId::parse(&id).map_err(|e| Error::from_reason(e.to_string()))?;
+        let notebook = self
+            .with(|lib| lib.open_notebook(&id))
+            .map_err(to_js_error)?;
+        Ok(InkNotebook::new(notebook))
+    }
+
+    #[napi]
+    pub fn pen_presets(&self) -> Result<Vec<PenPreset>> {
+        self.with(|lib| {
+            lib.pen_presets()
+                .map(|list| list.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn set_pen_presets(&self, presets: Vec<PenPreset>) -> Result<()> {
+        let presets = presets
+            .into_iter()
+            .map(PenPreset::into_core)
+            .collect::<Result<Vec<_>>>()?;
+        self.with(|lib| lib.set_pen_presets(presets).map_err(to_js_error))
     }
 }

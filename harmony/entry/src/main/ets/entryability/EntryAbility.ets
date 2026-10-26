@@ -5,6 +5,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { display, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
+import { DeviceSettings } from '../common/DeviceSettings';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -12,6 +13,12 @@ const TAG = 'Inkstead';
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     this.storeColorMode(this.context.config.colorMode);
+    DeviceSettings.init(this.context);
+  }
+
+  /** The editor watches this key and saves the open page. */
+  onBackground(): void {
+    AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
   }
 
   onConfigurationUpdate(config: Configuration): void {

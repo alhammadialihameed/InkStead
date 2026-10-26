@@ -21,11 +21,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,12 +39,19 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.editor.NotebookEditorScreen
 
 /** Picks the layout from the window size class and shows the app frame. */
 @Composable
 fun InksteadApp() {
+    val context = LocalContext.current
+    val repository = remember { InkRepository.forApp(context) }
     val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
-    AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+    CompositionLocalProvider(LocalInkRepository provides repository) {
+        AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+    }
 }
 
 /**
@@ -49,21 +60,43 @@ fun InksteadApp() {
  */
 @Composable
 fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
+    val repository = LocalInkRepository.current ?: remember { InkRepository.inMemory() }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var openNotebook by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = showSettings) { showSettings = false }
 
+    openNotebook?.let { id ->
+        NotebookHost(repository, id, onClose = { openNotebook = null })
+        return
+    }
     if (showSettings) {
         SettingsScreen(coreVersion = coreVersion(), onBack = { showSettings = false })
         return
     }
+    val library: @Composable () -> Unit = { LibraryGrid(repository, onOpen = { openNotebook = it }) }
     when (layout) {
-        AppLayout.Sidebar -> TabletFrame(onOpenSettings = { showSettings = true })
-        AppLayout.BottomBar -> PhoneFrame(onOpenSettings = { showSettings = true })
+        AppLayout.Sidebar -> TabletFrame(library, onOpenSettings = { showSettings = true })
+        AppLayout.BottomBar -> PhoneFrame(library, onOpenSettings = { showSettings = true })
     }
 }
 
+/** Opens the editor for one notebook and closes it (saving every page) when it leaves. */
 @Composable
-private fun TabletFrame(onOpenSettings: () -> Unit) {
+private fun NotebookHost(repository: InkRepository, notebookId: String, onClose: () -> Unit) {
+    val controller = remember(notebookId) { runCatching { repository.openEditor(notebookId) }.getOrNull() }
+    DisposableEffect(controller) {
+        onDispose { controller?.close() }
+    }
+    if (controller == null) {
+        BackHandler(onBack = onClose)
+        PlaceholderScreen(text = stringResource(R.string.library_error))
+        return
+    }
+    NotebookEditorScreen(controller = controller, onBack = onClose)
+}
+
+@Composable
+private fun TabletFrame(library: @Composable () -> Unit, onOpenSettings: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(SidebarDestination.AllNotes) }
     val ink = LocalInkColors.current
     PermanentNavigationDrawer(
@@ -86,7 +119,7 @@ private fun TabletFrame(onOpenSettings: () -> Unit) {
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
                 if (selected == SidebarDestination.AllNotes) {
-                    LibraryGrid()
+                    library()
                 } else {
                     PlaceholderScreen()
                 }
@@ -96,7 +129,7 @@ private fun TabletFrame(onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun PhoneFrame(onOpenSettings: () -> Unit) {
+private fun PhoneFrame(library: @Composable () -> Unit, onOpenSettings: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
     val ink = LocalInkColors.current
     Scaffold(
@@ -121,7 +154,7 @@ private fun PhoneFrame(onOpenSettings: () -> Unit) {
         containerColor = ink.surface,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (selected == PhoneTab.Notes) LibraryGrid() else PlaceholderScreen()
+            if (selected == PhoneTab.Notes) library() else PlaceholderScreen()
         }
     }
 }

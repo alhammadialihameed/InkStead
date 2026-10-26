@@ -3,15 +3,13 @@
 //! UniFFI bindings for the Swift (iPadOS, iOS) and Kotlin (Android) apps.
 //!
 //! This crate only translates types; all logic lives in `inkstead-core`.
-//! The exported API is deliberately small in M0:
-//!
-//! - `core_version() -> String`
-//! - `open_library(path) -> InkLibrary`
-//! - `open_library_as_device(path, device_id) -> InkLibrary`
-//! - `InkLibrary.list_notebooks() -> [NotebookSummary]`
-//! - `InkLibrary.create_notebook(title) -> NotebookSummary`
+//! The API is described in `core/README.md`.
 
 use std::sync::{Arc, Mutex};
+
+mod ink;
+
+pub use ink::*;
 
 use inkstead_core as core;
 
@@ -170,6 +168,30 @@ impl InkLibrary {
     pub fn create_notebook(&self, title: String) -> Result<NotebookSummary, InksteadError> {
         self.with(|lib| Ok(lib.create_notebook(&title)?.into()))
     }
+
+    /// Opens a notebook by id (`b-...`).
+    pub fn open_notebook(&self, id: String) -> Result<Arc<InkNotebook>, InksteadError> {
+        let id = core::NotebookId::parse(&id).map_err(|e| InksteadError::InvalidArgument {
+            detail: e.to_string(),
+        })?;
+        let notebook = self.with(|lib| lib.open_notebook(&id))?;
+        Ok(InkNotebook::new(notebook))
+    }
+
+    /// The pen box, in order. Six defaults until it is first saved.
+    pub fn pen_presets(&self) -> Result<Vec<PenPreset>, InksteadError> {
+        self.with(|lib| Ok(lib.pen_presets()?.into_iter().map(Into::into).collect()))
+    }
+
+    /// Replaces the pen box (at most 24 presets). Give new presets an empty
+    /// id; the core assigns one.
+    pub fn set_pen_presets(&self, presets: Vec<PenPreset>) -> Result<(), InksteadError> {
+        let presets = presets
+            .into_iter()
+            .map(PenPreset::into_core)
+            .collect::<Result<Vec<_>, _>>()?;
+        self.with(|lib| Ok(lib.set_pen_presets(presets)?))
+    }
 }
 
 #[cfg(test)]
@@ -185,6 +207,112 @@ mod tests {
         assert_eq!(created.kind, NotebookKind::Ink);
         assert_eq!(lib.list_notebooks().unwrap(), vec![created]);
         assert_eq!(core_version(), env!("CARGO_PKG_VERSION"));
+    }
+
+    fn pt(x: f32, y: f32, t_ms: u32) -> InkPoint {
+        InkPoint {
+            x,
+            y,
+            pressure: 0.5,
+            altitude: 1.0,
+            azimuth: 0.8,
+            t_ms,
+        }
+    }
+
+    fn pen(tool: PenTool) -> StrokeStyle {
+        StrokeStyle {
+            tool,
+            color: "#1A1A1A".into(),
+            width: 1.5,
+        }
+    }
+
+    #[test]
+    fn notebook_and_page_api() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let summary = lib.create_notebook("Physics".into()).unwrap();
+        let book = lib.open_notebook(summary.id.clone()).unwrap();
+        assert_eq!(book.id(), summary.id);
+        assert_eq!(book.title(), "Physics");
+        assert_eq!(builtin_templates(), ["blank", "lined", "dotted", "grid"]);
+
+        let first = book.pages()[0].clone();
+        assert_eq!(first.template, "lined");
+        let second = book.add_page(1, "grid".into()).unwrap();
+        assert_eq!(second.index, 1);
+        book.move_page(1, 0).unwrap();
+        assert_eq!(book.pages()[0].id, second.id);
+        book.set_bookmark(first.id.clone(), true).unwrap();
+        assert!(book.pages()[1].bookmarked);
+
+        let page = book.open_page(first.id.clone()).unwrap();
+        let points: Vec<InkPoint> = (0..50).map(|i| pt(10.0 + i as f32, 50.0, i * 8)).collect();
+        // The live outline equals the committed one.
+        let live = stroke_outline(pen(PenTool::Fountain), points.clone());
+        let view = page.add_stroke(pen(PenTool::Fountain), points).unwrap();
+        assert_eq!(view.outline, live);
+        assert!(view.bbox.width > 48.0 && view.bbox.height > 0.5);
+        assert!(page.can_undo());
+
+        let ids = page.select_lasso(vec![0.0, 40.0, 100.0, 40.0, 100.0, 60.0, 0.0, 60.0]);
+        assert_eq!(ids, vec![view.id.clone()]);
+        let moved = page.transform(
+            ids.clone(),
+            Affine {
+                a: 1.0,
+                b: 0.0,
+                c: 0.0,
+                d: 1.0,
+                tx: 0.0,
+                ty: 100.0,
+            },
+        );
+        assert_eq!(moved.removed, ids);
+        assert!(moved.added[0].bbox.y > 140.0);
+        let cut = page.erase_partial(vec![pt(30.0, 150.0, 0), pt(30.0, 151.0, 8)], 3.0);
+        assert_eq!(cut.added.len(), 2);
+        let erased = page.erase_strokes_at(vec![pt(55.0, 150.0, 0)], 2.0);
+        assert_eq!(erased.removed.len(), 1);
+        assert_eq!(page.strokes().len(), 1);
+        page.undo();
+        page.undo();
+        page.undo();
+        assert_eq!(page.strokes()[0].id, view.id);
+        page.redo();
+        assert!(page.can_redo());
+        page.save().unwrap();
+        let svg = book.page_svg(first.id.clone()).unwrap();
+        assert!(svg.contains("<path data-id=\""));
+        assert_eq!(page.summary().unwrap().index, 1);
+
+        let copy = book.duplicate_page(first.id.clone()).unwrap();
+        assert_eq!(copy.index, 2);
+        book.delete_page(second.id.clone()).unwrap();
+        assert_eq!(book.pages().len(), 2);
+        book.set_template(copy.id.clone(), "dotted".into()).unwrap();
+        assert_eq!(book.pages()[1].template, "dotted");
+
+        let presets = lib.pen_presets().unwrap();
+        assert_eq!(presets.len(), 6);
+        assert_eq!(presets[3].style.tool, PenTool::Fountain);
+        lib.set_pen_presets(presets[..2].to_vec()).unwrap();
+        assert_eq!(lib.pen_presets().unwrap().len(), 2);
+        let bad = PenPreset {
+            id: String::new(),
+            name: "Bad".into(),
+            style: StrokeStyle {
+                tool: PenTool::Pencil,
+                color: "blue".into(),
+                width: 1.0,
+            },
+        };
+        assert!(matches!(
+            lib.set_pen_presets(vec![bad]),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+        assert!(stroke_outline(pen(PenTool::Ballpoint), Vec::new()).is_empty());
     }
 
     #[test]

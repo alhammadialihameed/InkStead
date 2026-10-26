@@ -1,6 +1,6 @@
 # Library format, version 1
 
-A library is a regular folder. Inkstead adds one hidden folder, `.inkstead/`, and otherwise stores notes as files that other programs can open. This document describes the layout exactly as `inkstead-core` reads and writes it in M0 (`core/crates/inkstead-core/src/library.rs`, `book.rs`, `crdt/`). The page files are described in [ink-format.md](ink-format.md).
+A library is a regular folder. Inkstead adds one hidden folder, `.inkstead/`, and otherwise stores notes as files that other programs can open. This document describes the layout exactly as `inkstead-core` reads and writes it in M1 (`core/crates/inkstead-core/src/library.rs`, `book.rs`, `doc/`, `penbox.rs`, `template.rs`, `crdt/`). The page files are described in [ink-format.md](ink-format.md).
 
 ## Layout
 
@@ -18,13 +18,15 @@ MyLibrary/
 ├── Biology.ink/                 handwritten notebook
 │   ├── book.json                title, layers, page list and order
 │   ├── p-<ULID>.inkj            one file per page
-│   └── p-<ULID>.inkj
+│   ├── p-<ULID>.svg             its preview (ink-format.md, "SVG preview")
+│   ├── p-<ULID>.inkj
+│   └── p-<ULID>.svg
 ├── Plan.md                      Markdown note
 └── Courses/
     └── Cells.md
 ```
 
-Planned in the architecture but not written by the M0 core: `p-<ULID>.svg` previews, `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, `.inkstead/trash/`, `.inkstead/covers/`, `.inkstead/.inksteadignore`, and the manifest document. The search index and caches never go in the library; they live in app-private storage.
+Planned in the architecture but not written by the M1 core: `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, `.inkstead/trash/`, `.inkstead/covers/`, `.inkstead/.inksteadignore`, and the manifest document. The search index and caches never go in the library; they live in app-private storage.
 
 ## Opening a library
 
@@ -84,7 +86,7 @@ The library id is a bare ULID. The architecture documents mention UUIDv7 for lib
 
 ## Notebooks
 
-A notebook is a folder whose name ends in `.ink` and that contains a readable `book.json`. A new notebook is created in the library root with a folder name made from its title (see [File names](#file-names)), one layer `l-main` named "Layer 1", and one empty A4 portrait page.
+A notebook is a folder whose name ends in `.ink` and that contains a readable `book.json`. A new notebook is created in the library root with a folder name made from its title (see [File names](#file-names)), one layer `l-main` named "Layer 1", and one empty A4 portrait page with the template `lined`.
 
 ### `book.json`
 
@@ -164,9 +166,42 @@ Page:
 | `order` | string | yes | Order key; pages are listed from the lowest key up. |
 | `size` | string | no | `A4`, `A5`, `Letter`, or a name this version does not know (kept). Missing reads as `"A4"`. |
 | `orientation` | string | no | `"portrait"` or `"landscape"`. Missing reads as `"portrait"`. |
-| `template` | string | no | Template id. Written only when set. |
+| `template` | string | no | Template name, see [Templates](#templates). Written only when set. |
+| `bookmark` | object | no | The page is bookmarked (PAG-10). Optional fields `name` (string) and `color` (`#RRGGBBAA`); the M1 apps write `{}`. Absent means no bookmark. |
+| `deletedAt` | integer | no | The page was deleted at this time (Unix milliseconds). It is not shown, but the entry and its files stay so it can be restored (PAG-08). |
 
 Unknown fields are kept at the top level, in layers and in pages. The file is written with the same rules as `.inkj` ([ink-format.md](ink-format.md#how-the-core-writes-a-file)): fixed field order, layers and pages sorted by `order` then `id`, unknown fields after the known ones and sorted by name, atomic write, untouched when unchanged.
+
+### Page operations
+
+- Inserting a page gives it an `order` key between its neighbors among the pages that are not deleted, the paper size of the page before it (or after it, at the start), and an empty `.inkj` and `.svg`.
+- Moving a page changes only its `order`. When two pages share a key (inserted on two devices at the same moment) the visible pages are first renumbered after the highest key in use.
+- Duplicating a page makes a new page right after it with the same size, orientation and template, and a copy of every stroke (new stroke ids, everything else the same) and object. The bookmark is not copied.
+- Deleting a page sets `deletedAt`. When no page is left, a new empty page with the same size and template is added.
+
+### Templates
+
+A page's `template` names its paper pattern. The apps draw it from the name with the theme's `template-line` color; the SVG preview uses `#BCD0E2` on `#FFFFFF`. Built in (PAG-03):
+
+| Name | Pattern (pt; 1 mm = 2.8346 pt) |
+|---|---|
+| `blank` | nothing |
+| `lined` | horizontal lines 0.5 pt wide every 20.13 pt (7.1 mm), the first at 60.38 pt (three spacings) from the top, while inside the page; a vertical margin line 0.5 pt wide at 70.87 pt (25 mm) from the left edge, or from the right edge when the notebook's `direction` is `rtl` |
+| `dotted` | dots 1.2 pt across at every multiple of 14.17 pt (5 mm) in x and y, inside the page (not on the edges) |
+| `grid` | horizontal and vertical lines 0.5 pt wide at every multiple of 14.17 pt (5 mm), inside the page |
+
+A missing template, or a name not in this table (for example one written by a newer version), is drawn blank and kept as it is.
+
+## Pen box
+
+The pen presets (PEN-09) live in a library-wide Yrs document with id `settings`, so they follow the library. Its roots:
+
+| Root | Content |
+|---|---|
+| `meta` | `schema` (1), `penboxSet` (true once the pen box was saved) |
+| `penbox` | preset id → map `name`, `order` (order key), `style` (the same value as a stroke's `style` in a page document: `tool`, `brush`, `color`, `width`, ...) |
+
+Until `penboxSet` is true the apps show six defaults and nothing is written: `pen-ballpoint-black`, `pen-ballpoint-blue`, `pen-ballpoint-red` (ballpoint, 0.5 mm = 1.42 pt), `pen-fountain-black` (0.7 mm = 1.98 pt), `pen-pencil-gray` (0.6 mm = 1.7 pt) and `pen-highlighter-yellow` (5 mm = 14.17 pt), in the colors of the default palette. The ids are fixed, so two devices starting fresh never duplicate them. Saving replaces the whole list (at most 24); presets without an id get `pen-<ULID>`, and unchanged presets are not rewritten. There is no readable mirror file for the settings document.
 
 ## Markdown notes
 
@@ -205,9 +240,10 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 
 | Document id | Root types |
 |---|---|
-| `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `extra`) |
+| `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`) |
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
 | `md:<relative path>` | `body` (text: the whole file), `meta` (map: `schema`) |
+| `settings` | `meta`, `penbox`, see [Pen box](#pen-box) |
 
 `schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a new document.
 

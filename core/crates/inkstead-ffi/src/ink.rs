@@ -1,0 +1,479 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Notebooks, pages, strokes and the pen box (M1).
+
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use inkstead_core as core;
+
+use crate::InksteadError;
+
+fn invalid(detail: impl ToString) -> InksteadError {
+    InksteadError::InvalidArgument {
+        detail: detail.to_string(),
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PenTool {
+    Ballpoint,
+    Fountain,
+    Pencil,
+    Highlighter,
+}
+
+impl From<&core::Tool> for PenTool {
+    /// Pen types this version does not know are drawn as a ballpoint
+    /// (PEN-07).
+    fn from(tool: &core::Tool) -> Self {
+        match tool {
+            core::Tool::Fountain => PenTool::Fountain,
+            core::Tool::Pencil => PenTool::Pencil,
+            core::Tool::Highlighter => PenTool::Highlighter,
+            _ => PenTool::Ballpoint,
+        }
+    }
+}
+
+impl From<PenTool> for core::Tool {
+    fn from(tool: PenTool) -> Self {
+        match tool {
+            PenTool::Ballpoint => core::Tool::Ballpoint,
+            PenTool::Fountain => core::Tool::Fountain,
+            PenTool::Pencil => core::Tool::Pencil,
+            PenTool::Highlighter => core::Tool::Highlighter,
+        }
+    }
+}
+
+/// One pen sample as the platform measures it.
+///
+/// - `x`, `y`: page coordinates in pt, origin top left, y down.
+/// - `pressure`: 0 to 1; negative or NaN when the pen has no pressure.
+/// - `altitude`: radians, 0 = flat, pi/2 = upright; negative or NaN when
+///   unknown.
+/// - `azimuth`: radians, clockwise from the page's +x axis as seen on
+///   screen; NaN when unknown.
+/// - `t_ms`: milliseconds since the stroke's first sample.
+///
+/// The core rounds every value to the units of the ink format (1/100 pt,
+/// 1/1000 pressure, 1/100 degree), so the outline of the live stroke is the
+/// outline of the stored one.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct InkPoint {
+    pub x: f32,
+    pub y: f32,
+    pub pressure: f32,
+    pub altitude: f32,
+    pub azimuth: f32,
+    pub t_ms: u32,
+}
+
+impl InkPoint {
+    fn to_core(self) -> Option<core::InkPoint> {
+        if !(self.x.is_finite() && self.y.is_finite()) {
+            return None;
+        }
+        let mut p = core::InkPoint::new(f64::from(self.x), f64::from(self.y), self.t_ms);
+        if self.pressure.is_finite() && self.pressure >= 0.0 {
+            p = p.with_pressure(f64::from(self.pressure));
+        }
+        if self.altitude.is_finite() && self.altitude >= 0.0 {
+            p = p.with_altitude(f64::from(self.altitude).to_degrees());
+        }
+        if self.azimuth.is_finite() {
+            p = p.with_azimuth(f64::from(self.azimuth).to_degrees());
+        }
+        Some(p)
+    }
+
+    fn xy(self) -> Option<(f64, f64)> {
+        (self.x.is_finite() && self.y.is_finite()).then(|| (f64::from(self.x), f64::from(self.y)))
+    }
+}
+
+fn core_points(points: Vec<InkPoint>) -> Vec<core::InkPoint> {
+    points.into_iter().filter_map(InkPoint::to_core).collect()
+}
+
+fn path_points(points: Vec<InkPoint>) -> Vec<(f64, f64)> {
+    points.into_iter().filter_map(InkPoint::xy).collect()
+}
+
+/// Pen, color (`#RRGGBBAA`, `#RRGGBB` is accepted) and base width in pt.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct StrokeStyle {
+    pub tool: PenTool,
+    pub color: String,
+    pub width: f32,
+}
+
+impl StrokeStyle {
+    fn to_core(&self) -> Result<core::StrokeStyle, InksteadError> {
+        let color = core::Color::parse(&self.color).map_err(invalid)?;
+        if !(self.width.is_finite() && self.width > 0.0) {
+            return Err(invalid("stroke width must be positive"));
+        }
+        Ok(core::StrokeStyle::for_pen(
+            self.tool.into(),
+            color,
+            f64::from(self.width),
+        ))
+    }
+}
+
+impl From<&core::StrokeStyle> for StrokeStyle {
+    fn from(s: &core::StrokeStyle) -> Self {
+        StrokeStyle {
+            tool: (&s.tool).into(),
+            color: s.color.as_str().to_owned(),
+            width: s.width as f32,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// A stroke ready to draw: fill `outline` (a closed polygon, page
+/// coordinates in pt) with the nonzero rule in `style.color`, at `opacity`
+/// on top of the color's alpha. Strokes come in draw order.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct StrokeView {
+    pub id: String,
+    pub style: StrokeStyle,
+    /// The box around the outline.
+    pub bbox: Rect,
+    pub outline: Vec<f32>,
+    pub opacity: f32,
+}
+
+impl From<core::StrokeView> for StrokeView {
+    fn from(v: core::StrokeView) -> Self {
+        let [x0, y0, x1, y1] = v.bbox;
+        StrokeView {
+            id: v.id.to_string(),
+            style: (&v.style).into(),
+            bbox: Rect {
+                x: x0 as f32,
+                y: y0 as f32,
+                width: (x1 - x0) as f32,
+                height: (y1 - y0) as f32,
+            },
+            outline: v.outline,
+            opacity: v.opacity as f32,
+        }
+    }
+}
+
+/// What to redraw after an edit, undo or redo: remove `removed` first, then
+/// draw `added`. A stroke that changed (moved, scaled) is in both.
+#[derive(Clone, Debug, Default, PartialEq, uniffi::Record)]
+pub struct PageChange {
+    pub added: Vec<StrokeView>,
+    pub removed: Vec<String>,
+}
+
+impl From<core::PageChange> for PageChange {
+    fn from(c: core::PageChange) -> Self {
+        PageChange {
+            added: c.added.into_iter().map(Into::into).collect(),
+            removed: c.removed.into_iter().map(|id| id.to_string()).collect(),
+        }
+    }
+}
+
+/// Affine transform: `x' = a*x + c*y + tx`, `y' = b*x + d*y + ty`.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct Affine {
+    pub a: f32,
+    pub b: f32,
+    pub c: f32,
+    pub d: f32,
+    pub tx: f32,
+    pub ty: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct PageSummary {
+    pub id: String,
+    /// Position in the notebook, from 0.
+    pub index: u32,
+    /// `blank`, `lined`, `dotted` or `grid`.
+    pub template: String,
+    /// Paper size in pt.
+    pub width: f32,
+    pub height: f32,
+    pub bookmarked: bool,
+    /// Last saved change of the page, Unix milliseconds.
+    pub modified_ms: i64,
+}
+
+impl From<core::PageSummary> for PageSummary {
+    fn from(p: core::PageSummary) -> Self {
+        PageSummary {
+            id: p.id.to_string(),
+            index: p.index,
+            template: p.template,
+            width: p.width as f32,
+            height: p.height as f32,
+            bookmarked: p.bookmarked,
+            modified_ms: p.modified_ms,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct PenPreset {
+    /// Empty for a new preset; the core assigns an id when saving.
+    pub id: String,
+    pub name: String,
+    pub style: StrokeStyle,
+}
+
+impl From<core::PenPreset> for PenPreset {
+    fn from(p: core::PenPreset) -> Self {
+        PenPreset {
+            id: p.id,
+            name: p.name,
+            style: (&p.style).into(),
+        }
+    }
+}
+
+impl PenPreset {
+    pub(crate) fn into_core(self) -> Result<core::PenPreset, InksteadError> {
+        Ok(core::PenPreset {
+            style: self.style.to_core()?,
+            id: self.id,
+            name: self.name,
+        })
+    }
+}
+
+/// The outline of a stroke that is still being drawn, from the points so
+/// far. Same polygon format as `StrokeView.outline`; empty for an invalid
+/// style or no points.
+#[uniffi::export]
+pub fn stroke_outline(style: StrokeStyle, points: Vec<InkPoint>) -> Vec<f32> {
+    let Ok(style) = style.to_core() else {
+        return Vec::new();
+    };
+    core::ink::geometry::outline(&style, &core_points(points), None)
+}
+
+/// The built-in paper templates: `blank`, `lined`, `dotted`, `grid`.
+#[uniffi::export]
+pub fn builtin_templates() -> Vec<String> {
+    core::builtin_templates()
+}
+
+fn page_id(id: &str) -> Result<core::PageId, InksteadError> {
+    core::PageId::parse(id).map_err(invalid)
+}
+
+/// An open notebook. Safe to use from any thread.
+#[derive(uniffi::Object)]
+pub struct InkNotebook {
+    inner: Arc<Mutex<core::Notebook>>,
+}
+
+impl InkNotebook {
+    pub(crate) fn new(notebook: core::Notebook) -> Arc<Self> {
+        Arc::new(InkNotebook {
+            inner: Arc::new(Mutex::new(notebook)),
+        })
+    }
+}
+
+#[uniffi::export]
+impl InkNotebook {
+    pub fn id(&self) -> String {
+        lock(&self.inner).id().to_string()
+    }
+
+    pub fn title(&self) -> String {
+        lock(&self.inner).title()
+    }
+
+    /// The pages in order.
+    pub fn pages(&self) -> Vec<PageSummary> {
+        lock(&self.inner)
+            .page_summaries()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Inserts a page at position `at` (past the end appends).
+    pub fn add_page(&self, at: u32, template: String) -> Result<PageSummary, InksteadError> {
+        Ok(lock(&self.inner)
+            .insert_page(at as usize, &template)?
+            .into())
+    }
+
+    /// Moves the page at position `from` to position `to`.
+    pub fn move_page(&self, from: u32, to: u32) -> Result<(), InksteadError> {
+        Ok(lock(&self.inner).move_page(from as usize, to as usize)?)
+    }
+
+    /// Copies a page to a new page right after it.
+    pub fn duplicate_page(&self, page_id: String) -> Result<PageSummary, InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).duplicate_page(&id)?.into())
+    }
+
+    /// Moves a page to the notebook's deleted pages. The last page is
+    /// replaced by an empty one.
+    pub fn delete_page(&self, page_id: String) -> Result<(), InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).delete_page(&id)?)
+    }
+
+    pub fn set_template(&self, page_id: String, template: String) -> Result<(), InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).set_template(&id, &template)?)
+    }
+
+    pub fn set_bookmark(&self, page_id: String, bookmarked: bool) -> Result<(), InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).set_bookmark(&id, bookmarked)?)
+    }
+
+    /// Opens a page for drawing. Opening the same page again returns an
+    /// object for the same page state.
+    pub fn open_page(&self, page_id: String) -> Result<Arc<InkPage>, InksteadError> {
+        let id = self::page_id(&page_id)?;
+        let editor = lock(&self.inner).open_editor(&id)?;
+        Ok(Arc::new(InkPage {
+            id,
+            notebook: Arc::clone(&self.inner),
+            editor,
+        }))
+    }
+
+    /// The saved SVG preview of a page, for thumbnails.
+    pub fn page_svg(&self, page_id: String) -> Result<String, InksteadError> {
+        let id = self::page_id(&page_id)?;
+        Ok(lock(&self.inner).page_svg(&id)?)
+    }
+}
+
+/// An open page. Safe to use from any thread; calls are serialized.
+#[derive(uniffi::Object)]
+pub struct InkPage {
+    id: core::PageId,
+    notebook: Arc<Mutex<core::Notebook>>,
+    editor: Arc<Mutex<core::PageEditor>>,
+}
+
+impl InkPage {
+    fn editor(&self) -> MutexGuard<'_, core::PageEditor> {
+        lock(&self.editor)
+    }
+}
+
+fn stroke_ids(ids: Vec<String>) -> Vec<core::StrokeId> {
+    ids.iter()
+        .filter_map(|id| core::StrokeId::parse(id).ok())
+        .collect()
+}
+
+#[uniffi::export]
+impl InkPage {
+    pub fn summary(&self) -> Result<PageSummary, InksteadError> {
+        Ok(lock(&self.notebook).page_summary(&self.id)?.into())
+    }
+
+    /// Every stroke, in draw order (highlights first).
+    pub fn strokes(&self) -> Vec<StrokeView> {
+        self.editor()
+            .strokes()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Commits a finished stroke. One undo step.
+    pub fn add_stroke(
+        &self,
+        style: StrokeStyle,
+        points: Vec<InkPoint>,
+    ) -> Result<StrokeView, InksteadError> {
+        let style = style.to_core()?;
+        Ok(self.editor().add_stroke(style, core_points(points))?.into())
+    }
+
+    /// Whole-stroke eraser for one eraser motion (`radius` in pt). One undo
+    /// step.
+    pub fn erase_strokes_at(&self, path: Vec<InkPoint>, radius: f32) -> PageChange {
+        self.editor()
+            .erase_strokes_at(&path_points(path), f64::from(radius))
+            .into()
+    }
+
+    /// Precise eraser for one eraser motion: cuts strokes where the eraser
+    /// passed. One undo step.
+    pub fn erase_partial(&self, path: Vec<InkPoint>, radius: f32) -> PageChange {
+        self.editor()
+            .erase_partial(&path_points(path), f64::from(radius))
+            .into()
+    }
+
+    /// Ids of the strokes mostly inside the lasso (`x0, y0, x1, y1, ...` in
+    /// pt).
+    pub fn select_lasso(&self, polygon: Vec<f32>) -> Vec<String> {
+        let polygon: Vec<(f64, f64)> = polygon
+            .chunks_exact(2)
+            .map(|p| (f64::from(p[0]), f64::from(p[1])))
+            .collect();
+        self.editor()
+            .select_lasso(&polygon)
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect()
+    }
+
+    /// Moves or scales strokes. Call it once when the gesture ends; each
+    /// call is one undo step.
+    pub fn transform(&self, ids: Vec<String>, m: Affine) -> PageChange {
+        let m = [m.a, m.b, m.c, m.d, m.tx, m.ty].map(f64::from);
+        self.editor().transform(&stroke_ids(ids), &m).into()
+    }
+
+    /// Deletes strokes. One undo step.
+    pub fn delete(&self, ids: Vec<String>) -> PageChange {
+        self.editor().delete(&stroke_ids(ids)).into()
+    }
+
+    pub fn undo(&self) -> PageChange {
+        self.editor().undo().into()
+    }
+
+    pub fn redo(&self) -> PageChange {
+        self.editor().redo().into()
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.editor().can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.editor().can_redo()
+    }
+
+    /// Writes the page (CRDT log, `.inkj`) and its SVG preview. Call it
+    /// off the main thread, debounced after edits and when the app pauses.
+    pub fn save(&self) -> Result<(), InksteadError> {
+        Ok(self.editor().save()?)
+    }
+}

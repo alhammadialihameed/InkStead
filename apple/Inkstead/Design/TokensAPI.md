@@ -35,9 +35,10 @@ extension SwiftUI.Color {
 }
 ```
 
-Fields the app reads today: `surface`, `surfaceRaised`, `surfaceSunken`, `outline`, `onSurface`, `onSurfaceMuted`,
-`accent`, `accentContainer`, `onAccentContainer`; pen colors `inkBlue`, `inkRed`, `inkGreen`, `inkPurple`,
-`inkOrange`, `inkBrown`, `inkPink`, `inkOlive`, `inkLightBlue` and `hlYellow` (the door of the mark).
+Fields the app reads today: `surface`, `surfaceRaised`, `surfaceSunken`, `outline`, `outlineStrong`, `onSurface`,
+`onSurfaceMuted`, `accent`, `onAccent`, `accentContainer`, `onAccentContainer`, `danger`, `page`, `templateLine`,
+`lasso`; every pen and highlighter color in `Tokens.Ink` (the default palette of PEN-08, converted to
+`#RRGGBBAA` for the core in `Editor/InkColor.swift`).
 
 Views don't pick a theme themselves. `Theme.swift` (hand written) maps the system appearance to `Tokens.Theme` and
 puts the colors in the environment:
@@ -62,6 +63,6 @@ All in points (`CGFloat`):
 ## Type and motion
 
 `Tokens.TypeSize`, `Tokens.LineHeight` and `Tokens.FontWeight` (one static member per style, `Font.Weight` for the
-weights) and `Tokens.Motion` (durations in seconds, `Curve` and `Spring` with an `animation` helper) are generated
-but not used yet. App screens use the system text styles (`.body`, `.subheadline`, ...), whose default sizes are the
+weights) and `Tokens.Motion` (durations in seconds, `Curve` and `Spring` with an `animation` helper) are generated.
+The editor uses `Motion.short`, `medium`, `long`, `easeOut` and `springSnappy`; the type tokens are not used yet. App screens use the system text styles (`.body`, `.subheadline`, ...), whose default sizes are the
 token sizes and which also follow Dynamic Type.
