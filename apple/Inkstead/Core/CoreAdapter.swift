@@ -639,11 +639,9 @@ extension CoreLibraryBackend {
 
     func pairingOffer() throws -> PairingInfo {
         let offer = try library.pairingOffer()
-        let confirm = offer.confirmCode
-        return PairingInfo(
-            qrPayload: offer.qrPayload, code: offer.code, expiresMs: offer.expiresMs,
-            confirmCode: confirm.isEmpty ? nil : confirm
-        )
+        // confirmCode is optional in the contract; map it here once the bindings carry it, and
+        // Add a device shows it.
+        return PairingInfo(qrPayload: offer.qrPayload, code: offer.code, expiresMs: offer.expiresMs)
     }
 
     func devices() throws -> [SyncDevice] {

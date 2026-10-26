@@ -125,7 +125,7 @@ struct SidebarSyncCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Shows sync details and your devices"))
             .accessibilityIdentifier("sidebar.sync")
-            .popover(isPresented: $showsDetails, arrowEdge: .trailing) {
+            .popover(isPresented: $showsDetails, arrowEdge: .leading) {
                 SyncDetailsView(
                     onAddDevice: { showsDetails = false; onSyncSettings() },
                     onSettings: { showsDetails = false; onSyncSettings() }
