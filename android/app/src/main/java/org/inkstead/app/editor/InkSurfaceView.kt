@@ -69,7 +69,6 @@ class InkSurfaceView(
     @Volatile private var dry: DrySnapshot? = null
 
     @Volatile private var lastWet: WetFrame? = null
-    private var wetPending = false
     private var holdDryRender = false
     private val pathCache = HashMap<StrokeView, RenderStroke>()
     private var builtVersion = -1
@@ -202,7 +201,6 @@ class InkSurfaceView(
 
     private fun renderWet(frame: WetFrame) {
         lastWet = frame
-        wetPending = true
         val r = frontRenderer
         if (r != null && r.isValid()) r.renderFrontBufferedLayer(frame) else drawFallback()
     }
@@ -215,16 +213,15 @@ class InkSurfaceView(
             drawFallback()
             return
         }
-        // commit() does nothing when no front-buffered frame is pending (a short or very
-        // fast stroke), and the dry layer was held back for it, so draw the dry layer
-        // directly in that case.
-        if (wetPending) r.commit() else r.renderMultiBufferedLayer(emptyList())
-        wetPending = false
+        // Not commit(): it is skipped while an earlier commit's buffer has not been released
+        // yet, and until then the front buffer only queues frames, so quick strokes stayed
+        // invisible. Drawing the dry layer (which holds the new stroke) also hides the front
+        // buffer in the same transaction.
+        r.renderMultiBufferedLayer(emptyList())
     }
 
     private fun clearWet() {
         lastWet = null
-        wetPending = false
         val r = frontRenderer
         if (r != null && r.isValid()) r.cancel() else drawFallback()
     }
@@ -492,10 +489,11 @@ class InkSurfaceView(
         }
         val points = input.snapshot()
         val finished = mode
+        // The palm grace only follows a stylus; in finger writing it would drop quick strokes.
+        if (!penIsFinger) penUpAt = SystemClock.uptimeMillis()
         mode = Mode.None
         penPointerId = NO_POINTER
         penIsFinger = false
-        penUpAt = SystemClock.uptimeMillis()
         try {
             when (finished) {
                 Mode.Ink -> {
