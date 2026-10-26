@@ -21,7 +21,7 @@ export struct NoteInfo {
   @Prop @Watch('loadLinks') notePath: string = '';
   @Prop noteTitle: string = '';
   @Prop properties: NoteProperty[] = [];
-  @Prop outline: OutlineEntry[] = [];
+  @Prop outlineEntries: OutlineEntry[] = [];
   @State backlinks: LinkRef[] = [];
   @State mentions: LinkRef[] = [];
   onJump: (offset: number) => void = () => {
@@ -75,10 +75,10 @@ export struct NoteInfo {
         }, (p: NoteProperty) => `${p.key}=${p.value}`)
 
         this.heading($r('app.string.outline'))
-        if (this.outline.length === 0) {
+        if (this.outlineEntries.length === 0) {
           this.muted($r('app.string.no_headings'))
         }
-        ForEach(this.outline, (h: OutlineEntry) => {
+        ForEach(this.outlineEntries, (h: OutlineEntry) => {
           Text(h.text)
             .fontSize(TypeSize.subhead)
             .fontWeight(h.level <= 2 ? FontWeights.headline : FontWeights.body)

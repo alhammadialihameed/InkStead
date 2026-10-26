@@ -200,7 +200,6 @@ export struct SettingsView {
             .height(Size.hitTarget - 8)
             .borderRadius(Radius.m)
             .backgroundColor(this.selectedIn(key, choice.id) ? this.c().accentContainer : Color.Transparent)
-            .accessibilityText(choice.label)
             .onClick(() => this.choose(key, choice.id))
             .id(`${key}-${choice.id}`)
         }, (choice: Choice) => choice.id)
