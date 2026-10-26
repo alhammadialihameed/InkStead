@@ -98,10 +98,10 @@ object SceneRenderer {
     fun renderStroke(view: StrokeView) =
         RenderStroke(view, pathOf(view.outline), argbOf(view), view.style.tool == PenTool.Highlighter)
 
-    private val matrix = ThreadLocal.withInitial { Matrix() }
+    private val scratchMatrix = ThreadLocal.withInitial { Matrix() }
 
     private fun Canvas.applyTransform(t: ViewTransform) {
-        val m = matrix.get()!!
+        val m = scratchMatrix.get()!!
         m.setScale(t.scale, t.scale)
         m.postTranslate(t.offsetX, t.offsetY)
         concat(m)

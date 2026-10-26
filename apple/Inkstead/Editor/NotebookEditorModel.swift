@@ -122,8 +122,8 @@ final class NotebookEditorModel {
         self.notebookID = notebookID
         notebook = try library.openNotebook(id: notebookID)
         title = notebook.title
-        templates = library.builtinTemplates()
-        if templates.isEmpty { templates = PaperTemplate.fallbackNames }
+        let builtin = library.builtinTemplates()
+        templates = builtin.isEmpty ? PaperTemplate.fallbackNames : builtin
         styles = [
             .ballpoint: InkStyle(tool: .ballpoint, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.5))),
             .fountain: InkStyle(tool: .fountain, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.7))),

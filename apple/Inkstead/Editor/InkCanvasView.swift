@@ -246,7 +246,7 @@ final class InkPageView: UIView {
     private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)
     private var order: [String] = []
     private var strokes: [String: InkStroke] = [:]
-    private var hidden: Set<String> = []
+    private var hiddenIDs: Set<String> = []
 
     // The dry bitmap.
     private var dryContext: CGContext?
@@ -346,7 +346,7 @@ final class InkPageView: UIView {
         backgroundColor = appearance.page
         order = list.map(\.id)
         strokes = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
-        hidden = []
+        hiddenIDs = []
         applyLayerColors()
         layoutLayers()
         renderAll()
@@ -452,7 +452,7 @@ final class InkPageView: UIView {
         ctx.setFillColor(appearance.page.cgColor)
         ctx.fill(CGRect(origin: .zero, size: size))
         PaperTemplate.draw(template, in: ctx, size: size, line: appearance.templateLine.cgColor)
-        let visible = order.compactMap { id in hidden.contains(id) ? nil : strokes[id] }
+        let visible = order.compactMap { id in hiddenIDs.contains(id) ? nil : strokes[id] }
         for stroke in visible where stroke.style.tool == .highlighter { drawStroke(stroke, in: ctx) }
         for stroke in visible where stroke.style.tool != .highlighter { drawStroke(stroke, in: ctx) }
         dryContext = ctx
@@ -479,12 +479,16 @@ final class InkPageView: UIView {
     }
 
     private func setHidden(_ ids: Set<String>) {
-        guard ids != hidden else { return }
-        hidden = ids
+        guard ids != hiddenIDs else { return }
+        hiddenIDs = ids
         renderAll()
     }
 
     // MARK: Touches
+
+    /// Touches at least this wide (major radius, points) are a palm. Fingertips
+    /// are usually 10 to 25 pt; the simulator's synthesized touches are about 32.
+    private static let palmRadius: CGFloat = 40
 
     private func accepts(_ touch: UITouch) -> Bool {
         switch touch.type {
@@ -493,7 +497,7 @@ final class InkPageView: UIView {
         case .direct:
             // Palm: large touches never draw (PEN-04). Fingers also wait out the
             // 300 ms after the pencil lifts.
-            guard delegate?.fingerDraws == true, touch.majorRadius < 30 else { return false }
+            guard delegate?.fingerDraws == true, touch.majorRadius < Self.palmRadius else { return false }
             return touch.timestamp - lastPencilUp > 0.3
         default:
             return false
@@ -501,7 +505,7 @@ final class InkPageView: UIView {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for touch in touches where touch.type == .direct && touch.majorRadius >= 30 {
+        for touch in touches where touch.type == .direct && touch.majorRadius >= Self.palmRadius {
             palmTouches.insert(ObjectIdentifier(touch))
         }
         guard activeTouch == nil, let touch = touches.first(where: { self.accepts($0) }), let delegate else {
@@ -695,7 +699,7 @@ final class InkPageView: UIView {
             let partial = delegate.eraserMode == .precise
             let change = delegate.canvasErase(path: points, radius: delegate.eraserRadius, partial: partial)
             erasedPreview = []
-            hidden = Set(selection)
+            hiddenIDs = Set(selection)
             apply(change)
             if change.isEmpty { renderAll() }
             CATransaction.begin()
@@ -758,7 +762,7 @@ final class InkPageView: UIView {
             // Preview: strokes the eraser touched disappear right away; the core
             // erases them all in one step when the pen lifts.
             var newlyHit = false
-            for id in order where !erasedPreview.contains(id) && !hidden.contains(id) {
+            for id in order where !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
                 guard let stroke = strokes[id] else { continue }
                 if InkGeometry.outline(stroke.outline, isWithin: radius, of: location) {
                     erasedPreview.insert(id)
