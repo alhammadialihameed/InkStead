@@ -2,6 +2,7 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -283,7 +284,12 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 /** A short wavy line in a pen's color and width, for presets and the width preview. */
 @Composable
 fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier = Modifier) {
-    val c = Color(InkColor.toArgb(color)).let { if (tool == PenTool.Highlighter) it.copy(alpha = 0.5f) else it }
+    val ink = LocalInkColors.current
+    val dark = isSystemInDarkTheme()
+    val c = Color(InkColor.toArgb(color))
+        // Dark inks are shown at the display cap in the dark theme, as on a tinted page.
+        .let { if (dark && isDarkNeutral(it)) ink.inkDisplayCap else it }
+        .let { if (tool == PenTool.Highlighter) it.copy(alpha = 0.5f) else it }
     Canvas(modifier) {
         val w = (width * 1.4f).coerceIn(1.5f, size.height * 0.8f / density) * density
         val path = androidx.compose.ui.graphics.Path().apply {
@@ -300,4 +306,10 @@ fun StrokeSample(color: String, width: Float, tool: PenTool, modifier: Modifier 
             ),
         )
     }
+}
+
+private fun isDarkNeutral(c: Color): Boolean {
+    val hi = maxOf(c.red, c.green, c.blue)
+    val lo = minOf(c.red, c.green, c.blue)
+    return hi - lo < 0.1f && hi < 0.35f
 }
