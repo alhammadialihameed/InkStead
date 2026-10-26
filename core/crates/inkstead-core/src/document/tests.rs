@@ -76,9 +76,10 @@ fn reads_a_pdf() {
     assert_eq!(doc.page_count(), 3);
     let (w, h) = doc.page_size(0).unwrap();
     assert!((w - 595.28).abs() < 0.5 && (h - 841.89).abs() < 0.5);
-    // Page 2 is rotated by 90 degrees: the visible page is landscape.
+    // Page 2 is a landscape media box turned by 90 degrees: the visible page
+    // is portrait.
     let (w1, h1) = doc.page_size(1).unwrap();
-    assert!(w1 > h1);
+    assert!((w1 - 595.28).abs() < 0.5 && (h1 - 841.89).abs() < 0.5);
     let outline = doc.outline().unwrap();
     let titles: Vec<(&str, u8, Option<u32>)> = outline
         .iter()
