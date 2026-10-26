@@ -191,7 +191,7 @@ private struct PresetButton: View {
     /// Dark inks are shown at the display cap in the dark theme, as on a tinted page.
     private var swatch: Color {
         guard let ink = InkColor(hex: preset.style.color) else { return colors.onSurface }
-        return scheme == .dark && ink.isDarkNeutral ? colors.inkDisplayCap : ink.color
+        return ink.uiColor(scheme: scheme, colors: colors)
     }
 
     var body: some View {

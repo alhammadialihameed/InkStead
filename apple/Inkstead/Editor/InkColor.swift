@@ -28,6 +28,12 @@ struct InkColor: Hashable {
         return hi - lo < 0.1 && hi < 0.35
     }
 
+    /// The color to show in the UI chrome: dark inks are lifted to the display cap
+    /// in the dark theme, as on a tinted page (design/dark-pages.md).
+    func uiColor(scheme: ColorScheme, colors: Tokens.Color) -> Color {
+        scheme == .dark && isDarkNeutral ? colors.inkDisplayCap : color
+    }
+
     init(red: Double, green: Double, blue: Double, alpha: Double = 1) {
         self.red = red
         self.green = green

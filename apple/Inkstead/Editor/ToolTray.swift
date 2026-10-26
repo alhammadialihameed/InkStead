@@ -9,6 +9,7 @@ struct ToolTray: View {
     @Bindable var model: NotebookEditorModel
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
@@ -16,7 +17,7 @@ struct ToolTray: View {
                 ToolButton(
                     icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)",
                     isSelected: model.tool == .pen(pen),
-                    dot: InkColor(hex: model.styles[pen]?.color ?? "")?.color
+                    dot: InkColor(hex: model.styles[pen]?.color ?? "")?.uiColor(scheme: scheme, colors: colors)
                 ) {
                     model.selectTool(.pen(pen))
                 }
