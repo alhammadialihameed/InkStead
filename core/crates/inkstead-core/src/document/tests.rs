@@ -518,8 +518,27 @@ fn reads_an_epub() {
     assert_eq!(h.quote, "double layer");
     assert_eq!(h.cfi.as_deref(), Some(locator));
     assert_eq!(h.page, None);
+    // Readium's context runs to whole paragraphs; the anchor keeps 32
+    // characters of it on one line.
+    let long = r#"{"href":"/OEBPS/text/ch2.xhtml","locations":{"progression":0.6},"text":{"highlight":"membrane","before":"A long first sentence about cells.\n\n  Then the  cell ","after":" keeps its contents together,\nand lets some things in and out."}}"#;
+    doc.add_highlight(
+        AnnKind::Highlight,
+        None,
+        &[],
+        Some(long.into()),
+        String::new(),
+        "yellow",
+        String::new(),
+    )
+    .unwrap();
     doc.close().unwrap();
     let md = md_of(dir.path(), "book.epub");
+    assert!(
+        md.contains(
+            "\"before\":\"ence about cells. Then the cell \",\"after\":\" keeps its contents together, an\""
+        ),
+        "{md}"
+    );
     assert!(md.contains("inkstead-type: epub-annotations"));
     assert!(md.contains("## The Membrane\n"), "{md}");
     assert!(
