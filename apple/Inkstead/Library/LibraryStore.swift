@@ -11,12 +11,15 @@ enum PresentedItem: Identifiable, Hashable {
     case notebook(NotebookItem)
     /// Any other file, shown with Quick Look.
     case file(URL)
+    /// A PDF or ePub, in the document reader.
+    case document(path: String)
 
     var id: String {
         switch self {
         case .note(let path, let line): "note:\(path):\(line ?? -1)"
         case .notebook(let item): "notebook:\(item.id)"
         case .file(let url): "file:\(url.path(percentEncoded: false))"
+        case .document(let path): "document:\(path)"
         }
     }
 }
@@ -226,6 +229,10 @@ final class LibraryStore {
             guard let item = entry.notebookItem else { return }
             presented = .notebook(item)
         case .file:
+            if DocumentKind(fileName: entry.path) != nil {
+                presented = .document(path: entry.path)
+                break
+            }
             guard let url = backend.fileURL(for: entry.path) else { return }
             presented = .file(url)
         }

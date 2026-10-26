@@ -116,6 +116,18 @@ export class InkLibrary {
   /** The device waiting to be added (server, LAN or cloud), if any. */
   pairingRequest(): PairingRequest | null;
   answerPairing(accept: boolean): void;
+
+  // M3: PDF and EPUB (see InkDocument).
+  /** A PDF or EPUB by library path; the same object while it is open. Throws. */
+  openDocument(path: string): InkDocument;
+  /** DOC-12 core route; needs PDFium, so it throws on HarmonyOS (print with ArkWeb instead). */
+  importWebPage(url: string, html: string, parent: string): LibraryItem;
+  /** Keys: source-url, saved, author, published, source-original, conversion-method. */
+  setDocumentMeta(path: string, keys: string[], values: string[]): void;
+  /** An EPUB's cover image (PDF thumbnails need PDFium). */
+  documentThumbnail(path: string, maxPx: number): Uint8Array;
+  /** Reader-view Markdown of a web page. */
+  webPageMarkdown(url: string, html: string): string;
 }
 
 export type SyncState = 'off' | 'connecting' | 'online' | 'offline' | 'error';
@@ -453,3 +465,118 @@ export const startJoin: (offer: string, serverUrl: string | null, targetDir: str
 export const cloudAuthStartForJoin: (provider: CloudProvider, clientId: string, redirectUri: string) => CloudAuthRequest;
 export const startJoinFromCloud: (provider: CloudProvider, clientId: string, redirectUrl: string, targetDir: string,
   appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;
+
+// M3: PDF and EPUB. Rectangles are PDF points, origin at the top left of the visible page
+// (crop box after /Rotate), y down. Pages count from 0; `#page=N` links in notes count from 1.
+// EPUB hrefs are paths from the zip root. For EPUBs, `cfi` carries a Readium Locator as JSON
+// (or a CFI). This build has no PDFium: pageText, PDF search, renderPage, renderTile,
+// formFields and exportPdf throw; call setPageSize with PDF Kit's size before openInkPage.
+
+export type DocKind = 'pdf' | 'epub';
+export type FieldKind = 'text' | 'checkbox' | 'radio';
+
+export interface DocSize { width: number; height: number; }
+export interface DocRect { x: number; y: number; width: number; height: number; }
+
+export interface OutlineEntry {
+  title: string;
+  level: number;
+  page: number | null;
+  href: string | null;
+}
+
+export interface Highlight {
+  id: string;
+  page: number | null;
+  rects: DocRect[];
+  cfi: string | null;
+  quote: string;
+  /** "#RRGGBBAA" */
+  color: string;
+  note: string;
+  createdMs: number;
+}
+
+/** One line in reading order; one rect per character (code point) of text. */
+export interface TextRun { text: string; rects: DocRect[]; }
+
+/** The match in snippet sits between U+0002 and U+0003. */
+export interface DocHit {
+  page: number | null;
+  href: string | null;
+  rects: DocRect[];
+  snippet: string;
+}
+
+/** A radio button's id is "<name>#<export value>"; options start with its own export value. */
+export interface FormField {
+  id: string;
+  name: string;
+  kind: FieldKind;
+  page: number;
+  rect: DocRect;
+  value: string;
+  options: string[];
+  readOnly: boolean;
+}
+
+export interface EpubLocation { href: string; cfi: string; progression: number; }
+
+export interface DocBookmark {
+  id: string;
+  page: number | null;
+  href: string | null;
+  title: string;
+  createdMs: number;
+}
+
+export class InkDocument {
+  kind(): DocKind;
+  path(): string;
+  title(): string;
+  /** PDF pages; for an EPUB the number of Readium positions. */
+  pageCount(): number;
+  pageSize(page: number): DocSize;
+  setPageSize(page: number, width: number, height: number): void;
+  isRtl(): boolean;
+  outline(): OutlineEntry[];
+  pageText(page: number): TextRun[];
+  search(query: string, limit: number): DocHit[];
+  renderPage(page: number, scale: number): Uint8Array;
+  renderTile(page: number, scale: number, rect: DocRect): Uint8Array;
+  openInkPage(page: number): InkPage;
+  margin(page: number): number;
+  setMargin(page: number, widthPt: number): void;
+  highlights(): Highlight[];
+  addHighlight(page: number | null, rects: DocRect[], cfi: string | null, quote: string,
+    color: string, note: string): Highlight;
+  /** kind: 'highlight' | 'underline' | 'strikethrough' | 'note'. */
+  addAnnotation(kind: string, page: number | null, rects: DocRect[], cfi: string | null,
+    quote: string, color: string, note: string): Highlight;
+  /** An empty color keeps it. */
+  updateHighlight(id: string, color: string, note: string): void;
+  deleteHighlight(id: string): void;
+  formFields(page: number): FormField[];
+  setFormValue(fieldId: string, value: string): void;
+  exportPdf(destPath: string, flatten: boolean): void;
+  /** Returns the note path. */
+  excerpt(page: number, rect: DocRect, png: Uint8Array, notePath: string): string;
+  pageLabel(page: number): string;
+  bookmarks(): DocBookmark[];
+  addBookmark(page: number | null, href: string | null, title: string): string;
+  removeBookmark(id: string): void;
+  epubPosition(): EpubLocation | null;
+  setEpubPosition(loc: EpubLocation): void;
+  readingPage(): number | null;
+  setReadingPage(page: number): void;
+  epubToc(): OutlineEntry[];
+  epubResource(href: string): Uint8Array;
+  /** 'en', 'nl' or 'ar': headings in Book.epub.md. */
+  setLanguage(lang: string): void;
+  /** The annotations as Markdown without anchors, for sharing. */
+  annotationsMarkdown(): string;
+  /** Writes File.pdf.md / Book.epub.md and the ink; on pause. */
+  save(): void;
+  /** Like save, and always writes the reading position. */
+  close(): void;
+}

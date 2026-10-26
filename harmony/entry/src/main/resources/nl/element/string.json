@@ -1383,6 +1383,338 @@
     {
       "name": "join_cloud_approve",
       "value": "Keur deze tablet goed op je andere apparaat om af te ronden."
+    },
+    {
+      "name": "pair_confirm_label",
+      "value": "Controleer of de andere tablet dezelfde code toont"
+    },
+    {
+      "name": "doc_tab_contents",
+      "value": "Inhoud"
+    },
+    {
+      "name": "doc_tab_pages",
+      "value": "Pagina's"
+    },
+    {
+      "name": "doc_tab_annotations",
+      "value": "Aantekeningen"
+    },
+    {
+      "name": "doc_no_outline",
+      "value": "Dit document heeft geen inhoudsopgave."
+    },
+    {
+      "name": "doc_no_annotations",
+      "value": "Markeringen en notities die je toevoegt, verschijnen hier."
+    },
+    {
+      "name": "doc_page_short",
+      "value": "p. %d"
+    },
+    {
+      "name": "doc_go_to_page",
+      "value": "Ga naar pagina"
+    },
+    {
+      "name": "doc_go",
+      "value": "Ga"
+    },
+    {
+      "name": "doc_sidebar",
+      "value": "Zijbalk"
+    },
+    {
+      "name": "doc_extra_margin",
+      "value": "Extra marge"
+    },
+    {
+      "name": "doc_export",
+      "value": "Exporteren"
+    },
+    {
+      "name": "doc_zoom_in",
+      "value": "Inzoomen"
+    },
+    {
+      "name": "doc_zoom_out",
+      "value": "Uitzoomen"
+    },
+    {
+      "name": "doc_fit_width",
+      "value": "Passend in breedte"
+    },
+    {
+      "name": "doc_highlight_fields",
+      "value": "Velden markeren"
+    },
+    {
+      "name": "doc_has_form",
+      "value": "Deze pdf heeft velden die je kunt invullen."
+    },
+    {
+      "name": "doc_damaged",
+      "value": "Dit bestand lijkt beschadigd en kan niet worden geopend."
+    },
+    {
+      "name": "doc_open_failed",
+      "value": "Dit bestand kon niet worden geopend."
+    },
+    {
+      "name": "doc_tool_text",
+      "value": "Tekst selecteren"
+    },
+    {
+      "name": "doc_tool_excerpt",
+      "value": "Uittrekselpen"
+    },
+    {
+      "name": "doc_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "doc_add_note",
+      "value": "Notitie toevoegen"
+    },
+    {
+      "name": "doc_clip_to_note",
+      "value": "Naar notitie"
+    },
+    {
+      "name": "doc_add_to_collection",
+      "value": "Aan verzameling toevoegen"
+    },
+    {
+      "name": "doc_note_placeholder",
+      "value": "Schrijf een notitie"
+    },
+    {
+      "name": "doc_highlight_color",
+      "value": "Markeerkleur %d"
+    },
+    {
+      "name": "doc_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "doc_search_placeholder",
+      "value": "Zoeken in document"
+    },
+    {
+      "name": "doc_searching",
+      "value": "Zoeken..."
+    },
+    {
+      "name": "doc_margin_width",
+      "value": "Margebreedte"
+    },
+    {
+      "name": "doc_margin_all_pages",
+      "value": "Alle pagina's"
+    },
+    {
+      "name": "doc_margin_hint",
+      "value": "Voegt ruimte naast de pagina toe voor je eigen notities. De pdf zelf verandert niet."
+    },
+    {
+      "name": "doc_remove_margin",
+      "value": "Marge verwijderen"
+    },
+    {
+      "name": "doc_apply",
+      "value": "Toepassen"
+    },
+    {
+      "name": "doc_margin_removed",
+      "value": "Marge verwijderd"
+    },
+    {
+      "name": "doc_export_flattened",
+      "value": "Samengevoegd"
+    },
+    {
+      "name": "doc_export_flattened_hint",
+      "value": "Inkt, markeringen en formulierwaarden worden deel van de pagina's. Ziet er overal hetzelfde uit."
+    },
+    {
+      "name": "doc_export_layers",
+      "value": "Met aantekeningenlagen"
+    },
+    {
+      "name": "doc_export_layers_hint",
+      "value": "Aantekeningen blijven los, zodat andere pdf-apps ze nog kunnen bewerken of verbergen."
+    },
+    {
+      "name": "doc_export_where",
+      "value": "De kopie komt naast het origineel, dat ongewijzigd blijft."
+    },
+    {
+      "name": "doc_exporting",
+      "value": "Exporteren..."
+    },
+    {
+      "name": "doc_export_action",
+      "value": "Exporteren"
+    },
+    {
+      "name": "doc_exported",
+      "value": "Opgeslagen als %s"
+    },
+    {
+      "name": "doc_export_failed",
+      "value": "Exporteren is niet gelukt"
+    },
+    {
+      "name": "doc_no_such_page",
+      "value": "Kies een pagina van 1 tot %d"
+    },
+    {
+      "name": "doc_copied",
+      "value": "Gekopieerd"
+    },
+    {
+      "name": "doc_excerpt_added",
+      "value": "Uittreksel aan de notitie toegevoegd"
+    },
+    {
+      "name": "doc_open_note",
+      "value": "Notitie openen"
+    },
+    {
+      "name": "epub_text_and_display",
+      "value": "Tekst en weergave"
+    },
+    {
+      "name": "epub_text_size",
+      "value": "Tekstgrootte"
+    },
+    {
+      "name": "epub_smaller_text",
+      "value": "Kleinere tekst"
+    },
+    {
+      "name": "epub_larger_text",
+      "value": "Grotere tekst"
+    },
+    {
+      "name": "epub_theme",
+      "value": "Thema"
+    },
+    {
+      "name": "epub_font",
+      "value": "Lettertype"
+    },
+    {
+      "name": "epub_line_spacing",
+      "value": "Regelafstand"
+    },
+    {
+      "name": "epub_margins",
+      "value": "Marges"
+    },
+    {
+      "name": "epub_justify",
+      "value": "Tekst uitvullen"
+    },
+    {
+      "name": "epub_paginated",
+      "value": "Bladzijden omslaan"
+    },
+    {
+      "name": "epub_two_columns",
+      "value": "Twee kolommen in liggende stand"
+    },
+    {
+      "name": "epub_search_placeholder",
+      "value": "Zoeken in boek"
+    },
+    {
+      "name": "epub_open_web_link",
+      "value": "Deze link openen in de browser?"
+    },
+    {
+      "name": "epub_progress",
+      "value": "Positie %d van %d · %s"
+    },
+    {
+      "name": "epub_progress_chapter",
+      "value": "Pagina %d van %d in dit hoofdstuk"
+    },
+    {
+      "name": "epub_theme_light",
+      "value": "Licht"
+    },
+    {
+      "name": "epub_theme_sepia",
+      "value": "Sepia"
+    },
+    {
+      "name": "epub_theme_dark",
+      "value": "Donker"
+    },
+    {
+      "name": "epub_theme_black",
+      "value": "Zwart"
+    },
+    {
+      "name": "epub_font_publisher",
+      "value": "Origineel"
+    },
+    {
+      "name": "epub_font_serif",
+      "value": "Schreef"
+    },
+    {
+      "name": "epub_font_sans",
+      "value": "Schreefloos"
+    },
+    {
+      "name": "epub_font_dyslexic",
+      "value": "Makkelijk leesbaar"
+    },
+    {
+      "name": "epub_margins_narrow",
+      "value": "Smal"
+    },
+    {
+      "name": "epub_margins_normal",
+      "value": "Normaal"
+    },
+    {
+      "name": "epub_margins_wide",
+      "value": "Breed"
+    },
+    {
+      "name": "web_import",
+      "value": "Webpagina"
+    },
+    {
+      "name": "web_import_hint",
+      "value": "Pagina als pdf bewaren"
+    },
+    {
+      "name": "web_import_heading",
+      "value": "Webpagina als pdf bewaren"
+    },
+    {
+      "name": "web_import_action",
+      "value": "Bewaren"
+    },
+    {
+      "name": "web_import_bad_url",
+      "value": "Dat is geen webadres"
+    },
+    {
+      "name": "web_import_saving",
+      "value": "Pagina wordt bewaard..."
+    },
+    {
+      "name": "web_import_done",
+      "value": "Webpagina bewaard als pdf"
+    },
+    {
+      "name": "web_import_failed",
+      "value": "De pagina kon niet worden bewaard"
     }
   ]
 }

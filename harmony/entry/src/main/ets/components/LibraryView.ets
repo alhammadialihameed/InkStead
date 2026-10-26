@@ -14,6 +14,9 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
+import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, withoutDocSiblings } from '../document/DocModel';
+import { DocThumb } from '../document/DocThumb';
+import { WebPageImport } from '../document/WebPageImport';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
@@ -88,6 +91,9 @@ export struct LibraryView {
   @State moveParent: string = '';
   @State undoVisible: boolean = false;
   @State undoMessage: ResourceStr = '';
+  /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
+  @State webPromptOpen: boolean = false;
+  @State webImportUrl: string = '';
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -129,6 +135,8 @@ export struct LibraryView {
       }
       this.items = [];
     }
+    // A PDF's File.pdf.md and File.pdf.ink/ belong to it and are not shown on their own.
+    this.items = withoutDocSiblings(this.items);
     this.source.setItems(this.items);
     this.itemCount = this.items.length;
     this.crumbs = this.buildCrumbs();
@@ -183,6 +191,39 @@ export struct LibraryView {
           onDone: (name: string) => this.finishPrompt(name),
           onCancel: () => {
             this.promptMode = '';
+          }
+        })
+      }
+
+      if (this.webPromptOpen) {
+        NamePrompt({
+          heading: $r('app.string.web_import_heading'),
+          initial: '',
+          confirmLabel: $r('app.string.web_import_action'),
+          onDone: (text: string) => this.startWebImport(text),
+          onCancel: () => {
+            this.webPromptOpen = false;
+          }
+        })
+      }
+
+      if (this.webImportUrl.length > 0) {
+        WebPageImport({
+          url: this.webImportUrl,
+          parent: this.folderPath,
+          onDone: (item: LibraryItem) => {
+            this.webImportUrl = '';
+            bumpLibrary();
+            this.toast($r('app.string.web_import_done'));
+            this.onOpenItem(item);
+          },
+          onFail: (message: string) => {
+            this.webImportUrl = '';
+            hilog.warn(0x0000, 'Inkstead', 'web import failed: %{public}s', message);
+            this.toast($r('app.string.web_import_failed'));
+          },
+          onCancel: () => {
+            this.webImportUrl = '';
           }
         })
       }
@@ -315,6 +356,10 @@ export struct LibraryView {
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
       MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
         .onClick(() => this.importFiles())
+      MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
+        .onClick(() => {
+          this.webPromptOpen = true;
+        })
     }
   }
 
@@ -349,6 +394,9 @@ export struct LibraryView {
         .width('100%')
         .height('100%')
         .justifyContent(FlexAlign.Center)
+        if (item.kind === 'file' && isDocPath(item.path)) {
+          DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
+        }
         if (badgeFor(item).length > 0) {
           Text(badgeFor(item))
             .fontSize(TypeSize.caption)
@@ -607,7 +655,7 @@ export struct LibraryView {
     const context = getContext(this) as common.UIAbilityContext;
     const options = new picker.DocumentSelectOptions();
     options.maxSelectNumber = 20;
-    options.fileSuffixFilters = IMPORT_SUFFIXES;
+    options.fileSuffixFilters = IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES);
     const documentPicker = new picker.DocumentViewPicker(context);
     documentPicker.select(options).then((uris: string[]) => {
       let imported = 0;
@@ -646,6 +694,17 @@ export struct LibraryView {
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);
     });
+  }
+
+  /** DOC-12: checks the address, then saves the page as a PDF in this folder. */
+  private startWebImport(text: string): void {
+    this.webPromptOpen = false;
+    const url = normalizeWebUrl(text);
+    if (url.length === 0) {
+      this.toast($r('app.string.web_import_bad_url'));
+      return;
+    }
+    this.webImportUrl = url;
   }
 
   // Helpers

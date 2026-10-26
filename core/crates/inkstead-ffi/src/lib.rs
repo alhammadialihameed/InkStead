@@ -7,11 +7,13 @@
 
 use std::sync::{Arc, Mutex, Weak};
 
+mod document;
 mod ink;
 mod library;
 mod sync;
 mod transport;
 
+pub use document::*;
 pub use ink::*;
 pub use library::*;
 pub use sync::*;

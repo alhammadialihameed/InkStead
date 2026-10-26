@@ -9,6 +9,8 @@
 #   target/apple/InksteadFFI.xcframework   static library + headers + modulemap,
 #                                          Clang module "InksteadFFI"
 #   target/apple/swift/InksteadCore.swift  generated Swift API (does `import InksteadFFI`)
+#   target/apple/PDFium.xcframework        dynamic PDFium.framework (embed and sign);
+#                                          the core loads @rpath/PDFium.framework/PDFium
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,4 +48,38 @@ xcodebuild -create-xcframework \
   -output "$out/InksteadFFI.xcframework"
 
 rm -rf "$out/sim" "$out/headers"
-echo "Wrote $out/InksteadFFI.xcframework and $out/swift/"
+
+# PDFium, prebuilt, wrapped as a dynamic framework per platform.
+scripts/fetch-pdfium.sh ios-device-arm64 ios-simulator-arm64 ios-simulator-x64
+make_framework() { # <dir> <dylib> <platform>
+  local fw="$1/PDFium.framework"
+  mkdir -p "$fw"
+  cp "$2" "$fw/PDFium"
+  install_name_tool -id @rpath/PDFium.framework/PDFium "$fw/PDFium"
+  cat > "$fw/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>PDFium</string>
+  <key>CFBundleIdentifier</key><string>org.inkstead.pdfium</string>
+  <key>CFBundleName</key><string>PDFium</string>
+  <key>CFBundlePackageType</key><string>FMWK</string>
+  <key>CFBundleShortVersionString</key><string>151.0.7881</string>
+  <key>CFBundleVersion</key><string>7881</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>$3</string></array>
+  <key>MinimumOSVersion</key><string>$IPHONEOS_DEPLOYMENT_TARGET</string>
+</dict></plist>
+PLIST
+}
+rm -rf "$out/pdfium" "$out/PDFium.xcframework"
+make_framework "$out/pdfium/device" target/pdfium/ios-device-arm64/lib/libpdfium.dylib iPhoneOS
+mkdir -p "$out/pdfium/sim"
+lipo -create target/pdfium/ios-simulator-arm64/lib/libpdfium.dylib \
+  target/pdfium/ios-simulator-x64/lib/libpdfium.dylib -output "$out/pdfium/sim/libpdfium.dylib"
+make_framework "$out/pdfium/sim" "$out/pdfium/sim/libpdfium.dylib" iPhoneSimulator
+xcodebuild -create-xcframework \
+  -framework "$out/pdfium/device/PDFium.framework" \
+  -framework "$out/pdfium/sim/PDFium.framework" \
+  -output "$out/PDFium.xcframework"
+rm -rf "$out/pdfium"
+echo "Wrote $out/InksteadFFI.xcframework, $out/PDFium.xcframework and $out/swift/"

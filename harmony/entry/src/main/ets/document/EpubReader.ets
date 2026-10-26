@@ -1,0 +1,1197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { util } from '@kit.ArkTS';
+import { webview } from '@kit.ArkWeb';
+import { DocHit, Highlight, OutlineEntry } from 'libinkstead_ohos.so';
+import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
+import { snippetRuns, SnippetRun } from '../common/TextUtil';
+import { InkIcon } from '../components/InkIcon';
+import { errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
+import { SyncCenter } from '../core/SyncCenter';
+import { DocIcons } from '../design/DocIcons';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
+import { DocSidebar } from './DocSidebar';
+import {
+  bookProgression,
+  cfiInner,
+  cfiSpineIndex,
+  chapterForProgression,
+  clampFontScale,
+  dirOf,
+  fragmentOf,
+  injectReader,
+  isHtmlPath,
+  locatorTarget,
+  mimeFor,
+  parseLocator,
+  positionNumber,
+  progressParts,
+  readerThemeColors,
+  ReaderSettings,
+  resolveHref,
+  settingsJson,
+  stripFragment
+} from './EpubBook';
+import { ChapterHighlight, EpubSession } from './EpubSession';
+
+// The EPUB reader on ArkWeb (DOC-08, DOC-09, Q-DOC-3): chapters come from the core through
+// onInterceptRequest under a private origin; nothing else loads (no remote resources). The
+// reader script (rawfile/reader/reader.js) paginates with readium-css, reports locations and
+// selections, and draws highlights.
+
+const ORIGIN = 'https://book.inkstead.invalid';
+const ASSETS = '__inkstead/';
+const READIUM_FILES: string[] = ['ReadiumCSS-before.css', 'ReadiumCSS-default.css', 'ReadiumCSS-after.css'];
+const SIDEBAR_WIDTH = 300;
+
+class LocationMsg {
+  cfi: string = '';
+  /** The first words on the page, for the locator's text. */
+  text: string = '';
+  progression: number = 0;
+  page: number = 0;
+  pages: number = 1;
+}
+
+class SelectionMsg {
+  text: string = '';
+  cfi: string = '';
+  before: string = '';
+  after: string = '';
+  /** 0..1 in the chapter, where the selection starts. */
+  progression: number = 0;
+  x: number = 0;
+  y: number = 0;
+}
+
+class TapMsg {
+  id: string = '';
+  x: number = 0;
+  y: number = 0;
+}
+
+class LinkMsg {
+  href: string = '';
+  type: string = '';
+}
+
+/** Where to go once a chapter has loaded. */
+class Target {
+  kind: string;
+  value: string;
+  flash: boolean;
+
+  constructor(kind: string, value: string, flash: boolean) {
+    this.kind = kind;
+    this.value = value;
+    this.flash = flash;
+  }
+}
+
+class InitMsg {
+  style: string = '';
+  paginated: boolean = true;
+  rtl: boolean = false;
+  background: string = '';
+  text: string = '';
+  fontScale: number = 1;
+  font: string = '';
+  lineHeight: number = 0;
+  columns: number = 1;
+  highlights: ChapterHighlight[] = [];
+  target: Target = new Target('start', '', false);
+}
+
+/** The object the reader script calls (javaScriptProxy). Every method takes one string. */
+class ReaderHost {
+  ready: (json: string) => void = () => {
+  };
+  location: (json: string) => void = () => {
+  };
+  selection: (json: string) => void = () => {
+  };
+  highlightTap: (json: string) => void = () => {
+  };
+  edge: (dir: string) => void = () => {
+  };
+  tapCenter: () => void = () => {
+  };
+  link: (json: string) => void = () => {
+  };
+
+  onReady(json: string): void {
+    this.ready(json);
+  }
+
+  onLocation(json: string): void {
+    this.location(json);
+  }
+
+  onSelection(json: string): void {
+    this.selection(json);
+  }
+
+  onHighlightTap(json: string): void {
+    this.highlightTap(json);
+  }
+
+  onEdge(dir: string): void {
+    this.edge(dir);
+  }
+
+  onTapCenter(json: string): void {
+    this.tapCenter();
+  }
+
+  onLink(json: string): void {
+    this.link(json);
+  }
+}
+
+enum Popup {
+  None,
+  Selection,
+  Highlight
+}
+
+@Component
+export struct EpubReader {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
+  @Prop docPath: string = '';
+  onClose: () => void = () => {
+  };
+  onOpenNote: (path: string) => void = () => {
+  };
+
+  @State loaded: boolean = false;
+  @State failed: string = '';
+  @State title: string = '';
+  @State chapter: number = 0;
+  @State inChapter: number = 0;
+  @State chapterPage: number = 0;
+  @State chapterPages: number = 1;
+  @State positionsReady: boolean = false;
+  @State settings: ReaderSettings = new ReaderSettings();
+  @State textPanel: boolean = false;
+  @State sidebarOpen: boolean = false;
+  @State sidebarSheet: boolean = false;
+  @State searchOpen: boolean = false;
+  @State query: string = '';
+  @State hits: DocHit[] = [];
+  @State highlights: Highlight[] = [];
+  @State popup: Popup = Popup.None;
+  @State popupX: number = 0;
+  @State popupY: number = 0;
+  @State noteText: string = '';
+  @State editColor: string = HIGHLIGHT_COLORS[0];
+  @State barsVisible: boolean = true;
+  @State landscape: boolean = false;
+
+  private session: EpubSession | undefined = undefined;
+  private web: webview.WebviewController = new webview.WebviewController();
+  private host: ReaderHost = new ReaderHost();
+  private target: Target = new Target('start', '', false);
+  private selection: SelectionMsg | undefined = undefined;
+  private editing: Highlight | undefined = undefined;
+  private assets: Map<string, string> = new Map();
+  private readium: boolean = false;
+  private startUrl: string = 'about:blank';
+  private lastCfi: string = '';
+
+  aboutToAppear(): void {
+    this.loadAssets();
+    try {
+      const s = EpubSession.open(getContext(this), this.docPath);
+      s.onError = (message: string) => this.toast(message);
+      this.session = s;
+      this.title = s.title;
+      this.highlights = s.highlights;
+      this.settings = s.loadSettings();
+      this.loaded = s.pkg.spine.length > 0;
+      if (!this.loaded) {
+        this.failed = 'empty';
+        return;
+      }
+      LibraryApi.of(getContext(this)).markOpened(this.docPath);
+      // DOC-08 step 1: open at the last position, also when it came from another device.
+      const loc = s.position();
+      let start = 0;
+      const locator = s.positionLocator();
+      if (locator !== undefined) {
+        // A Readium locator, as every app writes it: the chapter, then the text or progression.
+        start = s.spineIndex(locator.href);
+        if (start < 0 && loc !== undefined) {
+          start = s.spineIndex(loc.href);
+        }
+        if (start >= 0) {
+          this.target = new Target('locator', JSON.stringify(locatorTarget(locator)), false);
+        }
+      } else if (loc !== undefined) {
+        // An EPUB CFI from an early build.
+        const byCfi = cfiSpineIndex(loc.cfi);
+        start = byCfi >= 0 ? byCfi : s.spineIndex(loc.href);
+        if (start >= 0 && cfiInner(loc.cfi).length > 0) {
+          this.target = new Target('cfi', cfiInner(loc.cfi), false);
+        }
+      }
+      this.chapter = Math.max(0, start);
+      this.startUrl = this.chapterUrl(this.chapter);
+      s.computePositions(() => {
+        this.positionsReady = true;
+      });
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'epub: open %{public}s failed: %{public}s', this.docPath, errorText(e));
+      this.failed = errorText(e);
+    }
+    this.wireHost();
+  }
+
+  aboutToDisappear(): void {
+    this.session?.close();
+  }
+
+  onBackground(): void {
+    this.session?.save();
+  }
+
+  build() {
+    Column() {
+      if (this.barsVisible) {
+        this.titleBar()
+        Divider().color(this.c().outline)
+      }
+      Row() {
+        if (this.usesPanel() && this.sidebarOpen && this.loaded) {
+          Column() {
+            this.sidebar()
+          }
+          .width(SIDEBAR_WIDTH)
+          .height('100%')
+          Divider().vertical(true).color(this.c().outline)
+        }
+        Stack({ alignContent: Alignment.TopEnd }) {
+          if (this.loaded) {
+            Web({ src: this.startUrl, controller: this.web, incognitoMode: true })
+              .javaScriptAccess(true)
+              .fileAccess(false)
+              .domStorageAccess(false)
+              .onlineImageAccess(false)
+              .geolocationAccess(false)
+              .zoomAccess(false)
+              .horizontalScrollBarAccess(false)
+              .verticalScrollBarAccess(!this.settings.paginated)
+              .backgroundColor(readerThemeColors(this.settings.theme).background)
+              .javaScriptProxy({
+                object: this.host,
+                name: 'inksteadHost',
+                methodList: ['onReady', 'onLocation', 'onSelection', 'onHighlightTap', 'onEdge', 'onTapCenter',
+                  'onLink'],
+                controller: this.web
+              })
+              .onInterceptRequest((event) => {
+                if (event === undefined || event === null) {
+                  return null;
+                }
+                return this.respond(event.request.getRequestUrl());
+              })
+              .onLoadIntercept((event) => {
+                // Only the book's own origin may load; links leave through onLink.
+                return !event.data.getRequestUrl().startsWith(ORIGIN);
+              })
+              .onPageEnd(() => this.chapterLoaded())
+              .onAreaChange((oldArea: Area, newArea: Area) => {
+                const landscape = (newArea.width as number) > (newArea.height as number);
+                if (landscape !== this.landscape) {
+                  this.landscape = landscape;
+                  this.pushSettings();
+                }
+              })
+              .width('100%')
+              .height('100%')
+              .id('epubWeb')
+          } else {
+            this.failure()
+          }
+
+          if (this.textPanel) {
+            this.typographyPanel()
+          }
+          if (this.searchOpen) {
+            this.searchPanel()
+          }
+          if (this.popup !== Popup.None) {
+            this.popupMenu()
+          }
+        }
+        .layoutWeight(1)
+        .height('100%')
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .bindSheet($$this.sidebarSheet, this.sidebarSheetContent(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.sidebarSheet = false;
+        }
+      })
+
+      if (this.loaded) {
+        this.statusLine()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.barsVisible ? this.c().surface : readerThemeColors(this.settings.theme).background)
+    .keyboardShortcut('f', [ModifierKey.CTRL], () => {
+      this.searchOpen = true;
+    })
+  }
+
+  @Builder
+  titleBar() {
+    Row({ space: Spacing.s1 }) {
+      this.barButton(IconPaths.back, $r('app.string.back'), 'epubBack', () => this.close())
+      this.barButton(DocIcons.contents, $r('app.string.doc_sidebar'), 'epubSidebar', () => this.toggleSidebar())
+      Text(this.title)
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+        .margin({ start: LengthMetrics.vp(Spacing.s2) })
+      this.barButton(DocIcons.textSize, $r('app.string.epub_text_and_display'), 'epubText', () => {
+        this.textPanel = !this.textPanel;
+        this.searchOpen = false;
+      })
+      this.barButton(IconPaths.search, $r('app.string.search'), 'epubSearch', () => {
+        this.searchOpen = !this.searchOpen;
+        this.textPanel = false;
+      })
+    }
+    .width('100%')
+    .height(Size.toolbarHeight)
+    .padding({ left: Spacing.s2, right: Spacing.s2 })
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  barButton(icon: string, label: Resource, id: string, action: () => void) {
+    Button({ type: ButtonType.Circle, stateEffect: true }) {
+      InkIcon({
+        path: icon,
+        directional: id === 'epubBack',
+        color: this.barActive(id) ? this.c().onAccentContainer : this.c().onSurface
+      })
+    }
+    .width(Size.hitTarget)
+    .height(Size.hitTarget)
+    .backgroundColor(this.barActive(id) ? this.c().accentContainer : Color.Transparent)
+    .accessibilityText(label)
+    .id(id)
+    .onClick(action)
+  }
+
+  @Builder
+  statusLine() {
+    Row() {
+      Text(this.progressText())
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+    }
+    .width('100%')
+    .height(28)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(readerThemeColors(this.settings.theme).background)
+  }
+
+  @Builder
+  failure() {
+    Text(this.failed === 'empty' ? $r('app.string.doc_damaged') : $r('app.string.doc_open_failed'))
+      .fontSize(TypeSize.body)
+      .fontColor(this.c().onSurface)
+      .textAlign(TextAlign.Center)
+      .padding(Spacing.s8)
+      .width('100%')
+      .height('100%')
+  }
+
+  @Builder
+  sidebar() {
+    DocSidebar({
+      session: undefined,
+      outline: this.session?.toc ?? [],
+      highlights: this.highlights,
+      currentPage: -1,
+      pageCount: 0,
+      showPages: false,
+      currentHref: this.session?.pkg.spine[this.chapter]?.href ?? '',
+      onOpenEntry: (e: OutlineEntry) => {
+        this.openHref(e.href ?? '', undefined);
+        this.sidebarSheet = false;
+      },
+      onOpenPage: (p: number) => {
+      },
+      onOpenHighlight: (h: Highlight) => {
+        const index = this.session?.highlightChapter(h) ?? -1;
+        const locator = parseLocator(h.cfi);
+        if (index >= 0) {
+          this.openChapter(index, locator !== undefined ?
+            new Target('locator', JSON.stringify(locatorTarget(locator)), true) :
+            new Target('cfi', cfiInner(h.cfi ?? ''), true));
+        }
+        this.sidebarSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  sidebarSheetContent() {
+    Column() {
+      this.sidebar()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  // DOC-08 step 3: the "Aa" panel.
+
+  @Builder
+  typographyPanel() {
+    Column({ space: Spacing.s4 }) {
+      Row({ space: Spacing.s3 }) {
+        Text($r('app.string.epub_text_size'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        Button('A')
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .accessibilityText($r('app.string.epub_smaller_text'))
+          .onClick(() => this.change((s: ReaderSettings) => {
+            s.fontScale = clampFontScale(s.fontScale - 0.1);
+          }))
+        Text(`${Math.round(this.settings.fontScale * 100)} %`)
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+          .width(56)
+          .textAlign(TextAlign.Center)
+        Button('A')
+          .fontSize(TypeSize.title)
+          .fontColor(this.c().onSurface)
+          .backgroundColor(this.c().surfaceSunken)
+          .accessibilityText($r('app.string.epub_larger_text'))
+          .onClick(() => this.change((s: ReaderSettings) => {
+            s.fontScale = clampFontScale(s.fontScale + 0.1);
+          }))
+      }
+      .width('100%')
+
+      this.chipRow($r('app.string.epub_theme'), ['light', 'sepia', 'dark', 'black'], this.settings.theme,
+        (v: string) => this.change((s: ReaderSettings) => {
+          s.theme = v;
+        }))
+      this.chipRow($r('app.string.epub_font'), ['publisher', 'serif', 'sans', 'dyslexic'], this.settings.font,
+        (v: string) => this.change((s: ReaderSettings) => {
+          s.font = v;
+        }))
+      this.chipRow($r('app.string.epub_line_spacing'), ['0', '1.2', '1.5', '2.0'], `${this.settings.lineHeight === 0 ? '0' :
+        this.settings.lineHeight.toFixed(1)}`, (v: string) => this.change((s: ReaderSettings) => {
+          s.lineHeight = Number(v);
+        }))
+      this.chipRow($r('app.string.epub_margins'), ['narrow', 'normal', 'wide'], this.settings.margins,
+        (v: string) => this.change((s: ReaderSettings) => {
+          s.margins = v;
+        }))
+      this.switchRow($r('app.string.epub_justify'), this.settings.justify, (on: boolean) => this.change(
+        (s: ReaderSettings) => {
+          s.justify = on;
+        }))
+      this.switchRow($r('app.string.epub_paginated'), this.settings.paginated, (on: boolean) => this.change(
+        (s: ReaderSettings) => {
+          s.paginated = on;
+        }))
+      this.switchRow($r('app.string.epub_two_columns'), this.settings.twoColumns, (on: boolean) => this.change(
+        (s: ReaderSettings) => {
+          s.twoColumns = on;
+        }))
+    }
+    .width(this.breakpoint === Breakpoints.SM ? '94%' : 360)
+    .padding(Spacing.s4)
+    .margin(Spacing.s2)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+  }
+
+  @Builder
+  chipRow(label: Resource, values: string[], selected: string, pick: (v: string) => void) {
+    Column({ space: Spacing.s2 }) {
+      Text(label)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+        ForEach(values, (v: string) => {
+          Text(this.optionLabel(v))
+            .fontSize(TypeSize.footnote)
+            .fontColor(v === selected ? this.c().onAccentContainer : this.c().onSurface)
+            .backgroundColor(v === selected ? this.c().accentContainer : this.c().surfaceSunken)
+            .borderRadius(Radius.full)
+            .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
+            .onClick(() => pick(v))
+        }, (v: string) => v)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+  }
+
+  @Builder
+  switchRow(label: Resource, on: boolean, change: (on: boolean) => void) {
+    Row() {
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: on })
+        .onChange(change)
+    }
+    .width('100%')
+  }
+
+  // DOC-08 step 7: search the whole book, results by chapter.
+
+  @Builder
+  searchPanel() {
+    Column({ space: Spacing.s2 }) {
+      TextInput({ text: this.query, placeholder: $r('app.string.epub_search_placeholder') })
+        .width('100%')
+        .defaultFocus(true)
+        .onChange((value: string) => {
+          this.query = value;
+        })
+        .onSubmit(() => {
+          this.hits = this.session?.search(this.query.trim(), 200) ?? [];
+        })
+        .id('epubSearchInput')
+      if (this.query.length > 0) {
+        Text($r('app.plural.doc_matches', this.hits.length, this.hits.length))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      List() {
+        ForEach(this.hits, (hit: DocHit, i: number) => {
+          ListItem() {
+            Column({ space: 2 }) {
+              Text(this.chapterTitle(hit.href ?? ''))
+                .fontSize(TypeSize.caption)
+                .fontColor(this.c().onSurfaceMuted)
+                .maxLines(1)
+              Text() {
+                ForEach(snippetRuns(hit.snippet), (run: SnippetRun) => {
+                  Span(run.text)
+                    .fontWeight(run.hit ? FontWeights.headline : FontWeights.footnote)
+                    .fontColor(run.hit ? this.c().onSurface : this.c().onSurfaceMuted)
+                })
+              }
+              .fontSize(TypeSize.footnote)
+              .maxLines(3)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+            .padding(Spacing.s2)
+            .onClick(() => this.openHit(hit))
+          }
+        }, (hit: DocHit, i: number) => `${i}`)
+      }
+      .layoutWeight(1)
+      .width('100%')
+    }
+    .width(this.breakpoint === Breakpoints.SM ? '94%' : 340)
+    .height('70%')
+    .padding(Spacing.s3)
+    .margin(Spacing.s2)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+  }
+
+  @Builder
+  popupMenu() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s2 }) {
+        ForEach(HIGHLIGHT_COLORS, (color: string, i: number) => {
+          Circle()
+            .width(26)
+            .height(26)
+            .fill(arkColor(color))
+            .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
+            .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)
+            .accessibilityText($r('app.string.doc_highlight_color', i + 1))
+            .onClick(() => {
+              if (this.popup === Popup.Selection) {
+                this.highlightSelection(color);
+              } else {
+                this.editColor = color;
+              }
+            })
+        }, (color: string) => color)
+      }
+      if (this.popup === Popup.Selection) {
+        Row({ space: Spacing.s1 }) {
+          this.menuButton($r('app.string.doc_copy'), () => {
+            this.copyText(this.selection?.text ?? '');
+            this.dismiss();
+          })
+          this.menuButton($r('app.string.doc_add_note'), () => this.highlightWithNote())
+          this.menuButton($r('app.string.doc_clip_to_note'), () => this.clipSelection())
+          this.menuButton($r('app.string.cancel'), () => this.dismiss())
+        }
+      } else {
+        TextArea({ text: this.noteText, placeholder: $r('app.string.doc_note_placeholder') })
+          .width(280)
+          .height(88)
+          .fontSize(TypeSize.subhead)
+          .onChange((value: string) => {
+            this.noteText = value;
+          })
+        Row({ space: Spacing.s1 }) {
+          this.menuButton($r('app.string.doc_copy'), () => this.copyText(this.editing?.quote ?? ''))
+          this.menuButton($r('app.string.delete'), () => this.deleteHighlight())
+          this.menuButton($r('app.string.done'), () => this.saveEdit())
+        }
+      }
+    }
+    .padding(Spacing.s3)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow({ radius: 12, color: '#33000000', offsetY: 4 })
+    .position({ x: Math.max(Spacing.s2, this.popupX - 150), y: Math.max(Spacing.s2, this.popupY - 130) })
+  }
+
+  @Builder
+  menuButton(label: Resource, action: () => void) {
+    Button(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.c().onSurface)
+      .backgroundColor(Color.Transparent)
+      .height(Size.hitTarget)
+      .onClick(action)
+  }
+
+  // Serving the book (onInterceptRequest)
+
+  private loadAssets(): void {
+    const rm = getContext(this).resourceManager;
+    const decoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
+    const read = (name: string): string => {
+      try {
+        return decoder.decodeToString(rm.getRawFileContentSync(name));
+      } catch (e) {
+        return '';
+      }
+    };
+    for (const name of ['reader/reader.js', 'reader/reader.css', 'reader/reader-fallback.css']) {
+      this.assets.set(name, read(name));
+    }
+    // readium-css is fetched by scripts/fetch-readium-css.sh; without it the fallback paginates.
+    for (const name of READIUM_FILES) {
+      const ltr = read(`readium-css/${name}`);
+      const rtl = read(`readium-css/rtl/${name}`);
+      if (ltr.length > 0) {
+        this.assets.set(`readium-css/${name}`, ltr);
+      }
+      if (rtl.length > 0) {
+        this.assets.set(`readium-css/rtl/${name}`, rtl);
+      }
+    }
+    this.readium = this.assets.has(`readium-css/${READIUM_FILES[0]}`);
+  }
+
+  private chapterUrl(index: number): string {
+    const item = this.session?.pkg.spine[index];
+    if (item === undefined) {
+      return 'about:blank';
+    }
+    return `${ORIGIN}/${item.href.split('/').map((p: string) => encodeURIComponent(p)).join('/')}`;
+  }
+
+  private stylesheets(): string[] {
+    const rtl = this.session?.pkg.rtl === true;
+    const sheets: string[] = [];
+    if (this.readium) {
+      for (const name of READIUM_FILES) {
+        const key = rtl && this.assets.has(`readium-css/rtl/${name}`) ? `readium-css/rtl/${name}` : `readium-css/${name}`;
+        sheets.push(`/${ASSETS}${key}`);
+      }
+    } else {
+      sheets.push(`/${ASSETS}reader/reader-fallback.css`);
+    }
+    sheets.push(`/${ASSETS}reader/reader.css`);
+    return sheets;
+  }
+
+  private respond(url: string): WebResourceResponse {
+    const r = new WebResourceResponse();
+    r.setResponseEncoding('utf-8');
+    if (!url.startsWith(`${ORIGIN}/`)) {
+      // DOC-08: remote resources (images, fonts from the web) are never loaded.
+      r.setResponseData('');
+      r.setResponseMimeType('text/plain');
+      r.setResponseCode(403);
+      r.setReasonMessage('Forbidden');
+      return r;
+    }
+    let path = url.substring(ORIGIN.length + 1);
+    path = stripFragment(path.split('?')[0]);
+    try {
+      path = decodeURIComponent(path);
+    } catch (e) {
+      // Keep it as it is.
+    }
+    try {
+      if (path.startsWith(ASSETS)) {
+        const text = this.assets.get(path.substring(ASSETS.length)) ?? '';
+        r.setResponseData(text);
+        r.setResponseMimeType(mimeFor(path));
+        r.setResponseCode(text.length > 0 ? 200 : 404);
+        r.setReasonMessage(text.length > 0 ? 'OK' : 'Not Found');
+        return r;
+      }
+      const s = this.session;
+      if (s === undefined) {
+        throw new Error('closed');
+      }
+      if (isHtmlPath(path)) {
+        r.setResponseData(injectReader(s.text(path), this.stylesheets(), `/${ASSETS}reader/reader.js`));
+      } else {
+        r.setResponseData(s.resource(path));
+      }
+      r.setResponseMimeType(mimeFor(path));
+      r.setResponseCode(200);
+      r.setReasonMessage('OK');
+    } catch (e) {
+      r.setResponseData('');
+      r.setResponseMimeType('text/plain');
+      r.setResponseCode(404);
+      r.setReasonMessage('Not Found');
+    }
+    return r;
+  }
+
+  // The reader script
+
+  private wireHost(): void {
+    this.host.location = (json: string) => {
+      const m = JSON.parse(json) as LocationMsg;
+      this.chapterPage = Number(m.page);
+      this.chapterPages = Math.max(1, Number(m.pages));
+      this.inChapter = Number(m.progression);
+      this.lastCfi = m.cfi;
+      const s = this.session;
+      const position = s !== undefined && this.positionsReady && s.starts.length > 0 ?
+        positionNumber(this.chapter, this.inChapter, s.starts) : 0;
+      s?.setPosition(this.chapter, this.inChapter, this.bookProgress(), position, m.text ?? '');
+      SyncCenter.setPosition(this.docPath, `${this.chapter}`);
+    };
+    this.host.selection = (json: string) => {
+      if (json.length === 0) {
+        if (this.popup === Popup.Selection) {
+          this.popup = Popup.None;
+        }
+        this.selection = undefined;
+        return;
+      }
+      const m = JSON.parse(json) as SelectionMsg;
+      this.selection = m;
+      this.popupX = Number(m.x);
+      this.popupY = Number(m.y);
+      this.popup = Popup.Selection;
+    };
+    this.host.highlightTap = (json: string) => {
+      const m = JSON.parse(json) as TapMsg;
+      const h = this.session?.highlights.find((x: Highlight) => x.id === m.id);
+      if (h !== undefined) {
+        this.editing = h;
+        this.noteText = h.note;
+        this.editColor = h.color;
+        this.popupX = Number(m.x);
+        this.popupY = Number(m.y);
+        this.popup = Popup.Highlight;
+      }
+    };
+    this.host.edge = (dir: string) => {
+      const s = this.session;
+      if (s === undefined) {
+        return;
+      }
+      if (dir === 'next' && this.chapter + 1 < s.pkg.spine.length) {
+        this.openChapter(this.chapter + 1, new Target('start', '', false));
+      } else if (dir === 'previous' && this.chapter > 0) {
+        this.openChapter(this.chapter - 1, new Target('end', '', false));
+      }
+    };
+    this.host.tapCenter = () => {
+      this.barsVisible = !this.barsVisible;
+      this.textPanel = false;
+      this.searchOpen = false;
+    };
+    this.host.link = (json: string) => {
+      const m = JSON.parse(json) as LinkMsg;
+      this.followLink(m.href, m.type);
+    };
+  }
+
+  private initMsg(): InitMsg {
+    const msg = JSON.parse(settingsJson(this.settings, this.landscape)) as InitMsg;
+    msg.rtl = this.session?.pkg.rtl === true;
+    msg.highlights = this.chapterHighlights();
+    msg.target = this.target;
+    return msg;
+  }
+
+  private chapterLoaded(): void {
+    this.run(`InksteadReader.init(${JSON.stringify(JSON.stringify(this.initMsg()))})`);
+    this.target = new Target('start', '', false);
+  }
+
+  private chapterHighlights(): ChapterHighlight[] {
+    return this.session?.forChapter(this.chapter, (color: string) => highlightFill(color, 1)) ?? [];
+  }
+
+  private pushHighlights(): void {
+    this.highlights = this.session?.highlights ?? [];
+    this.run(`InksteadReader.highlights(${JSON.stringify(JSON.stringify(this.chapterHighlights()))})`);
+  }
+
+  private pushSettings(): void {
+    this.run(`InksteadReader.settings(${JSON.stringify(settingsJson(this.settings, this.landscape))})`);
+  }
+
+  private run(script: string): void {
+    try {
+      this.web.runJavaScript(script).catch((e: BusinessError) => {
+        hilog.warn(0x0000, 'Inkstead', 'epub: script: %{public}s', e.message);
+      });
+    } catch (e) {
+      // The web view is not attached yet; the next page end retries.
+    }
+  }
+
+  private change(edit: (s: ReaderSettings) => void): void {
+    const next = new ReaderSettings();
+    next.fontScale = this.settings.fontScale;
+    next.theme = this.settings.theme;
+    next.font = this.settings.font;
+    next.lineHeight = this.settings.lineHeight;
+    next.margins = this.settings.margins;
+    next.justify = this.settings.justify;
+    next.paginated = this.settings.paginated;
+    next.twoColumns = this.settings.twoColumns;
+    edit(next);
+    this.settings = next;
+    this.session?.saveSettings(next);
+    this.pushSettings();
+  }
+
+  // Navigation
+
+  private openChapter(index: number, target: Target): void {
+    const s = this.session;
+    if (s === undefined || index < 0 || index >= s.pkg.spine.length) {
+      return;
+    }
+    this.dismiss();
+    if (index === this.chapter) {
+      this.run(`InksteadReader.goTo(${JSON.stringify(JSON.stringify(target))})`);
+      return;
+    }
+    this.chapter = index;
+    this.target = target;
+    try {
+      this.web.loadUrl(this.chapterUrl(index));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'epub: loadUrl: %{public}s', errorText(e));
+    }
+  }
+
+  private openHref(href: string, find: string | undefined): void {
+    const s = this.session;
+    if (s === undefined || href.length === 0) {
+      return;
+    }
+    const index = s.spineIndex(href);
+    if (index < 0) {
+      return;
+    }
+    const fragment = fragmentOf(href);
+    const target = find !== undefined ? new Target('find', find, true) :
+      (fragment.length > 0 ? new Target('fragment', fragment, false) : new Target('start', '', false));
+    this.openChapter(index, target);
+  }
+
+  private openHit(hit: DocHit): void {
+    const runs = snippetRuns(hit.snippet);
+    const match = runs.find((r: SnippetRun) => r.hit);
+    this.openHref(hit.href ?? '', match === undefined ? this.query : match.text);
+    if (this.breakpoint === Breakpoints.SM) {
+      this.searchOpen = false;
+    }
+  }
+
+  /** Links inside the book: footnotes and chapters open here, web links ask first. */
+  private followLink(href: string, type: string): void {
+    if (/^[a-z]+:/i.test(href)) {
+      promptAction.showDialog({
+        title: $r('app.string.epub_open_web_link'),
+        message: href,
+        buttons: [{ text: $r('app.string.open'), color: this.c().accent }, { text: $r('app.string.cancel'),
+          color: this.c().onSurface }]
+      }).then((r: promptAction.ShowDialogSuccessResponse) => {
+        if (r.index === 0) {
+          const context = getContext(this) as common.UIAbilityContext;
+          context.openLink(href).catch(() => {
+          });
+        }
+      }).catch(() => {
+      });
+      return;
+    }
+    const current = this.session?.pkg.spine[this.chapter]?.href ?? '';
+    const resolved = href.startsWith('#') ? `${current}${href}` : resolveHref(dirOf(current), href);
+    this.openHref(resolved, undefined);
+  }
+
+  // Highlights and notes (DOC-09)
+
+  private highlightSelection(color: string): Highlight | undefined {
+    const s = this.session;
+    const sel = this.selection;
+    if (s === undefined || sel === undefined) {
+      return undefined;
+    }
+    const quote = sel.text.normalize('NFKC').trim();
+    const inChapter = Number(sel.progression);
+    const total = this.positionsReady && s.starts.length > 0 ?
+      bookProgression(this.chapter, inChapter, s.starts) : -1;
+    const h = s.addHighlight(this.chapter, quote, sel.before ?? '', sel.after ?? '', inChapter, total, color, '');
+    this.dismiss();
+    this.pushHighlights();
+    return h;
+  }
+
+  private highlightWithNote(): void {
+    const x = this.popupX;
+    const y = this.popupY;
+    const h = this.highlightSelection(HIGHLIGHT_COLORS[0]);
+    if (h !== undefined) {
+      this.editing = h;
+      this.noteText = '';
+      this.editColor = h.color;
+      this.popupX = x;
+      this.popupY = y;
+      this.popup = Popup.Highlight;
+    }
+  }
+
+  private saveEdit(): void {
+    const h = this.editing;
+    if (h !== undefined && (h.note !== this.noteText || h.color !== this.editColor)) {
+      this.session?.updateHighlight(h.id, this.editColor, this.noteText);
+      this.pushHighlights();
+    }
+    this.dismiss();
+  }
+
+  private deleteHighlight(): void {
+    const h = this.editing;
+    if (h !== undefined) {
+      this.session?.deleteHighlight(h.id);
+      this.pushHighlights();
+    }
+    this.dismiss();
+  }
+
+  /** DOC-10 step 9: in an EPUB the excerpt is the quote with a link to the book. */
+  private clipSelection(): void {
+    const sel = this.selection;
+    const s = this.session;
+    this.dismiss();
+    if (sel === undefined || s === undefined) {
+      return;
+    }
+    try {
+      const api = LibraryApi.of(getContext(this));
+      const parent = parentOf(this.docPath);
+      const title = excerptNoteTitle(this.docPath);
+      let notePath = joinPath(parent, `${title}.md`);
+      if (api.find(notePath) === undefined) {
+        notePath = api.createNote(parent, title).path;
+      }
+      const note = s.library().openNote(notePath);
+      const quote = sel.text.replace(/\s+/g, ' ').trim();
+      const text = note.text();
+      const sep = text.length === 0 || text.endsWith('\n\n') ? '' : (text.endsWith('\n') ? '\n' : '\n\n');
+      note.setText(`${text}${sep}> ${quote}\n> Source: [[${fileNameOf(this.docPath)}]]\n`);
+      note.save();
+      bumpLibrary();
+      promptAction.showDialog({
+        message: $r('app.string.doc_excerpt_added'),
+        buttons: [{ text: $r('app.string.doc_open_note'), color: this.c().accent }, { text: $r('app.string.done'),
+          color: this.c().onSurface }]
+      }).then((r: promptAction.ShowDialogSuccessResponse) => {
+        if (r.index === 0) {
+          this.onOpenNote(notePath);
+        }
+      }).catch(() => {
+      });
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'epub clip failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private copyText(text: string): void {
+    if (text.length === 0) {
+      return;
+    }
+    pasteboard.getSystemPasteboard().setData(pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text)).then(() => {
+      this.toast($r('app.string.doc_copied'));
+    }).catch(() => {
+    });
+  }
+
+  private dismiss(): void {
+    if (this.popup === Popup.Selection) {
+      this.run('InksteadReader.clearSelection()');
+    }
+    this.popup = Popup.None;
+    this.selection = undefined;
+    this.editing = undefined;
+  }
+
+  // Helpers
+
+  private bookProgress(): number {
+    const s = this.session;
+    if (s === undefined) {
+      return 0;
+    }
+    if (this.positionsReady && s.starts.length > 0) {
+      return bookProgression(this.chapter, this.inChapter, s.starts);
+    }
+    const n = Math.max(1, s.pkg.spine.length);
+    return Math.min(1, (this.chapter + this.inChapter) / n);
+  }
+
+  /** "Page 112 of 340 · 33%" once positions are known, else the chapter page. */
+  private progressText(): ResourceStr {
+    const s = this.session;
+    if (s !== undefined && this.positionsReady && s.starts.length > 0) {
+      const parts = progressParts(this.chapter, this.inChapter, s.starts);
+      return $r('app.string.epub_progress', parts[0], parts[1], `${parts[2]}%`);
+    }
+    return $r('app.string.epub_progress_chapter', this.chapterPage + 1, this.chapterPages);
+  }
+
+  private chapterTitle(href: string): string {
+    const s = this.session;
+    if (s === undefined) {
+      return '';
+    }
+    const index = s.spineIndex(href);
+    for (const e of s.toc) {
+      if (s.spineIndex(e.href ?? '') === index && index >= 0) {
+        return e.title;
+      }
+    }
+    return fileNameOf(stripFragment(href));
+  }
+
+  private optionLabel(v: string): ResourceStr {
+    switch (v) {
+      case 'light':
+        return $r('app.string.epub_theme_light');
+      case 'sepia':
+        return $r('app.string.epub_theme_sepia');
+      case 'dark':
+        return $r('app.string.epub_theme_dark');
+      case 'black':
+        return $r('app.string.epub_theme_black');
+      case 'publisher':
+        return $r('app.string.epub_font_publisher');
+      case 'serif':
+        return $r('app.string.epub_font_serif');
+      case 'sans':
+        return $r('app.string.epub_font_sans');
+      case 'dyslexic':
+        return $r('app.string.epub_font_dyslexic');
+      case '0':
+        return $r('app.string.epub_font_publisher');
+      case 'narrow':
+        return $r('app.string.epub_margins_narrow');
+      case 'normal':
+        return $r('app.string.epub_margins_normal');
+      case 'wide':
+        return $r('app.string.epub_margins_wide');
+      default:
+        return v;
+    }
+  }
+
+  private toggleSidebar(): void {
+    if (this.usesPanel()) {
+      this.sidebarOpen = !this.sidebarOpen;
+    } else {
+      this.sidebarSheet = true;
+    }
+  }
+
+  private barActive(id: string): boolean {
+    if (id === 'epubSidebar') {
+      return this.sidebarOpen && this.usesPanel();
+    }
+    if (id === 'epubText') {
+      return this.textPanel;
+    }
+    return id === 'epubSearch' && this.searchOpen;
+  }
+
+  private usesPanel(): boolean {
+    return this.breakpoint !== Breakpoints.SM;
+  }
+
+  private close(): void {
+    this.session?.save();
+    this.onClose();
+  }
+
+  private toast(message: ResourceStr): void {
+    try {
+      promptAction.showToast({ message: message, duration: 2000 });
+    } catch (e) {
+      // Best effort.
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

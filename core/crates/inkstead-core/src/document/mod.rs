@@ -1,0 +1,1615 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Documents in the library (M3): a PDF or EPUB file with its companions.
+//!
+//! - `File.pdf.ink/` is a notebook whose pages belong to the PDF's pages
+//!   (DOC-02, Q-DOC-1). Its id is `b-doc-<item ULID>` and page N (from 1)
+//!   is `p-doc-<item ULID>-NNNNN`, so every device names them the same.
+//!   It also holds `form.json` (DOC-15).
+//! - `File.pdf.md` / `Book.epub.md` mirror the annotation document
+//!   `ann:<item id>` (DOC-07, see [`crate::docann`]).
+//!
+//! The companions follow the file when it is renamed or moved, and are not
+//! listed as items of their own.
+
+pub mod web;
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
+
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::crdt::log::CrdtLog;
+use crate::doc::notebook::{BOOK_FILE, Notebook};
+use crate::docann::markdown::{self, RenderContext};
+use crate::docann::{
+    AnnDoc, AnnKind, Annotation, Excerpt, LocatorInfo, ReaderPos, ann_doc_id, locator_info,
+    new_short_id,
+};
+use crate::epub::Epub;
+use crate::error::{Error, IoContext, Result};
+use crate::ids::{ItemId, NotebookId, PageId};
+use crate::library::Library;
+use crate::paths;
+use crate::pdf::PdfFile;
+use crate::tree::LibraryItem;
+use crate::util::{now_ms, safe_file_stem, to_pretty_json, write_if_changed};
+
+/// Reading position and progress go into the Markdown file at most this
+/// often (Q-DOC-8), and always on close.
+const POSITION_INTERVAL_MS: i64 = 5 * 60 * 1000;
+
+/// How much text around a highlight is kept as its quote anchor.
+const CONTEXT_CHARS: usize = 32;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DocKind {
+    Pdf,
+    Epub,
+}
+
+impl DocKind {
+    fn of(path: &str) -> Option<DocKind> {
+        let lower = path.to_lowercase();
+        if lower.ends_with(".pdf") {
+            Some(DocKind::Pdf)
+        } else if lower.ends_with(".epub") {
+            Some(DocKind::Epub)
+        } else {
+            None
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            DocKind::Pdf => "pdf",
+            DocKind::Epub => "epub",
+        }
+    }
+}
+
+/// A rectangle in PDF points, origin at the top left of the visible page.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DocRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl DocRect {
+    fn from_box(b: [f64; 4]) -> DocRect {
+        DocRect {
+            x: b[0],
+            y: b[1],
+            width: b[2] - b[0],
+            height: b[3] - b[1],
+        }
+    }
+
+    fn to_box(self) -> [f64; 4] {
+        [self.x, self.y, self.x + self.width, self.y + self.height]
+    }
+
+    fn to_quad(self) -> [f64; 8] {
+        let [x0, y0, x1, y1] = self.to_box();
+        [x0, y0, x1, y0, x0, y1, x1, y1]
+    }
+
+    fn from_quad(q: &[f64; 8]) -> DocRect {
+        let xs = [q[0], q[2], q[4], q[6]];
+        let ys = [q[1], q[3], q[5], q[7]];
+        let min = |v: [f64; 4]| v.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = |v: [f64; 4]| v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        DocRect::from_box([min(xs), min(ys), max(xs), max(ys)])
+    }
+
+    fn is_valid(self) -> bool {
+        [self.x, self.y, self.width, self.height]
+            .iter()
+            .all(|v| v.is_finite())
+            && self.width > 0.0
+            && self.height > 0.0
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OutlineEntry {
+    pub title: String,
+    pub level: u8,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+}
+
+/// One line of text in reading order, with one rectangle per character
+/// (Unicode scalar value) of `text`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextRun {
+    pub text: String,
+    pub rects: Vec<DocRect>,
+}
+
+/// A search hit. The match in `snippet` sits between U+0002 and U+0003.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DocHit {
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub rects: Vec<DocRect>,
+    pub snippet: String,
+}
+
+/// A highlight, underline, strikethrough or note (DOC-03, DOC-09).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Highlight {
+    pub id: String,
+    pub kind: AnnKind,
+    pub page: Option<u32>,
+    pub rects: Vec<DocRect>,
+    pub cfi: Option<String>,
+    pub quote: String,
+    /// `#RRGGBBAA`.
+    pub color: String,
+    pub note: String,
+    pub created_ms: i64,
+}
+
+impl From<&Annotation> for Highlight {
+    fn from(a: &Annotation) -> Highlight {
+        Highlight {
+            id: a.id.clone(),
+            kind: a.kind,
+            page: a.page,
+            rects: a.quads.iter().map(DocRect::from_quad).collect(),
+            cfi: a.locator.clone().or_else(|| a.cfi.clone()),
+            quote: a.text.clone(),
+            color: a.color.clone(),
+            note: a.note.clone(),
+            created_ms: a.created_ms,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldKind {
+    Text,
+    Checkbox,
+    Radio,
+}
+
+/// A form field widget (DOC-15). For a radio button `id` is
+/// `<name>#<export value>`, for other fields the name.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FormField {
+    pub id: String,
+    pub name: String,
+    pub kind: FieldKind,
+    pub page: u32,
+    pub rect: DocRect,
+    /// Text, `true`/`false` for a checkbox, the chosen export value of the
+    /// group for a radio button.
+    pub value: String,
+    /// For a radio button: the export values of its group on this page.
+    pub options: Vec<String>,
+    pub read_only: bool,
+}
+
+/// An EPUB reading position.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EpubLocation {
+    pub href: String,
+    pub cfi: String,
+    /// 0 to 1 in the whole book.
+    pub progression: f64,
+}
+
+enum Source {
+    Pdf(PdfFile),
+    Epub(Box<Epub>),
+}
+
+#[derive(Default)]
+struct MdState {
+    /// What we last wrote to (or read from) the Markdown file.
+    last_text: Option<String>,
+    last_position_ms: i64,
+}
+
+/// An open PDF or EPUB.
+pub struct Document {
+    kind: DocKind,
+    item: ItemId,
+    root: PathBuf,
+    log: Arc<CrdtLog>,
+    device: String,
+    rel: Mutex<String>,
+    source: Source,
+    ann: Mutex<AnnDoc>,
+    ink: Mutex<Option<Arc<Mutex<Notebook>>>>,
+    sha256: OnceLock<String>,
+    rtl: OnceLock<bool>,
+    /// Page sizes given by the app, for builds without PDFium.
+    sizes: Mutex<HashMap<u32, (f64, f64)>>,
+    chapters: Vec<(String, String)>,
+    md: Mutex<MdState>,
+    lang: Mutex<String>,
+}
+
+impl std::fmt::Debug for Document {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Document({})", lock(&self.rel))
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Open documents by item id, so updates from other devices reach them.
+fn registry() -> &'static Mutex<HashMap<String, Weak<Document>>> {
+    static OPEN: OnceLock<Mutex<HashMap<String, Weak<Document>>>> = OnceLock::new();
+    OPEN.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Registry key: libraries are told apart by their root folder.
+fn reg_key(root: &Path, item: &ItemId) -> String {
+    format!("{}\u{0}{item}", root.display())
+}
+
+fn ulid_of(item: &ItemId) -> &str {
+    item.as_str().strip_prefix("i-").unwrap_or(item.as_str())
+}
+
+/// The id of a document's ink notebook.
+pub fn ink_notebook_id(item: &ItemId) -> NotebookId {
+    NotebookId::parse(&format!("b-doc-{}", ulid_of(item))).expect("valid id")
+}
+
+/// The id of the ink page for PDF page `page` (from 0).
+pub fn ink_page_id(item: &ItemId, page: u32) -> PageId {
+    PageId::parse(&format!("p-doc-{}-{:05}", ulid_of(item), page + 1)).expect("valid id")
+}
+
+/// The fractional order key of PDF page `page`: `c` and three base-62
+/// digits, so PDF pages sort in order and pages can be inserted between.
+fn page_order(page: u32) -> String {
+    const DIGITS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    let n = page.min(62 * 62 * 62 - 1) as usize;
+    let mut s = String::from("c");
+    for i in [n / 3844, (n / 62) % 62, n % 62] {
+        s.push(DIGITS[i] as char);
+    }
+    s
+}
+
+/// The PDF page (from 0) of a companion ink page, from its id.
+fn page_of_ink_id(id: &str) -> Option<u32> {
+    if !id.starts_with("p-doc-") {
+        return None;
+    }
+    id.rsplit('-').next()?.parse::<u32>().ok()?.checked_sub(1)
+}
+
+fn companion(abs: &Path, suffix: &str) -> PathBuf {
+    let mut name = abs.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    abs.with_file_name(name)
+}
+
+/// Stores a file the core wrote inside the library and tells the sync
+/// layer about it.
+fn write_lib_file(log: &CrdtLog, path: &Path, bytes: &[u8]) -> Result<bool> {
+    let changed = write_if_changed(path, bytes)?;
+    if changed {
+        log.wrote_file(path, bytes);
+    }
+    Ok(changed)
+}
+
+impl Library {
+    /// Opens a PDF or EPUB by item path. Opening it again while it is open
+    /// returns the same document.
+    pub fn open_document(&self, path: &str) -> Result<Arc<Document>> {
+        let rel = paths::normalize(path)?;
+        let kind = DocKind::of(&rel)
+            .ok_or_else(|| Error::InvalidArgument(format!("{path:?} is not a PDF or EPUB")))?;
+        let item = self
+            .item_id(&rel)
+            .ok_or_else(|| Error::NotFound(format!("document {rel}")))?;
+        if let Some(doc) = lock(registry())
+            .get(&reg_key(self.root(), &item))
+            .and_then(Weak::upgrade)
+        {
+            return Ok(doc);
+        }
+        let abs = paths::fs_path(self.root(), &rel);
+        let source = match kind {
+            DocKind::Pdf => Source::Pdf(PdfFile::open(&abs)?),
+            DocKind::Epub => Source::Epub(Box::new(Epub::open(&abs)?)),
+        };
+        let chapters = match &source {
+            Source::Epub(e) => {
+                let toc = e.toc();
+                e.spine
+                    .iter()
+                    .map(|s| (s.href.clone(), e.chapter_title(&s.href, &toc)))
+                    .collect()
+            }
+            Source::Pdf(_) => Vec::new(),
+        };
+        let ann = AnnDoc::load(self.log(), ann_doc_id(&item))?;
+        let lang = self
+            .setting("language")
+            .ok()
+            .flatten()
+            .map(|v| serde_json::from_str::<String>(&v).unwrap_or(v))
+            .unwrap_or_else(|| "en".to_owned());
+        let doc = Arc::new(Document {
+            kind,
+            item: item.clone(),
+            root: self.root().to_path_buf(),
+            log: Arc::clone(self.log()),
+            device: self.device_id().to_string(),
+            rel: Mutex::new(rel),
+            source,
+            ann: Mutex::new(ann),
+            ink: Mutex::new(None),
+            sha256: OnceLock::new(),
+            rtl: OnceLock::new(),
+            sizes: Mutex::new(HashMap::new()),
+            chapters,
+            md: Mutex::new(MdState::default()),
+            lang: Mutex::new(lang),
+        });
+        // Take in edits made to the Markdown file while it was closed.
+        doc.read_markdown()?;
+        lock(registry()).insert(reg_key(self.root(), &item), Arc::downgrade(&doc));
+        Ok(doc)
+    }
+
+    /// A PNG of a PDF's first page, at most `max_px` on the long side, or
+    /// an EPUB's cover image as stored in the book (PNG or JPEG).
+    pub fn document_thumbnail(&self, path: &str, max_px: u32) -> Result<Vec<u8>> {
+        let rel = paths::normalize(path)?;
+        let abs = paths::fs_path(self.root(), &rel);
+        match DocKind::of(&rel) {
+            Some(DocKind::Pdf) => {
+                let pdf = PdfFile::open(&abs)?;
+                let (w, h) = pdf.page_size(0)?;
+                let scale = f64::from(max_px.max(16)) / w.max(h).max(1.0);
+                pdf.render(0, scale, None)
+            }
+            Some(DocKind::Epub) => Epub::open(&abs)?
+                .cover()
+                .ok_or_else(|| Error::NotFound(format!("cover of {rel}"))),
+            None => Err(Error::InvalidArgument(format!(
+                "{path:?} is not a PDF or EPUB"
+            ))),
+        }
+    }
+
+    /// Saves a web page as a PDF in `parent` (DOC-12, the core route): the
+    /// reader view of `html` laid out as text, with `source-url`, `saved`
+    /// and, when found, `author` and `published` in `Title.pdf.md`.
+    pub fn import_web_page(&self, url: &str, html: &str, parent: &str) -> Result<LibraryItem> {
+        let page = web::read_page(html);
+        if page.blocks.is_empty() {
+            return Err(Error::InvalidArgument(
+                "the page has no readable text".into(),
+            ));
+        }
+        let title = if page.title.trim().is_empty() {
+            url.to_owned()
+        } else {
+            page.title.clone()
+        };
+        let bytes = crate::pdf::text_pdf(&title, &page.blocks)?;
+        let name = format!("{}.pdf", safe_file_stem(&title));
+        let item = self.import_bytes(&name, &bytes, parent)?;
+        let mut meta = vec![
+            ("source-url", url.to_owned()),
+            ("saved", crate::util::rfc3339_utc(now_ms())),
+        ];
+        if let Some(a) = page.author.clone() {
+            meta.push(("author", a));
+        }
+        if let Some(p) = page.published.clone() {
+            meta.push(("published", p));
+        }
+        self.set_document_meta(&item.path, &meta)?;
+        Ok(item)
+    }
+
+    /// Records where a PDF came from after the app made it itself (web view
+    /// print, Office conversion), with keys from
+    /// [`markdown::IMPORT_KEYS`]. Writes `File.pdf.md`.
+    pub fn set_document_meta(&self, path: &str, meta: &[(&str, String)]) -> Result<()> {
+        let doc = self.open_document(path)?;
+        {
+            let ann = lock(&doc.ann);
+            ann.init(doc.kind.as_str(), now_ms());
+            for (k, v) in meta {
+                if markdown::IMPORT_KEYS.contains(k) {
+                    ann.set_meta_str(k, Some(v));
+                }
+            }
+        }
+        doc.changed()
+    }
+
+    /// Writes bytes as a new file in `parent` through the normal import.
+    pub(crate) fn import_bytes(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        parent: &str,
+    ) -> Result<LibraryItem> {
+        let dir = std::env::temp_dir().join(format!("inkstead-import-{}", ulid::Ulid::generate()));
+        fs::create_dir_all(&dir).at(&dir)?;
+        let tmp = dir.join(name);
+        let result = fs::write(&tmp, bytes)
+            .at(&tmp)
+            .and_then(|()| self.import_file(&tmp.to_string_lossy(), parent));
+        let _ = fs::remove_dir_all(&dir);
+        result
+    }
+}
+
+impl Document {
+    fn pdf(&self) -> Result<&PdfFile> {
+        match &self.source {
+            Source::Pdf(p) => Ok(p),
+            Source::Epub(_) => Err(Error::InvalidArgument("not a PDF".into())),
+        }
+    }
+
+    fn epub(&self) -> Result<&Epub> {
+        match &self.source {
+            Source::Epub(e) => Ok(e),
+            Source::Pdf(_) => Err(Error::InvalidArgument("not an EPUB".into())),
+        }
+    }
+
+    fn abs(&self) -> PathBuf {
+        paths::fs_path(&self.root, &lock(&self.rel))
+    }
+
+    pub fn kind(&self) -> DocKind {
+        self.kind
+    }
+
+    /// The item path.
+    pub fn path(&self) -> String {
+        lock(&self.rel).clone()
+    }
+
+    /// The document's own title, or its file name without the extension.
+    pub fn title(&self) -> String {
+        let t = match &self.source {
+            Source::Pdf(p) => p.title(),
+            Source::Epub(e) => e.title.clone(),
+        };
+        if !t.trim().is_empty() {
+            return t.trim().to_owned();
+        }
+        let rel = lock(&self.rel);
+        paths::split_ext(paths::name(&rel)).0.to_owned()
+    }
+
+    /// Pages of a PDF; for an EPUB the number of positions (1,024
+    /// characters each, as Readium counts them).
+    pub fn page_count(&self) -> u32 {
+        match &self.source {
+            Source::Pdf(p) => p.page_count(),
+            Source::Epub(e) => e.positions().1 as u32,
+        }
+    }
+
+    /// Visible page size in points (after `/Rotate`).
+    pub fn page_size(&self, page: u32) -> Result<(f64, f64)> {
+        match self.pdf()?.page_size(page) {
+            Ok(size) => Ok(size),
+            Err(e) => lock(&self.sizes).get(&page).copied().ok_or(e),
+        }
+    }
+
+    /// Tells the core a page's visible size when it reads PDFs without
+    /// PDFium (HarmonyOS, where PDF Kit shows the pages). Ignored when the
+    /// core can read the page itself.
+    pub fn set_page_size(&self, page: u32, width: f64, height: f64) {
+        if width > 0.0 && height > 0.0 {
+            lock(&self.sizes).insert(page, (width, height));
+        }
+    }
+
+    /// Right to left: the PDF says so (`/Direction /R2L`), or most letters
+    /// on its first page are Arabic or Hebrew; for an EPUB the spine's
+    /// direction or language.
+    pub fn is_rtl(&self) -> bool {
+        match &self.source {
+            Source::Pdf(p) => *self.rtl.get_or_init(|| {
+                p.is_rtl()
+                    || p.lines(0).is_ok_and(|lines| {
+                        let (mut rtl, mut all) = (0usize, 0usize);
+                        for c in lines.iter().flat_map(|l| l.text.chars()) {
+                            if c.is_alphabetic() {
+                                all += 1;
+                                if matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF) {
+                                    rtl += 1;
+                                }
+                            }
+                        }
+                        all > 0 && rtl * 2 > all
+                    })
+            }),
+            Source::Epub(e) => e.rtl,
+        }
+    }
+
+    /// The PDF outline or the EPUB table of contents.
+    pub fn outline(&self) -> Result<Vec<OutlineEntry>> {
+        match &self.source {
+            Source::Pdf(p) => Ok(p
+                .outline()?
+                .into_iter()
+                .map(|o| OutlineEntry {
+                    title: o.title,
+                    level: o.level,
+                    page: o.page,
+                    href: None,
+                })
+                .collect()),
+            Source::Epub(_) => self.epub_toc(),
+        }
+    }
+
+    pub fn epub_toc(&self) -> Result<Vec<OutlineEntry>> {
+        Ok(self
+            .epub()?
+            .toc()
+            .into_iter()
+            .map(|t| OutlineEntry {
+                title: t.title,
+                level: t.level,
+                page: None,
+                href: Some(t.href),
+            })
+            .collect())
+    }
+
+    /// A file inside the EPUB, by its path from the zip root (every EPUB
+    /// href in this API is one).
+    pub fn epub_resource(&self, href: &str) -> Result<Vec<u8>> {
+        self.epub()?.resource(href)
+    }
+
+    /// May text be copied out of the document (Q-DOC-6)?
+    pub fn can_copy(&self) -> bool {
+        match &self.source {
+            Source::Pdf(p) => p.permissions().copy,
+            Source::Epub(_) => true,
+        }
+    }
+
+    /// The text of a PDF page, line by line. Empty when the PDF does not
+    /// allow copying text.
+    pub fn page_text(&self, page: u32) -> Result<Vec<TextRun>> {
+        let pdf = self.pdf()?;
+        if !pdf.permissions().copy {
+            return Ok(Vec::new());
+        }
+        Ok(pdf
+            .lines(page)?
+            .into_iter()
+            .map(|l| TextRun {
+                text: l.text,
+                rects: l.boxes.into_iter().map(DocRect::from_box).collect(),
+            })
+            .collect())
+    }
+
+    /// Searches the whole document (case and diacritics folded).
+    pub fn search(&self, query: &str, limit: u32) -> Result<Vec<DocHit>> {
+        let limit = limit.max(1) as usize;
+        match &self.source {
+            Source::Pdf(p) => Ok(p
+                .search(query, limit)?
+                .into_iter()
+                .map(|h| DocHit {
+                    page: Some(h.page),
+                    href: None,
+                    rects: h.rects.into_iter().map(DocRect::from_box).collect(),
+                    snippet: h.snippet,
+                })
+                .collect()),
+            Source::Epub(e) => Ok(e
+                .search(query, limit)
+                .into_iter()
+                .map(|h| DocHit {
+                    page: None,
+                    href: Some(h.href),
+                    rects: Vec::new(),
+                    snippet: h.snippet,
+                })
+                .collect()),
+        }
+    }
+
+    /// A PNG of a whole page at `scale` pixels per point.
+    pub fn render_page(&self, page: u32, scale: f64) -> Result<Vec<u8>> {
+        self.pdf()?.render(page, scale, None)
+    }
+
+    /// A PNG of part of a page (a tile), `rect` in points.
+    pub fn render_tile(&self, page: u32, scale: f64, rect: DocRect) -> Result<Vec<u8>> {
+        if !rect.is_valid() {
+            return Err(Error::InvalidArgument("the tile is empty".into()));
+        }
+        self.pdf()?.render(page, scale, Some(rect.to_box()))
+    }
+
+    /// The printed page label of a PDF page ("iv", "12"), or the page
+    /// number from 1 when the PDF has none.
+    pub fn page_label(&self, page: u32) -> String {
+        match &self.source {
+            Source::Pdf(p) => {
+                let label = p.page_label(page);
+                if label.trim().is_empty() {
+                    (page + 1).to_string()
+                } else {
+                    label
+                }
+            }
+            Source::Epub(_) => (page + 1).to_string(),
+        }
+    }
+
+    // --- Bookmarks (DOC-04) ---
+
+    pub fn bookmarks(&self) -> Vec<crate::docann::Bookmark> {
+        lock(&self.ann).bookmarks()
+    }
+
+    /// Adds a bookmark at a PDF page or an EPUB href. Returns its id.
+    pub fn add_bookmark(
+        &self,
+        page: Option<u32>,
+        href: Option<String>,
+        title: &str,
+    ) -> Result<String> {
+        let id = new_short_id('b');
+        {
+            let ann = lock(&self.ann);
+            ann.init(self.kind.as_str(), now_ms());
+            ann.set_bookmark(&crate::docann::Bookmark {
+                id: id.clone(),
+                page,
+                href,
+                title: title.to_owned(),
+                created_ms: now_ms(),
+            });
+        }
+        self.changed()?;
+        Ok(id)
+    }
+
+    pub fn remove_bookmark(&self, id: &str) -> Result<()> {
+        if !lock(&self.ann).remove_bookmark(id) {
+            return Err(Error::NotFound(format!("bookmark {id}")));
+        }
+        self.changed()
+    }
+
+    // --- Ink (DOC-02) and margins (DOC-05) ---
+
+    /// The companion notebook `File.pdf.ink/`, created on first use.
+    pub fn ink_notebook(&self) -> Result<Arc<Mutex<Notebook>>> {
+        let mut slot = lock(&self.ink);
+        if let Some(book) = slot.as_ref() {
+            return Ok(Arc::clone(book));
+        }
+        let dir = companion(&self.abs(), ".ink");
+        let title = self.title();
+        let book = Notebook::open_or_create_with_id(
+            Arc::clone(&self.log),
+            dir,
+            ink_notebook_id(&self.item),
+            &title,
+        )?;
+        let book = Arc::new(Mutex::new(book));
+        *slot = Some(Arc::clone(&book));
+        Ok(book)
+    }
+
+    /// The ink page for PDF page `page`, added to the notebook when new.
+    pub fn ink_page(&self, page: u32) -> Result<(Arc<Mutex<Notebook>>, PageId)> {
+        let (w, h) = self.page_size(page)?;
+        let book = self.ink_notebook()?;
+        let id = ink_page_id(&self.item, page);
+        {
+            let nb = lock(&book);
+            let mut extra = serde_json::Map::new();
+            extra.insert("pdf-page".into(), json!(page + 1));
+            if nb.ensure_page(&id, &page_order(page), w, h, extra)? {
+                nb.save()?;
+            }
+        }
+        Ok((book, id))
+    }
+
+    /// Extra width on the right of a page, in points (DOC-05).
+    pub fn margin(&self, page: u32) -> f64 {
+        let Some(book) = self.existing_ink() else {
+            return 0.0;
+        };
+        let id = ink_page_id(&self.item, page);
+        margin_of(&lock(&book), &id)
+    }
+
+    /// Sets the margin on the right of a page; 0 removes it. Capped at
+    /// 2,000 points. Ink in the margin is kept either way.
+    pub fn set_margin(&self, page: u32, width_pt: f64) -> Result<()> {
+        if !width_pt.is_finite() || width_pt < 0.0 {
+            return Err(Error::InvalidArgument(
+                "the margin must be 0 or more".into(),
+            ));
+        }
+        let width = width_pt.min(2000.0);
+        let (book, id) = self.ink_page(page)?;
+        let nb = lock(&book);
+        let value = (width > 0.0)
+            .then(|| json!({"left": 0, "right": width, "top": 0, "bottom": 0, "paper": "lines"}));
+        nb.set_page_extra(&id, "margin", value)?;
+        nb.save()
+    }
+
+    fn existing_ink(&self) -> Option<Arc<Mutex<Notebook>>> {
+        if let Some(b) = lock(&self.ink).as_ref() {
+            return Some(Arc::clone(b));
+        }
+        if companion(&self.abs(), ".ink").join(BOOK_FILE).is_file() {
+            return self.ink_notebook().ok();
+        }
+        None
+    }
+
+    // --- Highlights (DOC-03, DOC-09) ---
+
+    /// Every highlight, by page and from top to bottom.
+    pub fn highlights(&self) -> Vec<Highlight> {
+        let mut list: Vec<Highlight> = lock(&self.ann)
+            .annotations()
+            .iter()
+            .map(Highlight::from)
+            .collect();
+        list.sort_by(|a, b| {
+            let ta = a.rects.first().map_or(0.0, |r| r.y);
+            let tb = b.rects.first().map_or(0.0, |r| r.y);
+            a.page
+                .cmp(&b.page)
+                .then(ta.total_cmp(&tb))
+                .then(a.created_ms.cmp(&b.created_ms))
+        });
+        list
+    }
+
+    /// Adds a highlight. `color` is `#RRGGBBAA`, `#RRGGBB` or a palette
+    /// name. On a PDF an empty `quote` is filled in from the text under
+    /// the rectangles, and the text around it is kept as the quote anchor.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_highlight(
+        &self,
+        kind: AnnKind,
+        page: Option<u32>,
+        rects: &[DocRect],
+        cfi: Option<String>,
+        quote: String,
+        color: &str,
+        note: String,
+    ) -> Result<Highlight> {
+        let color = normalize_color(color)?;
+        let now = now_ms();
+        let mut a = Annotation {
+            id: new_short_id('h'),
+            kind,
+            color,
+            page,
+            quads: rects
+                .iter()
+                .filter(|r| r.is_valid())
+                .map(|r| r.to_quad())
+                .collect(),
+            cfi: cfi.filter(|c| !c.is_empty()),
+            text: quote,
+            note,
+            created_ms: now,
+            modified_ms: now,
+            ..Annotation::empty()
+        };
+        match &self.source {
+            Source::Pdf(pdf) => {
+                let page = page
+                    .ok_or_else(|| Error::InvalidArgument("a PDF highlight needs a page".into()))?;
+                let count = pdf.page_count();
+                if count > 0 && page >= count {
+                    return Err(Error::NotFound(format!("page {page}")));
+                }
+                if count > 0 && pdf.permissions().copy {
+                    let (text, before, after) = self.quote_anchor(page, rects);
+                    if a.text.trim().is_empty() {
+                        a.text = text;
+                    }
+                    a.before = before;
+                    a.after = after;
+                }
+            }
+            Source::Epub(e) => {
+                a.page = None;
+                a.quads.clear();
+                match a.cfi.as_deref().and_then(locator_info) {
+                    Some(info) => {
+                        // A Readium Locator: kept as it is in `locator`.
+                        a.locator = a.cfi.take();
+                        a.cfi = info.cfi;
+                        if a.text.trim().is_empty() {
+                            a.text = info.highlight;
+                        }
+                        a.before = info.before;
+                        a.after = info.after;
+                        a.chapter = e.spine_index(&info.href).map(|i| e.spine[i].href.clone());
+                    }
+                    None => a.chapter = cfi_chapter(e, a.cfi.as_deref()),
+                }
+            }
+        }
+        {
+            let ann = lock(&self.ann);
+            ann.init(self.kind.as_str(), now);
+            ann.insert_annotation(&a);
+        }
+        self.changed()?;
+        Ok(Highlight::from(&a))
+    }
+
+    /// The text under the rectangles and up to 32 characters before and
+    /// after it on the page.
+    fn quote_anchor(&self, page: u32, rects: &[DocRect]) -> (String, String, String) {
+        let Ok(lines) = self.pdf().and_then(|p| p.lines(page)) else {
+            return Default::default();
+        };
+        let mut all: Vec<char> = Vec::new();
+        let mut hit: Vec<bool> = Vec::new();
+        for line in &lines {
+            for (c, b) in line.text.chars().zip(&line.boxes) {
+                let (cx, cy) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+                let inside = rects
+                    .iter()
+                    .any(|r| cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height);
+                all.push(c);
+                hit.push(inside);
+            }
+            all.push(' ');
+            hit.push(false);
+        }
+        let (Some(first), Some(last)) = (hit.iter().position(|h| *h), hit.iter().rposition(|h| *h))
+        else {
+            return Default::default();
+        };
+        let text: String = all[first..=last].iter().collect();
+        let before: String = all[first.saturating_sub(CONTEXT_CHARS)..first]
+            .iter()
+            .collect();
+        let after: String = all[last + 1..(last + 1 + CONTEXT_CHARS).min(all.len())]
+            .iter()
+            .collect();
+        (text.trim().to_owned(), before, after.trim_end().to_owned())
+    }
+
+    /// Changes the color (empty keeps it) and the note of a highlight.
+    pub fn update_highlight(&self, id: &str, color: &str, note: &str) -> Result<()> {
+        let color = if color.is_empty() {
+            None
+        } else {
+            Some(normalize_color(color)?)
+        };
+        let found = lock(&self.ann).update_annotation(id, color.as_deref(), Some(note), now_ms());
+        if !found {
+            return Err(Error::NotFound(format!("highlight {id}")));
+        }
+        self.changed()
+    }
+
+    pub fn delete_highlight(&self, id: &str) -> Result<()> {
+        if !lock(&self.ann).delete_annotation(id) {
+            return Err(Error::NotFound(format!("highlight {id}")));
+        }
+        self.changed()
+    }
+
+    // --- Forms (DOC-15) ---
+
+    /// The form fields on a page, with the values entered in Inkstead.
+    pub fn form_fields(&self, page: u32) -> Result<Vec<FormField>> {
+        use crate::pdf::FieldType;
+        let raw = self.pdf()?.fields(page)?;
+        let stored = lock(&self.ann).form_values();
+        let mut options: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for f in &raw {
+            if f.kind == FieldType::Radio {
+                options
+                    .entry(f.name.clone())
+                    .or_default()
+                    .push(f.export_value.clone());
+            }
+        }
+        Ok(raw
+            .into_iter()
+            .map(|f| {
+                let kind = match f.kind {
+                    FieldType::Text => FieldKind::Text,
+                    FieldType::Checkbox => FieldKind::Checkbox,
+                    FieldType::Radio => FieldKind::Radio,
+                };
+                let (id, opts) = if kind == FieldKind::Radio {
+                    // This button's export value first, then the others.
+                    let mut opts = vec![f.export_value.clone()];
+                    for o in options.get(&f.name).into_iter().flatten() {
+                        if !opts.contains(o) {
+                            opts.push(o.clone());
+                        }
+                    }
+                    (format!("{}#{}", f.name, f.export_value), opts)
+                } else {
+                    (f.name.clone(), Vec::new())
+                };
+                FormField {
+                    id,
+                    value: stored.get(&f.name).cloned().unwrap_or(f.value),
+                    options: opts,
+                    name: f.name,
+                    kind,
+                    page,
+                    rect: DocRect::from_box(f.rect),
+                    read_only: f.read_only,
+                }
+            })
+            .collect())
+    }
+
+    /// Sets a field value. For a radio button id (`name#export`), any value
+    /// but `false` or empty picks that button; a field name takes the value
+    /// as it is.
+    pub fn set_form_value(&self, field_id: &str, value: &str) -> Result<()> {
+        self.pdf()?;
+        let (name, value) = match field_id.rsplit_once('#') {
+            Some((name, export)) if !name.is_empty() => {
+                if value.is_empty() || value == "false" {
+                    (name, String::new())
+                } else {
+                    (name, export.to_owned())
+                }
+            }
+            _ => (field_id, value.to_owned()),
+        };
+        if name.is_empty() {
+            return Err(Error::InvalidArgument("empty field name".into()));
+        }
+        {
+            let ann = lock(&self.ann);
+            ann.init(self.kind.as_str(), now_ms());
+            ann.set_form_value(name, &value);
+        }
+        self.write_form_json()?;
+        self.changed()
+    }
+
+    /// `File.pdf.ink/form.json`, so the values stay readable elsewhere.
+    fn write_form_json(&self) -> Result<()> {
+        if self.kind != DocKind::Pdf {
+            return Ok(());
+        }
+        let values = lock(&self.ann).form_values();
+        if values.is_empty() {
+            return Ok(());
+        }
+        self.ink_notebook()?;
+        let dir = companion(&self.abs(), ".ink");
+        let fields: serde_json::Map<String, Value> = values
+            .into_iter()
+            .map(|(k, v)| (k, Value::String(v)))
+            .collect();
+        let value = json!({
+            "inkstead-format": 1,
+            "source-sha256": self.sha256(),
+            "fields": Value::Object(fields),
+        });
+        write_lib_file(
+            &self.log,
+            &dir.join("form.json"),
+            to_pretty_json(&value).as_bytes(),
+        )?;
+        Ok(())
+    }
+
+    // --- Export (DOC-06) ---
+
+    /// Writes a copy of the PDF with ink, highlights, margins and form
+    /// values to `dest`: drawn into the pages (`flatten`) or as annotations
+    /// that other apps can edit. The original is not changed.
+    pub fn export_pdf(&self, dest: &Path, flatten: bool) -> Result<()> {
+        let pdf = self.pdf()?;
+        if dest == self.abs() {
+            return Err(Error::InvalidArgument(
+                "the export cannot replace the original".into(),
+            ));
+        }
+        let request = self.export_request(flatten)?;
+        pdf.export(dest, &request)
+    }
+
+    #[cfg(feature = "pdfium")]
+    fn export_request(&self, flatten: bool) -> Result<crate::pdf::ExportRequest> {
+        use crate::pdf::export::{ExportInput, ExportMark, ExportPage, ExportStroke, MarkKind};
+        let mut pages: BTreeMap<u32, ExportPage> = BTreeMap::new();
+        if let Some(book) = self.existing_ink() {
+            let nb = lock(&book);
+            for summary in nb.page_summaries() {
+                let Some(page) = page_of_ink_id(summary.id.as_str()) else {
+                    continue;
+                };
+                let entry = pages.entry(page).or_default();
+                entry.margin_right = margin_of(&nb, &summary.id);
+                let editor = nb.open_editor(&summary.id)?;
+                let editor = lock(&editor);
+                for view in editor.strokes() {
+                    let Some(stroke) = editor.stroke(&view.id) else {
+                        continue;
+                    };
+                    let centerline = stroke
+                        .points
+                        .iter()
+                        .map(|p| {
+                            let (x, y) = (f64::from(p.x) / 100.0, f64::from(p.y) / 100.0);
+                            match &stroke.transform {
+                                Some(m) => (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]),
+                                None => (x, y),
+                            }
+                        })
+                        .collect();
+                    let mut color = parse_rgba(view.style.color.as_str());
+                    color.3 = (f64::from(color.3) * view.opacity.clamp(0.0, 1.0)).round() as u8;
+                    entry.strokes.push(ExportStroke {
+                        id: view.id.to_string(),
+                        outline: view.outline.clone(),
+                        centerline,
+                        width: view.style.width,
+                        color,
+                        multiply: matches!(view.style.tool, crate::ink::Tool::Highlighter),
+                    });
+                }
+            }
+        }
+        let ann = lock(&self.ann);
+        for a in ann.annotations() {
+            let Some(page) = a.page else { continue };
+            let kind = match a.kind {
+                AnnKind::Highlight | AnnKind::Note => MarkKind::Highlight,
+                AnnKind::Underline => MarkKind::Underline,
+                AnnKind::Strikethrough => MarkKind::Strikeout,
+            };
+            let rects: Vec<[f64; 4]> = a
+                .quads
+                .iter()
+                .map(|q| DocRect::from_quad(q).to_box())
+                .collect();
+            if rects.is_empty() {
+                continue;
+            }
+            pages.entry(page).or_default().marks.push(ExportMark {
+                id: a.id.clone(),
+                kind,
+                rects,
+                color: parse_rgba(&a.color),
+                note: a.note.clone(),
+            });
+        }
+        pages.retain(|_, p| !p.strokes.is_empty() || !p.marks.is_empty() || p.margin_right > 0.0);
+        Ok(ExportInput {
+            pages,
+            form: ann.form_values(),
+            flatten,
+        })
+    }
+
+    #[cfg(not(feature = "pdfium"))]
+    fn export_request(&self, _flatten: bool) -> Result<crate::pdf::ExportRequest> {
+        Err(crate::pdf::no_engine())
+    }
+
+    // --- Excerpts (DOC-10) ---
+
+    /// Puts an excerpt of a PDF page into a note: the image (`png`, made by
+    /// the app with or without ink) in `_excerpts/` next to the note, the
+    /// text under `rect` as a quote (when copying is allowed) and a
+    /// `[[File.pdf#page=N]]` link with a block id. An empty `note_path`
+    /// uses the collection note `Excerpts - File.md` next to the PDF.
+    /// Returns the note path.
+    pub fn excerpt(
+        &self,
+        lib: &Library,
+        page: u32,
+        rect: DocRect,
+        png: &[u8],
+        note_path: &str,
+    ) -> Result<String> {
+        let pdf = self.pdf()?;
+        if page >= pdf.page_count() {
+            return Err(Error::NotFound(format!("page {page}")));
+        }
+        let rel = self.path();
+        let pdf_name = paths::name(&rel).to_owned();
+        let stem = paths::split_ext(&pdf_name).0.to_owned();
+        let note_rel = if note_path.trim().is_empty() {
+            let parent = paths::parent(&rel).to_owned();
+            let target = paths::join(&parent, &format!("Excerpts - {stem}.md"));
+            if lib.item(&target).is_ok() {
+                target
+            } else {
+                lib.create_note(&parent, &format!("Excerpts - {stem}"))?
+                    .path
+            }
+        } else {
+            paths::normalize(note_path)?
+        };
+        let note = lib.open_note(&note_rel)?;
+        let id = new_short_id('k');
+        let folder = paths::parent(&note_rel).to_owned();
+        let mut block = String::new();
+        let existing = note.text();
+        if !existing.is_empty() && !existing.ends_with("\n\n") {
+            block.push_str(if existing.ends_with('\n') {
+                "\n"
+            } else {
+                "\n\n"
+            });
+        }
+        if !png.is_empty() {
+            let excerpts = paths::join(&folder, "_excerpts");
+            if lib.item(&excerpts).is_err() {
+                lib.create_folder(&folder, "_excerpts")?;
+            }
+            let file = format!("{}-p{}-{id}.png", safe_file_stem(&stem), page + 1);
+            let item = lib.import_bytes(&file, png, &excerpts)?;
+            let link = if folder.is_empty() {
+                item.path.clone()
+            } else {
+                item.path
+                    .strip_prefix(&format!("{folder}/"))
+                    .unwrap_or(&item.path)
+                    .to_owned()
+            };
+            block.push_str(&format!("![[{link}]]\n"));
+        }
+        if pdf.permissions().copy && rect.is_valid() {
+            let text = pdf.text_in(page, rect.to_box()).unwrap_or_default();
+            for line in text.lines().filter(|l| !l.trim().is_empty()) {
+                block.push_str(&format!("> {}\n", line.trim()));
+            }
+        }
+        block.push_str(&format!(
+            "> Source: [[{pdf_name}#page={n}|{stem}, p. {n}]] ^{id}\n",
+            n = page + 1
+        ));
+        note.insert(note.len_utf16(), &block)?;
+        note.save()?;
+        {
+            let ann = lock(&self.ann);
+            ann.init(self.kind.as_str(), now_ms());
+            ann.add_excerpt(&Excerpt {
+                id,
+                page,
+                target: note_rel.clone(),
+                created_ms: now_ms(),
+            });
+        }
+        self.changed()?;
+        Ok(note_rel)
+    }
+
+    // --- Reading position (DOC-08, Q-DOC-8) ---
+
+    /// The newest EPUB position from any device.
+    pub fn epub_position(&self) -> Option<EpubLocation> {
+        let pos = lock(&self.ann).latest_position()?;
+        Some(EpubLocation {
+            href: pos.href?,
+            cfi: pos.cfi.unwrap_or_default(),
+            progression: pos.progression,
+        })
+    }
+
+    pub fn set_epub_position(&self, loc: &EpubLocation) -> Result<()> {
+        self.epub()?;
+        let info = locator_info(&loc.cfi);
+        let href = match &info {
+            Some(i) if loc.href.is_empty() => i.href.clone(),
+            _ => loc.href.clone(),
+        };
+        self.set_position(ReaderPos {
+            device: self.device.clone(),
+            page: None,
+            href: Some(href),
+            cfi: Some(loc.cfi.clone()).filter(|c| !c.is_empty()),
+            progression: loc.progression.clamp(0.0, 1.0),
+            at_ms: now_ms(),
+        })
+    }
+
+    /// The page a PDF was last read at, on any device.
+    pub fn reading_page(&self) -> Option<u32> {
+        lock(&self.ann).latest_position()?.page
+    }
+
+    pub fn set_reading_page(&self, page: u32) -> Result<()> {
+        let count = match self.pdf()?.page_count() {
+            0 => page + 1,
+            n => n,
+        };
+        let page = page.min(count - 1);
+        self.set_position(ReaderPos {
+            device: self.device.clone(),
+            page: Some(page),
+            href: None,
+            cfi: None,
+            progression: f64::from(page + 1) / f64::from(count),
+            at_ms: now_ms(),
+        })
+    }
+
+    fn set_position(&self, pos: ReaderPos) -> Result<()> {
+        let ann = lock(&self.ann);
+        ann.init(self.kind.as_str(), now_ms());
+        ann.set_position(&pos);
+        ann.flush(&self.log)
+    }
+
+    /// The language for generated headings (`en`, `nl`, `ar`).
+    pub fn set_language(&self, lang: &str) {
+        *lock(&self.lang) = lang.to_owned();
+    }
+
+    // --- Saving ---
+
+    /// Writes the Markdown file and the ink. Called on pause and close;
+    /// the reading position goes into the file at most every 5 minutes.
+    pub fn save(&self) -> Result<()> {
+        self.save_with(false)
+    }
+
+    /// Like [`Document::save`], and always writes the reading position.
+    pub fn close(&self) -> Result<()> {
+        self.save_with(true)
+    }
+
+    fn save_with(&self, close: bool) -> Result<()> {
+        if let Some(book) = lock(&self.ink).as_ref() {
+            lock(book).save()?;
+        }
+        self.read_markdown()?;
+        let due = close || now_ms() - lock(&self.md).last_position_ms >= POSITION_INTERVAL_MS;
+        let position = if due { self.position_fields() } else { None };
+        self.write_markdown(position)
+    }
+
+    /// `position` and `progress` for the front matter.
+    fn position_fields(&self) -> Option<(String, u32)> {
+        let pos = lock(&self.ann).latest_position()?;
+        let progress = (pos.progression * 100.0).round().clamp(0.0, 100.0) as u32;
+        let position = match (&self.source, pos.page) {
+            (Source::Pdf(_), Some(p)) => (p + 1).to_string(),
+            _ => match pos.cfi.as_deref().and_then(locator_info) {
+                Some(LocatorInfo {
+                    position: Some(n), ..
+                }) => n.to_string(),
+                _ => pos.cfi.clone().or(pos.href.clone()).unwrap_or_default(),
+            },
+        };
+        Some((position, progress))
+    }
+
+    /// After every change: store it in the log and rewrite the Markdown.
+    fn changed(&self) -> Result<()> {
+        lock(&self.ann).flush(&self.log)?;
+        self.write_markdown(None)
+    }
+
+    fn md_path(&self) -> PathBuf {
+        companion(&self.abs(), ".md")
+    }
+
+    fn sha256(&self) -> String {
+        self.sha256
+            .get_or_init(|| {
+                let Ok(mut file) = fs::File::open(self.abs()) else {
+                    return String::new();
+                };
+                let mut hasher = Sha256::new();
+                let mut buf = vec![0u8; 1 << 16];
+                loop {
+                    match std::io::Read::read(&mut file, &mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => hasher.update(&buf[..n]),
+                        Err(_) => return String::new(),
+                    }
+                }
+                crate::util::hex(&hasher.finalize())
+            })
+            .clone()
+    }
+
+    fn context(&self, position: Option<(String, u32)>) -> RenderContext {
+        let name = paths::name(&self.path()).to_owned();
+        let mut ink_embeds = BTreeMap::new();
+        if let Some(book) = self.existing_ink() {
+            let nb = lock(&book);
+            for s in nb.page_summaries() {
+                let Some(page) = page_of_ink_id(s.id.as_str()) else {
+                    continue;
+                };
+                let svg = nb.dir().join(format!("{}.svg", s.id));
+                let inked = fs::read_to_string(&svg).is_ok_and(|t| t.contains("<path"));
+                if inked {
+                    ink_embeds.insert(page, format!("{name}.ink/{}.svg", s.id));
+                }
+            }
+        }
+        let (position, progress) = match position {
+            Some((p, g)) => (Some(p), Some(g)),
+            None => (None, None),
+        };
+        RenderContext {
+            kind: self.kind.as_str().to_owned(),
+            source_sha256: self.sha256(),
+            pages: match &self.source {
+                Source::Pdf(p) => Some(p.page_count()).filter(|n| *n > 0),
+                Source::Epub(_) => None,
+            },
+            source_name: name,
+            chapters: self.chapters.clone(),
+            ink_embeds,
+            rtl: self.is_rtl(),
+            lang: lock(&self.lang).clone(),
+            position,
+            progress,
+            include_empty_pages: false,
+        }
+    }
+
+    /// Writes `File.pdf.md` when there is anything worth keeping.
+    fn write_markdown(&self, position: Option<(String, u32)>) -> Result<()> {
+        let path = self.md_path();
+        {
+            let ann = lock(&self.ann);
+            if ann.is_empty() && !path.exists() {
+                return Ok(());
+            }
+            if let Some((p, g)) = &position {
+                ann.set_meta_str("md-position", Some(p));
+                ann.set_meta_str("md-progress", Some(&g.to_string()));
+                ann.flush(&self.log)?;
+            }
+        }
+        let wrote_position = position.is_some();
+        let ctx = self.context(position);
+        let text = markdown::render(&lock(&self.ann), &ctx, false);
+        let text = format!("{}\n", text.trim_end());
+        write_lib_file(&self.log, &path, text.as_bytes())?;
+        let mut md = lock(&self.md);
+        md.last_text = Some(text);
+        if wrote_position {
+            md.last_position_ms = now_ms();
+        }
+        Ok(())
+    }
+
+    /// Takes in edits made to the Markdown file outside Inkstead.
+    fn read_markdown(&self) -> Result<()> {
+        let path = self.md_path();
+        let text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e).at(&path),
+        };
+        if lock(&self.md).last_text.as_deref() == Some(text.as_str()) {
+            return Ok(());
+        }
+        let parsed = markdown::parse(&text, &self.chapters);
+        if parsed.ours {
+            let ann = lock(&self.ann);
+            ann.init(self.kind.as_str(), now_ms());
+            markdown::apply(&ann, &parsed, now_ms());
+            ann.flush(&self.log)?;
+        }
+        lock(&self.md).last_text = Some(text);
+        Ok(())
+    }
+
+    /// The annotations without anchors, for sharing ("Export annotations",
+    /// DOC-07).
+    pub fn annotations_markdown(&self) -> String {
+        let ctx = self.context(None);
+        markdown::render(&lock(&self.ann), &ctx, true)
+    }
+}
+
+impl Drop for Document {
+    fn drop(&mut self) {
+        let key = reg_key(&self.root, &self.item);
+        let mut open = lock(registry());
+        if open.get(&key).is_some_and(|w| w.strong_count() == 0) {
+            open.remove(&key);
+        }
+    }
+}
+
+fn margin_of(nb: &Notebook, id: &PageId) -> f64 {
+    nb.page_extra(id)
+        .get("margin")
+        .and_then(|m| m.get("right"))
+        .and_then(Value::as_f64)
+        .unwrap_or(0.0)
+}
+
+/// `epubcfi(/6/14!/...)` to the href of that spine item.
+fn cfi_chapter(epub: &Epub, cfi: Option<&str>) -> Option<String> {
+    let cfi = cfi?;
+    let body = cfi.strip_prefix("epubcfi(").unwrap_or(cfi);
+    let step = body.split('!').next()?.split('/').nth(2)?;
+    let n: usize = step.split(['[', ',', ':']).next()?.parse().ok()?;
+    // Spine item steps are even numbers from 2.
+    let index = (n / 2).checked_sub(1)?;
+    epub.spine.get(index).map(|s| s.href.clone())
+}
+
+/// `#RRGGBBAA` from a color or a palette name.
+fn normalize_color(color: &str) -> Result<String> {
+    if let Some(v) = crate::docann::color_value(color) {
+        return Ok(v);
+    }
+    crate::ink::Color::parse(color)
+        .map(|c| c.as_str().to_owned())
+        .map_err(Error::InvalidArgument)
+}
+
+#[cfg(feature = "pdfium")]
+fn parse_rgba(hex: &str) -> crate::pdf::export::Rgba {
+    let h = hex.trim_start_matches('#');
+    let byte = |i: usize| {
+        h.get(i..i + 2)
+            .and_then(|s| u8::from_str_radix(s, 16).ok())
+            .unwrap_or(255)
+    };
+    crate::pdf::export::Rgba(byte(0), byte(2), byte(4), byte(6))
+}
+
+/// Updates from other devices for a document's annotations and companion
+/// notebook. Returns the document's item path when the update was one.
+pub(crate) fn route_remote(lib: &Library, doc: &str, data: &[u8]) -> Result<Option<String>> {
+    let ulid = if let Some(id) = doc.strip_prefix("ann:i-") {
+        id.to_owned()
+    } else if let Some(id) = doc.strip_prefix("book:b-doc-") {
+        id.to_owned()
+    } else if let Some(id) = doc.strip_prefix("page:p-doc-") {
+        match id.rsplit_once('-') {
+            Some((u, _)) => u.to_owned(),
+            None => return Ok(None),
+        }
+    } else {
+        return Ok(None);
+    };
+    let Ok(item) = ItemId::parse(&format!("i-{ulid}")) else {
+        return Ok(None);
+    };
+    let Some(rel) = lib.tree().path(&item).map(str::to_owned) else {
+        return Ok(None);
+    };
+    if DocKind::of(&rel).is_none() {
+        return Ok(None);
+    }
+    let abs = paths::fs_path(lib.root(), &rel);
+    let open = lock(registry())
+        .get(&reg_key(lib.root(), &item))
+        .and_then(Weak::upgrade);
+    if doc.starts_with("ann:") {
+        match open {
+            Some(d) => {
+                lock(&d.ann).apply_logged(data)?;
+                d.write_form_json()?;
+                d.write_markdown(None)?;
+            }
+            None => {
+                // The file is written from the log on the next open; when
+                // it exists already, bring it up to date now.
+                if companion(&abs, ".md").exists() {
+                    let d = lib.open_document(&rel)?;
+                    d.write_form_json()?;
+                    d.write_markdown(None)?;
+                }
+            }
+        }
+        return Ok(Some(rel));
+    }
+    let book = match open.as_ref().and_then(|d| lock(&d.ink).clone()) {
+        Some(b) => b,
+        None => Arc::new(Mutex::new(Notebook::open_or_create_with_id(
+            Arc::clone(lib.log()),
+            companion(&abs, ".ink"),
+            ink_notebook_id(&item),
+            paths::split_ext(paths::name(&rel)).0,
+        )?)),
+    };
+    let live = open.is_some_and(|d| lock(&d.ink).is_some());
+    let nb = lock(&book);
+    if doc.starts_with("book:") {
+        if live {
+            nb.apply_logged(data)?;
+        }
+        nb.save()?;
+        for id in nb.page_ids() {
+            let file = nb.dir().join(format!("{id}.inkj"));
+            if !file.exists() && lib.log().has_doc(&crate::doc::page::page_doc_id(&id))? {
+                nb.write_page(&id)?;
+            }
+        }
+    } else if let Ok(page) = PageId::parse(doc.strip_prefix("page:").unwrap_or("")) {
+        if let Some(editor) = nb.cached_editor(&page) {
+            lock(&editor).queue_remote(data.to_vec());
+            lock(&lib.dirty).insert(doc.to_owned());
+        } else if nb.page_ids().contains(&page) {
+            nb.write_page(&page)?;
+        }
+    }
+    Ok(Some(rel))
+}
+
+/// Moves `File.pdf.md` and `File.pdf.ink/` along with their document.
+pub(crate) fn move_companions(from: &Path, to: &Path) -> Result<()> {
+    let name = from
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    if !(name.ends_with(".pdf") || name.ends_with(".epub")) {
+        return Ok(());
+    }
+    for suffix in [".md", ".ink"] {
+        let (a, b) = (companion(from, suffix), companion(to, suffix));
+        if a.exists() && !b.exists() {
+            fs::rename(&a, &b).at(&b)?;
+        }
+    }
+    Ok(())
+}
+
+/// Follows a rename or move of an open document made through the library.
+pub(crate) fn follow_move(lib: &Library, from: &str, to: &str) {
+    let open: Vec<Arc<Document>> = lock(registry())
+        .values()
+        .filter_map(Weak::upgrade)
+        .filter(|d| d.root == lib.root())
+        .collect();
+    for d in open {
+        let cur = d.path();
+        if let Some(new) = paths::rebase(&cur, from, to) {
+            *lock(&d.rel) = new;
+            if let Some(book) = lock(&d.ink).as_ref() {
+                let dir = companion(&d.abs(), ".ink");
+                lock(book).relocate(dir);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

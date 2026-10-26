@@ -56,6 +56,11 @@ class DrySnapshot(
     /** Selection box in page coordinates, with handles. */
     val selection: InkRect? = null,
     val density: Float = 1f,
+    /**
+     * Drawn on the paper, under the template and the ink, in page coordinates: a PDF page and
+     * its highlights (DOC-02). Must only read state that does not change after it was made.
+     */
+    val backdrop: ((Canvas) -> Unit)? = null,
 )
 
 /** The wet layer: the stroke being written, a lasso loop or the eraser circle, in page coordinates. */
@@ -142,6 +147,7 @@ object SceneRenderer {
         p.line.color = s.colors.pageEdge
         p.line.strokeWidth = 1f / s.transform.scale
         canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
+        s.backdrop?.invoke(canvas)
         drawPattern(canvas, s.pattern, s.colors.templateLine, p)
 
         // Ink. The precise eraser preview cuts its path out of a separate layer.

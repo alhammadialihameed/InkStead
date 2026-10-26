@@ -27,6 +27,17 @@ rustls.workspace = true
 reqwest.workspace = true
 futures-util.workspace = true
 snow.workspace = true
+pdfium-render = { workspace = true, optional = true }
+png = { workspace = true, optional = true }
+zip.workspace = true
+flate2.workspace = true
+roxmltree.workspace = true
+sha2.workspace = true
+
+[features]
+# PDFium through pdfium-render, loaded at runtime (M3). Off for HarmonyOS,
+# where no prebuilt PDFium exists; the app uses PDF Kit there.
+pdfium = ["dep:pdfium-render", "dep:png"]
 
 [dev-dependencies]
 tempfile.workspace = true

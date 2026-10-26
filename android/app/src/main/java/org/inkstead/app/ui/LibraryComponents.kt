@@ -68,11 +68,15 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SortOrder
+import org.inkstead.app.reader.DocumentThumbnail
 
 private val imageExtensions = setOf("png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg")
 
@@ -83,7 +87,12 @@ fun iconFor(kind: ItemKind, path: String = ""): Int = when (kind) {
     ItemKind.Folder -> R.drawable.ic_folder
     ItemKind.Notebook -> R.drawable.ic_notebook
     ItemKind.Note -> R.drawable.ic_note
-    ItemKind.File -> if (isImage(path)) R.drawable.ic_image else R.drawable.ic_file
+    ItemKind.File -> when {
+        isImage(path) -> R.drawable.ic_image
+        DocFiles.kindOf(path) == DocKind.Pdf -> R.drawable.ic_pdf
+        DocFiles.kindOf(path) == DocKind.Epub -> R.drawable.ic_book
+        else -> R.drawable.ic_file
+    }
 }
 
 fun kindLabel(context: Context, kind: ItemKind): String = context.getString(
@@ -178,12 +187,21 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                     .aspectRatio(3f / 4f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painterResource(iconFor(item.kind, item.path)),
-                        contentDescription = null,
-                        tint = if (item.kind == ItemKind.Folder) ink.accent else ink.outlineStrong,
-                        modifier = Modifier.size(40.dp),
-                    )
+                    val icon: @Composable () -> Unit = {
+                        Icon(
+                            painterResource(iconFor(item.kind, item.path)),
+                            contentDescription = null,
+                            tint = if (item.kind == ItemKind.Folder) ink.accent else ink.outlineStrong,
+                            modifier = Modifier.size(40.dp),
+                        )
+                    }
+                    val repository = LocalInkRepository.current
+                    // PDFs show their first page and EPUBs their cover (DOC-14).
+                    if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
+                        DocumentThumbnail(repository, item, fallback = icon)
+                    } else {
+                        icon()
+                    }
                 }
             }
             ItemMenu(item, actions, menu) { menu = false }

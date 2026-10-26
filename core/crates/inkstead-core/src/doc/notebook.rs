@@ -275,7 +275,17 @@ impl Notebook {
 
     fn summary_of(&self, index: usize, entry: &PageEntry) -> PageSummary {
         let size = PaperSize::from_name(&entry.size).unwrap_or(PaperSize::A4);
-        let (width, height) = size.dimensions(entry.orientation);
+        let (mut width, mut height) = size.dimensions(entry.orientation);
+        // PDF companion pages carry the PDF page's own size.
+        if let (Some(w), Some(h)) = (
+            entry.extra.get("width").and_then(serde_json::Value::as_f64),
+            entry
+                .extra
+                .get("height")
+                .and_then(serde_json::Value::as_f64),
+        ) {
+            (width, height) = (w, h);
+        }
         let modified_ms = fs::metadata(self.page_path(&entry.id))
             .map(|m| mtime_ms(&m))
             .unwrap_or(0);
@@ -812,4 +822,124 @@ fn insert_page(pages: &MapRef, txn: &mut TransactionMut, page: &PageEntry) {
         fields.push(("extra", extra));
     }
     pages.insert(txn, page.id.as_str(), nested(fields));
+}
+
+/// PDF companions (`File.pdf.ink/`, M3): a notebook whose pages belong to
+/// PDF pages. Ids are chosen by the caller so that two devices writing on
+/// the same PDF page at once end up with the same page.
+impl Notebook {
+    /// Opens the notebook in `dir`, or creates it there with `id` and no
+    /// pages. When the log already holds the document (from another
+    /// device), it is used.
+    pub(crate) fn open_or_create_with_id(
+        log: Arc<CrdtLog>,
+        dir: PathBuf,
+        id: NotebookId,
+        title: &str,
+    ) -> Result<Self> {
+        if dir.join(BOOK_FILE).is_file() {
+            return Self::open(log, dir);
+        }
+        fs::create_dir_all(&dir).at(&dir)?;
+        let notebook = Self::load(log, id.clone(), dir)?;
+        if notebook.state.is_new() {
+            notebook.import(&BookFile {
+                id,
+                title: title.to_owned(),
+                direction: Direction::Ltr,
+                created: now_ms(),
+                layers: vec![Layer::main()],
+                pages: Vec::new(),
+                extra: serde_json::Map::new(),
+            });
+        }
+        notebook.save()?;
+        Ok(notebook)
+    }
+
+    /// Adds a page with this id, order key, size in pt and extra fields,
+    /// unless the notebook lists it already. True when it was added.
+    pub(crate) fn ensure_page(
+        &self,
+        id: &PageId,
+        order: &str,
+        width: f64,
+        height: f64,
+        extra: serde_json::Map<String, serde_json::Value>,
+    ) -> Result<bool> {
+        let listed = self
+            .pages
+            .contains_key(&self.state.doc.transact(), id.as_str());
+        if listed {
+            return Ok(false);
+        }
+        if !self.log.has_doc(&super::page::page_doc_id(id))? {
+            let page = Page::create(
+                Arc::clone(&self.log),
+                id.clone(),
+                self.page_path(id),
+                Some(width),
+                Some(height),
+            )?;
+            PageEditor::new(page, "", self.is_rtl()).save()?;
+        }
+        let mut extra = extra;
+        extra.insert("width".into(), serde_json::json!(width));
+        extra.insert("height".into(), serde_json::json!(height));
+        let entry = PageEntry {
+            id: id.clone(),
+            order: order.to_owned(),
+            size: "custom".to_owned(),
+            orientation: Orientation::Portrait,
+            template: None,
+            bookmark: None,
+            deleted_at: None,
+            extra,
+        };
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            insert_page(&self.pages, &mut txn, &entry);
+        }
+        Ok(true)
+    }
+
+    /// The unknown fields of a page entry.
+    pub(crate) fn page_extra(&self, id: &PageId) -> serde_json::Map<String, serde_json::Value> {
+        let txn = self.state.doc.transact();
+        match self.pages.get(&txn, id.as_str()) {
+            Some(Out::YMap(m)) => get_extra(&m, &txn, "extra"),
+            _ => serde_json::Map::new(),
+        }
+    }
+
+    /// Sets (or with `None` removes) one unknown field of a page entry.
+    pub(crate) fn set_page_extra(
+        &self,
+        id: &PageId,
+        key: &str,
+        value: Option<serde_json::Value>,
+    ) -> Result<()> {
+        let mut extra = self.page_extra(id);
+        match value {
+            Some(v) => {
+                extra.insert(key.to_owned(), v);
+            }
+            None => {
+                extra.remove(key);
+            }
+        }
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) else {
+            return Err(self.page_not_found(id));
+        };
+        match extra_any(&extra) {
+            Some(any) => {
+                m.insert(&mut txn, "extra", any);
+            }
+            None => {
+                m.remove(&mut txn, "extra");
+            }
+        }
+        Ok(())
+    }
 }

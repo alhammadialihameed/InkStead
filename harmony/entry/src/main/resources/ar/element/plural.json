@@ -144,6 +144,35 @@
           "value": "%d جهاز"
         }
       ]
+    },
+    {
+      "name": "doc_matches",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا نتائج"
+        },
+        {
+          "quantity": "one",
+          "value": "نتيجة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "نتيجتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d نتائج"
+        },
+        {
+          "quantity": "many",
+          "value": "%d نتيجة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d نتيجة"
+        }
+      ]
     }
   ]
 }
