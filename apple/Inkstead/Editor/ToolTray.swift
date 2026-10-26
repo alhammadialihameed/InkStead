@@ -98,7 +98,9 @@ struct PhoneToolBar: View {
     }
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
+        // Seven tools and the fan button are wider than a phone at full hit
+        // target width, so the tool buttons may narrow a little.
+        HStack(spacing: 0) {
             if expanded {
                 ForEach(InkTool.allCases) { pen in
                     fanButton(icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)", tool: .pen(pen))
@@ -152,8 +154,10 @@ struct PhoneToolBar: View {
         } label: {
             InkIconView(icon: icon, size: 22)
                 .foregroundStyle(model.tool == tool ? colors.onAccentContainer : colors.onSurface)
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .frame(width: 36, height: 36)
                 .background(Circle().fill(model.tool == tool ? colors.accentContainer : Color.clear))
+                .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
