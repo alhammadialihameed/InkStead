@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! N-API bindings for the HarmonyOS app (ArkTS), built with ohos-rs.
+//! Same M0 API as the UniFFI bindings for Swift and Kotlin:
+//!
+//! ```ts
+//! import core from 'libinkstead_ohos.so';
+//! core.coreVersion(): string
+//! core.openLibrary(path: string): InkLibrary
+//! core.openLibraryAsDevice(path: string, deviceId: string): InkLibrary
+//! core.newDeviceId(): string
+//! library.listNotebooks(): NotebookSummary[]
+//! library.createNotebook(title: string): NotebookSummary
+//! ```
+
+use std::sync::Mutex;
+
+use inkstead_core as core;
+use napi_derive_ohos::napi;
+use napi_ohos::{Error, Result};
+
+fn to_js_error(e: core::Error) -> Error {
+    Error::from_reason(e.to_string())
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum NotebookKind {
+    Ink,
+    Markdown,
+}
+
+/// `modifiedMs` is a number (Unix milliseconds); it stays exact up to the
+/// year 287396.
+#[napi(object)]
+pub struct NotebookSummary {
+    pub id: String,
+    pub title: String,
+    pub kind: NotebookKind,
+    pub modified_ms: i64,
+}
+
+impl From<core::NotebookSummary> for NotebookSummary {
+    fn from(s: core::NotebookSummary) -> Self {
+        NotebookSummary {
+            id: s.id,
+            title: s.title,
+            kind: match s.kind {
+                core::NotebookKind::Ink => NotebookKind::Ink,
+                core::NotebookKind::Markdown => NotebookKind::Markdown,
+            },
+            modified_ms: s.modified_ms,
+        }
+    }
+}
+
+#[napi]
+pub fn core_version() -> String {
+    core::core_version()
+}
+
+#[napi]
+pub fn new_device_id() -> String {
+    core::DeviceId::generate().to_string()
+}
+
+#[napi]
+pub fn open_library(path: String) -> Result<InkLibrary> {
+    InkLibrary::open(path, core::OpenOptions::default())
+}
+
+#[napi]
+pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibrary> {
+    let device =
+        core::DeviceId::parse(&device_id).map_err(|e| Error::from_reason(e.to_string()))?;
+    InkLibrary::open(
+        path,
+        core::OpenOptions {
+            device_id: Some(device),
+        },
+    )
+}
+
+#[napi]
+pub struct InkLibrary {
+    inner: Mutex<core::Library>,
+}
+
+impl InkLibrary {
+    fn open(path: String, options: core::OpenOptions) -> Result<Self> {
+        let inner = core::Library::open_with(path, options).map_err(to_js_error)?;
+        Ok(InkLibrary {
+            inner: Mutex::new(inner),
+        })
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&core::Library) -> T) -> T {
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        f(&guard)
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn id(&self) -> String {
+        self.with(|lib| lib.id().to_owned())
+    }
+
+    #[napi]
+    pub fn name(&self) -> String {
+        self.with(|lib| lib.name().to_owned())
+    }
+
+    #[napi]
+    pub fn device_id(&self) -> String {
+        self.with(|lib| lib.device_id().to_string())
+    }
+
+    #[napi]
+    pub fn list_notebooks(&self) -> Result<Vec<NotebookSummary>> {
+        self.with(|lib| {
+            lib.list_notebooks()
+                .map(|list| list.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn create_notebook(&self, title: String) -> Result<NotebookSummary> {
+        self.with(|lib| {
+            lib.create_notebook(&title)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+}

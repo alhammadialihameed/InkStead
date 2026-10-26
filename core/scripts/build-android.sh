@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds libinkstead_ffi.so for Android and the Kotlin bindings.
+# Needs the Android NDK (ANDROID_NDK_HOME), cargo-ndk (cargo install cargo-ndk) and:
+#   rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
+#
+# Usage: scripts/build-android.sh [jniLibs-dir]   (default: target/android/jniLibs)
+# Output: <jniLibs>/{arm64-v8a,x86_64,armeabi-v7a}/libinkstead_ffi.so
+#         target/android/kotlin/org/inkstead/core/inkstead_ffi.kt
+# The Kotlin code needs JNA on Android: net.java.dev.jna:jna:5.18.1@aar.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+jni="${1:-target/android/jniLibs}"
+flag=$([ "${PROFILE:-release}" = release ] && echo --release || true)
+
+cargo ndk -t arm64-v8a -t x86_64 -t armeabi-v7a --platform 29 -o "$jni" \
+  build -p inkstead-ffi --lib $flag
+
+scripts/gen-bindings.sh target/bindings
+rm -rf target/android/kotlin
+mkdir -p target/android
+cp -R target/bindings/kotlin target/android/kotlin
+echo "Wrote $jni and target/android/kotlin"

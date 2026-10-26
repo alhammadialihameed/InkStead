@@ -81,8 +81,8 @@ MyLibrary/
 The search index and caches (SQLite) live in the app's private storage, never in the library. That keeps databases out of cloud folders.
 
 - **Markdown:** CommonMark and GFM (GFM wins on conflicts), Obsidian-style wikilinks, KaTeX, Mermaid, Pandoc columns. An existing Obsidian vault works without changes.
-- **Ink (`.inkj`):** an open, versioned JSON format, one file per page. Spec in `docs/ink-format.md`.
-- **Annotations** on PDF and EPUB are stored as Markdown next to the file (spec in `docs/annotation-format.md`). The original file is never modified unless you export.
+- **Ink (`.inkj`):** an open, versioned JSON format, one file per page. Spec in [docs/formats/ink-format.md](docs/formats/ink-format.md).
+- **Annotations** on PDF and EPUB are stored as Markdown next to the file (spec to follow in `docs/formats/`). The original file is never modified unless you export.
 
 ## Live sync
 

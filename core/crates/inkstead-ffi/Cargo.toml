@@ -1,0 +1,22 @@
+[package]
+name = "inkstead-ffi"
+description = "Swift and Kotlin bindings (UniFFI) for the Inkstead core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "inkstead_ffi"
+# staticlib for the iOS XCFramework, cdylib for Android (.so) and for
+# generating bindings in library mode.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[dependencies]
+inkstead-core.workspace = true
+thiserror.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

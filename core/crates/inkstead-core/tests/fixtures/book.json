@@ -1,0 +1,39 @@
+{
+  "format": "inkstead-book",
+  "version": 1,
+  "id": "b-01JBX4N7S5D3F1G9H7J5K3L1M9",
+  "title": "Biology",
+  "direction": "ltr",
+  "created": 1761390000000,
+  "layers": [
+    {
+      "id": "l-main",
+      "name": "Layer 1",
+      "order": "a0",
+      "visible": true,
+      "locked": false,
+      "opacity": 1.0
+    }
+  ],
+  "pages": [
+    {
+      "id": "p-01JBX4Q8RW3KZ5V7N2M4C6T8E0",
+      "order": "a0",
+      "size": "A4",
+      "orientation": "portrait",
+      "template": "t-lined-n"
+    },
+    {
+      "id": "p-01JBX4QB6M1T9V3C5X7Z2N4P6R",
+      "order": "a1",
+      "size": "A4",
+      "orientation": "portrait",
+      "locked": true
+    }
+  ],
+  "cover": {
+    "color": "#2A6F4EFF",
+    "kind": "color",
+    "label": "BIO"
+  }
+}

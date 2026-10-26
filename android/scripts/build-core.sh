@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds the Rust core for Android and generates its Kotlin bindings:
+#   app/src/main/jniLibs/<abi>/libinkstead_ffi.so   (cargo-ndk)
+#   app/uniffi/kotlin/                               (uniffi-bindgen, library mode)
+#
+# Usage: scripts/build-core.sh [debug|release]   (default: release)
+# Needs: rustup targets aarch64-linux-android and x86_64-linux-android, cargo-ndk, and an
+# NDK (ANDROID_NDK_HOME, or ANDROID_HOME with an ndk/<version> folder).
+
+set -euo pipefail
+
+profile="${1:-release}"
+android_dir="$(cd "$(dirname "$0")/.." && pwd)"
+core_dir="$(cd "$android_dir/../core" && pwd)"
+jni_dir="$android_dir/app/src/main/jniLibs"
+bindings_dir="$android_dir/app/uniffi/kotlin"
+
+if [[ -z "${ANDROID_NDK_HOME:-}" && -n "${ANDROID_HOME:-}" && -d "$ANDROID_HOME/ndk" ]]; then
+  ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -n 1)"
+  export ANDROID_NDK_HOME
+fi
+
+cd "$core_dir"
+
+cargo_profile=(--release)
+[[ "$profile" == "debug" ]] && cargo_profile=()
+
+# arm64-v8a for devices, x86_64 for the emulator on Intel Macs. The emulator on Apple
+# silicon is arm64-v8a.
+cargo ndk --platform 29 -t arm64-v8a -t x86_64 -o "$jni_dir" \
+  build "${cargo_profile[@]}" -p inkstead-ffi
+
+# Bindings come from a host build of the same crate; its metadata is identical.
+cargo build -p inkstead-ffi
+case "$(uname -s)" in
+  Darwin) host_lib="target/debug/libinkstead_ffi.dylib" ;;
+  *) host_lib="target/debug/libinkstead_ffi.so" ;;
+esac
+rm -rf "$bindings_dir"
+cargo run -q -p uniffi-bindgen -- generate --library "$host_lib" \
+  --language kotlin --out-dir "$bindings_dir" --no-format
+
+echo "Native libraries: $jni_dir"
+echo "Kotlin bindings:  $bindings_dir"

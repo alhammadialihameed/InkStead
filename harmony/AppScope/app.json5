@@ -1,0 +1,11 @@
+{
+  "app": {
+    // Placeholder until the store accounts exist. Keep it here and nowhere else.
+    "bundleName": "org.inkstead.app",
+    "vendor": "inkstead",
+    "versionCode": 1000000,
+    "versionName": "0.1.0",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

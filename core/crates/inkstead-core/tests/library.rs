@@ -1,0 +1,442 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::fs;
+use std::path::Path;
+
+use inkstead_core::{
+    Color, DeviceId, InkPoint, Library, NewStroke, NotebookId, NotebookKind, OpenOptions,
+    Orientation, PaperSize, StrokeStyle, Tool,
+};
+
+fn device(name: &str) -> OpenOptions {
+    OpenOptions {
+        device_id: Some(DeviceId::parse(name).unwrap()),
+    }
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// Simulates a folder sync of the CRDT logs: each device's log folder is
+/// copied to the other library copy.
+fn sync_logs(a: &Path, b: &Path) {
+    let crdt = |root: &Path| root.join(".inkstead").join("crdt");
+    for (from, to) in [(a, b), (b, a)] {
+        for entry in fs::read_dir(crdt(from)).unwrap() {
+            let entry = entry.unwrap();
+            copy_dir(&entry.path(), &crdt(to).join(entry.file_name()));
+        }
+    }
+}
+
+fn stroke(x: f64, color: &str) -> NewStroke {
+    NewStroke {
+        layer: None,
+        style: StrokeStyle::new(Tool::Ballpoint, Color::parse(color).unwrap(), 1.5),
+        points: (0..20)
+            .map(|i| {
+                InkPoint::new(x + f64::from(i) * 0.75, 100.0 + f64::from(i) * 0.5, i * 8)
+                    .with_pressure(0.3 + f64::from(i) / 100.0)
+                    .with_altitude(55.0)
+                    .with_azimuth(120.0)
+            })
+            .collect(),
+    }
+}
+
+fn notebook_id(summary: &inkstead_core::NotebookSummary) -> NotebookId {
+    NotebookId::parse(&summary.id).unwrap()
+}
+
+#[test]
+fn open_creates_library_files_and_keeps_its_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("My notes");
+    let lib = Library::open(&root).unwrap();
+    assert_eq!(lib.name(), "My notes");
+    assert!(root.join(".inkstead/library.json").is_file());
+    assert!(root.join(".inkstead/local/device.json").is_file());
+    let id = lib.id().to_owned();
+    let device = lib.device_id().clone();
+    drop(lib);
+
+    let again = Library::open(&root).unwrap();
+    assert_eq!(again.id(), id);
+    assert_eq!(again.device_id(), &device);
+    assert!(again.list_notebooks().unwrap().is_empty());
+}
+
+#[test]
+fn create_and_list_notebooks_and_notes() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let bio = lib.create_notebook("Biology").unwrap();
+    let bio2 = lib.create_notebook("biology").unwrap();
+    let note = lib.create_note("Lesson 1: cells").unwrap();
+    assert_eq!(bio.kind, NotebookKind::Ink);
+    assert_eq!(bio.title, "Biology");
+    assert_eq!(bio.path, "Biology.ink");
+    assert_eq!(bio2.path, "biology (2).ink");
+    assert!(bio.id.starts_with("b-"));
+    assert_eq!(note.kind, NotebookKind::Markdown);
+    assert_eq!(note.path, "Lesson 1\u{A789} cells.md");
+    assert_eq!(
+        fs::read_to_string(dir.path().join(&note.path)).unwrap(),
+        "# Lesson 1: cells\n"
+    );
+
+    // Companions, hidden entries and broken notebooks are not listed.
+    fs::create_dir_all(dir.path().join("Courses/Chapter3.pdf.ink")).unwrap();
+    fs::write(dir.path().join("Courses/Chapter3.pdf.md"), "x").unwrap();
+    fs::write(dir.path().join("Courses/Plant cells.md"), "x").unwrap();
+    fs::create_dir_all(dir.path().join(".obsidian")).unwrap();
+    fs::write(dir.path().join(".obsidian/hidden.md"), "x").unwrap();
+    fs::create_dir_all(dir.path().join("Broken.ink")).unwrap();
+    fs::write(dir.path().join("Broken.ink/book.json"), "{").unwrap();
+
+    let list = lib.list_notebooks().unwrap();
+    let mut paths: Vec<_> = list.iter().map(|s| s.path.as_str()).collect();
+    paths.sort();
+    assert_eq!(
+        paths,
+        [
+            "Biology.ink",
+            "Courses/Plant cells.md",
+            "Lesson 1\u{A789} cells.md",
+            "biology (2).ink"
+        ]
+    );
+    assert!(
+        list.windows(2)
+            .all(|w| w[0].modified_ms >= w[1].modified_ms)
+    );
+
+    let book = lib.open_notebook(&notebook_id(&bio)).unwrap();
+    assert_eq!(book.title(), "Biology");
+    assert_eq!(book.layers().len(), 1);
+    let pages = book.pages();
+    assert_eq!(pages.len(), 1);
+    assert!(
+        dir.path()
+            .join("Biology.ink")
+            .join(format!("{}.inkj", pages[0].id))
+            .is_file()
+    );
+}
+
+#[test]
+fn add_stroke_save_and_reload() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let id = notebook_id(&lib.create_notebook("Physics").unwrap());
+    let book = lib.open_notebook(&id).unwrap();
+    let second = book
+        .add_page(PaperSize::A5, Orientation::Landscape)
+        .unwrap();
+    book.save().unwrap();
+
+    let page = book.open_page(&book.pages()[0].id).unwrap();
+    let first = page.add_stroke(stroke(10.0, "#1A1A1A")).unwrap();
+    let other = page.add_stroke(stroke(50.0, "#D62828")).unwrap();
+    assert!(page.has_unsaved_changes());
+    page.save().unwrap();
+    assert!(!page.has_unsaved_changes());
+    let expected = page.strokes();
+    assert_eq!(expected.len(), 2);
+    assert_eq!(expected[0].id, first);
+    assert_eq!(expected[1].id, other);
+    assert!(expected[0].z < expected[1].z);
+    assert_eq!(expected[0].author, lib.device_id().as_str());
+    let inkj = fs::read_to_string(page.path()).unwrap();
+    assert!(inkj.contains(first.as_str()));
+    drop((page, book, lib));
+
+    let lib = Library::open(dir.path()).unwrap();
+    let book = lib.open_notebook(&id).unwrap();
+    let pages = book.pages();
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[1].id, second);
+    assert_eq!(pages[1].size, "A5");
+    assert_eq!(pages[1].orientation, Orientation::Landscape);
+    let page = book.open_page(&pages[0].id).unwrap();
+    assert_eq!(page.strokes(), expected);
+    assert_eq!(page.width(), Some(595.28));
+    let landscape = book.open_page(&second).unwrap();
+    assert_eq!(landscape.width(), Some(595.28));
+    assert_eq!(landscape.height(), Some(419.53));
+
+    // Saving without changes leaves the file as it is.
+    let before = fs::read(page.path()).unwrap();
+    page.save().unwrap();
+    assert_eq!(fs::read(page.path()).unwrap(), before);
+
+    // Erase, recolor, move.
+    assert!(page.remove_stroke(&first));
+    assert!(!page.remove_stroke(&first));
+    let mut style = expected[1].style.clone();
+    style.color = Color::parse("#2A6F4E").unwrap();
+    assert!(page.set_stroke_style(&other, &style));
+    assert!(page.set_stroke_transform(&other, Some([1.0, 0.0, 0.0, 1.0, 5.0, -2.5])));
+    page.save().unwrap();
+    drop((page, book, lib));
+
+    let lib = Library::open(dir.path()).unwrap();
+    let book = lib.open_notebook(&id).unwrap();
+    let page = book.open_page(&book.pages()[0].id).unwrap();
+    let strokes = page.strokes();
+    assert_eq!(strokes.len(), 1);
+    assert_eq!(strokes[0].style.color.as_str(), "#2A6F4EFF");
+    assert_eq!(strokes[0].transform, Some([1.0, 0.0, 0.0, 1.0, 5.0, -2.5]));
+    assert_eq!(strokes[0].bbox().unwrap()[0], 55.0);
+}
+
+#[test]
+fn files_are_imported_when_the_crdt_log_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let id = notebook_id(&lib.create_notebook("Copied").unwrap());
+    let book = lib.open_notebook(&id).unwrap();
+    let page = book.open_page(&book.pages()[0].id).unwrap();
+    page.add_stroke(stroke(10.0, "#000000")).unwrap();
+    page.save().unwrap();
+    let expected = page.strokes();
+    let inkj = fs::read(page.path()).unwrap();
+    let book_json = fs::read(dir.path().join("Copied.ink/book.json")).unwrap();
+    drop((page, book, lib));
+
+    // A copy of the library without its .inkstead folder.
+    let copy = tempfile::tempdir().unwrap();
+    copy_dir(
+        &dir.path().join("Copied.ink"),
+        &copy.path().join("Copied.ink"),
+    );
+    let lib = Library::open(copy.path()).unwrap();
+    let book = lib.open_notebook(&id).unwrap();
+    let page = book.open_page(&book.pages()[0].id).unwrap();
+    assert_eq!(page.strokes(), expected);
+    assert!(page.has_unsaved_changes());
+    page.save().unwrap();
+    book.save().unwrap();
+    assert_eq!(fs::read(page.path()).unwrap(), inkj);
+    assert_eq!(
+        fs::read(copy.path().join("Copied.ink/book.json")).unwrap(),
+        book_json
+    );
+}
+
+#[test]
+fn unknown_fields_survive_the_crdt() {
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let id = notebook_id(&lib.create_notebook("Future").unwrap());
+    let book = lib.open_notebook(&id).unwrap();
+    let page_id = book.pages()[0].id.clone();
+    drop((book, lib));
+
+    // A newer app wrote fields this version does not know.
+    let path = dir
+        .path()
+        .join("Future.ink")
+        .join(format!("{page_id}.inkj"));
+    let text = fs::read_to_string(&path).unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    value["background"] = serde_json::json!({ "kind": "dots", "spacing": 12 });
+    value["strokes"] = serde_json::json!([{
+        "id": "s-future", "layer": "l-main", "z": "a0", "tool": "calligraphy",
+        "brush": { "formula": 3, "nib": 45 }, "color": "#112233FF", "width": 2,
+        "layout": ["x", "y", "t"], "pts": [100, 100, 0, 5, 5, 4],
+        "shape": { "kind": "line" }
+    }]);
+    fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+    fs::remove_dir_all(dir.path().join(".inkstead/crdt")).unwrap();
+
+    let lib = Library::open(dir.path()).unwrap();
+    let book = lib.open_notebook(&id).unwrap();
+    let page = book.open_page(&page_id).unwrap();
+    page.save().unwrap();
+    drop((page, book, lib));
+
+    // Reopen from the CRDT only and write the file again.
+    fs::remove_file(&path).unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    let book = lib.open_notebook(&id).unwrap();
+    let page = book.open_page(&page_id).unwrap();
+    page.save().unwrap();
+    let written: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(written["background"]["spacing"], 12);
+    let s = &written["strokes"][0];
+    assert_eq!(s["tool"], "calligraphy");
+    assert_eq!(s["brush"]["nib"], 45);
+    assert_eq!(s["shape"]["kind"], "line");
+    assert_eq!(
+        s["layout"],
+        serde_json::json!(["x", "y", "p", "alt", "azi", "t"])
+    );
+    assert_eq!(
+        s["pts"],
+        serde_json::json!([100, 100, -1, -1, -1, 0, 5, 5, 0, 0, 0, 4])
+    );
+}
+
+#[test]
+fn two_devices_edit_apart_and_merge() {
+    let dir_a = tempfile::tempdir().unwrap();
+    let dir_b = tempfile::tempdir().unwrap();
+    let (root_a, root_b) = (dir_a.path(), dir_b.path());
+
+    // Device A creates a notebook with one stroke; the folder syncs to B.
+    let lib = Library::open_with(root_a, device("d-ipad")).unwrap();
+    let id = notebook_id(&lib.create_notebook("Shared").unwrap());
+    let book = lib.open_notebook(&id).unwrap();
+    let page_id = book.pages()[0].id.clone();
+    let page = book.open_page(&page_id).unwrap();
+    let base = page.add_stroke(stroke(10.0, "#000000")).unwrap();
+    page.save().unwrap();
+    drop((page, book, lib));
+    copy_dir(root_a, root_b);
+
+    let lib_a = Library::open_with(root_a, device("d-ipad")).unwrap();
+    let lib_b = Library::open_with(root_b, device("d-tab")).unwrap();
+    let book_a = lib_a.open_notebook(&id).unwrap();
+    let book_b = lib_b.open_notebook(&id).unwrap();
+    let page_a = book_a.open_page(&page_id).unwrap();
+    let page_b = book_b.open_page(&page_id).unwrap();
+
+    // Offline on both devices: each writes a stroke and adds a page; A
+    // recolors the shared stroke while B moves it.
+    let from_a = page_a.add_stroke(stroke(100.0, "#D62828")).unwrap();
+    let from_b = page_b.add_stroke(stroke(200.0, "#2A6F4E")).unwrap();
+    let mut recolored = page_a.stroke(&base).unwrap().style;
+    recolored.color = Color::parse("#3355FF").unwrap();
+    page_a.set_stroke_style(&base, &recolored);
+    page_b.set_stroke_transform(&base, Some([1.0, 0.0, 0.0, 1.0, 20.0, 0.0]));
+    let page_a2 = book_a
+        .add_page(PaperSize::A4, Orientation::Portrait)
+        .unwrap();
+    let page_b2 = book_b
+        .add_page(PaperSize::Letter, Orientation::Portrait)
+        .unwrap();
+    book_b.set_title("Shared notes");
+    for result in [page_a.save(), page_b.save(), book_a.save(), book_b.save()] {
+        result.unwrap();
+    }
+    drop((page_a, page_b, book_a, book_b, lib_a, lib_b));
+
+    // Logs sync in both directions; both devices reopen.
+    sync_logs(root_a, root_b);
+    let mut files = Vec::new();
+    for (root, name) in [(root_a, "d-ipad"), (root_b, "d-tab")] {
+        let lib = Library::open_with(root, device(name)).unwrap();
+        let book = lib.open_notebook(&id).unwrap();
+        assert_eq!(book.title(), "Shared notes");
+        let pages: Vec<_> = book.pages().into_iter().map(|p| p.id).collect();
+        assert_eq!(pages.len(), 3);
+        assert_eq!(pages[0], page_id);
+        assert!(pages.contains(&page_a2) && pages.contains(&page_b2));
+        book.save().unwrap();
+
+        let page = book.open_page(&page_id).unwrap();
+        let strokes = page.strokes();
+        let ids: Vec<_> = strokes.iter().map(|s| s.id.clone()).collect();
+        assert_eq!(ids.len(), 3);
+        assert!(ids.contains(&base) && ids.contains(&from_a) && ids.contains(&from_b));
+        let shared = page.stroke(&base).unwrap();
+        assert_eq!(shared.style.color.as_str(), "#3355FFFF");
+        assert_eq!(shared.transform, Some([1.0, 0.0, 0.0, 1.0, 20.0, 0.0]));
+        page.save().unwrap();
+        // The other device's new page has its file only on that device;
+        // opening it here builds it from the merged log.
+        for p in [&page_a2, &page_b2] {
+            book.open_page(p).unwrap().save().unwrap();
+        }
+        files.push((
+            fs::read(root.join("Shared.ink/book.json")).unwrap(),
+            fs::read(page.path()).unwrap(),
+            strokes,
+        ));
+    }
+    // Both devices end with byte-identical files.
+    assert_eq!(files[0], files[1]);
+}
+
+#[test]
+fn page_documents_merge_through_updates() {
+    let dir_a = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(dir_a.path(), device("d-a")).unwrap();
+    let id = notebook_id(&lib.create_notebook("Live").unwrap());
+    let book = lib.open_notebook(&id).unwrap();
+    let page_id = book.pages()[0].id.clone();
+    let a = book.open_page(&page_id).unwrap();
+    let b = book.open_page(&page_id).unwrap();
+
+    let sa = a.add_stroke(stroke(1.0, "#000000")).unwrap();
+    let sb = b.add_stroke(stroke(2.0, "#000000")).unwrap();
+    // Both devices picked the same order key; the id breaks the tie the same
+    // way on both.
+    assert_eq!(a.stroke(&sa).unwrap().z, b.stroke(&sb).unwrap().z);
+
+    let to_b = a.encode_since(&b.state_vector()).unwrap();
+    let to_a = b.encode_since(&a.state_vector()).unwrap();
+    a.apply_update(&to_a).unwrap();
+    b.apply_update(&to_b).unwrap();
+    assert_eq!(a.strokes(), b.strokes());
+    assert_eq!(a.strokes().len(), 2);
+    assert_eq!(a.to_inkj().to_json(), b.to_inkj().to_json());
+
+    // Applying the same update again changes nothing.
+    b.apply_update(&to_b).unwrap();
+    assert_eq!(b.strokes().len(), 2);
+    assert!(a.apply_update(b"not an update").is_err());
+}
+
+#[test]
+fn notes_save_reload_and_merge() {
+    let dir_a = tempfile::tempdir().unwrap();
+    let dir_b = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(dir_a.path(), device("d-a")).unwrap();
+    let id = lib.create_note("Plan").unwrap().id;
+    let note = lib.open_note(&id).unwrap();
+    assert_eq!(note.text(), "# Plan\n");
+    note.insert(7, "Buy pens\n").unwrap();
+    note.save().unwrap();
+    drop((note, lib));
+    copy_dir(dir_a.path(), dir_b.path());
+
+    let lib_a = Library::open_with(dir_a.path(), device("d-a")).unwrap();
+    let lib_b = Library::open_with(dir_b.path(), device("d-b")).unwrap();
+    let a = lib_a.open_note(&id).unwrap();
+    let b = lib_b.open_note(&id).unwrap();
+    // UTF-16 offsets: "é" and "😀" count as 1 and 2 units.
+    a.insert(a.len_utf16(), "Café 😀\n").unwrap();
+    b.insert(2, "Weekly ").unwrap();
+    b.delete(0, 2).unwrap();
+    assert!(a.insert(1000, "x").is_err());
+    a.save().unwrap();
+    b.save().unwrap();
+    drop((a, b, lib_a, lib_b));
+
+    sync_logs(dir_a.path(), dir_b.path());
+    for (root, name) in [(dir_a.path(), "d-a"), (dir_b.path(), "d-b")] {
+        let lib = Library::open_with(root, device(name)).unwrap();
+        let note = lib.open_note(&id).unwrap();
+        assert_eq!(note.text(), "Weekly Plan\nBuy pens\nCafé 😀\n");
+        assert_eq!(note.len_utf16(), 29);
+        note.save().unwrap();
+        assert_eq!(fs::read_to_string(note.path()).unwrap(), note.text());
+    }
+    let lib = Library::open(dir_a.path()).unwrap();
+    assert!(lib.open_note("../outside.md").is_err());
+    assert!(lib.open_note(".inkstead/x.md").is_err());
+    assert!(lib.open_note("missing.md").is_err());
+}

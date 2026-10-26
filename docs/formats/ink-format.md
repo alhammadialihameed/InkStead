@@ -1,0 +1,210 @@
+# Ink format (`.inkj`), version 1
+
+Every handwritten page is one `.inkj` file: plain UTF-8 JSON that any program can read. This document describes version 1 exactly as `inkstead-core` reads and writes it (`core/crates/inkstead-core/src/ink/`). The folder around the page files is described in [library-format.md](library-format.md).
+
+## Where page files live
+
+A notebook is a folder `Name.ink/`. Each page is `Name.ink/<page-id>.inkj`, where the page id is `p-` followed by a ULID, for example `p-01JBX4Q8RW3KZ5V7N2M4C6T8E0.inkj`. The page order is not in the page files; it is in `book.json` (see [library-format.md](library-format.md#bookjson)).
+
+## Example
+
+```json
+{
+  "format": "inkj",
+  "version": 1,
+  "generator": "Inkstead 0.1.0",
+  "page": {
+    "id": "p-01JBX4Q8RW3KZ5V7N2M4C6T8E0",
+    "width": 595.28,
+    "height": 841.89,
+    "unit": "pt"
+  },
+  "strokes": [
+    {
+      "id": "s-01JBX4R2D9F0A7Q1W5Y3H8K6M2",
+      "layer": "l-main",
+      "z": "a0",
+      "tool": "fountain",
+      "brush": {
+        "formula": 1,
+        "smoothing": 30,
+        "taper": true
+      },
+      "color": "#1A1A1AFF",
+      "width": 1.98,
+      "lineStyle": "solid",
+      "created": 1761390000123,
+      "author": "d-01JBX4P0000000000000000000",
+      "layout": ["x", "y", "p", "alt", "azi", "t"],
+      "encoding": "delta",
+      "pts": [12050, 30400, 412, 5200, 13500, 0, 35, 12, 20, 0, -10, 4, 41, 15, 18, -5, -8, 4],
+      "bbox": [120.5, 304.0, 121.26, 304.27],
+      "group": "g-1"
+    }
+  ],
+  "objects": []
+}
+```
+
+The stroke has three points. Decoded:
+
+| Point | x (pt) | y (pt) | pressure | altitude | azimuth | t (ms) |
+|---|---|---|---|---|---|---|
+| 1 | 120.50 | 304.00 | 0.412 | 52.00° | 135.00° | 0 |
+| 2 | 120.85 | 304.12 | 0.432 | 52.00° | 134.90° | 4 |
+| 3 | 121.26 | 304.27 | 0.450 | 51.95° | 134.82° | 8 |
+
+`group` is not a field this version knows. It is kept as it is (see [Unknown fields](#unknown-fields)). This exact file is the test fixture `core/crates/inkstead-core/tests/fixtures/example.inkj`, and reading and rewriting it gives the same bytes.
+
+## Top level
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `format` | string | yes | Always `"inkj"`. Any other value: the file is refused. |
+| `version` | integer | yes | Format version, `1`. A file with a higher version is refused by this core (the apps open it read-only with "Created with a newer version of Inkstead"). |
+| `generator` | string | no | The program that wrote the file. The core writes `"Inkstead <core version>"` with no platform name, so iPad, Android and HarmonyOS write identical bytes. When missing, it reads as `""`. |
+| `page` | object | yes | See [Page](#page). |
+| `strokes` | array | no | See [Strokes](#strokes). Missing means none. |
+| `objects` | array | no | Text boxes, images, stickers and other objects. See [Objects](#objects). Missing means none. |
+
+## Page
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | string | yes | The page id, the same as the file name without `.inkj`. |
+| `width` | number or null | yes | Paper width in pt. `null` for a page that is infinite in that direction. |
+| `height` | number or null | yes | Paper height in pt. `null` for a page that is infinite in that direction. |
+| `unit` | string | no | Always `"pt"` (1/72 inch). Missing reads as `"pt"`; any other value is refused. |
+
+Sizes the core creates, in pt (portrait; landscape swaps them): A4 595.28 × 841.89, A5 419.53 × 595.28, Letter 612 × 792.
+
+## Strokes
+
+A stroke is a committed line of ink (after pen-up). Nothing is stored while the pen is still down.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | string | no | Stroke id, unique across devices: `s-` followed by a ULID (time plus randomness). When missing, the reader assigns a new id. |
+| `layer` | string | no | Layer id, defined in `book.json`. Missing reads as `"l-main"`. |
+| `z` | string | no | Order within the layer, a fractional index key (see [Order keys](#order-keys)). Missing or invalid: the reader assigns a key after the highest one seen earlier in the file. |
+| `tool` | string | yes | Pen type: `ballpoint`, `fountain`, `pencil`, `highlighter`. Other values are kept and written back unchanged. |
+| `brush` | object | no | Pen parameters, see below. Missing reads as `{ "formula": 1, "smoothing": 0, "taper": false }`. |
+| `color` | string | yes | sRGB color `#RRGGBBAA`. Readers also accept `#RRGGBB` (alpha `FF`) and lowercase hex; writers always write eight uppercase hex digits. |
+| `colorP3` | array of 4 numbers | no | Display P3 color `[r, g, b, a]`, each 0 to 1, for wide-gamut colors. `color` is the sRGB fallback. Written only when set. |
+| `opacity` | number | no | Stroke opacity 0 to 1, on top of the color's alpha. Missing means 1. Written only when set. |
+| `width` | number | yes | Base width in pt. |
+| `lineStyle` | string | no | `solid`, `dashed` or `dotted`; other values are kept. Missing reads as `"solid"`. |
+| `created` | integer | no | Creation time, Unix milliseconds. Missing reads as `0`. |
+| `author` | string | no | Id of the device (`d-...`) or person that made the stroke. Missing reads as `""`. |
+| `transform` | array of 6 numbers | no | Affine transform `[a, b, c, d, e, f]` applied to the points after a lasso move, scale or rotate: `x' = a·x + c·y + e`, `y' = b·x + d·y + f`, with `e` and `f` in pt. Written only when set. |
+| `layout` | array of strings | yes | The channel of each value in `pts`, see [Points](#points). |
+| `encoding` | string | no | `"delta"` or `"absolute"`. Missing reads as `"delta"`. Any other value is refused. |
+| `pts` | array of integers | yes | The points, flattened. |
+| `bbox` | array of 4 numbers | no | `[minX, minY, maxX, maxY]` in pt: the box around the sampled points after `transform`, rounded to 0.01 pt. It does not include the stroke width. It is only a lookup aid: readers ignore it and writers recompute it. Written for every stroke that has points. |
+
+`brush`:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `formula` | integer | no | Version of the pen geometry formula the stroke was drawn with, so a later improvement never changes old strokes. Missing reads as `1`. |
+| `smoothing` | integer | no | Smoothing strength, 0 to 100. Missing reads as `0`. |
+| `taper` | boolean | no | Tapered start and end. Missing reads as `false`. |
+
+Unknown `brush` fields are kept.
+
+### Points
+
+Each point is a set of integer channels. `layout` names the channels in the order they appear in `pts`, and `pts` holds the values of point 1, then point 2, and so on, so `pts` has `layout.length × number of points` values.
+
+| Channel | Unit | Range | Unknown |
+|---|---|---|---|
+| `x` | 1/100 pt from the left edge of the page | any integer | always present |
+| `y` | 1/100 pt from the top edge of the page (y grows downward) | any integer | always present |
+| `p` | pressure, normalized: 0 = barely touching, 1000 = the pen's maximum | 0 to 1000 | `-1` |
+| `alt` | altitude in 1/100 degree: 0 = pen flat on the glass, 9000 = upright | 0 to 9000 | `-1` |
+| `azi` | azimuth in 1/100 degree, the direction the pen leans, clockwise from the page's +x axis as seen on screen | 0 to 35999 | `-1` |
+| `t` | milliseconds since the stroke's first point | 0 and up | `0` when the channel is missing |
+| `roll` | barrel roll in 1/100 degree (Apple Pencil Pro) | 0 to 35999 | `-1` |
+
+Tilt is stored as altitude: a pen tilted 30° away from upright has an altitude of 60° (`alt` 6000). Pressure `-1` means the pen reported no pressure and the stored shape does not depend on it; a core that simulates pressure from speed still writes `-1`. Values are integers so that a stroke has exactly the same numbers on every device; the platform rounds to the nearest unit before handing points to the core.
+
+Encodings:
+
+- `delta`: the first point holds absolute values; every following point holds, per channel, the difference from the previous point. Unknown values take part like any other number: going from `412` to unknown is `-413`.
+- `absolute`: every point holds absolute values.
+
+Readers:
+
+- `layout` must contain `x` and `y`; otherwise the file is refused.
+- Channels in `layout` that this version does not know are skipped. They are not written back (see [Limits of version 1 in M0](#limits-of-version-1-in-m0)).
+- Channels missing from `layout` read as their unknown value.
+- `pts.length` must be a multiple of `layout.length`; otherwise the file is refused.
+
+Writers (the core) always write `"encoding": "delta"` and the layout `["x", "y", "p", "alt", "azi", "t"]`, with `"roll"` appended when any point of that stroke has a known roll.
+
+### Order keys
+
+`z` is a fractional index: a string that sorts with plain byte comparison, so a stroke can be placed between two others without renumbering anything. The keys use the base-62 digits `0-9A-Za-z`; the first key is `a0`, keys appended after it are `a1`, `a2`, ..., and the key between `a0` and `a1` is `a0V`. This is the scheme of David Greenspan's "Implementing Fractional Indexing", the same as the `fractional-indexing` JavaScript package. Strokes are drawn from the lowest key up within their layer; layers are drawn in the order given in `book.json`. Two strokes with the same key (written on two devices at the same moment) are ordered by `id`.
+
+## Objects
+
+`objects` holds text boxes, images, stickers, tables and connectors (PAG-15 to PAG-21). Version 1 of the core does not interpret them yet. It keeps every object as it is, with one rule: each object must have a string `id`, and a reader adds `"id": "o-<ULID>"` to an object that has none.
+
+## Unknown fields
+
+Readers ignore fields they don't know and writers keep them. This applies to the top level, `page`, each stroke, each stroke's `brush` and each object. New optional fields do not change `version`; only a change that older readers would misread does.
+
+## How the core writes a file
+
+The output is deterministic, so the same content gives the same bytes on every platform:
+
+1. Two-space indentation. Arrays that contain only numbers, strings, booleans or `null` stay on one line, with `", "` between values. Empty arrays and objects are `[]` and `{}`. The file ends with a newline.
+2. Known fields come in the order of the tables above; optional fields that are not set are left out (`colorP3`, `opacity`, `transform`, `bbox` when a stroke has no points).
+3. Unknown fields come after the known fields of the same object, sorted by name. An object in `objects` has all its fields sorted by name.
+4. Strokes are sorted by `z`, then `id`. Objects are sorted by their `z` field (missing counts as `""`), then `id`.
+5. Numbers are written in the shortest form that reads back to the same value (`1.98`, `304.0`). Integers stay integers.
+6. The file is written atomically: to `.<name>.inkstead-tmp` in the same folder, synced to disk, then renamed over the old file. When the content has not changed, the file is not touched.
+
+## The page in the CRDT
+
+The `.inkj` file is the readable mirror. The source of truth is a Yrs document with id `page:<page-id>`, stored in the CRDT log (see [library-format.md](library-format.md#crdt-log)). Its root types:
+
+| Root | Type | Content |
+|---|---|---|
+| `meta` | map | `schema` (integer, 1), `width`, `height` (number or null), `extra` and `pageExtra` (unknown top-level and `page` fields, when there are any) |
+| `strokes` | map | stroke id → nested map, see below |
+| `objects` | map | object id → the object as one value |
+
+Each stroke is a nested map:
+
+| Key | Value |
+|---|---|
+| `d` | the points, a binary block (below). Never changes after the stroke is added. |
+| `style` | one value with `tool`, `brush`, `color`, `colorP3`, `opacity`, `width`, `lineStyle`, using the same names and values as the file. A recolor or width change replaces it. |
+| `layer` | layer id |
+| `z` | order key |
+| `created`, `author` | as in the file |
+| `xf` | the transform, 6 numbers, when set |
+| `extra` | unknown stroke fields, when there are any |
+
+Keeping `xf`, `style`, `layer` and `z` as separate keys means that a move on one device and a recolor on another both survive the merge. Adding a stroke is one transaction that sets one key of `strokes`; erasing a whole stroke deletes that key.
+
+The binary point block `d`:
+
+```text
+byte 0   version, 1
+byte 1   channel mask: bit 0 x, bit 1 y, bit 2 p, bit 3 alt, bit 4 azi, bit 5 t, bit 6 roll
+varint   number of points (unsigned LEB128)
+then     for each point, for each channel in the mask from the lowest bit up:
+         the difference from the previous point's value in that channel
+         (the first point is relative to 0), zigzag-encoded, as unsigned LEB128
+```
+
+The core writes mask `0x3F`, or `0x7F` when any point has a known roll. Channels missing from the mask read as their unknown value; `x` and `y` must be present.
+
+## Limits of version 1 in M0
+
+- Channels in `layout` that this version does not know are dropped when the core rewrites the file.
+- A stroke in the CRDT that this core cannot decode (written by a newer version) stays in the CRDT but is left out of the file.
+- The `.svg` preview next to each page, external-change detection (PEN-16 step 4) and the JSON Schema `ink-format.schema.json` come with M1.
+- Stroke ids are a full ULID (`s-` and 26 characters), not the 12 characters mentioned in the PEN-16 summary.

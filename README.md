@@ -2,7 +2,7 @@
 
 An open source notes app for pen tablets. Handwriting, Markdown, PDF and EPUB live in one library made of plain files, and everything syncs live between iPad, Android and Huawei tablets.
 
-Inkstead is in the planning stage. There is no usable build yet.
+Inkstead is in early development: the app shells and the shared core are being built (milestone M0 in the [roadmap](ROADMAP.md)). There is no usable build yet.
 
 ## What it will do
 
@@ -34,6 +34,7 @@ The UI and the ink engine are native on each platform. Storage, Markdown, search
 - [Roadmap](ROADMAP.md)
 - [Feature spec](docs/spec/00-overview.md)
 - [Decisions](docs/spec/decisions.md)
+- [Contributing](CONTRIBUTING.md)
 
 ## License
 

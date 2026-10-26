@@ -1,0 +1,6 @@
+{
+  "name": "libinkstead_ohos.so",
+  "types": "./index.d.ts",
+  "version": "0.1.0",
+  "description": "Type declarations for the N-API module of the Rust core (core/crates/inkstead-ohos)."
+}
