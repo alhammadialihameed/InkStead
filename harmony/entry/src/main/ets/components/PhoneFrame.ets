@@ -13,7 +13,7 @@ const NOTES_TAB = 1;
 @Component
 export struct PhoneFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @State tabIndex: number = NOTES_TAB;
+  @State currentTab: number = NOTES_TAB;
   @Prop columns: number = 2;
   onOpenSettings: () => void = () => {
   };
@@ -21,7 +21,7 @@ export struct PhoneFrame {
   };
 
   build() {
-    Tabs({ barPosition: BarPosition.End, index: this.tabIndex }) {
+    Tabs({ barPosition: BarPosition.End, index: this.currentTab }) {
       ForEach(PHONE_TABS, (tab: NavItem, index: number) => {
         TabContent() {
           Column() {
@@ -44,7 +44,7 @@ export struct PhoneFrame {
     .barBackgroundColor(this.c().surfaceRaised)
     .divider({ strokeWidth: 1, color: this.c().outline })
     .onChange((index: number) => {
-      this.tabIndex = index;
+      this.currentTab = index;
     })
     .id('tabBar')
   }
@@ -64,7 +64,7 @@ export struct PhoneFrame {
   }
 
   private tabColor(index: number): string {
-    return index === this.tabIndex ? this.c().accent : this.c().onSurfaceMuted;
+    return index === this.currentTab ? this.c().accent : this.c().onSurfaceMuted;
   }
 
   private c(): ThemeColors {
