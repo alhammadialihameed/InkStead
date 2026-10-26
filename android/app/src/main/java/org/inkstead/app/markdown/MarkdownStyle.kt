@@ -15,6 +15,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.MdSpanKind
@@ -45,6 +46,7 @@ data class MarkdownColors(
 
 /** The base text style of the editor: Markdown body from the tokens. */
 val MarkdownBodyStyle = TextStyle(
+    fontFamily = ReadingFont,
     fontSize = InkTokens.TypeSize.mdBody,
     lineHeight = InkTokens.LineHeight.mdBody,
     fontWeight = InkTokens.FontWeights.mdBody,

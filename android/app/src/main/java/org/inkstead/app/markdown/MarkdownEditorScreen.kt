@@ -83,6 +83,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -585,7 +586,7 @@ private fun NoteTitleBar(
             )
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

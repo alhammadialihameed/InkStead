@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorMessage
 import org.inkstead.app.ink.EditorState
@@ -341,7 +342,7 @@ private fun TitleBar(
             )
             Text(
                 state.notebookTitle,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = ReadingFont),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

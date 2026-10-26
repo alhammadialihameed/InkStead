@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { readingFontCss } from '../design/ReadingFontCss';
 
 /** '#AARRGGBB' (ArkUI order) to a CSS color. */
 export function cssColor(token: string): string {
@@ -21,9 +22,9 @@ export function cssColor(token: string): string {
  * right. No scripts run (JavaScript is off in the Web component too).
  */
 export function readingDocument(body: string, colors: ThemeColors, lang: string, rtl: boolean): string {
-  const css = `
+  const css = `${readingFontCss()}
 html, body { margin: 0; padding: 0; background: ${cssColor(colors.surface)}; }
-body { color: ${cssColor(colors.onSurface)}; font-family: system-ui, -apple-system, sans-serif;
+body { color: ${cssColor(colors.onSurface)}; font-family: "Inkstead Text", serif;
   font-size: ${TypeSize.mdBody}px; line-height: ${(LineHeight.mdBody / TypeSize.mdBody).toFixed(3)};
   -webkit-text-size-adjust: 100%; }
 article { max-width: 720px; margin: 0 auto; padding: ${Spacing.s4}px ${Spacing.s6}px ${Spacing.s12}px; }

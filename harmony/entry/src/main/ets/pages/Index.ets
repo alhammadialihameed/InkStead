@@ -5,6 +5,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Handoff, LibraryItem } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { PhoneFrame } from '../components/PhoneFrame';
+import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
@@ -51,6 +52,7 @@ struct Index {
   private noteHistory: string[] = [];
 
   aboutToAppear(): void {
+    ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     this.scheduleReindex();
   }

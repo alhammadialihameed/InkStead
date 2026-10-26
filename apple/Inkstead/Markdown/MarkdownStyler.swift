@@ -56,9 +56,7 @@ struct MarkdownTheme {
     }
 
     func serif(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
-        let base = UIFont.systemFont(ofSize: size * scale, weight: weight)
-        guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
-        return UIFont(descriptor: descriptor, size: size * scale)
+        ReadingFont.uiFont(size: size * scale, weight: weight)
     }
 
     func mono(_ size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
@@ -201,6 +199,10 @@ enum MarkdownStyler {
     private static func addTrait(_ trait: UIFontDescriptor.SymbolicTraits, storage: NSTextStorage, range: NSRange) {
         storage.enumerateAttribute(.font, in: range) { value, subrange, _ in
             guard let font = value as? UIFont else { return }
+            if let reading = ReadingFont.adding(trait, to: font) {
+                storage.addAttribute(.font, value: reading, range: subrange)
+                return
+            }
             let traits = font.fontDescriptor.symbolicTraits.union(trait)
             if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
                 storage.addAttribute(.font, value: UIFont(descriptor: descriptor, size: font.pointSize), range: subrange)
