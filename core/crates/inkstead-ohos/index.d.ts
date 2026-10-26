@@ -120,9 +120,14 @@ export class InkLibrary {
   // M3: PDF and EPUB (see InkDocument).
   /** A PDF or EPUB by library path; the same object while it is open. Throws. */
   openDocument(path: string): InkDocument;
-  /** DOC-12 core route; needs PDFium, so it throws on HarmonyOS (print with ArkWeb instead). */
+  /** DOC-12 core route: a text-only PDF in Inkstead Text (Arabic shaped), written without PDFium; works on HarmonyOS. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
-  /** Keys: source-url, saved, author, published, source-original, conversion-method. */
+  /**
+   * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
+   * Keys: source-url, saved, author, published (web pages), source-original,
+   * conversion-method (Office files); other keys are ignored. Throws when the
+   * lists differ in length or the path is not a PDF or EPUB.
+   */
   setDocumentMeta(path: string, keys: string[], values: string[]): void;
   /** An EPUB's cover image (PDF thumbnails need PDFium). */
   documentThumbnail(path: string, maxPx: number): Uint8Array;

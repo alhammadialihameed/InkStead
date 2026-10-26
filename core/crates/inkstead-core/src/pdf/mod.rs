@@ -612,19 +612,14 @@ fn flat(c: char) -> char {
     if c == '\r' || c == '\n' { ' ' } else { c }
 }
 
-/// Makes a PDF with one page per image-free text block layout: used by the
-/// web page import (DOC-12) when no system web view made the PDF.
-#[cfg(feature = "pdfium")]
+/// Makes a text-only PDF from reader-view blocks: used by the web page
+/// import (DOC-12) when no system web view made the PDF. Written by the
+/// core itself, with or without PDFium (HarmonyOS builds have none).
 pub(crate) fn text_pdf(title: &str, blocks: &[crate::document::web::Block]) -> Result<Vec<u8>> {
     layout::text_pdf(title, blocks)
 }
 
-#[cfg(not(feature = "pdfium"))]
-pub(crate) fn text_pdf(_title: &str, _blocks: &[crate::document::web::Block]) -> Result<Vec<u8>> {
-    Err(no_engine())
-}
-
-#[cfg(feature = "pdfium")]
+mod font;
 mod layout;
 
 /// The path of the PDF, for messages.

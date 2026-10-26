@@ -334,6 +334,105 @@ fn ink_margin_and_export() {
     assert!(doc.export_pdf(&dir.path().join("text.pdf"), true).is_err());
 }
 
+/// DOC-05 on a page with `/Rotate 90` (text.pdf page index 1: media box
+/// 841.89 x 595.28, visible 595.28 x 841.89): the margin is on the right of
+/// the visible page, and ink drawn there lands there in both export kinds.
+#[cfg(feature = "pdfium")]
+#[test]
+fn margin_on_a_rotated_page() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    let (w, h) = doc.page_size(1).unwrap();
+    assert!(
+        (w - 595.28).abs() < 0.5 && (h - 841.89).abs() < 0.5,
+        "{w} x {h}"
+    );
+    let margin = 120.0;
+    let (book, page) = doc.ink_page(1).unwrap();
+    {
+        let nb = lock(&book);
+        let editor = nb.open_editor(&page).unwrap();
+        let mut editor = lock(&editor);
+        // A thick horizontal stroke in the margin, from x 620 to 700 at
+        // y 300, and one on the page near its top left corner.
+        for (x0, y) in [(620.0, 300.0), (60.0, 40.0)] {
+            let points: Vec<InkPoint> = (0..17)
+                .map(|i| InkPoint::new(x0 + f64::from(i) * 5.0, y, i * 8).with_pressure(1.0))
+                .collect();
+            let style =
+                StrokeStyle::for_pen(Tool::Ballpoint, Color::parse("#000000").unwrap(), 6.0);
+            editor.add_stroke(style, points).unwrap();
+        }
+        editor.save().unwrap();
+    }
+    doc.set_margin(1, margin).unwrap();
+    doc.save().unwrap();
+
+    for flatten in [true, false] {
+        let out = dir.path().join(format!("rotated-{flatten}.pdf"));
+        doc.export_pdf(&out, flatten).unwrap();
+        let pdf = PdfFile::open(&out).unwrap();
+        let (ew, eh) = pdf.page_size(1).unwrap();
+        assert!(
+            (ew - (w + margin)).abs() < 0.5 && (eh - h).abs() < 0.5,
+            "flatten {flatten}: {ew} x {eh}"
+        );
+        // The other pages keep their size.
+        let (w0, h0) = pdf.page_size(0).unwrap();
+        assert!((w0 - 595.28).abs() < 0.5 && (h0 - 841.89).abs() < 0.5);
+        // The PDF's own text stays where it was, inside the old page.
+        let lines = pdf.lines(1).unwrap();
+        let line = lines.iter().find(|l| l.text.contains("membrane")).unwrap();
+        let orig = PdfFile::open(&dir.path().join("text.pdf")).unwrap();
+        let orig_lines = orig.lines(1).unwrap();
+        let orig_line = orig_lines
+            .iter()
+            .find(|l| l.text.contains("membrane"))
+            .unwrap();
+        for (a, b) in line.boxes.iter().zip(&orig_line.boxes) {
+            for k in 0..4 {
+                assert!((a[k] - b[k]).abs() < 0.5, "{a:?} vs {b:?}");
+            }
+        }
+        // Render at 1 px per point and look for the ink.
+        let png = pdf.render(1, 1.0, None).unwrap();
+        let decoder = png::Decoder::new(std::io::Cursor::new(png));
+        let mut reader = decoder.read_info().unwrap();
+        let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut buf).unwrap();
+        let (iw, ih) = (info.width as usize, info.height as usize);
+        assert!((iw as f64 - (w + margin)).abs() < 2.0, "image {iw} x {ih}");
+        let channels = info.line_size / iw;
+        let dark = |x: usize, y: usize| {
+            let i = y * info.line_size + x * channels;
+            buf[i] < 80 && buf[i + 1] < 80 && buf[i + 2] < 80
+        };
+        let dark_near =
+            |cx: usize, cy: usize| (cx - 2..=cx + 2).any(|x| (cy - 2..=cy + 2).any(|y| dark(x, y)));
+        assert!(
+            dark_near(660, 300),
+            "flatten {flatten}: no ink in the margin"
+        );
+        assert!(dark_near(100, 40), "flatten {flatten}: no ink on the page");
+        // Nothing dark where a wrongly placed margin stroke would be.
+        assert!(!dark_near(660, 800) && !dark_near(40, 300));
+        // The margin's paper: ruled lines in the template color, in the
+        // margin only.
+        let bluish = |x: usize, y: usize| {
+            let i = y * info.line_size + x * channels;
+            u16::from(buf[i + 2]) > u16::from(buf[i]) + 15 && buf[i] > 120
+        };
+        assert!(
+            (0..ih).any(|y| bluish(680, y)),
+            "flatten {flatten}: no paper"
+        );
+        assert!(!(0..ih).any(|y| bluish(500, y)));
+    }
+}
+
 #[test]
 fn fills_in_forms() {
     if !engine() {
@@ -553,9 +652,72 @@ fn reads_an_epub() {
     assert!(!md.contains("source-pages"));
 }
 
+/// Checks a PDF the core wrote without any PDF library: the cross
+/// reference table points at every object, and returns the page count and
+/// the text of all streams, inflated.
+fn check_pdf_structure(bytes: &[u8]) -> (usize, String) {
+    use std::io::Read as _;
+    assert!(bytes.starts_with(b"%PDF-1.7\n"));
+    let text = String::from_utf8_lossy(bytes);
+    let tail_at = bytes.windows(6).rposition(|w| w == b"\nxref\n").unwrap() + 1;
+    let tail = std::str::from_utf8(&bytes[tail_at..]).unwrap();
+    let sx = tail.rfind("startxref\n").unwrap();
+    let xref: usize = tail[sx + 10..].lines().next().unwrap().parse().unwrap();
+    assert_eq!(xref, tail_at);
+    let mut rows = tail.lines().skip(1);
+    let count: usize = rows.next().unwrap()[2..].parse().unwrap();
+    assert_eq!(rows.next().unwrap(), "0000000000 65535 f ");
+    for id in 1..count {
+        let row = rows.next().unwrap();
+        assert_eq!(row.len(), 19, "{row:?}");
+        let at: usize = row[..10].parse().unwrap();
+        let head = format!("{id} 0 obj\n");
+        assert_eq!(&bytes[at..at + head.len()], head.as_bytes(), "object {id}");
+    }
+    assert!(tail.contains(&format!("/Size {count} /Root 1 0 R")));
+    let pages = text.matches("/Type /Page ").count();
+    assert!(text.contains(&format!("/Count {pages}")));
+    let find = |hay: &[u8], needle: &[u8], from: usize| {
+        hay[from..]
+            .windows(needle.len())
+            .position(|w| w == needle)
+            .map(|p| p + from)
+    };
+    let rfind = |hay: &[u8], needle: &[u8], end: usize| {
+        hay[..end].windows(needle.len()).rposition(|w| w == needle)
+    };
+    let mut streams = String::new();
+    let mut from = 0;
+    while let Some(pos) = find(bytes, b">>\nstream\n", from) {
+        let start = pos + 10;
+        let dict_start = rfind(bytes, b"<< /Length ", start).unwrap();
+        let len: usize = std::str::from_utf8(&bytes[dict_start + 11..dict_start + 30])
+            .unwrap_or_else(|e| {
+                std::str::from_utf8(&bytes[dict_start + 11..dict_start + 11 + e.valid_up_to()])
+                    .unwrap()
+            })
+            .split(' ')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        let mut out = Vec::new();
+        flate2::read::ZlibDecoder::new(&bytes[start..start + len])
+            .read_to_end(&mut out)
+            .unwrap();
+        assert_eq!(&bytes[start + len..start + len + 10], b"\nendstream");
+        if !out.starts_with(b"\0\x01\0\0") {
+            streams.push_str(&String::from_utf8_lossy(&out));
+        }
+        from = start + len;
+    }
+    (pages, streams)
+}
+
 #[test]
 fn web_page_to_pdf() {
-    if !engine() {
+    // A build with the pdfium feature needs the library to open PDFs.
+    if cfg!(feature = "pdfium") && !engine() {
         return;
     }
     let (dir, lib) = library_with(&[]);
@@ -572,8 +734,131 @@ fn web_page_to_pdf() {
         "{md}"
     );
     assert!(md.contains("saved: \"") && md.contains("author: \"A. Writer\""));
+    let (pages, streams) =
+        check_pdf_structure(&std::fs::read(dir.path().join("Cells.pdf")).unwrap());
+    assert_eq!(pages, 1);
+    assert!(streams.contains("/CIDInit") && streams.contains("] TJ\n"));
+    // "m" of "membrane" is in the ToUnicode map.
+    assert!(streams.contains("> <006D>"), "{streams}");
+
+    // Arabic, right to left, more than one page.
+    let body: String = (0..60)
+        .map(|_| "<p>الخلية هي أصغر وحدة في الحياة، وكل الكائنات الحية مكونة من خلايا. Cell 42.</p>")
+        .collect();
+    let html = format!(
+        r#"<html dir="rtl" lang="ar"><head><title>الخلية</title></head><body><article><h1>الخلية</h1>{body}</article></body></html>"#
+    );
+    let item = lib
+        .import_web_page("https://example.org/ar", &html, "")
+        .unwrap();
+    assert_eq!(item.path, "الخلية.pdf");
+    let bytes = std::fs::read(dir.path().join("الخلية.pdf")).unwrap();
+    let (pages, streams) = check_pdf_structure(&bytes);
+    assert!(pages >= 2, "{pages}");
+    // Lam alef as one glyph standing for two characters.
+    assert!(streams.contains("> <06270644>"), "{streams}");
+    assert!(String::from_utf8_lossy(&bytes).contains("/Encoding /Identity-H"));
+    let md = md_of(dir.path(), "الخلية.pdf");
+    assert!(
+        md.contains("source-url: \"https://example.org/ar\""),
+        "{md}"
+    );
+
+    if !cfg!(feature = "pdfium") {
+        return;
+    }
     let doc = lib.open_document("Cells.pdf").unwrap();
     assert_eq!(doc.search("membrane", 5).unwrap().len(), 1);
+    assert_eq!(doc.page_count(), 1);
+    let doc = lib.open_document("الخلية.pdf").unwrap();
+    assert!(doc.page_count() >= 2);
+    let lines = doc.page_text(0).unwrap();
+    let all: String = lines.iter().map(|l| l.text.clone() + "\n").collect();
+    assert!(all.contains("الخلية"), "{all}");
+    let hits = doc.search("الحياة", 200).unwrap();
+    assert_eq!(hits.len(), 60, "{all}");
+    // PDFium reads a left-to-right run inside a right-to-left line back
+    // word by word ("42 Cell"), so only the word is searched for.
+    assert_eq!(doc.search("Cell", 100).unwrap().len(), 60);
+    // Right aligned: the Arabic lines end at the right margin.
+    let first = lines.iter().find(|l| l.text.contains("أصغر")).unwrap();
+    let right = first
+        .rects
+        .iter()
+        .map(|r| r.x + r.width)
+        .fold(0.0, f64::max);
+    assert!((right - (595.28 - 56.0)).abs() < 3.0, "{right}");
+}
+
+/// DOC-11 and DOC-12 when the app made the PDF itself: the keys go into a
+/// new `File.pdf.md`, with or without PDFium.
+#[test]
+fn document_meta_from_the_app() {
+    // A build with the pdfium feature needs the library to open PDFs.
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    assert!(!dir.path().join("text.pdf.md").exists());
+    let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<_>>();
+    lib.set_document_meta_lists(
+        "text.pdf",
+        &s(&["source-original", "conversion-method", "unknown"]),
+        &s(&["[[Report.docx]]", "Word on iPadOS", "ignored"]),
+    )
+    .unwrap();
+    let md = md_of(dir.path(), "text.pdf");
+    assert!(
+        md.starts_with("---\ninkstead-type: pdf-annotations\n"),
+        "{md}"
+    );
+    assert!(
+        md.contains("source-original: \"[[Report.docx]]\"\n"),
+        "{md}"
+    );
+    assert!(
+        md.contains("conversion-method: \"Word on iPadOS\"\n"),
+        "{md}"
+    );
+    assert!(!md.contains("unknown") && !md.contains("ignored"), "{md}");
+
+    // A full-page web save the app printed: only `saved` is enough to
+    // write the file.
+    std::fs::copy(fixture("text.pdf"), dir.path().join("Page.pdf")).unwrap();
+    lib.set_document_meta_lists("Page.pdf", &s(&["saved"]), &s(&["2026-10-27T10:00:00Z"]))
+        .unwrap();
+    let md = md_of(dir.path(), "Page.pdf");
+    assert!(md.contains("saved: \"2026-10-27T10:00:00Z\"\n"), "{md}");
+    lib.set_document_meta_lists(
+        "Page.pdf",
+        &s(&["source-url", "saved"]),
+        &s(&["https://example.org/a", "2026-10-27T11:00:00Z"]),
+    )
+    .unwrap();
+    let md = md_of(dir.path(), "Page.pdf");
+    assert!(
+        md.contains("source-url: \"https://example.org/a\"\n"),
+        "{md}"
+    );
+    assert!(
+        md.contains("saved: \"2026-10-27T11:00:00Z\"\n") && !md.contains("10:00:00Z"),
+        "{md}"
+    );
+    // The values survive reopening.
+    drop(lib);
+    let lib = Library::open(dir.path()).unwrap();
+    let doc = lib.open_document("Page.pdf").unwrap();
+    doc.save().unwrap();
+    assert!(md_of(dir.path(), "Page.pdf").contains("source-url: \"https://example.org/a\""));
+
+    assert!(matches!(
+        lib.set_document_meta_lists("Page.pdf", &s(&["saved"]), &[]),
+        Err(Error::InvalidArgument(_))
+    ));
+    assert!(
+        lib.set_document_meta_lists("missing.pdf", &[], &[])
+            .is_err()
+    );
 }
 
 /// HarmonyOS: no PDFium in the core; annotations, ink and the Markdown

@@ -193,8 +193,7 @@ impl InkLibrary {
         keys: Vec<String>,
         values: Vec<String>,
     ) -> Result<(), InksteadError> {
-        let meta: Vec<(&str, String)> = keys.iter().map(String::as_str).zip(values).collect();
-        Ok(self.inner.set_document_meta(&path, &meta)?)
+        Ok(self.inner.set_document_meta_lists(&path, &keys, &values)?)
     }
 
     /// A library thumbnail: the first page of a PDF as PNG (at most
