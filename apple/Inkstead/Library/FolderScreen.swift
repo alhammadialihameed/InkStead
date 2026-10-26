@@ -424,7 +424,7 @@ private struct EmptyFolder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text("This folder is empty")
-                .font(.system(.title3, design: .serif).weight(.semibold))
+                .font(.reading(.title3, weight: .semibold))
                 .foregroundStyle(colors.onSurface)
             Text("Notebooks, markdown notes and files you add show up here.")
                 .font(.subheadline)

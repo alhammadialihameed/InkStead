@@ -380,7 +380,7 @@ private struct MarkdownTitleBar: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(1)
                     Text(verbatim: model.title)
-                        .font(.system(.headline, design: .serif))
+                        .font(.reading(.headline))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(1)
                 }
@@ -524,7 +524,7 @@ private struct FormattingBar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                button(.heading, Text("Heading")) { Text(verbatim: "H").font(.system(.body, design: .serif).weight(.semibold)) }
+                button(.heading, Text("Heading")) { Text(verbatim: "H").font(.reading(.body, weight: .semibold)) }
                 button(.bold, Text("Bold")) { Image(systemName: "bold") }
                 button(.italic, Text("Italic")) { Image(systemName: "italic") }
                 button(.strike, Text("Strikethrough")) { Image(systemName: "strikethrough") }

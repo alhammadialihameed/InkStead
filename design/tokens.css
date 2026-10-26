@@ -209,8 +209,8 @@
   --sidebar-width: 320px;
   --focus-width: 2px;
   --font-ui: -apple-system, "SF Pro Text", "HarmonyOS Sans", Roboto, "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;
-  --font-read: Literata, "Noto Naskh Arabic", Georgia, serif;
-  --font-arabic: "Noto Naskh Arabic", "SF Arabic", "HarmonyOS Sans Naskh Arabic", serif;
+  --font-read: "Inkstead Text", Literata, "Markazi Text", Georgia, serif;
+  --font-arabic: "Inkstead Text", "Markazi Text", "SF Arabic", "HarmonyOS Sans Naskh Arabic", serif;
   --font-mono: "IBM Plex Mono", "SF Mono", "Roboto Mono", Menlo, monospace;
   --duration-short: 120ms;
   --duration-medium: 200ms;

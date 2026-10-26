@@ -130,7 +130,7 @@ enum ReadingPage {
         :root { color-scheme: light dark; }
         html { -webkit-text-size-adjust: 100%; }
         body { margin: 0; padding: 24px 24px 120px; background: transparent; color: \(text);
-               font: \(Int(Tokens.TypeSize.mdBody))px/\(Int(Tokens.LineHeight.mdBody))px ui-serif, "New York", Georgia, serif; }
+               font: \(Int(Tokens.TypeSize.mdBody))px/\(Int(Tokens.LineHeight.mdBody))px "Inkstead Text", ui-serif, Georgia, serif; }
         article { max-width: 720px; margin: 0 auto; }
         p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th { unicode-bidi: plaintext; text-align: start; }
         h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.2px; margin: 1.2em 0 0.4em; }

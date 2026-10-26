@@ -123,7 +123,7 @@ private struct NoteCard: View {
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     Text(entry.name)
-                        .font(.system(.subheadline, design: .serif).weight(.semibold))
+                        .font(.reading(.subheadline, weight: .semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(2)
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in

@@ -67,6 +67,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -189,7 +190,7 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
         }
         Text(
             text = item.name,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
             color = ink.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

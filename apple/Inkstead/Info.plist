@@ -10,5 +10,12 @@
 		<string>nl</string>
 		<string>ar</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>InksteadText-Regular.ttf</string>
+		<string>InksteadText-Italic.ttf</string>
+		<string>InksteadText-SemiBold.ttf</string>
+		<string>InksteadText-Bold.ttf</string>
+	</array>
 </dict>
 </plist>

@@ -244,7 +244,7 @@ private struct EditorTitleBar: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityIdentifier("editor.pageNumber")
                 Text(model.title)
-                    .font(.system(.headline, design: .serif))
+                    .font(.reading(.headline))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
             }

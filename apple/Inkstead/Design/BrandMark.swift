@@ -26,7 +26,7 @@ struct BrandHeader: View {
             BrandMark()
                 .frame(height: 26)
             Text(verbatim: "Inkstead")
-                .font(.system(size: 20, weight: .semibold, design: .serif))
+                .font(.reading(size: 20, weight: .semibold))
                 .foregroundStyle(colors.onSurface)
         }
         .accessibilityElement(children: .ignore)

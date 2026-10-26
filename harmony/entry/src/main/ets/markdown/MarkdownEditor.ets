@@ -10,6 +10,7 @@ import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
+import { ReadingFont } from '../design/ReadingFont';
 import { appLibrary, errorText, libraryRootPath, markdownHtml, markdownSpans, noteProperties } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
@@ -270,6 +271,7 @@ export struct MarkdownEditor {
         Text(this.title)
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
+          .fontFamily(ReadingFont.family(FontWeights.headline, false))
           .fontColor(this.c().onSurface)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -411,7 +413,7 @@ export struct MarkdownEditor {
       .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s4))
       .placeholder($r('app.string.note_placeholder'), {
         fontColor: this.c().onSurfaceMuted,
-        font: { size: TypeSize.mdBody }
+        font: { size: TypeSize.mdBody, family: ReadingFont.REGULAR }
       })
       .caretColor(this.c().accent)
       .selectedBackgroundColor(this.c().accentContainer)
@@ -668,7 +670,7 @@ export struct MarkdownEditor {
         fontSize: LengthMetrics.fp(size),
         fontWeight: weight,
         fontStyle: style.italic ? FontStyle.Italic : FontStyle.Normal,
-        fontFamily: style.code ? 'monospace' : undefined
+        fontFamily: style.code ? 'monospace' : ReadingFont.family(weight, style.italic === true)
       })
     };
   }

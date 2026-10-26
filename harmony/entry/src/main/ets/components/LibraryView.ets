@@ -13,6 +13,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ReadingFont } from '../design/ReadingFont';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
@@ -368,6 +369,7 @@ export struct LibraryView {
       Text(item.name)
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
+        .fontFamily(ReadingFont.family(FontWeights.headline, false))
         .fontColor(this.c().onSurface)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })

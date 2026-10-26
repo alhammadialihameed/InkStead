@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.viewinterop.AndroidView
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.READING_FONT_CSS
 
 /** What a tap on a link in the reading view asks for. */
 sealed interface ReadingLink {
@@ -55,10 +56,11 @@ fun readingPage(body: String, ink: InkTokens.Colors, dark: Boolean): String = ""
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+$READING_FONT_CSS
 :root { color-scheme: ${if (dark) "dark" else "light"}; }
 html, body { background: ${ink.surface.css()}; }
 body { margin: 0 auto; max-width: 720px; padding: 16px 24px 64px; color: ${ink.onSurface.css()};
-  font-family: sans-serif; font-size: ${InkTokens.TypeSize.mdBody.value}px; line-height: ${InkTokens.LineHeight.mdBody.value}px;
+  font-family: "Inkstead Text", serif; font-size: ${InkTokens.TypeSize.mdBody.value}px; line-height: ${InkTokens.LineHeight.mdBody.value}px;
   overflow-wrap: anywhere; }
 p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dt, dd { unicode-bidi: plaintext; text-align: start; }
 h1 { font-size: ${InkTokens.TypeSize.mdH1.value}px; line-height: ${InkTokens.LineHeight.mdH1.value}px; font-weight: 600; }

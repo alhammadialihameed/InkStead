@@ -11,6 +11,7 @@ import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ReadingFont } from '../design/ReadingFont';
 import { EditorController } from './EditorController';
 import { PageOverview, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
@@ -236,6 +237,7 @@ export struct NotebookEditor {
         Text(this.title)
           .fontSize(TypeSize.headline)
           .fontWeight(FontWeights.headline)
+          .fontFamily(ReadingFont.family(FontWeights.headline, false))
           .fontColor(this.c().onSurface)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })

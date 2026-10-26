@@ -1211,6 +1211,7 @@ Decision: neither. Screens are designed as interactive HTML prototypes per flow,
 
 **Q-UI-7 Custom content font or system fonts only?**
 Decision: system fonts for the interface. Markdown content also defaults to the system font, with a bundled choice of open fonts (for example Noto Sans, Noto Serif, Noto Naskh Arabic and a monospace such as JetBrains Mono) so export and display can match across platforms.
+Update, October 2026: the reading font is Inkstead Text, built from Literata and the Arabic of Markazi Text (both OFL) and bundled in every app. It is used for document titles, Markdown and the reader. See `design/fonts/README.md`.
 
 **Q-UI-8 E-ink: generic mode only, or also the BOOX SDK?**
 The Onyx SDK gives lower ink latency and better refresh modes, but it isn't open source, which conflicts with F-Droid.

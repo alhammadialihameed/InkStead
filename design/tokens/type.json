@@ -7,11 +7,11 @@
       },
       "read": {
         "$type": "fontFamily",
-        "$value": "Literata, \"Noto Naskh Arabic\", Georgia, serif"
+        "$value": "\"Inkstead Text\", Literata, \"Markazi Text\", Georgia, serif"
       },
       "arabic": {
         "$type": "fontFamily",
-        "$value": "\"Noto Naskh Arabic\", \"SF Arabic\", \"HarmonyOS Sans Naskh Arabic\", serif"
+        "$value": "\"Inkstead Text\", \"Markazi Text\", \"SF Arabic\", \"HarmonyOS Sans Naskh Arabic\", serif"
       },
       "mono": {
         "$type": "fontFamily",
