@@ -5,8 +5,10 @@ import XCTest
 
 /// Captures the main screens as PNG files for review. Runs only when the
 /// SCREENSHOT_DIR environment variable is set (in CI through
-/// TEST_RUNNER_SCREENSHOT_DIR). The simulator sets light or dark; CI passes
-/// its name in SCREENSHOT_APPEARANCE for the file names.
+/// TEST_RUNNER_SCREENSHOT_DIR). The test does not switch the appearance: set it
+/// first with `xcrun simctl ui <device> appearance light|dark`, and pass the same
+/// name in SCREENSHOT_APPEARANCE for the file names. On iPad the PNG is stored
+/// in portrait orientation even though the app runs in landscape.
 final class ScreenshotUITests: XCTestCase {
     private var outputDir: URL!
 
