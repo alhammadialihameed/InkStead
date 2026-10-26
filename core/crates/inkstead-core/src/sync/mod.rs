@@ -9,7 +9,7 @@
 //! this client uses it is in `docs/formats/sync-client.md`.
 //!
 //! All network work runs on one tokio runtime owned by the core. Calls
-//! from the apps return at once; only [`join_library`] and
+//! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
 pub(crate) mod blobs;
@@ -81,6 +81,16 @@ pub struct PairingOffer {
     /// The typed code: 8 groups of 4 characters.
     pub code: String,
     pub expires_ms: i64,
+}
+
+/// A new device that answered an offer, waiting for this device's user to
+/// compare the codes and add it (SYN-06).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PairingRequest {
+    pub device_name: String,
+    pub platform: String,
+    /// 6 digits; the new device shows the same.
+    pub confirm_code: String,
 }
 
 /// The core's runtime for network work.
@@ -399,7 +409,7 @@ impl Library {
 
     /// An offer to add a device (SYN-06), valid for 5 minutes. The offer
     /// waits in the background; the new device joins with
-    /// [`join_library`].
+    /// [`start_join`].
     pub fn pairing_offer(&self) -> Result<PairingOffer> {
         let engine = self.engine_or_err()?;
         if !engine.config().registered {
@@ -408,6 +418,27 @@ impl Library {
             ));
         }
         pairing::offer(&engine)
+    }
+
+    /// The device waiting to be added after [`Library::pairing_offer`],
+    /// if one answered. The observer hears `Status` when it comes and goes.
+    pub fn pairing_request(&self) -> Option<PairingRequest> {
+        let engine = self.sync_engine()?;
+        let pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        pending.as_ref().map(|p| p.request.clone())
+    }
+
+    /// Adds the waiting device (it gets the library keys) or turns it away.
+    pub fn answer_pairing(&self, accept: bool) -> Result<()> {
+        let engine = self.engine_or_err()?;
+        let mut pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.as_mut().is_some_and(|p| p.answer(accept)) {
+            Ok(())
+        } else {
+            Err(Error::InvalidArgument(
+                "no device is waiting to be added".into(),
+            ))
+        }
     }
 
     /// The person's devices, as last read from the server.
@@ -646,42 +677,98 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
     Ok(lib)
 }
 
-/// Joins a library from another device (SYN-06), with the QR payload or
-/// the typed code (then `server_url` is needed). Waits for the network:
-/// call it off the main thread. Returns once the folder tree is in; the
-/// content keeps arriving in the background.
-pub fn join_library(
+/// A join that waits for the other device's user (SYN-06): show
+/// [`JoinPending::confirm_code`], then call [`JoinPending::finish`].
+pub struct JoinPending {
+    confirm_code: String,
+    state: Mutex<Option<JoinState>>,
+}
+
+struct JoinState {
+    joining: pairing::Joining,
+    device_seed: [u8; 32],
+    box_seed: [u8; 32],
+    device_name: String,
+    platform: String,
+    target_dir: String,
+    app_data_dir: String,
+}
+
+impl JoinPending {
+    /// The 6 digits the other device shows too.
+    pub fn confirm_code(&self) -> String {
+        self.confirm_code.clone()
+    }
+
+    /// Waits until the other device added this one, then opens the library
+    /// in `target_dir`. Returns once the folder tree is in; the content
+    /// keeps arriving in the background. Blocks: call it off the main
+    /// thread. Works once.
+    pub fn finish(&self) -> Result<Arc<Library>> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .ok_or_else(|| Error::InvalidArgument("this join was finished or cancelled".into()))?;
+        let boxes = BoxKey::from_seed(&state.box_seed);
+        let shared = runtime().block_on(pairing::finish_join(state.joining, &boxes))?;
+        let cfg = SyncConfig {
+            shared,
+            device_seed: state.device_seed.to_vec(),
+            box_seed: state.box_seed.to_vec(),
+            device_name: state.device_name.trim().to_owned(),
+            platform: state.platform,
+            registered: true,
+            invite: None,
+            created_ms: now_ms(),
+        };
+        finish_join(&state.target_dir, &state.app_data_dir, cfg)
+    }
+
+    /// Gives up; the other device sees the new one leave.
+    pub fn cancel(&self) {
+        drop(self.state.lock().unwrap_or_else(|e| e.into_inner()).take());
+    }
+}
+
+/// Starts joining a library from another device (SYN-06), with the QR
+/// payload or the typed code (then `server_url` is needed). Sends this
+/// device's keys and returns the code to compare; see [`JoinPending`].
+/// Waits for the network: call it off the main thread.
+pub fn start_join(
     offer: &str,
     server_url: Option<&str>,
     target_dir: &str,
     app_data_dir: &str,
     device_name: &str,
     platform: &str,
-) -> Result<Arc<Library>> {
+) -> Result<JoinPending> {
     platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
     let parsed = pairing::parse_offer(offer, server_url)?;
     let device_seed: [u8; 32] = random();
     let box_seed: [u8; 32] = random();
     let device = SignKey::from_seed(&device_seed);
     let boxes = BoxKey::from_seed(&box_seed);
-    let shared = runtime().block_on(pairing::join(
-        &parsed,
-        &device,
-        &boxes,
-        device_name,
-        platform,
+    let joining = runtime().block_on(pairing::start_join(
+        &parsed, &device, &boxes, name, platform,
     ))?;
-    let cfg = SyncConfig {
-        shared,
-        device_seed: device_seed.to_vec(),
-        box_seed: box_seed.to_vec(),
-        device_name: device_name.trim().to_owned(),
-        platform: platform.to_owned(),
-        registered: true,
-        invite: None,
-        created_ms: now_ms(),
-    };
-    finish_join(target_dir, app_data_dir, cfg)
+    Ok(JoinPending {
+        confirm_code: joining.confirm_code.clone(),
+        state: Mutex::new(Some(JoinState {
+            joining,
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+    })
 }
 
 /// Recovers a library with its recovery code on a new device (SYN-08).

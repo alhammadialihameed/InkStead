@@ -68,6 +68,14 @@ pub struct PairingOffer {
     pub expires_ms: i64,
 }
 
+/// A new device waiting to be added; its screen shows the same code.
+#[napi(object)]
+pub struct PairingRequest {
+    pub device_name: String,
+    pub platform: String,
+    pub confirm_code: String,
+}
+
 #[napi(object)]
 pub struct Handoff {
     pub path: String,
@@ -162,19 +170,69 @@ impl Task for OpenTask {
     }
 }
 
-/// Joins a library from another device (QR payload, or the typed code with
-/// `serverUrl`). Resolves once the folder tree is in.
-#[napi(ts_return_type = "Promise<InkLibrary>")]
-pub fn join_library(
+/// A join waiting for the other device's user: show `confirmCode()`, then
+/// call `finish()`.
+#[napi]
+pub struct JoinPending {
+    inner: Arc<core::JoinPending>,
+}
+
+#[napi]
+impl JoinPending {
+    #[napi]
+    pub fn confirm_code(&self) -> String {
+        self.inner.confirm_code()
+    }
+
+    /// Resolves once the other device added this one and the folder tree
+    /// is in.
+    #[napi(ts_return_type = "Promise<InkLibrary>")]
+    pub fn finish(&self) -> AsyncTask<OpenTask> {
+        let inner = Arc::clone(&self.inner);
+        AsyncTask::new(OpenTask(Some(Box::new(move || inner.finish()))))
+    }
+
+    #[napi]
+    pub fn cancel(&self) {
+        self.inner.cancel();
+    }
+}
+
+/// Runs `start_join` on a worker thread.
+pub struct StartJoinTask(Option<Box<dyn FnOnce() -> core::Result<core::JoinPending> + Send>>);
+
+impl Task for StartJoinTask {
+    type Output = core::JoinPending;
+    type JsValue = JoinPending;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let run = self
+            .0
+            .take()
+            .ok_or_else(|| Error::from_reason("already run"))?;
+        run().map_err(to_js_error)
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(JoinPending {
+            inner: Arc::new(output),
+        })
+    }
+}
+
+/// Starts joining a library from another device (QR payload, or the typed
+/// code with `serverUrl`). Resolves once this device's keys are sent.
+#[napi(ts_return_type = "Promise<JoinPending>")]
+pub fn start_join(
     offer: String,
     server_url: Option<String>,
     target_dir: String,
     app_data_dir: String,
     device_name: String,
     platform: String,
-) -> AsyncTask<OpenTask> {
-    AsyncTask::new(OpenTask(Some(Box::new(move || {
-        core::join_library(
+) -> AsyncTask<StartJoinTask> {
+    AsyncTask::new(StartJoinTask(Some(Box::new(move || {
+        core::start_join(
             &offer,
             server_url.as_deref(),
             &target_dir,
@@ -254,6 +312,23 @@ impl InkLibrary {
                 expires_ms: o.expires_ms,
             })
             .map_err(to_js_error)
+    }
+
+    /// The device waiting to be added after `pairingOffer()`, if one
+    /// answered.
+    #[napi]
+    pub fn pairing_request(&self) -> Option<PairingRequest> {
+        self.inner.pairing_request().map(|r| PairingRequest {
+            device_name: r.device_name,
+            platform: r.platform,
+            confirm_code: r.confirm_code,
+        })
+    }
+
+    /// Adds the waiting device, or turns it away.
+    #[napi]
+    pub fn answer_pairing(&self, accept: bool) -> Result<()> {
+        self.inner.answer_pairing(accept).map_err(to_js_error)
     }
 
     #[napi]

@@ -349,6 +349,11 @@ dropped too when a receiver is slow; it is never retried.
 
 The device must be subscribed to the space to send awareness for it. Readers may send awareness.
 
+Presence: every device sends one awareness message when it is live and then every 30 s while it stays connected.
+`data` is the key epoch (u32, little-endian) followed by the padded plaintext `presence` (32 bytes) sealed with
+the epoch's `aw` subkey and the space id as associated data. Receivers set the sender's "last seen" to now; the
+device list from the server is only as fresh as its last fetch.
+
 ### 5.6 Keepalive and other server messages
 
 - `Ping { time_ms }` → `Pong { time_ms, server_time_ms }`. Devices ping every 25 s. The server closes a
@@ -374,7 +379,9 @@ The device must be subscribed to the space to send awareness for it. Readers may
 
 ### 5.8 Reconnecting
 
-Backoff from 0.5 s to 30 s with jitter, immediately on a network change (SYN-04). On reconnect: handshake,
+The first retry after 0.25 s, then doubling up to 2 s for the first minute of an outage (a server restart) and up
+to 30 s after that, each wait plus up to a quarter of jitter. Immediately on a network change, when the app comes
+back to the foreground and on "Sync now" (SYN-04). On reconnect: handshake,
 `Subscribe` with the stored `last_seq` for every space, then resend unacked outbox messages. Nothing is lost on
 a server restart, because nothing is acked before it is stored.
 
