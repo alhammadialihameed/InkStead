@@ -592,3 +592,33 @@ fn reconnects_soon_after_a_server_restart() {
     );
     assert!(took < Duration::from_secs(4), "{took:?}");
 }
+
+#[test]
+fn cancelling_a_waiting_join_ends_it_on_both_devices() {
+    let server = start_server();
+    let a = first_device(&server);
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = Arc::new(
+        inkstead_core::sync::start_join(
+            &a.lib.pairing_offer().unwrap().qr_payload,
+            None,
+            root.path().to_str().unwrap(),
+            data.path().to_str().unwrap(),
+            "Tab",
+            "android",
+        )
+        .unwrap(),
+    );
+    wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
+    let waiting = Arc::clone(&pending);
+    let finish = std::thread::spawn(move || waiting.finish());
+    std::thread::sleep(Duration::from_millis(300));
+    pending.cancel();
+    let result = finish.join().unwrap();
+    assert!(result.is_err(), "the join went on");
+    wait_until("the request gone on A", 5_000, || {
+        a.lib.pairing_request().is_none()
+    });
+    assert_eq!(a.lib.devices().len(), 1);
+}

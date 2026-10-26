@@ -682,6 +682,8 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
 pub struct JoinPending {
     confirm_code: String,
     state: Mutex<Option<JoinState>>,
+    /// Ends a `finish` that is waiting; a permit stays for a later one.
+    cancelled: tokio::sync::Notify,
 }
 
 struct JoinState {
@@ -712,7 +714,14 @@ impl JoinPending {
             .take()
             .ok_or_else(|| Error::InvalidArgument("this join was finished or cancelled".into()))?;
         let boxes = BoxKey::from_seed(&state.box_seed);
-        let shared = runtime().block_on(pairing::finish_join(state.joining, &boxes))?;
+        // Cancelling drops the pairing channel, so the other device stops
+        // asking.
+        let shared = runtime().block_on(async {
+            tokio::select! {
+                shared = pairing::finish_join(state.joining, &boxes) => shared,
+                _ = self.cancelled.notified() => Err(Error::Sync("Pairing was cancelled.".into())),
+            }
+        })?;
         let cfg = SyncConfig {
             shared,
             device_seed: state.device_seed.to_vec(),
@@ -726,9 +735,11 @@ impl JoinPending {
         finish_join(&state.target_dir, &state.app_data_dir, cfg)
     }
 
-    /// Gives up; the other device sees the new one leave.
+    /// Gives up, also while [`JoinPending::finish`] waits; the other device
+    /// sees the new one leave.
     pub fn cancel(&self) {
         drop(self.state.lock().unwrap_or_else(|e| e.into_inner()).take());
+        self.cancelled.notify_one();
     }
 }
 
@@ -768,6 +779,7 @@ pub fn start_join(
             target_dir: target_dir.to_owned(),
             app_data_dir: app_data_dir.to_owned(),
         })),
+        cancelled: tokio::sync::Notify::new(),
     })
 }
 
