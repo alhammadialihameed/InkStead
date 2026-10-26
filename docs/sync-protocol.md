@@ -349,6 +349,11 @@ dropped too when a receiver is slow; it is never retried.
 
 The device must be subscribed to the space to send awareness for it. Readers may send awareness.
 
+Presence: every device sends one awareness message when it is live and then every 30 s while it stays connected.
+`data` is the key epoch (u32, little-endian) followed by the padded plaintext `presence` (32 bytes) sealed with
+the epoch's `aw` subkey and the space id as associated data. Receivers set the sender's "last seen" to now; the
+device list from the server is only as fresh as its last fetch.
+
 ### 5.6 Keepalive and other server messages
 
 - `Ping { time_ms }` → `Pong { time_ms, server_time_ms }`. Devices ping every 25 s. The server closes a
@@ -374,7 +379,9 @@ The device must be subscribed to the space to send awareness for it. Readers may
 
 ### 5.8 Reconnecting
 
-Backoff from 0.5 s to 30 s with jitter, immediately on a network change (SYN-04). On reconnect: handshake,
+The first retry after 0.25 s, then doubling up to 2 s for the first minute of an outage (a server restart) and up
+to 30 s after that, each wait plus up to a quarter of jitter. Immediately on a network change, when the app comes
+back to the foreground and on "Sync now" (SYN-04). On reconnect: handshake,
 `Subscribe` with the stored `last_seq` for every space, then resend unacked outbox messages. Nothing is lost on
 a server restart, because nothing is acked before it is stored.
 
@@ -555,3 +562,13 @@ Differences from [08-sync.md](spec/08-sync.md), by the server track:
 10. **Invite tokens in the app.** The app contract's `enable_sync(server_url, …)` has no invite parameter, so the
     server URL the app passes may be an invite link (`inkstead://server?u=…&t=…` or `https://…?invite=…`); the
     client extracts the token ([4.3](#43-persons-and-the-device-list)).
+
+## Without a server (M2b part 2)
+
+The same envelopes also travel without a server: directly between devices on the local network (SYN-09) and through a folder in the person's Google Drive or Dropbox (SYN-29). The server is not involved and its protocol does not change. The formats are in [formats/lan-sync.md](formats/lan-sync.md) and [formats/cloud-sync.md](formats/cloud-sync.md); how a client combines the transports is in [formats/sync-client.md](formats/sync-client.md#transports-syn-09-syn-29).
+
+What a server-side implementer needs to know:
+
+- A client may receive an envelope from the server that it already got over the LAN or from a cloud folder; it skips it by `(sender_device, client_msg_id)` and still advances `last_seq`.
+- `client_msg_id` values are assigned when an update is sealed, before it is pushed; a reconnecting client pushes the same envelope ids again, as before.
+- A device added through a cloud folder to a library that has a server is registered on the server by the device that approved it (`ADD` entry and keyboxes), exactly as in a server pairing.

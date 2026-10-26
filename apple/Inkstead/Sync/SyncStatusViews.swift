@@ -118,6 +118,9 @@ struct SidebarSyncCard: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if info.isEnabled {
+                        TransportBadges(transports: info.transports)
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -192,6 +195,10 @@ struct SyncDetailsView: View {
                 Divider()
                 SyncFactRow(title: L10n.tr("Connection"), value: SyncFacts.connection(info))
                 Divider()
+                if LanPreference.isEnabled {
+                    SyncFactRow(title: L10n.tr("Same Wi-Fi"), value: SyncFacts.nearby(info))
+                    Divider()
+                }
                 SyncFactRow(title: L10n.tr("Waiting to send"), value: info.pending == 0 ? L10n.tr("Nothing") : L10n.tr("\(info.pending) changes"))
             }
             .padding(.horizontal, Tokens.Spacing.s3)
@@ -232,10 +239,25 @@ enum SyncFacts {
         switch info.phase {
         case .off: return L10n.tr("Off")
         case .connecting: return L10n.tr("Connecting to \(host)")
-        case .online: return L10n.tr("Server \(host)")
+        case .online: return ways(info) ?? L10n.tr("Server \(host)")
         case .offline: return L10n.tr("No connection")
         case .error: return info.message ?? L10n.tr("Error")
         }
+    }
+
+    /// "Server sync.example.nl · Same Wi-Fi": the active ways, nil when the core names none.
+    static func ways(_ info: SyncInfo) -> String? {
+        let active = SyncTransport.allCases.filter { info.transports.contains($0) }
+        guard !active.isEmpty else { return nil }
+        return active.map { transport in
+            if transport == .server, let host = info.serverHost { return L10n.tr("Server \(host)") }
+            return transport.label
+        }.joined(separator: " · ")
+    }
+
+    /// "2 devices nearby" on the same Wi-Fi.
+    static func nearby(_ info: SyncInfo) -> String {
+        info.lanPeers == 0 ? L10n.tr("None") : L10n.tr("\(info.lanPeers) devices nearby")
     }
 }
 

@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { describe, expect, it } from '@ohos/hypium';
+import { LanAdapter } from 'libinkstead_ohos.so';
+import { StubLibrary } from '../main/ets/core/StubCore';
+import {
+  cloudOption,
+  cloudOptions,
+  isOAuthRedirect,
+  normTransport,
+  queryParam,
+  transportsFrom,
+  TxtEntry,
+  txtEntries,
+  txtRecord,
+  utf8Bytes,
+  utf8Text
+} from '../main/ets/core/LanModel';
+import { SyncView } from '../main/ets/core/SyncModel';
+
+/** Records what the core asked for. */
+class FakeAdapter implements LanAdapter {
+  calls: string[] = [];
+
+  startAdvertising(serviceName: string, port: number, txt: Record<string, string>): void {
+    this.calls.push(`advertise ${port}`);
+  }
+
+  stopAdvertising(): void {
+    this.calls.push('stop advertising');
+  }
+
+  startBrowsing(): void {
+    this.calls.push('browse');
+  }
+
+  stopBrowsing(): void {
+    this.calls.push('stop browsing');
+  }
+}
+
+export default function lanTest() {
+  describe('LanModel', () => {
+    it('normalizesTransports', 0, () => {
+      expect(normTransport('GoogleDrive')).assertEqual('googledrive');
+      expect(normTransport('google_drive')).assertEqual('googledrive');
+      expect(normTransport('Lan')).assertEqual('lan');
+      expect(normTransport('onedrive')).assertEqual('');
+      expect(transportsFrom(['dropbox', 'lan', 'server', 'lan']).join(',')).assertEqual('server,lan,dropbox');
+      expect(transportsFrom(undefined).length).assertEqual(0);
+    });
+
+    it('readsTransportsInTheStatus', 0, () => {
+      const v = SyncView.from({
+        state: 'online', server: null, pending: 0, lastSyncedMs: 0, deviceCount: 2, message: null,
+        transports: ['lan', 'googledrive'], lanPeers: 1
+      });
+      expect(v.uses('lan')).assertTrue();
+      expect(v.uses('server')).assertFalse();
+      expect(v.lanPeers).assertEqual(1);
+      const old = SyncView.from({ state: 'online', server: 'x', pending: 0, lastSyncedMs: 0, deviceCount: 1 });
+      expect(old.transports.length).assertEqual(0);
+      expect(old.lanPeers).assertEqual(0);
+    });
+
+    it('roundTripsTxtValues', 0, () => {
+      expect(utf8Bytes('h=1').join(',')).assertEqual('104,61,49');
+      expect(utf8Bytes('é').join(',')).assertEqual('195,169');
+      for (const s of ['', 'v1', 'a8f3c0de', 'مرحبا', 'note \u{1F58A}']) {
+        expect(utf8Text(utf8Bytes(s))).assertEqual(s);
+      }
+      expect(utf8Text([0xe2, 0x82])).assertEqual('�');
+      const entries = txtEntries({ 'v': '1', 'h': 'a8f3c0de' });
+      expect(entries.map((e: TxtEntry) => e.key).join(',')).assertEqual('h,v');
+      expect(txtRecord(entries)['h']).assertEqual('a8f3c0de');
+    });
+
+    it('readsTheOAuthRedirect', 0, () => {
+      const base = 'org.inkstead.app:/oauth';
+      expect(isOAuthRedirect('org.inkstead.app:/oauth?code=abc&state=xyz', base)).assertTrue();
+      expect(isOAuthRedirect('org.inkstead.app:/oauthx', base)).assertFalse();
+      expect(isOAuthRedirect('https://example.com', base)).assertFalse();
+      expect(queryParam('org.inkstead.app:/oauth?code=a%2Fb&state=xyz', 'code')).assertEqual('a/b');
+      expect(queryParam('org.inkstead.app:/oauth#state=s1&error=access_denied', 'error')).assertEqual('access_denied');
+      expect(queryParam('org.inkstead.app:/oauth?code=1', 'state')).assertEqual('');
+    });
+
+    it('listsDropboxFirst', 0, () => {
+      const options = cloudOptions();
+      expect(options[0].provider).assertEqual('dropbox');
+      expect(options[1].name).assertEqual('Google Drive');
+      expect(cloudOption('GoogleDrive')?.provider).assertEqual('googledrive');
+    });
+  });
+
+  describe('StubLanAndCloud', () => {
+    it('fakesOnePeerWithAnAdapter', 0, () => {
+      const lib = new StubLibrary();
+      lib.enableSync('', 'MatePad', 'harmonyos');
+      expect(lib.lanPeers().length).assertEqual(0);
+      const adapter = new FakeAdapter();
+      lib.setLanAdapter(adapter);
+      expect(lib.lanPeers().length).assertEqual(1);
+      const v = SyncView.from(lib.syncStatus());
+      expect(v.state).assertEqual('online');
+      expect(v.uses('lan')).assertTrue();
+      expect(v.server).assertEqual('');
+      lib.setLanEnabled(false);
+      expect(lib.lanPeers().length).assertEqual(0);
+      // The stub never touches the real network.
+      expect(adapter.calls.length).assertEqual(0);
+    });
+
+    it('connectsACloudWithoutANetwork', 0, () => {
+      const lib = new StubLibrary();
+      const request = lib.cloudAuthStart('dropbox', 'client', 'org.inkstead.app:/oauth');
+      expect(request.state.length > 0).assertTrue();
+      let threw = false;
+      try {
+        lib.cloudAuthFinish('org.inkstead.app:/oauth?code=1&state=wrong');
+      } catch (e) {
+        threw = true;
+      }
+      expect(threw).assertTrue();
+      lib.cloudAuthStart('dropbox', 'client', 'org.inkstead.app:/oauth');
+      const again = lib.cloudAuthStart('dropbox', 'client', 'org.inkstead.app:/oauth');
+      lib.cloudAuthFinish(`org.inkstead.app:/oauth?code=1&state=${again.state}`);
+      const v = SyncView.from(lib.syncStatus());
+      expect(v.isOn()).assertTrue();
+      expect(v.uses('dropbox')).assertTrue();
+      lib.disableCloudSync('dropbox');
+      expect(SyncView.from(lib.syncStatus()).uses('dropbox')).assertFalse();
+    });
+  });
+}

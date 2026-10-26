@@ -42,7 +42,8 @@ fn server_binary() -> PathBuf {
 struct Server {
     child: Child,
     url: String,
-    _dir: tempfile::TempDir,
+    port: u16,
+    dir: tempfile::TempDir,
 }
 
 impl Drop for Server {
@@ -52,18 +53,12 @@ impl Drop for Server {
     }
 }
 
-fn start_server() -> Server {
-    let dir = tempfile::tempdir().unwrap();
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+fn spawn_server(port: u16, dir: &Path) -> Child {
     let child = Command::new(server_binary())
         .env_clear()
         .env("PATH", std::env::var_os("PATH").unwrap_or_default())
         .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
-        .env("INKSTEAD_DATA_DIR", dir.path())
+        .env("INKSTEAD_DATA_DIR", dir)
         .env("INKSTEAD_REGISTRATION", "open")
         .env("INKSTEAD_LOG", "warn")
         .stdout(Stdio::null())
@@ -73,12 +68,34 @@ fn start_server() -> Server {
     let deadline = Instant::now() + Duration::from_secs(20);
     while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
         assert!(Instant::now() < deadline, "the sync server did not start");
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(20));
     }
+    child
+}
+
+fn start_server() -> Server {
+    let dir = tempfile::tempdir().unwrap();
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
     Server {
-        child,
+        child: spawn_server(port, dir.path()),
         url: format!("http://127.0.0.1:{port}"),
-        _dir: dir,
+        port,
+        dir,
+    }
+}
+
+impl Server {
+    /// Stops the server for `down`, then starts it again on the same port
+    /// and data.
+    fn restart(&mut self, down: Duration) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        std::thread::sleep(down);
+        self.child = spawn_server(self.port, self.dir.path());
     }
 }
 
@@ -120,10 +137,12 @@ fn first_device(server: &Server) -> Device {
     }
 }
 
-fn join(offer: &str, server_url: Option<&str>, name: &str) -> Device {
+/// Joins `from`'s library: the new device starts, `from` sees the same
+/// code and adds it.
+fn join(from: &Device, offer: &str, server_url: Option<&str>, name: &str) -> Device {
     let root = tempfile::tempdir().unwrap();
     let data = tempfile::tempdir().unwrap();
-    let lib = inkstead_core::sync::join_library(
+    let pending = inkstead_core::sync::start_join(
         offer,
         server_url,
         root.path().to_str().unwrap(),
@@ -132,6 +151,19 @@ fn join(offer: &str, server_url: Option<&str>, name: &str) -> Device {
         "android",
     )
     .unwrap();
+    let code = pending.confirm_code();
+    assert_eq!(code.len(), 6, "{code}");
+    wait_until("the request on the offering device", 10_000, || {
+        from.lib.pairing_request().is_some()
+    });
+    let request = from.lib.pairing_request().unwrap();
+    assert_eq!(request.confirm_code, code);
+    assert_eq!(request.device_name, name);
+    from.lib.answer_pairing(true).unwrap();
+    let lib = pending.finish().unwrap();
+    wait_until("the request cleared", 5_000, || {
+        from.lib.pairing_request().is_none()
+    });
     Device {
         lib,
         _root: root,
@@ -175,7 +207,7 @@ fn two_and_three_devices_sync_live() {
     // Second device with the QR payload.
     let offer = a.lib.pairing_offer().unwrap();
     assert!(offer.qr_payload.starts_with("inkstead://pair?v=1&s="));
-    let b = join(&offer.qr_payload, None, "Galaxy Tab");
+    let b = join(&a, &offer.qr_payload, None, "Galaxy Tab");
     wait_until("the note on B", 10_000, || {
         b.read("Biology/Cells.md").as_deref() == Some("# Cells\n")
     });
@@ -194,7 +226,7 @@ fn two_and_three_devices_sync_live() {
     // address than A (an emulator on A's machine): it keeps its own.
     let offer = a.lib.pairing_offer().unwrap();
     let c_url = server.url.replace("127.0.0.1", "localhost");
-    let c = join(&offer.code, Some(&c_url), "Phone");
+    let c = join(&a, &offer.code, Some(&c_url), "Phone");
     wait_until("the note on C", 10_000, || {
         c.read("Biology/Cells.md").is_some()
     });
@@ -305,7 +337,7 @@ fn offline_edits_merge() {
     a.lib.create_folder("", "Y").unwrap();
     a.lib.create_note("", "Plan").unwrap();
     a.lib.create_note("", "Old").unwrap();
-    let b = join(&a.lib.pairing_offer().unwrap().qr_payload, None, "Tab");
+    let b = join(&a, &a.lib.pairing_offer().unwrap().qr_payload, None, "Tab");
     wait_until("B has everything", 10_000, || {
         b.read("Plan.md").is_some() && b.read("Old.md").is_some() && b.root().join("Y").is_dir()
     });
@@ -380,6 +412,7 @@ fn revoke_and_recover() {
     let a = first_device(&server);
     a.lib.create_note("", "Secret").unwrap();
     let b = join(
+        &a,
         &a.lib.pairing_offer().unwrap().qr_payload,
         None,
         "Lost phone",
@@ -439,7 +472,12 @@ fn files_travel_as_blobs() {
     a.lib
         .import_file(src.path().join("Diagram.png").to_str().unwrap(), "")
         .unwrap();
-    let b = join(&a.lib.pairing_offer().unwrap().qr_payload, None, "Phone");
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
     wait_until("the file on B", 15_000, || {
         fs::read(b.root().join("Diagram.png")).ok().as_deref() == Some(image.as_slice())
     });
@@ -480,6 +518,7 @@ fn handoff_names_a_position_from_before_sync() {
     };
 
     let b = join(
+        &a,
         &a.lib.pairing_offer().unwrap().qr_payload,
         None,
         "Galaxy Tab",
@@ -490,5 +529,96 @@ fn handoff_names_a_position_from_before_sync() {
             .unwrap()
             .is_some_and(|h| h.path == "Plans.md" && h.device_name == "Study iPad")
     });
+    // B says it is here, without any edit; A's list fetched at pairing
+    // time had B as never seen.
+    wait_until("A sees B online", 5_000, || {
+        a.lib
+            .devices()
+            .iter()
+            .any(|d| d.name == "Galaxy Tab" && d.last_seen_ms > 0)
+    });
     settle(&[&a, &b]);
+}
+
+#[test]
+fn pairing_waits_for_the_offering_device() {
+    let server = start_server();
+    let a = first_device(&server);
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let offer = a.lib.pairing_offer().unwrap();
+    let pending = inkstead_core::sync::start_join(
+        &offer.qr_payload,
+        None,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "Stranger",
+        "android",
+    )
+    .unwrap();
+    wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
+    assert_eq!(
+        a.lib.pairing_request().unwrap().confirm_code,
+        pending.confirm_code()
+    );
+    // Nothing reached the server before the answer.
+    assert_eq!(a.lib.devices().len(), 1);
+    a.lib.answer_pairing(false).unwrap();
+    let err = pending.finish().err().expect("refused");
+    assert!(err.to_string().contains("did not add"), "{err}");
+    wait_until("the request cleared", 5_000, || {
+        a.lib.pairing_request().is_none()
+    });
+    assert!(a.lib.answer_pairing(true).is_err());
+    assert_eq!(a.lib.devices().len(), 1);
+    assert!(pending.finish().is_err());
+}
+
+#[test]
+fn reconnects_soon_after_a_server_restart() {
+    let mut server = start_server();
+    let a = first_device(&server);
+    let b = join(&a, &a.lib.pairing_offer().unwrap().qr_payload, None, "Tab");
+    settle(&[&a, &b]);
+    server.restart(Duration::from_secs(8));
+    let back = Instant::now();
+    a.lib.create_note("", "After restart").unwrap();
+    let took = wait_until("the note on B", 10_000, || {
+        b.read("After restart.md").is_some()
+    });
+    eprintln!(
+        "reconnected and synced {:?} after the restart",
+        back.elapsed()
+    );
+    assert!(took < Duration::from_secs(4), "{took:?}");
+}
+
+#[test]
+fn cancelling_a_waiting_join_ends_it_on_both_devices() {
+    let server = start_server();
+    let a = first_device(&server);
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = Arc::new(
+        inkstead_core::sync::start_join(
+            &a.lib.pairing_offer().unwrap().qr_payload,
+            None,
+            root.path().to_str().unwrap(),
+            data.path().to_str().unwrap(),
+            "Tab",
+            "android",
+        )
+        .unwrap(),
+    );
+    wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
+    let waiting = Arc::clone(&pending);
+    let finish = std::thread::spawn(move || waiting.finish());
+    std::thread::sleep(Duration::from_millis(300));
+    pending.cancel();
+    let result = finish.join().unwrap();
+    assert!(result.is_err(), "the join went on");
+    wait_until("the request gone on A", 5_000, || {
+        a.lib.pairing_request().is_none()
+    });
+    assert_eq!(a.lib.devices().len(), 1);
 }

@@ -10,6 +10,9 @@
     <uses-feature
         android:name="android.hardware.camera.any"
         android:required="false" />
+    <!-- LAN sync (SYN-09): NsdManager finds the other devices; the multicast lock lets mDNS
+         answers in while browsing. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
         android:allowBackup="true"
@@ -25,6 +28,22 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Signing in to Google Drive or Dropbox (SYN-29) comes back to
+             org.inkstead.app:/oauth?code=...; this activity hands it to the app and closes. -->
+        <activity
+            android:name=".sync.OAuthRedirectActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="org.inkstead.app" />
             </intent-filter>
         </activity>
 

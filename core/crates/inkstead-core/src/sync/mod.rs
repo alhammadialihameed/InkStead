@@ -9,15 +9,21 @@
 //! this client uses it is in `docs/formats/sync-client.md`.
 //!
 //! All network work runs on one tokio runtime owned by the core. Calls
-//! from the apps return at once; only [`join_library`] and
+//! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
 pub(crate) mod blobs;
+pub(crate) mod cloud;
 pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod engine;
 pub(crate) mod http;
+pub(crate) mod lan;
+pub(crate) mod mesh;
 pub(crate) mod pairing;
+pub(crate) mod roster;
+pub(crate) mod store;
+pub(crate) mod transport;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -61,6 +67,10 @@ pub struct SyncStatus {
     pub device_count: u32,
     /// What went wrong, in English, for the status card and diagnostics.
     pub message: Option<String>,
+    /// The transports connected right now (SYN-09, SYN-29).
+    pub transports: Vec<transport::Transport>,
+    /// Devices of this library connected over the local network.
+    pub lan_peers: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +93,16 @@ pub struct PairingOffer {
     pub expires_ms: i64,
 }
 
+/// A new device that answered an offer, waiting for this device's user to
+/// compare the codes and add it (SYN-06).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PairingRequest {
+    pub device_name: String,
+    pub platform: String,
+    /// 6 digits; the new device shows the same.
+    pub confirm_code: String,
+}
+
 /// The core's runtime for network work.
 pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
@@ -100,6 +120,8 @@ pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
 #[derive(Default)]
 pub(crate) struct SyncSlot {
     pub(crate) inner: Mutex<Option<Arc<Engine>>>,
+    /// The app's LAN discovery (SYN-09).
+    pub(crate) lan_adapter: Mutex<Option<Arc<dyn transport::LanAdapter>>>,
 }
 
 impl Drop for SyncSlot {
@@ -316,14 +338,7 @@ impl Library {
     pub fn sync_status(&self) -> SyncStatus {
         match self.sync_engine() {
             Some(engine) => engine.status(),
-            None => SyncStatus {
-                state: SyncState::Off,
-                server: None,
-                pending: 0,
-                last_synced_ms: 0,
-                device_count: 1,
-                message: None,
-            },
+            None => transport::status_off(),
         }
     }
 
@@ -345,8 +360,15 @@ impl Library {
         if let Some(engine) = self.sync_engine() {
             return Ok(engine.status());
         }
-        let (url, invite) = split_invite(server_url);
-        let url = http::normalize_server_url(&url)?;
+        // An empty address (or "lan") means no server: the library syncs
+        // over the local network and cloud folders only.
+        let no_server = server_url.trim().is_empty() || server_url.trim() == "lan";
+        let (url, invite) = if no_server {
+            (String::new(), None)
+        } else {
+            let (url, invite) = split_invite(server_url);
+            (http::normalize_server_url(&url)?, invite)
+        };
         let mut shared = Shared {
             server_url: url,
             identity_seed: random::<32>().to_vec(),
@@ -363,14 +385,18 @@ impl Library {
             box_seed: random::<32>().to_vec(),
             device_name: device_name.trim().to_owned(),
             platform: platform.to_owned(),
-            registered: false,
+            registered: no_server,
             invite,
             created_ms: now_ms(),
         };
         cfg.save(&dir)?;
         self.cache.clear_outbox()?;
         self.cache.remove(engine::LAST_SEQ_KEY)?;
-        enqueue_everything(self)?;
+        store::remove(&dir);
+        if !no_server {
+            // Without a server the mesh's baseline carries the full state.
+            enqueue_everything(self)?;
+        }
         self.start_engine(dir, cfg)?;
         Ok(self.sync_status())
     }
@@ -392,6 +418,8 @@ impl Library {
         self.cache.remove(engine::LAST_SEQ_KEY)?;
         if let Some(dir) = self.data_dir() {
             SyncConfig::remove(&dir)?;
+            store::remove(&dir);
+            let _ = std::fs::remove_file(dir.join(cloud::CLOUD_FILE));
         }
         self.notify(ChangeKind::Status, None);
         Ok(())
@@ -399,9 +427,12 @@ impl Library {
 
     /// An offer to add a device (SYN-06), valid for 5 minutes. The offer
     /// waits in the background; the new device joins with
-    /// [`join_library`].
+    /// [`start_join`].
     pub fn pairing_offer(&self) -> Result<PairingOffer> {
         let engine = self.engine_or_err()?;
+        if !engine.has_server() {
+            return lan::pair::offer(&engine);
+        }
         if !engine.config().registered {
             return Err(Error::Sync(
                 "sync is still being set up; try again in a moment".into(),
@@ -410,9 +441,34 @@ impl Library {
         pairing::offer(&engine)
     }
 
+    /// The device waiting to be added after [`Library::pairing_offer`],
+    /// if one answered. The observer hears `Status` when it comes and goes.
+    pub fn pairing_request(&self) -> Option<PairingRequest> {
+        let engine = self.sync_engine()?;
+        let pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        pending.as_ref().map(|p| p.request.clone())
+    }
+
+    /// Adds the waiting device (it gets the library keys) or turns it away.
+    pub fn answer_pairing(&self, accept: bool) -> Result<()> {
+        let engine = self.engine_or_err()?;
+        let mut pending = engine.pairing.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.as_mut().is_some_and(|p| p.answer(accept)) {
+            Ok(())
+        } else {
+            Err(Error::InvalidArgument(
+                "no device is waiting to be added".into(),
+            ))
+        }
+    }
+
     /// The person's devices, as last read from the server.
     pub fn devices(&self) -> Vec<DeviceInfo> {
-        self.sync_engine().map(|e| e.devices()).unwrap_or_default()
+        match self.sync_engine() {
+            Some(e) if !e.has_server() => e.mesh.devices(&e),
+            Some(e) => e.devices(),
+            None => Vec::new(),
+        }
     }
 
     /// Removes a device from sync and rotates the library key (SYN-08).
@@ -426,6 +482,9 @@ impl Library {
             return Err(Error::InvalidArgument(
                 "this device can't remove itself; turn sync off instead".into(),
             ));
+        }
+        if !engine.has_server() {
+            return engine.mesh.revoke(&engine, &device_pk);
         }
         let task = Arc::clone(&engine);
         runtime().spawn(async move {
@@ -460,6 +519,7 @@ impl Library {
     pub fn pause(&self) -> Result<()> {
         if let Some(engine) = self.sync_engine() {
             engine.set_paused(true);
+            mesh::set_paused(&engine, true);
         }
         let _guard = self.lock_tree();
         self.write_dirty()?;
@@ -491,6 +551,7 @@ impl Library {
         }
         if let Some(engine) = self.sync_engine() {
             engine.set_paused(false);
+            mesh::set_paused(&engine, false);
             engine.sync_now();
         }
         Ok(())
@@ -646,42 +707,216 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
     Ok(lib)
 }
 
-/// Joins a library from another device (SYN-06), with the QR payload or
-/// the typed code (then `server_url` is needed). Waits for the network:
-/// call it off the main thread. Returns once the folder tree is in; the
-/// content keeps arriving in the background.
-pub fn join_library(
+/// A join that waits for the other device's user (SYN-06): show
+/// [`JoinPending::confirm_code`], then call [`JoinPending::finish`].
+pub struct JoinPending {
+    confirm_code: String,
+    state: Mutex<Option<JoinState>>,
+    /// Ends a `finish` that is waiting; a permit stays for a later one.
+    cancelled: tokio::sync::Notify,
+}
+
+/// How a new device is joining.
+enum Joining {
+    Server(Box<pairing::Joining>),
+    Lan(lan::pair::LanJoin),
+    Cloud(cloud::CloudJoin),
+}
+
+struct JoinState {
+    joining: Joining,
+    device_seed: [u8; 32],
+    box_seed: [u8; 32],
+    device_name: String,
+    platform: String,
+    target_dir: String,
+    app_data_dir: String,
+}
+
+impl JoinPending {
+    /// The 6 digits the other device shows too.
+    pub fn confirm_code(&self) -> String {
+        self.confirm_code.clone()
+    }
+
+    /// Waits until the other device added this one, then opens the library
+    /// in `target_dir`. Returns once the folder tree is in; the content
+    /// keeps arriving in the background. Blocks: call it off the main
+    /// thread. Works once.
+    pub fn finish(&self) -> Result<Arc<Library>> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .ok_or_else(|| Error::InvalidArgument("this join was finished or cancelled".into()))?;
+        let boxes = BoxKey::from_seed(&state.box_seed);
+        // Cancelling drops the pairing channel, so the other device stops
+        // asking.
+        let finished = runtime().block_on(async {
+            let joined = async {
+                match state.joining {
+                    Joining::Server(j) => pairing::finish_join(*j, &boxes)
+                        .await
+                        .map(|s| (s, Joined::Server)),
+                    Joining::Lan(j) => j.finish(&boxes).await.map(|(s, a)| (s, Joined::Lan(a))),
+                    Joining::Cloud(j) => j
+                        .finish(&boxes)
+                        .await
+                        .map(|c| (c.shared, Joined::Cloud(Box::new(c.account)))),
+                }
+            };
+            tokio::select! {
+                joined = joined => joined,
+                _ = self.cancelled.notified() => Err(Error::Sync("Pairing was cancelled.".into())),
+            }
+        })?;
+        let (shared, joined) = finished;
+        let data_dir = PathBuf::from(&state.app_data_dir)
+            .join("libraries")
+            .join(&shared.library_id);
+        match joined {
+            Joined::Server => {}
+            Joined::Lan(address) => {
+                // The device that added this one is tried first.
+                store::Store::open(&data_dir)?
+                    .set(lan::HINTS_KEY, json!([address]).to_string().as_bytes())?;
+            }
+            Joined::Cloud(account) => cloud::save_joined_account(&data_dir, *account)?,
+        }
+        let cfg = SyncConfig {
+            shared,
+            device_seed: state.device_seed.to_vec(),
+            box_seed: state.box_seed.to_vec(),
+            device_name: state.device_name.trim().to_owned(),
+            platform: state.platform,
+            registered: true,
+            invite: None,
+            created_ms: now_ms(),
+        };
+        finish_join(&state.target_dir, &state.app_data_dir, cfg)
+    }
+
+    /// Gives up, also while [`JoinPending::finish`] waits; the other device
+    /// sees the new one leave.
+    pub fn cancel(&self) {
+        drop(self.state.lock().unwrap_or_else(|e| e.into_inner()).take());
+        self.cancelled.notify_one();
+    }
+}
+
+/// What a finished join leaves besides the keys.
+enum Joined {
+    Server,
+    Lan(String),
+    Cloud(Box<cloud::AccountConfig>),
+}
+
+/// Starts joining a library from another device (SYN-06), with the QR
+/// payload or the typed code (then `server_url` is needed). Sends this
+/// device's keys and returns the code to compare; see [`JoinPending`].
+/// Waits for the network: call it off the main thread.
+pub fn start_join(
     offer: &str,
     server_url: Option<&str>,
     target_dir: &str,
     app_data_dir: &str,
     device_name: &str,
     platform: &str,
-) -> Result<Arc<Library>> {
+) -> Result<JoinPending> {
     platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
     let parsed = pairing::parse_offer(offer, server_url)?;
     let device_seed: [u8; 32] = random();
     let box_seed: [u8; 32] = random();
     let device = SignKey::from_seed(&device_seed);
     let boxes = BoxKey::from_seed(&box_seed);
-    let shared = runtime().block_on(pairing::join(
-        &parsed,
+    let joining = if parsed.server_url == "lan" {
+        // A library without a server: the QR code names the other
+        // device's addresses (SYN-09).
+        Joining::Lan(runtime().block_on(lan::pair::start(
+            offer,
+            parsed.pair_id,
+            parsed.secret,
+            &device,
+            &boxes,
+            name,
+            platform,
+        ))?)
+    } else {
+        Joining::Server(Box::new(runtime().block_on(pairing::start_join(
+            &parsed, &device, &boxes, name, platform,
+        ))?))
+    };
+    let confirm_code = match &joining {
+        Joining::Server(j) => j.confirm_code.clone(),
+        Joining::Lan(j) => j.confirm_code.clone(),
+        Joining::Cloud(j) => j.confirm_code.clone(),
+    };
+    Ok(JoinPending {
+        confirm_code,
+        state: Mutex::new(Some(JoinState {
+            joining,
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+        cancelled: tokio::sync::Notify::new(),
+    })
+}
+
+/// Starts joining a library through a cloud folder (SYN-29): after
+/// [`cloud_auth_start_for_join`] and the sign-in, pass the redirect URL.
+/// Leaves a join request that the library's other devices show through
+/// [`Library::pairing_request`]; then the same [`JoinPending`] flow.
+/// Waits for the network: call it off the main thread.
+#[allow(clippy::too_many_arguments)]
+pub fn start_join_from_cloud(
+    provider: transport::CloudProvider,
+    client_id: &str,
+    redirect_url: &str,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<JoinPending> {
+    platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let joining = runtime().block_on(cloud::start_join(
+        provider,
+        client_id,
+        redirect_url,
         &device,
         &boxes,
-        device_name,
+        name,
         platform,
     ))?;
-    let cfg = SyncConfig {
-        shared,
-        device_seed: device_seed.to_vec(),
-        box_seed: box_seed.to_vec(),
-        device_name: device_name.trim().to_owned(),
-        platform: platform.to_owned(),
-        registered: true,
-        invite: None,
-        created_ms: now_ms(),
-    };
-    finish_join(target_dir, app_data_dir, cfg)
+    Ok(JoinPending {
+        confirm_code: joining.confirm_code.clone(),
+        state: Mutex::new(Some(JoinState {
+            joining: Joining::Cloud(joining),
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+        cancelled: tokio::sync::Notify::new(),
+    })
 }
 
 /// Recovers a library with its recovery code on a new device (SYN-08).

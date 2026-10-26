@@ -50,6 +50,28 @@ M2b adds live sync through an inkstead-sync server (flow 7, style A):
   stay as the fallback. Pen presets go through `penPresets`/`setPenPresets` as before and are
   reloaded when another device changes settings.
 
+M2b part 2 adds LAN sync and free sync through your own cloud (flow 7, style A):
+
+- "Choose how to sync" replaces the server form while sync is off: Inkstead Sync (shown, not
+  offered yet), your own cloud (Dropbox, then Google Drive), your own server, or the same Wi-Fi
+  only. A provider without an OAuth client id in this build is shown disabled with "Not
+  configured in this build".
+- LAN sync (SYN-09): `core/LanMdns.ets` is the core's `LanAdapter` on `@ohos.net.mdns`. It
+  advertises `_inkstead._tcp` with the port and TXT record the core gives it (only the
+  discovery tag, never a name), browses for the same type, resolves what it finds and passes
+  host, port and TXT to `lanServiceFound`; `serviceLost` goes to `lanServiceLost`. The core does
+  the rest (recognizing its own devices, Noise over TCP, the sync itself).
+- Sync and devices with sync on: the status card lists the transports in use, "Ways to sync"
+  has the "Sync over the same Wi-Fi" switch (`setLanEnabled`, remembered per device) with the
+  devices nearby (`lanPeers`), and Add or Disconnect for each cloud. The sidebar card shows the
+  transports as small labels.
+- Own cloud (SYN-29): the core builds the sign-in URL (`cloudAuthStart`, OAuth 2 with PKCE),
+  the app opens it in the system browser, and the redirect (`org.inkstead.app:/oauth`, routed to
+  EntryAbility by `module.json5`) goes back to `cloudAuthFinish`, which exchanges the code and
+  starts cloud sync (and creates the keys when sync was off). A new device can join through the
+  cloud from "I use Inkstead on another tablet": `cloudAuthStartForJoin`, then
+  `joinLibraryFromCloud`, which resolves once the other device approves.
+
 | | |
 |---|---|
 | Bundle name | `org.inkstead.app` (placeholder, set in `AppScope/app.json5`) |
@@ -89,6 +111,10 @@ entry/
     core/StubTree.ets, StubMarkdown.ets   the stub's library tree, search, links and Markdown
     core/SyncCenter.ets             observer, network monitor, lifecycle, synced settings, handoff
     core/SyncModel.ets              sync records, status kinds, caret shifting (pure, tested)
+    core/LanModel.ets               transports, peers, TXT bytes, providers, OAuth redirects (pure, tested)
+    core/LanMdns.ets                the LanAdapter on @ohos.net.mdns
+    core/CloudAuth.ets              cloud sign-in: browser, redirect, finish or join
+    common/BuildConfig.ets          OAuth client ids and the redirect URI for this build
     sync/                           Sync and devices, join and recover, pairing, recovery code,
                                     diagnostics, the sidebar status card and the handoff bar
     markdown/                       the Markdown editor:
@@ -144,7 +170,8 @@ on the UI thread. `SyncCenter` accepts both the plain `(change)` call and the er
 `(null, change)` form of napi-rs. `joinLibrary` and `recoverLibrary` are awaited; the app works
 with a synchronous export too, but an async one keeps the screen responsive while it connects.
 The stub fakes a single, always-online device so the sync screens can be tried without a core.
-The app needs `ohos.permission.INTERNET` and `ohos.permission.GET_NETWORK_INFO`; Scan Kit's
+The app needs `ohos.permission.INTERNET` and `ohos.permission.GET_NETWORK_INFO`, and for LAN
+sync `ohos.permission.GET_WIFI_INFO` (all granted at install); Scan Kit's
 scanner needs no camera permission. Search, the quick switcher and `reindex` run on the UI thread (reindex 600 ms
 after start and on return to the foreground). This is fine for a few thousand notes; a larger
 library needs a worker.
@@ -152,6 +179,36 @@ library needs a worker.
 Item kinds from the core are lowercased with `_`, `-` and spaces removed before use, so
 `"Folder"`, `"folder"` and `"FOLDER"` all work; Markdown span kinds the same way
 (`"inline_code"` becomes `"inlinecode"`).
+
+LAN and cloud (M2b part 2): `setLanAdapter`, `lanServiceFound`, `lanServiceLost`,
+`setLanEnabled`, `lanPeers`, `cloudAuthStart`, `cloudAuthFinish` and `disableCloudSync` are
+checked with `typeof` like the other APIs, so a core without them hides the switch and shows
+"This build of the core cannot sync through a cloud yet". The `LanAdapter` handed to the core is
+an object with the four methods of the contract, called on the UI thread. Transport and provider
+names are normalized like item kinds (`GoogleDrive`, `google_drive` and `googledrive` are the
+same); the app passes providers as `'googledrive'` and `'dropbox'`. `cloudAuthFinish` may return
+the status or a Promise of it. "Same Wi-Fi only" turns sync on with `enableSync('', name,
+'harmonyos')` and LAN on. The stub fakes one tablet nearby once an adapter is set (it never
+puts anything on the real network) and finishes a cloud sign-in without a network.
+
+## Sync through your own cloud: OAuth client ids
+
+The client ids are not in the repository. Until they are set, both providers show "Not
+configured in this build". To set them, edit `entry/src/main/ets/common/BuildConfig.ets`
+(keep your changes out of commits, or patch the file in the release pipeline):
+
+- Dropbox: create an app at dropbox.com/developers with the "App folder" access type, add
+  `org.inkstead.app:/oauth` as a redirect URI, allow PKCE (no app secret is used), and put the
+  app key in `DROPBOX_CLIENT_ID`.
+- Google Drive: in Google Cloud Console enable the Drive API, set up the OAuth consent screen
+  with the `drive.appdata` and `drive.file` scopes, create an OAuth client that allows the
+  custom scheme redirect `org.inkstead.app:/oauth`, and put its id in `GOOGLE_DRIVE_CLIENT_ID`.
+  Google allows custom-scheme redirects only for some client types; if yours does not, use an
+  iOS-type client and set the redirect to its reversed client id
+  (`com.googleusercontent.apps.<id>:/oauth`) as described below.
+
+If you change the redirect URI, change `OAUTH_REDIRECT_URI` and the `uris` scheme of the second
+skill in `entry/src/main/module.json5` together.
 
 ## How the editor works
 
@@ -281,3 +338,27 @@ and the suites run in Node; nothing that imports ArkUI or a kit has been compile
 8. The keyboard resizes the editor (`setKeyboardAvoidMode(RESIZE)`) instead of covering it.
 9. Search and reindex speed on a library with a few thousand notes.
 10. Tests: Library, Markdown and DarkPages suites next to the M1 ones.
+
+## To check in DevEco Studio (M2b part 2)
+
+Written without a compiler, a device or the matching core exports (they were built at the same
+time). `LanModel` and the stub were type-checked with `tsc` and the LanModel logic run in Node.
+Check:
+
+1. ArkTS compiles: `@kit.NetworkKit` `mdns` (`addLocalService`, `removeLocalService`,
+   `createDiscoveryService`, `on('serviceFound')` and `on('serviceLost')` with a
+   `LocalServiceInfo`, `resolveLocalService`), object literals for `LanSink`, `Radio` with
+   `radioStyle`, `Flex` wrap in `TransportChips`, and `Promise.resolve` over
+   `SyncStatus | Promise<SyncStatus>`.
+2. The napi names match `index.d.ts` once inkstead-ohos has the M2b part 2 exports, in
+   particular how `setLanAdapter` takes the adapter (an object with four methods), the TXT map
+   as a plain object, the `Transport` and `CloudProvider` strings, and whether `cloudAuthFinish`
+   is sync or async.
+3. Two devices on the same Wi-Fi find each other (the services show in `hdc shell` logs with the
+   `lan:` prefix), with and without a server, and the peer appears under "Ways to sync".
+4. The browser opens for Dropbox and Google Drive, and the redirect comes back to the app both
+   when it is running (`onNewWant`) and after it was closed (`onCreate`, the sign-in is then lost
+   and has to start again).
+5. Joining through a cloud on a second tablet, with the approval on the first.
+6. Strings in Dutch and Arabic fit in the choice cards and the "Ways to sync" rows.
+7. Tests: the Lan suite next to the others.

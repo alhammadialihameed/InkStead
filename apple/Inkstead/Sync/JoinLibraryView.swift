@@ -20,7 +20,8 @@ struct JoinLibraryView: View {
 
     private var typedServerURL: String { SyncCodes.serverURL(server) }
     private var canJoinTyped: Bool {
-        SyncCodes.looksComplete(typedCode) && SyncCodes.isValidServerURL(typedServerURL) && !flow.isRunning
+        // No server address: a library that syncs on the same Wi-Fi or through its own cloud.
+        SyncCodes.looksComplete(typedCode) && (typedServerURL.isEmpty || SyncCodes.isValidServerURL(typedServerURL)) && !flow.isRunning
     }
 
     var body: some View {
@@ -132,7 +133,7 @@ struct JoinLibraryView: View {
                 focus = nil
                 let code = SyncCodes.cleaned(typedCode)
                 // A pasted QR payload carries its own server.
-                let serverURL = SyncCodes.isPairingPayload(code) ? nil : typedServerURL
+                let serverURL = SyncCodes.isPairingPayload(code) || typedServerURL.isEmpty ? nil : typedServerURL
                 flow.request(.pairing(offer: code, serverURL: serverURL), store: store)
             } label: {
                 Text("Pair")

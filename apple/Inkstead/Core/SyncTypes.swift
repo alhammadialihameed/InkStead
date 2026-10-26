@@ -23,6 +23,10 @@ struct SyncInfo: Equatable {
     var deviceCount: Int
     /// A human-readable error from the core, in English.
     var message: String?
+    /// The ways updates travel right now (server, same Wi-Fi, own cloud).
+    var transports: [SyncTransport] = []
+    /// Devices of this library seen on the same network.
+    var lanPeers: Int = 0
 
     static let off = SyncInfo(phase: .off, server: nil, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: nil)
 

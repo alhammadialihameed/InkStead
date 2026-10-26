@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
 
 const DOMAIN = 0x0000;
@@ -19,6 +20,12 @@ export default class EntryAbility extends UIAbility {
     AppSettings.init(this.context);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
+    CloudAuth.handleUri(this.context, want.uri);
+  }
+
+  /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    CloudAuth.handleUri(this.context, want.uri);
   }
 
   /** The editors watch this key and save; then sync pauses. */

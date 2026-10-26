@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { ChangeKind, DeviceInfo, Handoff, LibraryChange, SyncStatus, TextEdit } from 'libinkstead_ohos.so';
+import { transportsFrom } from './LanModel';
 
 // Plain logic around the sync API, kept apart from the UI so it can be unit tested: normalizing
 // the records the core sends, the status the sidebar shows, and moving a caret through edits.
@@ -36,6 +37,9 @@ export class SyncView {
   lastSyncedMs: number = 0;
   deviceCount: number = 0;
   message: string = '';
+  /** Active now, normalized: 'server', 'lan', 'dropbox', 'googledrive' (see LanModel). */
+  transports: string[] = [];
+  lanPeers: number = 0;
 
   static unavailable(): SyncView {
     const v = new SyncView();
@@ -52,7 +56,15 @@ export class SyncView {
     v.lastSyncedMs = Number(s.lastSyncedMs);
     v.deviceCount = Number(s.deviceCount);
     v.message = text(s.message);
+    v.transports = transportsFrom(s.transports);
+    const peers = s.lanPeers;
+    v.lanPeers = peers === undefined || peers === null ? 0 : Number(peers);
     return v;
+  }
+
+  /** Whether this transport is in use right now. */
+  uses(transport: string): boolean {
+    return this.transports.indexOf(transport) >= 0;
   }
 
   /** Sync is set up on this device (whatever the connection is doing). */

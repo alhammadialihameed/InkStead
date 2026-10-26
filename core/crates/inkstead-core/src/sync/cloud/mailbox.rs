@@ -1,0 +1,709 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The provider as a dumb mailbox (SYN-29): put, get, delete and list
+//! files in the app's own folder, and learn cheaply what changed.
+//!
+//! - Google Drive v3, `appDataFolder` (scope `drive.appdata`). Drive has
+//!   no paths, so a file's name is its whole path (`<space>/log/...`).
+//!   Changes come from `changes.list` with a page token.
+//! - Dropbox v2, app folder. Paths are real; changes come from
+//!   `list_folder/continue`, and `list_folder/longpoll` waits for them.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use reqwest::{Method, RequestBuilder, StatusCode};
+use serde_json::{Value, json};
+
+use super::Fail;
+use super::oauth::{self, Endpoints, Tokens, http};
+use crate::sync::transport::CloudProvider;
+use crate::util::now_ms;
+
+type R<T> = std::result::Result<T, Fail>;
+
+/// The signed-in account: tokens, refreshed when needed.
+pub(crate) struct Account {
+    pub provider: CloudProvider,
+    pub endpoints: Endpoints,
+    pub client_id: String,
+    tokens: Mutex<Tokens>,
+    refresh_lock: tokio::sync::Mutex<()>,
+    on_refresh: Box<dyn Fn(&Tokens) + Send + Sync>,
+}
+
+impl Account {
+    pub(crate) fn new(
+        provider: CloudProvider,
+        endpoints: Endpoints,
+        client_id: String,
+        tokens: Tokens,
+        on_refresh: Box<dyn Fn(&Tokens) + Send + Sync>,
+    ) -> Self {
+        Account {
+            provider,
+            endpoints,
+            client_id,
+            tokens: Mutex::new(tokens),
+            refresh_lock: tokio::sync::Mutex::new(()),
+            on_refresh,
+        }
+    }
+
+    pub(crate) fn tokens(&self) -> Tokens {
+        self.tokens
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    async fn refresh(&self, stale: &str) -> R<()> {
+        let _guard = self.refresh_lock.lock().await;
+        let current = self.tokens();
+        if current.access_token != stale {
+            return Ok(());
+        }
+        if current.refresh_token.is_empty() {
+            return Err(Fail::Auth("no refresh token".into()));
+        }
+        let fresh =
+            oauth::refresh(&self.endpoints, &self.client_id, &current.refresh_token).await?;
+        *self.tokens.lock().unwrap_or_else(|e| e.into_inner()) = fresh.clone();
+        (self.on_refresh)(&fresh);
+        Ok(())
+    }
+
+    async fn token(&self) -> R<String> {
+        let t = self.tokens();
+        if t.expires_ms < now_ms() + 60_000 {
+            self.refresh(&t.access_token).await?;
+        }
+        Ok(self.tokens().access_token)
+    }
+
+    /// Sends a request with the access token; on 401 refreshes once and
+    /// tries again.
+    async fn call(&self, build: impl Fn(&str) -> RequestBuilder) -> R<(StatusCode, Vec<u8>)> {
+        let mut retried = false;
+        loop {
+            let token = self.token().await?;
+            let resp = build(&token)
+                .send()
+                .await
+                .map_err(|e| Fail::Net(short(&e.to_string())))?;
+            let status = resp.status();
+            let body = resp
+                .bytes()
+                .await
+                .map_err(|e| Fail::Net(short(&e.to_string())))?
+                .to_vec();
+            if status == StatusCode::UNAUTHORIZED {
+                if retried {
+                    return Err(Fail::Auth("the provider refused the token".into()));
+                }
+                retried = true;
+                self.refresh(&token).await?;
+                continue;
+            }
+            if status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
+                return Err(Fail::Busy(status.to_string()));
+            }
+            if status == StatusCode::FORBIDDEN
+                && String::from_utf8_lossy(&body).contains("ateLimit")
+            {
+                return Err(Fail::Busy(status.to_string()));
+            }
+            if status == StatusCode::INSUFFICIENT_STORAGE
+                || String::from_utf8_lossy(&body).contains("insufficient_space")
+                || String::from_utf8_lossy(&body).contains("storageQuotaExceeded")
+            {
+                return Err(Fail::Full);
+            }
+            return Ok((status, body));
+        }
+    }
+}
+
+fn short(text: &str) -> String {
+    text.chars().take(160).collect()
+}
+
+fn ok(status: StatusCode, body: &[u8], what: &str) -> R<()> {
+    if status.is_success() {
+        Ok(())
+    } else {
+        Err(Fail::Other(format!(
+            "{what} answered {status}: {}",
+            short(&String::from_utf8_lossy(body))
+        )))
+    }
+}
+
+fn parse(body: &[u8]) -> R<Value> {
+    serde_json::from_slice(body).map_err(|_| Fail::Other("unreadable answer".into()))
+}
+
+pub(crate) enum Mailbox {
+    Drive(Drive),
+    Dropbox(Dropbox),
+}
+
+pub(crate) struct Drive {
+    account: Arc<Account>,
+    ids: Mutex<HashMap<String, String>>,
+    page_token: Mutex<Option<String>>,
+}
+
+pub(crate) struct Dropbox {
+    account: Arc<Account>,
+    cursor: Mutex<Option<String>>,
+}
+
+impl Mailbox {
+    pub(crate) fn new(account: Arc<Account>) -> Self {
+        match account.provider {
+            CloudProvider::GoogleDrive => Mailbox::Drive(Drive {
+                account,
+                ids: Mutex::new(HashMap::new()),
+                page_token: Mutex::new(None),
+            }),
+            CloudProvider::Dropbox => Mailbox::Dropbox(Dropbox {
+                account,
+                cursor: Mutex::new(None),
+            }),
+        }
+    }
+
+    /// Every file path, and from now on [`Mailbox::changes`] reports what
+    /// changed after this listing.
+    pub(crate) async fn list_all(&self) -> R<Vec<String>> {
+        match self {
+            Mailbox::Drive(d) => d.list_all().await,
+            Mailbox::Dropbox(d) => d.list_all().await,
+        }
+    }
+
+    /// Paths added or changed since the last listing.
+    pub(crate) async fn changes(&self) -> R<Vec<String>> {
+        match self {
+            Mailbox::Drive(d) => d.changes().await,
+            Mailbox::Dropbox(d) => d.changes().await,
+        }
+    }
+
+    /// Waits until something may have changed (Dropbox long poll), at most
+    /// `max`. Drive has no long poll: it just waits.
+    pub(crate) async fn wait(&self, max: Duration) -> R<()> {
+        match self {
+            Mailbox::Drive(_) => {
+                tokio::time::sleep(max).await;
+                Ok(())
+            }
+            Mailbox::Dropbox(d) => d.wait(max).await,
+        }
+    }
+
+    pub(crate) async fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        match self {
+            Mailbox::Drive(d) => d.get(path).await,
+            Mailbox::Dropbox(d) => d.get(path).await,
+        }
+    }
+
+    /// Creates or replaces a file.
+    pub(crate) async fn put(&self, path: &str, bytes: Vec<u8>) -> R<()> {
+        match self {
+            Mailbox::Drive(d) => d.put(path, bytes).await,
+            Mailbox::Dropbox(d) => d.put(path, bytes).await,
+        }
+    }
+
+    pub(crate) async fn delete(&self, path: &str) -> R<()> {
+        match self {
+            Mailbox::Drive(d) => d.delete(path).await,
+            Mailbox::Dropbox(d) => d.delete(path).await,
+        }
+    }
+
+    pub(crate) fn is_dropbox(&self) -> bool {
+        matches!(self, Mailbox::Dropbox(_))
+    }
+}
+
+impl Drive {
+    fn api(&self) -> &str {
+        &self.account.endpoints.api
+    }
+
+    async fn list_all(&self) -> R<Vec<String>> {
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .get(format!("{}/drive/v3/changes/startPageToken", self.api()))
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "Drive")?;
+        let start = parse(&body)?["startPageToken"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let mut out = Vec::new();
+        let mut ids = HashMap::new();
+        let mut page: Option<String> = None;
+        loop {
+            let page_now = page.clone();
+            let (status, body) = self
+                .account
+                .call(|t| {
+                    let mut q = vec![
+                        ("spaces", "appDataFolder".to_owned()),
+                        ("pageSize", "1000".to_owned()),
+                        ("fields", "nextPageToken,files(id,name)".to_owned()),
+                    ];
+                    if let Some(p) = &page_now {
+                        q.push(("pageToken", p.clone()));
+                    }
+                    http()
+                        .get(format!("{}/drive/v3/files", self.api()))
+                        .query(&q)
+                        .bearer_auth(t)
+                })
+                .await?;
+            ok(status, &body, "Drive")?;
+            let v = parse(&body)?;
+            for f in v["files"].as_array().into_iter().flatten() {
+                if let (Some(id), Some(name)) = (f["id"].as_str(), f["name"].as_str()) {
+                    ids.insert(name.to_owned(), id.to_owned());
+                    out.push(name.to_owned());
+                }
+            }
+            match v["nextPageToken"].as_str() {
+                Some(p) => page = Some(p.to_owned()),
+                None => break,
+            }
+        }
+        *self.ids.lock().unwrap_or_else(|e| e.into_inner()) = ids;
+        *self.page_token.lock().unwrap_or_else(|e| e.into_inner()) = Some(start);
+        Ok(out)
+    }
+
+    async fn changes(&self) -> R<Vec<String>> {
+        let Some(mut token) = self
+            .page_token
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        else {
+            return self.list_all().await;
+        };
+        let mut out = Vec::new();
+        loop {
+            let token_now = token.clone();
+            let (status, body) = self
+                .account
+                .call(|t| {
+                    http()
+                        .get(format!("{}/drive/v3/changes", self.api()))
+                        .query(&[
+                            ("pageToken", token_now.as_str()),
+                            ("spaces", "appDataFolder"),
+                            ("pageSize", "1000"),
+                            (
+                                "fields",
+                                "nextPageToken,newStartPageToken,changes(fileId,removed,file(id,name,trashed))",
+                            ),
+                        ])
+                        .bearer_auth(t)
+                })
+                .await?;
+            ok(status, &body, "Drive")?;
+            let v = parse(&body)?;
+            for c in v["changes"].as_array().into_iter().flatten() {
+                let removed = c["removed"].as_bool().unwrap_or(false)
+                    || c["file"]["trashed"].as_bool().unwrap_or(false);
+                let id = c["fileId"].as_str().unwrap_or_default().to_owned();
+                let mut ids = self.ids.lock().unwrap_or_else(|e| e.into_inner());
+                if removed {
+                    ids.retain(|_, v| *v != id);
+                } else if let Some(name) = c["file"]["name"].as_str() {
+                    ids.insert(name.to_owned(), id);
+                    out.push(name.to_owned());
+                }
+            }
+            if let Some(next) = v["nextPageToken"].as_str() {
+                token = next.to_owned();
+                continue;
+            }
+            if let Some(new_start) = v["newStartPageToken"].as_str() {
+                token = new_start.to_owned();
+            }
+            break;
+        }
+        *self.page_token.lock().unwrap_or_else(|e| e.into_inner()) = Some(token);
+        Ok(out)
+    }
+
+    fn id_of(&self, path: &str) -> Option<String> {
+        self.ids
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(path)
+            .cloned()
+    }
+
+    async fn find(&self, path: &str) -> R<Option<String>> {
+        if let Some(id) = self.id_of(path) {
+            return Ok(Some(id));
+        }
+        let q = format!(
+            "name = '{}'",
+            path.replace('\\', "\\\\").replace('\'', "\\'")
+        );
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .get(format!("{}/drive/v3/files", self.api()))
+                    .query(&[
+                        ("spaces", "appDataFolder"),
+                        ("q", q.as_str()),
+                        ("fields", "files(id,name)"),
+                    ])
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "Drive")?;
+        let id = parse(&body)?["files"]
+            .as_array()
+            .and_then(|a| a.first())
+            .and_then(|f| f["id"].as_str())
+            .map(str::to_owned);
+        if let Some(id) = &id {
+            self.ids
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(path.to_owned(), id.clone());
+        }
+        Ok(id)
+    }
+
+    async fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        let Some(id) = self.find(path).await? else {
+            return Ok(None);
+        };
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .get(format!("{}/drive/v3/files/{id}", self.api()))
+                    .query(&[("alt", "media")])
+                    .bearer_auth(t)
+            })
+            .await?;
+        if status == StatusCode::NOT_FOUND {
+            self.ids
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(path);
+            return Ok(None);
+        }
+        ok(status, &body, "Drive")?;
+        Ok(Some(body))
+    }
+
+    async fn put(&self, path: &str, bytes: Vec<u8>) -> R<()> {
+        let content = &self.account.endpoints.content;
+        if let Some(id) = self.id_of(path) {
+            let (status, body) = self
+                .account
+                .call(|t| {
+                    http()
+                        .request(
+                            Method::PATCH,
+                            format!("{content}/upload/drive/v3/files/{id}"),
+                        )
+                        .query(&[("uploadType", "media")])
+                        .header("content-type", "application/octet-stream")
+                        .body(bytes.clone())
+                        .bearer_auth(t)
+                })
+                .await?;
+            if status != StatusCode::NOT_FOUND {
+                return ok(status, &body, "Drive");
+            }
+            self.ids
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(path);
+        }
+        let boundary = format!(
+            "inkstead{}",
+            crate::util::hex(&crate::sync::crypto::random::<8>())
+        );
+        let meta = json!({ "name": path, "parents": ["appDataFolder"] }).to_string();
+        let mut multipart = Vec::with_capacity(bytes.len() + 512);
+        multipart.extend_from_slice(
+            format!(
+                "--{boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n--{boundary}\r\ncontent-type: application/octet-stream\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        multipart.extend_from_slice(&bytes);
+        multipart.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .post(format!("{content}/upload/drive/v3/files"))
+                    .query(&[("uploadType", "multipart"), ("fields", "id")])
+                    .header(
+                        "content-type",
+                        format!("multipart/related; boundary={boundary}"),
+                    )
+                    .body(multipart.clone())
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "Drive")?;
+        if let Some(id) = parse(&body)?["id"].as_str() {
+            self.ids
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(path.to_owned(), id.to_owned());
+        }
+        Ok(())
+    }
+
+    async fn delete(&self, path: &str) -> R<()> {
+        let Some(id) = self.find(path).await? else {
+            return Ok(());
+        };
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .delete(format!("{}/drive/v3/files/{id}", self.api()))
+                    .bearer_auth(t)
+            })
+            .await?;
+        self.ids
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(path);
+        if status == StatusCode::NOT_FOUND {
+            return Ok(());
+        }
+        ok(status, &body, "Drive")
+    }
+}
+
+/// `Dropbox-API-Arg` must be ASCII; JSON escapes anything else.
+fn api_arg(v: &Value) -> String {
+    let mut out = String::new();
+    for c in v.to_string().chars() {
+        if c.is_ascii() {
+            out.push(c);
+        } else {
+            let mut buf = [0u16; 2];
+            for u in c.encode_utf16(&mut buf) {
+                out.push_str(&format!("\\u{u:04x}"));
+            }
+        }
+    }
+    out
+}
+
+fn dropbox_path(path: &str) -> String {
+    format!("/{}", path.trim_start_matches('/'))
+}
+
+impl Dropbox {
+    fn entries(v: &Value, out: &mut Vec<String>) {
+        for e in v["entries"].as_array().into_iter().flatten() {
+            if e[".tag"].as_str() == Some("file")
+                && let Some(p) = e["path_display"].as_str().or(e["path_lower"].as_str())
+            {
+                out.push(p.trim_start_matches('/').to_owned());
+            }
+        }
+    }
+
+    async fn rpc(&self, path: &str, arg: Value) -> R<(StatusCode, Vec<u8>)> {
+        let api = &self.account.endpoints.api;
+        let body = arg.to_string();
+        self.account
+            .call(|t| {
+                http()
+                    .post(format!("{api}{path}"))
+                    .header("content-type", "application/json")
+                    .body(body.clone())
+                    .bearer_auth(t)
+            })
+            .await
+    }
+
+    async fn drain(&self, mut v: Value, out: &mut Vec<String>) -> R<()> {
+        loop {
+            Self::entries(&v, out);
+            let cursor = v["cursor"].as_str().unwrap_or_default().to_owned();
+            *self.cursor.lock().unwrap_or_else(|e| e.into_inner()) = Some(cursor.clone());
+            if !v["has_more"].as_bool().unwrap_or(false) {
+                return Ok(());
+            }
+            let (status, body) = self
+                .rpc("/2/files/list_folder/continue", json!({ "cursor": cursor }))
+                .await?;
+            ok(status, &body, "Dropbox")?;
+            v = parse(&body)?;
+        }
+    }
+
+    async fn list_all(&self) -> R<Vec<String>> {
+        let (status, body) = self
+            .rpc(
+                "/2/files/list_folder",
+                json!({ "path": "", "recursive": true, "include_deleted": false }),
+            )
+            .await?;
+        ok(status, &body, "Dropbox")?;
+        let mut out = Vec::new();
+        self.drain(parse(&body)?, &mut out).await?;
+        Ok(out)
+    }
+
+    async fn changes(&self) -> R<Vec<String>> {
+        let Some(cursor) = self
+            .cursor
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        else {
+            return self.list_all().await;
+        };
+        let (status, body) = self
+            .rpc("/2/files/list_folder/continue", json!({ "cursor": cursor }))
+            .await?;
+        if status == StatusCode::CONFLICT {
+            // The cursor was reset: start over.
+            return self.list_all().await;
+        }
+        ok(status, &body, "Dropbox")?;
+        let mut out = Vec::new();
+        self.drain(parse(&body)?, &mut out).await?;
+        Ok(out)
+    }
+
+    async fn wait(&self, max: Duration) -> R<()> {
+        let Some(cursor) = self
+            .cursor
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        else {
+            return Ok(());
+        };
+        let timeout = max.as_secs().clamp(30, 480);
+        let notify = &self.account.endpoints.notify;
+        let call = http()
+            .post(format!("{notify}/2/files/list_folder/longpoll"))
+            .header("content-type", "application/json")
+            .body(json!({ "cursor": cursor, "timeout": timeout }).to_string())
+            .timeout(Duration::from_secs(timeout + 90))
+            .send();
+        let resp = match tokio::time::timeout(max, call).await {
+            Err(_) => return Ok(()),
+            Ok(r) => r.map_err(|e| Fail::Net(short(&e.to_string())))?,
+        };
+        let body = resp.bytes().await.map_err(|e| Fail::Net(e.to_string()))?;
+        if let Ok(v) = serde_json::from_slice::<Value>(&body)
+            && let Some(backoff) = v["backoff"].as_u64()
+        {
+            tokio::time::sleep(Duration::from_secs(backoff.min(300))).await;
+        }
+        Ok(())
+    }
+
+    async fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        let content = &self.account.endpoints.content;
+        let arg = api_arg(&json!({ "path": dropbox_path(path) }));
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .post(format!("{content}/2/files/download"))
+                    .header("Dropbox-API-Arg", arg.clone())
+                    .bearer_auth(t)
+            })
+            .await?;
+        if status == StatusCode::CONFLICT || status == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        ok(status, &body, "Dropbox")?;
+        Ok(Some(body))
+    }
+
+    async fn put(&self, path: &str, bytes: Vec<u8>) -> R<()> {
+        let content = &self.account.endpoints.content;
+        let arg =
+            api_arg(&json!({ "path": dropbox_path(path), "mode": "overwrite", "mute": true }));
+        let (status, body) = self
+            .account
+            .call(|t| {
+                http()
+                    .post(format!("{content}/2/files/upload"))
+                    .header("Dropbox-API-Arg", arg.clone())
+                    .header("content-type", "application/octet-stream")
+                    .body(bytes.clone())
+                    .bearer_auth(t)
+            })
+            .await?;
+        ok(status, &body, "Dropbox")
+    }
+
+    async fn delete(&self, path: &str) -> R<()> {
+        let (status, body) = self
+            .rpc("/2/files/delete_v2", json!({ "path": dropbox_path(path) }))
+            .await?;
+        if status == StatusCode::CONFLICT {
+            return Ok(());
+        }
+        ok(status, &body, "Dropbox")
+    }
+}
+
+/// The account's file name for a log batch.
+pub(crate) fn log_path(space: &str, device: &str, seq: u64) -> String {
+    format!("{space}/log/{device}/{seq:020}.bin")
+}
+
+/// Reads `<space>/log/<device>/<seq>.bin`.
+pub(crate) fn parse_log_path(path: &str) -> Option<(String, String, u64)> {
+    let mut parts = path.split('/');
+    let space = parts.next()?;
+    if parts.next()? != "log" {
+        return None;
+    }
+    let device = parts.next()?;
+    let seq = parts.next()?.strip_suffix(".bin")?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((space.to_owned(), device.to_owned(), seq))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths() {
+        let p = log_path("ab", "cd", 7);
+        assert_eq!(p, "ab/log/cd/00000000000000000007.bin");
+        assert_eq!(parse_log_path(&p), Some(("ab".into(), "cd".into(), 7)));
+        assert_eq!(parse_log_path("ab/keys.bin"), None);
+        assert_eq!(api_arg(&json!({"path": "/é"})), "{\"path\":\"/\\u00e9\"}");
+    }
+}

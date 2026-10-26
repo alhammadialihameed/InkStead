@@ -116,6 +116,29 @@
         }
       }
     },
+    "%@. Your other files stay out of reach." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Your other files stay out of reach."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Je andere bestanden blijven buiten bereik."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. تبقى ملفاتك الأخرى بعيدة عن متناوله."
+          }
+        }
+      }
+    },
     "%lld changes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -361,6 +384,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld devices nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld devices nearby"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld apparaten in de buurt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld أجهزة قريبة"
           }
         }
       }
@@ -677,6 +723,29 @@
         }
       }
     },
+    "Add more later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add more later"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later meer toevoegen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف المزيد لاحقًا"
+          }
+        }
+      }
+    },
     "Add page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -865,6 +934,29 @@
         }
       }
     },
+    "Approve this device there" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approve this device there"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat dit apparaat daar toe"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وافق على هذا الجهاز هناك"
+          }
+        }
+      }
+    },
     "Ascending" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -895,6 +987,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "في النهاية"
+          }
+        }
+      }
+    },
+    "Away from home, a personal hotspot from your phone is a network as well." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Away from home, a personal hotspot from your phone is a network as well."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buiten de deur is een persoonlijke hotspot van je telefoon ook een netwerk."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خارج المنزل، تُعدّ نقطة الاتصال الشخصية من هاتفك شبكة أيضًا."
           }
         }
       }
@@ -1240,6 +1355,29 @@
         }
       }
     },
+    "Changes go straight from device to device, encrypted. Nothing is stored anywhere else." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes go straight from device to device, encrypted. Nothing is stored anywhere else."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijzigingen gaan versleuteld rechtstreeks van apparaat naar apparaat. Nergens anders wordt iets bewaard."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتقل التغييرات مشفّرة من جهاز إلى جهاز مباشرة. لا يُخزَّن شيء في أي مكان آخر."
+          }
+        }
+      }
+    },
     "Changes sync when you are back online" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1305,6 +1443,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "اختر الانضمام إلى مكتبة من جهاز آخر."
+          }
+        }
+      }
+    },
+    "Choose how to sync" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose how to sync"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hoe je synchroniseert"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر طريقة المزامنة"
           }
         }
       }
@@ -1436,6 +1597,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الاتصال بخادمك"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbonden"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متصل"
           }
         }
       }
@@ -1965,6 +2149,29 @@
         }
       }
     },
+    "Devices on the same network exchange changes directly, encrypted, also without internet. Other people on the network can't tell which devices are yours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devices on the same network exchange changes directly, encrypted, also without internet. Other people on the network can't tell which devices are yours."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparaten op hetzelfde netwerk wisselen wijzigingen rechtstreeks en versleuteld uit, ook zonder internet. Anderen op het netwerk kunnen niet zien welke apparaten van jou zijn."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتبادل الأجهزة على الشبكة نفسها التغييرات مباشرة ومشفّرة، حتى دون إنترنت. لا يستطيع الآخرون على الشبكة معرفة أي الأجهزة لك."
+          }
+        }
+      }
+    },
     "Diagnostics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1984,6 +2191,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التشخيص"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loskoppelen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قطع الاتصال"
+          }
+        }
+      }
+    },
+    "Disconnect and the folder can simply be deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnect and the folder can simply be deleted."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppel los en de map kan gewoon weg."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقطع الاتصال ويمكن حذف المجلد ببساطة."
           }
         }
       }
@@ -2096,6 +2349,29 @@
         }
       }
     },
+    "Easy to leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Easy to leave"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makkelijk te verlaten"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سهل المغادرة"
+          }
+        }
+      }
+    },
     "Edit as YAML" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2143,6 +2419,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إفراغ سلة المهملات"
+          }
+        }
+      }
+    },
+    "Encrypted pieces" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted pieces"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde stukjes"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أجزاء مشفّرة"
           }
         }
       }
@@ -2234,6 +2533,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "خطأ"
+          }
+        }
+      }
+    },
+    "Every option is end-to-end encrypted. Nobody, including us, can read your notes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every option is end-to-end encrypted. Nobody, including us, can read your notes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke optie is end-to-end versleuteld. Niemand kan je notities lezen, wij ook niet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل خيار مشفّر من طرف إلى طرف. لا أحد يستطيع قراءة ملاحظاتك، ولا نحن."
           }
         }
       }
@@ -2543,6 +2865,29 @@
         }
       }
     },
+    "For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor een bibliotheek die via Google Drive of Dropbox synchroniseert. Je notities, pennen en instellingen komen van je andere apparaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لمكتبة تُزامَن عبر Google Drive أو Dropbox. تنتقل ملاحظاتك وأقلامك وإعداداتك من جهازك الآخر."
+          }
+        }
+      }
+    },
     "Formatting" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2573,6 +2918,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "قلم حبر"
+          }
+        }
+      }
+    },
+    "Free sync through storage you already have. Changes arrive within a few seconds." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free sync through storage you already have. Changes arrive within a few seconds."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis synchroniseren via opslag die je al hebt. Wijzigingen komen binnen een paar seconden aan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مزامنة مجانية عبر مساحة تخزين لديك بالفعل. تصل التغييرات خلال ثوانٍ قليلة."
+          }
+        }
+      }
+    },
+    "Free sync through storage you already have. Changes arrive within a few seconds. Only encrypted pieces are stored there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free sync through storage you already have. Changes arrive within a few seconds. Only encrypted pieces are stored there."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratis synchroniseren via opslag die je al hebt. Wijzigingen komen binnen een paar seconden aan. Er worden alleen versleutelde stukjes bewaard."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مزامنة مجانية عبر مساحة تخزين لديك بالفعل. تصل التغييرات خلال ثوانٍ قليلة. لا يُخزَّن هناك إلا أجزاء مشفّرة."
           }
         }
       }
@@ -2845,6 +3236,29 @@
         }
       }
     },
+    "Hidden app data in your Google Drive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden app data in your Google Drive"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verborgen app-gegevens in je Google Drive"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات تطبيق مخفية في Google Drive لديك"
+          }
+        }
+      }
+    },
     "Hide tags" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2938,6 +3352,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أبقِ الجهازين على بعد 30 سم تقريبًا."
+          }
+        }
+      }
+    },
+    "Hosted sync with sharing comes in a later version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosted sync with sharing comes in a later version."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gehoste synchronisatie met delen komt in een latere versie."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأتي المزامنة المستضافة مع المشاركة في إصدار لاحق."
+          }
+        }
+      }
+    },
+    "Hotspot works too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotspot works too"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hotspot werkt ook"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقطة الاتصال تعمل أيضًا"
           }
         }
       }
@@ -3145,6 +3605,29 @@
         }
       }
     },
+    "Inkstead can't see your local network. Allow Local Network for Inkstead in the Settings app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can't see your local network. Allow Local Network for Inkstead in the Settings app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan je lokale netwerk niet zien. Sta Lokaal netwerk toe voor Inkstead in de app Instellingen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع Inkstead رؤية شبكتك المحلية. اسمح بالشبكة المحلية لـ Inkstead في تطبيق الإعدادات."
+          }
+        }
+      }
+    },
     "Inkstead is free software, licensed under the GNU General Public License, version 3 or later." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3181,6 +3664,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا يُسمح لـ Inkstead باستخدام الكاميرا"
+          }
+        }
+      }
+    },
+    "Inkstead never sees your password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead never sees your password"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead ziet je wachtwoord nooit"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يرى Inkstead كلمة مرورك أبدًا"
+          }
+        }
+      }
+    },
+    "Instant at home · Free" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instant at home · Free"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meteen, thuis · Gratis"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فوري في المنزل · مجاني"
           }
         }
       }
@@ -3307,6 +3836,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "انضم واحتفظ بها"
+          }
+        }
+      }
+    },
+    "Join through your cloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join through your cloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppelen via je cloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانضمام عبر سحابتك"
+          }
+        }
+      }
+    },
+    "Join through your own cloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join through your own cloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppelen via je eigen cloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانضمام عبر سحابتك الخاصة"
           }
         }
       }
@@ -3817,6 +4392,29 @@
         }
       }
     },
+    "Nearby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In de buurt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قريب"
+          }
+        }
+      }
+    },
     "Nederlands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4068,6 +4666,29 @@
         }
       }
     },
+    "No other device on this network right now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other device on this network right now"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu geen ander apparaat op dit netwerk"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد جهاز آخر على هذه الشبكة الآن"
+          }
+        }
+      }
+    },
     "No properties" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4144,6 +4765,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا شيء"
+          }
+        }
+      }
+    },
+    "Not configured in this build" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not configured in this build"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet ingesteld in deze build"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مُعدّ في هذا الإصدار"
           }
         }
       }
@@ -4354,6 +4998,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يُعثر على شيء"
+          }
+        }
+      }
+    },
+    "Nothing is shared until your other device lets this one in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is shared until your other device lets this one in."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wordt niets gedeeld totdat je andere apparaat dit apparaat toelaat."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تتم مشاركة أي شيء حتى يسمح جهازك الآخر بدخول هذا الجهاز."
           }
         }
       }
@@ -4581,6 +5248,52 @@
         }
       }
     },
+    "Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen de eigen map van Inkstead wordt gebruikt. Daarin staan versleutelde stukjes, nooit leesbare notities."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يُستخدم إلا مجلد Inkstead الخاص. يحتوي على أجزاء مشفّرة، وليس ملاحظات مقروءة أبدًا."
+          }
+        }
+      }
+    },
+    "Only its own folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only its own folder"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen de eigen map"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مجلده الخاص فقط"
+          }
+        }
+      }
+    },
     "Open" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4617,6 +5330,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "افتح Inkstead على الجهاز الجديد"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen openen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الإعدادات"
           }
         }
       }
@@ -4674,6 +5410,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تظهر هنا المهام المفتوحة من كل الملاحظات."
+          }
+        }
+      }
+    },
+    "Opens your browser. Inkstead never sees your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your browser. Inkstead never sees your password."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opent je browser. Inkstead ziet je wachtwoord nooit."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح متصفحك. لا يرى Inkstead كلمة مرورك أبدًا."
           }
         }
       }
@@ -5367,6 +6126,52 @@
         }
       }
     },
+    "Remove access any time in your Google Account, under Security › Third-party connections." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove access any time in your Google Account, under Security › Third-party connections."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trek de toegang altijd in via je Google-account, onder Beveiliging › Verbindingen met derden."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزِل الوصول في أي وقت من حساب Google، ضمن الأمان › اتصالات الجهات الخارجية."
+          }
+        }
+      }
+    },
+    "Remove access any time on dropbox.com, under Settings › Connected apps." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove access any time on dropbox.com, under Settings › Connected apps."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trek de toegang altijd in op dropbox.com, onder Instellingen › Gekoppelde apps."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أزِل الوصول في أي وقت على dropbox.com، ضمن الإعدادات › التطبيقات المتصلة."
+          }
+        }
+      }
+    },
     "Remove bookmark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5603,6 +6408,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إلغاء صلاحية %@؟"
+          }
+        }
+      }
+    },
+    "Same Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same Wi-Fi"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zelfde wifi"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شبكة Wi-Fi نفسها"
+          }
+        }
+      }
+    },
+    "Same Wi-Fi only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same Wi-Fi only"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen zelfde wifi"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شبكة Wi-Fi نفسها فقط"
           }
         }
       }
@@ -6129,6 +6980,98 @@
         }
       }
     },
+    "Sign in here to the same account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in here to the same account"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log hier in op hetzelfde account"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول هنا إلى الحساب نفسه"
+          }
+        }
+      }
+    },
+    "Sign in to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen bij %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الدخول إلى %@"
+          }
+        }
+      }
+    },
+    "Sign in with your browser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with your browser"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen met je browser"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجّل الدخول عبر متصفحك"
+          }
+        }
+      }
+    },
+    "Sign-in was cancelled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in was cancelled."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inloggen is geannuleerd."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي تسجيل الدخول."
+          }
+        }
+      }
+    },
     "Size" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6142,6 +7085,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الحجم"
+          }
+        }
+      }
+    },
+    "Small locked batches, never readable notes or file names." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small locked batches, never readable notes or file names."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleine afgesloten pakketjes, nooit leesbare notities of bestandsnamen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفعات صغيرة مقفلة، وليس ملاحظات أو أسماء ملفات مقروءة أبدًا."
           }
         }
       }
@@ -6237,6 +7203,52 @@
         }
       }
     },
+    "Stays in your home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stays in your home"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blijft in huis"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبقى في منزلك"
+          }
+        }
+      }
+    },
+    "Stop syncing through %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop syncing through %@?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppen met synchroniseren via %@?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف المزامنة عبر %@؟"
+          }
+        }
+      }
+    },
     "Strikethrough" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6307,6 +7319,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المزامنة والأجهزة"
+          }
+        }
+      }
+    },
+    "Sync directly on the same Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync directly on the same Wi-Fi"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechtstreeks synchroniseren op hetzelfde wifi"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زامن مباشرة على شبكة Wi-Fi نفسها"
           }
         }
       }
@@ -6443,6 +7478,52 @@
         }
       }
     },
+    "Syncing on the same Wi-Fi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing on the same Wi-Fi"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniseert op hetzelfde wifi"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجري المزامنة على شبكة Wi-Fi نفسها"
+          }
+        }
+      }
+    },
+    "Syncing through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syncing through %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchroniseert via %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجري المزامنة عبر %@"
+          }
+        }
+      }
+    },
     "System language" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6490,6 +7571,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تظهر هنا الوسوم من كل ملاحظاتك، مثل #فيزياء."
+          }
+        }
+      }
+    },
+    "Tap Add a device and keep that screen open." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap Add a device and keep that screen open."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op Apparaat toevoegen en laat dat scherm open."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على إضافة جهاز وأبقِ تلك الشاشة مفتوحة."
           }
         }
       }
@@ -6757,6 +7861,29 @@
         }
       }
     },
+    "The sign-in page could not be opened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in page could not be opened."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De inlogpagina kon niet worden geopend."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر فتح صفحة تسجيل الدخول."
+          }
+        }
+      }
+    },
     "The whole library is encrypted and sent to the server. You can keep writing while it uploads." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6992,6 +8119,29 @@
         }
       }
     },
+    "This device stops using the folder. Your other devices keep syncing through it, and your notes stay here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device stops using the folder. Your other devices keep syncing through it, and your notes stay here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit apparaat gebruikt de map niet meer. Je andere apparaten blijven erdoor synchroniseren en je notities blijven hier."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوقف هذا الجهاز عن استخدام المجلد. تستمر أجهزتك الأخرى في المزامنة عبره، وتبقى ملاحظاتك هنا."
+          }
+        }
+      }
+    },
     "This device's name" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7148,6 +8298,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يستغرق هذا لحظة. تستمر الملاحظات في الوصول في الخلفية بعد ذلك."
+          }
+        }
+      }
+    },
+    "Through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Through %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Via %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عبر %@"
+          }
+        }
+      }
+    },
+    "Through your own cloud, your own server, or only on the same Wi-Fi. All free." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Through your own cloud, your own server, or only on the same Wi-Fi. All free."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Via je eigen cloud, je eigen server of alleen op hetzelfde wifi. Allemaal gratis."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عبر سحابتك الخاصة أو خادمك الخاص أو على شبكة Wi-Fi نفسها فقط. كلها مجانية."
           }
         }
       }
@@ -7398,6 +8594,52 @@
         }
       }
     },
+    "Under a second · Free" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under a second · Free"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binnen een seconde · Gratis"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أقل من ثانية · مجاني"
+          }
+        }
+      }
+    },
+    "Under a second · Not available yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under a second · Not available yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binnen een seconde · Nog niet beschikbaar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أقل من ثانية · غير متاح بعد"
+          }
+        }
+      }
+    },
     "Undo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7546,6 +8788,52 @@
         }
       }
     },
+    "Use same Wi-Fi only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use same Wi-Fi only"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen zelfde wifi gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام شبكة Wi-Fi نفسها فقط"
+          }
+        }
+      }
+    },
+    "Use the account your other device syncs through." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the account your other device syncs through."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik het account waarmee je andere apparaat synchroniseert."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم الحساب الذي يُزامن عبره جهازك الآخر."
+          }
+        }
+      }
+    },
     "Use the address of your inkstead-sync server. Your notes are encrypted before they leave this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7588,6 +8876,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدم هذا إذا لم يكن لديك جهاز آخر عليه Inkstead. تعود المكتبة من الخادم ويصبح هذا الجهاز أحد أجهزتك."
+          }
+        }
+      }
+    },
+    "Use your %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je %@ gebruiken"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام %@ الخاص بك"
           }
         }
       }
@@ -7871,6 +9182,29 @@
         }
       }
     },
+    "You can switch at any time. Your notes move with you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can switch at any time. Your notes move with you."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt altijd wisselen. Je notities gaan mee."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك التبديل في أي وقت. تنتقل ملاحظاتك معك."
+          }
+        }
+      }
+    },
     "You're in" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7913,6 +9247,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أجهزتك"
+          }
+        }
+      }
+    },
+    "Your devices sync directly whenever they are on the same network, also without internet. No server and no account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your devices sync directly whenever they are on the same network, also without internet. No server and no account."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je apparaten synchroniseren rechtstreeks zodra ze op hetzelfde netwerk zitten, ook zonder internet. Geen server en geen account."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتزامن أجهزتك مباشرة كلما كانت على الشبكة نفسها، حتى دون إنترنت. بلا خادم وبلا حساب."
           }
         }
       }
@@ -8055,6 +9412,75 @@
         }
       }
     },
+    "Your own cloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own cloud"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je eigen cloud"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سحابتك الخاصة"
+          }
+        }
+      }
+    },
+    "Your own cloud or server can be added later, for syncing while you are apart." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own cloud or server can be added later, for syncing while you are apart."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je eigen cloud of server kun je later toevoegen, om ook te synchroniseren als je apparaten niet bij elkaar zijn."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن إضافة سحابتك أو خادمك الخاص لاحقًا، للمزامنة حين تكون أجهزتك متباعدة."
+          }
+        }
+      }
+    },
+    "Your own server" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your own server"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je eigen server"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خادمك الخاص"
+          }
+        }
+      }
+    },
     "Your recovery code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8074,6 +9500,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رمز الاسترداد الخاص بك"
+          }
+        }
+      }
+    },
+    "iOS asks to let Inkstead find devices on your local network. Allow it, or devices can't see each other." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS asks to let Inkstead find devices on your local network. Allow it, or devices can't see each other."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS vraagt of Inkstead apparaten op je lokale netwerk mag zoeken. Sta dat toe, anders zien de apparaten elkaar niet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يسأل iOS إن كان مسموحًا لـ Inkstead بالعثور على الأجهزة في شبكتك المحلية. اسمح بذلك، وإلا فلن ترى الأجهزة بعضها."
           }
         }
       }

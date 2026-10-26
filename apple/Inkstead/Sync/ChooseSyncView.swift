@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// "Choose how to sync" (flow 7) for the first device: Inkstead Sync, the
+/// person's own cloud, their own server, or the same Wi-Fi only. Every
+/// option is end-to-end encrypted.
+struct ChooseSyncView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text("Choose how to sync")
+                        .font(.title3.weight(.semibold))
+                    Text("You can switch at any time. Your notes move with you.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(.vertical, Tokens.Spacing.s1)
+            }
+
+            Section {
+                SyncOptionRow(
+                    verbatimTitle: "Inkstead Sync", detail: "Under a second · Not available yet",
+                    systemImage: "bolt.horizontal.icloud"
+                )
+                .disabled(true)
+                .accessibilityIdentifier("sync.choose.inkstead")
+            } footer: {
+                Text("Hosted sync with sharing comes in a later version.")
+            }
+
+            Section {
+                ForEach(CloudService.allCases) { service in
+                    NavigationLink {
+                        CloudSyncSetupView(service: service)
+                    } label: {
+                        SyncOptionRow(
+                            verbatimTitle: service.name,
+                            detail: service.isConfigured ? "A few seconds · Free" : "Not configured in this build",
+                            systemImage: service.transport.systemImage
+                        )
+                    }
+                    .disabled(!service.isConfigured)
+                    .accessibilityIdentifier("sync.choose.\(service.rawValue)")
+                }
+            } header: {
+                Text("Your own cloud")
+            } footer: {
+                Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
+            }
+
+            Section {
+                NavigationLink {
+                    TurnOnSyncView()
+                } label: {
+                    SyncOptionRow(title: "Your own server", detail: "Under a second · Free", systemImage: "server.rack")
+                }
+                .accessibilityIdentifier("sync.choose.server")
+                NavigationLink {
+                    LanOnlySetupView()
+                } label: {
+                    SyncOptionRow(title: "Same Wi-Fi only", detail: "Instant at home · Free", systemImage: "wifi")
+                }
+                .accessibilityIdentifier("sync.choose.lan")
+            } footer: {
+                Text("Every option is end-to-end encrypted. Nobody, including us, can read your notes.")
+            }
+        }
+        .navigationTitle(Text("Turn on sync"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Back from a setup screen that turned sync on: nothing left to choose.
+            if store.syncInfo.isEnabled { dismiss() }
+        }
+    }
+}
+
+/// One way to sync: icon, name, and speed and price in a few words.
+struct SyncOptionRow: View {
+    private let title: Text
+    private let detail: LocalizedStringKey
+    private let systemImage: String
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(title: LocalizedStringKey, detail: LocalizedStringKey, systemImage: String) {
+        self.title = Text(title)
+        self.detail = detail
+        self.systemImage = systemImage
+    }
+
+    init(verbatimTitle: String, detail: LocalizedStringKey, systemImage: String) {
+        self.title = Text(verbatim: verbatimTitle)
+        self.detail = detail
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .foregroundStyle(colors.onAccentContainer)
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                Text(detail)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.5)
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A short promise with an icon, as the setup screens list them.
+struct SyncSetupPoint: View {
+    let systemImage: String
+    let title: LocalizedStringKey
+    let detail: Text
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .foregroundStyle(colors.accent)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                detail
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Own cloud
+
+/// "Use your Google Drive" or "Use your Dropbox" (SYN-29): what Inkstead may
+/// do there, then sign-in in the system browser. On the first device this
+/// turns on sync and shows the recovery code; with sync already on, the
+/// cloud is added next to the other ways.
+struct CloudSyncSetupView: View {
+    let service: CloudService
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var deviceName = SyncIdentity.deviceName
+    @State private var isWorking = false
+    @State private var recoveryCode: String?
+    @State private var signIn = CloudSignIn()
+
+    private var isFirstDevice: Bool { !store.syncInfo.isEnabled }
+    private var canStart: Bool {
+        service.isConfigured && !isWorking && (!isFirstDevice || !deviceName.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    var body: some View {
+        if let recoveryCode {
+            RecoveryCodeView(mode: .firstTime(recoveryCode)) { dismiss() }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text(verbatim: L10n.tr("Use your \(service.name)"))
+                        .font(.title3.weight(.semibold))
+                    Text("Free sync through storage you already have. Changes arrive within a few seconds.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(.vertical, Tokens.Spacing.s1)
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    SyncSetupPoint(
+                        systemImage: "folder", title: "Only its own folder",
+                        detail: Text(verbatim: L10n.tr("\(service.folderPath). Your other files stay out of reach."))
+                    )
+                    SyncSetupPoint(
+                        systemImage: "lock", title: "Encrypted pieces",
+                        detail: Text("Small locked batches, never readable notes or file names.")
+                    )
+                    SyncSetupPoint(
+                        systemImage: "arrow.uturn.backward", title: "Easy to leave",
+                        detail: Text("Disconnect and the folder can simply be deleted.")
+                    )
+                }
+                .padding(.vertical, Tokens.Spacing.s2)
+            }
+
+            if isFirstDevice {
+                Section {
+                    TextField(text: $deviceName) {
+                        Text("Device name")
+                    }
+                    .textInputAutocapitalization(.words)
+                    .accessibilityIdentifier("sync.cloud.deviceName")
+                } header: {
+                    Text("This device's name")
+                } footer: {
+                    Text("Your other devices show this name, for example in the device list.")
+                }
+            }
+
+            Section {
+                Button(action: start) {
+                    HStack {
+                        Text(verbatim: L10n.tr("Sign in to \(service.name)"))
+                        Spacer()
+                        if isWorking { ProgressView() }
+                    }
+                }
+                .disabled(!canStart)
+                .accessibilityIdentifier("sync.cloud.signIn")
+            } footer: {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    if service.isConfigured {
+                        Text("Opens your browser. Inkstead never sees your password.")
+                    } else {
+                        Text("Not configured in this build")
+                    }
+                    Text(verbatim: service.revokeHint)
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: service.name))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(isWorking)
+        .onDisappear { signIn.cancel() }
+    }
+
+    private func start() {
+        guard canStart else { return }
+        isWorking = true
+        if isFirstDevice {
+            SyncIdentity.deviceName = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        Task {
+            let result = await store.connectCloud(service, signIn: signIn)
+            isWorking = false
+            switch result {
+            case .done(let code):
+                if let code {
+                    recoveryCode = code
+                } else {
+                    store.show(L10n.tr("Syncing through \(service.name)"))
+                    dismiss()
+                }
+            case .cancelled, .failed:
+                break
+            }
+        }
+    }
+}
+
+// MARK: - Same Wi-Fi only
+
+/// "Same Wi-Fi only" (SYN-09): sync without any server or account. Devices
+/// exchange changes directly whenever they share a network.
+struct LanOnlySetupView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var deviceName = SyncIdentity.deviceName
+    @State private var isWorking = false
+
+    private var canStart: Bool {
+        !isWorking && !deviceName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text("Same Wi-Fi only")
+                        .font(.title3.weight(.semibold))
+                    Text("Your devices sync directly whenever they are on the same network, also without internet. No server and no account.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(.vertical, Tokens.Spacing.s1)
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    SyncSetupPoint(
+                        systemImage: "house", title: "Stays in your home",
+                        detail: Text("Changes go straight from device to device, encrypted. Nothing is stored anywhere else.")
+                    )
+                    SyncSetupPoint(
+                        systemImage: "personalhotspot", title: "Hotspot works too",
+                        detail: Text("Away from home, a personal hotspot from your phone is a network as well.")
+                    )
+                    SyncSetupPoint(
+                        systemImage: "plus.circle", title: "Add more later",
+                        detail: Text("Your own cloud or server can be added later, for syncing while you are apart.")
+                    )
+                }
+                .padding(.vertical, Tokens.Spacing.s2)
+            }
+
+            Section {
+                TextField(text: $deviceName) {
+                    Text("Device name")
+                }
+                .textInputAutocapitalization(.words)
+                .accessibilityIdentifier("sync.lan.deviceName")
+            } header: {
+                Text("This device's name")
+            } footer: {
+                Text("Your other devices show this name, for example in the device list.")
+            }
+
+            Section {
+                Button(action: start) {
+                    HStack {
+                        Text("Use same Wi-Fi only")
+                        Spacer()
+                        if isWorking { ProgressView() }
+                    }
+                }
+                .disabled(!canStart)
+                .accessibilityIdentifier("sync.lan.start")
+            } footer: {
+                Text("iOS asks to let Inkstead find devices on your local network. Allow it, or devices can't see each other.")
+            }
+        }
+        .navigationTitle(Text("Same Wi-Fi"))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(isWorking)
+    }
+
+    private func start() {
+        guard canStart else { return }
+        isWorking = true
+        let name = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            let result = await store.enableLanOnlySync(deviceName: name)
+            isWorking = false
+            if case .done = result {
+                store.show(L10n.tr("Syncing on the same Wi-Fi"))
+                dismiss()
+            }
+        }
+    }
+}

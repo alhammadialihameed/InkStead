@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+// App-side types for the ways a library syncs (M2b part 2): the server, the
+// same Wi-Fi (SYN-09) and the person's own cloud storage (SYN-29). They
+// mirror the UniFFI types Transport, CloudProvider, LanPeer and
+// CloudAuthRequest under their own names, so they never clash with the
+// generated ones. Only CoreAdapter+Transports.swift converts.
+
+/// One way updates travel. Several can be active at once.
+enum SyncTransport: String, Hashable, CaseIterable {
+    case server, lan, googleDrive, dropbox
+
+    /// How the status card and the details name it.
+    var label: String {
+        switch self {
+        case .server: L10n.tr("Server")
+        case .lan: L10n.tr("Same Wi-Fi")
+        case .googleDrive: CloudService.googleDrive.name
+        case .dropbox: CloudService.dropbox.name
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .server: "server.rack"
+        case .lan: "wifi"
+        case .googleDrive, .dropbox: "externaldrive.connected.to.line.below"
+        }
+    }
+
+    var cloud: CloudService? {
+        switch self {
+        case .googleDrive: .googleDrive
+        case .dropbox: .dropbox
+        case .server, .lan: nil
+        }
+    }
+}
+
+/// Cloud storage a library can sync through (SYN-29). OneDrive and iCloud come in M8.
+enum CloudService: String, Hashable, CaseIterable, Identifiable {
+    case googleDrive, dropbox
+
+    var id: String { rawValue }
+
+    /// The provider's own name; not translated.
+    var name: String {
+        switch self {
+        case .googleDrive: "Google Drive"
+        case .dropbox: "Dropbox"
+        }
+    }
+
+    var transport: SyncTransport {
+        switch self {
+        case .googleDrive: .googleDrive
+        case .dropbox: .dropbox
+        }
+    }
+
+    /// Where the app folder shows up for the person.
+    var folderPath: String {
+        switch self {
+        case .googleDrive: L10n.tr("Hidden app data in your Google Drive")
+        case .dropbox: "Dropbox › Apps › Inkstead"
+        }
+    }
+
+    /// Where the person can take the access away again.
+    var revokeHint: String {
+        switch self {
+        case .googleDrive: L10n.tr("Remove access any time in your Google Account, under Security › Third-party connections.")
+        case .dropbox: L10n.tr("Remove access any time on dropbox.com, under Settings › Connected apps.")
+        }
+    }
+
+    /// The OAuth client id from the build (Info.plist), empty when this build has none.
+    var clientID: String { CloudConfig.clientID(for: self) }
+
+    /// The redirect URI registered with the provider for this build.
+    var redirectURI: String { CloudConfig.redirectURI(for: self) }
+
+    /// False when the build carries no client id: the option is shown, but disabled.
+    var isConfigured: Bool { !clientID.isEmpty && URL(string: redirectURI)?.scheme != nil }
+}
+
+/// OAuth settings that come from the build, never from the source.
+///
+/// Info.plist keys (filled from build settings of the same name in project.yml):
+/// - `InksteadGoogleClientID` (`INKSTEAD_GOOGLE_CLIENT_ID`): an iOS OAuth client of
+///   the Google Cloud project, "123-abc.apps.googleusercontent.com".
+/// - `InksteadGoogleRedirectURI` (`INKSTEAD_GOOGLE_REDIRECT_URI`): optional; the
+///   default is Google's reversed client id scheme, "com.googleusercontent.apps.123-abc:/oauth2redirect".
+/// - `InksteadDropboxAppKey` (`INKSTEAD_DROPBOX_APP_KEY`): the app key of a Dropbox
+///   app with the "App folder" access type.
+/// - `InksteadDropboxRedirectURI` (`INKSTEAD_DROPBOX_REDIRECT_URI`): optional; the
+///   default is "db-<app key>://oauth", which must be added to the Dropbox app's redirect URIs.
+enum CloudConfig {
+    static let googleClientIDKey = "InksteadGoogleClientID"
+    static let googleRedirectKey = "InksteadGoogleRedirectURI"
+    static let dropboxAppKeyKey = "InksteadDropboxAppKey"
+    static let dropboxRedirectKey = "InksteadDropboxRedirectURI"
+
+    static func clientID(for service: CloudService, info: [String: Any]? = Bundle.main.infoDictionary) -> String {
+        switch service {
+        case .googleDrive: value(googleClientIDKey, in: info)
+        case .dropbox: value(dropboxAppKeyKey, in: info)
+        }
+    }
+
+    static func redirectURI(for service: CloudService, info: [String: Any]? = Bundle.main.infoDictionary) -> String {
+        let id = clientID(for: service, info: info)
+        switch service {
+        case .googleDrive:
+            let configured = value(googleRedirectKey, in: info)
+            if !configured.isEmpty { return configured }
+            return googleRedirect(forClientID: id)
+        case .dropbox:
+            let configured = value(dropboxRedirectKey, in: info)
+            if !configured.isEmpty { return configured }
+            return id.isEmpty ? "" : "db-\(id)://oauth"
+        }
+    }
+
+    /// Google's iOS clients redirect to the reversed client id:
+    /// "123-abc.apps.googleusercontent.com" → "com.googleusercontent.apps.123-abc:/oauth2redirect".
+    static func googleRedirect(forClientID id: String) -> String {
+        let suffix = ".apps.googleusercontent.com"
+        guard id.hasSuffix(suffix) else { return "" }
+        let prefix = id.dropLast(suffix.count)
+        guard !prefix.isEmpty else { return "" }
+        return "com.googleusercontent.apps.\(prefix):/oauth2redirect"
+    }
+
+    /// A build setting that was never set arrives as an empty string, or as
+    /// an unexpanded "$(NAME)" or "${NAME}" when no value reached the build.
+    private static func value(_ key: String, in info: [String: Any]?) -> String {
+        let raw = (info?[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.hasPrefix("$(") || raw.hasPrefix("${") ? "" : raw
+    }
+}
+
+/// Another device of this library on the same network (SYN-09).
+struct LanDevice: Identifiable, Hashable {
+    let id: String
+    var name: String
+    /// True while a direct connection is open.
+    var connected: Bool
+}
+
+/// The sign-in page to open, and the state that must come back with the redirect.
+struct CloudSignInRequest: Equatable {
+    var url: URL
+    var state: String
+}
+
+/// The ways a library syncs besides its server: the same Wi-Fi and the
+/// person's own cloud. Calls never wait for the network, except the ones
+/// marked otherwise, which the app makes off the main thread.
+protocol SyncTransportBackend: AnyObject {
+    /// LAN sync (SYN-09); a per-device setting, on by default.
+    func isLanEnabled() -> Bool
+    func setLanEnabled(_ enabled: Bool)
+    /// The other devices of this library seen on this network.
+    func lanPeers() -> [LanDevice]
+    /// First device, "Same Wi-Fi only": creates the keys without a server.
+    func enableLanOnlySync(deviceName: String, platform: String) throws -> SyncInfo
+
+    /// Builds the provider's sign-in URL (OAuth with PKCE, SYN-29).
+    func cloudAuthStart(_ service: CloudService, clientID: String, redirectURI: String) throws -> CloudSignInRequest
+    /// Exchanges the code in the redirect and starts syncing through the
+    /// cloud; on a first device it also creates the keys. Waits for the network.
+    func cloudAuthFinish(redirectURL: String) throws -> SyncInfo
+    func disableCloudSync(_ service: CloudService) throws
+}
+
+extension SyncInfo {
+    /// The cloud services this library syncs through right now.
+    var clouds: [CloudService] { transports.compactMap(\.cloud) }
+
+    /// Whether the active ways include the same Wi-Fi.
+    var isDirect: Bool { transports.contains(.lan) }
+
+    /// "Server · Same Wi-Fi": the active ways, in a fixed order.
+    var transportSummary: String? {
+        let active = SyncTransport.allCases.filter { transports.contains($0) }
+        guard !active.isEmpty else { return nil }
+        return active.map(\.label).joined(separator: " · ")
+    }
+}
+
+/// Whether this device uses LAN sync. The core stores it too; the app keeps
+/// a copy so the switch shows the right state before the core answers, and
+/// hands it to the core every time a library opens.
+enum LanPreference {
+    static let key = "sync.lanEnabled"
+
+    static var isEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+}

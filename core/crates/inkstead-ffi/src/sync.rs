@@ -2,8 +2,9 @@
 
 //! Sync (M2b): status, pairing, devices, recovery, synced settings,
 //! handoff and the change observer. All waiting happens on the core's own
-//! threads, except `join_library` and `recover_library`, which wait for the
-//! network: call them off the main thread.
+//! threads, except `start_join`, `JoinPending::finish` and
+//! `recover_library`, which wait for the network: call them off the main
+//! thread.
 
 use std::sync::Arc;
 
@@ -43,6 +44,10 @@ pub struct SyncStatus {
     pub device_count: u32,
     /// What went wrong, in English.
     pub message: Option<String>,
+    /// The transports connected right now.
+    pub transports: Vec<crate::transport::Transport>,
+    /// Devices connected over the local network.
+    pub lan_peers: u32,
 }
 
 impl From<core::SyncStatus> for SyncStatus {
@@ -54,6 +59,8 @@ impl From<core::SyncStatus> for SyncStatus {
             last_synced_ms: s.last_synced_ms,
             device_count: s.device_count,
             message: s.message,
+            transports: s.transports.into_iter().map(Into::into).collect(),
+            lan_peers: s.lan_peers,
         }
     }
 }
@@ -95,6 +102,25 @@ impl From<core::PairingOffer> for PairingOffer {
             qr_payload: o.qr_payload,
             code: o.code,
             expires_ms: o.expires_ms,
+        }
+    }
+}
+
+/// A new device waiting to be added; its screen shows the same code.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PairingRequest {
+    pub device_name: String,
+    pub platform: String,
+    /// 6 digits.
+    pub confirm_code: String,
+}
+
+impl From<core::PairingRequest> for PairingRequest {
+    fn from(r: core::PairingRequest) -> Self {
+        PairingRequest {
+            device_name: r.device_name,
+            platform: r.platform,
+            confirm_code: r.confirm_code,
         }
     }
 }
@@ -196,19 +222,51 @@ pub fn open_library_with(
     )
 }
 
-/// Joins a library from another device with the QR payload or the typed
-/// code (then `server_url` is needed), into the empty folder `target_dir`.
-/// Waits for the network: call it off the main thread.
+/// A join waiting for the other device's user: show `confirm_code`, then
+/// call `finish`.
+#[derive(uniffi::Object)]
+pub struct JoinPending {
+    inner: core::JoinPending,
+}
+
+impl JoinPending {
+    pub(crate) fn wrap(inner: core::JoinPending) -> Arc<Self> {
+        Arc::new(JoinPending { inner })
+    }
+}
+
 #[uniffi::export]
-pub fn join_library(
+impl JoinPending {
+    /// The 6 digits the other device shows too.
+    pub fn confirm_code(&self) -> String {
+        self.inner.confirm_code()
+    }
+
+    /// Waits until the other device added this one, then opens the library.
+    /// Waits for the network and the other device's user: call it off the
+    /// main thread.
+    pub fn finish(&self) -> Result<Arc<InkLibrary>, InksteadError> {
+        Ok(InkLibrary::wrap(self.inner.finish()?))
+    }
+
+    pub fn cancel(&self) {
+        self.inner.cancel();
+    }
+}
+
+/// Starts joining a library from another device with the QR payload or the
+/// typed code (then `server_url` is needed), into the empty folder
+/// `target_dir`. Waits for the network: call it off the main thread.
+#[uniffi::export]
+pub fn start_join(
     offer: String,
     server_url: Option<String>,
     target_dir: String,
     app_data_dir: String,
     device_name: String,
     platform: String,
-) -> Result<Arc<InkLibrary>, InksteadError> {
-    let inner = core::join_library(
+) -> Result<Arc<JoinPending>, InksteadError> {
+    let inner = core::start_join(
         &offer,
         server_url.as_deref(),
         &target_dir,
@@ -216,7 +274,7 @@ pub fn join_library(
         &device_name,
         &platform,
     )?;
-    Ok(InkLibrary::wrap(inner))
+    Ok(Arc::new(JoinPending { inner }))
 }
 
 /// Brings a library back on a new device with its recovery code. Waits
@@ -284,6 +342,17 @@ impl InkLibrary {
     /// A one-time offer for adding a device, valid for a few minutes.
     pub fn pairing_offer(&self) -> Result<PairingOffer, InksteadError> {
         Ok(self.inner.pairing_offer()?.into())
+    }
+
+    /// The device waiting to be added after `pairing_offer`, if one
+    /// answered. The observer hears `Status` when it comes and goes.
+    pub fn pairing_request(&self) -> Option<PairingRequest> {
+        self.inner.pairing_request().map(Into::into)
+    }
+
+    /// Adds the waiting device, or turns it away.
+    pub fn answer_pairing(&self, accept: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.answer_pairing(accept)?)
     }
 
     pub fn devices(&self) -> Vec<DeviceInfo> {
@@ -377,6 +446,8 @@ mod tests {
         assert_eq!(lib.sync_status().state, SyncState::Off);
         assert!(lib.devices().is_empty());
         assert!(lib.pairing_offer().is_err());
+        assert!(lib.pairing_request().is_none());
+        assert!(lib.answer_pairing(true).is_err());
 
         lib.set_setting("theme".into(), "\"dark\"".into()).unwrap();
         assert_eq!(

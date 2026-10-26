@@ -56,7 +56,17 @@ pub use library::{
 pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use penbox::PenPreset;
-pub use sync::{DeviceInfo, PairingOffer, SyncState, SyncStatus, join_library, recover_library};
+pub use sync::cloud::cloud_auth_start_for_join;
+#[doc(hidden)]
+pub use sync::cloud::oauth::set_cloud_endpoints_for_test;
+pub use sync::start_join_from_cloud;
+pub use sync::transport::{
+    CloudAuthRequest, CloudProvider, LAN_SERVICE_TYPE, LanAdapter, LanPeer, Transport,
+};
+pub use sync::{
+    DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, recover_library,
+    start_join,
+};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

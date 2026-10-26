@@ -19,6 +19,7 @@ export class DeviceSettings {
   private static libraryDir: string = '';
   private static device: string = '';
   private static dismissedHandoff: number = 0;
+  private static lan: boolean = true;
 
   static init(context: common.UIAbilityContext): void {
     try {
@@ -30,6 +31,7 @@ export class DeviceSettings {
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
       DeviceSettings.dismissedHandoff = store.getSync('sync.handoffDismissedAt', 0) as number;
+      DeviceSettings.lan = store.getSync('sync.lanEnabled', true) as boolean;
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'preferences unavailable: %{public}s', JSON.stringify(e));
     }
@@ -98,6 +100,16 @@ export class DeviceSettings {
   static setHandoffDismissedAt(atMs: number): void {
     DeviceSettings.dismissedHandoff = atMs;
     DeviceSettings.write('sync.handoffDismissedAt', atMs);
+  }
+
+  /** LAN sync on this device (SYN-09, default on). The core keeps its own copy; this one is for the switch. */
+  static lanEnabled(): boolean {
+    return DeviceSettings.lan;
+  }
+
+  static setLanEnabled(enabled: boolean): void {
+    DeviceSettings.lan = enabled;
+    DeviceSettings.write('sync.lanEnabled', enabled);
   }
 
   private static write(key: string, value: preferences.ValueType): void {
