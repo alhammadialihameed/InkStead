@@ -77,10 +77,10 @@ export struct PageCanvas {
   private dryReady: boolean = false;
   private wetReady: boolean = false;
 
-  // View: page pt to canvas vp is (x * scale + ox, y * scale + oy).
+  // View: page pt to canvas vp is (x * viewScale + ox, y * viewScale + oy).
   private viewW: number = 0;
   private viewH: number = 0;
-  private scale: number = 1;
+  private viewScale: number = 1;
   private fitScale: number = 1;
   private ox: number = 0;
   private oy: number = 0;
@@ -251,11 +251,11 @@ export struct PageCanvas {
       return;
     }
     const fit = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.pageW);
-    const zoom = reset ? 1 : this.scale / this.fitScale;
+    const zoom = reset ? 1 : this.viewScale / this.fitScale;
     this.fitScale = fit;
-    this.scale = fit * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
+    this.viewScale = fit * (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
     if (reset) {
-      this.ox = (this.viewW - this.pageW * this.scale) / 2;
+      this.ox = (this.viewW - this.pageW * this.viewScale) / 2;
       this.oy = PAGE_MARGIN_VP;
     }
     this.clampView();
@@ -263,8 +263,8 @@ export struct PageCanvas {
 
   /** Keeps the page in view: centered when it is narrower than the view, never dragged off. */
   private clampView(): void {
-    const w = this.pageW * this.scale;
-    const h = this.pageH * this.scale;
+    const w = this.pageW * this.viewScale;
+    const h = this.pageH * this.viewScale;
     if (w + 2 * PAGE_MARGIN_VP <= this.viewW) {
       this.ox = (this.viewW - w) / 2;
     } else {
@@ -278,7 +278,7 @@ export struct PageCanvas {
   }
 
   private toPage(x: number, y: number): ScreenPoint {
-    return { x: (x - this.ox) / this.scale, y: (y - this.oy) / this.scale };
+    return { x: (x - this.ox) / this.viewScale, y: (y - this.oy) / this.viewScale };
   }
 
   // Drawing
@@ -300,10 +300,10 @@ export struct PageCanvas {
       return;
     }
     // Paper with a hairline edge.
-    ctx.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
     ctx.fillStyle = colors.page;
     ctx.fillRect(0, 0, this.pageW, this.pageH);
-    const hair = px2vp(1) / this.scale;
+    const hair = px2vp(1) / this.viewScale;
     ctx.strokeStyle = colors.outline;
     ctx.lineWidth = hair;
     ctx.strokeRect(0, 0, this.pageW, this.pageH);
@@ -366,9 +366,9 @@ export struct PageCanvas {
     const ctx = this.wet;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.viewW, this.viewH);
-    ctx.setTransform(this.scale, 0, 0, this.scale, this.ox, this.oy);
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
     const colors = this.c();
-    const hair = px2vp(1) / this.scale;
+    const hair = px2vp(1) / this.viewScale;
     switch (this.mode) {
       case PointerMode.Ink:
         this.drawLiveStroke(ctx);
@@ -431,7 +431,7 @@ export struct PageCanvas {
     }
     const last = this.points[n - 1];
     ctx.strokeStyle = colors.outlineStrong;
-    ctx.lineWidth = px2vp(1) / this.scale;
+    ctx.lineWidth = px2vp(1) / this.viewScale;
     ctx.beginPath();
     ctx.arc(last.x, last.y, r, 0, Math.PI * 2);
     ctx.stroke();
@@ -479,7 +479,7 @@ export struct PageCanvas {
     ctx.strokeRect(box.x, box.y, box.width, box.height);
     ctx.setLineDash([]);
     // Scale handle, bottom right.
-    const r = HANDLE_VP / 2 / this.scale;
+    const r = HANDLE_VP / 2 / this.viewScale;
     ctx.fillStyle = colors.surfaceRaised;
     ctx.beginPath();
     ctx.arc(box.x + box.width, box.y + box.height, r, 0, Math.PI * 2);
@@ -587,7 +587,7 @@ export struct PageCanvas {
 
   private beginGesture(): void {
     this.gestureStart = new Map(this.fingers);
-    this.gestureScale = this.scale;
+    this.gestureScale = this.viewScale;
     this.gestureOx = this.ox;
     this.gestureOy = this.oy;
     const pts = Array.from(this.fingers.values());
@@ -619,7 +619,7 @@ export struct PageCanvas {
     // Zoom around the starting midpoint, then follow the midpoint (pan).
     this.ox = mid.x - (this.gestureMid.x - this.gestureOx) * real;
     this.oy = mid.y - (this.gestureMid.y - this.gestureOy) * real;
-    this.scale = newScale;
+    this.viewScale = newScale;
     this.clampView();
     this.redrawAll();
   }
@@ -707,7 +707,7 @@ export struct PageCanvas {
   private startLasso(touch: TouchObject, p: ScreenPoint): void {
     const box = this.selectionBox;
     if (box !== undefined) {
-      const handle = HANDLE_VP / this.scale;
+      const handle = HANDLE_VP / this.viewScale;
       const hx = box.x + box.width;
       const hy = box.y + box.height;
       if (Math.hypot(p.x - hx, p.y - hy) <= handle) {
@@ -897,7 +897,7 @@ export struct PageCanvas {
       return false;
     }
     const p = this.toPage(x, y);
-    return rectContains(insetRect(box, HANDLE_VP / this.scale), p.x, p.y);
+    return rectContains(insetRect(box, HANDLE_VP / this.viewScale), p.x, p.y);
   }
 
   private cancelPointer(): void {

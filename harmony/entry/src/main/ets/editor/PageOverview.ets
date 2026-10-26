@@ -302,8 +302,8 @@ export struct PaperSheet {
 
       if (this.adding) {
         Row({ space: Spacing.s2 }) {
-          this.position($r('app.string.after_this_page'), false)
-          this.position($r('app.string.at_the_end'), true)
+          this.positionRow($r('app.string.after_this_page'), false)
+          this.positionRow($r('app.string.at_the_end'), true)
         }
         .width('100%')
       }
@@ -329,7 +329,7 @@ export struct PaperSheet {
   }
 
   @Builder
-  position(label: Resource, atEnd: boolean) {
+  positionRow(label: Resource, atEnd: boolean) {
     Text(label)
       .fontSize(TypeSize.subhead)
       .fontColor(this.atEnd === atEnd ? this.c().onAccentContainer : this.c().onSurface)
