@@ -3,6 +3,7 @@
 import { intl } from '@kit.LocalizationKit';
 import { AppSettings } from '../common/AppSettings';
 import { formatDateTime } from '../common/Format';
+import { providerName } from '../core/LanModel';
 import { SyncView, statusKind } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { ThemeColors } from '../design/Tokens';
@@ -122,4 +123,27 @@ export function countdown(ms: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+/** A transport as people know it: "Server", "Same Wi-Fi", or the provider's own name. */
+export function transportLabel(transport: string): ResourceStr {
+  switch (transport) {
+    case 'server':
+      return $r('app.string.transport_server');
+    case 'lan':
+      return $r('app.string.transport_lan');
+    default:
+      return providerName(transport);
+  }
+}
+
+export function transportIcon(transport: string): string {
+  switch (transport) {
+    case 'server':
+      return IconPaths.server;
+    case 'lan':
+      return IconPaths.wifi;
+    default:
+      return IconPaths.cloud;
+  }
 }

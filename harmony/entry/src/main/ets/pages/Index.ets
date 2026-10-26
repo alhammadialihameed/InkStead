@@ -17,6 +17,7 @@ import { Spacing } from '../design/Tokens';
 import { NotebookEditor } from '../editor/NotebookEditor';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { HandoffBar } from '../sync/HandoffBar';
+import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
 
 /** How long after start or return to the app the index is brought up to date. */
@@ -48,6 +49,9 @@ struct Index {
   @State place: string = 'allNotes';
   @State folderPath: string = '';
   @State selectedTag: string = '';
+  @StorageProp('inkstead.syncVersion') @Watch('checkPairing') syncVersion: number = 0;
+  /** A device asks to be added while Add a device is closed (own cloud, SYN-29). */
+  @State askPairing: boolean = false;
   /** Notes to go back to after following links. */
   private noteHistory: string[] = [];
 
@@ -59,6 +63,12 @@ struct Index {
 
   onForeground(): void {
     this.scheduleReindex();
+  }
+
+  checkPairing(): void {
+    if (!this.askPairing && !SyncCenter.addDeviceOpen && SyncCenter.pairingRequest() !== undefined) {
+      this.askPairing = true;
+    }
   }
 
   onBackPress(): boolean {
@@ -154,6 +164,30 @@ struct Index {
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
       this.showSwitcher = true;
     })
+    .bindSheet($$this.askPairing, this.pairingSheet(), {
+      height: SheetSize.LARGE,
+      dragBar: true,
+      backgroundColor: inkColors(this.colorMode).surface,
+      onDisappear: () => {
+        this.askPairing = false;
+      }
+    })
+  }
+
+  @Builder
+  pairingSheet() {
+    Column() {
+      if (this.askPairing) {
+        PairingPanel({
+          answersOnly: true,
+          onDone: () => {
+            this.askPairing = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder

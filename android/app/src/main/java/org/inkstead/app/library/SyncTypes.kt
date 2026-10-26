@@ -20,6 +20,10 @@ data class SyncStatus(
     val deviceCount: Int,
     /** A human-readable error from the core, in English. */
     val message: String?,
+    /** The ways this library syncs right now (M2b part 2): server, LAN, own cloud. */
+    val transports: List<Transport> = emptyList(),
+    /** Devices of this library found on the local network (SYN-09). */
+    val lanPeers: Int = 0,
 ) {
     val isOn: Boolean get() = state != SyncState.Off
 

@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Values set per build. The OAuth client ids for sync through your own cloud (SYN-29) are not
+// in the repository: fill them in here for a release build (see harmony/README.md). While one
+// is empty, Sync and devices shows that provider as "Not configured in this build".
+
+export class BuildConfig {
+  /** Google Cloud OAuth client id for Google Drive (appDataFolder). */
+  static readonly GOOGLE_DRIVE_CLIENT_ID: string = '';
+  /** Dropbox app key of an app with the "App folder" access type. */
+  static readonly DROPBOX_CLIENT_ID: string = '';
+  /**
+   * Where the provider sends the browser after sign-in. module.json5 routes the scheme to
+   * EntryAbility; register the same URI with both providers.
+   */
+  static readonly OAUTH_REDIRECT_URI: string = 'org.inkstead.app:/oauth';
+}

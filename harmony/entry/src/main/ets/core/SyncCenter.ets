@@ -4,11 +4,23 @@ import { common } from '@kit.AbilityKit';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { connection } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DeviceInfo, Handoff, InkLibrary, LibraryChange, PairingRequest } from 'libinkstead_ohos.so';
+import {
+  CloudAuthRequest,
+  CloudProvider,
+  DeviceInfo,
+  Handoff,
+  InkLibrary,
+  LanPeer,
+  LibraryChange,
+  PairingRequest,
+  SyncStatus
+} from 'libinkstead_ohos.so';
 import { AppSettings, SettingsRemote } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
-import { appLibrary, errorText, librarySyncs } from './CoreBridge';
+import { appLibrary, errorText, libraryHasCloud, libraryHasLan, librarySyncs } from './CoreBridge';
+import { MdnsLanAdapter } from './LanMdns';
+import { normPeer } from './LanModel';
 import {
   ChangeView,
   changeFrom,
@@ -74,6 +86,7 @@ export class SyncCenter {
   private static nextListener: number = 1;
   private static treeTimer: number = -1;
   private static net: connection.NetConnection | undefined = undefined;
+  private static lan: MdnsLanAdapter | undefined = undefined;
 
   /** Starts sync for the app's library. Safe to call more than once. */
   static start(context: common.Context): void {
@@ -82,6 +95,7 @@ export class SyncCenter {
       return;
     }
     SyncCenter.attach(lib);
+    SyncCenter.attachLan(context, lib);
     SyncCenter.watchNetwork();
   }
 
@@ -150,6 +164,9 @@ export class SyncCenter {
   }
 
   /** The new device waiting to be added after an offer (SYN-06 step 7), if one answered. */
+  /** Add a device is open and answers pairingRequest() itself; else the app frame asks. */
+  static addDeviceOpen: boolean = false;
+
   static pairingRequest(): PairingRequest | undefined {
     const lib = SyncCenter.lib;
     if (lib === undefined || !librarySyncs(lib) || typeof lib.pairingRequest !== 'function') {
@@ -182,6 +199,89 @@ export class SyncCenter {
       } catch (e) {
         hilog.warn(0x0000, 'Inkstead', 'sync: syncNow failed: %{public}s', errorText(e));
       }
+    }
+    SyncCenter.refreshStatus();
+  }
+
+  // LAN sync (SYN-09)
+
+  /** The library can sync over the local network. */
+  static hasLan(): boolean {
+    return SyncCenter.lib !== undefined && libraryHasLan(SyncCenter.lib);
+  }
+
+  static lanPeers(): LanPeer[] {
+    const lib = SyncCenter.lib;
+    if (lib === undefined || !libraryHasLan(lib) || !SyncCenter.view.isOn()) {
+      return [];
+    }
+    try {
+      return lib.lanPeers().map((p: LanPeer) => normPeer(p));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'sync: lanPeers failed: %{public}s', errorText(e));
+      return [];
+    }
+  }
+
+  static setLanEnabled(enabled: boolean): void {
+    DeviceSettings.setLanEnabled(enabled);
+    const lib = SyncCenter.lib;
+    if (lib !== undefined && libraryHasLan(lib)) {
+      lib.setLanEnabled(enabled);
+    }
+    SyncCenter.refreshStatus();
+  }
+
+  /** "Same Wi-Fi only": sync on without a server; devices find each other on the network. */
+  static enableLanOnly(deviceName: string): SyncView {
+    const lib = SyncCenter.required();
+    if (!libraryHasLan(lib)) {
+      throw new Error('This build of the core has no LAN sync.');
+    }
+    DeviceSettings.setLanEnabled(true);
+    lib.setLanEnabled(true);
+    SyncCenter.view = SyncView.from(lib.enableSync('', deviceName, PLATFORM));
+    bump(SYNC_VERSION_KEY);
+    SyncCenter.pushSettings();
+    return SyncCenter.view;
+  }
+
+  // Your own cloud (SYN-29)
+
+  /** The library can sync through Google Drive or Dropbox. */
+  static hasCloud(): boolean {
+    return SyncCenter.lib !== undefined && libraryHasCloud(SyncCenter.lib);
+  }
+
+  static cloudAuthStart(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest {
+    const lib = SyncCenter.required();
+    if (!libraryHasCloud(lib)) {
+      throw new Error('This build of the core cannot sync through a cloud.');
+    }
+    return lib.cloudAuthStart(provider, clientId, redirectUri);
+  }
+
+  /**
+   * Exchanges the code; cloud sync starts. When sync was off it turns on under this device's name
+   * and brings the settings along.
+   */
+  static async cloudAuthFinish(redirectUrl: string): Promise<SyncView> {
+    const lib = SyncCenter.required();
+    const wasOn = SyncCenter.view.isOn();
+    const status: SyncStatus =
+      await Promise.resolve<SyncStatus>(lib.cloudAuthFinish(redirectUrl, SyncCenter.deviceName(), PLATFORM));
+    SyncCenter.view = SyncView.from(status);
+    bump(SYNC_VERSION_KEY);
+    if (!wasOn) {
+      SyncCenter.pushSettings();
+    }
+    return SyncCenter.view;
+  }
+
+  static disableCloud(provider: CloudProvider): void {
+    const lib = SyncCenter.required();
+    if (libraryHasCloud(lib)) {
+      lib.disableCloudSync(provider);
     }
     SyncCenter.refreshStatus();
   }
@@ -262,6 +362,48 @@ export class SyncCenter {
   }
 
   // Internals
+
+  /** Gives the library the mDNS adapter and this device's LAN switch; the old adapter stops. */
+  private static attachLan(context: common.Context, lib: InkLibrary): void {
+    const old = SyncCenter.lan;
+    if (old !== undefined) {
+      old.shutdown();
+      SyncCenter.lan = undefined;
+    }
+    if (!libraryHasLan(lib)) {
+      return;
+    }
+    const adapter = new MdnsLanAdapter(context, {
+      found: (serviceName: string, host: string, port: number, txt: Record<string, string>) => {
+        if (SyncCenter.lib !== lib) {
+          return;
+        }
+        try {
+          lib.lanServiceFound(serviceName, host, port, txt);
+        } catch (e) {
+          hilog.warn(0x0000, 'Inkstead', 'sync: lanServiceFound failed: %{public}s', errorText(e));
+        }
+      },
+      lost: (serviceName: string) => {
+        if (SyncCenter.lib !== lib) {
+          return;
+        }
+        try {
+          lib.lanServiceLost(serviceName);
+        } catch (e) {
+          hilog.warn(0x0000, 'Inkstead', 'sync: lanServiceLost failed: %{public}s', errorText(e));
+        }
+      }
+    });
+    try {
+      lib.setLanAdapter(adapter);
+      lib.setLanEnabled(DeviceSettings.lanEnabled());
+      SyncCenter.lan = adapter;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'sync: setLanAdapter failed: %{public}s', errorText(e));
+    }
+    SyncCenter.refreshStatus();
+  }
 
   private static required(): InkLibrary {
     const lib = SyncCenter.lib;
@@ -413,6 +555,8 @@ export function diagnosticsText(v: SyncView, devices: DeviceInfo[], coreVersion:
     `pending: ${v.pending}`,
     `last synced: ${v.lastSyncedMs > 0 ? new Date(v.lastSyncedMs).toISOString() : 'never'}`,
     `devices: ${v.deviceCount}`,
+    `transports: ${v.transports.length > 0 ? v.transports.join(', ') : '-'}`,
+    `lan peers: ${v.lanPeers}`,
     `message: ${v.message.length > 0 ? v.message : '-'}`,
     `time: ${new Date().toISOString()}`
   ];

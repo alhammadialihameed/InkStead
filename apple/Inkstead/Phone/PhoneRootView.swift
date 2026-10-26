@@ -63,6 +63,7 @@ struct PhoneRootView: View {
             SettingsView()
                 .environment(store)
                 .inkThemed()
+                .pairingRequestPrompt(store, isCovering: true)
         }
     }
 

@@ -146,6 +146,34 @@ Records and enums: `SyncState` (`off`, `connecting`, `online`, `offline`, `error
 
 `open_notebook` now returns one shared notebook per id while it is open, so changes from other devices reach it. How the client syncs, what it stores and the deviations from the brief: [sync-client.md](../docs/formats/sync-client.md).
 
+## API added in M2b part 2 (LAN and cloud sync)
+
+Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`), `CloudProvider` (`googledrive`, `dropbox`), `CloudAuthRequest` (`url`, `state`), `LanPeer` (`device_id`, `name`, `connected`). `SyncStatus` gains `transports` (connected now) and `lan_peers`. Callback interface `LanAdapter` with `start_advertising(service_name, port, txt)`, `stop_advertising()`, `start_browsing()`, `stop_browsing()` (in ArkTS a plain object with these four methods; `txt` is a plain object). Service type `_inkstead._tcp`.
+
+| Call | What it does |
+|---|---|
+| `enable_sync("", device_name, platform)` | Sync without a server (LAN and cloud folders). `"lan"` means the same. |
+| `InkLibrary.set_lan_adapter(adapter?)` | The app's Bonjour, NSD or mDNS. |
+| `lan_service_found(service_name, host, port, txt)`, `lan_service_lost(service_name)` | What browsing found. |
+| `set_lan_enabled(bool)`, `lan_enabled()`, `lan_peers()` | LAN sync per device, on by default. |
+| `pairing_offer()` | Without a server: a QR code naming this device's addresses (`s=lan`); `start_join` takes it. |
+| `cloud_auth_start(provider, client_id, redirect_uri) -> CloudAuthRequest` | Open `url` in the browser. |
+| `cloud_auth_finish(redirect_url, device_name, platform) -> SyncStatus` | Syncs through the provider; turns sync on first when it was off. Blocking (a Promise in ArkTS). |
+| `disable_cloud_sync(provider)` | Stops on this device; the files stay. |
+| `cloud_auth_start_for_join(provider, client_id, redirect_uri)` | Sign-in on a new device. |
+| `start_join_from_cloud(provider, client_id, redirect_url, target_dir, app_data_dir, device_name, platform) -> JoinPending` | Leaves a join request in the folder; the other device answers through `pairing_request()` and `answer_pairing()`. Blocking (a Promise in ArkTS). |
+
+Formats: [lan-sync.md](../docs/formats/lan-sync.md), [cloud-sync.md](../docs/formats/cloud-sync.md).
+
+### OAuth client ids
+
+The core has no client ids built in; the apps pass them to `cloud_auth_start`, `cloud_auth_start_for_join` and `start_join_from_cloud`, with the redirect URI for each call. When an app build has no id for a provider it shows the option disabled with "Not configured in this build" (the core answers an empty id with "... is not configured in this build"). To get the ids:
+
+- **Google Drive**: a Google Cloud project with the Drive API on, the scope `https://www.googleapis.com/auth/drive.appdata` on the consent screen, and an OAuth client per app (iOS: bundle id; Android: package name and signing certificate SHA-1; HarmonyOS: an installed-app client with a custom-scheme redirect).
+- **Dropbox**: an app in the Dropbox App Console with "Scoped access" and "App folder", the permissions `files.content.read` and `files.content.write`, and each app's redirect URI added. PKCE needs no app secret.
+
+Each app keeps its ids in its build settings (see the app's README); they are not secrets, but forks must use their own.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

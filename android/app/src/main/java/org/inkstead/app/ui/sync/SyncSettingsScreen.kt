@@ -75,11 +75,13 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.isolate
+import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
 
 /** The pages of Settings › Sync and devices. */
@@ -227,8 +229,11 @@ private fun SyncOff(
     var working by remember { mutableStateOf(false) }
     var tried by remember { mutableStateOf(false) }
     val url = SyncText.normalizeServer(server)
+    var method by rememberSaveable { mutableStateOf(SyncMethod.Server) }
 
-    Card {
+    ChooseHowToSync(method, onSelect = { method = it })
+    SyncMethodPanel(method, repository, onEnabled, onFailed)
+    if (method == SyncMethod.Server) Card {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.sync_turn_on), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
             Spacer(Modifier.height(Spacing.s1))
@@ -330,13 +335,15 @@ private fun SyncOn(
                     color = ink.onSurface,
                 )
                 Text(
-                    "⁦${hostOf(status.server)}⁩ · " + stringResource(R.string.sync_e2e),
+                    transportsSummary(status) + " · " + stringResource(R.string.sync_e2e),
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
                 )
             }
         }
     }
+
+    TransportsSection(repository, onFailed)
 
     SectionTitle(stringResource(R.string.sync_devices))
     Card {
@@ -453,12 +460,13 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         onDispose { if (pending != null) repository.cancelJoin(pending) }
     }
 
-    fun join(offer: String, serverUrl: String?) {
+    /** Starts a join with [start] (given the device name), then waits for the other device. */
+    fun begin(start: suspend (deviceName: String) -> InkRepository.Joining) {
         if (connecting || joining != null) return
         connecting = true
         val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
         job = scope.launch {
-            val started = runCatching { repository.startJoin(offer, serverUrl, deviceName) }
+            val started = runCatching { start(deviceName) }
                 .onFailure { if (isActive) onFailed(it) }
                 .getOrNull()
             connecting = false
@@ -479,6 +487,13 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                     }
                 }
         }
+    }
+
+    fun join(offer: String, serverUrl: String?) = begin { deviceName -> repository.startJoin(offer, serverUrl, deviceName) }
+
+    /** After signing in to the cloud the other devices sync through (SYN-29). */
+    fun joinThroughCloud(provider: CloudProvider, redirectUrl: String) = begin { deviceName ->
+        repository.startJoinFromCloud(provider, CloudConfig.clientId(provider), redirectUrl, deviceName)
     }
 
     fun cancel() {
@@ -624,6 +639,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(top = Spacing.s3),
     )
+    JoinThroughCloud(repository, onSignedIn = ::joinThroughCloud, onFailed = onFailed)
 }
 
 /** The name other devices show for this one, as in the Turn on sync form. */

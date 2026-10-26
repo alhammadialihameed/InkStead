@@ -10,6 +10,10 @@ import UIKit
 /// and a short how-to. When a new device answers, the person compares its
 /// code and adds it or not; only an added device gets the keys.
 struct AddDeviceView: View {
+    /// Only asks about the device that is waiting, without making an offer:
+    /// for a request that came without Add a device (own cloud, SYN-29).
+    var answersOnly = false
+
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.dismiss) private var dismiss
@@ -35,7 +39,7 @@ struct AddDeviceView: View {
                         turnedAwayView(turnedAway)
                     } else if let request = answering ?? store.pairingRequest {
                         requestView(request)
-                    } else {
+                    } else if !answersOnly {
                         codeArea
                         steps
                     }
@@ -54,6 +58,12 @@ struct AddDeviceView: View {
             }
         }
         .task { await start() }
+        .onAppear { if !answersOnly { store.isAddDeviceOpen = true } }
+        .onDisappear { if !answersOnly { store.isAddDeviceOpen = false } }
+        .onChange(of: store.pairingRequest) { _, request in
+            // The device gave up or its time ran out before anyone answered.
+            if answersOnly, request == nil, answering == nil, joined == nil, turnedAway == nil { dismiss() }
+        }
         .alert(
             Text("Adding did not work"),
             isPresented: Binding(get: { answerFailure != nil }, set: { if !$0 { answerFailure = nil } })
@@ -242,20 +252,30 @@ struct AddDeviceView: View {
             Text(verbatim: L10n.tr("\(name) was not added"))
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
-            Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .multilineTextAlignment(.center)
-            Button {
-                turnedAway = nil
-                offer = nil
-                Task { await refresh() }
-            } label: {
-                Label("Show a new code", systemImage: "arrow.clockwise")
+            if answersOnly {
+                Text("It did not get your notes or keys.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+            } else {
+                Text("It did not get your notes or keys. This code no longer works; show a new one to add a device.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                Button {
+                    turnedAway = nil
+                    offer = nil
+                    Task { await refresh() }
+                } label: {
+                    Label("Show a new code", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("sync.newCode")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .accessibilityIdentifier("sync.newCode")
         }
         .padding(.top, Tokens.Spacing.s12)
     }
@@ -287,7 +307,7 @@ struct AddDeviceView: View {
             let devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
             knownDevices = Set(devices.map(\.id))
         }
-        await refresh()
+        if !answersOnly { await refresh() }
     }
 
     private func refresh() async {
@@ -393,5 +413,39 @@ enum QRCode {
         let context = CIContext(options: [.useSoftwareRenderer: false])
         guard let cgImage = context.createCGImage(output, from: output.extent) else { return nil }
         return UIImage(cgImage: cgImage)
+    }
+}
+
+/// Asks about a device that wants to be added while Add a device is closed:
+/// a join request left in the own cloud folder (SYN-29). A sheet can't be
+/// presented under another one, so the screen on top asks: a covering
+/// screen (settings, an editor) while one is up, else the shell.
+private struct PairingRequestPrompt: ViewModifier {
+    @Bindable var store: LibraryStore
+    let isCovering: Bool
+
+    @State private var asks = false
+
+    private var isOnTop: Bool { isCovering == (store.coveringScreens > 0) }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if isCovering { store.coveringScreens += 1 } }
+            .onDisappear { if isCovering { store.coveringScreens = max(0, store.coveringScreens - 1) } }
+            .onChange(of: store.pairingRequest, initial: true) { _, request in
+                if request != nil, !store.isAddDeviceOpen, isOnTop { asks = true }
+            }
+            .sheet(isPresented: $asks) {
+                AddDeviceView(answersOnly: true)
+                    .environment(store)
+                    .inkThemed()
+            }
+    }
+}
+
+extension View {
+    /// See PairingRequestPrompt. `isCovering` for a sheet or cover over the shell.
+    func pairingRequestPrompt(_ store: LibraryStore, isCovering: Bool = false) -> some View {
+        modifier(PairingRequestPrompt(store: store, isCovering: isCovering))
     }
 }

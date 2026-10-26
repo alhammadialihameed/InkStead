@@ -1201,6 +1201,10 @@
       "value": "Vraag een nieuwe code om een apparaat toe te voegen."
     },
     {
+      "name": "pair_not_added_body",
+      "value": "Het heeft je notities en sleutels niet gekregen."
+    },
+    {
       "name": "join_check_title",
       "value": "Controleer de code"
     },
@@ -1211,6 +1215,174 @@
     {
       "name": "join_waiting",
       "value": "Wachten op je andere apparaat…"
+    },
+    {
+      "name": "choose_title",
+      "value": "Kies hoe je synchroniseert"
+    },
+    {
+      "name": "choose_hosted",
+      "value": "Inkstead Sync"
+    },
+    {
+      "name": "choose_hosted_sub",
+      "value": "Binnen een seconde · Komt later"
+    },
+    {
+      "name": "choose_cloud",
+      "value": "Je eigen cloud"
+    },
+    {
+      "name": "choose_cloud_sub",
+      "value": "Een paar seconden · Gratis"
+    },
+    {
+      "name": "choose_server",
+      "value": "Je eigen server"
+    },
+    {
+      "name": "choose_server_sub",
+      "value": "Binnen een seconde · Gratis"
+    },
+    {
+      "name": "choose_lan",
+      "value": "Alleen hetzelfde wifi"
+    },
+    {
+      "name": "choose_lan_sub",
+      "value": "Direct thuis · Gratis"
+    },
+    {
+      "name": "choose_cloud_note",
+      "value": "Alleen de eigen map van Inkstead wordt gebruikt. Daarin staan versleutelde stukjes, nooit leesbare notities."
+    },
+    {
+      "name": "choose_lan_note",
+      "value": "Je tablets synchroniseren rechtstreeks met elkaar zodra ze op hetzelfde wifinetwerk zitten, zonder server of internet."
+    },
+    {
+      "name": "choose_e2e",
+      "value": "Elke optie is end-to-end versleuteld. Niemand, ook wij niet, kan je notities lezen."
+    },
+    {
+      "name": "choose_continue_cloud",
+      "value": "Doorgaan met %s"
+    },
+    {
+      "name": "choose_continue_lan",
+      "value": "Alleen hetzelfde wifi gebruiken"
+    },
+    {
+      "name": "choose_lan_done",
+      "value": "Synchroniseert rechtstreeks met tablets op dit wifi"
+    },
+    {
+      "name": "cloud_not_configured",
+      "value": "Niet ingesteld in deze build"
+    },
+    {
+      "name": "cloud_waiting",
+      "value": "Rond het inloggen bij %s af in de browser. Inkstead gaat verder als je terugkomt."
+    },
+    {
+      "name": "cloud_finishing",
+      "value": "%s koppelen…"
+    },
+    {
+      "name": "cloud_failed",
+      "value": "Koppelen lukte niet: %s"
+    },
+    {
+      "name": "cloud_connected_toast",
+      "value": "Gekoppeld aan %s. Je bibliotheek wordt geüpload."
+    },
+    {
+      "name": "cloud_needs_core",
+      "value": "Deze versie van de kern kan nog niet via een cloud synchroniseren."
+    },
+    {
+      "name": "lan_needs_core",
+      "value": "Deze versie van de kern kan nog niet via het lokale netwerk synchroniseren."
+    },
+    {
+      "name": "transports_title",
+      "value": "Manieren van synchroniseren"
+    },
+    {
+      "name": "transport_active_row",
+      "value": "Nu actief"
+    },
+    {
+      "name": "transport_none",
+      "value": "Nu geen"
+    },
+    {
+      "name": "transport_server",
+      "value": "Server"
+    },
+    {
+      "name": "transport_lan",
+      "value": "Hetzelfde wifi"
+    },
+    {
+      "name": "lan_toggle",
+      "value": "Synchroniseren via hetzelfde wifi"
+    },
+    {
+      "name": "lan_toggle_hint",
+      "value": "Tablets op dit netwerk synchroniseren rechtstreeks, ook zonder server."
+    },
+    {
+      "name": "lan_nearby",
+      "value": "Apparaten in de buurt: %d"
+    },
+    {
+      "name": "lan_none_nearby",
+      "value": "Geen apparaten in de buurt op dit netwerk"
+    },
+    {
+      "name": "lan_peer_connected",
+      "value": "Verbonden via dit wifi"
+    },
+    {
+      "name": "lan_peer_seen",
+      "value": "Op dit wifi"
+    },
+    {
+      "name": "cloud_add",
+      "value": "%s toevoegen"
+    },
+    {
+      "name": "cloud_connected",
+      "value": "Gekoppeld"
+    },
+    {
+      "name": "cloud_folder_hint",
+      "value": "Versleutelde stukjes in de eigen map van Inkstead"
+    },
+    {
+      "name": "cloud_disconnect",
+      "value": "Ontkoppelen"
+    },
+    {
+      "name": "cloud_disconnect_title",
+      "value": "%s ontkoppelen?"
+    },
+    {
+      "name": "cloud_disconnect_body",
+      "value": "Deze tablet synchroniseert er niet meer via. De map van Inkstead blijft in je cloud tot je hem verwijdert."
+    },
+    {
+      "name": "join_cloud_title",
+      "value": "Meedoen via je eigen cloud"
+    },
+    {
+      "name": "join_cloud_body",
+      "value": "Log in bij hetzelfde account waarmee je andere tablet synchroniseert. Keur deze tablet daarna daar goed."
+    },
+    {
+      "name": "join_cloud_approve",
+      "value": "Keur deze tablet goed op je andere apparaat om af te ronden."
     }
   ]
 }

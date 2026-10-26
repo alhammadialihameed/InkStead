@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.library
+
+/*
+ * The app's copy of the M2b part 2 sync types: LAN sync (SYN-09) and sync through the user's own
+ * cloud storage (SYN-29). Like SyncTypes, the UI only uses these, and NativeCore maps them to the
+ * generated bindings. No Android imports: the helpers below are tested on the JVM.
+ */
+
+/** A way a library syncs. [SyncStatus.transports] lists the ones that are active now. */
+enum class Transport { Server, Lan, GoogleDrive, Dropbox }
+
+/** Cloud storage a library can sync through (SYN-29). OneDrive and iCloud come later. */
+enum class CloudProvider { GoogleDrive, Dropbox }
+
+/** A device of this library on the same network. */
+data class LanPeer(val deviceId: String, val name: String, val connected: Boolean)
+
+/** Where to send the browser to sign in, and the state the redirect comes back with. */
+data class CloudAuthRequest(val url: String, val state: String)
+
+/**
+ * Finding devices on the local network, done by the platform (NsdManager on Android). The core
+ * calls these on its own threads. [port] is a TCP port; [txt] is the DNS-SD TXT record.
+ */
+interface LanAdapter {
+    fun startAdvertising(serviceName: String, port: Int, txt: Map<String, String>)
+
+    fun stopAdvertising()
+
+    fun startBrowsing()
+
+    fun stopBrowsing()
+}
+
+/** Where a [LanAdapter] reports what it found: the open library. */
+interface LanServiceSink {
+    fun lanServiceFound(serviceName: String, host: String, port: Int, txt: Map<String, String>)
+
+    fun lanServiceLost(serviceName: String)
+}
+
+/** A [LanAdapter] that can be pointed at the library that is open now. */
+interface LanDiscovery : LanAdapter {
+    var sink: LanServiceSink?
+}
+
+/**
+ * The transport calls on an open library (M2b part 2). The defaults do nothing, so a library
+ * without them still compiles; the stub and the native core override all of them.
+ */
+interface LibraryTransports : LanServiceSink {
+    /** The platform's discovery. Null stops LAN sync until another adapter is set. */
+    fun setLanAdapter(adapter: LanAdapter?) = Unit
+
+    override fun lanServiceFound(serviceName: String, host: String, port: Int, txt: Map<String, String>) = Unit
+
+    override fun lanServiceLost(serviceName: String) = Unit
+
+    /** LAN sync on or off on this device. On by default. */
+    fun setLanEnabled(enabled: Boolean) = Unit
+
+    fun lanPeers(): List<LanPeer> = emptyList()
+
+    /** Starts signing in to [provider]: open [CloudAuthRequest.url] in the browser. */
+    fun cloudAuthStart(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest =
+        throw UnsupportedOperationException("Own cloud sync is not available in this build.")
+
+    /**
+     * Finishes signing in with the URL the browser was redirected to, and starts syncing through
+     * the cloud. Turns sync on (keys and recovery code) when it was off, with [deviceName] and
+     * [platform] for this device as in [LibrarySync.enableSync]. Blocks on the network.
+     */
+    fun cloudAuthFinish(redirectUrl: String, deviceName: String, platform: String): SyncStatus =
+        throw UnsupportedOperationException("Own cloud sync is not available in this build.")
+
+    /** Stops syncing through [provider] on this device. The folder in the cloud stays. */
+    fun disableCloudSync(provider: CloudProvider) = Unit
+}
+
+/** Pure helpers for LAN and cloud sync. */
+object TransportText {
+    /** The DNS-SD service type (SYN-09). NsdManager wants it without ".local". */
+    const val SERVICE_TYPE = "_inkstead._tcp"
+
+    /** The OAuth redirect, caught by OAuthRedirectActivity. Registered with both providers. */
+    const val OAUTH_REDIRECT_URI = "org.inkstead.app:/oauth"
+
+    private const val OAUTH_SCHEME = "org.inkstead.app"
+
+    /** What `enable_sync` gets for "Same Wi-Fi only": no server, as in the QR payload `s=lan`. */
+    const val LAN_ONLY_SERVER = "lan"
+
+    /** Product names stay the same in every language. */
+    fun providerName(provider: CloudProvider): String = when (provider) {
+        CloudProvider.GoogleDrive -> "Google Drive"
+        CloudProvider.Dropbox -> "Dropbox"
+    }
+
+    fun transportOf(provider: CloudProvider): Transport = when (provider) {
+        CloudProvider.GoogleDrive -> Transport.GoogleDrive
+        CloudProvider.Dropbox -> Transport.Dropbox
+    }
+
+    fun providerOf(transport: Transport): CloudProvider? = when (transport) {
+        Transport.GoogleDrive -> CloudProvider.GoogleDrive
+        Transport.Dropbox -> CloudProvider.Dropbox
+        Transport.Server, Transport.Lan -> null
+    }
+
+    /** The active transports in a fixed order, without repeats. */
+    fun active(status: SyncStatus): List<Transport> =
+        if (!status.isOn) emptyList() else status.transports.distinct().sortedBy { it.ordinal }
+
+    /** True when the library syncs through [provider] now. */
+    fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in active(status)
+
+    /** The real server address, or null for none and for "Same Wi-Fi only". */
+    fun serverOf(status: SyncStatus): String? =
+        status.server?.trim()?.takeIf { it.isNotEmpty() && !it.equals(LAN_ONLY_SERVER, ignoreCase = true) }
+
+    /** An OAuth client id from the build config counts when it is not blank. */
+    fun isConfigured(clientId: String?): Boolean = !clientId.isNullOrBlank()
+
+    /** True for the URL the browser is sent to after signing in. */
+    fun isOAuthRedirect(url: String?): Boolean {
+        val s = url?.trim() ?: return false
+        val scheme = s.substringBefore(':', "")
+        if (!scheme.equals(OAUTH_SCHEME, ignoreCase = true)) return false
+        val path = s.substringAfter(':').trimStart('/').substringBefore('?').substringBefore('#').trimEnd('/')
+        return path == "oauth"
+    }
+
+    /** A query parameter of [url], decoded; null when missing. Fragments count too. */
+    fun queryParam(url: String, name: String): String? {
+        val query = url.substringAfter('?', "").replace('#', '&')
+        if (query.isEmpty()) return null
+        return query.split('&')
+            .firstOrNull { it.substringBefore('=') == name }
+            ?.substringAfter('=', "")
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+    }
+
+    /** True when the provider sent the user back without a code (cancelled or refused). */
+    fun isOAuthError(url: String): Boolean = queryParam(url, "error") != null && queryParam(url, "code") == null
+
+    /** True for the type NsdManager reports for our services ("_inkstead._tcp." or with ".local."). */
+    fun isInksteadServiceType(type: String?): Boolean {
+        val t = type?.trim()?.trim('.')?.lowercase() ?: return false
+        return t == SERVICE_TYPE || t == "$SERVICE_TYPE.local"
+    }
+
+    /** A DNS-SD TXT record as strings. Keys without a value become "". Invalid UTF-8 is replaced. */
+    fun txtStrings(attributes: Map<String, ByteArray?>): Map<String, String> =
+        attributes.entries.associate { (k, v) -> k to (v?.toString(Charsets.UTF_8) ?: "") }
+}

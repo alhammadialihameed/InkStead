@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -75,7 +77,9 @@ class AppFrameTest {
         waitForTag("recoveryCode")
         compose.onNodeWithTag("recoverySaved").performClick()
         waitForTag("syncTurnOff")
-        compose.onNodeWithText("sync.example.org", substring = true).assertIsDisplayed()
+        // The address shows on the status card and again as the server transport.
+        compose.onAllNodesWithText("sync.example.org", substring = true).onFirst().assertIsDisplayed()
+        compose.onNodeWithTag("transport-Server").assertIsDisplayed()
 
         compose.onNodeWithTag("syncAddDeviceRow").performClick()
         waitForTag("pairingQr")
@@ -85,6 +89,29 @@ class AppFrameTest {
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithTag("syncBack").performClick()
         compose.onNodeWithTag("syncStatus").assertTextContains("Up to date")
+    }
+
+    @Test
+    fun sameWifiOnlyFindsTheStubPeerAndCanBeTurnedOff() {
+        tablet()
+
+        compose.onNodeWithTag("syncStatus").performClick()
+        compose.onNodeWithTag("syncMethod-Wifi").performClick()
+        compose.onNodeWithTag("syncMethodTurnOn").performClick()
+
+        waitForTag("recoveryCode")
+        compose.onNodeWithTag("recoverySaved").performClick()
+        waitForTag("transport-Lan")
+        // The stub always sees one device nearby, and there is no server.
+        waitForTag("lanPeer-d-stub-nearby")
+        assertTrue(compose.onAllNodesWithTag("transport-Server").fetchSemanticsNodes().isEmpty())
+        // Without client ids in this build the clouds cannot be connected.
+        assertTrue(compose.onAllNodesWithText("Not configured in this build").fetchSemanticsNodes().isNotEmpty())
+
+        compose.onNodeWithTag("lanSwitch").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("lanPeer-d-stub-nearby").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("lanSwitch").performClick()
+        waitForTag("lanPeer-d-stub-nearby")
     }
 
     @Test

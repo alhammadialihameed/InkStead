@@ -87,6 +87,7 @@ import org.inkstead.app.markdown.MarkdownEditorScreen
 import org.inkstead.app.markdown.NoteNavigation
 import org.inkstead.app.sync.NetworkMonitor
 import org.inkstead.app.ui.sync.HandoffBanner
+import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
 import org.inkstead.app.ui.sync.SyncSettingsScreen
 import org.inkstead.app.ui.sync.rememberNow
@@ -169,6 +170,12 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE)
         val values = withContext(Dispatchers.IO) { keys.associateWith { repository.setting(it) } }
         settings.applySynced { values[it] }
+    }
+
+    // A new device asking to be added while Add a device is closed (own cloud, SYN-29).
+    var askPairing by remember { mutableStateOf(false) }
+    LaunchedEffect(repository.pairingRequest, repository.addDeviceOpen) {
+        if (repository.pairingRequest != null && !repository.addDeviceOpen) askPairing = true
     }
 
     fun go(p: Place) {
@@ -386,6 +393,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         )
     }
     preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
+    if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
 }
 
 /** The content area for a place in the sidebar. */

@@ -365,6 +365,7 @@
     <string name="pair_request_decline">لا تُضِفه</string>
     <string name="pair_adding">جارٍ إضافة %1$s…</string>
     <string name="pair_declined">لم تتم إضافة %1$s. أنشئ رمزًا جديدًا لإضافة جهاز.</string>
+    <string name="pair_not_added">لم تتم إضافة %1$s.</string>
     <string name="join_title">اقترن بجهازك الآخر</string>
     <string name="join_detail">تنتقل منه ملاحظاتك وأقلامك وإعداداتك. لا حاجة إلى حساب أو كلمة مرور.</string>
     <string name="join_step1">على جهازك الآخر، افتح الإعدادات › المزامنة والأجهزة</string>
@@ -428,5 +429,56 @@
         <item quantity="few">%d أجهزة تستطيع قراءة ملاحظاتك</item>
         <item quantity="many">%d جهازًا يستطيع قراءة ملاحظاتك</item>
         <item quantity="other">%d جهاز يستطيع قراءة ملاحظاتك</item>
+    </plurals>
+
+    <!-- LAN and own cloud sync (M2b part 2) -->
+    <string name="sync_choose_title">اختر طريقة المزامنة</string>
+    <string name="sync_choose_e2e">كل خيار مشفّر من طرف إلى طرف. لا أحد، ولا نحن، يستطيع قراءة ملاحظاتك.</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead_detail">أقل من ثانية، عبر خوادم Inkstead</string>
+    <string name="sync_option_cloud">سحابتك الخاصة</string>
+    <string name="sync_option_cloud_detail">بضع ثوانٍ · مجانًا</string>
+    <string name="sync_option_server">خادمك الخاص</string>
+    <string name="sync_option_server_detail">أقل من ثانية · مجانًا</string>
+    <string name="sync_option_wifi">شبكة Wi-Fi نفسها فقط</string>
+    <string name="sync_option_wifi_detail">فوري في المنزل · مجانًا</string>
+    <string name="sync_not_configured">غير مُعدّ في هذا الإصدار</string>
+    <string name="cloud_intro">مزامنة مجانية عبر مساحة تخزين تملكها بالفعل. تصل التغييرات خلال بضع ثوانٍ.</string>
+    <string name="cloud_folder_note">لا يُستخدم إلا مجلد Inkstead الخاص. يحتوي على أجزاء مشفّرة، ولا يحتوي أبدًا على ملاحظات مقروءة.</string>
+    <string name="cloud_sign_in">تسجيل الدخول</string>
+    <string name="cloud_sign_in_detail">يفتح متصفحك. لا يرى Inkstead كلمة مرورك أبدًا.</string>
+    <string name="cloud_waiting">أكمل تسجيل الدخول في متصفحك</string>
+    <string name="cloud_working">جارٍ الاتصال بـ %1$s</string>
+    <string name="cloud_no_browser">لم يُعثر على متصفح لتسجيل الدخول.</string>
+    <string name="cloud_active">قيد الاستخدام</string>
+    <string name="cloud_not_connected">غير مرتبط</string>
+    <string name="cloud_connect">ربط</string>
+    <string name="cloud_disconnect">قطع الاتصال</string>
+    <string name="cloud_disconnect_title">قطع الاتصال بـ %1$s؟</string>
+    <string name="cloud_disconnect_text">يتوقف هذا الجهاز عن المزامنة عبر %1$s. تبقى ملاحظاتك هنا، ويمكنك ببساطة حذف مجلد Inkstead في %1$s.</string>
+    <string name="wifi_intro">تتزامن أجهزتك مباشرة فيما بينها عندما تكون على شبكة Wi-Fi نفسها. لا حاجة إلى خادم ولا إلى إنترنت.</string>
+    <string name="lan_title">شبكة Wi-Fi نفسها</string>
+    <string name="lan_detail">مزامنة مباشرة مع أجهزتك القريبة</string>
+    <string name="lan_none">لم يُعثر على أجهزة على هذه الشبكة</string>
+    <string name="lan_peer_connected">متصل</string>
+    <string name="lan_peer_found">تم العثور عليه</string>
+    <string name="transports_title">كيف تتزامن هذه المكتبة</string>
+    <string name="sync_detail_transports">عبر</string>
+    <string name="transports_none">لا شيء الآن</string>
+    <string name="server_reachable">متصل</string>
+    <string name="server_unreachable">غير متاح الآن</string>
+    <string name="server_none">لا يوجد</string>
+    <string name="join_cloud_title">أو انضم عبر سحابتك الخاصة</string>
+    <string name="join_cloud_detail">سجّل الدخول إلى الحساب نفسه الذي يتزامن معه جهازك الآخر. افتح على ذلك الجهاز «إضافة جهاز» واتركه مفتوحًا حتى ينضم هذا الجهاز.</string>
+    <string name="join_cloud_with">انضمام</string>
+    <string name="join_cloud_waiting">بانتظار جهازك الآخر</string>
+    <string name="join_cloud_waiting_detail">وافق على هذا الجهاز من جهازك الآخر. اترك Inkstead مفتوحًا هناك.</string>
+    <plurals name="lan_peers_nearby">
+        <item quantity="zero">لا أجهزة قريبة</item>
+        <item quantity="one">جهاز واحد قريب</item>
+        <item quantity="two">جهازان قريبان</item>
+        <item quantity="few">%d أجهزة قريبة</item>
+        <item quantity="many">%d جهازًا قريبًا</item>
+        <item quantity="other">%d جهاز قريب</item>
     </plurals>
 </resources>
