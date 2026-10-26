@@ -29,9 +29,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +73,7 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.Snippets
+import org.inkstead.app.library.SwitcherRows
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -94,20 +97,38 @@ fun snippetText(snippet: String): AnnotatedString {
 }
 
 /**
+ * The search query and its last results. The app frame keeps it, so leaving Search (for another
+ * place or a note opened from a hit) and coming back shows the same query and results.
+ */
+@Stable
+class SearchState(query: String = "") {
+    var query by mutableStateOf(query)
+    var hits by mutableStateOf<List<SearchHit>?>(null)
+
+    companion object {
+        /** Only the query is saved; the results are searched again after process death. */
+        val Saver: Saver<SearchState, String> = Saver(save = { it.query }, restore = { SearchState(it) })
+    }
+}
+
+@Composable
+fun rememberSearchState(): SearchState = rememberSaveable(saver = SearchState.Saver) { SearchState() }
+
+/**
  * Search everything (ORG-09, 10): one field with query syntax, kind chips that write the same
  * syntax, results with highlighted snippets, and recent items for an empty query.
  */
 @Composable
 fun SearchScreen(
     repository: InkRepository,
-    initialQuery: String,
+    state: SearchState,
     onOpenHit: (SearchHit) -> Unit,
     onOpen: (LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    var query by rememberSaveable { mutableStateOf(initialQuery) }
-    var hits by remember { mutableStateOf<List<SearchHit>?>(null) }
+    var query by state::query
+    var hits by state::hits
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     val focus = remember { FocusRequester() }
 
@@ -259,7 +280,7 @@ private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
 
 /**
  * The quick switcher (ORG-11): a floating panel with one field and a fuzzy match on names.
- * Empty, it lists recent items; with no exact match, "Create note" comes first.
+ * Empty, it lists recent items; with no note of exactly that name, "Create note" comes last.
  */
 @Composable
 fun QuickSwitcher(
@@ -282,14 +303,14 @@ fun QuickSwitcher(
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    val offerCreate = query.isNotEmpty() && LibraryPaths.cleanName(query) != null &&
-        results.none { it.name.equals(query, ignoreCase = true) }
-    // Rows: an optional "Create note" first, then the matches.
-    val rowCount = results.size + if (offerCreate) 1 else 0
+    // Rows: the matches, then "Create note" when no note has exactly that name.
+    val rows = SwitcherRows.rows(query, results)
+    val rowCount = rows.size
     fun activate(index: Int) {
-        when {
-            offerCreate && index == 0 -> onCreate(query)
-            else -> results.getOrNull(index - if (offerCreate) 1 else 0)?.let(onOpen)
+        when (val row = rows.getOrNull(index)) {
+            is SwitcherRows.Row.Open -> onOpen(row.item)
+            is SwitcherRows.Row.Create -> onCreate(row.name)
+            null -> Unit
         }
     }
 
@@ -332,27 +353,23 @@ fun QuickSwitcher(
                 )
                 if (query.isEmpty() && results.isNotEmpty()) SectionLabel(stringResource(R.string.recent))
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    if (offerCreate) {
-                        item(key = "create") {
-                            SwitcherRow(
+                    items(rows.size) { index ->
+                        when (val row = rows[index]) {
+                            is SwitcherRows.Row.Open -> SwitcherRow(
+                                icon = iconFor(row.item.kind, row.item.path),
+                                title = row.item.name,
+                                detail = folderLabel(LocalContext.current, row.item.parent),
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
+                            )
+                            is SwitcherRows.Row.Create -> SwitcherRow(
                                 icon = R.drawable.ic_plus,
-                                title = stringResource(R.string.create_note_named, isolate(query)),
+                                title = stringResource(R.string.create_note_named, isolate(row.name)),
                                 detail = null,
-                                highlighted = selected == 0,
-                                onClick = { activate(0) },
+                                highlighted = selected == index,
+                                onClick = { activate(index) },
                             )
                         }
-                    }
-                    items(results.size) { i ->
-                        val item = results[i]
-                        val index = i + if (offerCreate) 1 else 0
-                        SwitcherRow(
-                            icon = iconFor(item.kind, item.path),
-                            title = item.name,
-                            detail = folderLabel(LocalContext.current, item.parent),
-                            highlighted = selected == index,
-                            onClick = { activate(index) },
-                        )
                     }
                 }
                 if (query.isNotEmpty() && rowCount == 0) {

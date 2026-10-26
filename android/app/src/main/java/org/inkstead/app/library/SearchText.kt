@@ -54,3 +54,24 @@ object SearchSyntax {
     /** The query for a tag, including nested tags: `tag:#a/b`. */
     fun tagQuery(tag: String): String = "tag:#" + tag.removePrefix("#")
 }
+
+/**
+ * The rows of the quick switcher (ORG-11): the matches in the core's order, then "Create note"
+ * last. Create is left out when the query is not a usable name or a note with exactly that name
+ * (ignoring case) is already among the matches, so Enter on the first row opens a real note.
+ */
+object SwitcherRows {
+    sealed interface Row {
+        data class Open(val item: LibraryItem) : Row
+        data class Create(val name: String) : Row
+    }
+
+    fun rows(query: String, matches: List<LibraryItem>): List<Row> {
+        val out = ArrayList<Row>(matches.size + 1)
+        matches.mapTo(out) { Row.Open(it) }
+        val name = query.trim().takeIf { it.isNotEmpty() }?.let(LibraryPaths::cleanName) ?: return out
+        val exists = matches.any { it.kind == ItemKind.Note && LibraryPaths.nfc(it.name).equals(name, ignoreCase = true) }
+        if (!exists) out += Row.Create(name)
+        return out
+    }
+}

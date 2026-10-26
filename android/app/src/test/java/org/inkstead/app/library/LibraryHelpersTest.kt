@@ -41,6 +41,32 @@ class LibraryHelpersTest {
         assertEquals("in chloroplasts only", Snippets.plain("in \u0002chloroplasts\u0003 only"))
     }
 
+    private fun note(name: String, folder: String = "") =
+        LibraryItem(LibraryPaths.join(folder, "$name.md"), name, ItemKind.Note, folder, 0, 0, 0)
+
+    @Test
+    fun switcherListsMatchesBeforeCreate() {
+        val ideas = note("Ideas")
+        val later = note("Ideas for later", "Projects")
+        // A partial match: open the match first, create last.
+        assertEquals(
+            listOf(SwitcherRows.Row.Open(later), SwitcherRows.Row.Create("Ideas for")),
+            SwitcherRows.rows(" Ideas for ", listOf(later)),
+        )
+        // A note with exactly that name, in any case: no create row.
+        assertEquals(
+            listOf(SwitcherRows.Row.Open(ideas), SwitcherRows.Row.Open(later)),
+            SwitcherRows.rows("ideas", listOf(ideas, later)),
+        )
+        // A folder with the name does not count as a note.
+        val folder = LibraryItem("Ideas", "Ideas", ItemKind.Folder, "", 0, 0, 0)
+        assertEquals(SwitcherRows.Row.Create("Ideas"), SwitcherRows.rows("Ideas", listOf(folder)).last())
+        // Nothing matches: create only. Empty or unusable names: matches only.
+        assertEquals(listOf(SwitcherRows.Row.Create("New idea")), SwitcherRows.rows("New idea", emptyList()))
+        assertEquals(listOf(SwitcherRows.Row.Open(ideas)), SwitcherRows.rows("", listOf(ideas)))
+        assertEquals(emptyList<SwitcherRows.Row>(), SwitcherRows.rows(" ... ", emptyList()))
+    }
+
     @Test
     fun kindChipsWriteQuerySyntax() {
         val q = SearchSyntax.toggleKind("cells", "note")

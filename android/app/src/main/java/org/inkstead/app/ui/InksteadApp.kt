@@ -109,6 +109,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
+    val search = rememberSearchState()
     val place = Place.decode(placeCode)
     val doc = OpenDoc.decode(docCode)
     val dark = when (settings.theme) {
@@ -231,6 +232,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             repository = repository,
             settings = settings,
             snackbar = snackbar,
+            search = search,
             onOpen = { open(it) },
             onOpenHit = { hit -> openPath(hit.path, hit.line) },
             onPlace = ::go,
@@ -294,6 +296,7 @@ private fun PlaceContent(
     repository: InkRepository,
     settings: AppSettings,
     snackbar: SnackbarHostState,
+    search: SearchState,
     onOpen: (LibraryItem) -> Unit,
     onOpenHit: (SearchHit) -> Unit,
     onPlace: (Place) -> Unit,
@@ -308,7 +311,7 @@ private fun PlaceContent(
             onFolder = { onPlace(Place.Folder(it)) },
         )
         is Place.Tag -> TagItemsScreen(repository, place.tag, onOpen)
-        Place.Search -> SearchScreen(repository, initialQuery = "", onOpenHit = onOpenHit, onOpen = onOpen)
+        Place.Search -> SearchScreen(repository, search, onOpenHit = onOpenHit, onOpen = onOpen)
         Place.Recent -> RecentScreen(repository, onOpen)
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
