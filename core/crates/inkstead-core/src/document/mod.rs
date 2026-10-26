@@ -274,6 +274,19 @@ pub fn ink_page_id(item: &ItemId, page: u32) -> PageId {
 
 /// The fractional order key of PDF page `page`: `c` and three base-62
 /// digits, so PDF pages sort in order and pages can be inserted between.
+/// Every run of whitespace (newlines included) as one space.
+fn one_line(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if !c.is_whitespace() {
+            out.push(c);
+        } else if !out.ends_with(' ') {
+            out.push(' ');
+        }
+    }
+    out
+}
+
 fn page_order(page: u32) -> String {
     const DIGITS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     let n = page.min(62 * 62 * 62 - 1) as usize;
@@ -856,8 +869,13 @@ impl Document {
                         if a.text.trim().is_empty() {
                             a.text = info.highlight;
                         }
-                        a.before = info.before;
-                        a.after = info.after;
+                        // Readium's context runs to whole sentences; keep 32
+                        // characters on one line, like a PDF's quote anchor.
+                        let before: Vec<char> = one_line(&info.before).chars().collect();
+                        a.before = before[before.len().saturating_sub(CONTEXT_CHARS)..]
+                            .iter()
+                            .collect();
+                        a.after = one_line(&info.after).chars().take(CONTEXT_CHARS).collect();
                         a.chapter = e.spine_index(&info.href).map(|i| e.spine[i].href.clone());
                     }
                     None => a.chapter = cfi_chapter(e, a.cfi.as_deref()),
