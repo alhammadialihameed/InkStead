@@ -56,6 +56,7 @@ struct ReadingView: UIViewRepresentable {
         func load(_ page: String, in view: WKWebView) {
             let folder = URL.cachesDirectory.appendingPathComponent("Reading", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            ReadingPage.copyFonts(to: folder)
             let url = file ?? folder.appendingPathComponent(UUID().uuidString + ".html")
             file = url
             do {
@@ -114,7 +115,7 @@ enum ReadingPage {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; style-src 'unsafe-inline';">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline';">
         <style>\(css(colors))</style>
         </head>
         <body><article>\(body)</article></body>
@@ -126,7 +127,7 @@ enum ReadingPage {
         let text = hex(colors.onSurface), muted = hex(colors.onSurfaceMuted), accent = hex(colors.accent)
         let container = hex(colors.accentContainer), sunken = hex(colors.surfaceSunken), outline = hex(colors.outline)
         let raised = hex(colors.surfaceRaised)
-        return """
+        return fontFaces + """
         :root { color-scheme: light dark; }
         html { -webkit-text-size-adjust: 100%; }
         body { margin: 0; padding: 24px 24px 120px; background: transparent; color: \(text);
@@ -158,6 +159,34 @@ enum ReadingPage {
         .embed { display: block; padding: 10px 14px; border: 1px solid \(outline); border-radius: 10px; background: \(raised); }
         .math { font-style: italic; direction: ltr; unicode-bidi: isolate; }
         """
+    }
+
+    /// The reading font's files. The web view may only read the app's data
+    /// container, not the bundle, so they are copied next to the page.
+    static let fontFiles: [(file: String, weight: Int, italic: Bool)] = [
+        ("InksteadText-Regular.ttf", 400, false),
+        ("InksteadText-Italic.ttf", 400, true),
+        ("InksteadText-SemiBold.ttf", 600, false),
+        ("InksteadText-Bold.ttf", 700, false),
+    ]
+
+    static var fontFaces: String {
+        fontFiles.map { face in
+            "@font-face { font-family: \"Inkstead Text\"; font-weight: \(face.weight); font-style: \(face.italic ? "italic" : "normal"); src: url(\"\(face.file)\"); }\n"
+        }.joined()
+    }
+
+    /// Copies the fonts into `folder`, replacing copies left by an older build.
+    static func copyFonts(to folder: URL) {
+        let files = FileManager.default
+        for face in fontFiles {
+            guard let source = Bundle.main.url(forResource: face.file, withExtension: nil) else { continue }
+            let target = folder.appendingPathComponent(face.file)
+            let size = { (url: URL) -> Int? in (try? files.attributesOfItem(atPath: url.path))?[.size] as? Int }
+            if let copied = size(target), copied == size(source) { continue }
+            try? files.removeItem(at: target)
+            try? files.copyItem(at: source, to: target)
+        }
     }
 
     /// `#rrggbb` for a token color in sRGB.
