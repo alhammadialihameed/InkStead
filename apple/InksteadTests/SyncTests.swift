@@ -182,6 +182,107 @@ final class SyncTests: XCTestCase {
         _ = subscription
     }
 
+    // MARK: Pairing confirmation (SYN-06)
+
+    func testConfirmCodeFormatting() {
+        XCTAssertEqual(SyncCodes.formattedConfirmCode("123456"), "123 456")
+        XCTAssertEqual(SyncCodes.formattedConfirmCode(" 123 456 "), "123 456")
+        XCTAssertEqual(SyncCodes.formattedConfirmCode("12345"), "12345")
+    }
+
+    func testDefaultDeviceName() {
+        XCTAssertEqual(SyncIdentity.defaultDeviceName(name: "Ali's iPad", model: "iPad", simulatorName: nil), "Ali's iPad")
+        XCTAssertEqual(
+            SyncIdentity.defaultDeviceName(name: "iPad", model: "iPad", simulatorName: "iPad Pro 13-inch (M4)"),
+            "iPad Pro 13-inch (M4)"
+        )
+        let generic = SyncIdentity.defaultDeviceName(name: "iPhone", model: "iPhone", simulatorName: nil)
+        XCTAssertNotEqual(generic, "iPhone")
+        XCTAssertTrue(generic.contains("iPhone"))
+    }
+
+    func testStubPairingRequestIsAdded() throws {
+        let library = try syncingStub()
+        let offer = try library.pairingOffer()
+        XCTAssertTrue(SyncCodes.isPairingPayload(offer.qrPayload))
+        XCTAssertNil(library.pairingRequest())
+
+        let request = try waitForRequest(library)
+        XCTAssertEqual(request.confirmCode.count, 6)
+        XCTAssertTrue(request.confirmCode.allSatisfy(\.isNumber))
+
+        try library.answerPairing(accept: true)
+        XCTAssertNil(library.pairingRequest())
+        let devices = try library.devices()
+        XCTAssertEqual(devices.count, 2)
+        XCTAssertTrue(devices.contains { $0.name == request.deviceName && !$0.isThisDevice })
+        XCTAssertEqual(library.syncStatus().deviceCount, 2)
+        // Answered once; nobody is waiting any more.
+        XCTAssertThrowsError(try library.answerPairing(accept: true))
+    }
+
+    func testStubPairingRequestIsTurnedAway() throws {
+        let library = try syncingStub()
+        _ = try library.pairingOffer()
+        _ = try waitForRequest(library)
+        try library.answerPairing(accept: false)
+        XCTAssertNil(library.pairingRequest())
+        XCTAssertEqual(try library.devices().count, 1)
+    }
+
+    func testNewOfferDropsTheWaitingDevice() throws {
+        let library = try syncingStub()
+        _ = try library.pairingOffer()
+        _ = try waitForRequest(library)
+        locked { library.syncState.requestDelay = nil }
+        _ = try library.pairingOffer()
+        XCTAssertNil(library.pairingRequest())
+    }
+
+    func testStubJoinFinishes() throws {
+        let library = StubLibraryBackend()
+        let join = StubPendingJoin(
+            library: library, serverURL: "https://sync.example.org", deviceName: "New iPad", platform: "ipados", delay: 0.05
+        )
+        XCTAssertEqual(join.confirmCode.count, 6)
+        let backend = try join.finish()
+        XCTAssertTrue(backend === library)
+        XCTAssertEqual(library.syncStatus().phase, .online)
+        XCTAssertEqual(try library.devices().first?.name, "New iPad")
+    }
+
+    func testStubJoinCancelStopsTheWait() {
+        let library = StubLibraryBackend()
+        let join = StubPendingJoin(
+            library: library, serverURL: "https://sync.example.org", deviceName: "New iPad", platform: "ipados", delay: 60
+        )
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) { join.cancel() }
+        let started = Date()
+        XCTAssertThrowsError(try join.finish())
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
+        XCTAssertEqual(library.syncStatus().phase, .off)
+    }
+
+    /// A stub library with sync on whose offers are answered at once.
+    private func syncingStub() throws -> StubLibraryBackend {
+        let library = StubLibraryBackend()
+        locked { library.syncState.requestDelay = 0.01 }
+        _ = try library.enableSync(serverURL: "https://sync.example.org", deviceName: "Test iPad", platform: "ipados")
+        return library
+    }
+
+    private func waitForRequest(_ library: StubLibraryBackend) throws -> PairingRequestInfo {
+        let arrived = expectation(description: "a device answers")
+        arrived.assertForOverFulfill = false
+        let subscription = library.events.subscribe { event in
+            if event.kind == .status, library.pairingRequest() != nil { arrived.fulfill() }
+        }
+        if library.pairingRequest() != nil { arrived.fulfill() }
+        wait(for: [arrived], timeout: 5)
+        _ = subscription
+        return try XCTUnwrap(library.pairingRequest())
+    }
+
     func testSubscriptionEndsWhenReleased() {
         let hub = LibraryEventHub()
         let events = EventLog()

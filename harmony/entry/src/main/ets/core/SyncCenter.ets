@@ -4,7 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { connection } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DeviceInfo, Handoff, InkLibrary, LibraryChange } from 'libinkstead_ohos.so';
+import { DeviceInfo, Handoff, InkLibrary, LibraryChange, PairingRequest } from 'libinkstead_ohos.so';
 import { AppSettings, SettingsRemote } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -12,9 +12,11 @@ import { appLibrary, errorText, librarySyncs } from './CoreBridge';
 import {
   ChangeView,
   changeFrom,
+  friendlyDeviceName,
   HANDOFF_VERSION_KEY,
   normDevice,
   normHandoff,
+  normPairingRequest,
   PLATFORM,
   SETTINGS_VERSION_KEY,
   SYNC_VERSION_KEY,
@@ -147,6 +149,26 @@ export class SyncCenter {
     }
   }
 
+  /** The new device waiting to be added after an offer (SYN-06 step 7), if one answered. */
+  static pairingRequest(): PairingRequest | undefined {
+    const lib = SyncCenter.lib;
+    if (lib === undefined || !librarySyncs(lib) || typeof lib.pairingRequest !== 'function') {
+      return undefined;
+    }
+    try {
+      return normPairingRequest(lib.pairingRequest());
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'sync: pairingRequest failed: %{public}s', errorText(e));
+      return undefined;
+    }
+  }
+
+  /** Adds the waiting device, or turns it away. */
+  static answerPairing(accept: boolean): void {
+    SyncCenter.required().answerPairing(accept);
+    SyncCenter.refreshStatus();
+  }
+
   static revoke(id: string): void {
     SyncCenter.required().revokeDevice(id);
     SyncCenter.refreshStatus();
@@ -233,13 +255,9 @@ export class SyncCenter {
   /** The device's name as people know it, for "Turn on sync" and joining. */
   static deviceName(): string {
     try {
-      const name = deviceInfo.marketName;
-      if (name !== undefined && name.length > 0) {
-        return name;
-      }
-      return deviceInfo.productModel;
+      return friendlyDeviceName(deviceInfo.marketName, deviceInfo.brand, deviceInfo.productModel);
     } catch (e) {
-      return 'HarmonyOS';
+      return friendlyDeviceName(undefined, undefined, undefined);
     }
   }
 

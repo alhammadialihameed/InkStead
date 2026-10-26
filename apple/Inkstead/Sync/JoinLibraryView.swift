@@ -13,14 +13,16 @@ struct JoinLibraryView: View {
     @State private var typedCode = ""
     @State private var server = ""
     @State private var scanned: String?
+    @State private var deviceName = SyncIdentity.deviceName
     @State private var flow = LibrarySwitchFlow()
     @FocusState private var focus: Field?
 
-    private enum Field { case code, server }
+    private enum Field { case code, server, name }
 
     private var typedServerURL: String { SyncCodes.serverURL(server) }
+    private var trimmedName: String { deviceName.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canJoinTyped: Bool {
-        SyncCodes.looksComplete(typedCode) && SyncCodes.isValidServerURL(typedServerURL) && !flow.isRunning
+        SyncCodes.looksComplete(typedCode) && SyncCodes.isValidServerURL(typedServerURL) && !trimmedName.isEmpty && !flow.isRunning
     }
 
     var body: some View {
@@ -30,6 +32,7 @@ struct JoinLibraryView: View {
                     LibrarySwitchDone()
                 } else {
                     header
+                    nameField
                     if typing { typedForm } else { scanner }
                     switchButton
                 }
@@ -43,7 +46,13 @@ struct JoinLibraryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(flow.isRunning)
         .overlay {
-            if flow.isRunning { LibrarySwitchProgress() }
+            if flow.isRunning {
+                if let waiting = flow.waiting {
+                    JoinConfirmProgress(code: waiting.confirmCode) { flow.cancelJoin() }
+                } else {
+                    LibrarySwitchProgress()
+                }
+            }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
         .alert(
@@ -68,13 +77,34 @@ struct JoinLibraryView: View {
         }
     }
 
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            Text("This device's name")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+            TextField(text: $deviceName) {
+                Text("This device's name")
+            }
+            .textInputAutocapitalization(.words)
+            .focused($focus, equals: .name)
+            .submitLabel(.done)
+            .padding(Tokens.Spacing.s3)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .accessibilityIdentifier("sync.joinDeviceName")
+            Text("Your other devices show this name, for example in the device list.")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+    }
+
     private var scanner: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             QRScannerView { code in
-                guard SyncCodes.isPairingPayload(code), scanned == nil, !flow.isRunning else { return }
+                guard SyncCodes.isPairingPayload(code), scanned == nil, !flow.isRunning, !trimmedName.isEmpty else { return }
                 scanned = code
+                focus = nil
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
-                flow.request(.pairing(offer: code, serverURL: nil), store: store)
+                flow.request(.pairing(offer: code, serverURL: nil, deviceName: trimmedName), store: store)
             }
             .frame(height: 320)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
@@ -133,14 +163,14 @@ struct JoinLibraryView: View {
                 let code = SyncCodes.cleaned(typedCode)
                 // A pasted QR payload carries its own server.
                 let serverURL = SyncCodes.isPairingPayload(code) ? nil : typedServerURL
-                flow.request(.pairing(offer: code, serverURL: serverURL), store: store)
+                flow.request(.pairing(offer: code, serverURL: serverURL, deviceName: trimmedName), store: store)
             } label: {
                 Text("Pair")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!(canJoinTyped || (SyncCodes.isPairingPayload(typedCode) && !flow.isRunning)))
+            .disabled(!(canJoinTyped || (SyncCodes.isPairingPayload(typedCode) && !trimmedName.isEmpty && !flow.isRunning)))
             .accessibilityIdentifier("sync.pair")
         }
     }
@@ -254,6 +284,10 @@ struct LibrarySwitchFlow {
     var isRunning = false
     var isDone = false
     var failure: String?
+    /// A join waiting for the other device, while its code shows (SYN-06).
+    var waiting: PendingJoin?
+    /// The person stopped the join: no error to show.
+    var isCancelled = false
 
     /// Starts at once, or asks first when this device has notes.
     @MainActor
@@ -267,6 +301,12 @@ struct LibrarySwitchFlow {
     }
 
     var needsConfirmation: Bool { pending != nil && localCount > 0 && !isRunning }
+
+    /// Stops waiting for the other device; the library stays as it was.
+    mutating func cancelJoin() {
+        isCancelled = true
+        waiting?.cancel()
+    }
 }
 
 private struct LibraryReplaceConfirmation: ViewModifier {
@@ -288,12 +328,16 @@ private struct LibraryReplaceConfirmation: ViewModifier {
             .task(id: flow.isRunning) {
                 guard flow.isRunning, let source = flow.pending else { return }
                 do {
-                    try await LibrarySwitch.run(source, store: store)
+                    try await LibrarySwitch.run(source, store: store) { pending in
+                        flow.waiting = pending
+                    }
                     flow.isDone = true
                 } catch {
-                    flow.failure = error.localizedDescription
+                    if !flow.isCancelled { flow.failure = error.localizedDescription }
                 }
                 flow.pending = nil
+                flow.waiting = nil
+                flow.isCancelled = false
                 flow.isRunning = false
             }
     }
@@ -328,6 +372,49 @@ struct LibrarySwitchProgress: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// Covers the screen while the new device waits for the other one to add
+/// it: the code to compare, and a way out.
+struct JoinConfirmProgress: View {
+    let code: String
+    let onCancel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            colors.scrim.ignoresSafeArea()
+            VStack(spacing: Tokens.Spacing.s4) {
+                Text("Check the code")
+                    .font(.headline)
+                // Digits stay left to right in Arabic too (SYN-06).
+                Text(verbatim: SyncCodes.formattedConfirmCode(code))
+                    .font(.system(size: 44, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(colors.onSurface)
+                    .environment(\.layoutDirection, .leftToRight)
+                    .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
+                    .accessibilityIdentifier("sync.joinConfirmCode")
+                Text("Your other device shows a code too. If it is the same, tap Add there.")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: Tokens.Spacing.s2) {
+                    ProgressView()
+                    Text("Waiting for your other device…")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .accessibilityElement(children: .combine)
+                Button("Cancel", role: .cancel, action: onCancel)
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("sync.cancelJoin")
+            }
+            .padding(Tokens.Spacing.s6)
+            .frame(maxWidth: 360)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        }
     }
 }
 

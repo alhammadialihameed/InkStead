@@ -100,11 +100,34 @@ struct PairingInfo: Equatable {
     /// Eight groups, for devices without a camera.
     var code: String
     var expiresMs: Int64
-    /// A short code both devices show, to compare before the new one gets
-    /// the keys (SYN-06 step 7). Nil when the core sends none.
-    var confirmCode: String? = nil
 
     var expires: Date { Date(timeIntervalSince1970: Double(expiresMs) / 1000) }
+}
+
+/// A new device that answered the offer and waits to be added (SYN-06).
+/// It gets the keys only once the person taps Add here.
+struct PairingRequestInfo: Equatable {
+    var deviceName: String
+    /// "ipados", "ios", "android" or "harmonyos".
+    var platform: String
+    /// The 6 digits both devices show, to compare before adding.
+    var confirmCode: String
+
+    /// The waiting device as the device list shows it, for its symbol.
+    var device: SyncDevice {
+        SyncDevice(id: "", name: deviceName, platform: platform, lastSeenMs: 0, isThisDevice: false)
+    }
+}
+
+/// A join on the new device that waits for the other device's person to
+/// tap Add (SYN-06): show `confirmCode`, then call `finish` off the main thread.
+protocol PendingJoin: AnyObject, Sendable {
+    /// The 6 digits the other device shows too.
+    var confirmCode: String { get }
+    /// Waits until the other device added this one (up to 5 minutes), then
+    /// opens the library. Throws when it turned this device away or `cancel` was called.
+    func finish() throws -> LibraryBackend
+    func cancel()
 }
 
 /// The latest position on another device, newer than this device's (SYN-11).
@@ -201,6 +224,11 @@ protocol SyncBackend: AnyObject {
     func disableSync() throws
     /// On a device that already syncs.
     func pairingOffer() throws -> PairingInfo
+    /// The device that answered the offer, waiting to be added. A `.status`
+    /// event comes when it appears and when it goes.
+    func pairingRequest() -> PairingRequestInfo?
+    /// Adds the waiting device (only then it gets the keys) or turns it away.
+    func answerPairing(accept: Bool) throws
     func devices() throws -> [SyncDevice]
     /// Rotates the library key (SYN-08).
     func revokeDevice(id: String) throws
@@ -274,6 +302,14 @@ enum SyncCodes {
     /// of at least two, ignoring separators).
     static func looksComplete(_ code: String) -> Bool {
         code.filter { $0.isLetter || $0.isNumber }.count >= 16
+    }
+
+    /// The 6-digit confirmation code in two groups, "123 456". Anything
+    /// else is shown as it came.
+    static func formattedConfirmCode(_ code: String) -> String {
+        let digits = code.filter(\.isNumber)
+        guard digits.count == 6 else { return code }
+        return "\(digits.prefix(3)) \(digits.suffix(3))"
     }
 
     /// True for something the camera read that is an Inkstead pairing offer.

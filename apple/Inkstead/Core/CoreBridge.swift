@@ -63,22 +63,43 @@ enum CoreBridge {
         #endif
     }
 
-    /// Joins the library of another device into the empty folder `path`
-    /// (SYN-06). `offer` is the QR payload or the typed code. Waits for the
-    /// network: call it off the main thread.
-    static func joinLibrary(offer: String, serverURL: String?, path: String) throws -> LibraryBackend {
+    /// Starts joining the library of another device into the empty folder
+    /// `path` (SYN-06). `offer` is the QR payload or the typed code. Waits for
+    /// the network: call it off the main thread. The join is done once the
+    /// other device added this one and `finish` returned.
+    static func startJoin(offer: String, serverURL: String?, path: String, deviceName: String) throws -> PendingJoin {
         #if canImport(InksteadCore)
-        let backend = try CoreSync.joinLibrary(
+        let pending = try CoreSync.startJoin(
             offer: offer, serverURL: serverURL, targetDir: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false),
-            deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform
+            deviceName: deviceName, platform: SyncIdentity.platform
         )
-        register(backend, path: path)
-        return backend
+        return RegisteringJoin(pending, path: path)
         #else
-        let stub = StubLibraryBackend.shared
-        _ = try stub.enableSync(serverURL: serverURL ?? "https://sync.example.org", deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform)
-        return stub
+        return StubLibraryBackend.startJoin(serverURL: serverURL, deviceName: deviceName, platform: SyncIdentity.platform)
         #endif
+    }
+
+    /// Keeps the joined library as the open one for its folder.
+    private final class RegisteringJoin: PendingJoin, @unchecked Sendable {
+        private let pending: PendingJoin
+        private let path: String
+
+        init(_ pending: PendingJoin, path: String) {
+            self.pending = pending
+            self.path = path
+        }
+
+        var confirmCode: String { pending.confirmCode }
+
+        func finish() throws -> LibraryBackend {
+            let backend = try pending.finish()
+            CoreBridge.register(backend, path: path)
+            return backend
+        }
+
+        func cancel() {
+            pending.cancel()
+        }
     }
 
     /// Restores the library from the server with the recovery code (SYN-08)
@@ -98,7 +119,7 @@ enum CoreBridge {
         #endif
     }
 
-    private static func register(_ backend: LibraryBackend, path: String) {
+    fileprivate static func register(_ backend: LibraryBackend, path: String) {
         openLock.lock()
         open[path] = WeakBackend(backend)
         openLock.unlock()
@@ -143,11 +164,30 @@ enum SyncIdentity {
         get {
             let stored = UserDefaults.standard.string(forKey: deviceNameKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let stored, !stored.isEmpty { return stored }
-            return MainThread.sync { UIDevice.current.name }
+            return MainThread.sync {
+                defaultDeviceName(
+                    name: UIDevice.current.name, model: UIDevice.current.model,
+                    simulatorName: ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"]
+                )
+            }
         }
         set {
             UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: deviceNameKey)
         }
+    }
+
+    /// A name that tells the devices apart. Since iOS 16 the system name is
+    /// only the model ("iPad") unless the app has the entitlement for the
+    /// name the person gave it; then the simulator's model name ("iPad Pro
+    /// 13-inch (M4)") or "My iPad" is friendlier.
+    static func defaultDeviceName(name: String, model: String, simulatorName: String?) -> String {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty, name != model { return name }
+        if let simulatorName = simulatorName?.trimmingCharacters(in: .whitespacesAndNewlines), !simulatorName.isEmpty {
+            return simulatorName
+        }
+        let model = model.isEmpty ? "iPad" : model
+        return L10n.tr("My \(model)")
     }
 
     /// "ipados" or "ios", as the core expects.

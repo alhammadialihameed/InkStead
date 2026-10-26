@@ -37,11 +37,14 @@ data class DeviceInfo(
     val thisDevice: Boolean,
 )
 
+/** What "Add a device" shows: [qrPayload] goes into the QR code as is, [code] is for typing. */
+data class PairingOffer(val qrPayload: String, val code: String, val expiresMs: Long)
+
 /**
- * What "Add a device" shows: [qrPayload] goes into the QR code as is, [code] is for typing.
- * [confirmCode], when the core gives one, is the short code both devices show (SYN-06).
+ * A new device that answered the offer and waits to be added (SYN-06). Its screen shows the same
+ * [confirmCode], 6 digits; the user adds it only when both match.
  */
-data class PairingOffer(val qrPayload: String, val code: String, val expiresMs: Long, val confirmCode: String? = null)
+data class PairingRequest(val deviceName: String, val platform: String, val confirmCode: String)
 
 /** The latest position on another device (SYN-11). [pageId] is set for notebooks. */
 data class Handoff(val path: String, val pageId: String?, val deviceName: String, val atMs: Long)
@@ -80,6 +83,12 @@ interface LibrarySync {
     fun disableSync()
 
     fun pairingOffer(): PairingOffer
+
+    /** The device waiting to be added after [pairingOffer], or null. Status changes announce it. */
+    fun pairingRequest(): PairingRequest?
+
+    /** Adds the waiting device (only then it gets the keys) or turns it away. */
+    fun answerPairing(accept: Boolean)
 
     fun devices(): List<DeviceInfo>
 
@@ -212,6 +221,12 @@ object SyncText {
             ?.takeIf { it.isNotEmpty() && it != "lan" }
     }
 
+    /** A 6-digit confirmation code as "123 456", easier to compare at a glance. */
+    fun confirmGroups(code: String): String {
+        val digits = code.filter { !it.isWhitespace() }
+        return if (digits.length == 6) digits.substring(0, 3) + " " + digits.substring(3) else digits
+    }
+
     /** The groups of a recovery or pairing code, for showing them in rows. */
     fun groups(code: String): List<String> = code.split('-', ' ').filter { it.isNotEmpty() }
 
@@ -224,6 +239,26 @@ object SyncText {
         SyncState.Online -> if (status.pending > 0) Line.Syncing else Line.UpToDate
         SyncState.Offline -> if (status.pending > 0) Line.OfflineWaiting else Line.Offline
         SyncState.Error -> Line.Attention
+    }
+}
+
+/** The name other devices show for this one. */
+object DeviceNames {
+    /**
+     * The name the user gave the device in the system settings, or else manufacturer and model
+     * ("Samsung SM-X710" for "samsung" and "SM-X710"), the manufacturer capitalized and left out
+     * when the model already starts with it ("Lenovo TB-X606F", not "Lenovo Lenovo TB-X606F").
+     */
+    fun friendly(systemName: String?, manufacturer: String?, model: String?): String {
+        systemName?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val m = model?.trim().orEmpty()
+        val maker = manufacturer?.trim().orEmpty().replaceFirstChar { it.titlecase() }
+        return when {
+            m.isEmpty() && maker.isEmpty() -> "Android"
+            maker.isEmpty() || m.startsWith(maker, ignoreCase = true) -> m
+            m.isEmpty() -> maker
+            else -> "$maker $m"
+        }
     }
 }
 

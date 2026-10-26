@@ -6,13 +6,14 @@ import { image } from '@kit.ImageKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { generateBarcode, scanCore } from '@kit.ScanKit';
-import { DeviceInfo, PairingOffer } from 'libinkstead_ohos.so';
+import { DeviceInfo, PairingOffer, PairingRequest } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { edges } from '../common/Format';
+import { isolate } from '../common/TextUtil';
 import { InkIcon } from '../components/InkIcon';
 import { coreVersion, errorText } from '../core/CoreBridge';
 import { diagnosticsText, SyncCenter } from '../core/SyncCenter';
-import { codeRows, SyncView } from '../core/SyncModel';
+import { codeRows, spacedCode, SyncView } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -130,17 +131,24 @@ const PAIR_STEPS: Step[] = [
 
 /**
  * "Add a device" (SYN-06): a QR code and the typed code from the core's pairing offer, valid for
- * five minutes and once. When it runs out, "Get a new code" asks the core for another.
+ * five minutes and once. When it runs out, "Get a new code" asks the core for another. When a new
+ * device answers, "Add <name>?" shows the code both screens have (step 7); only "Add" sends it
+ * the keys, "Don't add" ends the offer.
  */
 @Component
 export struct PairingPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.syncVersion') @Watch('checkRequest') syncVersion: number = 0;
   @State qr: image.PixelMap | undefined = undefined;
   @State code: string = '';
-  /** Digits both devices show (SYN-06 step 7), '' when the core sends none. */
-  @State confirmCode: string = '';
   @State remainingMs: number = 0;
   @State failure: string = '';
+  /** The new device waiting for "Add" or "Don't add". */
+  @State request: PairingRequest | undefined = undefined;
+  @State answerFailure: string = '';
+  /** Name of the device just added, or turned away; '' while the offer is open. */
+  @State addedName: string = '';
+  @State declinedName: string = '';
   onDone: () => void = () => {
   };
   private expiresMs: number = 0;
@@ -161,107 +169,18 @@ export struct PairingPanel {
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
-        Text($r('app.string.pair_scan_body'))
-          .fontSize(TypeSize.headline)
-          .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
-        Text($r('app.string.pair_scan_sub'))
-          .fontSize(TypeSize.callout)
-          .fontColor(this.c().onSurfaceMuted)
 
-        Stack() {
-          if (this.failure.length > 0) {
-            Text($r('app.string.pair_failed', this.failure))
-              .fontSize(TypeSize.subhead)
-              .fontColor(this.c().danger)
-              .padding(Spacing.s4)
-              .textAlign(TextAlign.Center)
-          } else if (this.expired()) {
-            Column({ space: Spacing.s3 }) {
-              Text($r('app.string.pair_expired'))
-                .fontSize(TypeSize.subhead)
-                .fontColor(this.c().onSurface)
-                .textAlign(TextAlign.Center)
-              Button($r('app.string.pair_new_code'))
-                .fontColor(this.c().onAccent)
-                .backgroundColor(this.c().accent)
-                .height(Size.hitTarget)
-                .onClick(() => this.newOffer())
-                .id('pairNewCode')
-            }
-            .padding(Spacing.s4)
-          } else if (this.qr !== undefined) {
-            Image(this.qr as image.PixelMap)
-              .width(QR_VP)
-              .height(QR_VP)
-              .interpolation(ImageInterpolation.None)
-              .accessibilityText($r('app.string.pair_qr_label'))
-              .id('pairQr')
-          } else {
-            LoadingProgress().width(48).height(48).color(this.c().accent)
-          }
+        if (this.request !== undefined) {
+          this.requestCard()
+        } else if (this.addedName.length > 0) {
+          this.endCard(IconPaths.check, this.c().success, $r('app.string.pair_added_title', isolate(this.addedName)),
+            $r('app.string.pair_added_body'), false)
+        } else if (this.declinedName.length > 0) {
+          this.endCard(IconPaths.close, this.c().onSurfaceMuted,
+            $r('app.string.pair_declined', isolate(this.declinedName)), $r('app.string.pair_declined_body'), true)
+        } else {
+          this.offerBody()
         }
-        .width(QR_VP + Spacing.s8)
-        .height(QR_VP + Spacing.s8)
-        .borderRadius(Radius.l)
-        // A QR code needs dark on light in every theme.
-        .backgroundColor('#FFFFFF')
-        .border({ width: 1, color: this.c().outline })
-        .alignSelf(ItemAlign.Center)
-
-        if (!this.expired() && this.failure.length === 0 && this.code.length > 0) {
-          Text($r('app.string.pair_expires', countdown(this.remainingMs)))
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
-            .alignSelf(ItemAlign.Center)
-          Column({ space: Spacing.s1 }) {
-            Text($r('app.string.pair_typed_code'))
-              .fontSize(TypeSize.footnote)
-              .fontColor(this.c().onSurfaceMuted)
-            Text(ltr(this.code))
-              .fontSize(TypeSize.headline)
-              .fontFamily('monospace')
-              .fontColor(this.c().onSurface)
-              .copyOption(CopyOptions.LocalDevice)
-              .id('pairCode')
-          }
-          .width('100%')
-          .alignItems(HorizontalAlign.Center)
-          .padding(Spacing.s3)
-          .borderRadius(Radius.m)
-          .backgroundColor(this.c().surfaceSunken)
-        }
-
-        if (this.confirmCode.length > 0 && this.failure.length === 0 && !this.expired()) {
-          ConfirmCode({ code: this.confirmCode })
-        }
-
-        ForEach(PAIR_STEPS, (step: Step) => {
-          Row({ space: Spacing.s3 }) {
-            Text(`${step.n}`)
-              .fontSize(TypeSize.footnote)
-              .fontWeight(FontWeights.callout)
-              .fontColor(this.c().onAccentContainer)
-              .textAlign(TextAlign.Center)
-              .width(24)
-              .height(24)
-              .borderRadius(12)
-              .backgroundColor(this.c().accentContainer)
-            Column({ space: 2 }) {
-              Text(step.title)
-                .fontSize(TypeSize.subhead)
-                .fontWeight(FontWeights.callout)
-                .fontColor(this.c().onSurface)
-              Text(step.body)
-                .fontSize(TypeSize.footnote)
-                .fontColor(this.c().onSurfaceMuted)
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Top)
-        }, (step: Step) => `${step.n}`)
 
         Button($r('app.string.done'))
           .fontColor(this.c().accent)
@@ -280,6 +199,221 @@ export struct PairingPanel {
     .align(Alignment.Top)
   }
 
+  /** The QR code, the typed code and the steps. */
+  @Builder
+  offerBody() {
+    Text($r('app.string.pair_scan_body'))
+      .fontSize(TypeSize.headline)
+      .fontWeight(FontWeights.headline)
+      .fontColor(this.c().onSurface)
+    Text($r('app.string.pair_scan_sub'))
+      .fontSize(TypeSize.callout)
+      .fontColor(this.c().onSurfaceMuted)
+
+    Stack() {
+      if (this.failure.length > 0) {
+        Text($r('app.string.pair_failed', this.failure))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+          .padding(Spacing.s4)
+          .textAlign(TextAlign.Center)
+      } else if (this.expired()) {
+        Column({ space: Spacing.s3 }) {
+          Text($r('app.string.pair_expired'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .textAlign(TextAlign.Center)
+          this.newCodeButton()
+        }
+        .padding(Spacing.s4)
+      } else if (this.qr !== undefined) {
+        Image(this.qr as image.PixelMap)
+          .width(QR_VP)
+          .height(QR_VP)
+          .interpolation(ImageInterpolation.None)
+          .accessibilityText($r('app.string.pair_qr_label'))
+          .id('pairQr')
+      } else {
+        LoadingProgress().width(48).height(48).color(this.c().accent)
+      }
+    }
+    .width(QR_VP + Spacing.s8)
+    .height(QR_VP + Spacing.s8)
+    .borderRadius(Radius.l)
+    // A QR code needs dark on light in every theme.
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: this.c().outline })
+    .alignSelf(ItemAlign.Center)
+
+    if (!this.expired() && this.failure.length === 0 && this.code.length > 0) {
+      Text($r('app.string.pair_expires', countdown(this.remainingMs)))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .alignSelf(ItemAlign.Center)
+      Column({ space: Spacing.s1 }) {
+        Text($r('app.string.pair_typed_code'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        Text(ltr(this.code))
+          .fontSize(TypeSize.headline)
+          .fontFamily('monospace')
+          .fontColor(this.c().onSurface)
+          .copyOption(CopyOptions.LocalDevice)
+          .id('pairCode')
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
+      .padding(Spacing.s3)
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().surfaceSunken)
+    }
+
+    ForEach(PAIR_STEPS, (step: Step) => {
+      Row({ space: Spacing.s3 }) {
+        Text(`${step.n}`)
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onAccentContainer)
+          .textAlign(TextAlign.Center)
+          .width(24)
+          .height(24)
+          .borderRadius(12)
+          .backgroundColor(this.c().accentContainer)
+        Column({ space: 2 }) {
+          Text(step.title)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().onSurface)
+          Text(step.body)
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+    }, (step: Step) => `${step.n}`)
+  }
+
+  /** "Add <name>?" with the code both screens show. */
+  @Builder
+  requestCard() {
+    Column({ space: Spacing.s4 }) {
+      Text($r('app.string.pair_request_title', isolate(this.requestName())))
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .id('pairRequestTitle')
+      ConfirmCode({ code: this.requestCode() })
+      Text($r('app.string.pair_request_body', isolate(this.requestName())))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      if (this.answerFailure.length > 0) {
+        Text($r('app.string.pair_answer_failed', this.answerFailure))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+      }
+      Row({ space: Spacing.s3 }) {
+        Button($r('app.string.pair_dont_add'))
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => this.answer(false))
+          .id('pairDontAdd')
+        Button($r('app.string.pair_add'))
+          .fontColor(this.c().onAccent)
+          .backgroundColor(this.c().accent)
+          .height(Size.hitTarget)
+          .layoutWeight(1)
+          .onClick(() => this.answer(true))
+          .id('pairAdd')
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+  }
+
+  /** The device was added, or turned away (then with "Get a new code"). */
+  @Builder
+  endCard(icon: string, color: string, title: Resource, body: Resource, offerNew: boolean) {
+    Column({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, iconSize: 32, color: color })
+      Text(title)
+        .fontSize(TypeSize.headline)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .id('pairResult')
+      Text(body)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      if (offerNew) {
+        this.newCodeButton()
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+  }
+
+  @Builder
+  newCodeButton() {
+    Button($r('app.string.pair_new_code'))
+      .fontColor(this.c().onAccent)
+      .backgroundColor(this.c().accent)
+      .height(Size.hitTarget)
+      .onClick(() => this.newOffer())
+      .id('pairNewCode')
+  }
+
+  /** A new device answered, or went away: the core says so with a status change. */
+  checkRequest(): void {
+    if (this.addedName.length > 0 || this.declinedName.length > 0 || this.code.length === 0) {
+      return;
+    }
+    const r = SyncCenter.pairingRequest();
+    if (r === undefined) {
+      this.request = undefined;
+    } else if (this.request === undefined || this.request.confirmCode !== r.confirmCode) {
+      this.request = r;
+      this.answerFailure = '';
+    }
+  }
+
+  private requestName(): string {
+    return this.request === undefined ? '' : this.request.deviceName;
+  }
+
+  private requestCode(): string {
+    return this.request === undefined ? '' : this.request.confirmCode;
+  }
+
+  private answer(accept: boolean): void {
+    const name = this.requestName();
+    this.answerFailure = '';
+    try {
+      SyncCenter.answerPairing(accept);
+    } catch (e) {
+      this.answerFailure = errorText(e);
+      hilog.error(0x0000, 'Inkstead', 'pairing answer failed: %{public}s', this.answerFailure);
+      return;
+    }
+    clearInterval(this.timer);
+    this.request = undefined;
+    if (accept) {
+      this.addedName = name;
+    } else {
+      this.declinedName = name;
+    }
+  }
+
   private expired(): boolean {
     return this.code.length > 0 && this.remainingMs <= 0;
   }
@@ -288,6 +422,11 @@ export struct PairingPanel {
     clearInterval(this.timer);
     this.failure = '';
     this.qr = undefined;
+    this.request = undefined;
+    this.answerFailure = '';
+    this.addedName = '';
+    this.declinedName = '';
+    this.code = '';
     const lib = SyncCenter.library();
     if (lib === undefined) {
       return;
@@ -300,8 +439,6 @@ export struct PairingPanel {
       return;
     }
     this.code = offer.code;
-    const confirm = offer.confirmCode;
-    this.confirmCode = confirm === undefined || confirm === null ? '' : confirm;
     this.expiresMs = Number(offer.expiresMs);
     this.tick();
     this.timer = setInterval(() => this.tick(), 1000);
@@ -324,6 +461,8 @@ export struct PairingPanel {
     if (this.remainingMs <= 0) {
       clearInterval(this.timer);
     }
+    // The observer tells about a request too; this also catches one that came without a change.
+    this.checkRequest();
   }
 
   private c(): ThemeColors {
@@ -331,35 +470,25 @@ export struct PairingPanel {
   }
 }
 
-/** "Check that both screens show the same code", with the digits left to right in every language. */
+/** The six-digit confirmation code (SYN-06 step 7), large and left to right in every language. */
 @Component
 export struct ConfirmCode {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop code: string = '';
 
   build() {
-    Column({ space: Spacing.s1 }) {
-      Text($r('app.string.pair_confirm_label'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      Text(ltr(this.spaced()))
-        .fontSize(TypeSize.title)
-        .fontWeight(FontWeights.title)
-        .fontFamily('monospace')
-        .fontColor(this.c().onSurface)
-        .id('pairConfirmCode')
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Center)
-    .padding(Spacing.s3)
-    .borderRadius(Radius.m)
-    .backgroundColor(this.c().accentContainer)
-  }
-
-  /** "482913" as "482 913". */
-  private spaced(): string {
-    const c = this.code;
-    return c.length === 6 && /^[0-9]+$/.test(c) ? `${c.substring(0, 3)} ${c.substring(3)}` : c;
+    Text(ltr(spacedCode(this.code)))
+      .fontSize(TypeSize.largeTitle)
+      .fontWeight(FontWeights.title)
+      .fontFamily('monospace')
+      .fontColor(this.c().onSurface)
+      .letterSpacing(2)
+      .textAlign(TextAlign.Center)
+      .width('100%')
+      .padding(Spacing.s4)
+      .borderRadius(Radius.m)
+      .backgroundColor(this.c().accentContainer)
+      .id('pairConfirmCode')
   }
 
   private c(): ThemeColors {

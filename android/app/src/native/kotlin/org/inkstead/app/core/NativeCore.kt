@@ -13,6 +13,7 @@ import org.inkstead.app.ink.NotebookInfo
 import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.PenPreset
+import org.inkstead.app.ink.PendingJoin
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
@@ -30,6 +31,7 @@ import org.inkstead.app.library.MdSpanKind
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.RemoteTextEdit
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortField
@@ -42,10 +44,10 @@ import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNote
 import org.inkstead.core.InkNotebook
 import org.inkstead.core.InkPage
+import org.inkstead.core.JoinPending
 import org.inkstead.core.NotebookKind
 import org.inkstead.core.builtinTemplates as ffiBuiltinTemplates
 import org.inkstead.core.coreVersion as ffiCoreVersion
-import org.inkstead.core.joinLibrary as ffiJoinLibrary
 import org.inkstead.core.markdownHtml as ffiMarkdownHtml
 import org.inkstead.core.markdownSpans as ffiMarkdownSpans
 import org.inkstead.core.newDeviceId as ffiNewDeviceId
@@ -54,6 +56,7 @@ import org.inkstead.core.openLibrary as ffiOpenLibrary
 import org.inkstead.core.openLibraryAsDevice as ffiOpenLibraryAsDevice
 import org.inkstead.core.openLibraryWith as ffiOpenLibraryWith
 import org.inkstead.core.recoverLibrary as ffiRecoverLibrary
+import org.inkstead.core.startJoin as ffiStartJoin
 import org.inkstead.core.strokeOutline as ffiStrokeOutline
 import org.inkstead.core.Affine as FfiAffine
 import org.inkstead.core.ChangeKind as FfiChangeKind
@@ -76,6 +79,7 @@ import org.inkstead.core.TrashEntry as FfiTrashEntry
 import org.inkstead.core.InkPoint as FfiInkPoint
 import org.inkstead.core.PageChange as FfiPageChange
 import org.inkstead.core.PairingOffer as FfiPairingOffer
+import org.inkstead.core.PairingRequest as FfiPairingRequest
 import org.inkstead.core.PageSummary as FfiPageSummary
 import org.inkstead.core.PenPreset as FfiPenPreset
 import org.inkstead.core.PenTool as FfiPenTool
@@ -103,14 +107,14 @@ object NativeCore : InkCore {
     override fun openLibraryWith(path: String, appDataDir: String, deviceId: String?): InkLibraryHandle =
         NativeLibrary(ffiOpenLibraryWith(path, appDataDir, deviceId ?: ffiNewDeviceId()))
 
-    override fun joinLibrary(
+    override fun startJoin(
         offer: String,
         serverUrl: String?,
         targetDir: String,
         appDataDir: String,
         deviceName: String,
         platform: String,
-    ): InkLibraryHandle = NativeLibrary(ffiJoinLibrary(offer, serverUrl, targetDir, appDataDir, deviceName, platform))
+    ): PendingJoin = NativeJoin(ffiStartJoin(offer, serverUrl, targetDir, appDataDir, deviceName, platform))
 
     override fun recoverLibrary(
         recoveryCode: String,
@@ -134,6 +138,14 @@ object NativeCore : InkCore {
 
     override fun noteProperties(text: String): List<NoteProperty> =
         ffiNoteProperties(text).map { NoteProperty(key = it.key, value = it.value) }
+}
+
+private class NativeJoin(private val join: JoinPending) : PendingJoin {
+    override val confirmCode: String = join.confirmCode()
+
+    override fun finish(): InkLibraryHandle = NativeLibrary(join.finish())
+
+    override fun cancel() = join.cancel()
 }
 
 private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
@@ -224,6 +236,10 @@ private class NativeLibrary(private val lib: InkLibrary) : InkLibraryHandle {
     override fun disableSync() = lib.disableSync()
 
     override fun pairingOffer(): PairingOffer = lib.pairingOffer().toApp()
+
+    override fun pairingRequest(): PairingRequest? = lib.pairingRequest()?.toApp()
+
+    override fun answerPairing(accept: Boolean) = lib.answerPairing(accept)
 
     override fun devices(): List<DeviceInfo> = lib.devices().map { it.toApp() }
 
@@ -493,9 +509,9 @@ private fun FfiDeviceInfo.toApp() = DeviceInfo(
     thisDevice = thisDevice,
 )
 
-// confirmCode is optional in the contract; map it here (confirmCode = confirmCode) once the
-// bindings carry it, and the Add a device dialog shows it.
 private fun FfiPairingOffer.toApp() = PairingOffer(qrPayload = qrPayload, code = code, expiresMs = expiresMs)
+
+private fun FfiPairingRequest.toApp() = PairingRequest(deviceName = deviceName, platform = platform, confirmCode = confirmCode)
 
 private fun FfiHandoff.toApp() = Handoff(path = path, pageId = pageId, deviceName = deviceName, atMs = atMs)
 

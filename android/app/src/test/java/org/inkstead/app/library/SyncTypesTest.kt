@@ -117,4 +117,36 @@ class SyncTypesTest {
         assertEquals(SyncText.Line.OfflineWaiting, SyncText.line(on.copy(state = SyncState.Offline, pending = 14)))
         assertEquals(SyncText.Line.Attention, SyncText.line(on.copy(state = SyncState.Error)))
     }
+
+    @Test
+    fun confirmCodesReadInTwoGroups() {
+        assertEquals("123 456", SyncText.confirmGroups("123456"))
+        assertEquals("123 456", SyncText.confirmGroups(" 123 456 "))
+        assertEquals("12345", SyncText.confirmGroups("12345"))
+    }
+
+    @Test
+    fun theSystemDeviceNameComesFirst() {
+        assertEquals("Ali's tablet", DeviceNames.friendly(" Ali's tablet ", "samsung", "SM-X710"))
+    }
+
+    @Test
+    fun otherwiseManufacturerAndModel() {
+        assertEquals("Samsung SM-X710", DeviceNames.friendly(null, "samsung", "SM-X710"))
+        assertEquals("Google Pixel Tablet", DeviceNames.friendly("", "Google", "Pixel Tablet"))
+        assertEquals("Google sdk_gphone64_arm64", DeviceNames.friendly("  ", "Google", "sdk_gphone64_arm64"))
+    }
+
+    @Test
+    fun theManufacturerIsNotRepeated() {
+        assertEquals("Lenovo TB-X606F", DeviceNames.friendly(null, "LENOVO", "Lenovo TB-X606F"))
+        assertEquals("HUAWEI MatePad", DeviceNames.friendly(null, "huawei", "HUAWEI MatePad"))
+    }
+
+    @Test
+    fun missingPartsFallBack() {
+        assertEquals("SM-X710", DeviceNames.friendly(null, null, "SM-X710"))
+        assertEquals("Samsung", DeviceNames.friendly(null, "samsung", " "))
+        assertEquals("Android", DeviceNames.friendly(null, null, null))
+    }
 }

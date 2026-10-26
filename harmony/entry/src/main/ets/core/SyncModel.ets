@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ChangeKind, DeviceInfo, Handoff, LibraryChange, SyncStatus, TextEdit } from 'libinkstead_ohos.so';
+import { ChangeKind, DeviceInfo, Handoff, LibraryChange, PairingRequest, SyncStatus, TextEdit } from 'libinkstead_ohos.so';
 
 // Plain logic around the sync API, kept apart from the UI so it can be unit tested: normalizing
 // the records the core sends, the status the sidebar shows, and moving a caret through edits.
@@ -128,6 +128,44 @@ export function normDevice(d: DeviceInfo): DeviceInfo {
     lastSeenMs: Number(d.lastSeenMs),
     thisDevice: d.thisDevice === true
   };
+}
+
+/** A pairing request with the platform normalized, or undefined when no device is waiting. */
+export function normPairingRequest(r: PairingRequest | null | undefined): PairingRequest | undefined {
+  if (r === undefined || r === null || r.confirmCode === undefined || r.confirmCode.length === 0) {
+    return undefined;
+  }
+  return {
+    deviceName: text(r.deviceName),
+    platform: norm(text(r.platform)),
+    confirmCode: r.confirmCode
+  };
+}
+
+/** "482913" as "482 913"; anything else as it is. */
+export function spacedCode(code: string): string {
+  return code.length === 6 && /^[0-9]+$/.test(code) ? `${code.substring(0, 3)} ${code.substring(3)}` : code;
+}
+
+/**
+ * The device's name as people know it (SYN-06: the system name, editable): the market name
+ * ("HUAWEI MatePad Pro 13.2"), else brand and model ("HUAWEI PCE-W40"), else 'HarmonyOS'.
+ */
+export function friendlyDeviceName(marketName: string | undefined, brand: string | undefined,
+  productModel: string | undefined): string {
+  const market = text(marketName).trim();
+  if (market.length > 0) {
+    return market;
+  }
+  const b = text(brand).trim();
+  const model = text(productModel).trim();
+  if (model.length === 0) {
+    return b.length > 0 ? b : 'HarmonyOS';
+  }
+  if (b.length === 0 || model.toLowerCase().startsWith(b.toLowerCase())) {
+    return model;
+  }
+  return `${b} ${model}`;
 }
 
 /** The platform as people know it. */

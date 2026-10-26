@@ -334,8 +334,13 @@
     <string name="pair_show_qr">QR-code tonen</string>
     <string name="pair_type_this">Typ deze code op het nieuwe apparaat. Het vraagt ook om het serveradres: %1$s</string>
     <string name="pair_qr_description">Koppelcode voor je andere apparaat</string>
-    <string name="pair_confirm">Controleer dat je andere apparaat deze code ook toont</string>
     <string name="pair_waiting">Wachten op je andere apparaat…</string>
+    <string name="pair_request_title">%1$s toevoegen?</string>
+    <string name="pair_request_detail">Voeg het alleen toe als %1$s dezelfde code toont.</string>
+    <string name="pair_request_add">Toevoegen</string>
+    <string name="pair_request_decline">Niet toevoegen</string>
+    <string name="pair_adding">%1$s wordt toegevoegd…</string>
+    <string name="pair_declined">%1$s is niet toegevoegd. Maak een nieuwe code om een apparaat toe te voegen.</string>
     <string name="join_title">Koppel met je andere apparaat</string>
     <string name="join_detail">Je notities, pennen en instellingen komen ervan over. Geen account of wachtwoord nodig.</string>
     <string name="join_step1">Open op je andere apparaat Instellingen › Synchronisatie en apparaten</string>
@@ -353,6 +358,9 @@
     <string name="join_working_detail">Je kunt beginnen zodra de lijst er is. De rest komt op de achtergrond.</string>
     <string name="join_existing">Notities die al op dit apparaat staan blijven hier in hun eigen map; de gekoppelde bibliotheek gaat in plaats daarvan open.</string>
     <string name="join_done">Gekoppeld. Je bibliotheek komt eraan.</string>
+    <string name="join_connecting">Verbinden met je andere apparaat…</string>
+    <string name="join_check_title">Controleer de code</string>
+    <string name="join_check_detail">Je andere apparaat toont ook een code. Is die hetzelfde, tik daar dan op Toevoegen.</string>
     <string name="recover_title">Herstellen met je herstelcode</string>
     <string name="recover_detail">Vul de code in die je bewaarde toen je synchronisatie aanzette. Dit apparaat krijgt eigen sleutels en sluit aan bij je bibliotheek.</string>
     <string name="recover_code_label">Herstelcode</string>

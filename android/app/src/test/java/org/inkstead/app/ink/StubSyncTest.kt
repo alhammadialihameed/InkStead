@@ -7,7 +7,9 @@ import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.SyncState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,7 +46,7 @@ class StubSyncTest {
     @Test
     fun pairingOfferCarriesTheServer() {
         var now = 1_000L
-        val sync = StubSync { now }
+        val sync = StubSync(clock = { now }, schedule = { _, _ -> })
         sync.enableSync("https://sync.example.org", "d", "android")
         val offer = sync.pairingOffer()
         assertTrue(offer.qrPayload.startsWith("inkstead://pair?v=1&s=https%3A%2F%2Fsync.example.org&"))
@@ -65,18 +67,144 @@ class StubSyncTest {
         assertEquals("\"dark\"", lib.setting("theme"))
     }
 
+    /** A StubSync whose scheduled blocks run only when the test says so. */
+    private class Manual {
+        val tasks = ArrayList<() -> Unit>()
+        val sync = StubSync(schedule = { _, block -> tasks += block })
+
+        fun runAll() {
+            val now = tasks.toList()
+            tasks.clear()
+            now.forEach { it() }
+        }
+    }
+
     @Test
-    fun joinGivesASyncingLibrary() {
-        val core = StubCore()
-        val joined = core.joinLibrary("inkstead://pair?v=1&s=https%3A%2F%2Fa.example&p=1", null, "j", "keys", "Pixel", "android")
+    fun anOfferIsAnsweredAndTheDeviceAdded() {
+        val m = Manual()
+        val changes = ArrayList<LibraryChange>()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.setObserver { changes += it }
+        m.sync.pairingOffer()
+        assertNull(m.sync.pairingRequest())
+        m.runAll()
+        val request = m.sync.pairingRequest()!!
+        assertEquals(StubSync.STUB_NEW_DEVICE, request.deviceName)
+        assertTrue(request.confirmCode.matches(Regex("[0-9]{6}")))
+        assertTrue(changes.any { it.kind == ChangeKind.Status })
+
+        changes.clear()
+        m.sync.answerPairing(true)
+        assertNull(m.sync.pairingRequest())
+        assertEquals(2, m.sync.syncStatus().deviceCount)
+        assertEquals(listOf("Tab", StubSync.STUB_NEW_DEVICE), m.sync.devices().map { it.name })
+        assertTrue(changes.any { it.kind == ChangeKind.Status })
+
+        val added = m.sync.devices().single { !it.thisDevice }
+        m.sync.revokeDevice(added.id)
+        assertEquals(1, m.sync.syncStatus().deviceCount)
+        assertEquals(1, m.sync.devices().size)
+    }
+
+    @Test
+    fun aTurnedAwayDeviceIsNotAdded() {
+        val m = Manual()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.pairingOffer()
+        m.runAll()
+        m.sync.answerPairing(false)
+        assertNull(m.sync.pairingRequest())
+        assertEquals(1, m.sync.syncStatus().deviceCount)
+        assertEquals(1, m.sync.devices().size)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun noAnswerWithoutAWaitingDevice() {
+        val m = Manual()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.pairingOffer()
+        m.sync.answerPairing(true)
+    }
+
+    @Test
+    fun aNewOfferReplacesTheOldOne() {
+        val m = Manual()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.pairingOffer()
+        val first = m.tasks.single()
+        m.tasks.clear()
+        m.sync.pairingOffer()
+        first()
+        assertNull(m.sync.pairingRequest())
+        m.runAll()
+        assertNotNull(m.sync.pairingRequest())
+    }
+
+    @Test
+    fun turningSyncOffDropsAWaitingDevice() {
+        val m = Manual()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.pairingOffer()
+        m.runAll()
+        m.sync.disableSync()
+        assertNull(m.sync.pairingRequest())
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun thisDeviceCannotBeRevoked() {
+        val m = Manual()
+        m.sync.enableSync("https://s", "Tab", "android")
+        m.sync.revokeDevice(StubSync.THIS_DEVICE)
+    }
+
+    @Test
+    fun joinShowsACodeThenGivesASyncingLibrary() {
+        val core = StubCore(joinDelayMs = 0)
+        val pending = core.startJoin("inkstead://pair?v=1&s=https%3A%2F%2Fa.example&p=1", null, "j", "keys", " Pixel ", "android")
+        assertTrue(pending.confirmCode.matches(Regex("[0-9]{6}")))
+        val joined = pending.finish()
         assertTrue(joined.syncStatus().isOn)
         assertEquals("https://a.example", joined.syncStatus().server)
+        assertEquals(listOf("Pixel"), joined.devices().map { it.name })
         assertTrue(joined.listFolder("", org.inkstead.app.library.SortOrder.Default).isEmpty())
+    }
+
+    @Test
+    fun aJoinFinishesOnce() {
+        val pending = StubCore(joinDelayMs = 0).startJoin("CODE", "https://a", "j", "keys", "Pixel", "android")
+        pending.finish()
+        assertThrows(IllegalStateException::class.java) { pending.finish() }
+        pending.cancel()
+    }
+
+    @Test
+    fun cancelStopsAJoinThatWaits() {
+        val pending = StubCore(joinDelayMs = 60_000).startJoin("CODE", "https://a", "j", "keys", "Pixel", "android")
+        var failure: Throwable? = null
+        val waiter = Thread { failure = runCatching { pending.finish() }.exceptionOrNull() }
+        waiter.start()
+        Thread.sleep(50)
+        pending.cancel()
+        waiter.join(5_000)
+        assertFalse(waiter.isAlive)
+        assertTrue(failure is IllegalStateException)
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun aCancelledJoinDoesNotFinish() {
+        val pending = StubCore(joinDelayMs = 0).startJoin("CODE", "https://a", "j", "keys", "Pixel", "android")
+        pending.cancel()
+        pending.finish()
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun joinRefusesAnEmptyCode() {
-        StubCore().joinLibrary(" ", "https://a", "j", "keys", "Pixel", "android")
+        StubCore().startJoin(" ", "https://a", "j", "keys", "Pixel", "android")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun joinRefusesAnEmptyName() {
+        StubCore().startJoin("CODE", "https://a", "j", "keys", " ", "android")
     }
 
     @Test

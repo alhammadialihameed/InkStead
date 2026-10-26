@@ -152,6 +152,13 @@ export interface InkLibrary {
   disableSync(): void;
   /** On a device that already syncs. */
   pairingOffer(): PairingOffer;
+  /**
+   * The new device waiting to be added after pairingOffer(), once it answered (SYN-06 step 7).
+   * The observer gets a 'status' change when it appears or goes away.
+   */
+  pairingRequest(): PairingRequest | null | undefined;
+  /** Adds the waiting device (its keys are sent only then), or turns it away. */
+  answerPairing(accept: boolean): void;
   devices(): DeviceInfo[];
   /** Rotates the key epoch (SYN-08). */
   revokeDevice(id: string): void;
@@ -203,8 +210,27 @@ export interface PairingOffer {
   /** The typed code for devices without a camera (SYN-06). */
   code: string;
   expiresMs: number;
-  /** Short code both screens show, so the person can check they paired the right device. */
-  confirmCode?: string | null;
+}
+
+/** A new device waiting to be added; its screen shows the same code. */
+export interface PairingRequest {
+  deviceName: string;
+  platform: string;
+  /** Six digits. */
+  confirmCode: string;
+}
+
+/** A join waiting for the other device's person: show confirmCode(), then call finish(). */
+export interface JoinPending {
+  /** Six digits, the same as on the other device. */
+  confirmCode(): string;
+  /**
+   * Resolves once the other device added this one and the folder tree is in (up to five
+   * minutes); the content keeps arriving in the background. Rejects when the other device
+   * turned this one away or the join was cancelled.
+   */
+  finish(): Promise<InkLibrary>;
+  cancel(): void;
 }
 
 export interface Handoff {
@@ -400,12 +426,12 @@ export const noteProperties: (text: string) => NoteProperty[];
  */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string) => InkLibrary;
 /**
- * New device: joins with a QR payload or the typed code. The device keys go to `appDataDir`, as
- * with openLibraryWith. Resolves once the manifest is in; the content keeps arriving in the
- * background.
+ * New device: starts joining with a QR payload or the typed code (with `serverUrl`). The device
+ * keys go to `appDataDir`, as with openLibraryWith. Resolves once this device's keys are sent;
+ * the other device then has to add it (JoinPending.finish).
  */
-export const joinLibrary: (offer: string, serverUrl: string | null | undefined, targetDir: string,
-  appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;
-/** Restores a library from the recovery code. Async like joinLibrary. */
+export const startJoin: (offer: string, serverUrl: string | null | undefined, targetDir: string,
+  appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;
+/** Restores a library from the recovery code. Async like startJoin. */
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string,
   appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;
