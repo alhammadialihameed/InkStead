@@ -434,7 +434,7 @@ export struct EpubReader {
   sidebar() {
     DocSidebar({
       session: undefined,
-      outline: this.session?.toc ?? [],
+      entries: this.session?.toc ?? [],
       highlights: this.highlights,
       currentPage: -1,
       pageCount: 0,

@@ -16,7 +16,7 @@ import { PdfSession } from './PdfSession';
 export struct DocSidebar {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   session: PdfSession | undefined = undefined;
-  @Prop outline: OutlineEntry[] = [];
+  @Prop entries: OutlineEntry[] = [];
   @Prop highlights: Highlight[] = [];
   @Prop currentPage: number = 0;
   @Prop pageCount: number = 0;
@@ -77,11 +77,11 @@ export struct DocSidebar {
 
   @Builder
   contents() {
-    if (this.outline.length === 0) {
+    if (this.entries.length === 0) {
       this.empty($r('app.string.doc_no_outline'))
     } else {
       List() {
-        ForEach(visibleOutline(this.outline, new Set<number>(this.collapsed)), (i: number) => {
+        ForEach(visibleOutline(this.entries, new Set<number>(this.collapsed)), (i: number) => {
           ListItem() {
             this.outlineRow(i)
           }
@@ -95,7 +95,7 @@ export struct DocSidebar {
   @Builder
   outlineRow(i: number) {
     Row({ space: Spacing.s1 }) {
-      if (hasChildren(this.outline, i)) {
+      if (hasChildren(this.entries, i)) {
         Text(this.isCollapsed(i) ? '▸' : '▾')
           .fontSize(TypeSize.footnote)
           .fontColor(this.c().onSurfaceMuted)
@@ -104,15 +104,15 @@ export struct DocSidebar {
       } else {
         Blank().width(20)
       }
-      Text(this.outline[i].title)
+      Text(this.entries[i].title)
         .fontSize(TypeSize.subhead)
         .fontWeight(this.isCurrent(i) ? FontWeights.headline : FontWeights.subhead)
         .fontColor(this.entryBroken(i) ? this.c().outlineStrong : this.c().onSurface)
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .layoutWeight(1)
-      if (this.outline[i].page !== undefined && this.outline[i].page !== null) {
-        Text(`${Number(this.outline[i].page) + 1}`)
+      if (this.entries[i].page !== undefined && this.entries[i].page !== null) {
+        Text(`${Number(this.entries[i].page) + 1}`)
           .fontSize(TypeSize.caption)
           .fontColor(this.c().onSurfaceMuted)
       }
@@ -120,12 +120,12 @@ export struct DocSidebar {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget })
     .padding({
-      start: LengthMetrics.vp(Spacing.s2 + Number(this.outline[i].level) * Spacing.s4),
+      start: LengthMetrics.vp(Spacing.s2 + Number(this.entries[i].level) * Spacing.s4),
       end: LengthMetrics.vp(Spacing.s3)
     })
     .backgroundColor(this.isCurrent(i) ? this.c().surfaceSunken : Color.Transparent)
     .enabled(!this.entryBroken(i))
-    .onClick(() => this.onOpenEntry(this.outline[i]))
+    .onClick(() => this.onOpenEntry(this.entries[i]))
   }
 
   @Builder
@@ -227,15 +227,15 @@ export struct DocSidebar {
 
   private isCurrent(i: number): boolean {
     if (this.currentHref.length > 0) {
-      const href = this.outline[i].href ?? '';
+      const href = this.entries[i].href ?? '';
       return href.length > 0 && href.split('#')[0] === this.currentHref;
     }
-    return currentOutlineIndex(this.outline, this.currentPage) === i;
+    return currentOutlineIndex(this.entries, this.currentPage) === i;
   }
 
   /** DOC-04: entries that point to a page that does not exist are grayed out. */
   private entryBroken(i: number): boolean {
-    const e = this.outline[i];
+    const e = this.entries[i];
     if (e.page !== undefined && e.page !== null) {
       return Number(e.page) < 0 || (this.pageCount > 0 && Number(e.page) >= this.pageCount);
     }

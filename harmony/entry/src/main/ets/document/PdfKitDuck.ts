@@ -95,10 +95,30 @@ export function pkPageText(page: Object): PkRun[] {
     if (text.length === 0) {
       continue;
     }
-    const w = num(o.width);
-    const h = num(o.height);
-    const x = num(o.x);
-    const yUp = num(o.y);
+    // A TextObject has no width or height; its bounds come from charRects (left, top, right,
+    // bottom in user space), else from x, y and the text size.
+    let x = num(o.x);
+    let yUp = num(o.y);
+    const size = num(o.textSize);
+    let w = size * text.length * 0.5;
+    let h = size;
+    const chars: any = o.charRects;
+    if (Array.isArray(chars) && chars.length > 0) {
+      let left = Infinity;
+      let right = -Infinity;
+      let low = Infinity;
+      let high = -Infinity;
+      for (const r of chars) {
+        left = Math.min(left, num(r?.left), num(r?.right));
+        right = Math.max(right, num(r?.left), num(r?.right));
+        low = Math.min(low, num(r?.top), num(r?.bottom));
+        high = Math.max(high, num(r?.top), num(r?.bottom));
+      }
+      x = left;
+      yUp = low;
+      w = right - left;
+      h = high - low;
+    }
     const y = height > 0 ? height - yUp - h : yUp;
     out.push({ text: text, rects: [{ x: x, y: y, width: w, height: h }] });
   }

@@ -350,16 +350,16 @@ export function readiumStyle(s: ReaderSettings, landscape: boolean): string {
 export function settingsJson(s: ReaderSettings, landscape: boolean): string {
   const colors = readerThemeColors(s.theme);
   const o: Record<string, Object> = {
-    style: readiumStyle(s, landscape),
-    paginated: s.paginated,
-    background: colors.background,
-    text: colors.text,
-    fontScale: clampFontScale(s.fontScale),
-    font: fontStack(s.font),
-    lineHeight: s.lineHeight,
-    justify: s.justify,
-    columns: s.paginated && s.twoColumns && landscape ? 2 : 1,
-    margins: s.margins
+    'style': readiumStyle(s, landscape),
+    'paginated': s.paginated,
+    'background': colors.background,
+    'text': colors.text,
+    'fontScale': clampFontScale(s.fontScale),
+    'font': fontStack(s.font),
+    'lineHeight': s.lineHeight,
+    'justify': s.justify,
+    'columns': s.paginated && s.twoColumns && landscape ? 2 : 1,
+    'margins': s.margins
   };
   return JSON.stringify(o);
 }

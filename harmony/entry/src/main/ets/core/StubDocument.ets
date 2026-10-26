@@ -173,6 +173,9 @@ export class StubPdfDocument implements InkDocument {
     return { width: A4.width, height: A4.height };
   }
 
+  setPageSize(page: number, width: number, height: number): void {
+  }
+
   outline(): OutlineEntry[] {
     return [
       { title: 'Cells', level: 0, page: 0, href: null },
@@ -358,6 +361,9 @@ export class StubEpubDocument implements InkDocument {
 
   pageSize(page: number): DocSize {
     return { width: A4.width, height: A4.height };
+  }
+
+  setPageSize(page: number, width: number, height: number): void {
   }
 
   outline(): OutlineEntry[] {

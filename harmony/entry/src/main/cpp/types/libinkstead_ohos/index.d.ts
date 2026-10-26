@@ -595,6 +595,8 @@ export interface InkDocument {
   title(): string;
   pageCount(): number;
   pageSize(page: number): DocSize;
+  /** The visible page size from PDF Kit, for a core without PDFium (needed before openInkPage). */
+  setPageSize(page: number, width: number, height: number): void;
   outline(): OutlineEntry[];
   /** Empty when the PDF forbids copying text (Q-DOC-6). */
   pageText(page: number): TextRun[];

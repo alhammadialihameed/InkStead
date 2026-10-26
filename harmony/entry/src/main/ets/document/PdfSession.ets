@@ -165,7 +165,16 @@ export class PdfSession {
       return normSize(this.doc.pageSize(toCorePage(page)));
     } catch (e) {
       const s = this.kit?.pageSize(page);
-      return s === undefined ? { width: 595.28, height: 841.89 } : s;
+      if (s === undefined) {
+        return { width: 595.28, height: 841.89 };
+      }
+      // A core without PDFium needs PDF Kit's size for the ink page and the margin.
+      try {
+        this.doc.setPageSize(toCorePage(page), s.width, s.height);
+      } catch (e2) {
+        // A core from before setPageSize.
+      }
+      return s;
     }
   }
 
