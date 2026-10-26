@@ -272,8 +272,9 @@ impl AnnDoc {
             && self.free_text.len(&txn) == 0
             && self.sections.len(&txn) == 0
             && get_str(&self.meta, &txn, "frontmatter").is_none_or(|s| s.is_empty())
-            && get_str(&self.meta, &txn, "source-url").is_none()
-            && get_str(&self.meta, &txn, "source-original").is_none()
+            && crate::docann::markdown::IMPORT_KEYS
+                .iter()
+                .all(|k| get_str(&self.meta, &txn, k).is_none_or(|s| s.is_empty()))
     }
 
     /// Sets `schema`, `kind` and `created` the first time.

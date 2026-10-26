@@ -65,8 +65,25 @@ pub(crate) struct ExportMark {
 pub(crate) struct ExportPage {
     pub strokes: Vec<ExportStroke>,
     pub marks: Vec<ExportMark>,
-    /// Extra width added on the right (DOC-05, "enlarge page").
-    pub margin_right: f64,
+    /// The extra margin (DOC-05, "enlarge page"), in visible page space.
+    pub margin: Margin,
+}
+
+/// An extra margin around the visible page, in points, and the paper drawn
+/// in it (`lines`, `grid`, `dots` or `blank`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Margin {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
+    pub paper: String,
+}
+
+impl Margin {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.left <= 0.0 && self.right <= 0.0 && self.top <= 0.0 && self.bottom <= 0.0
+    }
 }
 
 pub(crate) struct ExportInput {
@@ -84,7 +101,7 @@ impl ExportInput {
             || self
                 .pages
                 .values()
-                .any(|p| !p.strokes.is_empty() || !p.marks.is_empty() || p.margin_right > 0.0)
+                .any(|p| !p.strokes.is_empty() || !p.marks.is_empty() || !p.margin.is_empty())
     }
 }
 
@@ -123,10 +140,16 @@ pub(crate) fn export(
             touched_form = fill_fields(&page, &input.form);
         }
         if let Some(notes) = page_notes {
-            let xf = page.to_visible();
-            let inv = xf.inverse();
-            if notes.margin_right > 0.0 {
-                enlarge(&g, page.page, &xf, notes.margin_right);
+            // Visible points to user space, taken before the boxes grow:
+            // user space itself does not move, so ink keeps its place.
+            let inv = page.to_visible().inverse();
+            let (w, h) = page.visible_size();
+            if !notes.margin.is_empty() {
+                enlarge(&g, page.page, &inv, w, h, &notes.margin);
+                draw_paper(&g, page.page, &inv, w, h, &notes.margin);
+                if !input.flatten {
+                    generate(&g, page.page)?;
+                }
             }
             if input.flatten {
                 draw_flat(&g, page.page, &inv, notes)?;
@@ -253,30 +276,197 @@ fn fill_fields(
     touched
 }
 
-/// Makes the page wider on the right of the visible page. Only for pages
-/// without `/Rotate`; others keep their size.
-fn enlarge(g: &Guard<'_>, page: FPDF_PAGE, xf: &Affine, extra: f64) {
-    // Unrotated pages map x to x with no shear.
-    if (xf.a - 1.0).abs() > 1e-3 || xf.b.abs() > 1e-3 || xf.c.abs() > 1e-3 {
-        return;
-    }
-    let (mut l, mut bt, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+/// Grows the media and crop boxes so the visible page gains the margin on
+/// each side. The margin is in visible space (after `/Rotate`): the visible
+/// rectangle `-left..w+right` by `-top..h+bottom` is mapped to user space,
+/// where `/Rotate` 90, 180 or 270 turns it into an upright box on whichever
+/// sides those are in the PDF's own coordinates.
+fn enlarge(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, w: f64, h: f64, m: &Margin) {
+    let want = inv.map_box(
+        -m.left.max(0.0),
+        -m.top.max(0.0),
+        w + m.right.max(0.0),
+        h + m.bottom.max(0.0),
+    );
+    let union = |b: [f32; 4]| -> [f32; 4] {
+        [
+            b[0].min(want[0] as f32),
+            b[1].min(want[1] as f32),
+            b[2].max(want[2] as f32),
+            b[3].max(want[3] as f32),
+        ]
+    };
     // SAFETY: valid page handle and out pointers.
     unsafe {
-        if g.b
+        let (mut l, mut bt, mut r, mut t) = (0f32, 0f32, 0f32, 0f32);
+        let media = (g
+            .b
             .FPDFPage_GetMediaBox(page, &mut l, &mut bt, &mut r, &mut t)
-            != 0
-        {
-            g.b.FPDFPage_SetMediaBox(page, l, bt, r + extra as f32, t);
-        }
-        let (mut cl, mut cb, mut cr, mut ct) = (0f32, 0f32, 0f32, 0f32);
-        if g.b
-            .FPDFPage_GetCropBox(page, &mut cl, &mut cb, &mut cr, &mut ct)
-            != 0
-        {
-            g.b.FPDFPage_SetCropBox(page, cl, cb, cr + extra as f32, ct);
+            != 0)
+            .then_some([l.min(r), bt.min(t), l.max(r), bt.max(t)]);
+        let crop = (g
+            .b
+            .FPDFPage_GetCropBox(page, &mut l, &mut bt, &mut r, &mut t)
+            != 0)
+            .then_some([l.min(r), bt.min(t), l.max(r), bt.max(t)]);
+        // The crop box (or the media box when there is none) is what shows.
+        let Some(shown) = crop.or(media) else { return };
+        let new_crop = union(shown);
+        let new_media = match media {
+            Some(mb) => {
+                let mb = union(mb);
+                [
+                    mb[0].min(new_crop[0]),
+                    mb[1].min(new_crop[1]),
+                    mb[2].max(new_crop[2]),
+                    mb[3].max(new_crop[3]),
+                ]
+            }
+            None => new_crop,
+        };
+        g.b.FPDFPage_SetMediaBox(page, new_media[0], new_media[1], new_media[2], new_media[3]);
+        if crop.is_some() {
+            g.b.FPDFPage_SetCropBox(page, new_crop[0], new_crop[1], new_crop[2], new_crop[3]);
         }
     }
+}
+
+/// The margin's strips in visible space: left and right over the full new
+/// height, top and bottom over the page width.
+fn margin_strips(w: f64, h: f64, m: &Margin) -> Vec<[f64; 4]> {
+    let (l, r, t, b) = (
+        m.left.max(0.0),
+        m.right.max(0.0),
+        m.top.max(0.0),
+        m.bottom.max(0.0),
+    );
+    let mut out = Vec::new();
+    if l > 0.0 {
+        out.push([-l, -t, 0.0, h + b]);
+    }
+    if r > 0.0 {
+        out.push([w, -t, w + r, h + b]);
+    }
+    if t > 0.0 {
+        out.push([0.0, -t, w, 0.0]);
+    }
+    if b > 0.0 {
+        out.push([0.0, h, w, h + b]);
+    }
+    out
+}
+
+/// Draws the margin's paper (DOC-05: lines by default) as page content
+/// under everything else, with the template geometry of `template.rs`.
+/// Ruled lines are counted from the top of the visible page, so they line
+/// up across a top margin too.
+fn draw_paper(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, w: f64, h: f64, m: &Margin) {
+    use crate::template::{DOT_DIAMETER, GRID_SPACING, LINE_SPACING, LINE_TOP, LINE_WIDTH};
+    let kind = match m.paper.as_str() {
+        "lines" | "lined" | "" => "lines",
+        "grid" => "grid",
+        "dots" | "dotted" => "dots",
+        _ => return,
+    };
+    let top = -m.top.max(0.0);
+    let b = g.b;
+    // Light theme `template-line`, #BCD0E2.
+    let (cr, cg, cb) = (0xBCu32, 0xD0u32, 0xE2u32);
+    for strip in margin_strips(w, h, m) {
+        let [x0, y0, x1, y1] = strip;
+        let mut segments: Vec<[(f64, f64); 2]> = Vec::new();
+        let mut dots: Vec<(f64, f64)> = Vec::new();
+        // Positions `origin + k * step` strictly inside `lo..hi`.
+        let grid = |origin: f64, step: f64, lo: f64, hi: f64| -> Vec<f64> {
+            let k0 = ((lo - origin) / step).floor() as i64;
+            (k0..)
+                .map(|k| origin + step * k as f64)
+                .skip_while(|v| *v <= lo + 1e-6)
+                .take_while(|v| *v < hi - 1e-6)
+                .collect()
+        };
+        match kind {
+            "lines" => {
+                for y in grid(
+                    top + LINE_TOP,
+                    LINE_SPACING,
+                    y0.max(top + LINE_TOP - 1e-3),
+                    y1,
+                ) {
+                    segments.push([(x0, y), (x1, y)]);
+                }
+            }
+            "grid" => {
+                for y in grid(top, GRID_SPACING, y0, y1) {
+                    segments.push([(x0, y), (x1, y)]);
+                }
+                for x in grid(0.0, GRID_SPACING, x0, x1) {
+                    segments.push([(x, y0), (x, y1)]);
+                }
+            }
+            _ => {
+                for y in grid(top, GRID_SPACING, y0, y1) {
+                    for x in grid(0.0, GRID_SPACING, x0, x1) {
+                        dots.push((x, y));
+                    }
+                }
+            }
+        }
+        // SAFETY: new page objects are inserted into (and owned by) the page.
+        unsafe {
+            if !segments.is_empty() {
+                let p = inv.apply(segments[0][0].0, segments[0][0].1);
+                let path = b.FPDFPageObj_CreateNewPath(p.0 as f32, p.1 as f32);
+                for (i, [a, z]) in segments.iter().enumerate() {
+                    if i > 0 {
+                        let a = inv.apply(a.0, a.1);
+                        b.FPDFPath_MoveTo(path, a.0 as f32, a.1 as f32);
+                    }
+                    let z = inv.apply(z.0, z.1);
+                    b.FPDFPath_LineTo(path, z.0 as f32, z.1 as f32);
+                }
+                b.FPDFPageObj_SetStrokeColor(path, cr, cg, cb, 255);
+                b.FPDFPageObj_SetStrokeWidth(path, LINE_WIDTH as f32);
+                b.FPDFPath_SetDrawMode(path, 0, 1);
+                b.FPDFPage_InsertObject(page, path);
+            }
+            if !dots.is_empty() {
+                let r = DOT_DIAMETER / 2.0;
+                let p = inv.apply(dots[0].0 - r, dots[0].1 - r);
+                let path = b.FPDFPageObj_CreateNewPath(p.0 as f32, p.1 as f32);
+                for (i, (x, y)) in dots.iter().enumerate() {
+                    let corners = [
+                        (x - r, y - r),
+                        (x + r, y - r),
+                        (x + r, y + r),
+                        (x - r, y + r),
+                    ];
+                    for (j, (cx, cy)) in corners.iter().enumerate() {
+                        let q = inv.apply(*cx, *cy);
+                        if j == 0 && i > 0 {
+                            b.FPDFPath_MoveTo(path, q.0 as f32, q.1 as f32);
+                        } else if j > 0 {
+                            b.FPDFPath_LineTo(path, q.0 as f32, q.1 as f32);
+                        }
+                    }
+                    b.FPDFPath_Close(path);
+                }
+                b.FPDFPageObj_SetFillColor(path, cr, cg, cb, 255);
+                b.FPDFPath_SetDrawMode(path, FILL_WINDING, 0);
+                b.FPDFPage_InsertObject(page, path);
+            }
+        }
+    }
+}
+
+fn generate(g: &Guard<'_>, page: FPDF_PAGE) -> Result<()> {
+    // SAFETY: valid page handle.
+    if unsafe { g.b.FPDFPage_GenerateContent(page) } == 0 {
+        return Err(Error::InvalidArgument(
+            "PDFium could not write the page content".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn draw_flat(g: &Guard<'_>, page: FPDF_PAGE, inv: &Affine, notes: &ExportPage) -> Result<()> {

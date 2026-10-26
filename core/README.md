@@ -13,7 +13,7 @@ The Rust core shared by the iPadOS, Android and HarmonyOS apps: the library fold
 
 All four are default workspace members. `inkstead-ohos` compiles on Linux and macOS (the N-API symbols are resolved by the HarmonyOS runtime when the library is loaded), so `cargo clippy` checks it everywhere. Its test binary cannot link outside HarmonyOS, so the crate has `test = false`. Building the real `.so` needs the OpenHarmony NDK (see below).
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features). M2b added `dryoc` 2.0.0 (libsodium primitives in Rust), `blake3` 1.8.7 (pure), `zstd` 0.14.0 (no default features), `similar` 3.2.0 (text diffs), `tokio` 1.54.1, `tokio-tungstenite` 0.28.0, `rustls` 0.23.35 and `reqwest` 0.12.28 (all TLS through rustls with the `ring` provider and the webpki root list, no aws-lc and no OpenSSL), `futures-util` 0.3.31, and the path crate `inkstead-sync-proto` from `../proto`.
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features). M2b added `dryoc` 2.0.0 (libsodium primitives in Rust), `blake3` 1.8.7 (pure), `zstd` 0.14.0 (no default features), `similar` 3.2.0 (text diffs), `tokio` 1.54.1, `tokio-tungstenite` 0.28.0, `rustls` 0.23.35 and `reqwest` 0.12.28 (all TLS through rustls with the `ring` provider and the webpki root list, no aws-lc and no OpenSSL), `futures-util` 0.3.31, and the path crate `inkstead-sync-proto` from `../proto`. M3 added `rustybuzz` 0.20.1 (text shaping, pure Rust, with `ttf-parser` 0.25.1) and `unicode-bidi` 0.3.18 for the core's text PDFs.
 
 ## Checks
 
@@ -124,7 +124,7 @@ Records and enums: `ItemKind` (`folder`, `notebook`, `note`, `file`), `LibraryIt
 
 Query syntax: words are ANDed and match whole words without case or accents (`cafe` finds `Café`); `"exact phrase"`; `a OR b`; `-word` excludes; `pre*` is a prefix; `tag:biology` (with its children), `path:Courses` or `folder:Courses`, `kind:note|notebook|file` (also `md`, `markdown`, `ink`), `title:word`. Title matches rank above body matches.
 
-HTML: the core emits `<a href="inkstead://open?path=<path>&anchor=<anchor>">` for links that resolve, `inkstead://open?create=<target>` for ones that do not (class `internal-link unresolved`), `inkstead://tag/<tag>` for tags, `file://` URLs for embedded images, and note embeds inline up to three levels. Raw HTML in notes is shown as text, never run. The apps add their own CSS and intercept the `inkstead:` scheme.
+HTML: the core emits `<a href="inkstead://open?path=<path>&anchor=<anchor>">` for links that resolve, `inkstead://open?create=<target>` for ones that do not (class `internal-link unresolved`), `inkstead://tag/<tag>` for tags, `file://` URLs for embedded images, and note embeds inline up to three levels. Raw HTML in notes is shown as text, never run. Obsidian block ids (` ^id` at the end of a paragraph, or a line that is only `^id`) are hidden and become `<a class="block-id" id="^id"></a>`. The apps add their own CSS and intercept the `inkstead:` scheme.
 
 ## API added in M2b (sync)
 
@@ -181,7 +181,7 @@ Pages count from 0; rectangles are PDF points from the top left of the visible p
 | Call | What it does |
 |---|---|
 | `InkLibrary.open_document(path) -> InkDocument` | A PDF or EPUB; one shared object while it is open. |
-| `import_web_page(url, html, parent)`, `set_document_meta(path, keys, values)`, `web_page_markdown(url, html)` | DOC-12: the core's text-PDF route, or metadata for a PDF the app printed itself. |
+| `import_web_page(url, html, parent)`, `set_document_meta(path, keys, values)`, `web_page_markdown(url, html)` | DOC-12: the core's text-PDF route (written by the core itself, so it works without PDFium), or metadata for a PDF the app made itself. |
 | `document_thumbnail(path, max_px)` | First PDF page as PNG, or the EPUB cover. |
 | `set_pdfium_library_path(path?)`, `pdf_engine_available()` | Where PDFium is, when not next to the app. |
 | `InkDocument.kind/title/page_count/page_size/is_rtl/can_copy/page_label/outline` | Reading. |
@@ -191,11 +191,15 @@ Pages count from 0; rectangles are PDF points from the top left of the visible p
 | `highlights()`, `add_highlight(...)`, `add_annotation(kind, ...)`, `update_highlight`, `delete_highlight` | DOC-03, DOC-09. |
 | `bookmarks()`, `add_bookmark`, `remove_bookmark` | DOC-04. |
 | `form_fields(page)`, `set_form_value(id, value)` | DOC-15. |
-| `export_pdf(dest, flatten)` | DOC-06: ink, highlights, margins and form values. |
+| `export_pdf(dest, flatten)` | DOC-06: ink, highlights, margins and form values. The margin enlarges the page on each side in `margin` (`left`, `right`, `top`, `bottom`, in visible points, also on pages with `/Rotate`), with its paper (`lines`, `grid`, `dots`; `blank` draws nothing) as page content. |
 | `excerpt(page, rect, png, note_path)` | DOC-10. |
 | `epub_position`, `set_epub_position`, `reading_page`, `set_reading_page`, `epub_toc`, `epub_resource` | Position and the EPUB's files. |
 | `set_language`, `annotations_markdown`, `save`, `close_document` (`close` on HarmonyOS) | The Markdown file. |
 | `set_page_size(page, w, h)` | Builds without PDFium (HarmonyOS): page sizes from PDF Kit. |
+
+`set_document_meta(path, keys, values)` (Swift `setDocumentMeta(path:keys:values:) throws`, Kotlin `setDocumentMeta(path, keys, values)`, ArkTS `setDocumentMeta(path: string, keys: string[], values: string[]): void`): for a PDF the app made itself, after `import_file`. Keys `source-url`, `saved`, `author`, `published` (a full-page web save, `saved` in UTC like `2026-10-27T10:00:00Z`) and `source-original`, `conversion-method` (an Office conversion, DOC-11); other keys are ignored. It writes them into the front matter of `File.pdf.md`, creating the file when it does not exist yet; a later call replaces the values it names. Throws `InvalidArgument` when the two lists differ in length, `NotFound` or `InvalidArgument` when the path is not a PDF or EPUB.
+
+The text PDF of `import_web_page` (`pdf/layout.rs`, `pdf/font.rs`): A4 pages in Inkstead Text Regular (`assets/fonts/`, the apps' reading font, SIL OFL 1.1; Literata with Markazi Text's Arabic), embedded as a subset CIDFontType2 with `/Identity-H` and a `/ToUnicode` CMap, so the text is searchable and copyable. Lines are laid out with the Unicode bidi algorithm (`unicode-bidi` 0.3.18) and shaped with `rustybuzz` 0.20.1 (HarfBuzz in Rust), so Arabic joins and gets its ligatures; right-to-left paragraphs are right aligned; headings are set in the same font with a stroke instead of a bold file. Text only (no images); characters the font lacks (emoji, CJK) show as empty boxes. PDFium reads a left-to-right run inside an Arabic line back word by word ("42 Cell" for "Cell 42"); searching single words works.
 
 PDFium: `scripts/fetch-pdfium.sh` downloads bblanchon/pdfium-binaries `chromium/7881` (checksums pinned). `build-android.sh` copies `libpdfium.so` into each ABI folder next to `libinkstead_ffi.so`; `build-apple.sh` also writes `target/apple/PDFium.xcframework` (a dynamic framework to embed; the core loads `@rpath/PDFium.framework/PDFium`). The OHOS build leaves the `pdfium` feature off. PDF tests: `scripts/fetch-pdfium.sh && INKSTEAD_PDFIUM=$PWD/target/pdfium/linux-x64/lib/libpdfium.so cargo test --features inkstead-core/pdfium`; without the library they print SKIPPED.
 

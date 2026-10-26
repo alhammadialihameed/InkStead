@@ -167,8 +167,10 @@ impl InkLibrary {
         })
     }
 
-    /// DOC-12, the core's HTML route (needs PDFium; throws on HarmonyOS,
-    /// where the app prints with ArkWeb and calls `setDocumentMeta`).
+    /// DOC-12, the core's HTML route: a text PDF in Inkstead Text, written
+    /// without PDFium, so it works on HarmonyOS too. A full-page save the
+    /// app printed with ArkWeb goes through `importFile` and
+    /// `setDocumentMeta` instead.
     #[napi]
     pub fn import_web_page(
         &self,
@@ -191,9 +193,8 @@ impl InkLibrary {
         keys: Vec<String>,
         values: Vec<String>,
     ) -> Result<()> {
-        let meta: Vec<(&str, String)> = keys.iter().map(String::as_str).zip(values).collect();
         self.inner
-            .set_document_meta(&path, &meta)
+            .set_document_meta_lists(&path, &keys, &values)
             .map_err(to_js_error)
     }
 

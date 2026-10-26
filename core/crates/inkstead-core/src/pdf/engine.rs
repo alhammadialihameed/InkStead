@@ -369,18 +369,6 @@ impl RawDoc {
         Ok(RawDoc { doc, form: None })
     }
 
-    /// An empty new document.
-    pub(crate) fn create(g: &Guard<'_>) -> Result<RawDoc> {
-        // SAFETY: plain PDFium call.
-        let doc = unsafe { g.b.FPDF_CreateNewDocument() };
-        if doc.is_null() {
-            return Err(Error::InvalidArgument(
-                "PDFium could not create a document".into(),
-            ));
-        }
-        Ok(RawDoc { doc, form: None })
-    }
-
     pub(crate) fn close(mut self, g: &Guard<'_>) {
         self.close_in(g);
     }

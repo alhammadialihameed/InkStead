@@ -452,6 +452,29 @@ impl Library {
         doc.changed()
     }
 
+    /// [`Library::set_document_meta`] with the keys and values as two
+    /// lists of the same length (the shape the bindings pass).
+    pub fn set_document_meta_lists(
+        &self,
+        path: &str,
+        keys: &[String],
+        values: &[String],
+    ) -> Result<()> {
+        if keys.len() != values.len() {
+            return Err(Error::InvalidArgument(format!(
+                "{} keys but {} values",
+                keys.len(),
+                values.len()
+            )));
+        }
+        let meta: Vec<(&str, String)> = keys
+            .iter()
+            .map(String::as_str)
+            .zip(values.iter().cloned())
+            .collect();
+        self.set_document_meta(path, &meta)
+    }
+
     /// Writes bytes as a new file in `parent` through the normal import.
     pub(crate) fn import_bytes(
         &self,
@@ -1078,7 +1101,7 @@ impl Document {
                     continue;
                 };
                 let entry = pages.entry(page).or_default();
-                entry.margin_right = margin_of(&nb, &summary.id);
+                entry.margin = margin_box_of(&nb, &summary.id);
                 let editor = nb.open_editor(&summary.id)?;
                 let editor = lock(&editor);
                 for view in editor.strokes() {
@@ -1133,7 +1156,7 @@ impl Document {
                 note: a.note.clone(),
             });
         }
-        pages.retain(|_, p| !p.strokes.is_empty() || !p.marks.is_empty() || p.margin_right > 0.0);
+        pages.retain(|_, p| !p.strokes.is_empty() || !p.marks.is_empty() || !p.margin.is_empty());
         Ok(ExportInput {
             pages,
             form: ann.form_values(),
@@ -1478,6 +1501,34 @@ fn margin_of(nb: &Notebook, id: &PageId) -> f64 {
         .and_then(|m| m.get("right"))
         .and_then(Value::as_f64)
         .unwrap_or(0.0)
+}
+
+/// The whole margin of a page: `{left, right, top, bottom, paper}` in
+/// visible points (annotation-format.md). Each side is capped at 2,000.
+#[cfg(feature = "pdfium")]
+fn margin_box_of(nb: &Notebook, id: &PageId) -> crate::pdf::export::Margin {
+    let extra = nb.page_extra(id);
+    let Some(m) = extra.get("margin") else {
+        return Default::default();
+    };
+    let side = |k: &str| {
+        m.get(k)
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.0)
+            .clamp(0.0, 2000.0)
+    };
+    crate::pdf::export::Margin {
+        left: side("left"),
+        right: side("right"),
+        top: side("top"),
+        bottom: side("bottom"),
+        paper: m
+            .get("paper")
+            .and_then(Value::as_str)
+            .unwrap_or("lines")
+            .to_owned(),
+    }
 }
 
 /// `epubcfi(/6/14!/...)` to the href of that spine item.
