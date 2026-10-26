@@ -127,7 +127,7 @@ fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () ->
     DisposableEffect(item.path) {
         onDispose {
             opened?.let { book ->
-                runCatching { book.doc.save() }
+                runCatching { book.doc.close() }
                 book.publication.close()
             }
             repository.changed()

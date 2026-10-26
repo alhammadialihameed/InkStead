@@ -10,6 +10,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -40,11 +42,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -74,6 +78,14 @@ import kotlin.math.roundToInt
 private fun ViewTransform.toView(r: DocRect): Pair<Offset, Size> =
     Offset(toScreenX(r.x), toScreenY(r.y)) to Size(r.width * scale, r.height * scale)
 
+/**
+ * Reports where each touch goes down. A drag gesture starts only after the touch slop, at the
+ * point where the slop was crossed, so a selection or excerpt would start a few points late.
+ */
+private fun Modifier.onTouchDown(onDown: (Offset) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture { onDown(awaitFirstDown(requireUnconsumed = false).position) }
+}
+
 /** Copies plain text to the clipboard. */
 internal fun copyText(context: Context, text: String) {
     val cm = context.getSystemService(ClipboardManager::class.java) ?: return
@@ -99,6 +111,7 @@ internal fun SelectionOverlay(
     var anchor by remember(page) { mutableStateOf<Int?>(null) }
     var focus by remember(page) { mutableStateOf<Int?>(null) }
     var dragging by remember { mutableStateOf(false) }
+    var downAt by remember { mutableStateOf(Offset.Unspecified) }
     val range = if (text != null && anchor != null && focus != null) text.range(anchor!!, focus!!) else IntRange.EMPTY
     val rects = text?.rectsOf(range).orEmpty()
     val noText = stringResource(R.string.doc_no_text)
@@ -115,6 +128,7 @@ internal fun SelectionOverlay(
         modifier = Modifier
             .fillMaxSize()
             .testTag("selectionOverlay")
+            .onTouchDown { downAt = it }
             .pointerInput(page, text, transform) {
                 detectTapGestures(
                     onTap = { o ->
@@ -138,11 +152,12 @@ internal fun SelectionOverlay(
             }
             .pointerInput(page, text, transform) {
                 detectDragGestures(
-                    onDragStart = { o ->
+                    onDragStart = { slop ->
                         if (text == null || text.isEmpty) {
                             onMessage(noText)
                             return@detectDragGestures
                         }
+                        val o = if (downAt.isSpecified) downAt else slop
                         val g = text.glyphAt(transform.toPageX(o.x), transform.toPageY(o.y))
                         anchor = g
                         focus = g
@@ -232,6 +247,9 @@ internal fun ExcerptOverlay(
     var start by remember(page) { mutableStateOf<Offset?>(null) }
     var end by remember(page) { mutableStateOf<Offset?>(null) }
     var dragging by remember { mutableStateOf(false) }
+    var downAt by remember { mutableStateOf(Offset.Unspecified) }
+    var boxSize by remember { mutableStateOf(IntOffset.Zero) }
+    var menuSize by remember { mutableStateOf(IntOffset.Zero) }
     val area = if (start != null && end != null) {
         DocRect.spanning(transform.toPageX(start!!.x), transform.toPageY(start!!.y), transform.toPageX(end!!.x), transform.toPageY(end!!.y))
     } else {
@@ -246,11 +264,13 @@ internal fun ExcerptOverlay(
         modifier = Modifier
             .fillMaxSize()
             .testTag("excerptOverlay")
+            .onSizeChanged { boxSize = IntOffset(it.width, it.height) }
+            .onTouchDown { downAt = it }
             .pointerInput(page, transform) {
                 detectDragGestures(
-                    onDragStart = { o ->
-                        start = o
-                        end = o
+                    onDragStart = { slop ->
+                        start = if (downAt.isSpecified) downAt else slop
+                        end = slop
                         dragging = true
                     },
                     onDrag = { change, _ ->
@@ -282,7 +302,15 @@ internal fun ExcerptOverlay(
                 border = BorderStroke(1.dp, ink.outline),
                 shadowElevation = 6.dp,
                 modifier = Modifier
-                    .absoluteOffset { IntOffset(transform.toScreenX(a.x).roundToInt(), transform.toScreenY(a.bottom).roundToInt() + 8) }
+                    .absoluteOffset {
+                        // Below the area, kept inside the page view: above the area when there
+                        // is no room below, and moved left near the right edge.
+                        val below = transform.toScreenY(a.bottom).roundToInt() + 8
+                        val y = if (below + menuSize.y > boxSize.y) transform.toScreenY(a.y).roundToInt() - 8 - menuSize.y else below
+                        val x = transform.toScreenX(a.x).roundToInt().coerceAtMost(boxSize.x - menuSize.x)
+                        IntOffset(x.coerceAtLeast(0), y.coerceAtLeast(0))
+                    }
+                    .onSizeChanged { menuSize = IntOffset(it.width, it.height) }
                     .testTag("excerptMenu"),
             ) {
                 Row(Modifier.padding(horizontal = Spacing.s2, vertical = 4.dp)) {

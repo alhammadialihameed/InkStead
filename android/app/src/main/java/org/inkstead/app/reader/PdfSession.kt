@@ -88,6 +88,9 @@ class PdfSession(
             currentPage = st.currentIndex
             loadPage(st.currentIndex)
             changed()
+            // The reading position (DOC-01), so the PDF opens here next time and on other devices.
+            val page = st.currentIndex
+            run({ doc.setReadingPage(page) })
         }
     }
 
@@ -214,7 +217,7 @@ class PdfSession(
         controller.removeStateListener(stateListener)
         controller.close()
         tiles.close()
-        worker.execute { runCatching { doc.save() } }
+        worker.execute { runCatching { doc.close() } }
         worker.shutdown()
     }
 

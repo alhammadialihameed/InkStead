@@ -16,6 +16,8 @@ import android.os.Handler
 import android.os.Looper
 import org.inkstead.app.document.DocRect
 import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.document.FieldKind
+import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.SizedLru
 import org.inkstead.app.document.TileGrid
@@ -160,6 +162,7 @@ class PdfTiles(context: Context, private val doc: DocumentHandle) : ComponentCal
             p.color = look.fieldColor
             for (r in look.fields) canvas.drawRect(r.x, r.y, r.right, r.bottom, p)
         }
+        look.drawFieldValues(canvas, p)
     }
 
     /** A small thumbnail of a page, for the Pages tab and the library (blocking; not on main). */
@@ -215,7 +218,46 @@ class PageLook(
     val noteColor: Int,
     /** Pixels per point, for hairlines. */
     val scale: Float,
+    /**
+     * Filled-in form fields to draw on the page while they are not being edited, so values
+     * stay visible after Done (DOC-15). The PDF itself does not have them.
+     */
+    val formValues: List<FormField> = emptyList(),
 ) {
+    /** Text values, checkmarks and radio dots of [formValues], in black like the form overlay. */
+    fun drawFieldValues(canvas: Canvas, p: Paint) {
+        if (formValues.isEmpty()) return
+        p.color = android.graphics.Color.BLACK
+        for (f in formValues) {
+            val r = f.rect
+            when (f.kind) {
+                FieldKind.Text -> if (f.value.isNotEmpty()) {
+                    p.style = Paint.Style.FILL
+                    p.textSize = (r.height * 0.62f).coerceIn(4f, 48f)
+                    canvas.save()
+                    canvas.clipRect(r.x, r.y, r.right, r.bottom)
+                    canvas.drawText(f.value, r.x + 2f, r.y + (r.height + p.textSize * 0.7f) / 2f, p)
+                    canvas.restore()
+                }
+                FieldKind.Checkbox -> if (PdfSession.isOn(f)) {
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = minOf(r.width, r.height) * 0.12f
+                    val path = android.graphics.Path().apply {
+                        moveTo(r.x + r.width * 0.2f, r.y + r.height * 0.55f)
+                        lineTo(r.x + r.width * 0.42f, r.y + r.height * 0.78f)
+                        lineTo(r.x + r.width * 0.82f, r.y + r.height * 0.25f)
+                    }
+                    canvas.drawPath(path, p)
+                }
+                FieldKind.Radio -> if (PdfSession.isOn(f)) {
+                    p.style = Paint.Style.FILL
+                    canvas.drawCircle(r.x + r.width / 2f, r.y + r.height / 2f, minOf(r.width, r.height) / 4f, p)
+                }
+            }
+        }
+        p.style = Paint.Style.FILL
+    }
+
     /** The extra margin (DOC-05): paper with lines, right of the page. */
     fun drawMargin(canvas: Canvas, w: Float, h: Float, p: Paint) {
         if (marginWidth <= 0f) return

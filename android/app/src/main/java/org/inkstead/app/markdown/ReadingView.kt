@@ -22,7 +22,8 @@ import org.inkstead.app.design.READING_FONT_CSS
 
 /** What a tap on a link in the reading view asks for. */
 sealed interface ReadingLink {
-    data class Open(val path: String) : ReadingLink
+    /** [anchor] is the part after `#` in the link, such as a heading or `page=12`. */
+    data class Open(val path: String, val anchor: String? = null) : ReadingLink
     data class Create(val name: String) : ReadingLink
     data class Tag(val tag: String) : ReadingLink
 }
@@ -32,7 +33,7 @@ fun parseInksteadLink(url: String): ReadingLink? {
     val uri = Uri.parse(url)
     if (uri.scheme != "inkstead") return null
     return when (uri.host) {
-        "open" -> uri.getQueryParameter("path")?.let { ReadingLink.Open(it) }
+        "open" -> uri.getQueryParameter("path")?.let { ReadingLink.Open(it, uri.getQueryParameter("anchor")?.takeIf { a -> a.isNotEmpty() }) }
             ?: uri.getQueryParameter("create")?.let { ReadingLink.Create(it) }
         // inkstead://tag/a/b
         "tag" -> uri.path?.trim('/')?.takeIf { it.isNotEmpty() }?.let { ReadingLink.Tag(it) }

@@ -84,6 +84,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.document.DocFiles
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -283,7 +284,9 @@ private fun NoteEditor(
         scope.launch {
             val resolved = runCatching { repository.io { resolveLink(target, path) } }.getOrNull()
             if (resolved != null) {
-                navigation.onOpenPath(resolved, null)
+                // `[[File.pdf#page=12]]` keeps its page (Q-DOC-5).
+                val fragment = target.substringBefore('|').substringAfter('#', "")
+                navigation.onOpenPath(if (fragment.isNotEmpty() && DocFiles.isDocument(resolved)) "$resolved#$fragment" else resolved, null)
                 return@launch
             }
             val name = LibraryPaths.cleanName(target) ?: return@launch
@@ -412,7 +415,11 @@ private fun NoteEditor(
                                 background = ink.surface,
                                 onLink = { link ->
                                     when (link) {
-                                        is ReadingLink.Open -> navigation.onOpenPath(link.path, null)
+                                        // `[[File.pdf#page=12]]` keeps its page (Q-DOC-5).
+                                        is ReadingLink.Open -> navigation.onOpenPath(
+                                            if (link.anchor != null && DocFiles.isDocument(link.path)) "${link.path}#${link.anchor}" else link.path,
+                                            null,
+                                        )
                                         is ReadingLink.Create -> openTarget(link.name)
                                         is ReadingLink.Tag -> navigation.onTag(link.tag)
                                     }

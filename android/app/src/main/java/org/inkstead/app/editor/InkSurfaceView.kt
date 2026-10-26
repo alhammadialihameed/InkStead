@@ -70,6 +70,13 @@ class InkSurfaceView(
             rebuildDry(force = true)
         }
 
+    /**
+     * Turns the page on a quick one-finger horizontal swipe: +1 for the next page (swipe to
+     * the left), -1 for the previous one. Null (the notebook editor) leaves swipes as scrolling.
+     * The PDF reader uses it for its single page with horizontal paging (DOC-01).
+     */
+    var onSwipePage: ((Int) -> Unit)? = null
+
     /** Told when the page moves or zooms, for overlays that follow the page. */
     var onTransformChanged: ((ViewTransform) -> Unit)? = null
     private var reportedTransform: ViewTransform? = null
@@ -745,6 +752,12 @@ class InkSurfaceView(
                     3 -> c.redo()
                 }
             }
+            val dx = lastCx - startCx
+            val dy = lastCy - startCy
+            val swipe = gestureMoved && gestureMaxFingers == 1 &&
+                SystemClock.uptimeMillis() - gestureStart <= SWIPE_TIMEOUT_MS &&
+                abs(dx) > SWIPE_MIN_DP * density && abs(dx) > 2 * abs(dy)
+            if (swipe) onSwipePage?.invoke(if (dx < 0) 1 else -1)
             endFingerGesture(cancelled = false)
         } else {
             resetGestureBaseline()
@@ -775,6 +788,8 @@ class InkSurfaceView(
         private const val DRY_TIMEOUT_MS = 1000L
         private const val TAP_TIMEOUT_MS = 250L
         private const val TAP_SLOP_DP = 10f
+        private const val SWIPE_TIMEOUT_MS = 600L
+        private const val SWIPE_MIN_DP = 80f
         private const val PALM_MAJOR_DP = 40f
         private const val HANDLE_TOUCH_DP = 22f
         private const val EDGE_EXCLUSION_DP = 24f
