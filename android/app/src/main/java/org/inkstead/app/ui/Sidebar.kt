@@ -275,7 +275,7 @@ private fun TagTree(tags: List<TagCount>, place: Place, onPlace: (Place) -> Unit
     val current = (place as? Place.Tag)?.tag
     tags.take(MAX_SIDEBAR_TAGS).forEach { t ->
         val depth = t.tag.count { it == '/' }
-        val label = "#" + t.tag.substringAfterLast('/')
+        val label = isolate("#" + t.tag.substringAfterLast('/'))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
