@@ -139,10 +139,14 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
     var confirmDelete by remember { mutableStateOf<TrashEntry?>(null) }
     val ink = LocalInkColors.current
 
-    fun perform(action: suspend () -> Unit) {
+    // The action returns an optional message. It is shown after the list reloads, because
+    // showSnackbar suspends until the snackbar goes away.
+    fun perform(action: suspend () -> String?) {
         scope.launch {
-            runCatching { action() }.onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+            val result = runCatching { action() }
             repository.changed()
+            val message = result.getOrElse { context.getString(R.string.toast_action_failed) }
+            if (message != null) snackbar.showSnackbar(message)
         }
     }
 
@@ -175,9 +179,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
                     onRestore = {
                         perform {
                             val item = repository.io { restoreTrash(e.id) }
-                            snackbar.showSnackbar(
-                                context.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent))),
-                            )
+                            context.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
                         }
                     },
                     onDelete = { confirmDelete = e },
@@ -194,7 +196,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
             onDismiss = { confirmEmpty = false },
         ) {
             confirmEmpty = false
-            perform { repository.io { emptyTrash() } }
+            perform { repository.io { emptyTrash() }; null }
         }
     }
     confirmDelete?.let { e ->
@@ -205,7 +207,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
             onDismiss = { confirmDelete = null },
         ) {
             confirmDelete = null
-            perform { repository.io { deleteTrash(e.id) } }
+            perform { repository.io { deleteTrash(e.id) }; null }
         }
     }
 }
