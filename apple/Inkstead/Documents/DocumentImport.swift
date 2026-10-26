@@ -3,6 +3,7 @@
 // Turning web pages (DOC-12) and Office files (DOC-11) into PDFs in the
 // library, with a hidden web view that has its own empty session.
 
+import PDFKit
 import SwiftUI
 import UIKit
 import WebKit
@@ -144,6 +145,23 @@ final class WebPDFRenderer: NSObject, WKNavigationDelegate {
             let configuration = WKPDFConfiguration()
             return try await webView.pdf(configuration: configuration)
         }
+        // The web process lays the printed pages out in the background. Drawing
+        // while that first job still runs gives blank pages on long pages
+        // (Wikipedia), so draw again until the pages have text.
+        var data = Data()
+        for attempt in 0..<4 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(750)) }
+            data = try printed(paper: size, margin: margin)
+            if Self.hasText(data) { return data }
+        }
+        // Still nothing: one long page, cut into sheets (vector, text kept;
+        // note each sheet carries the whole page text layer, clipped).
+        let long = try await webView.pdf(configuration: WKPDFConfiguration())
+        if Self.hasText(long), let sheets = Self.sheets(from: long, paper: size, margin: margin) { return sheets }
+        return data
+    }
+
+    private func printed(paper size: CGSize, margin: CGFloat) throws -> Data {
         let renderer = UIPrintPageRenderer()
         renderer.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
         let paperRect = CGRect(origin: .zero, size: size)
@@ -161,6 +179,51 @@ final class WebPDFRenderer: NSObject, WKNavigationDelegate {
         }
         UIGraphicsEndPDFContext()
         return data as Data
+    }
+
+    /// Whether any page of the PDF has text.
+    static func hasText(_ data: Data) -> Bool {
+        guard let document = PDFDocument(data: data) else { return false }
+        for index in 0..<document.pageCount {
+            if let text = document.page(at: index)?.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Cuts tall PDF pages into sheets of `paper`, scaled to the printable width.
+    static func sheets(from data: Data, paper: CGSize, margin: CGFloat) -> Data? {
+        guard let provider = CGDataProvider(data: data as CFData), let source = CGPDFDocument(provider),
+              source.numberOfPages > 0 else { return nil }
+        let output = NSMutableData()
+        var box = CGRect(origin: .zero, size: paper)
+        guard let consumer = CGDataConsumer(data: output as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { return nil }
+        let printable = box.insetBy(dx: margin, dy: margin)
+        for index in 1...source.numberOfPages {
+            guard let page = source.page(at: index) else { continue }
+            let rect = page.getBoxRect(.mediaBox)
+            guard rect.width > 0, rect.height > 0 else { continue }
+            let scale = printable.width / rect.width
+            let sliceHeight = printable.height / scale
+            // PDF space has y up: walk from the top of the source page down.
+            var top = rect.maxY
+            while top > rect.minY + 0.5 {
+                context.beginPDFPage(nil)
+                context.saveGState()
+                context.clip(to: printable)
+                context.translateBy(x: printable.minX, y: printable.maxY)
+                context.scaleBy(x: scale, y: scale)
+                context.translateBy(x: -rect.minX, y: -top)
+                context.drawPDFPage(page)
+                context.restoreGState()
+                context.endPDFPage()
+                top -= sliceHeight
+            }
+        }
+        context.closePDF()
+        return output as Data
     }
 
     // MARK: WKNavigationDelegate

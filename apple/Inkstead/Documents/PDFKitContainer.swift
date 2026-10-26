@@ -55,6 +55,14 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         pdfView.document = model.pdf
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
         pdfView.maxScaleFactor = 8
+        // PDFKit's own long press finds no word in some right-to-left text
+        // (arabic.pdf: an empty selection and only Copy / Select All), while
+        // PDFPage.selectionForWord(at:) does find it. Fall back to that.
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(longPressed(_:)))
+        press.delegate = self
+        press.cancelsTouchesInView = false
+        press.delaysTouchesEnded = false
+        pdfView.addGestureRecognizer(press)
 
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: .PDFViewPageChanged, object: pdfView, queue: .main) { [weak self] _ in
@@ -127,6 +135,40 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         }
         let sorted = parts.values.sorted { $0.page < $1.page }
         model.textSelection = sorted.isEmpty ? nil : PDFTextSelection(parts: sorted)
+    }
+
+    @objc private func longPressed(_ recognizer: UILongPressGestureRecognizer) {
+        guard recognizer.state == .began, model.tool == .select else { return }
+        let point = recognizer.location(in: pdfView)
+        // Give PDFKit's own selection a moment first; only step in when it found nothing.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            guard let self, (self.pdfView.currentSelection?.string ?? "").isEmpty,
+                  let page = self.pdfView.page(for: point, nearest: false),
+                  let word = Self.word(on: page, at: self.pdfView.convert(point, to: page)) else { return }
+            self.pdfView.setCurrentSelection(word, animate: false)
+        }
+    }
+
+    /// The run of non-space characters around a point. On iOS,
+    /// `selectionForWord(at:)` answers a lone space for this Arabic text.
+    static func word(on page: PDFPage, at point: CGPoint) -> PDFSelection? {
+        guard let text = page.string as NSString?, text.length > 0 else { return nil }
+        let hit = page.characterIndex(at: point)
+        guard hit >= 0, hit != NSNotFound, hit < text.length else { return nil }
+        let blank = CharacterSet.whitespacesAndNewlines
+        func isBlank(_ i: Int) -> Bool {
+            guard let scalar = Unicode.Scalar(text.character(at: i)) else { return false }
+            return blank.contains(scalar)
+        }
+        // A press between two words lands on the space; take the word next to it.
+        var index = hit
+        if isBlank(index) {
+            if index + 1 < text.length, !isBlank(index + 1) { index += 1 } else if index > 0, !isBlank(index - 1) { index -= 1 } else { return nil }
+        }
+        var lower = index, upper = index + 1
+        while lower > 0, !isBlank(lower - 1) { lower -= 1 }
+        while upper < text.length, !isBlank(upper) { upper += 1 }
+        return page.selection(for: NSRange(location: lower, length: upper - lower))
     }
 
     private func scaleChanged() {
@@ -235,5 +277,22 @@ struct PDFReaderRepresentable: UIViewRepresentable {
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
         view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine))
+    }
+}
+
+extension PDFReaderContainer: UIGestureRecognizerDelegate {
+    /// The word fallback listens alongside PDFKit's own recognizers.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
+    }
+
+    /// Presses on our overlays (highlights, notes, fields) are theirs.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view = touch.view
+        while let v = view, v !== pdfView {
+            if v is PDFPageOverlayView { return false }
+            view = v.superview
+        }
+        return true
     }
 }
