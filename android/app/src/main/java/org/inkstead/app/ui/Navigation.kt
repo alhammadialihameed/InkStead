@@ -68,10 +68,14 @@ sealed interface OpenDoc {
     /** A Markdown note; [line] is where to put the cursor (from a search hit or a backlink). */
     data class Note(val path: String, val line: Int? = null) : OpenDoc
 
+    /** A PDF or EPUB; [page] is the PDF page to open, counted from 0 (from `#page=N`). */
+    data class Document(val path: String, val page: Int? = null) : OpenDoc
+
     fun encode(): String = when (this) {
         // Ids never contain "|"; the path goes last because it may contain anything.
         is Notebook -> if (path.isEmpty() && pageId == null) "notebook:$id" else "notebook:$id|${pageId ?: ""}|$path"
         is Note -> "note:${line ?: ""}:$path"
+        is Document -> "document:${page ?: ""}:$path"
     }
 
     companion object {
@@ -90,6 +94,10 @@ sealed interface OpenDoc {
                 val rest = value.removePrefix("note:")
                 val line = rest.substringBefore(':').toIntOrNull()
                 Note(rest.substringAfter(':'), line)
+            }
+            value.startsWith("document:") -> {
+                val rest = value.removePrefix("document:")
+                Document(rest.substringAfter(':'), rest.substringBefore(':').toIntOrNull())
             }
             else -> null
         }

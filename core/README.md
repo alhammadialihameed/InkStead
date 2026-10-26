@@ -146,6 +146,31 @@ Records and enums: `SyncState` (`off`, `connecting`, `online`, `offline`, `error
 
 `open_notebook` now returns one shared notebook per id while it is open, so changes from other devices reach it. How the client syncs, what it stores and the deviations from the brief: [sync-client.md](../docs/formats/sync-client.md).
 
+## API added in M3 (PDF and EPUB)
+
+Pages count from 0; rectangles are PDF points from the top left of the visible page; EPUB hrefs are zip paths; for EPUBs `cfi` carries a Readium Locator as JSON. Formats: [annotation-format.md](../docs/formats/annotation-format.md).
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.open_document(path) -> InkDocument` | A PDF or EPUB; one shared object while it is open. |
+| `import_web_page(url, html, parent)`, `set_document_meta(path, keys, values)`, `web_page_markdown(url, html)` | DOC-12: the core's text-PDF route, or metadata for a PDF the app printed itself. |
+| `document_thumbnail(path, max_px)` | First PDF page as PNG, or the EPUB cover. |
+| `set_pdfium_library_path(path?)`, `pdf_engine_available()` | Where PDFium is, when not next to the app. |
+| `InkDocument.kind/title/page_count/page_size/is_rtl/can_copy/page_label/outline` | Reading. |
+| `page_text(page)`, `search(query, limit)` | Lines with one rect per character (empty when copying is not allowed), hits with `\u{2}..\u{3}` snippets. |
+| `render_page(page, scale)`, `render_tile(page, scale, rect)` | PNG through PDFium (Android display, thumbnails). |
+| `open_ink_page(page) -> InkPage`, `margin(page)`, `set_margin(page, width)` | Ink in `File.pdf.ink/` and the extra margin. |
+| `highlights()`, `add_highlight(...)`, `add_annotation(kind, ...)`, `update_highlight`, `delete_highlight` | DOC-03, DOC-09. |
+| `bookmarks()`, `add_bookmark`, `remove_bookmark` | DOC-04. |
+| `form_fields(page)`, `set_form_value(id, value)` | DOC-15. |
+| `export_pdf(dest, flatten)` | DOC-06: ink, highlights, margins and form values. |
+| `excerpt(page, rect, png, note_path)` | DOC-10. |
+| `epub_position`, `set_epub_position`, `reading_page`, `set_reading_page`, `epub_toc`, `epub_resource` | Position and the EPUB's files. |
+| `set_language`, `annotations_markdown`, `save`, `close` | The Markdown file. |
+| `set_page_size(page, w, h)` | Builds without PDFium (HarmonyOS): page sizes from PDF Kit. |
+
+PDFium: `scripts/fetch-pdfium.sh` downloads bblanchon/pdfium-binaries `chromium/7881` (checksums pinned). `build-android.sh` copies `libpdfium.so` into each ABI folder next to `libinkstead_ffi.so`; `build-apple.sh` also writes `target/apple/PDFium.xcframework` (a dynamic framework to embed; the core loads `@rpath/PDFium.framework/PDFium`). The OHOS build leaves the `pdfium` feature off. PDF tests: `scripts/fetch-pdfium.sh && INKSTEAD_PDFIUM=$PWD/target/pdfium/linux-x64/lib/libpdfium.so cargo test --features inkstead-core/pdfium`; without the library they print SKIPPED.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

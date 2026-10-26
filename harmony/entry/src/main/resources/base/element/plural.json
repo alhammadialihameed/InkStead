@@ -64,6 +64,19 @@
           "value": "%d devices"
         }
       ]
+    },
+    {
+      "name": "doc_matches",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d match"
+        },
+        {
+          "quantity": "other",
+          "value": "%d matches"
+        }
+      ]
     }
   ]
 }

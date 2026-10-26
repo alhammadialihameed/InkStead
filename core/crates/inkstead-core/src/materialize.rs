@@ -1124,11 +1124,13 @@ impl Library {
         } else {
             fs::rename(&from, &to).at(&to)?;
         }
+        crate::document::move_companions(&from, &to)?;
         Ok(())
     }
 
     /// Open notes and notebooks follow an item that moved.
     pub(crate) fn follow_move(&self, from: &str, to: &str) {
+        crate::document::follow_move(self, from, to);
         for (path, note) in self.open_notes_within(from) {
             if let Some(new) = paths::rebase(&path, from, to) {
                 if let Some(n) = self.take_open_note(&path) {

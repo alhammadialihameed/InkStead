@@ -17,4 +17,13 @@ else
 fi
 export INKSTEAD_CORE
 
+if [ -d Frameworks/PDFium.xcframework ]; then
+  INKSTEAD_PDFIUM=YES
+  echo "PDFium found, embedding it"
+else
+  INKSTEAD_PDFIUM=NO
+  echo "PDFium not found (scripts/fetch-pdfium.sh); the core can't render PDFs, PDFKit still shows them"
+fi
+export INKSTEAD_PDFIUM
+
 xcodegen generate --spec project.yml

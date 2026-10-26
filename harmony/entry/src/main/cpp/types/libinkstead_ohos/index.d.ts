@@ -170,6 +170,12 @@ export interface InkLibrary {
   setPosition(path: string, pageId: string | null | undefined): void;
   /** The latest position from another device, when it is newer than this device's own. */
   handoff(): Handoff | null | undefined;
+
+  // M3: PDF and EPUB
+  /** A PDF or EPUB in the library, by its library path. */
+  openDocument(path: string): InkDocument;
+  /** DOC-12, the core's HTML route: turns the page's HTML into `<title>.pdf` in `parent`. */
+  importWebPage(url: string, html: string, parent: string): LibraryItem;
 }
 
 // M2b: sync. napi string enums are lowercase, like ItemKind; the app normalizes them anyway.
@@ -409,3 +415,122 @@ export const joinLibrary: (offer: string, serverUrl: string | null | undefined, 
 /** Restores a library from the recovery code. Async like joinLibrary. */
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string,
   appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;
+
+// M3: PDF and EPUB. Positions are PDF points with the origin at the top left of the visible page
+// (CropBox after /Rotate), y down. napi string enums are lowercase like ItemKind; the app
+// normalizes them anyway. Page numbers are 0-based in calls and records.
+
+export type DocKind = 'pdf' | 'epub';
+
+export interface DocSize {
+  width: number;
+  height: number;
+}
+
+export interface OutlineEntry {
+  title: string;
+  /** 0 for the top level. */
+  level: number;
+  page?: number | null;
+  /** EPUB: the chapter href, relative to the publication root, maybe with a #fragment. */
+  href?: string | null;
+}
+
+export interface DocRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface Highlight {
+  id: string;
+  page?: number | null;
+  rects: DocRect[];
+  cfi?: string | null;
+  quote: string;
+  /** "#RRGGBBAA" */
+  color: string;
+  note: string;
+  createdMs: number;
+}
+
+/** One line of text in reading order. */
+export interface TextRun {
+  text: string;
+  rects: DocRect[];
+}
+
+export interface DocHit {
+  page?: number | null;
+  href?: string | null;
+  rects: DocRect[];
+  /** The match is wrapped in U+0002 ... U+0003. */
+  snippet: string;
+}
+
+export type FieldKind = 'text' | 'checkbox' | 'radio';
+
+export interface FormField {
+  id: string;
+  name: string;
+  kind: FieldKind;
+  page: number;
+  rect: DocRect;
+  /** Text, "true"/"false" for a checkbox, the export value of the chosen button for a radio. */
+  value: string;
+  /** Radio: the export value of this button first, then the others in its group. */
+  options: string[];
+  readOnly: boolean;
+}
+
+export interface EpubLocation {
+  href: string;
+  cfi: string;
+  /** 0..1 in the whole book. */
+  progression: number;
+}
+
+/**
+ * Bytes cross napi as a Uint8Array (napi Buffer) in this module; core/DocumentBridge.ets also
+ * accepts an ArrayBuffer or a number array, in case the binding maps Vec<u8> differently.
+ */
+export type CoreBytes = Uint8Array;
+
+export interface InkDocument {
+  kind(): DocKind;
+  title(): string;
+  pageCount(): number;
+  pageSize(page: number): DocSize;
+  outline(): OutlineEntry[];
+  /** Empty when the PDF forbids copying text (Q-DOC-6). */
+  pageText(page: number): TextRun[];
+  search(query: string, limit: number): DocHit[];
+  /** PNG. */
+  renderPage(page: number, scale: number): CoreBytes;
+  /** PNG of `rect` (page points) at `scale` pixels per point. */
+  renderTile(page: number, scale: number, rect: DocRect): CoreBytes;
+  /** The ink layer of a PDF page in File.pdf.ink/ (same InkPage as notebooks). */
+  openInkPage(page: number): InkPage;
+  /** Extra margin width in points, on the right of the page (DOC-05). */
+  margin(page: number): number;
+  setMargin(page: number, widthPt: number): void;
+  highlights(): Highlight[];
+  addHighlight(page: number | null | undefined, rects: DocRect[], cfi: string | null | undefined, quote: string,
+    color: string, note: string): Highlight;
+  updateHighlight(id: string, color: string, note: string): void;
+  deleteHighlight(id: string): void;
+  formFields(page: number): FormField[];
+  setFormValue(fieldId: string, value: string): void;
+  /** Ink, highlights and form values into a new file; the original stays untouched. */
+  exportPdf(destPath: string, flatten: boolean): void;
+  /** Appends the image and [[File.pdf#page=N]] to the note; returns the note's path. */
+  excerpt(page: number, rect: DocRect, png: CoreBytes, notePath: string): string;
+  epubPosition(): EpubLocation | null | undefined;
+  setEpubPosition(loc: EpubLocation): void;
+  epubToc(): OutlineEntry[];
+  /** A file from the EPUB by its path in the zip (also META-INF/container.xml and the OPF). */
+  epubResource(href: string): CoreBytes;
+  /** Writes File.pdf.md / Book.epub.md and the ink; on pause and close. */
+  save(): void;
+}

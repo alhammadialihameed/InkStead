@@ -55,6 +55,25 @@ class InkSurfaceView(
         fun onFirstPen()
     }
 
+    /**
+     * Something drawn on the page under the ink, such as a PDF page (DOC-02). [frame] is called
+     * on the main thread for every dry frame and returns what to draw, in page coordinates.
+     */
+    fun interface PageBackdrop {
+        fun frame(transform: ViewTransform, viewWidth: Int, viewHeight: Int): ((Canvas) -> Unit)?
+    }
+
+    /** Drawn under the ink; null for a notebook page. */
+    var backdrop: PageBackdrop? = null
+        set(value) {
+            field = value
+            rebuildDry(force = true)
+        }
+
+    /** Told when the page moves or zooms, for overlays that follow the page. */
+    var onTransformChanged: ((ViewTransform) -> Unit)? = null
+    private var reportedTransform: ViewTransform? = null
+
     private var controller: EditorController? = null
     private var colors: CanvasColors = CanvasColors(0xFFE9EEEE.toInt(), -1, 0x14000000, 0xFFDCE6E8.toInt(), 0xFF00687A.toInt(), 0xFF00687A.toInt(), -1)
     private val density = resources.displayMetrics.density
@@ -123,6 +142,9 @@ class InkSurfaceView(
         builtVersion = -1
         onSceneChanged()
     }
+
+    /** Draws the dry layer again, for example when the backdrop has new tiles. */
+    fun refresh() = rebuildDry(force = true)
 
     fun setColors(colors: CanvasColors) {
         if (colors == this.colors) return
@@ -344,7 +366,12 @@ class InkSurfaceView(
             eraseWidth = c.state.eraserSize,
             selection = c.state.selection?.bounds,
             density = density,
+            backdrop = backdrop?.frame(transform, width, height),
         )
+        if (reportedTransform != transform) {
+            reportedTransform = transform
+            onTransformChanged?.invoke(transform)
+        }
         renderDry()
     }
 

@@ -1167,6 +1167,334 @@
     {
       "name": "pair_confirm_label",
       "value": "Check that the other tablet shows the same code"
+    },
+    {
+      "name": "doc_tab_contents",
+      "value": "Contents"
+    },
+    {
+      "name": "doc_tab_pages",
+      "value": "Pages"
+    },
+    {
+      "name": "doc_tab_annotations",
+      "value": "Annotations"
+    },
+    {
+      "name": "doc_no_outline",
+      "value": "This document has no table of contents."
+    },
+    {
+      "name": "doc_no_annotations",
+      "value": "Highlights and notes you add show up here."
+    },
+    {
+      "name": "doc_page_short",
+      "value": "p. %d"
+    },
+    {
+      "name": "doc_go_to_page",
+      "value": "Go to page"
+    },
+    {
+      "name": "doc_go",
+      "value": "Go"
+    },
+    {
+      "name": "doc_sidebar",
+      "value": "Sidebar"
+    },
+    {
+      "name": "doc_extra_margin",
+      "value": "Extra margin"
+    },
+    {
+      "name": "doc_export",
+      "value": "Export"
+    },
+    {
+      "name": "doc_zoom_in",
+      "value": "Zoom in"
+    },
+    {
+      "name": "doc_zoom_out",
+      "value": "Zoom out"
+    },
+    {
+      "name": "doc_fit_width",
+      "value": "Fit width"
+    },
+    {
+      "name": "doc_highlight_fields",
+      "value": "Highlight fields"
+    },
+    {
+      "name": "doc_has_form",
+      "value": "This PDF has fields you can fill in."
+    },
+    {
+      "name": "doc_damaged",
+      "value": "This file looks damaged and cannot be opened."
+    },
+    {
+      "name": "doc_open_failed",
+      "value": "This file could not be opened."
+    },
+    {
+      "name": "doc_tool_text",
+      "value": "Select text"
+    },
+    {
+      "name": "doc_tool_excerpt",
+      "value": "Excerpt pen"
+    },
+    {
+      "name": "doc_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "doc_add_note",
+      "value": "Add note"
+    },
+    {
+      "name": "doc_clip_to_note",
+      "value": "Clip to note"
+    },
+    {
+      "name": "doc_add_to_collection",
+      "value": "Add to collection"
+    },
+    {
+      "name": "doc_note_placeholder",
+      "value": "Write a note"
+    },
+    {
+      "name": "doc_highlight_color",
+      "value": "Highlight color %d"
+    },
+    {
+      "name": "doc_close",
+      "value": "Close"
+    },
+    {
+      "name": "doc_search_placeholder",
+      "value": "Search in document"
+    },
+    {
+      "name": "doc_searching",
+      "value": "Searching..."
+    },
+    {
+      "name": "doc_margin_width",
+      "value": "Margin width"
+    },
+    {
+      "name": "doc_margin_all_pages",
+      "value": "All pages"
+    },
+    {
+      "name": "doc_margin_hint",
+      "value": "Adds space beside the page for your own notes. The PDF itself does not change."
+    },
+    {
+      "name": "doc_remove_margin",
+      "value": "Remove margin"
+    },
+    {
+      "name": "doc_apply",
+      "value": "Apply"
+    },
+    {
+      "name": "doc_margin_removed",
+      "value": "Margin removed"
+    },
+    {
+      "name": "doc_export_flattened",
+      "value": "Flattened"
+    },
+    {
+      "name": "doc_export_flattened_hint",
+      "value": "Ink, highlights and form values become part of the pages. Opens the same everywhere."
+    },
+    {
+      "name": "doc_export_layers",
+      "value": "With annotation layers"
+    },
+    {
+      "name": "doc_export_layers_hint",
+      "value": "Annotations stay separate, so other PDF apps can still edit or hide them."
+    },
+    {
+      "name": "doc_export_where",
+      "value": "The copy is saved next to the original, which stays as it is."
+    },
+    {
+      "name": "doc_exporting",
+      "value": "Exporting..."
+    },
+    {
+      "name": "doc_export_action",
+      "value": "Export"
+    },
+    {
+      "name": "doc_exported",
+      "value": "Saved as %s"
+    },
+    {
+      "name": "doc_export_failed",
+      "value": "Export did not work"
+    },
+    {
+      "name": "doc_no_such_page",
+      "value": "Pick a page from 1 to %d"
+    },
+    {
+      "name": "doc_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "doc_excerpt_added",
+      "value": "Excerpt added to the note"
+    },
+    {
+      "name": "doc_open_note",
+      "value": "Open note"
+    },
+    {
+      "name": "epub_text_and_display",
+      "value": "Text and display"
+    },
+    {
+      "name": "epub_text_size",
+      "value": "Text size"
+    },
+    {
+      "name": "epub_smaller_text",
+      "value": "Smaller text"
+    },
+    {
+      "name": "epub_larger_text",
+      "value": "Larger text"
+    },
+    {
+      "name": "epub_theme",
+      "value": "Theme"
+    },
+    {
+      "name": "epub_font",
+      "value": "Font"
+    },
+    {
+      "name": "epub_line_spacing",
+      "value": "Line spacing"
+    },
+    {
+      "name": "epub_margins",
+      "value": "Margins"
+    },
+    {
+      "name": "epub_justify",
+      "value": "Justify text"
+    },
+    {
+      "name": "epub_paginated",
+      "value": "Turn pages"
+    },
+    {
+      "name": "epub_two_columns",
+      "value": "Two columns in landscape"
+    },
+    {
+      "name": "epub_search_placeholder",
+      "value": "Search in book"
+    },
+    {
+      "name": "epub_open_web_link",
+      "value": "Open this link in the browser?"
+    },
+    {
+      "name": "epub_progress",
+      "value": "Position %d of %d · %s"
+    },
+    {
+      "name": "epub_progress_chapter",
+      "value": "Page %d of %d in this chapter"
+    },
+    {
+      "name": "epub_theme_light",
+      "value": "Light"
+    },
+    {
+      "name": "epub_theme_sepia",
+      "value": "Sepia"
+    },
+    {
+      "name": "epub_theme_dark",
+      "value": "Dark"
+    },
+    {
+      "name": "epub_theme_black",
+      "value": "Black"
+    },
+    {
+      "name": "epub_font_publisher",
+      "value": "Original"
+    },
+    {
+      "name": "epub_font_serif",
+      "value": "Serif"
+    },
+    {
+      "name": "epub_font_sans",
+      "value": "Sans serif"
+    },
+    {
+      "name": "epub_font_dyslexic",
+      "value": "Easy to read"
+    },
+    {
+      "name": "epub_margins_narrow",
+      "value": "Narrow"
+    },
+    {
+      "name": "epub_margins_normal",
+      "value": "Normal"
+    },
+    {
+      "name": "epub_margins_wide",
+      "value": "Wide"
+    },
+    {
+      "name": "web_import",
+      "value": "Web page"
+    },
+    {
+      "name": "web_import_hint",
+      "value": "Save a page as PDF"
+    },
+    {
+      "name": "web_import_heading",
+      "value": "Save web page as PDF"
+    },
+    {
+      "name": "web_import_action",
+      "value": "Save"
+    },
+    {
+      "name": "web_import_bad_url",
+      "value": "That is not a web address"
+    },
+    {
+      "name": "web_import_saving",
+      "value": "Saving the page..."
+    },
+    {
+      "name": "web_import_done",
+      "value": "Web page saved as PDF"
+    },
+    {
+      "name": "web_import_failed",
+      "value": "The page could not be saved"
     }
   ]
 }

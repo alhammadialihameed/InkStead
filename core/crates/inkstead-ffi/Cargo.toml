@@ -14,7 +14,7 @@ name = "inkstead_ffi"
 crate-type = ["lib", "staticlib", "cdylib"]
 
 [dependencies]
-inkstead-core.workspace = true
+inkstead-core = { workspace = true, features = ["pdfium"] }
 thiserror.workspace = true
 uniffi.workspace = true
 
