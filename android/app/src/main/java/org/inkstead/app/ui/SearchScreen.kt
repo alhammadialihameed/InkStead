@@ -131,6 +131,11 @@ fun SearchScreen(
     var hits by state::hits
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     val focus = remember { FocusRequester() }
+    // The field keeps its own selection; coming back to Search puts the cursor at the end.
+    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    LaunchedEffect(query) {
+        if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
+    }
 
     LaunchedEffect(query, repository.revision) {
         if (query.isBlank()) {
@@ -145,8 +150,11 @@ fun SearchScreen(
 
     Column(modifier.fillMaxSize().testTag("search")) {
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
+            value = field,
+            onValueChange = {
+                field = it
+                query = it.text
+            },
             singleLine = true,
             placeholder = { Text(stringResource(R.string.search_placeholder)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
