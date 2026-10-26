@@ -257,13 +257,17 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     LaunchedEffect(sharedUrl) {
         val url = sharedUrl ?: return@LaunchedEffect
         PendingShare.url = null
-        snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page))
-        runCatching { WebClipper.save(context, repository, url) }
-            .onSuccess { saved ->
-                repository.changed()
-                docCode = OpenDoc.Document(saved.path).encode()
-            }
-            .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
+        // Clearing the pending link restarts this effect, which would cancel the saving, so it
+        // runs in the frame's scope.
+        scope.launch {
+            launch { snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page)) }
+            runCatching { WebClipper.save(context, repository, url) }
+                .onSuccess { saved ->
+                    repository.changed()
+                    docCode = OpenDoc.Document(saved.path).encode()
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
+        }
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.

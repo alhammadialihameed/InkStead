@@ -145,8 +145,15 @@ interface DocumentHandle {
     fun epubToc(): List<OutlineEntry>
     fun epubResource(href: String): ByteArray
 
-    /** Writes the `.md` and the ink. Called when the reader pauses and when it closes. */
+    /** The PDF page last read on any device, counted from 0; null before the first page turn (DOC-01). */
+    fun readingPage(): Int? = null
+    fun setReadingPage(page: Int) = Unit
+
+    /** Writes the `.md` and the ink. Called when the reader pauses. */
     fun save()
+
+    /** Like [save], and also writes `position` and `progress` to the `.md` (Q-DOC-8). Called when the reader closes. */
+    fun close() = save()
 }
 
 /**

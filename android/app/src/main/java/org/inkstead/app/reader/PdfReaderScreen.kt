@@ -89,11 +89,12 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
                 val doc = DocumentBridge.documents.openDocument(repository.library, item.path)
                 // Reading every page size takes a moment on a long PDF, so it happens here.
                 val notebook = DocumentNotebook(doc).also { it.pages() }
-                doc to notebook
+                // A `#page=N` link wins; otherwise the last reading position (DOC-01).
+                Triple(doc, notebook, startPage ?: runCatching { doc.readingPage() }.getOrNull() ?: 0)
             }
         }
-        opened.onSuccess { (doc, notebook) ->
-            session = PdfSession(context, repository, doc, notebook, startPage ?: 0)
+        opened.onSuccess { (doc, notebook, page) ->
+            session = PdfSession(context, repository, doc, notebook, page)
         }.onFailure { failed = true }
     }
     DisposableEffect(item.path) {
@@ -244,6 +245,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 fieldColor = lookColors.field,
                 noteColor = lookColors.note,
                 scale = t.scale,
+                formValues = if (session.tool != ReaderTool.Form) session.fields else emptyList(),
             )
             session.tiles.frame(page, size.width, size.height, t, w, h, look)
         }
@@ -311,6 +313,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 InkSurfaceView(ctx, penSettings).apply {
                                     this.backdrop = backdrop
                                     onTransformChanged = { transform = it }
+                                    onSwipePage = { step -> session.goToPage(session.currentPage + step) }
                                     session.tiles.onReady = { refresh() }
                                     bind(controller)
                                     view = this

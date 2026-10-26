@@ -107,7 +107,13 @@ private class NativeDocument(override val path: String, private val doc: InkDocu
 
     override fun epubResource(href: String): ByteArray = doc.epubResource(href)
 
+    override fun readingPage(): Int? = doc.readingPage()?.toInt()
+
+    override fun setReadingPage(page: Int) = doc.setReadingPage(page.u())
+
     override fun save() = doc.save()
+
+    override fun close() = doc.closeDocument()
 }
 
 private fun Int.u(): UInt = coerceAtLeast(0).toUInt()
