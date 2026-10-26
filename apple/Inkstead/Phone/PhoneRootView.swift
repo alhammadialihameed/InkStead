@@ -79,7 +79,7 @@ private struct NotesStack<Root: View>: View {
     var body: some View {
         NavigationStack(path: $navigator.stack) {
             root()
-                .libraryDestinations()
+                .libraryDestinations(navigator)
         }
         .environment(navigator)
     }

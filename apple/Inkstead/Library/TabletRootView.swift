@@ -68,7 +68,7 @@ private struct DetailStack: View {
         @Bindable var navigator = navigator
         NavigationStack(path: $navigator.stack) {
             SidebarDetail(selection: selection)
-                .libraryDestinations()
+                .libraryDestinations(navigator)
         }
         .environment(navigator)
         .onAppear { navigator.showElsewhere = onShowFolder }
