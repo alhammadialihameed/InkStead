@@ -488,12 +488,10 @@ impl Mesh {
                     id: b64_encode(&m.device_pk),
                     name,
                     platform,
-                    last_seen_ms: if this || connected.contains(&m.device_pk) {
+                    last_seen_ms: if this {
                         now_ms()
                     } else {
-                        self.store
-                            .get_u64(&format!("seen:{}", b64_encode(&m.device_pk)))
-                            as i64
+                        self.seen_ms(&m.device_pk, &connected)
                     },
                     this_device: this,
                 }
@@ -501,6 +499,24 @@ impl Mesh {
             .collect();
         out.sort_by(|a, b| b.this_device.cmp(&a.this_device).then(a.name.cmp(&b.name)));
         out
+    }
+
+    /// When this device last had contact with `device_pk` over the LAN or
+    /// a cloud folder: now while a LAN session is open, else the stored time.
+    pub(crate) fn seen_ms(&self, device_pk: &[u8], connected: &HashSet<Vec<u8>>) -> i64 {
+        if connected.contains(device_pk) {
+            now_ms()
+        } else {
+            self.store
+                .get_u64(&format!("seen:{}", b64_encode(device_pk))) as i64
+        }
+    }
+
+    /// Devices with an open LAN session.
+    pub(crate) fn lan_connected(&self) -> HashSet<Vec<u8>> {
+        self.lan()
+            .map(|l| l.connected_devices())
+            .unwrap_or_default()
     }
 
     pub(crate) fn saw(&self, device_pk: &[u8]) {
