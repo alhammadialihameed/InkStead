@@ -371,19 +371,25 @@ impl Note {
     /// Applies the updates from other devices received since the last call
     /// and returns the text edits they made, in order (each against the
     /// text after the ones before it), so the app can apply them to its
-    /// text view without moving the cursor. Empty when there are none.
+    /// text view without moving the cursor. Empty when there are none. The
+    /// file is written too, so other apps see the edits while the note is
+    /// open.
     pub fn take_remote_edits(&self) -> Result<Vec<crate::merge::Edit>> {
-        let mut inner = self.lock();
-        if inner.queued.is_empty() {
-            return Ok(Vec::new());
-        }
-        let before = inner.body.get_string(&inner.state.doc.transact());
-        let queued = std::mem::take(&mut inner.queued);
-        for update in &queued {
-            inner.state.apply_logged(update)?;
-        }
-        let after = inner.body.get_string(&inner.state.doc.transact());
-        Ok(crate::merge::diff_sequential(&before, &after))
+        let edits = {
+            let mut inner = self.lock();
+            if inner.queued.is_empty() {
+                return Ok(Vec::new());
+            }
+            let before = inner.body.get_string(&inner.state.doc.transact());
+            let queued = std::mem::take(&mut inner.queued);
+            for update in &queued {
+                inner.state.apply_logged(update)?;
+            }
+            let after = inner.body.get_string(&inner.state.doc.transact());
+            crate::merge::diff_sequential(&before, &after)
+        };
+        self.save()?;
+        Ok(edits)
     }
 
     pub fn state_vector(&self) -> Vec<u8> {

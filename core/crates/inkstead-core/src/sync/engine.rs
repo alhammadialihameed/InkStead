@@ -280,6 +280,18 @@ impl Engine {
             .collect()
     }
 
+    /// The server's last-seen times are as old as the list; a live message
+    /// is newer news.
+    fn saw_device(&self, device_pk: &[u8]) {
+        let mut list = self.devices.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(device) = list
+            .as_mut()
+            .and_then(|l| l.devices.iter_mut().find(|d| d.device_pk == device_pk))
+        {
+            device.last_seen_ms = now_ms();
+        }
+    }
+
     pub(crate) fn device_list(&self) -> Option<DeviceList> {
         self.devices
             .lock()
@@ -695,7 +707,7 @@ impl Engine {
         let Some(m) = msg.m else { return Ok(None) };
         match m {
             server_msg::M::Entries(entries) => {
-                self.receive(entries).await?;
+                self.receive(entries, *reached_live).await?;
             }
             server_msg::M::Space(info) => {
                 let cfg = self.config();
@@ -815,8 +827,9 @@ impl Engine {
         }
     }
 
-    /// Checks, decrypts and applies a batch from the server.
-    async fn receive(&self, entries: pb::Entries) -> std::result::Result<(), End> {
+    /// Checks, decrypts and applies a batch from the server. `live` is true
+    /// once the catch-up is done: the senders are online right now.
+    async fn receive(&self, entries: pb::Entries, live: bool) -> std::result::Result<(), End> {
         let mut cfg = self.config();
         let me = cfg.device().public.to_vec();
         let mut updates: Vec<(String, Vec<u8>)> = Vec::new();
@@ -885,6 +898,9 @@ impl Engine {
             let Ok(update) = yrs::Update::decode_v2(&update_v2) else {
                 continue;
             };
+            if live {
+                self.saw_device(&env.sender_device);
+            }
             updates.push((doc, update.encode_v1()));
         }
         if !updates.is_empty() {

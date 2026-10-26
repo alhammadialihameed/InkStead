@@ -284,6 +284,7 @@ impl Library {
     fn start_engine(self: &Arc<Self>, dir: PathBuf, cfg: SyncConfig) -> Result<()> {
         let _ = self.cache.set(DEVICE_NAME_KEY, cfg.device_name.as_bytes());
         self.hub.outbox_on.store(true, Ordering::SeqCst);
+        self.name_own_position(&cfg.device_name)?;
         let engine = Engine::start(self, dir, cfg)?;
         let old = self
             .sync

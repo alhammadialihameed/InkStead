@@ -352,10 +352,9 @@ pub(crate) async fn join(
     if shared.keys.is_empty() {
         return Err(Error::Sync("the other device sent no library key".into()));
     }
-    if !accept.server_url.is_empty() {
-        shared.server_url = accept.server_url;
-    } else {
-        shared.server_url = api.base.clone();
-    }
+    // Keep the address this device just reached the server with. The other
+    // device's own address may not work from here (localhost on an emulator's
+    // host, a name only its network knows).
+    shared.server_url = api.base.clone();
     Ok(shared)
 }
