@@ -108,7 +108,7 @@ struct TrashScreen: View {
             let folder = entry.parent.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(entry.parent)
             store.show(L10n.tr("Restored to \(folder)"))
         } catch {
-            store.errorMessage = error.localizedDescription
+            store.errorMessage = error.userMessage
         }
     }
 
@@ -117,7 +117,7 @@ struct TrashScreen: View {
             try store.backend?.deleteTrash(id: item.id)
             store.changed()
         } catch {
-            store.errorMessage = error.localizedDescription
+            store.errorMessage = error.userMessage
         }
     }
 
@@ -126,7 +126,7 @@ struct TrashScreen: View {
             try store.backend?.emptyTrash()
             store.changed()
         } catch {
-            store.errorMessage = error.localizedDescription
+            store.errorMessage = error.userMessage
         }
     }
 }

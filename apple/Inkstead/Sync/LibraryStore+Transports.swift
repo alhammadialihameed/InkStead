@@ -29,7 +29,7 @@ extension LibraryStore {
             AppSettings.shared.attach(backend)
             return .done(recoveryCode: nil)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return .failed
         }
     }
@@ -72,7 +72,7 @@ extension LibraryStore {
         } catch CloudSignInError.cancelled {
             return .cancelled
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return .failed
         }
     }
@@ -84,7 +84,7 @@ extension LibraryStore {
         do {
             try backend.disableCloudSync(service)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         refreshSyncStatus()
     }

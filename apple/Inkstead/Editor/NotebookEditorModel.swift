@@ -196,7 +196,7 @@ final class NotebookEditorModel {
     }
 
     private func report(_ error: Error) {
-        errorMessage = error.localizedDescription
+        errorMessage = error.userMessage
     }
 
     // MARK: - Tools

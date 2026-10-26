@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
+
+extension Error {
+    /// The text to show for an error. The core's errors carry a readable
+    /// detail, but their generated `localizedDescription` is the Swift value
+    /// dump (`InksteadError.Sync(detail: ...)`).
+    var userMessage: String {
+        #if canImport(InksteadCore)
+        if let error = self as? InksteadError {
+            switch error {
+            case .Io(let detail), .Format(let detail), .NewerVersion(let detail),
+                 .NotFound(let detail), .InvalidArgument(let detail):
+                return detail
+            case .Sync(let detail):
+                // The core prefixes sync failures with "sync: ".
+                return detail.hasPrefix("sync: ") ? String(detail.dropFirst(6)) : detail
+            }
+        }
+        #endif
+        return localizedDescription
+    }
+}

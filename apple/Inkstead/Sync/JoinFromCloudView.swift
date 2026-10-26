@@ -114,7 +114,7 @@ struct JoinFromCloudView: View {
             } catch CloudSignInError.cancelled {
                 return
             } catch {
-                flow.failure = error.localizedDescription
+                flow.failure = error.userMessage
             }
         }
     }

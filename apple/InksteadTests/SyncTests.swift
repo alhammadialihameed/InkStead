@@ -328,3 +328,19 @@ private final class EventLog: @unchecked Sendable {
         return events
     }
 }
+
+#if canImport(InksteadCore)
+import InksteadCore
+
+/// Errors from the core show their detail, not the Swift value dump.
+final class ErrorTextTests: XCTestCase {
+    func testSyncErrorShowsTheSentenceOnly() {
+        let error = InksteadError.Sync(detail: "sync: This code is no longer valid. Show a new code on your other device.")
+        XCTAssertEqual(error.userMessage, "This code is no longer valid. Show a new code on your other device.")
+    }
+
+    func testOtherCoreErrorsShowTheirDetail() {
+        XCTAssertEqual(InksteadError.NotFound(detail: "not found: notes/a.md").userMessage, "not found: notes/a.md")
+    }
+}
+#endif
