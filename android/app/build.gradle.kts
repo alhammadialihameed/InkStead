@@ -8,7 +8,7 @@ plugins {
 /** True when scripts/build-core.sh has generated bindings that include the M1 ink API. */
 val hasInkBindings: Boolean = providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
-    .asText.orNull?.contains("fun strokeOutline(") == true
+    .asText.orNull?.contains(Regex("fun `?strokeOutline`?\\(")) == true
 
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
