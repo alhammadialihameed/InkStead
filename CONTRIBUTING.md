@@ -85,4 +85,6 @@ Code, comments, docs, commit messages and UI text must read like a careful perso
 
 ## License
 
-By contributing you agree that your work is licensed under GPL-3.0-or-later with the app store exception in `APP-STORE-EXCEPTION.md` (AGPL-3.0-or-later for `sync-server/`).
+Inkstead is licensed under GPL-3.0-or-later with the app store exception in `APP-STORE-EXCEPTION.md`. The sync server is AGPL-3.0-or-later, and the protocol crate in `proto/` is MIT OR Apache-2.0.
+
+Before your first pull request can be merged, you sign the [Contributor License Agreement](CLA.md). You keep the copyright in your work; the agreement lets the maintainer ship it under these licenses and others, while promising it stays available as open source. A check on the pull request explains how to sign: you post one sentence as a comment, once.
