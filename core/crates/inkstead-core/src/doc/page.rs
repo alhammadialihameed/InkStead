@@ -14,7 +14,7 @@
 //! - `objects` (map): object id to the object as a JSON-like value.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -37,7 +37,7 @@ pub fn page_doc_id(id: &PageId) -> String {
 /// An open ink page.
 pub struct Page {
     id: PageId,
-    path: PathBuf,
+    path: std::sync::RwLock<PathBuf>,
     log: Arc<CrdtLog>,
     state: DocState,
     meta: MapRef,
@@ -60,7 +60,7 @@ impl Page {
         };
         Ok(Page {
             id,
-            path,
+            path: std::sync::RwLock::new(path),
             log,
             state,
             meta,
@@ -75,19 +75,20 @@ impl Page {
     pub(crate) fn open(log: Arc<CrdtLog>, id: PageId, path: PathBuf) -> Result<Self> {
         let page = Self::load(log, id, path)?;
         if page.state.is_new() {
-            match fs::read(&page.path) {
+            let path = page.path();
+            match fs::read(&path) {
                 Ok(bytes) => {
-                    let file = InkjFile::parse(&bytes, &page.path)?;
+                    let file = InkjFile::parse(&bytes, &path)?;
                     if file.page.id != page.id {
                         return Err(Error::Format {
-                            path: page.path.clone(),
+                            path: path.clone(),
                             message: format!("page id is {}, expected {}", file.page.id, page.id),
                         });
                     }
                     page.import(&file);
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e).at(&page.path),
+                Err(e) => return Err(e).at(&path),
             }
         }
         Ok(page)
@@ -162,8 +163,13 @@ impl Page {
     }
 
     /// The `.inkj` file this page is written to.
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub fn path(&self) -> PathBuf {
+        self.path.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Points the page at its file's new place (the notebook moved).
+    pub(crate) fn relocate(&self, path: PathBuf) {
+        *self.path.write().unwrap_or_else(|e| e.into_inner()) = path;
     }
 
     /// Paper width in pt, `None` when infinite.
@@ -410,7 +416,10 @@ impl Page {
     /// file if its content changed.
     pub fn save(&self) -> Result<()> {
         self.state.flush(&self.log)?;
-        write_if_changed(&self.path, self.to_inkj().to_json().as_bytes())?;
+        let json = self.to_inkj().to_json();
+        let path = self.path();
+        write_if_changed(&path, json.as_bytes())?;
+        self.log.wrote_file(&path, json.as_bytes());
         Ok(())
     }
 
@@ -428,6 +437,11 @@ impl Page {
     /// device's log on the next [`Page::save`].
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
         self.state.apply_remote(update)
+    }
+
+    /// Applies an update from another device that is already in the log.
+    pub(crate) fn apply_logged(&self, update: &[u8]) -> Result<()> {
+        self.state.apply_logged(update)
     }
 }
 

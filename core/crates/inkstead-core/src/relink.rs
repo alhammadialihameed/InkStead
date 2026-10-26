@@ -9,10 +9,8 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::sync::Arc;
 
 use crate::crdt::origin;
-use crate::doc::note::Note;
 use crate::error::Result;
 use crate::library::Library;
 use crate::markdown::links::{Link, LinkKind, extract};
@@ -134,15 +132,8 @@ pub(crate) fn update_links(
                 continue;
             }
         }
-        let open = lib.open_note_if_live(new_src);
-        let note = match open {
-            Some(note) => note,
-            None => Arc::new(Note::open(
-                Arc::clone(lib.log()),
-                new_src.clone(),
-                abs,
-                lib.save_hook(),
-            )?),
+        let Some(note) = lib.load_note(new_src)? else {
+            continue;
         };
         let text = note.text();
         let units = Utf16Map::new(&text);

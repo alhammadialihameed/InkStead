@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -75,12 +76,20 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
+import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.SearchHit
+import org.inkstead.app.library.SyncText
+import org.inkstead.app.library.SyncedSettings
 import org.inkstead.app.markdown.MarkdownEditorScreen
 import org.inkstead.app.markdown.NoteNavigation
+import org.inkstead.app.sync.NetworkMonitor
+import org.inkstead.app.ui.sync.HandoffBanner
+import org.inkstead.app.ui.sync.SyncPage
+import org.inkstead.app.ui.sync.SyncSettingsScreen
+import org.inkstead.app.ui.sync.rememberNow
 
 /** Picks the layout from the window size class and shows the app frame. */
 @Composable
@@ -107,6 +116,9 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     var placeCode by rememberSaveable { mutableStateOf(Place.AllNotes.encode()) }
     var docCode by rememberSaveable { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // Settings › Sync and devices: null when closed, else the page; "add" opens Add a device.
+    var syncCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
     val search = rememberSearchState()
@@ -119,18 +131,44 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     // Purge the trash and bring the index up to date on open and whenever the app comes back.
+    // Sync pauses in the background and resumes, with a rescan of the folder, in front (SYN-02).
     LaunchedEffect(repository) { repository.prepare(firstTime = true) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, repository) {
         var resumed = false
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (resumed) scope.launch { repository.prepare(firstTime = false) }
-                resumed = true
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    if (resumed) {
+                        repository.resume()
+                        scope.launch { repository.prepare(firstTime = false) }
+                    }
+                    resumed = true
+                }
+                Lifecycle.Event.ON_STOP -> repository.pause()
+                else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    // The network monitor tells the core when there is a network at all (SYN-05).
+    DisposableEffect(repository) {
+        val monitor = NetworkMonitor(context) { online -> repository.setOnline(online) }
+        monitor.start()
+        onDispose { monitor.stop() }
+    }
+    // Theme and language follow the synced settings when sync is on (SYN-10).
+    DisposableEffect(settings, repository) {
+        settings.syncWriter = { key, value -> repository.setSetting(key, value) }
+        onDispose { settings.syncWriter = null }
+    }
+    val syncOn = repository.syncStatus.isOn
+    LaunchedEffect(repository.settingsRevision, syncOn) {
+        if (!syncOn) return@LaunchedEffect
+        val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE)
+        val values = withContext(Dispatchers.IO) { keys.associateWith { repository.setting(it) } }
+        settings.applySynced { values[it] }
     }
 
     fun go(p: Place) {
@@ -142,7 +180,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
                 scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-                docCode = OpenDoc.Notebook(id).encode()
+                docCode = OpenDoc.Notebook(id, item.path).encode()
             }
             ItemKind.Note -> docCode = OpenDoc.Note(item.path, line).encode()
             ItemKind.File -> if (isImage(item.path) && repository.fileOf(item.path) != null) {
@@ -172,10 +210,27 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         }
     }
 
+    /** Opens the item and page another device was on (SYN-11). */
+    fun continueHandoff(handoff: Handoff) {
+        handoffDismissedAt = handoff.atMs
+        scope.launch {
+            runCatching { repository.io { item(handoff.path) } }
+                .onSuccess { item ->
+                    val id = item.notebookId
+                    if (item.kind == ItemKind.Notebook && id != null) {
+                        docCode = OpenDoc.Notebook(id, item.path, handoff.pageId).encode()
+                    } else {
+                        open(item)
+                    }
+                }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+        }
+    }
+
     val currentFolder = (place as? Place.Folder)?.path ?: ""
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && place != Place.AllNotes) {
+    BackHandler(enabled = doc == null && !showSettings && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -186,7 +241,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -198,7 +253,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 
     when (val d = doc) {
         is OpenDoc.Notebook -> {
-            NotebookHost(repository, d.id, onClose = { docCode = null })
+            NotebookHost(repository, d, onClose = { docCode = null })
             return
         }
         is OpenDoc.Note -> {
@@ -221,22 +276,58 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         }
         null -> Unit
     }
+    syncCode?.let { code ->
+        SyncSettingsScreen(
+            repository = repository,
+            coreVersion = coreVersion().value,
+            onBack = { syncCode = null },
+            onLibraryChanged = {
+                syncCode = null
+                showSettings = false
+                docCode = null
+                go(Place.AllNotes)
+            },
+            startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
+            openAddDevice = code == "add",
+        )
+        return
+    }
     if (showSettings) {
-        SettingsScreen(settings = settings, coreVersion = coreVersion(), onBack = { showSettings = false })
+        SettingsScreen(
+            settings = settings,
+            coreVersion = coreVersion(),
+            onBack = { showSettings = false },
+            onOpenSync = { syncCode = SyncPage.Main.name },
+        )
         return
     }
 
     val content: @Composable () -> Unit = {
-        PlaceContent(
-            place = place,
-            repository = repository,
-            settings = settings,
-            snackbar = snackbar,
-            search = search,
-            onOpen = { open(it) },
-            onOpenHit = { hit -> openPath(hit.path, hit.line) },
-            onPlace = ::go,
-        )
+        Column(Modifier.fillMaxSize()) {
+            val handoff = repository.handoff
+            val now = rememberNow()
+            if (handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)) {
+                HandoffBanner(
+                    handoff = handoff,
+                    now = now,
+                    onOpen = { continueHandoff(handoff) },
+                    onDismiss = { handoffDismissedAt = handoff.atMs },
+                    modifier = Modifier.padding(horizontal = InkTokens.Spacing.s4, vertical = InkTokens.Spacing.s2),
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                PlaceContent(
+                    place = place,
+                    repository = repository,
+                    settings = settings,
+                    snackbar = snackbar,
+                    search = search,
+                    onOpen = { open(it) },
+                    onOpenHit = { hit -> openPath(hit.path, hit.line) },
+                    onPlace = ::go,
+                )
+            }
+        }
     }
     val sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit = { onDone ->
         Sidebar(
@@ -248,6 +339,14 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             },
             onOpenSettings = {
                 showSettings = true
+                onDone()
+            },
+            onOpenSync = {
+                syncCode = SyncPage.Main.name
+                onDone()
+            },
+            onAddDevice = {
+                syncCode = "add"
                 onDone()
             },
         )
@@ -334,16 +433,31 @@ private fun placeTitle(place: Place): String = when (place) {
     Place.Trash -> stringResource(R.string.trash)
 }
 
-/** Opens the editor for one notebook and closes it (saving every page) when it leaves. */
+/**
+ * Opens the editor for one notebook and closes it (saving every page) when it leaves. Changes
+ * from other devices reach the open pages, and the page on screen is the position other
+ * devices can continue from (SYN-11).
+ */
 @Composable
-private fun NotebookHost(repository: InkRepository, notebookId: String, onClose: () -> Unit) {
-    val controller = remember(notebookId) { runCatching { repository.openEditor(notebookId) }.getOrNull() }
+private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClose: () -> Unit) {
+    val controller = remember(doc.id) { runCatching { repository.openEditor(doc.id) }.getOrNull() }
     DisposableEffect(controller) {
+        val listener: (String?) -> Unit = { controller?.remoteChanged() }
+        if (controller != null) {
+            if (doc.pageId != null) controller.goToPageId(doc.pageId)
+            if (doc.path.isNotEmpty()) {
+                controller.onPageShown = { pageId -> repository.setPosition(doc.path, pageId) }
+                repository.setPosition(doc.path, controller.state.currentPage.id)
+            }
+            repository.addDocumentListener(listener)
+        }
         onDispose {
+            repository.removeDocumentListener(listener)
             controller?.close()
             repository.changed()
         }
     }
+    LaunchedEffect(controller, repository.settingsRevision) { controller?.presetsChanged() }
     if (controller == null) {
         BackHandler(onBack = onClose)
         PlaceholderScreen(text = stringResource(R.string.library_error))

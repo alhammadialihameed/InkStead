@@ -3,15 +3,27 @@
 import SwiftUI
 import UIKit
 
-/// The settings sheet: language and theme, sync (later) and About.
+/// A page of the settings sheet to open directly.
+enum SettingsPage: Hashable {
+    case sync
+}
+
+/// The settings sheet: language, theme, sync and devices, and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(LibraryStore.self) private var store
+
+    @State private var path: [SettingsPage]
+
+    init(page: SettingsPage? = nil) {
+        _path = State(initialValue: page.map { [$0] } ?? [])
+    }
 
     private var settings: AppSettings { AppSettings.shared }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     Picker(selection: Binding(get: { settings.language }, set: { settings.setLanguage($0) })) {
@@ -41,20 +53,25 @@ struct SettingsView: View {
                         Label("Theme", systemImage: "circle.lefthalf.filled")
                     }
                     .accessibilityIdentifier("settings.theme")
+                    Toggle(isOn: Binding(get: { settings.darkPages }, set: { settings.setDarkPages($0) })) {
+                        Label("Dark pages in dark mode", systemImage: "doc.richtext")
+                    }
+                    .accessibilityIdentifier("settings.darkPages")
                 } header: {
                     Text("Appearance")
+                } footer: {
+                    Text("Theme, language and dark pages follow you to your other devices when sync is on.")
                 }
                 Section {
-                    NavigationLink {
-                        ContentUnavailableView(
-                            "Sync and devices",
-                            systemImage: "arrow.triangle.2.circlepath",
-                            description: Text("Sync, pairing and your devices come in a later version.")
-                        )
-                        .navigationTitle("Sync and devices")
-                    } label: {
-                        Label("Sync and devices", systemImage: "arrow.triangle.2.circlepath")
+                    NavigationLink(value: SettingsPage.sync) {
+                        HStack {
+                            Label("Sync and devices", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            Text(verbatim: store.syncInfo.isEnabled ? store.syncInfo.health.title : L10n.tr("Off"))
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .accessibilityIdentifier("settings.sync")
                 }
                 Section {
                     NavigationLink {
@@ -67,6 +84,11 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: SettingsPage.self) { page in
+                switch page {
+                case .sync: SyncSettingsView()
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -118,5 +140,6 @@ enum AppInfo {
 
 #Preview {
     SettingsView()
+        .environment(LibraryStore(backend: StubLibraryBackend.shared))
         .inkThemed()
 }

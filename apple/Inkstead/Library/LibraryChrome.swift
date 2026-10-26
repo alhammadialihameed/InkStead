@@ -37,6 +37,7 @@ private struct LibraryChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .handoffBanner(store)
             .environment(store)
             .task { store.load() }
             .onChange(of: scenePhase) { _, phase in
@@ -49,7 +50,10 @@ private struct LibraryChrome: ViewModifier {
                         MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.presented = nil }
                     case .notebook(let notebook):
                         if let backend = store.backend {
-                            NotebookEditorScreen(notebook: notebook, library: backend, origin: store.presentedOrigin) {
+                            NotebookEditorScreen(
+                                notebook: notebook, library: backend, origin: store.presentedOrigin,
+                                startPageID: store.requestedPageID
+                            ) {
                                 store.presented = nil
                             }
                             .libraryToast(store)

@@ -216,6 +216,8 @@ protocol NoteBackend: AnyObject {
     func canUndo() -> Bool
     func canRedo() -> Bool
     func save() throws
+    /// Edits other devices made since the last call, to apply in order (M2b).
+    func takeRemoteEdits() -> [RemoteTextEdit]
 }
 
 // MARK: - Paths

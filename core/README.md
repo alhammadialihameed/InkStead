@@ -13,7 +13,7 @@ The Rust core shared by the iPadOS, Android and HarmonyOS apps: the library fold
 
 All four are default workspace members. `inkstead-ohos` compiles on Linux and macOS (the N-API symbols are resolved by the HarmonyOS runtime when the library is loaded), so `cargo clippy` checks it everywhere. Its test binary cannot link outside HarmonyOS, so the crate has `test = false`. Building the real `.so` needs the OpenHarmony NDK (see below).
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features).
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features). M2b added `dryoc` 2.0.0 (libsodium primitives in Rust), `blake3` 1.8.7 (pure), `zstd` 0.14.0 (no default features), `similar` 3.2.0 (text diffs), `tokio` 1.54.1, `tokio-tungstenite` 0.28.0, `rustls` 0.23.35 and `reqwest` 0.12.28 (all TLS through rustls with the `ring` provider and the webpki root list, no aws-lc and no OpenSSL), `futures-util` 0.3.31, and the path crate `inkstead-sync-proto` from `../proto`.
 
 ## Checks
 
@@ -27,6 +27,8 @@ cargo test
 The tests cover stroke outlines (widths per pen, pressure simulation, tilt, loops, transforms, speed), the erasers, lasso, transforms and 1,000-step undo/redo, page operations, templates, bookmarks, SVG previews, the pen box, ids, order keys, point encodings, the `.inkj` and `book.json` round trip (byte for byte), the CRDT log (torn and damaged records), opening a library, listing, creating notebooks and notes, adding, erasing, recoloring and moving strokes, saving and reloading, importing files when the log is missing, keeping unknown fields, and two devices editing apart and merging (strokes, a concurrent move and recolor, new pages, a title change, and a Markdown note), ending with byte-identical files on both.
 
 M2 tests (`crates/inkstead-core/tests/m2.rs` and unit tests in the modules) cover the tree (listing, sorting, hidden and ignored entries, companions), create, rename (case only, notebook titles) and move, link updates in both link forms after renames and moves of notes and folders, the trash (restore to the original folder and to the root when it is gone, purge, entries without JSON), the query syntax, nested tags, NFC names, Markdown spans, HTML, properties, backlinks and unlinked mentions, open notes following a rename, stale CRDT history at a reused path, and that no SQLite file ever appears in the library folder.
+
+M2b tests: `tests/external.rs` (edits, renames, moves, deletes and new files made outside the app, with the app open and closed) and `tests/sync.rs`, which start the real server and cover live sync between two and three devices, offline merges (concurrent edits, rename against move, a move cycle, delete against edit, a file changed outside), pairing, revoking and recovery. `tests/sync.rs` builds the server with `cargo build --locked --manifest-path ../sync-server/Cargo.toml --target-dir target/sync-server` the first time (or uses `SYNC_SERVER_BIN`).
 
 Benchmark (ignored by default):
 
@@ -124,6 +126,26 @@ Query syntax: words are ANDed and match whole words without case or accents (`ca
 
 HTML: the core emits `<a href="inkstead://open?path=<path>&anchor=<anchor>">` for links that resolve, `inkstead://open?create=<target>` for ones that do not (class `internal-link unresolved`), `inkstead://tag/<tag>` for tags, `file://` URLs for embedded images, and note embeds inline up to three levels. Raw HTML in notes is shown as text, never run. The apps add their own CSS and intercept the `inkstead:` scheme.
 
+## API added in M2b (sync)
+
+Records and enums: `SyncState` (`off`, `connecting`, `online`, `offline`, `error`), `SyncStatus` (`state`, `server`, `pending`, `last_synced_ms`, `device_count`, `message`), `DeviceInfo` (`id`, `name`, `platform`, `last_seen_ms`, `this_device`), `PairingOffer` (`qr_payload`, `code`, `expires_ms`), `Handoff` (`path`, `page_id`, `device_name`, `at_ms`), `TextEdit` (`start`, `len`, `text`, UTF-16), `ChangeKind` (`tree`, `document`, `status`, `settings`, `handoff`), `LibraryChange` (`kind`, `path`). Callback interface `LibraryObserver.on_change(change)` (in ArkTS a function).
+
+| Call | What it does |
+|---|---|
+| `open_library_with(path, app_data_dir, device_id?)` | Opens with the cache and sync keys in app-private storage; restarts sync if it was on. Use this from M2b on. |
+| `join_library(offer, server_url?, target_dir, app_data_dir, device_name, platform)` | Joins with the QR payload, or the typed code plus `server_url`. Blocking (a Promise in ArkTS). |
+| `recover_library(recovery_code, server_url, target_dir, app_data_dir, device_name, platform)` | Brings a library back with its recovery code. Blocking (a Promise in ArkTS). |
+| `InkLibrary.set_observer(observer?)` | Changes, on a core thread (the JS thread in ArkTS). |
+| `sync_status()`, `enable_sync(server_url, device_name, platform)`, `disable_sync()` | `server_url` may be an invite link. `platform`: `ios`, `ipados`, `android`, `harmonyos`. |
+| `pairing_offer()`, `devices()`, `revoke_device(id)`, `recovery_code()` | Adding and removing devices; the recovery code to show once. |
+| `set_online(bool)`, `pause()`, `resume()`, `sync_now()` | From reachability and the app lifecycle. `resume()` also reads changes made outside the app. |
+| `setting(key)`, `set_setting(key, json)` | Synced settings (JSON strings). The pen box syncs too. |
+| `set_position(path, page_id?)`, `handoff()` | Continue where you left off. |
+| `InkNote.take_remote_edits() -> [TextEdit]` | After a `document` change: apply in order to the text view. |
+| `InkPage.take_remote_change() -> PageChange` | After a `document` change for the notebook: what to redraw. |
+
+`open_notebook` now returns one shared notebook per id while it is open, so changes from other devices reach it. How the client syncs, what it stores and the deviations from the brief: [sync-client.md](../docs/formats/sync-client.md).
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
@@ -196,4 +218,10 @@ It cross-compiles `inkstead-ohos` (and the bundled SQLite C code, through the sa
 - Links resolved the Obsidian way, updated in other notes after renames and moves.
 - A SQLite FTS5 index outside the library: search, quick switch, recent items, backlinks, unlinked mentions and tags.
 
-Not yet: the manifest and stable note ids, external-change detection, compaction, sync transport, restoring deleted pages, notebook-wide undo, and the JSON Schemas.
+Not yet in M2: restoring deleted pages, notebook-wide undo, and the JSON Schemas.
+
+## What the core adds in M2b
+
+- The manifest: stable item ids for every folder, notebook, note and file; the folder is written from it, and changes made outside Inkstead are read back (renames and moves keep the id, notes merge three ways).
+- Packs and compaction of the per-device log.
+- Live, end-to-end encrypted sync through `inkstead-sync`: outbox, reconnects, offline merges, remote changes for open notes and pages, pairing, revoking with a new key, recovery codes, synced settings and pen box, handoff, status, and basic file blobs.

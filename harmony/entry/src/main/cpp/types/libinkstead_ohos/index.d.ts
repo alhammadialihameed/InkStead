@@ -137,7 +137,100 @@ export interface InkLibrary {
   tags(): TagCount[];
   /** Includes nested tags. */
   itemsWithTag(tag: string): LibraryItem[];
+
+  // M2b: sync. None of these block on the network; the work runs on the core's own runtime.
+  /**
+   * Called on the JS thread (a threadsafe function) whenever something changed. null removes it.
+   * napi-rs passes (null, change) when the function is error-first (CalleeHandled) and (change)
+   * when it is not; core/SyncCenter.ets accepts both.
+   */
+  setObserver(observer: LibraryObserver | null): void;
+  syncStatus(): SyncStatus;
+  /** First device: creates the person, device keys, space and library key, uploads everything. */
+  enableSync(serverUrl: string, deviceName: string, platform: string): SyncStatus;
+  /** Stops syncing on this device; the data stays. */
+  disableSync(): void;
+  /** On a device that already syncs. */
+  pairingOffer(): PairingOffer;
+  devices(): DeviceInfo[];
+  /** Rotates the key epoch (SYN-08). */
+  revokeDevice(id: string): void;
+  recoveryCode(): string;
+  /** From the app's network monitor. */
+  setOnline(online: boolean): void;
+  /** App to the background. */
+  pause(): void;
+  /** App to the foreground; also rescans the folder for external edits (SYN-02). */
+  resume(): void;
+  syncNow(): void;
+  /** Synced settings (SYN-10). Values are JSON strings. */
+  setting(key: string): string | null | undefined;
+  setSetting(key: string, value: string): void;
+  /** SYN-11: call when an item opens and when the page changes. */
+  setPosition(path: string, pageId: string | null | undefined): void;
+  /** The latest position from another device, when it is newer than this device's own. */
+  handoff(): Handoff | null | undefined;
 }
+
+// M2b: sync. napi string enums are lowercase, like ItemKind; the app normalizes them anyway.
+
+export type SyncState = 'off' | 'connecting' | 'online' | 'offline' | 'error';
+
+export interface SyncStatus {
+  state: SyncState;
+  server?: string | null;
+  /** Local updates the server has not acknowledged yet. */
+  pending: number;
+  /** Unix ms, 0 when never. */
+  lastSyncedMs: number;
+  deviceCount: number;
+  /** Human-readable error, English. */
+  message?: string | null;
+}
+
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  /** "ipados", "ios", "android", "harmonyos" */
+  platform: string;
+  lastSeenMs: number;
+  thisDevice: boolean;
+}
+
+export interface PairingOffer {
+  /** Encode as a QR code as is. */
+  qrPayload: string;
+  /** The typed code for devices without a camera (SYN-06). */
+  code: string;
+  expiresMs: number;
+  /** Short code both screens show, so the person can check they paired the right device. */
+  confirmCode?: string | null;
+}
+
+export interface Handoff {
+  path: string;
+  pageId?: string | null;
+  deviceName: string;
+  atMs: number;
+}
+
+/** UTF-16 offsets; apply in order. */
+export interface TextEdit {
+  start: number;
+  len: number;
+  text: string;
+}
+
+/** 'tree' (refresh lists), 'document' (content of path changed), 'status', 'settings', 'handoff'. */
+export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff';
+
+export interface LibraryChange {
+  kind: ChangeKind;
+  path?: string | null;
+}
+
+/** See InkLibrary.setObserver for why there are two parameters. */
+export type LibraryObserver = (first: LibraryChange | null | undefined, second?: LibraryChange) => void;
 
 export interface InkNotebook {
   id(): string;
@@ -169,6 +262,8 @@ export interface InkPage {
   canUndo(): boolean;
   canRedo(): boolean;
   save(): void;
+  /** M2b: strokes added and removed by other devices since the last call. */
+  takeRemoteChange(): PageChange;
 }
 
 // M2: library tree, trash, Markdown notes, index and search. Items are addressed by their path
@@ -276,6 +371,8 @@ export interface InkNote {
   canRedo(): boolean;
   /** Atomic write; updates the index when one is attached. */
   save(): void;
+  /** M2b: edits from other devices since the last call, to apply to the text view in order. */
+  takeRemoteEdits(): TextEdit[];
 }
 
 /** Version of the Rust core, for example "0.1.0". */
@@ -295,3 +392,20 @@ export const markdownSpans: (text: string) => MdSpan[];
  */
 export const markdownHtml: (text: string, notePath: string) => string;
 export const noteProperties: (text: string) => NoteProperty[];
+
+// M2b
+/**
+ * Opens the library with the device's secret keys in `appDataDir` (app-private, never inside
+ * the library). Creates the library when it is missing.
+ */
+export const openLibraryWith: (path: string, appDataDir: string, deviceId: string) => InkLibrary;
+/**
+ * New device: joins with a QR payload or the typed code. The device keys go to `appDataDir`, as
+ * with openLibraryWith. Resolves once the manifest is in; the content keeps arriving in the
+ * background.
+ */
+export const joinLibrary: (offer: string, serverUrl: string | null | undefined, targetDir: string,
+  appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;
+/** Restores a library from the recovery code. Async like joinLibrary. */
+export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string,
+  appDataDir: string, deviceName: string, platform: string) => Promise<InkLibrary>;

@@ -157,4 +157,65 @@ class EditorControllerTest {
         repeat(4) { controller.deletePage(controller.state.currentIndex) }
         assertEquals(1, controller.state.pages.size)
     }
+
+    /** A notebook whose pages report strokes "from another device" that the test queues. */
+    private class RemoteNotebook(private val nb: InkNotebookHandle) : InkNotebookHandle by nb {
+        val queued = HashMap<String, PageChange>()
+
+        override fun openPage(pageId: String): InkPageHandle {
+            val page = nb.openPage(pageId)
+            return object : InkPageHandle by page {
+                override fun takeRemoteChange(): PageChange = queued.remove(pageId) ?: PageChange.None
+            }
+        }
+
+        /** What the core does when an update arrives: change the page, then queue the change. */
+        fun remoteStroke(pageId: String, points: List<InkPoint>) {
+            val view = nb.openPage(pageId).addStroke(StrokeStyle(PenTool.Ballpoint, "#000000", 1f), points)
+            queued[pageId] = PageChange(added = listOf(view), removed = emptyList())
+        }
+    }
+
+    @Test
+    fun remoteStrokesAndPagesArrive() {
+        val core = StubCore()
+        val lib = core.openLibrary("r", null)
+        val nb = RemoteNotebook(lib.openNotebook(lib.createNotebook("Shared").id))
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() })
+        val shown = ArrayList<String>()
+        c.onPageShown = { shown += it }
+        val first = c.state.currentPage.id
+
+        nb.remoteStroke(first, line(40f))
+        c.remoteChanged()
+        assertEquals(1, c.scene.size)
+        assertEquals(1, c.state.savedVersions[first])
+
+        // Nothing new: nothing changes.
+        c.remoteChanged()
+        assertEquals(1, c.scene.size)
+
+        // A page added on the other device shows up, and can be opened by id.
+        val added = nb.addPage(1, "grid")
+        c.remoteChanged()
+        assertEquals(2, c.state.pages.size)
+        assertTrue(c.goToPageId(added.id))
+        assertEquals(added.id, shown.last())
+        assertFalse(c.goToPageId("missing"))
+    }
+
+    @Test
+    fun deletedPageOnScreenFallsBackToANeighbour() {
+        val core = StubCore()
+        val lib = core.openLibrary("d", null)
+        val nb = RemoteNotebook(lib.openNotebook(lib.createNotebook("Shared").id))
+        nb.addPage(1, "lined")
+        val c = EditorController(core, lib, nb, ManualSaver(), { it.run() })
+        c.goToPage(1)
+        val gone = c.state.currentPage.id
+        nb.deletePage(gone)
+        c.remoteChanged()
+        assertEquals(1, c.state.pages.size)
+        assertTrue(c.state.currentPage.id != gone)
+    }
 }

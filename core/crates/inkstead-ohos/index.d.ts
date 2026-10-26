@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Type declarations for libinkstead_ohos.so (kept by hand; must match src/lib.rs and src/library.rs).
+// Type declarations for libinkstead_ohos.so (kept by hand; must match src/*.rs).
 
 export type NotebookKind = 'ink' | 'markdown';
 
@@ -72,6 +72,82 @@ export class InkLibrary {
   tags(): TagCount[];
   /** Items with the tag or one of its children. */
   itemsWithTag(tag: string): LibraryItem[];
+
+  // M2b: sync. Needs a library opened with openLibraryWith.
+  /** Called on the JS thread; null removes it. */
+  setObserver(observer: ((change: LibraryChange) => void) | null): void;
+  syncStatus(): SyncStatus;
+  /** First device. platform: 'ios' | 'ipados' | 'android' | 'harmonyos'. Throws. */
+  enableSync(serverUrl: string, deviceName: string, platform: string): SyncStatus;
+  /** Stops syncing on this device and forgets its keys; files stay. */
+  disableSync(): void;
+  /** Valid for a few minutes; show qrPayload as a QR code and code as text. */
+  pairingOffer(): PairingOffer;
+  devices(): DeviceInfo[];
+  revokeDevice(id: string): void;
+  /** 12 groups; show once. */
+  recoveryCode(): string;
+  setOnline(online: boolean): void;
+  /** App goes to the background. */
+  pause(): void;
+  /** App comes back: picks up outside changes and reconnects. */
+  resume(): void;
+  syncNow(): void;
+  /** A synced setting as a JSON string, or null. */
+  setting(key: string): string | null;
+  setSetting(key: string, value: string): void;
+  /** Call when an item (and notebook page) opens. */
+  setPosition(path: string, pageId: string | null): void;
+  /** Another device's newer position, or null. */
+  handoff(): Handoff | null;
+}
+
+export type SyncState = 'off' | 'connecting' | 'online' | 'offline' | 'error';
+
+export interface SyncStatus {
+  state: SyncState;
+  server: string | null;
+  /** Local changes the server has not confirmed yet. */
+  pending: number;
+  /** Unix milliseconds, 0 when never. */
+  lastSyncedMs: number;
+  deviceCount: number;
+  message: string | null;
+}
+
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  platform: string;
+  lastSeenMs: number;
+  thisDevice: boolean;
+}
+
+export interface PairingOffer {
+  qrPayload: string;
+  code: string;
+  expiresMs: number;
+}
+
+export interface Handoff {
+  path: string;
+  pageId: string | null;
+  deviceName: string;
+  atMs: number;
+}
+
+/** UTF-16 offsets. */
+export interface TextEdit {
+  start: number;
+  len: number;
+  text: string;
+}
+
+export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff';
+
+export interface LibraryChange {
+  kind: ChangeKind;
+  path: string | null;
 }
 
 export const coreVersion: () => string;
@@ -79,6 +155,13 @@ export const newDeviceId: () => string;
 /** Opens (and creates if needed) the library folder. Throws on failure. */
 export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
+/** M2b. appDataDir is app-private storage (cache, sync keys); deviceId null keeps the library's. */
+export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M2b. Joins with the QR payload, or the typed code plus serverUrl. targetDir must be empty or missing. */
+export const joinLibrary: (offer: string, serverUrl: string | null, targetDir: string, appDataDir: string,
+  deviceName: string, platform: string) => Promise<InkLibrary>;
+export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string, appDataDir: string,
+  deviceName: string, platform: string) => Promise<InkLibrary>;
 
 // M1: notebooks, pages, strokes and the pen box.
 
@@ -188,6 +271,8 @@ export class InkPage {
   canRedo(): boolean;
   /** Writes the CRDT log, the .inkj file and the SVG preview. */
   save(): void;
+  /** M2b. Applies changes from other devices since the last call; returns what to redraw. */
+  takeRemoteChange(): PageChange;
 }
 
 /** Outline of the stroke being drawn, from the points so far. */
@@ -293,6 +378,8 @@ export class InkNote {
   canRedo(): boolean;
   /** Writes the CRDT log and the .md file. Throws on failure. */
   save(): void;
+  /** M2b. Applies changes from other devices since the last call; apply the edits in order. */
+  takeRemoteEdits(): TextEdit[];
 }
 
 /** Style ranges for the editors. */

@@ -731,6 +731,442 @@
     {
       "name": "language_system",
       "value": "Zoals het systeem"
+    },
+    {
+      "name": "sync_title",
+      "value": "Synchronisatie en apparaten"
+    },
+    {
+      "name": "sync_off_heading",
+      "value": "Synchroniseren met je eigen server"
+    },
+    {
+      "name": "sync_off_body",
+      "value": "Je notities worden op deze tablet versleuteld voordat ze vertrekken. Alleen je eigen apparaten kunnen ze lezen."
+    },
+    {
+      "name": "sync_server_label",
+      "value": "Serveradres"
+    },
+    {
+      "name": "sync_server_placeholder",
+      "value": "https://sync.voorbeeld.nl"
+    },
+    {
+      "name": "sync_server_hint",
+      "value": "Het openbare adres van je inkstead-sync-server. Nog geen server? Die draait als één container op een NAS, een Raspberry Pi of een kleine cloudserver; de README van inkstead-sync legt uit hoe."
+    },
+    {
+      "name": "sync_device_name_label",
+      "value": "Naam van deze tablet"
+    },
+    {
+      "name": "sync_turn_on",
+      "value": "Synchronisatie aanzetten"
+    },
+    {
+      "name": "sync_connecting",
+      "value": "Verbinden…"
+    },
+    {
+      "name": "sync_turn_on_failed",
+      "value": "Synchronisatie aanzetten lukte niet: %s"
+    },
+    {
+      "name": "sync_join_entry",
+      "value": "Ik gebruik Inkstead op een andere tablet"
+    },
+    {
+      "name": "sync_join_entry_body",
+      "value": "Koppel ermee om je notities, pennen en instellingen over te halen."
+    },
+    {
+      "name": "sync_recover_entry",
+      "value": "Ik heb geen ander apparaat"
+    },
+    {
+      "name": "sync_recover_entry_body",
+      "value": "Haal je gesynchroniseerde notities terug met je herstelcode."
+    },
+    {
+      "name": "sync_needs_core",
+      "value": "Deze versie kan nog niet synchroniseren. Dat komt met een nieuwere Inkstead-kern."
+    },
+    {
+      "name": "status_up_to_date",
+      "value": "Bijgewerkt"
+    },
+    {
+      "name": "status_syncing",
+      "value": "Bezig met synchroniseren"
+    },
+    {
+      "name": "status_offline",
+      "value": "Offline"
+    },
+    {
+      "name": "status_attention",
+      "value": "Vraagt aandacht"
+    },
+    {
+      "name": "status_local",
+      "value": "Op deze tablet"
+    },
+    {
+      "name": "status_local_sub",
+      "value": "Opgeslagen als bestanden"
+    },
+    {
+      "name": "sync_everything_sent",
+      "value": "Alles verstuurd en ontvangen"
+    },
+    {
+      "name": "sync_last_synced",
+      "value": "Laatst gesynchroniseerd %s"
+    },
+    {
+      "name": "sync_never_synced",
+      "value": "Nog niet gesynchroniseerd"
+    },
+    {
+      "name": "sync_server_row",
+      "value": "Server"
+    },
+    {
+      "name": "sync_connection_row",
+      "value": "Verbinding"
+    },
+    {
+      "name": "sync_waiting_row",
+      "value": "Wacht op verzenden"
+    },
+    {
+      "name": "sync_nothing",
+      "value": "Niets"
+    },
+    {
+      "name": "sync_your_devices",
+      "value": "Je apparaten"
+    },
+    {
+      "name": "sync_e2e_note",
+      "value": "End-to-end versleuteld. De server bewaart alleen afgesloten stukjes die hij niet kan lezen."
+    },
+    {
+      "name": "device_this",
+      "value": "Deze tablet"
+    },
+    {
+      "name": "device_last_seen",
+      "value": "laatst gezien %s"
+    },
+    {
+      "name": "device_revoke",
+      "value": "Intrekken"
+    },
+    {
+      "name": "revoke_title",
+      "value": "%s intrekken?"
+    },
+    {
+      "name": "revoke_body",
+      "value": "Het kan niets meer versturen of ontvangen en de sleutels veranderen. Notities die er al op staan blijven daar; krijg je het terug, dan kun je ze op dat apparaat verwijderen."
+    },
+    {
+      "name": "revoked_toast",
+      "value": "Apparaat ingetrokken"
+    },
+    {
+      "name": "revoke_failed",
+      "value": "Intrekken lukte niet: %s"
+    },
+    {
+      "name": "add_device",
+      "value": "Apparaat toevoegen"
+    },
+    {
+      "name": "sync_now",
+      "value": "Nu synchroniseren"
+    },
+    {
+      "name": "diagnostics",
+      "value": "Diagnose"
+    },
+    {
+      "name": "diagnostics_hint",
+      "value": "Verbindingstest en een logboek zonder inhoud"
+    },
+    {
+      "name": "sync_options",
+      "value": "Opties"
+    },
+    {
+      "name": "turn_off_sync",
+      "value": "Synchronisatie uitzetten"
+    },
+    {
+      "name": "turn_off_title",
+      "value": "Synchronisatie op deze tablet uitzetten?"
+    },
+    {
+      "name": "turn_off_body",
+      "value": "Je notities blijven als bestanden op deze tablet. Je andere apparaten blijven onderling synchroniseren."
+    },
+    {
+      "name": "recovery_title",
+      "value": "Je herstelcode"
+    },
+    {
+      "name": "recovery_body",
+      "value": "Raak je al je apparaten kwijt, dan is deze code de enige weg terug naar je gesynchroniseerde notities. Niemand kan hem herstellen, ook wij niet. Bewaar hem veilig: in een wachtwoordbeheerder of op papier."
+    },
+    {
+      "name": "recovery_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "recovery_copied",
+      "value": "Herstelcode gekopieerd"
+    },
+    {
+      "name": "recovery_saved",
+      "value": "Ik heb hem bewaard"
+    },
+    {
+      "name": "recovery_show",
+      "value": "Herstelcode tonen"
+    },
+    {
+      "name": "recovery_show_hint",
+      "value": "Om je notities terug te krijgen als al je apparaten weg zijn"
+    },
+    {
+      "name": "pair_title",
+      "value": "Apparaat toevoegen"
+    },
+    {
+      "name": "pair_scan_body",
+      "value": "Scan deze code met je andere tablet"
+    },
+    {
+      "name": "pair_scan_sub",
+      "value": "Je notitieboeken, pennen en instellingen komen mee. Geen account of wachtwoord nodig."
+    },
+    {
+      "name": "pair_step1",
+      "value": "Open Inkstead op de nieuwe tablet"
+    },
+    {
+      "name": "pair_step1_body",
+      "value": "iPad, Android of Huawei. Een telefoon kan ook."
+    },
+    {
+      "name": "pair_step2",
+      "value": "Tik op “Ik gebruik Inkstead op een andere tablet”"
+    },
+    {
+      "name": "pair_step2_body",
+      "value": "In Instellingen › Synchronisatie en apparaten."
+    },
+    {
+      "name": "pair_step3",
+      "value": "Richt de camera op deze code"
+    },
+    {
+      "name": "pair_step3_body",
+      "value": "Geen camera? Typ dan de code hieronder."
+    },
+    {
+      "name": "pair_expires",
+      "value": "Werkt één keer, de komende %s"
+    },
+    {
+      "name": "pair_expired",
+      "value": "Deze code is niet meer geldig. Vraag een nieuwe."
+    },
+    {
+      "name": "pair_new_code",
+      "value": "Nieuwe code"
+    },
+    {
+      "name": "pair_typed_code",
+      "value": "Lukt scannen niet? Typ deze code"
+    },
+    {
+      "name": "pair_failed",
+      "value": "Koppelcode maken lukte niet: %s"
+    },
+    {
+      "name": "pair_qr_label",
+      "value": "Koppelcode als QR-code"
+    },
+    {
+      "name": "join_title",
+      "value": "Koppelen met je andere tablet"
+    },
+    {
+      "name": "join_body",
+      "value": "Je notities, pennen en instellingen komen ervan over. Geen account of wachtwoord nodig."
+    },
+    {
+      "name": "join_step1",
+      "value": "Open op je andere tablet Instellingen › Synchronisatie en apparaten"
+    },
+    {
+      "name": "join_step2",
+      "value": "Tik op Apparaat toevoegen. Daar verschijnt een code."
+    },
+    {
+      "name": "join_scan",
+      "value": "Code scannen"
+    },
+    {
+      "name": "join_camera_note",
+      "value": "De camera wordt alleen gebruikt om de code te lezen."
+    },
+    {
+      "name": "join_type",
+      "value": "Of typ de code"
+    },
+    {
+      "name": "join_code_placeholder",
+      "value": "Code van de andere tablet"
+    },
+    {
+      "name": "join_server_label",
+      "value": "Serveradres, nodig bij een getypte code"
+    },
+    {
+      "name": "join_button",
+      "value": "Koppelen"
+    },
+    {
+      "name": "join_working",
+      "value": "Je bibliotheek wordt overgehaald…"
+    },
+    {
+      "name": "join_done",
+      "value": "Gekoppeld. Je notities komen op de achtergrond binnen."
+    },
+    {
+      "name": "join_failed",
+      "value": "Koppelen lukte niet: %s"
+    },
+    {
+      "name": "join_replaces",
+      "value": "Deze tablet toont daarna de bibliotheek van je andere tablet. Wat hier nu staat blijft in een eigen map op deze tablet, maar wordt niet meer getoond."
+    },
+    {
+      "name": "scan_failed",
+      "value": "De camera kon geen code lezen. Typ hem in plaats daarvan."
+    },
+    {
+      "name": "recover_title",
+      "value": "Je bibliotheek herstellen"
+    },
+    {
+      "name": "recover_body",
+      "value": "Vul de herstelcode in die je bewaarde toen je synchronisatie aanzette, en het adres van je server."
+    },
+    {
+      "name": "recover_code_label",
+      "value": "Herstelcode"
+    },
+    {
+      "name": "recover_button",
+      "value": "Herstellen"
+    },
+    {
+      "name": "recover_working",
+      "value": "Je bibliotheek wordt hersteld…"
+    },
+    {
+      "name": "recover_done",
+      "value": "Hersteld. Je notities komen op de achtergrond binnen."
+    },
+    {
+      "name": "recover_failed",
+      "value": "Herstellen lukte niet: %s"
+    },
+    {
+      "name": "diag_title",
+      "value": "Diagnose"
+    },
+    {
+      "name": "diag_state",
+      "value": "Status"
+    },
+    {
+      "name": "diag_core",
+      "value": "Kern"
+    },
+    {
+      "name": "diag_device_id",
+      "value": "Apparaat"
+    },
+    {
+      "name": "diag_message",
+      "value": "Laatste fout"
+    },
+    {
+      "name": "diag_test",
+      "value": "Verbinding testen"
+    },
+    {
+      "name": "diag_copy",
+      "value": "Diagnose kopiëren"
+    },
+    {
+      "name": "diag_copied",
+      "value": "Gekopieerd. Er staan geen namen en geen notitietekst in."
+    },
+    {
+      "name": "state_off",
+      "value": "Uit"
+    },
+    {
+      "name": "state_connecting",
+      "value": "Verbinden"
+    },
+    {
+      "name": "state_online",
+      "value": "Online"
+    },
+    {
+      "name": "state_offline",
+      "value": "Offline"
+    },
+    {
+      "name": "state_error",
+      "value": "Fout"
+    },
+    {
+      "name": "handoff_continue",
+      "value": "Verdergaan in %s"
+    },
+    {
+      "name": "handoff_from",
+      "value": "van %s"
+    },
+    {
+      "name": "handoff_open",
+      "value": "Verdergaan"
+    },
+    {
+      "name": "handoff_dismiss",
+      "value": "Niet nu"
+    },
+    {
+      "name": "handoff_missing",
+      "value": "Dat staat nog niet op deze tablet."
+    },
+    {
+      "name": "diag_last_synced",
+      "value": "Laatst gesynchroniseerd"
+    },
+    {
+      "name": "pair_confirm_label",
+      "value": "Controleer of de andere tablet dezelfde code toont"
     }
   ]
 }

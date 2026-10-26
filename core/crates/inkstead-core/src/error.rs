@@ -35,6 +35,10 @@ pub enum Error {
     #[error("invalid argument: {0}")]
     InvalidArgument(String),
 
+    /// Sync failed: the server, the network, a code or a key.
+    #[error("sync: {0}")]
+    Sync(String),
+
     /// The search index (SQLite, in app-private storage) failed.
     #[error("search index: {0}")]
     Index(String),

@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex, Weak};
 
 mod ink;
 mod library;
+mod sync;
 
 pub use ink::*;
 pub use library::*;
+pub use sync::*;
 
 use inkstead_core as core;
 
@@ -33,7 +35,8 @@ pub enum InksteadError {
     NotFound { detail: String },
     #[error("{detail}")]
     InvalidArgument { detail: String },
-    /// The CRDT log could not be read.
+    /// The CRDT log could not be read, or sync failed (network, server,
+    /// pairing or recovery).
     #[error("{detail}")]
     Sync { detail: String },
 }
@@ -49,7 +52,7 @@ impl From<core::Error> for InksteadError {
             core::Error::NewerVersion { .. } => InksteadError::NewerVersion { detail },
             core::Error::NotFound(_) => InksteadError::NotFound { detail },
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
-            core::Error::Crdt { .. } => InksteadError::Sync { detail },
+            core::Error::Crdt { .. } | core::Error::Sync(_) => InksteadError::Sync { detail },
             core::Error::Index(_) => InksteadError::Io { detail },
         }
     }
@@ -118,6 +121,7 @@ pub fn open_library_as_device(
         path,
         core::OpenOptions {
             device_id: Some(device),
+            app_data_dir: None,
         },
     )
 }
@@ -147,10 +151,16 @@ pub(crate) fn last_opened() -> Option<Arc<core::Library>> {
 }
 
 impl InkLibrary {
-    fn open(path: String, options: core::OpenOptions) -> Result<Arc<Self>, InksteadError> {
-        let inner = Arc::new(core::Library::open_with(path, options)?);
+    pub(crate) fn open(
+        path: String,
+        options: core::OpenOptions,
+    ) -> Result<Arc<Self>, InksteadError> {
+        Ok(Self::wrap(core::Library::open_shared(path, options)?))
+    }
+
+    pub(crate) fn wrap(inner: Arc<core::Library>) -> Arc<Self> {
         *LAST_OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::downgrade(&inner));
-        Ok(Arc::new(InkLibrary { inner }))
+        Arc::new(InkLibrary { inner })
     }
 
     fn with<T>(&self, f: impl FnOnce(&core::Library) -> T) -> T {
@@ -182,12 +192,13 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.create_notebook(&title)?.into()))
     }
 
-    /// Opens a notebook by id (`b-...`).
+    /// Opens a notebook by id (`b-...`). Opening it again while it is open
+    /// returns the same notebook, which receives changes from other devices.
     pub fn open_notebook(&self, id: String) -> Result<Arc<InkNotebook>, InksteadError> {
         let id = core::NotebookId::parse(&id).map_err(|e| InksteadError::InvalidArgument {
             detail: e.to_string(),
         })?;
-        let notebook = self.with(|lib| lib.open_notebook(&id))?;
+        let notebook = self.with(|lib| lib.open_notebook_shared(&id))?;
         Ok(InkNotebook::new(notebook))
     }
 

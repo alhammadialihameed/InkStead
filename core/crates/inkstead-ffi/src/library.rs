@@ -353,6 +353,16 @@ impl InkNote {
     pub fn save(&self) -> Result<(), InksteadError> {
         Ok(self.inner.save()?)
     }
+
+    /// Applies the changes other devices made since the last call (after a
+    /// `Document` change for this note) and returns them as text edits, so
+    /// the text view can apply them without moving the cursor.
+    pub fn take_remote_edits(&self) -> Vec<crate::TextEdit> {
+        self.inner
+            .take_remote_edits()
+            .map(crate::sync::text_edits)
+            .unwrap_or_default()
+    }
 }
 
 #[uniffi::export]

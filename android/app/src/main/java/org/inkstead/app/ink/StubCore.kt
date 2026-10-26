@@ -6,10 +6,12 @@ import org.inkstead.app.library.IndexStatus
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.LibrarySync
 import org.inkstead.app.library.LinkRef
 import org.inkstead.app.library.MdSpan
 import org.inkstead.app.library.NoteHandle
 import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.RemoteTextEdit
 import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.StubMarkdown
@@ -38,6 +40,29 @@ class StubCore : InkCore {
 
     override fun newDeviceId(): String = "d-stub-${ids.incrementAndGet()}"
 
+    /**
+     * There is no other device to pair with, so the stub hands back a new empty library that
+     * syncs, as if the other device had nothing in it yet. An empty offer is refused.
+     */
+    override fun joinLibrary(offer: String, serverUrl: String?, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle {
+        require(offer.isNotBlank()) { "This code is no longer valid. Show a new code on your other device." }
+        val server = serverUrl ?: org.inkstead.app.library.SyncText.serverOf(offer) ?: "https://stub.invalid"
+        return newSyncingLibrary(targetDir, server, deviceName, platform)
+    }
+
+    override fun recoverLibrary(recoveryCode: String, serverUrl: String, targetDir: String, appDataDir: String, deviceName: String, platform: String): InkLibraryHandle {
+        require(recoveryCode.isNotBlank()) { "This recovery code is not valid." }
+        return newSyncingLibrary(targetDir, serverUrl, deviceName, platform)
+    }
+
+    @Synchronized
+    private fun newSyncingLibrary(path: String, server: String, deviceName: String, platform: String): InkLibraryHandle {
+        val library = StubLibrary()
+        library.enableSync(server, deviceName, platform)
+        libraries[path] = library
+        return library
+    }
+
     override fun strokeOutline(style: StrokeStyle, points: List<InkPoint>): FloatArray =
         Geometry.simpleOutline(style, points)
 
@@ -59,7 +84,7 @@ class StubCore : InkCore {
     }
 }
 
-private class StubLibrary : InkLibraryHandle {
+private class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync {
     private val notebooks = LinkedHashMap<String, StubNotebook>()
     private var presets: List<PenPreset> = PenDefaults.presets
     private val tree = StubTree()
@@ -276,6 +301,9 @@ private class StubNote(private val library: StubLibrary, private val node: StubT
     @Synchronized
     override fun canRedo(): Boolean = redoStack.isNotEmpty()
 
+    /** The stub has no other devices, so nothing ever arrives. */
+    override fun takeRemoteEdits(): List<RemoteTextEdit> = emptyList()
+
     override fun save() {
         val snapshot = synchronized(this) { text }
         library.write(node, snapshot)
@@ -486,6 +514,9 @@ private class StubPage(val id: String, var template: String) : InkPageHandle {
 
     @Synchronized
     override fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    /** The stub has no other devices, so nothing ever arrives. */
+    override fun takeRemoteChange(): PageChange = PageChange.None
 
     override fun save() = Unit
 

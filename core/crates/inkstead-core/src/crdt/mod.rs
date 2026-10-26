@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use yrs::updates::decoder::Decode;
 use yrs::updates::encoder::Encode;
-use yrs::{Doc, OffsetKind, Options, ReadTxn, StateVector, Transact, Update};
+use yrs::{Doc, OffsetKind, Options, Origin, ReadTxn, StateVector, Transact, Update};
 
 use crate::error::{Error, Result};
 use log::{CrdtLog, RecordKind};
@@ -26,12 +26,64 @@ pub mod origin {
     pub const IMPORT: &str = "import";
     /// Link updates after a rename or move (MD-07).
     pub const RENAME: &str = "rename";
+    /// Changes the core makes while writing the readable files (SYN-02).
+    pub const MATERIALIZER: &str = "materializer";
+    /// Bringing back an item or a version.
+    pub const RESTORE: &str = "restore";
+    /// Updates from other devices that the sync engine has already written
+    /// to the log; they are not written again.
+    pub const REMOTE_LOGGED: &str = "remote-logged";
 }
 
 /// Schema version stored in every document's `meta.schema`.
 pub const SCHEMA: i64 = 1;
 
 const LOG_OBSERVER: &str = "inkstead-log";
+
+/// Loads a stored document without root types, for its state vector or to
+/// copy its state.
+pub(crate) fn load_plain(log: &CrdtLog, doc_id: &str) -> Result<Option<Doc>> {
+    let updates = log.read_doc(doc_id)?;
+    if updates.is_empty() {
+        return Ok(None);
+    }
+    let doc = new_doc();
+    {
+        let mut txn = doc.transact_mut_with(origin::REMOTE);
+        for bytes in &updates {
+            let update = Update::decode_v1(bytes).map_err(|e| Error::Crdt {
+                doc: doc_id.to_owned(),
+                message: format!("cannot decode a stored update: {e}"),
+            })?;
+            txn.apply_update(update).map_err(|e| Error::Crdt {
+                doc: doc_id.to_owned(),
+                message: format!("cannot apply a stored update: {e}"),
+            })?;
+        }
+    }
+    Ok(Some(doc))
+}
+
+/// The state vector of a stored document (empty when there is none).
+pub(crate) fn stored_state_vector(log: &CrdtLog, doc_id: &str) -> Result<StateVector> {
+    Ok(match load_plain(log, doc_id)? {
+        Some(doc) => doc.transact().state_vector(),
+        None => StateVector::default(),
+    })
+}
+
+/// True when `now` has changes that `then` does not.
+pub(crate) fn is_ahead(now: &StateVector, then: &StateVector) -> bool {
+    now.iter().any(|(client, clock)| *clock > then.get(client))
+}
+
+/// The full state of a stored document as one update (v1), if any.
+pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>>> {
+    Ok(load_plain(log, doc_id)?.map(|doc| {
+        doc.transact()
+            .encode_state_as_update_v1(&StateVector::default())
+    }))
+}
 
 /// A Yrs document together with the updates not yet written to the log.
 pub(crate) struct DocState {
@@ -41,14 +93,19 @@ pub(crate) struct DocState {
     loaded_records: usize,
 }
 
+/// A new Yrs document with the core's options (UTF-16 offsets).
+pub(crate) fn new_doc() -> Doc {
+    Doc::with_options(Options {
+        offset_kind: OffsetKind::Utf16,
+        ..Options::default()
+    })
+}
+
 impl DocState {
     /// Creates the document and replays every update stored for `doc_id`.
     /// Updates made after this call are collected for [`DocState::flush`].
     pub fn load(log: &CrdtLog, doc_id: String, roots: impl FnOnce(&Doc)) -> Result<Self> {
-        let doc = Doc::with_options(Options {
-            offset_kind: OffsetKind::Utf16,
-            ..Options::default()
-        });
+        let doc = new_doc();
         // Root types must be created before any transaction is open.
         roots(&doc);
         let updates = log.read_doc(&doc_id)?;
@@ -67,10 +124,25 @@ impl DocState {
         }
         let pending = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&pending);
-        doc.observe_update_v1(LOG_OBSERVER, move |_, event| {
-            sink.lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .push(event.update.clone());
+        let hooks = log.hooks().cloned();
+        let id = doc_id.clone();
+        doc.observe_update_v1(LOG_OBSERVER, move |txn, event| {
+            let logged = txn
+                .origin()
+                .is_some_and(|o| o == &Origin::from(origin::REMOTE_LOGGED));
+            if !logged {
+                sink.lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(event.update.clone());
+            }
+            // Everything that did not come from another device goes out.
+            let remote = logged
+                || txn
+                    .origin()
+                    .is_some_and(|o| o == &Origin::from(origin::REMOTE));
+            if !remote && let Some(hooks) = &hooks {
+                hooks.local_update(&id, &event.update);
+            }
         })
         .map_err(|e| Error::Crdt {
             doc: doc_id.clone(),
@@ -141,14 +213,24 @@ impl DocState {
         Ok(self.doc.transact().encode_state_as_update_v1(&sv))
     }
 
+    /// Applies a Yrs v1 update from another device that is already in the
+    /// log.
+    pub fn apply_logged(&self, update: &[u8]) -> Result<()> {
+        self.apply_with(update, origin::REMOTE_LOGGED)
+    }
+
     /// Applies a Yrs v1 update from another device.
     pub fn apply_remote(&self, update: &[u8]) -> Result<()> {
+        self.apply_with(update, origin::REMOTE)
+    }
+
+    fn apply_with(&self, update: &[u8], origin_name: &str) -> Result<()> {
         let update = Update::decode_v1(update).map_err(|e| Error::Crdt {
             doc: self.doc_id.clone(),
             message: format!("cannot decode update: {e}"),
         })?;
         self.doc
-            .transact_mut_with(origin::REMOTE)
+            .transact_mut_with(origin_name)
             .apply_update(update)
             .map_err(|e| Error::Crdt {
                 doc: self.doc_id.clone(),

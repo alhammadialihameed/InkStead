@@ -387,7 +387,7 @@ fn trash_restore_purge() {
     write(root, "Old/file.txt", "x");
 
     let entry = lib.trash_item("Old/Notes.md").unwrap();
-    assert!(entry.id.starts_with("t-"));
+    assert!(entry.id.starts_with("i-"));
     assert_eq!(entry.name, "Notes");
     assert_eq!(entry.kind, ItemKind::Note);
     assert_eq!(entry.original_parent, "Old");
@@ -466,7 +466,8 @@ fn trash_restore_purge() {
 #[test]
 fn trash_entry_without_its_json_file() {
     // A crash between writing the JSON file and moving the item, or a sync
-    // that lost the JSON file: the entry is still listed and restorable.
+    // that lost the JSON file: the entry is still listed and restorable,
+    // and the manifest still knows where it came from.
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let lib = Library::open(root).unwrap();
@@ -479,10 +480,10 @@ fn trash_entry_without_its_json_file() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].name, "Lost");
     assert_eq!(listed[0].kind, ItemKind::Note);
-    assert_eq!(listed[0].original_parent, "");
+    assert_eq!(listed[0].original_parent, "Old");
     let restored = lib.restore_trash(&entry.id).unwrap();
-    assert_eq!(restored.path, "Lost.md");
-    assert_eq!(read(root, "Lost.md"), "# Lost\n");
+    assert_eq!(restored.path, "Old/Lost.md");
+    assert_eq!(read(root, "Old/Lost.md"), "# Lost\n");
     assert!(lib.list_trash().unwrap().is_empty());
 }
 

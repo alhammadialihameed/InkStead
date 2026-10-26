@@ -18,6 +18,11 @@ class NoteSession(
     private val onSaveFailed: (Throwable) -> Unit = {},
     private val saveDelayMs: Long = SAVE_DELAY_MS,
 ) {
+    init {
+        // The text read next already holds everything other devices sent so far.
+        runCatching { note.takeRemoteEdits() }
+    }
+
     var text: String = note.text()
         private set
 
@@ -41,6 +46,30 @@ class NoteSession(
         text = newText
         scheduleSave()
         return true
+    }
+
+    /**
+     * Takes in what other devices changed since the last call and returns the new text and
+     * selection for [selStart] and [selEnd], or null when nothing arrived. The cursor stays on
+     * the same text (SYN-11). Unsaved local edits are already in the core, so nothing is lost.
+     */
+    fun applyRemote(selStart: Int, selEnd: Int): RemoteEdits.Result? {
+        val edits = note.takeRemoteEdits()
+        if (edits.isEmpty()) return null
+        var result = RemoteEdits.apply(text, selStart, selEnd, edits)
+        val actual = note.text()
+        if (result.text != actual) {
+            // The edits were made against a text this session never saw. Fall back to the
+            // smallest difference, which keeps the cursor in place around it.
+            val change = MarkdownEditing.diff(text, actual)
+            result = if (change == null) {
+                RemoteEdits.Result(actual, selStart.coerceAtMost(actual.length), selEnd.coerceAtMost(actual.length))
+            } else {
+                RemoteEdits.apply(text, selStart, selEnd, listOf(RemoteTextEdit(change.start, change.len, change.inserted)))
+            }
+        }
+        text = result.text
+        return result
     }
 
     /** Undoes the last edit; returns where the cursor goes, or null when there was nothing. */

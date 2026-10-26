@@ -2,23 +2,30 @@
 
 import {
   Affine,
+  ChangeKind,
+  DeviceInfo,
+  Handoff,
   IndexStatus,
   InkLibrary,
   InkNote,
   InkNotebook,
   InkPage,
   InkPoint,
+  LibraryChange,
   LibraryItem,
+  LibraryObserver,
   LinkRef,
   NotebookSummary,
   PageChange,
   PageSummary,
+  PairingOffer,
   PenPreset,
   Rect,
   SearchHit,
   SortOrder,
   StrokeStyle,
   StrokeView,
+  SyncStatus,
   TagCount,
   TrashEntry
 } from 'libinkstead_ohos.so';
@@ -318,6 +325,11 @@ class StubPage implements InkPage {
     // Nothing to write: the stub keeps everything in memory.
   }
 
+  /** The stub is a single device, so nothing ever arrives from elsewhere. */
+  takeRemoteChange(): PageChange {
+    return { added: [], removed: [] };
+  }
+
   private commit(edit: StubEdit): PageChange {
     if (edit.removed.length === 0 && edit.added.length === 0) {
       return { added: [], removed: [] };
@@ -472,10 +484,38 @@ class StubNotebook implements InkNotebook {
   }
 }
 
+/** Crockford base32 without I, L, O and U, as in the core's codes. */
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+/** `groups` groups of four random characters, joined with '-'. Not secure; the stub only shows it. */
+export function stubCode(groups: number): string {
+  const parts: string[] = [];
+  for (let g = 0; g < groups; g++) {
+    let part = '';
+    for (let i = 0; i < 4; i++) {
+      part += CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
+    }
+    parts.push(part);
+  }
+  return parts.join('-');
+}
+
+/** How long a pairing offer is valid (SYN-06). */
+export const PAIRING_VALID_MS = 5 * 60 * 1000;
+
 export class StubLibrary implements InkLibrary {
   private books: StubNotebook[] = [];
   private presets: PenPreset[] = defaultPresets();
   private tree: StubTree = new StubTree();
+  // Sync: the stub fakes one device that is always online once sync is on.
+  private syncServer: string = '';
+  private syncDeviceName: string = '';
+  private syncPlatform: string = 'harmonyos';
+  private syncOnline: boolean = true;
+  private syncedAt: number = 0;
+  private recovery: string = '';
+  private observer: LibraryObserver | null = null;
+  private settings: Map<string, string> = new Map();
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -657,6 +697,133 @@ export class StubLibrary implements InkLibrary {
 
   itemsWithTag(tag: string): LibraryItem[] {
     return this.tree.itemsWithTag(tag);
+  }
+
+  // Sync
+
+  setObserver(observer: LibraryObserver | null): void {
+    this.observer = observer;
+  }
+
+  syncStatus(): SyncStatus {
+    if (this.syncServer.length === 0) {
+      return { state: 'off', server: null, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: null };
+    }
+    return {
+      state: this.syncOnline ? 'online' : 'offline',
+      server: this.syncServer,
+      pending: 0,
+      lastSyncedMs: this.syncedAt,
+      deviceCount: 1,
+      message: null
+    };
+  }
+
+  enableSync(serverUrl: string, deviceName: string, platform: string): SyncStatus {
+    if (serverUrl.trim().length === 0) {
+      throw new Error('server URL is empty');
+    }
+    this.syncServer = serverUrl.trim();
+    this.syncDeviceName = deviceName;
+    this.syncPlatform = platform;
+    this.syncedAt = Date.now();
+    if (this.recovery.length === 0) {
+      this.recovery = stubCode(12);
+    }
+    this.notify('status');
+    return this.syncStatus();
+  }
+
+  disableSync(): void {
+    this.syncServer = '';
+    this.notify('status');
+  }
+
+  pairingOffer(): PairingOffer {
+    if (this.syncServer.length === 0) {
+      throw new Error('sync is off');
+    }
+    const code = stubCode(8);
+    return {
+      qrPayload: `inkstead://pair?v=1&s=${encodeURIComponent(this.syncServer)}&p=${code.replace(/-/g, '')}`,
+      code: code,
+      expiresMs: Date.now() + PAIRING_VALID_MS,
+      confirmCode: `${100000 + Math.floor(Math.random() * 900000)}`
+    };
+  }
+
+  devices(): DeviceInfo[] {
+    if (this.syncServer.length === 0) {
+      return [];
+    }
+    return [{
+      id: 'stub-device',
+      name: this.syncDeviceName,
+      platform: this.syncPlatform,
+      lastSeenMs: Date.now(),
+      thisDevice: true
+    }];
+  }
+
+  revokeDevice(id: string): void {
+    throw new Error('This device cannot revoke itself');
+  }
+
+  recoveryCode(): string {
+    if (this.recovery.length === 0) {
+      throw new Error('sync is off');
+    }
+    return this.recovery;
+  }
+
+  setOnline(online: boolean): void {
+    if (this.syncOnline !== online) {
+      this.syncOnline = online;
+      if (online) {
+        this.syncedAt = Date.now();
+      }
+      this.notify('status');
+    }
+  }
+
+  pause(): void {
+    // Nothing runs in the background.
+  }
+
+  resume(): void {
+    // Nothing to rescan: the stub has no folder on disk.
+  }
+
+  syncNow(): void {
+    if (this.syncServer.length > 0 && this.syncOnline) {
+      this.syncedAt = Date.now();
+      this.notify('status');
+    }
+  }
+
+  setting(key: string): string | null | undefined {
+    return this.settings.get(key);
+  }
+
+  setSetting(key: string, value: string): void {
+    this.settings.set(key, value);
+  }
+
+  setPosition(path: string, pageId: string | null | undefined): void {
+    // One device: there is nobody to hand off to.
+  }
+
+  handoff(): Handoff | null | undefined {
+    return undefined;
+  }
+
+  private notify(kind: ChangeKind): void {
+    const observer = this.observer;
+    if (observer === null) {
+      return;
+    }
+    const change: LibraryChange = { kind: kind, path: null };
+    observer(change);
   }
 }
 

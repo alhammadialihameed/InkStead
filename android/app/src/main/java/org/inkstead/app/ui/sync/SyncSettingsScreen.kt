@@ -1,0 +1,657 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui.sync
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.DeviceInfo
+import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncText
+import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.ui.isolate
+import org.inkstead.app.sync.DeviceAuth
+
+/** The pages of Settings › Sync and devices. */
+enum class SyncPage { Main, Join, Recover }
+
+/**
+ * Settings › Sync and devices (flow 7, style A). With sync off: turn it on with an own server,
+ * join a library from another device, or restore with the recovery code. With sync on: the
+ * status, the devices with revoke, add a device, the recovery code, diagnostics, and turning
+ * sync off on this device. [onLibraryChanged] runs after a join or restore opened another library.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SyncSettingsScreen(
+    repository: InkRepository,
+    coreVersion: String,
+    onBack: () -> Unit,
+    onLibraryChanged: () -> Unit,
+    startPage: SyncPage = SyncPage.Main,
+    openAddDevice: Boolean = false,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var page by rememberSaveable { mutableStateOf(startPage) }
+    var recovery by remember { mutableStateOf<String?>(null) }
+    var addDevice by remember { mutableStateOf(openAddDevice) }
+    var diagnostics by remember { mutableStateOf(false) }
+    val status = repository.syncStatus
+
+    fun back() {
+        if (page != SyncPage.Main) page = SyncPage.Main else onBack()
+    }
+    BackHandler { back() }
+
+    fun failed(e: Throwable) {
+        scope.launch {
+            snackbar.showSnackbar(
+                e.message?.takeIf { it.isNotBlank() }?.let { context.getString(R.string.sync_failed, it) }
+                    ?: context.getString(R.string.sync_failed_unknown),
+            )
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(
+                            when (page) {
+                                SyncPage.Main -> R.string.settings_sync_and_devices
+                                SyncPage.Join -> R.string.join_title
+                                SyncPage.Recover -> R.string.recover_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = ::back, modifier = Modifier.testTag("syncBack")) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ink.surface,
+                    titleContentColor = ink.onSurface,
+                    navigationIconContentColor = ink.onSurface,
+                ),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = ink.surface,
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+            ) {
+                when (page) {
+                    SyncPage.Main -> if (status.isOn) {
+                        SyncOn(
+                            repository = repository,
+                            onAddDevice = { addDevice = true },
+                            onRecovery = {
+                                scope.launch {
+                                    runCatching { repository.io { recoveryCode() } }.onSuccess { recovery = it }.onFailure(::failed)
+                                }
+                            },
+                            onDiagnostics = { diagnostics = true },
+                            onRevoked = { name -> scope.launch { snackbar.showSnackbar(context.getString(R.string.sync_revoked, isolate(name))) } },
+                            onFailed = ::failed,
+                        )
+                    } else {
+                        SyncOff(
+                            repository = repository,
+                            onEnabled = { code -> recovery = code },
+                            onJoin = { page = SyncPage.Join },
+                            onRecover = { page = SyncPage.Recover },
+                            onFailed = ::failed,
+                        )
+                    }
+                    SyncPage.Join -> JoinPage(
+                        repository = repository,
+                        onJoined = {
+                            page = SyncPage.Main
+                            onLibraryChanged()
+                        },
+                        onFailed = ::failed,
+                    )
+                    SyncPage.Recover -> RecoverPage(
+                        repository = repository,
+                        onRecovered = {
+                            page = SyncPage.Main
+                            scope.launch { snackbar.showSnackbar(context.getString(R.string.recover_after)) }
+                            onLibraryChanged()
+                        },
+                        onFailed = ::failed,
+                    )
+                }
+            }
+        }
+    }
+    recovery?.let { RecoveryCodeDialog(it, onSaved = { recovery = null }) }
+    if (addDevice && status.isOn) AddDeviceDialog(repository, onDismiss = { addDevice = false })
+    if (diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
+}
+
+@Composable
+private fun SyncOff(
+    repository: InkRepository,
+    onEnabled: (recoveryCode: String?) -> Unit,
+    onJoin: () -> Unit,
+    onRecover: () -> Unit,
+    onFailed: (Throwable) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    var server by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(repository.defaultDeviceName) }
+    var working by remember { mutableStateOf(false) }
+    var tried by remember { mutableStateOf(false) }
+    val url = SyncText.normalizeServer(server)
+
+    Card {
+        Column(Modifier.padding(Spacing.s4)) {
+            Text(stringResource(R.string.sync_turn_on), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+            Spacer(Modifier.height(Spacing.s1))
+            Text(stringResource(R.string.sync_off_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            Spacer(Modifier.height(Spacing.s4))
+            OutlinedTextField(
+                value = server,
+                onValueChange = { server = it },
+                label = { Text(stringResource(R.string.sync_server_label)) },
+                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
+                singleLine = true,
+                isError = tried && url == null,
+                supportingText = {
+                    Text(stringResource(if (tried && url == null) R.string.sync_server_invalid else R.string.sync_server_hint))
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth().testTag("syncServer"),
+            )
+            Spacer(Modifier.height(Spacing.s2))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.sync_device_name)) },
+                supportingText = { Text(stringResource(R.string.sync_device_name_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth().testTag("syncDeviceName"),
+            )
+            Spacer(Modifier.height(Spacing.s3))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        tried = true
+                        val target = url ?: return@Button
+                        working = true
+                        scope.launch {
+                            val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
+                            runCatching {
+                                repository.io {
+                                    enableSync(target, deviceName, SYNC_PLATFORM)
+                                    runCatching { recoveryCode() }.getOrNull()
+                                }
+                            }.onSuccess { code ->
+                                repository.refreshSync()
+                                onEnabled(code)
+                            }.onFailure(onFailed)
+                            working = false
+                        }
+                    },
+                    enabled = !working && server.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.testTag("syncTurnOn"),
+                ) { Text(stringResource(R.string.sync_turn_on)) }
+                if (working) {
+                    CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.sync_turning_on),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s2),
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(Spacing.s4))
+    Card {
+        NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_detail), onJoin, "syncJoin")
+        HorizontalDivider(color = ink.outline)
+        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_recover_title), stringResource(R.string.sync_recover_detail), onRecover, "syncRecover")
+    }
+}
+
+@Composable
+private fun SyncOn(
+    repository: InkRepository,
+    onAddDevice: () -> Unit,
+    onRecovery: () -> Unit,
+    onDiagnostics: () -> Unit,
+    onRevoked: (String) -> Unit,
+    onFailed: (Throwable) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val status = repository.syncStatus
+    val now = rememberNow()
+    var devices by remember { mutableStateOf<List<DeviceInfo>>(emptyList()) }
+    var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
+    var turnOff by remember { mutableStateOf(false) }
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(status.deviceCount, reload) {
+        devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
+    }
+
+    // The status card, as in the design: state, last change, how many devices, encryption.
+    Card {
+        Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.Top) {
+            Icon(painterResource(syncIcon(status)), contentDescription = null, tint = syncTint(status), modifier = Modifier.size(28.dp))
+            Column(Modifier.padding(start = Spacing.s3)) {
+                Text(syncTitle(status), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                Text(syncDetail(status, now), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s2))
+                Text(
+                    pluralStringResource(R.plurals.sync_device_count, status.deviceCount, status.deviceCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurface,
+                )
+                Text(
+                    "⁦${hostOf(status.server)}⁩ · " + stringResource(R.string.sync_e2e),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                )
+            }
+        }
+    }
+
+    SectionTitle(stringResource(R.string.sync_devices))
+    Card {
+        devices.forEachIndexed { i, device ->
+            if (i > 0) HorizontalDivider(color = ink.outline)
+            DeviceRow(device, now) {
+                if (!device.thisDevice) {
+                    TextButton(onClick = { revoke = device }, modifier = Modifier.testTag("revoke-${device.id}")) {
+                        Text(stringResource(R.string.sync_revoke), color = ink.danger)
+                    }
+                }
+            }
+        }
+        if (devices.isNotEmpty()) HorizontalDivider(color = ink.outline)
+        NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+    }
+
+    Spacer(Modifier.height(Spacing.s4))
+    Card {
+        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery")
+        HorizontalDivider(color = ink.outline)
+        NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics")
+    }
+
+    Spacer(Modifier.height(Spacing.s4))
+    Card {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { turnOff = true }
+                .heightIn(min = Size.hitTarget)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+                .testTag("syncTurnOff"),
+        ) {
+            Text(stringResource(R.string.sync_turn_off), style = MaterialTheme.typography.bodyLarge, color = ink.danger)
+        }
+    }
+
+    revoke?.let { device ->
+        ConfirmDialog(
+            title = stringResource(R.string.sync_revoke_title, isolate(device.name)),
+            text = stringResource(R.string.sync_revoke_text, isolate(device.name)),
+            confirmLabel = stringResource(R.string.sync_revoke),
+            onDismiss = { revoke = null },
+            onConfirm = {
+                revoke = null
+                DeviceAuth.confirm(context, context.getString(R.string.sync_revoke_auth)) {
+                    scope.launch {
+                        runCatching { repository.io { revokeDevice(device.id) } }
+                            .onSuccess {
+                                onRevoked(device.name)
+                                repository.refreshSync()
+                                reload++
+                            }
+                            .onFailure(onFailed)
+                    }
+                }
+            },
+        )
+    }
+    if (turnOff) {
+        ConfirmDialog(
+            title = stringResource(R.string.sync_turn_off),
+            text = stringResource(R.string.sync_turn_off_text),
+            confirmLabel = stringResource(R.string.sync_turn_off_confirm),
+            onDismiss = { turnOff = false },
+            onConfirm = {
+                turnOff = false
+                scope.launch {
+                    runCatching { repository.io { disableSync() } }.onFailure(onFailed)
+                    repository.refreshSync()
+                }
+            },
+        )
+    }
+}
+
+/**
+ * "I use Inkstead on another device" (SYN-06): scan the QR code the other device shows, or
+ * type its code and the server address on a device without a camera.
+ */
+@Composable
+private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: (Throwable) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val camera = remember { hasCamera(context) }
+    var typing by rememberSaveable { mutableStateOf(!camera) }
+    var permitted by remember { mutableStateOf(hasCameraPermission(context)) }
+    var denied by remember { mutableStateOf(false) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var server by rememberSaveable { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    // A new scanner after a failed attempt, so the same code can be read again.
+    var scanRound by remember { mutableStateOf(0) }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permitted = granted
+        denied = !granted
+    }
+
+    fun join(offer: String, serverUrl: String?) {
+        if (working) return
+        working = true
+        scope.launch {
+            runCatching { repository.join(offer, serverUrl, repository.defaultDeviceName) }
+                .onSuccess { onJoined() }
+                .onFailure {
+                    scanRound++
+                    onFailed(it)
+                }
+            working = false
+        }
+    }
+
+    LaunchedEffect(typing, permitted) {
+        if (!typing && !permitted && !denied) request.launch(Manifest.permission.CAMERA)
+    }
+
+    Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+    Spacer(Modifier.height(Spacing.s4))
+    if (working) {
+        Card {
+            Column(Modifier.fillMaxWidth().padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(Spacing.s3))
+                Text(stringResource(R.string.join_working), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                Text(stringResource(R.string.join_working_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+        }
+        return
+    }
+    if (!typing) {
+        Step(1, stringResource(R.string.join_step1), stringResource(R.string.join_step1_detail))
+        Step(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail))
+        Spacer(Modifier.height(Spacing.s3))
+        Surface(
+            color = ink.surfaceSunken,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large).testTag("joinFinder"),
+        ) {
+            if (permitted) {
+                key(scanRound) {
+                    QrScanner(
+                        onCode = { text ->
+                            val offer = SyncText.normalizeCode(text)
+                            if (SyncText.isQrPayload(offer)) join(offer, null)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                Column(Modifier.padding(Spacing.s6), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = ink.onSurfaceMuted)
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(stringResource(R.string.join_camera_denied), color = ink.onSurface, style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { request.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.join_allow_camera)) }
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.join_camera_only),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s2),
+        )
+        TextButton(onClick = { typing = true }, modifier = Modifier.testTag("joinType")) { Text(stringResource(R.string.join_type_instead)) }
+    } else {
+        Card {
+            Column(Modifier.padding(Spacing.s4)) {
+                val normalized = SyncText.normalizeCode(code)
+                val needsServer = !SyncText.isQrPayload(normalized)
+                val url = SyncText.normalizeServer(server)
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text(stringResource(R.string.join_code_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().testTag("joinCode"),
+                )
+                if (needsServer) {
+                    Spacer(Modifier.height(Spacing.s2))
+                    OutlinedTextField(
+                        value = server,
+                        onValueChange = { server = it },
+                        label = { Text(stringResource(R.string.sync_server_label)) },
+                        placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth().testTag("joinServer"),
+                    )
+                }
+                Spacer(Modifier.height(Spacing.s3))
+                Button(
+                    onClick = { join(normalized, if (needsServer) url else null) },
+                    enabled = normalized.isNotEmpty() && (!needsServer || url != null),
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.testTag("joinPair"),
+                ) { Text(stringResource(R.string.join_button)) }
+            }
+        }
+        if (camera) {
+            TextButton(onClick = { typing = false }) { Text(stringResource(R.string.join_scan_instead)) }
+        }
+    }
+    Text(
+        stringResource(R.string.join_existing),
+        style = MaterialTheme.typography.bodySmall,
+        color = ink.onSurfaceMuted,
+        modifier = Modifier.padding(top = Spacing.s3),
+    )
+}
+
+/** "I lost my other devices" (SYN-08): the recovery code and the server. */
+@Composable
+private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFailed: (Throwable) -> Unit) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    var code by rememberSaveable { mutableStateOf("") }
+    var server by rememberSaveable { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    val url = SyncText.normalizeServer(server)
+    val normalized = SyncText.normalizeCode(code)
+
+    Text(stringResource(R.string.recover_detail), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+    Spacer(Modifier.height(Spacing.s4))
+    Card {
+        Column(Modifier.padding(Spacing.s4)) {
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = { Text(stringResource(R.string.recover_code_label)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth().testTag("recoverCode"),
+            )
+            Spacer(Modifier.height(Spacing.s2))
+            OutlinedTextField(
+                value = server,
+                onValueChange = { server = it },
+                label = { Text(stringResource(R.string.sync_server_label)) },
+                placeholder = { Text(stringResource(R.string.sync_server_placeholder)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                modifier = Modifier.fillMaxWidth().testTag("recoverServer"),
+            )
+            Spacer(Modifier.height(Spacing.s3))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        val target = url ?: return@Button
+                        working = true
+                        scope.launch {
+                            runCatching { repository.recover(normalized, target, repository.defaultDeviceName) }
+                                .onSuccess { onRecovered() }
+                                .onFailure(onFailed)
+                            working = false
+                        }
+                    },
+                    enabled = !working && normalized.isNotEmpty() && url != null,
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.testTag("recoverButton"),
+                ) { Text(stringResource(R.string.recover_button)) }
+                if (working) {
+                    CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.recover_working),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s2),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
+    )
+}
+
+@Composable
+private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit, tag: String) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag(tag),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+    }
+}

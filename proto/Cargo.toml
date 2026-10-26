@@ -1,0 +1,19 @@
+[package]
+name = "inkstead-sync-proto"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+description = "Protocol Buffers messages of the Inkstead sync protocol (generated from sync.proto)"
+repository = "https://github.com/inkstead/inkstead"
+publish = false
+
+# Its own workspace, so that both core/ and sync-server/ can depend on it by path.
+[workspace]
+
+[dependencies]
+prost = { version = "=0.14.4", default-features = false, features = ["std", "derive"] }
+
+[dev-dependencies]
+prost-build = "=0.14.4"
+protox = "=0.10.0"

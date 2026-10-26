@@ -9,7 +9,7 @@ struct TabletRootView: View {
     @State private var store = LibraryStore()
     @State private var selection: SidebarSelection = .section(.allNotes)
     @State private var compactColumn: NavigationSplitViewColumn = .detail
-    @State private var showsSettings = false
+    @State private var settingsSheet: SettingsSheet?
 
     /// The sidebar width from design/app-frame.md.
     private let sidebarWidth: CGFloat = Tokens.Size.sidebarWidth
@@ -22,7 +22,8 @@ struct TabletRootView: View {
                     selection = selected
                     compactColumn = .detail
                 },
-                onSettings: { showsSettings = true }
+                onSettings: { settingsSheet = SettingsSheet(page: nil) },
+                onSyncSettings: { settingsSheet = SettingsSheet(page: .sync) }
             )
             .navigationSplitViewColumnWidth(sidebarWidth)
         } detail: {
@@ -39,11 +40,18 @@ struct TabletRootView: View {
             selection = folder.isEmpty ? .section(.allNotes) : .folder(folder)
             compactColumn = .detail
         }
-        .sheet(isPresented: $showsSettings) {
-            SettingsView()
+        .sheet(item: $settingsSheet) { sheet in
+            SettingsView(page: sheet.page)
+                .environment(store)
                 .inkThemed()
         }
     }
+}
+
+/// The settings sheet, optionally opened at one page.
+struct SettingsSheet: Identifiable {
+    let id = UUID()
+    var page: SettingsPage?
 }
 
 /// The detail column: one navigation stack per sidebar selection.

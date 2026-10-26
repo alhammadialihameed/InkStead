@@ -61,6 +61,7 @@ struct PhoneRootView: View {
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView()
+                .environment(store)
                 .inkThemed()
         }
     }
@@ -124,6 +125,11 @@ struct NotesHomeView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink(value: LibraryRoute.syncSettings) {
+                    SyncStatusRow()
+                }
+            }
             Section {
                 row(.search)
             }

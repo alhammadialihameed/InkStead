@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SyncTypesTest {
+
+    @Test
+    fun remoteEditsKeepTheCursorOnTheSameText() {
+        // "Hello world", cursor before "world".
+        val r = RemoteEdits.apply("Hello world", 6, 6, listOf(RemoteTextEdit(0, 0, "Oh, ")))
+        assertEquals("Oh, Hello world", r.text)
+        assertEquals(10, r.selStart)
+        assertEquals("world", r.text.substring(r.selStart))
+    }
+
+    @Test
+    fun remoteEditsAfterTheCursorLeaveItAlone() {
+        val r = RemoteEdits.apply("abc def", 2, 2, listOf(RemoteTextEdit(4, 3, "xyz!")))
+        assertEquals("abc xyz!", r.text)
+        assertEquals(2, r.selStart)
+    }
+
+    @Test
+    fun remoteEditsAppliedInOrder() {
+        val edits = listOf(RemoteTextEdit(0, 1, "A"), RemoteTextEdit(1, 0, "--"), RemoteTextEdit(5, 10, ""))
+        val r = RemoteEdits.apply("abcdefgh", 8, 8, edits)
+        assertEquals("A--bc", r.text)
+        assertEquals(5, r.selStart)
+    }
+
+    @Test
+    fun cursorInsideAReplacedRangeEndsAfterTheNewText() {
+        val r = RemoteEdits.apply("one two three", 5, 6, listOf(RemoteTextEdit(4, 3, "2")))
+        assertEquals("one 2 three", r.text)
+        assertEquals(5, r.selStart)
+        assertEquals(5, r.selEnd)
+    }
+
+    @Test
+    fun insertionAtTheCursorStaysAfterIt() {
+        val r = RemoteEdits.apply("ab", 1, 1, listOf(RemoteTextEdit(1, 0, "X")))
+        assertEquals("aXb", r.text)
+        assertEquals(1, r.selStart)
+    }
+
+    @Test
+    fun hundredEditsAboveTheCursorKeepTheWord() {
+        var text = "intro\nthe target word"
+        var cursor = text.indexOf("target")
+        repeat(100) { i ->
+            val r = RemoteEdits.apply(text, cursor, cursor, listOf(RemoteTextEdit(i % 5, 0, "x")))
+            text = r.text
+            cursor = r.selStart
+        }
+        assertTrue(text.startsWith("target", cursor))
+    }
+
+    @Test
+    fun jsonStringsRoundTrip() {
+        listOf("dark", "", "a \"quoted\" \\ value", "line\nbreak", "\u0001").forEach {
+            assertEquals(it, SyncedSettings.parseString(SyncedSettings.jsonString(it)))
+        }
+        assertEquals("\"dark\"", SyncedSettings.jsonString("dark"))
+        assertNull(SyncedSettings.parseString("true"))
+        assertNull(SyncedSettings.parseString(null))
+        assertEquals("é", SyncedSettings.parseString("\"\\u00e9\""))
+    }
+
+    @Test
+    fun serverAddresses() {
+        assertEquals("https://sync.example.org", SyncText.normalizeServer(" sync.example.org/ "))
+        assertEquals("http://192.168.1.4:8080", SyncText.normalizeServer("http://192.168.1.4:8080"))
+        assertNull(SyncText.normalizeServer(""))
+        assertNull(SyncText.normalizeServer("ftp://x"))
+        assertNull(SyncText.normalizeServer("a b"))
+        assertNull(SyncText.normalizeServer("https://"))
+    }
+
+    @Test
+    fun pairingCodes() {
+        assertEquals("K7QX-3MPA-AB12", SyncText.normalizeCode(" k7qx 3mpa-ab12 "))
+        val qr = "inkstead://pair?v=1&s=https%3A%2F%2Fsync.example.org&p=abc&k=def&f=gh"
+        assertEquals(qr, SyncText.normalizeCode(qr))
+        assertTrue(SyncText.isQrPayload(qr))
+        assertFalse(SyncText.isQrPayload("K7QX-3MPA"))
+        assertEquals("https://sync.example.org", SyncText.serverOf(qr))
+        assertNull(SyncText.serverOf("inkstead://pair?v=1&s=lan&p=1"))
+        assertEquals(listOf("K7QX", "3MPA"), SyncText.groups("K7QX-3MPA"))
+    }
+
+    @Test
+    fun countdownAndHandoff() {
+        assertEquals(300, SyncText.secondsLeft(expiresMs = 300_000, nowMs = 0))
+        assertEquals(1, SyncText.secondsLeft(expiresMs = 1_500, nowMs = 1_000))
+        assertEquals(0, SyncText.secondsLeft(expiresMs = 0, nowMs = 1_000))
+        assertEquals("4:05", SyncText.countdown(245))
+        val h = Handoff("Biology.md", null, "iPad", atMs = 10_000)
+        assertTrue(SyncText.showHandoff(h, nowMs = 20_000, dismissedAtMs = 0))
+        assertFalse(SyncText.showHandoff(h, nowMs = 20_000, dismissedAtMs = 10_000))
+        assertFalse(SyncText.showHandoff(h, nowMs = 10_000 + SyncText.HANDOFF_WINDOW_MS + 1, dismissedAtMs = 0))
+        assertFalse(SyncText.showHandoff(null, nowMs = 0, dismissedAtMs = 0))
+    }
+
+    @Test
+    fun statusLines() {
+        val on = SyncStatus(SyncState.Online, "https://s", 0, 1, 2, null)
+        assertEquals(SyncText.Line.Off, SyncText.line(SyncStatus.Off))
+        assertEquals(SyncText.Line.UpToDate, SyncText.line(on))
+        assertEquals(SyncText.Line.Syncing, SyncText.line(on.copy(pending = 3)))
+        assertEquals(SyncText.Line.Offline, SyncText.line(on.copy(state = SyncState.Offline)))
+        assertEquals(SyncText.Line.OfflineWaiting, SyncText.line(on.copy(state = SyncState.Offline, pending = 14)))
+        assertEquals(SyncText.Line.Attention, SyncText.line(on.copy(state = SyncState.Error)))
+    }
+}

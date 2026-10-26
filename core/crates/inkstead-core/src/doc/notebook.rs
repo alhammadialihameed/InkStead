@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 
 use yrs::{Any, In, Map, MapPrelim, MapRef, Out, Transact, TransactionMut};
@@ -61,7 +61,7 @@ pub struct PageSummary {
 /// An open notebook.
 pub struct Notebook {
     id: NotebookId,
-    dir: PathBuf,
+    dir: std::sync::RwLock<PathBuf>,
     log: Arc<CrdtLog>,
     state: DocState,
     meta: MapRef,
@@ -85,7 +85,7 @@ impl Notebook {
         };
         Ok(Notebook {
             id,
-            dir,
+            dir: std::sync::RwLock::new(dir),
             log,
             state,
             meta,
@@ -157,8 +157,29 @@ impl Notebook {
     }
 
     /// The notebook folder (`<Name>.ink/`).
-    pub fn dir(&self) -> &Path {
-        &self.dir
+    pub fn dir(&self) -> PathBuf {
+        self.dir.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Points the notebook and its open pages at a new folder after it was
+    /// renamed or moved.
+    pub(crate) fn relocate(&self, dir: PathBuf) {
+        *self.dir.write().unwrap_or_else(|e| e.into_inner()) = dir;
+        let editors: Vec<_> = self
+            .editors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .filter_map(|(id, w)| w.upgrade().map(|e| (id.clone(), e)))
+            .collect();
+        for (id, editor) in editors {
+            let path = self.page_path(&id);
+            editor
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .page()
+                .relocate(path);
+        }
     }
 
     pub fn title(&self) -> String {
@@ -249,7 +270,7 @@ impl Notebook {
     }
 
     fn page_path(&self, id: &PageId) -> PathBuf {
-        self.dir.join(format!("{id}.inkj"))
+        self.dir().join(format!("{id}.inkj"))
     }
 
     fn summary_of(&self, index: usize, entry: &PageEntry) -> PageSummary {
@@ -528,7 +549,7 @@ impl Notebook {
         self.save()
     }
 
-    fn cached_editor(&self, id: &PageId) -> Option<Arc<Mutex<PageEditor>>> {
+    pub(crate) fn cached_editor(&self, id: &PageId) -> Option<Arc<Mutex<PageEditor>>> {
         self.editors
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -623,10 +644,10 @@ impl Notebook {
     /// if its content changed.
     pub fn save(&self) -> Result<()> {
         self.state.flush(&self.log)?;
-        write_if_changed(
-            &self.dir.join(BOOK_FILE),
-            self.to_book().to_json().as_bytes(),
-        )?;
+        let path = self.dir().join(BOOK_FILE);
+        let json = self.to_book().to_json();
+        write_if_changed(&path, json.as_bytes())?;
+        self.log.wrote_file(&path, json.as_bytes());
         Ok(())
     }
 
@@ -643,6 +664,111 @@ impl Notebook {
     /// Applies an update from another device.
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
         self.state.apply_remote(update)
+    }
+
+    /// Applies an update from another device that is already in the log.
+    pub(crate) fn apply_logged(&self, update: &[u8]) -> Result<()> {
+        self.state.apply_logged(update)
+    }
+
+    /// Loads a notebook document from the log alone and writes its folder:
+    /// `book.json` and every page whose document is in the log. Used for
+    /// notebooks that arrive from another device. Returns `None` when the
+    /// log has nothing for it yet.
+    pub(crate) fn materialize(
+        log: Arc<CrdtLog>,
+        id: NotebookId,
+        dir: PathBuf,
+    ) -> Result<Option<Self>> {
+        if !log.has_doc(&book_doc_id(&id))? {
+            return Ok(None);
+        }
+        fs::create_dir_all(&dir).at(&dir)?;
+        let notebook = Self::load(log, id, dir)?;
+        notebook.save()?;
+        notebook.write_pages()?;
+        Ok(Some(notebook))
+    }
+
+    /// Writes the files of every page whose document is in the log.
+    pub(crate) fn write_pages(&self) -> Result<()> {
+        for entry in self.all_pages() {
+            if self.log.has_doc(&super::page::page_doc_id(&entry.id))? {
+                self.write_page(&entry.id)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Rewrites one page's `.inkj` and preview from the log (or from the
+    /// open editor).
+    pub(crate) fn write_page(&self, id: &PageId) -> Result<()> {
+        let template = self
+            .all_pages()
+            .into_iter()
+            .find(|p| &p.id == id)
+            .and_then(|p| p.template)
+            .unwrap_or_default();
+        match self.cached_editor(id) {
+            Some(editor) => editor.lock().unwrap_or_else(|e| e.into_inner()).save(),
+            None => self.fresh_editor(id, &template)?.save(),
+        }
+    }
+
+    /// The ids of every page entry, deleted ones included.
+    pub fn page_ids(&self) -> Vec<PageId> {
+        let txn = self.state.doc.transact();
+        self.pages
+            .keys(&txn)
+            .filter_map(|k| PageId::parse(k).ok())
+            .collect()
+    }
+
+    /// Reads a `book.json` changed outside Inkstead (SYN-02): the title,
+    /// direction, layers and pages that differ are set in the document.
+    /// Page entries missing from the file are kept.
+    pub(crate) fn import_changes(&self, book: &BookFile) {
+        let now = self.to_book();
+        let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
+        if now.title != book.title {
+            self.meta.insert(&mut txn, "title", any_string(&book.title));
+        }
+        if now.direction != book.direction {
+            self.meta
+                .insert(&mut txn, "direction", any_string(book.direction.as_str()));
+        }
+        for layer in &book.layers {
+            if now.layers.iter().find(|l| l.id == layer.id) != Some(layer) {
+                insert_layer(&self.layers, &mut txn, layer);
+            }
+        }
+        for page in &book.pages {
+            if now.pages.iter().find(|p| p.id == page.id) != Some(page) {
+                insert_page(&self.pages, &mut txn, page);
+            }
+        }
+    }
+
+    /// Reads a page file changed outside Inkstead: strokes are added,
+    /// removed or changed by id. Returns false when the page is open in an
+    /// editor (it is read again later).
+    pub(crate) fn import_page_file(&self, file: &crate::ink::inkj::InkjFile) -> Result<bool> {
+        let id = file.page.id.clone();
+        if self.cached_editor(&id).is_some() || !self.page_ids().contains(&id) {
+            return Ok(false);
+        }
+        let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(&id))?;
+        let mut strokes = file.strokes.clone();
+        for s in &mut strokes {
+            if s.layer.as_str().is_empty() {
+                s.layer = LayerId::main();
+            }
+        }
+        page.apply_diff(&page.strokes(), &strokes);
+        page.save()?;
+        drop(page);
+        self.write_page(&id)?;
+        Ok(true)
     }
 }
 

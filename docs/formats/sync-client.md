@@ -1,0 +1,137 @@
+# Sync client, version 1
+
+How `inkstead-core` syncs a library through an `inkstead-sync` server (SYN-04 to SYN-12, SYN-18, SYN-28): what a device keeps, what it sends, and how changes reach the folder. The wire protocol and the server are described in [../sync-protocol.md](../sync-protocol.md); this document covers the client side as written in `core/crates/inkstead-core/src/sync/` and `remote.rs`. The library folder itself is described in [library-format.md](library-format.md).
+
+## What syncs
+
+A library is one space on the server. Every CRDT document of the library syncs: the `manifest` (folder tree), `settings` (pen box, synced settings, positions), `book:<id>` (notebooks), `page:<id>` (pages) and `md:<item id>` (notes). Other files (images, PDFs, ...) sync as encrypted blobs. The readable files (`.md`, `book.json`, `.inkj`, `.svg`) are written from the documents on each device; they never travel.
+
+Not synced: `.inkstead/local/`, `.inkstead/crdt/` (each device keeps its own log), the trash folder (each device moves items in and out as the manifest says), the search index and the cache.
+
+## What a device keeps
+
+Everything lives in app-private storage, `<app_data_dir>/libraries/<library id>/`, never in the library:
+
+| File | Content |
+|---|---|
+| `crdt-cache.sqlite` | the cache (see [library-format.md](library-format.md#app-private-cache)), including the outbox and the server position |
+| `sync.json` | the keys, file mode 0600 (below) |
+| `blobs/<blob id>` | downloaded file contents waiting to be written into the folder |
+
+`sync.json`:
+
+| Field | Meaning |
+|---|---|
+| `shared.server_url` | the server, without a trailing `/` |
+| `shared.identity_seed` | seed of the person's Ed25519 identity key (base64url) |
+| `shared.space_id` | the library's space on the server |
+| `shared.library_id`, `shared.library_name` | from `library.json` |
+| `shared.keys` | library key per epoch (base64url, 32 bytes) |
+| `shared.recovery_secret` | the 28 bytes behind the recovery code |
+| `device_seed`, `box_seed` | this device's Ed25519 and X25519 seeds |
+| `device_name`, `platform` | as passed to `enable_sync`, `join_library` or `recover_library` |
+| `registered` | false until the first device's registration went through |
+| `invite` | an invite token until registration |
+| `created_ms` | when sync was turned on |
+
+Moving the seeds into the platform keychain (Keychain, Android Keystore, HUKS) is still open.
+
+## Keys and encryption
+
+All with libsodium primitives through the `dryoc` crate.
+
+- **Device key** (Ed25519) signs envelopes, device tokens and challenges. **Box key** (X25519) receives keyboxes (`crypto_box_seal`). The device id shown to the apps is the base64url device public key.
+- **Identity key** (Ed25519) of the person signs the device list. The person id is its public key. Every device of the person holds the identity seed (it travels in the pairing channel and in the recovery bundle), so any device can add or remove devices.
+- **Library key**, 32 random bytes per epoch. Subkeys: `crypto_kdf_derive_from_key(key, id, "inkstlk1")` with 1 `doc`, 2 `blob`, 3 `bid` (blob ids), 4 `tag`, 5 `aw` (awareness, unused), 6 `name`. The `tag` and `bid` keys always come from the first epoch, so document tags and blob ids stay the same after a key change.
+- **Document tag**: the first 16 bytes of BLAKE2b-256 keyed with the tag key over the document id. The server sees only tags.
+- **Update payload**: `u32 BE length ‖ (version 1, flags (1 = zstd), u16 BE document id length, document id, Yrs v2 update)`, the inner part zstd-compressed when above 1 KiB, zero-padded to a multiple of 256 bytes. Encrypted with XChaCha20-Poly1305 under the `doc` subkey of the current epoch, a random 24-byte nonce in the envelope, and the envelope's associated data (`envelope_aad` in `proto/src/signing.rs`). After decrypting, the client checks that the tag matches the document id inside.
+- **Device names** in the device list: JSON `{"name", "platform"}` encrypted with a key derived from the identity seed (`crypto_kdf`, context `inkstpm1`, id 1) and associated data `inkstead-device-meta-v1`. The server never sees names.
+
+The log on disk stores v1 updates; the client converts to v2 for the wire and back.
+
+## Turning sync on (first device)
+
+`enable_sync(server_url, device_name, platform)`:
+
+1. Checks the address: `https://`, or `http://` only for loopback, private and link-local addresses and `.local` names. An invite link (`inkstead://server?u=...&t=...`, or `https://host/...?invite=...`, whose origin is the server) is split into the server and the token.
+2. Makes the identity, device and box seeds, a space id, the first library key (epoch 1) and a recovery secret, and writes `sync.json`.
+3. Puts every document's full state in the outbox and starts the engine, then returns. The engine registers in the background: the person with the signed first device-list entry (with the invite when given), the space, this device's keybox, and the recovery bundle. A failure shows in `sync_status().message` and is retried.
+
+`disable_sync()` stops the engine and deletes `sync.json`. The files and the log stay. Turning it on again makes a new space.
+
+## The engine
+
+One per library, on a tokio runtime the core owns (two worker threads named `inkstead-sync`). App calls return at once; only `join_library` and `recover_library` wait.
+
+- **Connection**: WebSocket `/v1/sync`, `Hello`, `Challenge`, `Auth` (device signature), `Welcome`, then `Subscribe` from the stored position. A lost connection is retried after 0.5 s, doubling to 30 s, with jitter; at once after `set_online(true)`, `resume()` or `sync_now()`. A ping goes out every 25 s.
+- **Sending**: a local change is appended to the log and to the outbox in the same step. The engine waits 30 ms for more, merges the unsent updates of each document into one, and sends them as `Push` (or `PushBundle` up to 1 MiB) with a `client_msg_id` from a counter in the cache. Up to 512 messages are in flight. A row leaves the outbox when the server acknowledges its message. After a reconnect every unacknowledged row is sent again with the same `client_msg_id`, which the server deduplicates.
+- **Receiving**: `Entries` are checked (signature of a device in the verified device list, epoch key known, tag), decrypted and converted to v1, then applied as one batch (below). The position (`through_seq`) is stored after the batch is in the log. A sender the list does not know makes the engine fetch the list once; entries from a device still not in it are skipped. An unknown epoch makes it fetch the keyboxes once.
+- **Keys**: a `SpaceInfo` with a newer `key_epoch` makes the engine fetch and open its keyboxes.
+- **Devices**: `DevicesChanged` makes it fetch the device list and check the chain of identity signatures. `devices()` answers from the last checked list.
+- **Removed**: a `Revoked` message, or a close with code 4003, stops the engine with state `Error` and the message "This device was removed from sync on another device."
+
+## Applying changes from other devices
+
+For each batch (`remote.rs`):
+
+1. The updates are appended to this device's log first (so a crash loses nothing), with origin `remote`.
+2. `manifest` and `settings` updates are applied to the loaded documents. Then the tree is written to disk (see [library-format.md](library-format.md#manifest)): new folders, moves, renames, trash and restore, deletes, and new items written from their documents. The observer hears `Tree`; `settings` gives `Settings`, and `Handoff` when positions changed.
+3. Note updates: an open note queues them and the observer hears `Document` with the note's path; the app calls `take_remote_edits()`, which applies them and returns the text edits (UTF-16), so the text view keeps its cursor. A closed note's file is rewritten from its document.
+4. Notebook and page updates: an open notebook applies `book:` updates at once; an open page editor queues `page:` updates and the app calls `take_remote_change()` for what to redraw. Closed pages' `.inkj` and `.svg` are rewritten.
+
+Documents whose open object has not taken its updates yet are written when the app pauses or the object closes. The tree lock is held while the disk is changed, so local operations and remote changes never interleave.
+
+## Offline and merging (SYN-05)
+
+Changes made offline wait in the outbox (it survives restarts) and go out on the next connection. All merges are CRDT merges of the Yrs documents. Rules that need more than that:
+
+- Rename on one device and move on another: both apply (separate keys).
+- Two renames: one name wins everywhere (Yrs map rule).
+- Same name in one folder: the later item gets ` (2)` on disk.
+- Move cycle: the item with the latest `moved` time goes to the root.
+- Edit against delete: an item whose documents moved past `trashedSv` comes back from the trash, with its content.
+- A file changed outside Inkstead while offline is read in on open or `resume()` and merged three ways for notes.
+
+## Status (SYN-12)
+
+`sync_status()` gives `state` (`Off`, `Connecting`, `Online`, `Offline`, `Error`), the server, `pending` (outbox rows), `last_synced_ms` (when this device last caught up with the server; kept in the cache key `sync_last_synced`), `device_count` and `message` (what went wrong, in English). Every change of these fires `Status`.
+
+## Adding a device (SYN-06)
+
+`pairing_offer()` on a syncing device makes a 160-bit code, valid 5 minutes:
+
+- typed form: 8 groups of 4 Crockford base32 characters (`code`);
+- QR form: `inkstead://pair?v=1&s=<server, percent-encoded>&p=<pair id>&k=<secret>&f=<first 8 bytes of BLAKE3 of the device key>` (base64url), where pair id = first 16 bytes of `BLAKE3.derive_key("inkstead pair id v1", code)` and secret = `BLAKE3.derive_key("inkstead pair secret v1", code)`.
+
+Both devices connect to the server relay `/v1/pair/<pair id>` and exchange frames encrypted with `crypto_kdf(secret, 1, "inkpair1")`. The new device sends `PairRequest` (device key, box key, name, platform). The offering device appends an `ADD` entry to the device list, puts a keybox for every epoch, and answers `PairAccept` with the sealed keys and the shared part of `sync.json` without keys. The new device then writes `sync.json`, fills the empty `target_dir` from the server (folder tree first) and returns the opened library; content keeps arriving in the background.
+
+Deviation from the brief: the offering device accepts the first device that knows the secret, without a 6-digit confirmation on both screens; the app contract has no call for it. If one is added later it goes in `PairingOffer.confirm_code`.
+
+## Removing a device and recovery (SYN-08)
+
+`revoke_device(id)` (not this device) appends a `REMOVE` entry, makes the next epoch's library key, puts keyboxes for the remaining devices, and uploads a new recovery bundle. Updates are encrypted with the new key from then on; the removed device can still read what it already had.
+
+The recovery code is 28 random bytes and a 2-byte BLAKE3 checksum, shown as 12 groups of 4 Crockford base32 characters (`O` reads as `0`, `I` and `L` as `1`; case, spaces and `-` are ignored). Recovery id = `BLAKE3.derive_key("inkstead recovery id v1", secret)`, recovery key = `BLAKE3.derive_key("inkstead recovery key v1", secret)`. The bundle at `/v1/recovery/<id>` is the shared part of `sync.json` as JSON, encrypted with the recovery key (XChaCha20-Poly1305, associated data `inkstead-recovery-v1`). `recover_library(code, server_url, ...)` downloads and opens it, registers the new device with the identity key, and fills `target_dir` as a join does. The code is kept in `sync.json`, so `recovery_code()` can show it again.
+
+Deviation: the code carries 224 bits of secret (the brief says 256) so it fits in 12 groups with a checksum.
+
+## Files (SYN-18, basic)
+
+A file item without a blob is uploaded after the engine reaches the live state and after each received batch: blob id = keyed BLAKE3 (`bid` subkey) of the content, body = `u32 BE epoch ‖ nonce ‖ XChaCha20-Poly1305(content)` with the `blob` subkey and the blob id as associated data, `PUT /v1/spaces/<space>/blobs/<id>` with `Upload-Length`. Then the manifest entry gets `blob: {id, size}`. Another device downloads a missing blob into `blobs/`, checks its id, and writes the file. Files up to 256 MiB; resumable uploads are left for later.
+
+## Settings and handoff (SYN-10, SYN-11)
+
+`setting(key)` and `set_setting(key, json)` read and write the `values` map of `settings`; the pen box lives in the same document. `set_position(path, page_id)` records where this device is (by item id, with its name); `handoff()` gives the newest position of another device. See [library-format.md](library-format.md#pen-box-and-synced-settings).
+
+## Privacy (SYN-28)
+
+The server stores and forwards: space and person ids, device public keys, document tags, sizes, times, epochs, signatures and ciphertext. It never receives file names, folder names, note text, strokes, settings, device names or library names. No telemetry is sent.
+
+## Not done yet
+
+- Seeds in the platform keychain.
+- Server snapshots (`SnapshotPut`): a new device downloads every update since the start.
+- Awareness (live cursors).
+- Resumable blob uploads; blobs above 256 MiB.
+- More than one person in a space (sharing).
+- Version markers.

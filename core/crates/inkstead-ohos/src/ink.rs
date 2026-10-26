@@ -270,10 +270,8 @@ pub struct InkNotebook {
 }
 
 impl InkNotebook {
-    pub(crate) fn new(notebook: core::Notebook) -> Self {
-        InkNotebook {
-            inner: Arc::new(Mutex::new(notebook)),
-        }
+    pub(crate) fn new(notebook: Arc<Mutex<core::Notebook>>) -> Self {
+        InkNotebook { inner: notebook }
     }
 }
 
@@ -465,5 +463,15 @@ impl InkPage {
     #[napi]
     pub fn save(&self) -> Result<()> {
         self.editor().save().map_err(to_js_error)
+    }
+
+    /// Applies the changes other devices made to this page since the last
+    /// call and returns what to redraw.
+    #[napi]
+    pub fn take_remote_change(&self) -> PageChange {
+        self.editor()
+            .take_remote_change()
+            .unwrap_or_default()
+            .into()
     }
 }

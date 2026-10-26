@@ -126,6 +126,9 @@ pub struct PageEditor {
     undo: Vec<Step>,
     redo: Vec<Step>,
     history_bytes: usize,
+    /// Updates from other devices waiting for
+    /// [`PageEditor::take_remote_change`].
+    queued: Vec<Vec<u8>>,
 }
 
 impl PageEditor {
@@ -140,6 +143,7 @@ impl PageEditor {
             undo: Vec::new(),
             redo: Vec::new(),
             history_bytes: 0,
+            queued: Vec::new(),
         };
         editor.reload();
         editor
@@ -172,6 +176,50 @@ impl PageEditor {
         let mut list: Vec<&Entry> = self.entries.values().collect();
         list.sort_by(|a, b| draw_order(&a.stroke, &b.stroke));
         list
+    }
+
+    /// Keeps an update from another device (already in the log) until the
+    /// app takes it with [`PageEditor::take_remote_change`].
+    pub(crate) fn queue_remote(&mut self, update: Vec<u8>) {
+        self.queued.push(update);
+    }
+
+    pub fn has_remote_change(&self) -> bool {
+        !self.queued.is_empty()
+    }
+
+    /// Applies the updates from other devices received since the last call
+    /// and returns what to redraw. Undo history stays; steps that touch
+    /// strokes changed meanwhile only change what is still there.
+    pub fn take_remote_change(&mut self) -> Result<PageChange> {
+        if self.queued.is_empty() {
+            return Ok(PageChange::default());
+        }
+        for update in std::mem::take(&mut self.queued) {
+            self.page.apply_logged(&update)?;
+        }
+        let before: HashMap<StrokeId, Stroke> = self
+            .entries
+            .iter()
+            .map(|(id, e)| (id.clone(), e.stroke.clone()))
+            .collect();
+        self.reload();
+        let mut change = PageChange::default();
+        for (id, old) in &before {
+            match self.entries.get(id) {
+                Some(e) if &e.stroke == old => {}
+                _ => change.removed.push(id.clone()),
+            }
+        }
+        let mut added: Vec<&Entry> = self
+            .entries
+            .values()
+            .filter(|e| before.get(&e.stroke.id) != Some(&e.stroke))
+            .collect();
+        added.sort_by(|a, b| draw_order(&a.stroke, &b.stroke));
+        change.added = added.into_iter().map(|e| e.view.clone()).collect();
+        change.removed.sort();
+        Ok(change)
     }
 
     /// Every stroke, in draw order.
@@ -434,7 +482,7 @@ impl PageEditor {
 
     /// Writes only the SVG preview, when its content changed.
     pub fn write_svg(&self) -> Result<()> {
-        write_if_changed(&svg_path(self.page.path()), self.svg().as_bytes())?;
+        write_if_changed(&svg_path(&self.page.path()), self.svg().as_bytes())?;
         Ok(())
     }
 }
@@ -767,7 +815,7 @@ mod tests {
         let (_dir, mut ed) = editor();
         let a = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
         ed.save().unwrap();
-        let svg = std::fs::read_to_string(svg_path(ed.page().path())).unwrap();
+        let svg = std::fs::read_to_string(svg_path(&ed.page().path())).unwrap();
         assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"595.28pt\""));
         assert!(svg.contains(&format!("data-id=\"{}\"", a.id)));
         assert!(svg.contains("M0 60.38H595.28"));

@@ -9,21 +9,28 @@
 //! `.inkstead/crdt/`.
 
 pub mod book;
+pub mod cache;
 pub mod crdt;
 pub mod doc;
 pub mod edit;
 pub mod error;
+pub mod hlc;
 pub mod ids;
 pub mod ignore;
 pub mod index;
 pub mod ink;
 pub mod library;
+pub mod manifest;
 pub mod markdown;
+mod materialize;
+pub mod merge;
 pub mod order;
 pub mod paths;
 pub mod penbox;
 mod relink;
+mod remote;
 pub mod resolve;
+pub mod sync;
 pub mod template;
 pub mod text;
 pub mod trash;
@@ -36,16 +43,20 @@ pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;
 pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};
-pub use ids::{DeviceId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
+pub use ids::{DeviceId, ItemId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
 pub use index::api::{IndexStatus, LinkRef, SearchHit, TagCount};
 pub use ink::inkj::InkjFile;
 pub use ink::{
     Brush, Color, InkPoint, LineStyle, NewStroke, Orientation, PaperSize, Stroke, StrokeStyle, Tool,
 };
-pub use library::{Library, LibraryInfo, NotebookKind, NotebookSummary, OpenOptions};
+pub use library::{
+    ChangeKind, Handoff, Library, LibraryChange, LibraryInfo, NotebookKind, NotebookSummary,
+    Observer, OpenOptions,
+};
 pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use penbox::PenPreset;
+pub use sync::{DeviceInfo, PairingOffer, SyncState, SyncStatus, join_library, recover_library};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

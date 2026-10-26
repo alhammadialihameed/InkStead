@@ -1,0 +1,1098 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The sync engine of one library (SYN-04, SYN-05, SYN-12): one WebSocket
+//! to the server, the outbox of local updates, and updates from other
+//! devices. It runs on the core's own tokio runtime; app calls only flip
+//! flags and wake it.
+//!
+//! Connection: `Hello`, `Challenge`, `Auth`, `Welcome`, then `Subscribe`
+//! from the stored `last_seq`, then every unacknowledged outbox entry again
+//! with its `client_msg_id`. A lost connection is retried with a backoff
+//! from 0.5 s to 30 s with jitter, at once when the app reports the network
+//! is back.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock, Weak};
+use std::time::Duration;
+
+use futures_util::{SinkExt as _, StreamExt as _};
+use inkstead_sync_proto::Message as _;
+use inkstead_sync_proto::signing::{envelope_aad, envelope_signing_bytes};
+use inkstead_sync_proto::v1::{
+    self as pb, ClientMsg, ErrorCode, Kind, ServerMsg, client_msg, server_msg,
+};
+use tokio::sync::{Notify, watch};
+use tokio_tungstenite::tungstenite::Message as WsMessage;
+use yrs::updates::decoder::Decode;
+use yrs::updates::encoder::Encode;
+
+use super::config::SyncConfig;
+use super::crypto::{
+    decrypt_detached_nonce, doc_tag, encrypt_detached_nonce, library_subkey, pack_payload,
+    person_meta_key, subkey, unpack_payload, verify,
+};
+use super::http::{Api, DeviceList};
+use super::{DeviceInfo, SyncState, SyncStatus};
+use crate::cache::Cache;
+use crate::error::{Error, Result};
+use crate::library::{ChangeKind, Library};
+use crate::util::{b64_encode, now_ms};
+
+/// Key of the newest seq applied, in the cache.
+pub(crate) const LAST_SEQ_KEY: &str = "sync_last_seq";
+const MSG_COUNTER_KEY: &str = "sync_msg_counter";
+const DEVICES_KEY: &str = "sync_devices";
+const PING_EVERY: Duration = Duration::from_secs(25);
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+/// Messages sent and not yet acknowledged, at most.
+const WINDOW: usize = 512;
+/// Bytes of envelopes in one `PushBundle`, at most.
+const BUNDLE_BYTES: usize = 1 << 20;
+/// Local updates that arrive within this time go out together (SYN-04).
+const BATCH_WINDOW: Duration = Duration::from_millis(30);
+
+type Ws =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+#[derive(Debug)]
+enum End {
+    /// Closed on purpose (pause, offline, stop).
+    Closed,
+    Revoked,
+    Failed(String),
+}
+
+impl From<Error> for End {
+    fn from(e: Error) -> Self {
+        End::Failed(match e {
+            Error::Sync(m) => m,
+            other => other.to_string(),
+        })
+    }
+}
+
+struct StatusInner {
+    state: SyncState,
+    message: Option<String>,
+    last_synced_ms: i64,
+}
+
+pub(crate) struct Engine {
+    lib: Weak<Library>,
+    pub(crate) data_dir: PathBuf,
+    pub(crate) cfg: RwLock<SyncConfig>,
+    pub(crate) api: Api,
+    cache: Arc<Cache>,
+    wake: Arc<Notify>,
+    control: Notify,
+    online: AtomicBool,
+    paused: AtomicBool,
+    stopped: AtomicBool,
+    status: Mutex<StatusInner>,
+    devices: Mutex<Option<DeviceList>>,
+    live: watch::Sender<bool>,
+    blobs_busy: AtomicBool,
+    /// A blob pass was asked for while one was running.
+    blobs_again: AtomicBool,
+}
+
+impl Engine {
+    pub(crate) fn start(
+        lib: &Arc<Library>,
+        data_dir: PathBuf,
+        cfg: SyncConfig,
+    ) -> Result<Arc<Engine>> {
+        let api = Api::new(&cfg.shared.server_url)?;
+        let (live, _) = watch::channel(false);
+        let devices = lib
+            .cache
+            .get(DEVICES_KEY)
+            .and_then(|b| decode_device_cache(&b));
+        let engine = Arc::new(Engine {
+            lib: Arc::downgrade(lib),
+            data_dir,
+            cfg: RwLock::new(cfg),
+            api,
+            cache: Arc::clone(&lib.cache),
+            wake: Arc::clone(&lib.hub.outbox_wake),
+            control: Notify::new(),
+            online: AtomicBool::new(true),
+            paused: AtomicBool::new(false),
+            stopped: AtomicBool::new(false),
+            status: Mutex::new(StatusInner {
+                state: SyncState::Connecting,
+                message: None,
+                last_synced_ms: lib.cache.get_i64("sync_last_synced").unwrap_or(0),
+            }),
+            devices: Mutex::new(devices),
+            live,
+            blobs_busy: AtomicBool::new(false),
+            blobs_again: AtomicBool::new(false),
+        });
+        let run = Arc::clone(&engine);
+        super::runtime().spawn(async move { run.run().await });
+        Ok(engine)
+    }
+
+    fn lib(&self) -> Option<Arc<Library>> {
+        self.lib.upgrade()
+    }
+
+    pub(crate) fn lib_arc(&self) -> Option<Arc<Library>> {
+        self.lib.upgrade()
+    }
+
+    pub(crate) fn set_state_message(&self, state: SyncState, message: Option<String>) {
+        self.set_state(state, message);
+    }
+
+    pub(crate) fn config(&self) -> SyncConfig {
+        self.cfg.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    pub(crate) fn update_config(&self, f: impl FnOnce(&mut SyncConfig)) -> Result<()> {
+        let mut cfg = self.cfg.write().unwrap_or_else(|e| e.into_inner());
+        f(&mut cfg);
+        cfg.save(&self.data_dir)
+    }
+
+    // Control from the app.
+
+    pub(crate) fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        self.control.notify_waiters();
+        self.control.notify_one();
+    }
+
+    pub(crate) fn set_online(&self, online: bool) {
+        self.online.store(online, Ordering::SeqCst);
+        self.control.notify_waiters();
+        self.control.notify_one();
+    }
+
+    pub(crate) fn set_paused(&self, paused: bool) {
+        self.paused.store(paused, Ordering::SeqCst);
+        self.control.notify_waiters();
+        self.control.notify_one();
+    }
+
+    pub(crate) fn sync_now(&self) {
+        self.control.notify_waiters();
+        self.control.notify_one();
+        self.wake.notify_one();
+    }
+
+    /// Waits until the first catch-up after starting is done.
+    pub(crate) async fn wait_live(&self, timeout: Duration) -> bool {
+        let mut rx = self.live.subscribe();
+        tokio::time::timeout(timeout, rx.wait_for(|v| *v))
+            .await
+            .is_ok_and(|r| r.is_ok())
+    }
+
+    // Status.
+
+    pub(crate) fn status(&self) -> SyncStatus {
+        let inner = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        let device_count = self
+            .devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map_or(1, |d| d.active().count().max(1)) as u32;
+        SyncStatus {
+            state: inner.state,
+            server: Some(self.api.base.clone()),
+            pending: self.cache.outbox_len(),
+            last_synced_ms: inner.last_synced_ms,
+            device_count,
+            message: inner.message.clone(),
+        }
+    }
+
+    fn set_state(&self, state: SyncState, message: Option<String>) {
+        let changed = {
+            let mut inner = self.status.lock().unwrap_or_else(|e| e.into_inner());
+            let changed = inner.state != state || inner.message != message;
+            inner.state = state;
+            inner.message = message;
+            changed
+        };
+        if changed {
+            self.notify_status();
+        }
+    }
+
+    fn synced(&self) {
+        let now = now_ms();
+        self.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .last_synced_ms = now;
+        let _ = self.cache.set_i64("sync_last_synced", now);
+        self.notify_status();
+    }
+
+    fn notify_status(&self) {
+        if let Some(lib) = self.lib() {
+            lib.notify(ChangeKind::Status, None);
+        }
+    }
+
+    // Devices.
+
+    /// The person's devices as last read from the server.
+    pub(crate) fn devices(&self) -> Vec<DeviceInfo> {
+        let cfg = self.config();
+        let me = cfg.device().public;
+        let meta_key = person_meta_key(&cfg.shared.identity_seed());
+        let list = self
+            .devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let Some(list) = list else {
+            return vec![DeviceInfo {
+                id: b64_encode(&me),
+                name: cfg.device_name.clone(),
+                platform: cfg.platform.clone(),
+                last_seen_ms: now_ms(),
+                this_device: true,
+            }];
+        };
+        list.active()
+            .map(|d| {
+                let (name, platform) = open_meta(&meta_key, &d.sealed_meta);
+                DeviceInfo {
+                    id: b64_encode(&d.device_pk),
+                    name,
+                    platform,
+                    last_seen_ms: if d.device_pk == me {
+                        now_ms()
+                    } else {
+                        d.last_seen_ms
+                    },
+                    this_device: d.device_pk == me,
+                }
+            })
+            .collect()
+    }
+
+    pub(crate) fn device_list(&self) -> Option<DeviceList> {
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    pub(crate) async fn refresh_devices(&self) -> Result<DeviceList> {
+        let cfg = self.config();
+        let token = self.api.device_token(&cfg.device()).await?;
+        let list = self
+            .api
+            .device_list(&token, &cfg.shared.person_id())
+            .await?;
+        let _ = self.cache.set(DEVICES_KEY, &encode_device_cache(&list));
+        *self.devices.lock().unwrap_or_else(|e| e.into_inner()) = Some(list.clone());
+        self.notify_status();
+        Ok(list)
+    }
+
+    /// Fetches the keyboxes of this device and keeps every key it can open.
+    pub(crate) async fn refresh_keys(&self) -> Result<()> {
+        let cfg = self.config();
+        let token = self.api.device_token(&cfg.device()).await?;
+        let boxes = self
+            .api
+            .keyboxes(&token, &cfg.shared.space_id, &cfg.device().public)
+            .await?;
+        let opener = cfg.boxes();
+        let mut found = Vec::new();
+        for (epoch, sealed) in boxes {
+            if cfg.shared.key(epoch).is_some() {
+                continue;
+            }
+            if let Ok(key) = opener.open(&sealed)
+                && let Ok(key) = <[u8; 32]>::try_from(key.as_slice())
+            {
+                found.push((epoch, key));
+            }
+        }
+        if !found.is_empty() {
+            self.update_config(|c| {
+                for (epoch, key) in &found {
+                    c.shared.set_key(*epoch, key);
+                }
+            })?;
+        }
+        Ok(())
+    }
+
+    // The loop.
+
+    async fn run(self: Arc<Self>) {
+        let mut backoff = Duration::from_millis(500);
+        loop {
+            if self.stopped.load(Ordering::SeqCst) || self.lib().is_none() {
+                break;
+            }
+            if self.paused.load(Ordering::SeqCst) || !self.online.load(Ordering::SeqCst) {
+                self.set_state(SyncState::Offline, None);
+                self.control.notified().await;
+                continue;
+            }
+            if !self.config().registered {
+                self.set_state(SyncState::Connecting, None);
+                if let Err(e) = super::register(&self).await {
+                    let message = match e {
+                        Error::Sync(m) => m,
+                        other => other.to_string(),
+                    };
+                    let state = if message.starts_with("cannot reach") {
+                        SyncState::Offline
+                    } else {
+                        SyncState::Error
+                    };
+                    self.set_state(state, Some(message));
+                    let jitter =
+                        Duration::from_millis(u64::from(super::crypto::random::<1>()[0]) * 2);
+                    tokio::select! {
+                        _ = tokio::time::sleep(backoff + jitter) => {}
+                        _ = self.control.notified() => {}
+                    }
+                    backoff = (backoff * 2).min(Duration::from_secs(30));
+                    continue;
+                }
+            }
+            self.set_state(SyncState::Connecting, self.status_message());
+            let mut reached_live = false;
+            let end = self.session(&mut reached_live).await;
+            match end {
+                End::Closed => {}
+                End::Revoked => {
+                    self.set_state(
+                        SyncState::Error,
+                        Some("This device was removed from sync on another device.".into()),
+                    );
+                    self.stopped.store(true, Ordering::SeqCst);
+                    break;
+                }
+                End::Failed(message) => {
+                    self.set_state(SyncState::Offline, Some(message));
+                }
+            }
+            if self.stopped.load(Ordering::SeqCst) {
+                break;
+            }
+            if reached_live {
+                backoff = Duration::from_millis(500);
+            }
+            let jitter = Duration::from_millis(u64::from(super::crypto::random::<1>()[0]) * 2);
+            tokio::select! {
+                _ = tokio::time::sleep(backoff + jitter) => {}
+                _ = self.control.notified() => {}
+            }
+            backoff = (backoff * 2).min(Duration::from_secs(30));
+        }
+    }
+
+    fn status_message(&self) -> Option<String> {
+        self.status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .message
+            .clone()
+    }
+
+    async fn session(&self, reached_live: &mut bool) -> End {
+        let url = self.api.ws_url("/v1/sync");
+        let connect =
+            tokio::time::timeout(HANDSHAKE_TIMEOUT, tokio_tungstenite::connect_async(url));
+        let mut ws = match connect.await {
+            Ok(Ok((ws, _))) => ws,
+            Ok(Err(e)) => {
+                return End::Failed(format!(
+                    "Can't reach the sync server ({}).",
+                    short(&e.to_string())
+                ));
+            }
+            Err(_) => return End::Failed("The sync server did not answer in time.".into()),
+        };
+        match self.handshake(&mut ws).await {
+            Ok(()) => {}
+            Err(end) => return end,
+        }
+        let cfg = self.config();
+        let since = self.cache.get_i64(LAST_SEQ_KEY).unwrap_or(0).max(0) as u64;
+        if let Err(e) = send(
+            &mut ws,
+            client_msg::M::Sub(pb::Subscribe {
+                space_id: cfg.shared.space_id.clone(),
+                since_seq: since,
+            }),
+        )
+        .await
+        {
+            return e;
+        }
+        let mut session = Session::default();
+        let mut ping = tokio::time::interval(PING_EVERY);
+        ping.tick().await;
+        let mut retry: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
+        if let Err(e) = self.flush(&mut ws, &mut session).await {
+            return e;
+        }
+        loop {
+            if self.stopped.load(Ordering::SeqCst)
+                || self.paused.load(Ordering::SeqCst)
+                || !self.online.load(Ordering::SeqCst)
+            {
+                let _ = ws.close(None).await;
+                return End::Closed;
+            }
+            let retry_fut = async {
+                match retry.as_mut() {
+                    Some(sleep) => sleep.await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                frame = ws.next() => {
+                    let msg = match frame {
+                        Some(Ok(WsMessage::Binary(bytes))) => match ServerMsg::decode(bytes.as_ref()) {
+                            Ok(m) => m,
+                            Err(_) => return End::Failed("The sync server sent something unreadable.".into()),
+                        },
+                        Some(Ok(WsMessage::Close(frame))) => {
+                            let code = frame.as_ref().map(|f| u16::from(f.code)).unwrap_or(1000);
+                            if code == 4003 {
+                                return End::Revoked;
+                            }
+                            return End::Failed(close_message(code));
+                        }
+                        Some(Ok(_)) => continue,
+                        Some(Err(e)) => return End::Failed(format!("The connection to the sync server broke ({}).", short(&e.to_string()))),
+                        None => return End::Failed("The sync server closed the connection.".into()),
+                    };
+                    match self.handle(&mut ws, &mut session, msg, reached_live).await {
+                        Ok(Some(delay)) => retry = Some(Box::pin(tokio::time::sleep(delay))),
+                        Ok(None) => {}
+                        Err(end) => return end,
+                    }
+                }
+                _ = self.wake.notified() => {
+                    tokio::time::sleep(BATCH_WINDOW).await;
+                    if let Err(e) = self.flush(&mut ws, &mut session).await {
+                        return e;
+                    }
+                    self.notify_status();
+                }
+                _ = retry_fut => {
+                    retry = None;
+                    session.held.clear();
+                    if let Err(e) = self.flush(&mut ws, &mut session).await {
+                        return e;
+                    }
+                }
+                _ = ping.tick() => {
+                    if let Err(e) = send(&mut ws, client_msg::M::Ping(pb::Ping { time_ms: now_ms() })).await {
+                        return e;
+                    }
+                }
+                _ = self.control.notified() => {
+                    if let Err(e) = self.flush(&mut ws, &mut session).await {
+                        return e;
+                    }
+                }
+            }
+        }
+    }
+
+    async fn handshake(&self, ws: &mut Ws) -> std::result::Result<(), End> {
+        send(
+            ws,
+            client_msg::M::Hello(pb::Hello {
+                protocol_versions: vec![inkstead_sync_proto::PROTOCOL_VERSION],
+                client: concat!("inkstead-core/", env!("CARGO_PKG_VERSION")).into(),
+            }),
+        )
+        .await?;
+        let challenge = match recv(ws).await? {
+            server_msg::M::Ch(ch) => ch,
+            other => return Err(unexpected(other)),
+        };
+        let cfg = self.config();
+        let device = cfg.device();
+        let time_ms = now_ms();
+        let signature = self.api.auth_signature(&device, &challenge.nonce, time_ms);
+        send(
+            ws,
+            client_msg::M::Auth(pb::Auth {
+                device_pk: device.public.to_vec(),
+                time_ms,
+                server_url: self.api.base.clone(),
+                signature,
+            }),
+        )
+        .await?;
+        match recv(ws).await? {
+            server_msg::M::Welcome(w) => {
+                self.api.set_token(w.token, w.token_expires_ms);
+                let skew = (w.server_time_ms - now_ms()).abs();
+                if skew > 5 * 60_000 {
+                    self.set_state(
+                        SyncState::Connecting,
+                        Some(format!(
+                            "This device's clock is off by about {} minutes.",
+                            skew / 60_000
+                        )),
+                    );
+                }
+                Ok(())
+            }
+            other => Err(unexpected(other)),
+        }
+    }
+
+    fn next_msg_id(&self) -> Result<u64> {
+        let next = match self.cache.get_i64(MSG_COUNTER_KEY) {
+            Some(n) => n + 1,
+            // A fresh cache: start far from ids an earlier cache used.
+            None => now_ms() << 10,
+        };
+        self.cache.set_i64(MSG_COUNTER_KEY, next)?;
+        Ok(next as u64)
+    }
+
+    /// Builds the envelope for one update.
+    fn envelope(
+        &self,
+        cfg: &SyncConfig,
+        doc: &str,
+        update_v1: &[u8],
+        msg: u64,
+    ) -> Result<pb::Envelope> {
+        let epoch = cfg.shared.current_epoch();
+        let key = cfg
+            .shared
+            .key(epoch)
+            .ok_or_else(|| Error::Sync("no library key".into()))?;
+        let tag_key = cfg
+            .shared
+            .tag_key()
+            .ok_or_else(|| Error::Sync("no library key".into()))?;
+        let update = yrs::Update::decode_v1(update_v1)
+            .map_err(|e| Error::Sync(format!("unreadable local update: {e}")))?
+            .encode_v2();
+        let payload = pack_payload(doc, &update);
+        let device = cfg.device();
+        let tag = doc_tag(&tag_key, doc);
+        let kind = Kind::Update as i32;
+        let aad = envelope_aad(&cfg.shared.space_id, &tag, &device.public, msg, epoch, kind);
+        let (nonce, ciphertext) =
+            encrypt_detached_nonce(&library_subkey(&key, subkey::DOC), &payload, &aad)?;
+        let mut env = pb::Envelope {
+            seq: 0,
+            space_id: cfg.shared.space_id.clone(),
+            doc_tag: tag.to_vec(),
+            sender_device: device.public.to_vec(),
+            client_msg_id: msg,
+            key_epoch: epoch,
+            kind,
+            nonce,
+            ciphertext,
+            signature: Vec::new(),
+        };
+        env.signature = device.sign(&envelope_signing_bytes(&env));
+        Ok(env)
+    }
+
+    /// Sends outbox entries that are not on their way yet.
+    async fn flush(&self, ws: &mut Ws, session: &mut Session) -> std::result::Result<(), End> {
+        if session.inflight.len() >= WINDOW {
+            return Ok(());
+        }
+        let mut entries = self.cache.outbox(4 * WINDOW)?;
+        // Unsent updates of one document go out as one.
+        let mut unsent: HashMap<String, Vec<usize>> = HashMap::new();
+        for (i, e) in entries.iter().enumerate() {
+            if e.msg == 0 {
+                unsent.entry(e.doc.clone()).or_default().push(i);
+            }
+        }
+        if unsent.values().any(|v| v.len() > 1) {
+            let mut ids = Vec::new();
+            let mut merged = Vec::new();
+            let mut docs: Vec<(&String, &Vec<usize>)> = unsent.iter().collect();
+            docs.sort_by_key(|(_, v)| v[0]);
+            for (doc, idx) in docs {
+                let updates: Vec<&[u8]> = idx.iter().map(|&i| entries[i].data.as_slice()).collect();
+                let data = if updates.len() == 1 {
+                    updates[0].to_vec()
+                } else {
+                    yrs::merge_updates_v1(&updates)
+                        .map_err(|e| Error::Sync(format!("cannot merge updates: {e}")))?
+                };
+                ids.extend(idx.iter().map(|&i| entries[i].id));
+                merged.push((doc.clone(), data, entries[idx[0]].created));
+            }
+            self.cache.replace_outbox(&ids, &merged)?;
+            entries = self.cache.outbox(4 * WINDOW)?;
+        }
+        let cfg = self.config();
+        let mut bundle: Vec<pb::Envelope> = Vec::new();
+        let mut bytes = 0;
+        for entry in entries {
+            if session.inflight.len() >= WINDOW {
+                break;
+            }
+            if session.inflight.values().any(|id| *id == entry.id)
+                || session.held.contains(&entry.id)
+            {
+                continue;
+            }
+            let msg = if entry.msg == 0 {
+                let msg = self.next_msg_id()?;
+                self.cache.set_outbox_msg(entry.id, msg)?;
+                msg
+            } else {
+                entry.msg
+            };
+            let env = match self.envelope(&cfg, &entry.doc, &entry.data, msg) {
+                Ok(env) => env,
+                Err(_) => {
+                    // An update that can't be read never will be.
+                    self.cache.remove_outbox(&[entry.id])?;
+                    continue;
+                }
+            };
+            session.inflight.insert(msg, entry.id);
+            session.manifest_sent |= entry.doc == crate::manifest::MANIFEST_DOC;
+            bytes += env.ciphertext.len() + 200;
+            bundle.push(env);
+            if bytes >= BUNDLE_BYTES {
+                send_bundle(ws, std::mem::take(&mut bundle)).await?;
+                bytes = 0;
+            }
+        }
+        if !bundle.is_empty() {
+            send_bundle(ws, bundle).await?;
+        }
+        Ok(())
+    }
+
+    /// Handles one server message. Returns a delay after which held
+    /// messages are sent again.
+    async fn handle(
+        &self,
+        ws: &mut Ws,
+        session: &mut Session,
+        msg: ServerMsg,
+        reached_live: &mut bool,
+    ) -> std::result::Result<Option<Duration>, End> {
+        let Some(m) = msg.m else { return Ok(None) };
+        match m {
+            server_msg::M::Entries(entries) => {
+                self.receive(entries).await?;
+            }
+            server_msg::M::Space(info) => {
+                let cfg = self.config();
+                if info.key_epoch > cfg.shared.current_epoch()
+                    && let Err(e) = self.refresh_keys().await
+                {
+                    self.set_state(SyncState::Online, Some(short(&e.to_string())));
+                }
+                if info.live && !*reached_live {
+                    *reached_live = true;
+                    self.set_state(SyncState::Online, None);
+                    self.synced();
+                    let _ = self.live.send(true);
+                    if let Err(e) = self.refresh_devices().await {
+                        self.set_state(SyncState::Online, Some(short(&e.to_string())));
+                    }
+                    self.run_blobs();
+                }
+            }
+            server_msg::M::Ack(ack) => {
+                if let Some(id) = session.inflight.remove(&ack.client_msg_id) {
+                    self.cache.remove_outbox(&[id])?;
+                }
+                if session.inflight.is_empty() {
+                    self.synced();
+                    if std::mem::take(&mut session.manifest_sent) {
+                        self.run_blobs();
+                    }
+                    self.flush(ws, session).await?;
+                } else if session.inflight.len() < WINDOW / 2 {
+                    self.flush(ws, session).await?;
+                }
+            }
+            server_msg::M::Err(err) => return self.server_error(session, err).await,
+            server_msg::M::Revoked(_) => return Err(End::Revoked),
+            server_msg::M::Devices(_) => {
+                let _ = self.refresh_devices().await;
+            }
+            server_msg::M::Quota(q) => {
+                if q.bytes_limit > 0 && q.bytes_used >= q.bytes_limit {
+                    self.set_state(
+                        SyncState::Online,
+                        Some("The sync server's storage for this library is full.".into()),
+                    );
+                }
+            }
+            server_msg::M::Pong(_)
+            | server_msg::M::Aw(_)
+            | server_msg::M::Ch(_)
+            | server_msg::M::Welcome(_) => {}
+        }
+        Ok(None)
+    }
+
+    async fn server_error(
+        &self,
+        session: &mut Session,
+        err: pb::Error,
+    ) -> std::result::Result<Option<Duration>, End> {
+        let code = ErrorCode::try_from(err.code).unwrap_or(ErrorCode::Unspecified);
+        let entry = (err.client_msg_id != 0)
+            .then(|| session.inflight.remove(&err.client_msg_id))
+            .flatten();
+        match code {
+            ErrorCode::RateLimited | ErrorCode::Unavailable => {
+                if let Some(id) = entry {
+                    session.held.insert(id);
+                }
+                Ok(Some(Duration::from_millis(u64::from(
+                    err.retry_after_ms.max(1000),
+                ))))
+            }
+            ErrorCode::StaleEpoch => {
+                if let Some(id) = entry {
+                    session.held.insert(id);
+                }
+                self.refresh_keys().await?;
+                Ok(Some(Duration::from_millis(10)))
+            }
+            ErrorCode::TooLarge | ErrorCode::BadMessage | ErrorCode::BadSignature => {
+                if let Some(id) = entry {
+                    self.cache.remove_outbox(&[id])?;
+                    self.set_state(
+                        SyncState::Online,
+                        Some(format!("A change could not be sent: {}", err.message)),
+                    );
+                    Ok(None)
+                } else {
+                    Err(End::Failed(format!(
+                        "The sync server refused the connection: {}",
+                        err.message
+                    )))
+                }
+            }
+            ErrorCode::Quota => {
+                if let Some(id) = entry {
+                    session.held.insert(id);
+                }
+                self.set_state(SyncState::Error, Some("The sync server's storage for this library is full. Changes stay on this device.".into()));
+                Ok(Some(Duration::from_secs(300)))
+            }
+            ErrorCode::Forbidden | ErrorCode::NotFound => {
+                if let Some(id) = entry {
+                    session.held.insert(id);
+                }
+                Err(End::Failed(if code == ErrorCode::NotFound {
+                    "This library no longer exists on the sync server.".into()
+                } else {
+                    "This device may not change this library on the sync server.".into()
+                }))
+            }
+            ErrorCode::Revoked => Err(End::Revoked),
+            _ => Err(End::Failed(format!(
+                "The sync server reported an error: {}",
+                err.message
+            ))),
+        }
+    }
+
+    /// Checks, decrypts and applies a batch from the server.
+    async fn receive(&self, entries: pb::Entries) -> std::result::Result<(), End> {
+        let mut cfg = self.config();
+        let me = cfg.device().public.to_vec();
+        let mut updates: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut refreshed_devices = false;
+        let mut refreshed_keys = false;
+        for env in &entries.entries {
+            if env.sender_device == me || env.space_id != cfg.shared.space_id {
+                continue;
+            }
+            let kind = Kind::try_from(env.kind).unwrap_or(Kind::Unspecified);
+            if !matches!(kind, Kind::Update | Kind::Snapshot) {
+                continue;
+            }
+            if !verify(
+                &env.sender_device,
+                &envelope_signing_bytes(env),
+                &env.signature,
+            ) {
+                continue;
+            }
+            let known = self
+                .device_list()
+                .is_some_and(|l| l.devices.iter().any(|d| d.device_pk == env.sender_device));
+            if !known && !refreshed_devices {
+                refreshed_devices = true;
+                let _ = self.refresh_devices().await;
+            }
+            if !self
+                .device_list()
+                .is_some_and(|l| l.devices.iter().any(|d| d.device_pk == env.sender_device))
+            {
+                continue;
+            }
+            if cfg.shared.key(env.key_epoch).is_none() && !refreshed_keys {
+                refreshed_keys = true;
+                let _ = self.refresh_keys().await;
+                cfg = self.config();
+            }
+            let (Some(key), Some(tag_key)) = (cfg.shared.key(env.key_epoch), cfg.shared.tag_key())
+            else {
+                continue;
+            };
+            let aad = envelope_aad(
+                &env.space_id,
+                &env.doc_tag,
+                &env.sender_device,
+                env.client_msg_id,
+                env.key_epoch,
+                env.kind,
+            );
+            let Ok(payload) = decrypt_detached_nonce(
+                &library_subkey(&key, subkey::DOC),
+                &env.nonce,
+                &env.ciphertext,
+                &aad,
+            ) else {
+                continue;
+            };
+            let Some((doc, update_v2)) = unpack_payload(&payload) else {
+                continue;
+            };
+            // A message moved to another document by the server is refused.
+            if doc_tag(&tag_key, &doc).as_slice() != env.doc_tag.as_slice() {
+                continue;
+            }
+            let Ok(update) = yrs::Update::decode_v2(&update_v2) else {
+                continue;
+            };
+            updates.push((doc, update.encode_v1()));
+        }
+        if !updates.is_empty() {
+            let Some(lib) = self.lib() else {
+                return Err(End::Closed);
+            };
+            let applied = tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
+                .await
+                .map_err(|_| End::Failed("applying changes failed".into()))?;
+            if let Err(e) = applied {
+                return Err(End::Failed(format!(
+                    "Changes from another device could not be saved: {e}"
+                )));
+            }
+            self.run_blobs();
+        }
+        if entries.through_seq > 0 {
+            self.cache
+                .set_i64(LAST_SEQ_KEY, entries.through_seq as i64)?;
+        }
+        self.synced();
+        Ok(())
+    }
+
+    /// Uploads and downloads files in the background (SYN-18).
+    pub(crate) fn run_blobs(&self) {
+        let Some(lib) = self.lib() else { return };
+        if self.blobs_busy.swap(true, Ordering::SeqCst) {
+            self.blobs_again.store(true, Ordering::SeqCst);
+            return;
+        }
+        let Some(engine) = lib.sync_engine() else {
+            self.blobs_busy.store(false, Ordering::SeqCst);
+            return;
+        };
+        super::runtime().spawn(async move {
+            loop {
+                engine.blobs_again.store(false, Ordering::SeqCst);
+                let result = super::blobs::pass(&engine).await;
+                if let Err(e) = result {
+                    engine.set_state(engine.status().state, Some(short(&e.to_string())));
+                    break;
+                }
+                if !engine.blobs_again.load(Ordering::SeqCst) {
+                    break;
+                }
+            }
+            engine.blobs_busy.store(false, Ordering::SeqCst);
+        });
+    }
+}
+
+#[derive(Default)]
+struct Session {
+    /// client_msg_id to outbox row, for messages not acknowledged yet.
+    inflight: HashMap<u64, i64>,
+    /// Outbox rows held back until a retry.
+    held: HashSet<i64>,
+    /// A manifest update went out: new files may need uploading once the
+    /// server has it.
+    manifest_sent: bool,
+}
+
+async fn send(ws: &mut Ws, m: client_msg::M) -> std::result::Result<(), End> {
+    let bytes = ClientMsg { m: Some(m) }.encode_to_vec();
+    ws.send(WsMessage::Binary(bytes.into())).await.map_err(|e| {
+        End::Failed(format!(
+            "The connection to the sync server broke ({}).",
+            short(&e.to_string())
+        ))
+    })
+}
+
+async fn send_bundle(ws: &mut Ws, mut envs: Vec<pb::Envelope>) -> std::result::Result<(), End> {
+    if envs.len() == 1 {
+        let env = envs.pop();
+        return send(ws, client_msg::M::Push(pb::Push { env })).await;
+    }
+    send(ws, client_msg::M::Bundle(pb::PushBundle { envs })).await
+}
+
+async fn recv(ws: &mut Ws) -> std::result::Result<server_msg::M, End> {
+    loop {
+        let frame = tokio::time::timeout(HANDSHAKE_TIMEOUT, ws.next())
+            .await
+            .map_err(|_| End::Failed("The sync server did not answer in time.".into()))?;
+        match frame {
+            Some(Ok(WsMessage::Binary(bytes))) => {
+                let msg = ServerMsg::decode(bytes.as_ref()).map_err(|_| {
+                    End::Failed("The sync server sent something unreadable.".into())
+                })?;
+                match msg.m {
+                    Some(server_msg::M::Revoked(_)) => return Err(End::Revoked),
+                    Some(server_msg::M::Err(e)) => {
+                        let code = ErrorCode::try_from(e.code).unwrap_or(ErrorCode::Unspecified);
+                        if code == ErrorCode::Revoked {
+                            return Err(End::Revoked);
+                        }
+                        return Err(End::Failed(if code == ErrorCode::AuthFailed {
+                            "The sync server does not know this device.".into()
+                        } else {
+                            format!("The sync server refused the connection: {}", e.message)
+                        }));
+                    }
+                    Some(m) => return Ok(m),
+                    None => continue,
+                }
+            }
+            Some(Ok(WsMessage::Close(frame))) => {
+                let code = frame.as_ref().map(|f| u16::from(f.code)).unwrap_or(1000);
+                if code == 4003 {
+                    return Err(End::Revoked);
+                }
+                return Err(End::Failed(close_message(code)));
+            }
+            Some(Ok(_)) => continue,
+            Some(Err(e)) => {
+                return Err(End::Failed(format!(
+                    "The connection to the sync server broke ({}).",
+                    short(&e.to_string())
+                )));
+            }
+            None => return Err(End::Failed("The sync server closed the connection.".into())),
+        }
+    }
+}
+
+fn unexpected(m: server_msg::M) -> End {
+    let _ = m;
+    End::Failed("The sync server answered out of order.".into())
+}
+
+fn close_message(code: u16) -> String {
+    match code {
+        4001 => "The sync server does not know this device.".into(),
+        4008 => "This device fell behind; reconnecting.".into(),
+        4029 => "The sync server is busy; trying again soon.".into(),
+        1012 => "The sync server is restarting.".into(),
+        _ => "The sync server closed the connection.".into(),
+    }
+}
+
+fn short(text: &str) -> String {
+    text.chars().take(160).collect()
+}
+
+/// Name and platform from a device list entry's sealed meta.
+pub(crate) fn open_meta(key: &[u8; 32], sealed: &[u8]) -> (String, String) {
+    super::crypto::decrypt(key, sealed, b"inkstead-device-meta-v1")
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .map(|v| {
+            (
+                v["name"].as_str().unwrap_or("").to_owned(),
+                v["platform"].as_str().unwrap_or("").to_owned(),
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// Sealed meta for a device list entry.
+pub(crate) fn seal_meta(key: &[u8; 32], name: &str, platform: &str) -> Result<Vec<u8>> {
+    let json = serde_json::json!({ "name": name, "platform": platform }).to_string();
+    super::crypto::encrypt(key, json.as_bytes(), b"inkstead-device-meta-v1")
+}
+
+fn encode_device_cache(list: &DeviceList) -> Vec<u8> {
+    let devices: Vec<serde_json::Value> = list
+        .devices
+        .iter()
+        .map(|d| {
+            serde_json::json!({
+                "pk": b64_encode(&d.device_pk),
+                "box": b64_encode(&d.box_pk),
+                "meta": b64_encode(&d.sealed_meta),
+                "seen": d.last_seen_ms,
+                "revoked": d.revoked,
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "devices": devices,
+        "next": list.next_idx,
+        "head": b64_encode(&list.head_hash),
+    })
+    .to_string()
+    .into_bytes()
+}
+
+fn decode_device_cache(bytes: &[u8]) -> Option<DeviceList> {
+    use crate::util::b64_decode;
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let devices = v["devices"]
+        .as_array()?
+        .iter()
+        .filter_map(|d| {
+            Some(super::http::ListedDevice {
+                device_pk: b64_decode(d["pk"].as_str()?)?,
+                box_pk: b64_decode(d["box"].as_str()?)?,
+                sealed_meta: b64_decode(d["meta"].as_str()?)?,
+                last_seen_ms: d["seen"].as_i64().unwrap_or(0),
+                revoked: d["revoked"].as_bool().unwrap_or(false),
+            })
+        })
+        .collect();
+    Some(DeviceList {
+        devices,
+        next_idx: v["next"].as_u64().unwrap_or(0),
+        head_hash: b64_decode(v["head"].as_str().unwrap_or("")).unwrap_or_default(),
+    })
+}

@@ -5,6 +5,7 @@ import darkPagesTest from './DarkPages.test';
 import inkEditorTest from './InkEditor.test';
 import libraryTest from './Library.test';
 import markdownTest from './Markdown.test';
+import syncTest from './Sync.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -12,4 +13,5 @@ export default function testsuite() {
   libraryTest();
   markdownTest();
   darkPagesTest();
+  syncTest();
 }

@@ -7,12 +7,16 @@ plugins {
 
 /**
  * True when scripts/build-core.sh has generated bindings with the API NativeCore uses: the M1 ink
- * API and the M2 library, Markdown and search API. Older bindings fall back to the stub.
+ * API, the M2 library, Markdown and search API, and the M2b sync API. Older bindings fall back
+ * to the stub.
  */
 val hasCoreBindings: Boolean = providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("strokeOutline", "markdownSpans", "listFolder", "quickSwitch").all { name ->
+        listOf(
+            "strokeOutline", "markdownSpans", "listFolder", "quickSwitch",
+            "openLibraryWith", "joinLibrary", "syncStatus", "takeRemoteEdits",
+        ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
@@ -79,6 +83,12 @@ dependencies {
             type = "aar"
         }
     }
+    // Pairing and device confirmation (M2b).
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.biometric)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

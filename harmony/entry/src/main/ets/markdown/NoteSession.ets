@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, InkNote } from 'libinkstead_ohos.so';
+import { InkLibrary, InkNote, TextEdit } from 'libinkstead_ohos.so';
 import { bumpLibrary } from '../common/Breakpoints';
 import { errorText } from '../core/CoreBridge';
+import { applyEdits } from '../core/SyncModel';
 
 const SAVE_DELAY_MS = 800;
 
@@ -93,6 +94,40 @@ export class NoteSession {
 
   canRedo(): boolean {
     return this.note?.canRedo() ?? false;
+  }
+
+  /**
+   * Edits from other devices since the last call, already applied to `text`. The core merged
+   * them into the note, so they are not unsaved local edits. Empty when there are none.
+   */
+  takeRemoteEdits(): TextEdit[] {
+    const note = this.note;
+    if (note === undefined || typeof note.takeRemoteEdits !== 'function') {
+      return [];
+    }
+    const before = this.text;
+    let edits: TextEdit[] = [];
+    try {
+      edits = note.takeRemoteEdits().map((e: TextEdit): TextEdit => {
+        return { start: Number(e.start), len: Number(e.len), text: e.text };
+      });
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'note remote edits failed: %{public}s', errorText(e));
+    }
+    if (edits.length > 0) {
+      this.text = applyEdits(before, edits);
+    }
+    // If the mirror and the note ever disagree, the note wins as one whole-text edit.
+    try {
+      const actual = note.text();
+      if (actual !== this.text) {
+        edits = [{ start: 0, len: before.length, text: actual }];
+        this.text = actual;
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'note text failed: %{public}s', errorText(e));
+    }
+    return edits;
   }
 
   /** The path changed (rename or move); the note object stays valid in the core. */

@@ -16,6 +16,8 @@ struct AppSidebar: View {
     let selection: SidebarSelection
     let onSelect: (SidebarSelection) -> Void
     let onSettings: () -> Void
+    /// Opens Settings at Sync and devices.
+    var onSyncSettings: () -> Void = {}
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -36,7 +38,7 @@ struct AppSidebar: View {
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            SyncCard(onSettings: onSettings)
+            SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings)
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.bottom, Tokens.Spacing.s4)
@@ -345,61 +347,5 @@ private struct SidebarSearchButton: View {
         .accessibilityLabel(Text("Search"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("sidebar.search")
-    }
-}
-
-/// Sync status and the settings gear, at the foot of the sidebar.
-private struct SyncCard: View {
-    let onSettings: () -> Void
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: "ipad")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onAccentContainer)
-                    .frame(width: 32, height: 32)
-                    .background(
-                        RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
-                            .fill(colors.accentContainer)
-                    )
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("On this iPad")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurface)
-                    Text("Saved as files")
-                        .font(.caption)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
-
-            Button(action: onSettings) {
-                Image(systemName: "gearshape")
-                    .font(.body)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(",", modifiers: .command)
-            .accessibilityLabel(Text("Settings"))
-            .accessibilityIdentifier("settings.open")
-        }
-        .padding(.leading, Tokens.Spacing.s2)
-        .padding(.vertical, Tokens.Spacing.s1)
-        .padding(.trailing, Tokens.Spacing.s1)
-        .background(
-            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .fill(colors.surfaceRaised)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
-        )
     }
 }

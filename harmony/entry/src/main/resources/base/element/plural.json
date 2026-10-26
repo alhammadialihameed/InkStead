@@ -38,6 +38,32 @@
           "value": "%d files imported"
         }
       ]
+    },
+    {
+      "name": "sync_pending",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d change waiting"
+        },
+        {
+          "quantity": "other",
+          "value": "%d changes waiting"
+        }
+      ]
+    },
+    {
+      "name": "sync_devices",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d device"
+        },
+        {
+          "quantity": "other",
+          "value": "%d devices"
+        }
+      ]
     }
   ]
 }

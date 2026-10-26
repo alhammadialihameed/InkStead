@@ -10,6 +10,11 @@
 //!   saved; until then the defaults are shown and nothing is written).
 //! - `penbox` (map): preset id to a nested map with `name`, `order` (order
 //!   key) and `style` (the same value as a stroke's `style` in a page).
+//! - `values` (map): synced app settings (SYN-10), key to a JSON string
+//!   (`theme`, `language`, `darkPages`, `editor.mode`, ...).
+//! - `positions` (map): device id to a nested map with `item` (item id),
+//!   `path`, `page` (page id or `""`), `at` (Unix ms) and `device` (device
+//!   name): where each device was last (SYN-11).
 
 use std::sync::Arc;
 
@@ -109,6 +114,19 @@ pub(crate) struct Settings {
     state: DocState,
     meta: MapRef,
     penbox: MapRef,
+    values: MapRef,
+    positions: MapRef,
+}
+
+/// Where a device was last (SYN-11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Position {
+    pub device: String,
+    pub device_name: String,
+    pub item: String,
+    pub path: String,
+    pub page: Option<String>,
+    pub at_ms: i64,
 }
 
 impl Settings {
@@ -118,16 +136,85 @@ impl Settings {
             roots = Some((
                 doc.get_or_insert_map("meta"),
                 doc.get_or_insert_map("penbox"),
+                doc.get_or_insert_map("values"),
+                doc.get_or_insert_map("positions"),
             ));
         })?;
-        let Some((meta, penbox)) = roots else {
+        let Some((meta, penbox, values, positions)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(Settings {
             state,
             meta,
             penbox,
+            values,
+            positions,
         })
+    }
+
+    /// A synced setting (a JSON string), if set.
+    pub fn value(&self, key: &str) -> Option<String> {
+        get_str(&self.values, &self.state.doc.transact(), key)
+    }
+
+    pub fn set_value(&self, log: &CrdtLog, key: &str, value: &str) -> Result<()> {
+        if key.is_empty() || key.len() > 128 {
+            return Err(Error::InvalidArgument(format!(
+                "{key:?} is not a setting name"
+            )));
+        }
+        if self.value(key).as_deref() == Some(value) {
+            return Ok(());
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            self.values.insert(&mut txn, key, any_string(value));
+        }
+        self.state.flush(log)
+    }
+
+    /// Every device's last position.
+    pub fn positions(&self) -> Vec<Position> {
+        let txn = self.state.doc.transact();
+        self.positions
+            .iter(&txn)
+            .filter_map(|(device, value)| {
+                let Out::YMap(m) = value else { return None };
+                Some(Position {
+                    device: device.to_owned(),
+                    device_name: get_str(&m, &txn, "device").unwrap_or_default(),
+                    item: get_str(&m, &txn, "item").unwrap_or_default(),
+                    path: get_str(&m, &txn, "path").unwrap_or_default(),
+                    page: get_str(&m, &txn, "page").filter(|p| !p.is_empty()),
+                    at_ms: crate::doc::get_i64(&m, &txn, "at").unwrap_or(0),
+                })
+            })
+            .collect()
+    }
+
+    pub fn set_position(&self, log: &CrdtLog, position: &Position) -> Result<()> {
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            let fields = [
+                ("item", any_string(&position.item)),
+                ("path", any_string(&position.path)),
+                ("page", any_string(position.page.as_deref().unwrap_or(""))),
+                ("at", Any::from(position.at_ms)),
+                ("device", any_string(&position.device_name)),
+            ];
+            self.positions.insert(
+                &mut txn,
+                position.device.as_str(),
+                MapPrelim::from_iter(fields.into_iter().map(|(k, v)| (k, In::Any(v)))),
+            );
+        }
+        self.state.flush(log)
+    }
+
+    /// Applies an update from another device that is already in the log.
+    pub fn apply_logged(&self, update: &[u8]) -> Result<()> {
+        self.state.apply_logged(update)
     }
 
     pub fn pen_presets(&self) -> Vec<PenPreset> {

@@ -32,6 +32,8 @@ class NavigationTest {
     fun documentsRoundTrip() {
         val docs = listOf(
             OpenDoc.Notebook("b-01J"),
+            OpenDoc.Notebook("b-01J", path = "School/Biology|2.inkn", pageId = "p-7"),
+            OpenDoc.Notebook("b-01J", path = "Biology.inkn"),
             OpenDoc.Note("A/B: notes.md"),
             OpenDoc.Note("Plan.md", line = 12),
         )

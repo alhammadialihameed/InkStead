@@ -11,17 +11,25 @@
 //! segment file   "INKSTLOG" (8 bytes), format version u32 LE (= 1), records...
 //! record         payload length u32 LE, payload, CRC-32C of the payload u32 LE
 //! payload        kind u8, doc id length u16 LE, doc id (UTF-8), data
+//! pack file      "INKSTPAK" (8 bytes), format version u32 LE (= 1), records...
 //! ```
+//!
+//! Packs (SYN-03) hold the compacted state of many documents, one `packed`
+//! record each (a zstd-compressed Yrs update). The log keeps an index of
+//! where each document's records are, so loading a document reads only its
+//! own records.
 
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::error::{Error, IoContext, Result};
 use crate::ids::DeviceId;
 
 pub const MAGIC: &[u8; 8] = b"INKSTLOG";
+pub const PACK_MAGIC: &[u8; 8] = b"INKSTPAK";
 pub const LOG_VERSION: u32 = 1;
 const HEADER_LEN: u64 = 12;
 /// A new segment is started once the current one reaches this size.
@@ -37,6 +45,26 @@ pub enum RecordKind {
     Checkpoint = 2,
     /// The full state of a document as one Yrs update (v1 encoding).
     Snapshot = 3,
+    /// In packs: the compacted state of a document, a zstd-compressed Yrs
+    /// update (v1 encoding).
+    Packed = 4,
+}
+
+fn is_content(kind: u8) -> bool {
+    kind == RecordKind::Update as u8
+        || kind == RecordKind::Snapshot as u8
+        || kind == RecordKind::Packed as u8
+}
+
+/// Called by the log for things the rest of the core reacts to: local
+/// changes the sync engine sends, and files the core writes (so they are
+/// not mistaken for changes made outside Inkstead).
+pub trait LogHooks: Send + Sync {
+    /// A local transaction changed `doc_id` (Yrs v1 update). Called inside
+    /// the transaction's commit; it must not touch the document.
+    fn local_update(&self, doc_id: &str, update: &[u8]);
+    /// The core wrote `bytes` to `path` (an absolute path in the library).
+    fn file_written(&self, path: &Path, bytes: &[u8]);
 }
 
 /// One record read from a segment.
@@ -86,6 +114,35 @@ fn segment_number(name: &str) -> Option<u32> {
         .ok()
 }
 
+fn pack_name(n: u32) -> String {
+    format!("pack-{n:06}.pack")
+}
+
+fn pack_number(name: &str) -> Option<u32> {
+    name.strip_prefix("pack-")?
+        .strip_suffix(".pack")?
+        .parse()
+        .ok()
+}
+
+/// Pack files in a device folder, sorted by number.
+fn packs(dir: &Path) -> Result<Vec<(u32, PathBuf)>> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e).at(dir),
+    };
+    let mut out = Vec::new();
+    for entry in entries {
+        let entry = entry.at(dir)?;
+        if let Some(n) = entry.file_name().to_str().and_then(pack_number) {
+            out.push((n, entry.path()));
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
 /// Segment files in a device folder, sorted by number.
 fn segments(dir: &Path) -> Result<Vec<(u32, PathBuf)>> {
     let entries = match fs::read_dir(dir) {
@@ -108,11 +165,18 @@ fn segments(dir: &Path) -> Result<Vec<(u32, PathBuf)>> {
 /// damaged record (a crash during a write); the second value is the length
 /// of the valid prefix of the file.
 pub fn parse_segment(bytes: &[u8], path: &Path) -> Result<(Vec<Record>, u64)> {
+    let (records, valid) = parse_located(bytes, path, HEADER_LEN)?;
+    Ok((records.into_iter().map(|(_, r)| r).collect(), valid))
+}
+
+/// Like [`parse_segment`], starting at byte `from` (after the header), and
+/// with the offset of each record's data.
+fn parse_located(bytes: &[u8], path: &Path, from: u64) -> Result<(Vec<(u64, Record)>, u64)> {
     if bytes.len() < HEADER_LEN as usize {
         // An empty or torn header: nothing valid in the file yet.
         return Ok((Vec::new(), 0));
     }
-    if &bytes[..8] != MAGIC {
+    if &bytes[..8] != MAGIC && &bytes[..8] != PACK_MAGIC {
         return Err(Error::Format {
             path: path.to_owned(),
             message: "not an Inkstead CRDT log segment".into(),
@@ -126,7 +190,7 @@ pub fn parse_segment(bytes: &[u8], path: &Path) -> Result<(Vec<Record>, u64)> {
         });
     }
     let mut records = Vec::new();
-    let mut pos = HEADER_LEN as usize;
+    let mut pos = from.max(HEADER_LEN) as usize;
     while let Some(len_bytes) = bytes.get(pos..pos + 4) {
         let len = u32::from_le_bytes(len_bytes.try_into().unwrap_or_default()) as usize;
         let start = pos + 4;
@@ -142,7 +206,8 @@ pub fn parse_segment(bytes: &[u8], path: &Path) -> Result<(Vec<Record>, u64)> {
         let Some(record) = parse_payload(payload) else {
             break;
         };
-        records.push(record);
+        let data_offset = (start + 3 + record.doc_id.len()) as u64;
+        records.push((data_offset, record));
         pos = start + len + 4;
     }
     Ok((records, pos as u64))
@@ -182,11 +247,76 @@ struct Writer {
     len: u64,
 }
 
+/// Where a record's data is: file, byte offset and length of the data.
+#[derive(Clone, Debug)]
+struct Loc {
+    file: Arc<PathBuf>,
+    offset: u64,
+    len: u32,
+    kind: u8,
+}
+
+/// Which records of which files are known.
+#[derive(Default)]
+struct Index {
+    /// Files read so far, with a shared copy of the path and how many
+    /// bytes of each.
+    files: HashMap<PathBuf, (Arc<PathBuf>, u64)>,
+    docs: HashMap<String, Vec<Loc>>,
+    built: bool,
+}
+
+impl Index {
+    fn add_file(&mut self, path: &Path) -> Result<()> {
+        let (key, done) = match self.files.get(path) {
+            Some((k, done)) => (Arc::clone(k), *done),
+            None => (Arc::new(path.to_owned()), 0),
+        };
+        let bytes = match fs::read(path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e).at(path),
+        };
+        if (bytes.len() as u64) <= done {
+            return Ok(());
+        }
+        let (records, valid) = parse_located(&bytes, path, done)?;
+        for (offset, r) in records {
+            if !is_content(r.kind) {
+                continue;
+            }
+            self.docs.entry(r.doc_id).or_default().push(Loc {
+                file: Arc::clone(&key),
+                offset,
+                len: r.data.len() as u32,
+                kind: r.kind,
+            });
+        }
+        self.files.insert(path.to_owned(), (key, valid.max(done)));
+        Ok(())
+    }
+}
+
+/// Size of the log, for diagnostics and compaction.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LogStats {
+    /// Bytes in this device's segments.
+    pub own_segment_bytes: u64,
+    /// Records in this device's segments.
+    pub own_records: u64,
+    /// Bytes in this device's packs.
+    pub own_pack_bytes: u64,
+    /// Bytes in every device folder.
+    pub total_bytes: u64,
+}
+
 /// Reads all device logs of a library and appends to this device's log.
 pub struct CrdtLog {
     root: PathBuf,
     device: DeviceId,
     writer: Mutex<Option<Writer>>,
+    index: Mutex<Index>,
+    hooks: OnceLock<Arc<dyn LogHooks>>,
 }
 
 impl CrdtLog {
@@ -196,11 +326,29 @@ impl CrdtLog {
             root,
             device,
             writer: Mutex::new(None),
+            index: Mutex::new(Index::default()),
+            hooks: OnceLock::new(),
         }
     }
 
     pub fn device(&self) -> &DeviceId {
         &self.device
+    }
+
+    /// Installs the hooks; only the first call counts.
+    pub fn set_hooks(&self, hooks: Arc<dyn LogHooks>) {
+        let _ = self.hooks.set(hooks);
+    }
+
+    pub(crate) fn hooks(&self) -> Option<&Arc<dyn LogHooks>> {
+        self.hooks.get()
+    }
+
+    /// Tells the hooks that the core wrote a file.
+    pub(crate) fn wrote_file(&self, path: &Path, bytes: &[u8]) {
+        if let Some(h) = self.hooks.get() {
+            h.file_written(path, bytes);
+        }
     }
 
     fn device_dir(&self) -> PathBuf {
@@ -276,53 +424,122 @@ impl CrdtLog {
             *guard = None;
             return Err(e).at(path);
         }
+        let start = w.len;
         w.len += record.len() as u64;
+        let end = w.len;
+        drop(guard);
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        if index.built && is_content(kind as u8) {
+            let (key, known) = match index.files.get(&path) {
+                Some((k, known)) => (Arc::clone(k), *known),
+                None => (Arc::new(path.clone()), 0),
+            };
+            // Records before this one that the index has not read yet (a
+            // segment started by this append) are read first.
+            if known < start.max(HEADER_LEN) {
+                index.add_file(&path)?;
+            } else {
+                index.docs.entry(doc_id.to_owned()).or_default().push(Loc {
+                    file: Arc::clone(&key),
+                    offset: start + 4 + 3 + doc_id.len() as u64,
+                    len: data.len() as u32,
+                    kind: kind as u8,
+                });
+                index.files.insert(path.clone(), (key, end));
+            }
+        }
         Ok(())
     }
 
-    /// Returns the data of all update and snapshot records for `doc_id`, from
-    /// every device folder. Device folders are read in name order and records
-    /// in file order; Yrs updates commute, so the order does not change the
-    /// result.
+    /// Reads records written since the last call (by this or another device
+    /// in a shared folder) into the index.
+    pub fn refresh(&self) -> Result<()> {
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        self.refresh_locked(&mut index)
+    }
+
+    fn refresh_locked(&self, index: &mut Index) -> Result<()> {
+        let files = self.all_files()?;
+        // A file that went away (compacted by its device) makes the index
+        // start over.
+        let present: HashSet<&PathBuf> = files.iter().collect();
+        if index.files.keys().any(|k| !present.contains(k)) {
+            *index = Index::default();
+        }
+        for path in &files {
+            index.add_file(path)?;
+        }
+        index.built = true;
+        Ok(())
+    }
+
+    fn with_index<T>(&self, f: impl FnOnce(&Index) -> T) -> Result<T> {
+        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        if !index.built {
+            self.refresh_locked(&mut index)?;
+        }
+        Ok(f(&index))
+    }
+
+    /// Returns the data of all records for `doc_id` (updates, snapshots and
+    /// packed states), from every device folder. Yrs updates commute, so the
+    /// order does not change the result.
     pub fn read_doc(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
-        let mut out = Vec::new();
-        for (_, path) in self.all_segments()? {
-            let bytes = fs::read(&path).at(&path)?;
-            let (records, _) = parse_segment(&bytes, &path)?;
-            out.extend(
-                records
-                    .into_iter()
-                    .filter(|r| {
-                        r.doc_id == doc_id
-                            && (r.kind == RecordKind::Update as u8
-                                || r.kind == RecordKind::Snapshot as u8)
-                    })
-                    .map(|r| r.data),
-            );
+        let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
+        let mut out = Vec::with_capacity(locs.len());
+        let mut open: Option<(Arc<PathBuf>, File)> = None;
+        for loc in locs {
+            if open
+                .as_ref()
+                .is_none_or(|(p, _)| !Arc::ptr_eq(p, &loc.file))
+            {
+                match File::open(loc.file.as_ref()) {
+                    Ok(f) => open = Some((Arc::clone(&loc.file), f)),
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                        // Compacted away meanwhile: start over.
+                        drop(open.take());
+                        let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+                        *index = Index::default();
+                        drop(index);
+                        return self.read_doc(doc_id);
+                    }
+                    Err(e) => return Err(e).at(loc.file.as_ref()),
+                }
+            }
+            let Some((_, file)) = open.as_mut() else {
+                continue;
+            };
+            let mut data = vec![0; loc.len as usize];
+            file.seek(SeekFrom::Start(loc.offset))
+                .and_then(|_| file.read_exact(&mut data))
+                .at(loc.file.as_ref())?;
+            if loc.kind == RecordKind::Packed as u8 {
+                data = zstd::bulk::decompress(&data, 1 << 30).map_err(|e| Error::Format {
+                    path: loc.file.as_ref().clone(),
+                    message: format!("damaged pack record: {e}"),
+                })?;
+            }
+            out.push(data);
         }
         Ok(out)
     }
 
-    /// The ids of all documents that have at least one update or snapshot
-    /// record, read in one pass over the log.
-    pub fn doc_ids(&self) -> Result<std::collections::HashSet<String>> {
-        let mut out = std::collections::HashSet::new();
-        for (_, path) in self.all_segments()? {
-            let bytes = fs::read(&path).at(&path)?;
-            let (records, _) = parse_segment(&bytes, &path)?;
-            out.extend(
-                records
-                    .into_iter()
-                    .filter(|r| {
-                        r.kind == RecordKind::Update as u8 || r.kind == RecordKind::Snapshot as u8
-                    })
-                    .map(|r| r.doc_id),
-            );
-        }
-        Ok(out)
+    /// True when the log has at least one record for `doc_id`.
+    pub fn has_doc(&self, doc_id: &str) -> Result<bool> {
+        self.with_index(|i| i.docs.contains_key(doc_id))
     }
 
-    fn all_segments(&self) -> Result<Vec<(u32, PathBuf)>> {
+    /// The ids of all documents that have at least one record.
+    pub fn doc_ids(&self) -> Result<HashSet<String>> {
+        self.with_index(|i| i.docs.keys().cloned().collect())
+    }
+
+    /// Number of records stored for each document.
+    pub fn record_counts(&self) -> Result<HashMap<String, usize>> {
+        self.with_index(|i| i.docs.iter().map(|(k, v)| (k.clone(), v.len())).collect())
+    }
+
+    fn all_files(&self) -> Result<Vec<PathBuf>> {
         let entries = match fs::read_dir(&self.root) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -341,10 +558,110 @@ impl CrdtLog {
         dirs.sort();
         let mut out = Vec::new();
         for dir in dirs {
-            out.extend(segments(&dir)?);
+            out.extend(packs(&dir)?.into_iter().map(|(_, p)| p));
+            out.extend(segments(&dir)?.into_iter().map(|(_, p)| p));
         }
         Ok(out)
     }
+
+    /// The size of the log.
+    pub fn stats(&self) -> Result<LogStats> {
+        let mut stats = LogStats::default();
+        let own = self.device_dir();
+        for path in self.all_files()? {
+            let len = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+            stats.total_bytes += len;
+            if path.parent() == Some(own.as_path()) {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if pack_number(name).is_some() {
+                    stats.own_pack_bytes += len;
+                } else {
+                    stats.own_segment_bytes += len;
+                }
+            }
+        }
+        let own_files: Vec<PathBuf> = segments(&own)?.into_iter().map(|(_, p)| p).collect();
+        stats.own_records = self.with_index(|i| {
+            i.docs
+                .values()
+                .flatten()
+                .filter(|l| own_files.iter().any(|f| f == l.file.as_ref()))
+                .count() as u64
+        })?;
+        Ok(stats)
+    }
+
+    /// Compacts this device's folder (SYN-03): the records of each document
+    /// in this device's segments and packs are merged into one, written as a
+    /// new pack, and the old segments and packs are deleted. Documents in
+    /// `drop` (permanently deleted items) are left out. Other devices'
+    /// folders are never touched. Returns the number of documents packed.
+    pub fn compact(&self, drop: &HashSet<String>) -> Result<usize> {
+        // Hold the writer so nothing is appended meanwhile.
+        let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
+        *writer = None;
+        let dir = self.device_dir();
+        let old_segments = segments(&dir)?;
+        let old_packs = packs(&dir)?;
+        if old_segments.is_empty() && old_packs.len() <= 1 {
+            return Ok(0);
+        }
+        let mut docs: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
+        for (_, path) in old_packs.iter().chain(&old_segments) {
+            let bytes = fs::read(path).at(path)?;
+            let (records, _) = parse_segment(&bytes, path)?;
+            for r in records {
+                if !is_content(r.kind) || drop.contains(&r.doc_id) {
+                    continue;
+                }
+                let data = if r.kind == RecordKind::Packed as u8 {
+                    zstd::bulk::decompress(&r.data, 1 << 30).map_err(|e| Error::Format {
+                        path: path.clone(),
+                        message: format!("damaged pack record: {e}"),
+                    })?
+                } else {
+                    r.data
+                };
+                docs.entry(r.doc_id).or_default().push(data);
+            }
+        }
+        let next = old_packs.last().map_or(1, |(n, _)| n + 1);
+        let path = dir.join(pack_name(next));
+        let mut out = PACK_MAGIC.to_vec();
+        out.extend_from_slice(&LOG_VERSION.to_le_bytes());
+        let mut ids: Vec<&String> = docs.keys().collect();
+        ids.sort();
+        for id in &ids {
+            let updates = &docs[*id];
+            let merged = if updates.len() == 1 {
+                updates[0].clone()
+            } else {
+                yrs::merge_updates_v1(updates).map_err(|e| Error::Crdt {
+                    doc: (*id).clone(),
+                    message: format!("cannot merge updates: {e}"),
+                })?
+            };
+            let packed = zstd::bulk::compress(&merged, 3).map_err(|e| Error::Io {
+                path: path.clone(),
+                source: e,
+            })?;
+            out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
+        }
+        crate::util::write_atomic(&path, &out)?;
+        for (_, p) in old_segments.iter().chain(&old_packs) {
+            match fs::remove_file(p) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).at(p),
+            }
+        }
+        drop_index(&self.index);
+        Ok(ids.len())
+    }
+}
+
+fn drop_index(index: &Mutex<Index>) {
+    *index.lock().unwrap_or_else(|e| e.into_inner()) = Index::default();
 }
 
 #[cfg(test)]

@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Updates from other devices (SYN-04, SYN-05).
+//!
+//! A batch of updates is written to this device's log first, so nothing is
+//! lost when the app stops halfway. Then each update reaches the document
+//! it belongs to:
+//!
+//! - the manifest: the folder tree on disk follows (see
+//!   [`crate::materialize`]);
+//! - the settings document: the observer hears `Settings` or `Handoff`;
+//! - a note or page that the app has open: the update waits in the note or
+//!   page editor until the app takes it (`take_remote_edits`,
+//!   `take_remote_change`), so the app's view and the document never
+//!   disagree about offsets;
+//! - anything else: its readable file is written again.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use crate::crdt::log::RecordKind;
+use crate::doc::note::Note;
+use crate::doc::notebook::{BOOK_FILE, Notebook};
+use crate::error::Result;
+use crate::ids::{ItemId, NotebookId, PageId};
+use crate::library::{ChangeKind, Library};
+use crate::manifest::{MANIFEST_DOC, Tree};
+use crate::paths;
+use crate::penbox::SETTINGS_DOC;
+use crate::tree::ItemKind;
+
+/// Merges the updates of one document in a batch into one.
+fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
+    let mut order: Vec<String> = Vec::new();
+    let mut by_doc: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
+    for (doc, data) in updates {
+        if !by_doc.contains_key(doc) {
+            order.push(doc.clone());
+        }
+        by_doc.entry(doc.clone()).or_default().push(data.clone());
+    }
+    order
+        .into_iter()
+        .filter_map(|doc| {
+            let list = by_doc.remove(&doc)?;
+            let merged = if list.len() == 1 {
+                list.into_iter().next()?
+            } else {
+                yrs::merge_updates_v1(&list).ok()?
+            };
+            Some((doc, merged))
+        })
+        .collect()
+}
+
+impl Library {
+    /// Applies updates (Yrs v1) from other devices. See the module notes.
+    pub(crate) fn apply_remote_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        if updates.is_empty() {
+            return Ok(());
+        }
+        let updates = group(updates);
+        let _guard = self.lock_tree();
+        for (doc, data) in &updates {
+            self.log().append(RecordKind::Update, doc, data)?;
+        }
+        // Files left behind by notes and pages closed since.
+        self.write_dirty()?;
+        let mut touched: HashSet<String> = HashSet::new();
+        let mut tree_changed = false;
+        for (doc, data) in &updates {
+            touched.insert(doc.clone());
+            match doc.as_str() {
+                MANIFEST_DOC => {
+                    self.manifest.apply_logged(data)?;
+                    tree_changed = true;
+                }
+                SETTINGS_DOC => self.apply_settings_update(data)?,
+                _ => {}
+            }
+        }
+        if tree_changed {
+            self.forget_tree();
+        }
+        // New, moved, trashed and restored items first; new items are
+        // written from their documents, which this batch may hold.
+        let report = self.reconcile_locked(false, &touched)?;
+        let written: HashSet<&str> = report.documents.iter().map(String::as_str).collect();
+        let tree = self.tree();
+        let mut pages: Option<HashMap<PageId, NotebookId>> = None;
+        let mut changed: Vec<String> = Vec::new();
+        for (doc, data) in &updates {
+            if let Some(item) = doc.strip_prefix("md:") {
+                let Ok(id) = ItemId::parse(item) else {
+                    continue;
+                };
+                let Some(path) = tree.path(&id) else { continue };
+                if written.contains(path) {
+                    continue;
+                }
+                if self.remote_note(doc, &id, path, data)? {
+                    changed.push(path.to_owned());
+                }
+            } else if let Some(nb) = doc.strip_prefix("book:") {
+                let Ok(nb) = NotebookId::parse(nb) else {
+                    continue;
+                };
+                if let Some(path) = self.remote_book(&tree, &nb, data, &written)? {
+                    changed.push(path);
+                }
+            } else if let Some(page) = doc.strip_prefix("page:") {
+                let Ok(page) = PageId::parse(page) else {
+                    continue;
+                };
+                let map = pages.get_or_insert_with(|| self.page_notebooks(&tree));
+                let Some(nb) = map.get(&page).cloned() else {
+                    continue;
+                };
+                if let Some(path) = self.remote_page(&tree, &nb, &page, doc, data, &written)? {
+                    changed.push(path);
+                }
+            }
+        }
+        changed.sort();
+        changed.dedup();
+        if !changed.is_empty() {
+            let refs: Vec<&str> = changed.iter().map(String::as_str).collect();
+            self.index_refresh(&refs);
+        }
+        for path in changed {
+            self.notify(ChangeKind::Document, Some(path));
+        }
+        Ok(())
+    }
+
+    /// A note changed on another device. True when its file was written.
+    fn remote_note(&self, doc: &str, id: &ItemId, path: &str, data: &[u8]) -> Result<bool> {
+        if let Some(note) = self
+            .open_notes()
+            .into_iter()
+            .find(|(_, n)| n.doc_id() == doc)
+            .map(|(_, n)| n)
+        {
+            note.queue_remote(data.to_vec());
+            self.dirty
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(doc.to_owned());
+            self.notify(ChangeKind::Document, Some(path.to_owned()));
+            return Ok(false);
+        }
+        // An edit made to the file outside Inkstead goes in first, so the
+        // file written next keeps it.
+        let report = self.check_content(id, path, ItemKind::Note)?;
+        self.after_reconcile(&report);
+        let note = Note::open(
+            Arc::clone(self.log()),
+            doc.to_owned(),
+            path.to_owned(),
+            paths::fs_path(self.root(), path),
+            self.save_hook(),
+        )?;
+        note.save()?;
+        Ok(true)
+    }
+
+    /// The folder path of the live notebook with this id.
+    fn book_path(&self, tree: &Tree, nb: &NotebookId) -> Option<String> {
+        tree.paths
+            .iter()
+            .find(|(id, _)| {
+                tree.entry(id).is_some_and(|e| {
+                    e.kind == ItemKind::Notebook && e.notebook.as_deref() == Some(nb.as_str())
+                })
+            })
+            .map(|(_, p)| p.clone())
+    }
+
+    /// Runs `f` on the open notebook, or on a copy loaded from the log.
+    fn with_book<T>(
+        &self,
+        nb: &NotebookId,
+        path: &str,
+        f: impl FnOnce(&Notebook, bool) -> Result<T>,
+    ) -> Result<Option<T>> {
+        if let Some(book) = self.open_notebook_if_live(nb) {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            return f(&book, true).map(Some);
+        }
+        let dir = paths::fs_path(self.root(), path);
+        if !dir.join(BOOK_FILE).is_file() {
+            return Ok(None);
+        }
+        let book = Notebook::open(Arc::clone(self.log()), dir)?;
+        f(&book, false).map(Some)
+    }
+
+    fn remote_book(
+        &self,
+        tree: &Tree,
+        nb: &NotebookId,
+        data: &[u8],
+        written: &HashSet<&str>,
+    ) -> Result<Option<String>> {
+        let Some(path) = self.book_path(tree, nb) else {
+            return Ok(None);
+        };
+        if written.contains(path.as_str()) {
+            return Ok(None);
+        }
+        let log = Arc::clone(self.log());
+        let done = self.with_book(nb, &path, |book, open| {
+            if open {
+                book.apply_logged(data)?;
+            }
+            book.save()?;
+            // Pages that arrived before their entry in the notebook.
+            for id in book.page_ids() {
+                let file = book.dir().join(format!("{id}.inkj"));
+                if !file.exists() && log.has_doc(&crate::doc::page::page_doc_id(&id))? {
+                    book.write_page(&id)?;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(done.map(|_| path))
+    }
+
+    fn remote_page(
+        &self,
+        tree: &Tree,
+        nb: &NotebookId,
+        page: &PageId,
+        doc: &str,
+        data: &[u8],
+        written: &HashSet<&str>,
+    ) -> Result<Option<String>> {
+        let Some(path) = self.book_path(tree, nb) else {
+            return Ok(None);
+        };
+        if written.contains(path.as_str()) {
+            return Ok(None);
+        }
+        let dirty = &self.dirty;
+        let done = self.with_book(nb, &path, |book, _| {
+            if let Some(editor) = book.cached_editor(page) {
+                editor
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .queue_remote(data.to_vec());
+                dirty
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(doc.to_owned());
+                return Ok(());
+            }
+            if book.page_ids().contains(page) {
+                book.write_page(page)?;
+            }
+            Ok(())
+        })?;
+        Ok(done.map(|_| path))
+    }
+
+    /// Which notebook each page belongs to.
+    fn page_notebooks(&self, tree: &Tree) -> HashMap<PageId, NotebookId> {
+        let mut out = HashMap::new();
+        for id in tree.paths.keys() {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            let Some(nb) = entry
+                .notebook
+                .as_deref()
+                .and_then(|n| NotebookId::parse(n).ok())
+            else {
+                continue;
+            };
+            for page in self.notebook_page_ids(&nb).unwrap_or_default() {
+                out.insert(page, nb.clone());
+            }
+        }
+        out
+    }
+
+    /// Writes the files of documents whose note or page was open with
+    /// updates the app never took, once they are closed.
+    pub(crate) fn write_dirty(&self) -> Result<()> {
+        let docs: Vec<String> = self
+            .dirty
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect();
+        if docs.is_empty() {
+            return Ok(());
+        }
+        let open_notes: HashSet<String> = self
+            .open_notes()
+            .into_iter()
+            .map(|(_, n)| n.doc_id())
+            .collect();
+        let tree = self.tree();
+        let mut pages: Option<HashMap<PageId, NotebookId>> = None;
+        let mut done: Vec<String> = Vec::new();
+        for doc in docs {
+            if let Some(item) = doc.strip_prefix("md:") {
+                if open_notes.contains(&doc) {
+                    continue;
+                }
+                if let Ok(id) = ItemId::parse(item)
+                    && let Some(path) = tree.path(&id)
+                {
+                    let note = Note::open(
+                        Arc::clone(self.log()),
+                        doc.clone(),
+                        path.to_owned(),
+                        paths::fs_path(self.root(), path),
+                        self.save_hook(),
+                    )?;
+                    note.save()?;
+                }
+                done.push(doc);
+            } else if let Some(page) = doc.strip_prefix("page:") {
+                let Ok(page) = PageId::parse(page) else {
+                    done.push(doc);
+                    continue;
+                };
+                let map = pages.get_or_insert_with(|| self.page_notebooks(&tree));
+                let Some(nb) = map.get(&page).cloned() else {
+                    done.push(doc);
+                    continue;
+                };
+                let Some(path) = self.book_path(&tree, &nb) else {
+                    done.push(doc);
+                    continue;
+                };
+                let finished = self
+                    .with_book(&nb, &path, |book, _| {
+                        if book.cached_editor(&page).is_some() {
+                            return Ok(false);
+                        }
+                        book.write_page(&page)?;
+                        Ok(true)
+                    })?
+                    .unwrap_or(true);
+                if finished {
+                    done.push(doc);
+                }
+            } else {
+                done.push(doc);
+            }
+        }
+        let mut dirty = self.dirty.lock().unwrap_or_else(|e| e.into_inner());
+        for doc in done {
+            dirty.remove(&doc);
+        }
+        Ok(())
+    }
+}

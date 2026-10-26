@@ -1,0 +1,374 @@
+// SPDX-License-Identifier: CC-BY-4.0
+//
+// Inkstead sync protocol, version 1.
+//
+// The prose specification is docs/sync-protocol.md. This file is the
+// authority for field numbers and types. Every WebSocket binary frame on
+// /v1/sync carries exactly one ClientMsg (device to server) or one ServerMsg
+// (server to device). Byte fields hold raw bytes, never text encodings.
+//
+// Sizes used throughout:
+//   space_id      16 bytes, random, chosen by the device that creates the space
+//   doc_tag       16 bytes, blinded document id (SYN-07)
+//   device key    32 bytes, Ed25519 public key
+//   box key       32 bytes, X25519 public key
+//   identity key  32 bytes, Ed25519 public key of a person; also the person id
+//   nonce         24 bytes (XChaCha20-Poly1305)
+//   signature     64 bytes (Ed25519)
+
+syntax = "proto3";
+
+package inkstead.sync.v1;
+
+// ---------------------------------------------------------------------------
+// Stored messages
+// ---------------------------------------------------------------------------
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  // A Yrs update (encoding v2) for one document.
+  KIND_UPDATE = 1;
+  // A version marker (ORG-12) for one document.
+  KIND_CHECKPOINT = 2;
+  // The full state of one document; only ever sent by the server as part of
+  // a catch-up, after a device stored it with SnapshotPut.
+  KIND_SNAPSHOT = 3;
+  // A client-level membership or key notice inside a space (for example "a new
+  // key epoch exists"). The server stores and forwards it like an update.
+  KIND_MEMBERSHIP = 4;
+}
+
+// One encrypted, signed message in a space log.
+//
+// The signature covers every field except seq, in the fixed byte layout
+// described in docs/sync-protocol.md ("Envelope signature"), never the
+// protobuf encoding.
+message Envelope {
+  uint64 seq = 1;            // assigned by the server; 0 when the device sends it
+  bytes space_id = 2;
+  bytes doc_tag = 3;
+  bytes sender_device = 4;
+  uint64 client_msg_id = 5;  // per-device, per-space increasing counter, starts at 1
+  uint32 key_epoch = 6;
+  Kind kind = 7;
+  bytes nonce = 8;
+  bytes ciphertext = 9;
+  bytes signature = 10;
+}
+
+// ---------------------------------------------------------------------------
+// Device to server
+// ---------------------------------------------------------------------------
+
+message ClientMsg {
+  oneof m {
+    Hello hello = 1;
+    Auth auth = 2;
+    Subscribe sub = 3;
+    Push push = 4;
+    PushBundle bundle = 5;
+    Awareness aw = 6;
+    SnapshotPut snap = 7;
+    Ping ping = 8;
+    Unsubscribe unsub = 9;
+  }
+}
+
+// First message on a new connection.
+message Hello {
+  // Protocol versions the device speaks. Version 1 is the only one so far.
+  repeated uint32 protocol_versions = 1;
+  // Free-form client name and version, for diagnostics ("inkstead-core/0.2.0").
+  string client = 2;
+}
+
+// Answer to Challenge. Signed message layout: see "Device authentication" in
+// docs/sync-protocol.md.
+message Auth {
+  bytes device_pk = 1;
+  int64 time_ms = 2;          // device clock, Unix milliseconds
+  string server_url = 3;      // the server URL as the device knows it
+  bytes signature = 4;
+}
+
+// Start receiving a space. The server sends everything after since_seq (in
+// Entries batches of at most 1 MiB), then SpaceInfo with live = true, then
+// forwards new messages as they arrive.
+message Subscribe {
+  bytes space_id = 1;
+  uint64 since_seq = 2;
+}
+
+message Unsubscribe {
+  bytes space_id = 1;
+}
+
+// Store one message. env.seq must be 0 and env.sender_device must be the
+// authenticated device.
+message Push {
+  Envelope env = 1;
+}
+
+// Many messages at once (first upload, import). At most 4 MiB encoded.
+// Each message is acked separately, in order.
+message PushBundle {
+  repeated Envelope envs = 1;
+}
+
+// Ephemeral message: cursors, strokes in progress, positions. The server
+// forwards it to the other devices subscribed to the space and never stores
+// it. data is opaque to the server (encrypted with the space's aw key).
+message Awareness {
+  bytes space_id = 1;
+  bytes sender_device = 2;    // filled in by the server on forward; ignored when sent
+  bytes data = 3;
+}
+
+// Store a compacted snapshot of one document. env.kind must be KIND_SNAPSHOT,
+// env.doc_tag the document, and upto_seq a seq at or below the space's head
+// that the snapshot includes. Answered with Ack (seq = upto_seq) or Error.
+message SnapshotPut {
+  uint64 upto_seq = 1;
+  Envelope env = 2;
+}
+
+message Ping {
+  int64 time_ms = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Server to device
+// ---------------------------------------------------------------------------
+
+message ServerMsg {
+  oneof m {
+    Challenge ch = 1;
+    Welcome welcome = 2;
+    Entries entries = 3;
+    Ack ack = 4;
+    Awareness aw = 5;
+    Revoked revoked = 6;
+    Quota quota = 7;
+    Error err = 8;
+    Pong pong = 9;
+    SpaceInfo space = 10;
+    DevicesChanged devices = 11;
+  }
+}
+
+message Challenge {
+  bytes nonce = 1;            // 32 random bytes, valid for this connection only
+  int64 server_time_ms = 2;
+  uint32 protocol_version = 3; // highest version both sides speak
+}
+
+message Welcome {
+  uint32 protocol_version = 1;
+  string server_version = 2;
+  bytes person_id = 3;        // identity key of the device's person
+  int64 server_time_ms = 4;
+  // Bearer token for the HTTP API, valid until token_expires_ms. Saves a
+  // separate /v1/auth round trip.
+  string token = 5;
+  int64 token_expires_ms = 6;
+  Limits limits = 7;
+}
+
+message Limits {
+  uint32 max_message_bytes = 1;  // largest Envelope ciphertext accepted
+  uint32 max_bundle_bytes = 2;   // largest encoded PushBundle
+  uint32 max_frame_bytes = 3;    // largest WebSocket frame accepted
+  uint32 awareness_per_second = 4;
+}
+
+// A batch of stored messages for one space, in seq order, except that
+// snapshots (KIND_SNAPSHOT, seq = their upto_seq) come first when the
+// device asked for a seq that has been compacted away.
+message Entries {
+  bytes space_id = 1;
+  repeated Envelope entries = 2;
+  // After applying this batch the device has everything up to and including
+  // through_seq. Store it as last_seq.
+  uint64 through_seq = 3;
+}
+
+// The server stored a message. For SnapshotPut, seq is the snapshot's upto_seq.
+message Ack {
+  bytes space_id = 1;
+  uint64 client_msg_id = 2;
+  uint64 seq = 3;
+}
+
+// State of a subscribed space. Sent after catch-up (live = true) and whenever
+// the key epoch changes.
+message SpaceInfo {
+  bytes space_id = 1;
+  uint64 head_seq = 2;
+  uint32 key_epoch = 3;       // newest epoch with keyboxes on the server
+  bool live = 4;
+  Role role = 5;              // role of this device's person in the space
+}
+
+// This device has been revoked. The server closes the connection after it.
+message Revoked {
+  int64 revoked_at_ms = 1;
+}
+
+message Quota {
+  bytes space_id = 1;
+  uint64 bytes_used = 2;
+  uint64 bytes_limit = 3;     // 0 means no limit
+}
+
+// The signed device list of this device's person changed (a device was added
+// or revoked). Fetch it with GET /v1/persons/{pid}/devices.
+message DevicesChanged {
+  bytes person_id = 1;
+  uint64 head_idx = 2;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_BAD_MESSAGE = 1;      // could not decode, or a field is invalid
+  ERROR_CODE_UNSUPPORTED_VERSION = 2;
+  ERROR_CODE_AUTH_FAILED = 3;      // bad signature, clock skew, unknown device
+  ERROR_CODE_NOT_AUTHENTICATED = 4;
+  ERROR_CODE_FORBIDDEN = 5;        // not a member, or no write permission
+  ERROR_CODE_NOT_FOUND = 6;        // unknown space
+  ERROR_CODE_TOO_LARGE = 7;        // split the message
+  ERROR_CODE_QUOTA = 8;            // space quota reached
+  ERROR_CODE_RATE_LIMITED = 9;     // see retry_after_ms
+  ERROR_CODE_BAD_SIGNATURE = 10;
+  ERROR_CODE_STALE_EPOCH = 11;     // re-encrypt with the current key epoch
+  ERROR_CODE_SNAPSHOT_STALE = 12;  // a newer snapshot exists, or upto_seq > head
+  ERROR_CODE_UNAVAILABLE = 13;     // storage failure; retry later
+  ERROR_CODE_REVOKED = 14;
+}
+
+message Error {
+  ErrorCode code = 1;
+  string message = 2;          // English, for logs and diagnostics
+  bytes space_id = 3;          // when the error is about one space
+  uint64 client_msg_id = 4;    // when the error is about one message
+  uint32 retry_after_ms = 5;
+}
+
+message Pong {
+  int64 time_ms = 1;           // copied from Ping
+  int64 server_time_ms = 2;
+}
+
+// ---------------------------------------------------------------------------
+// HTTP long polling fallback: POST /v1/sync/poll
+// ---------------------------------------------------------------------------
+
+// Body of POST /v1/sync/poll (Content-Type: application/x-protobuf), with the
+// bearer token in the Authorization header. msgs may hold Subscribe, Push,
+// PushBundle, SnapshotPut, Awareness and Ping; Hello and Auth are not used.
+// Each Subscribe asks for everything after since_seq; the server waits up to
+// wait_ms (at most 25 000) for something new when there is nothing to send.
+message PollRequest {
+  repeated ClientMsg msgs = 1;
+  uint32 wait_ms = 2;
+}
+
+message PollResponse {
+  repeated ServerMsg msgs = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Signed records (sent inside JSON as base64url bytes, see the HTTP API)
+// ---------------------------------------------------------------------------
+
+enum DeviceAction {
+  DEVICE_ACTION_UNSPECIFIED = 0;
+  DEVICE_ACTION_ADD = 1;
+  DEVICE_ACTION_REMOVE = 2;
+}
+
+// One entry in a person's device list, signed by the person's identity key.
+// Entry 0 adds the first device. prev_hash is BLAKE3 of the previous entry's
+// encoded bytes (empty for entry 0).
+message DeviceListEntry {
+  uint64 idx = 1;
+  bytes prev_hash = 2;
+  DeviceAction action = 3;
+  bytes device_pk = 4;
+  bytes box_pk = 5;             // X25519; empty for REMOVE
+  int64 at_ms = 6;
+  // Device name and platform, encrypted by the client (the server never sees
+  // them in the clear). Opaque to the server.
+  bytes sealed_meta = 7;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_OWNER = 1;
+  ROLE_ADMIN = 2;
+  ROLE_EDITOR = 3;
+  ROLE_READER = 4;
+}
+
+enum MemberAction {
+  MEMBER_ACTION_UNSPECIFIED = 0;
+  MEMBER_ACTION_ADD = 1;
+  MEMBER_ACTION_REMOVE = 2;
+  MEMBER_ACTION_SET_ROLE = 3;
+}
+
+// One entry in a space's membership log, signed by the identity key in
+// signer. Entry 0 makes the creator the owner and is signed by the creator.
+message MembershipEntry {
+  uint64 idx = 1;
+  bytes prev_hash = 2;          // BLAKE3 of the previous entry's bytes; empty for 0
+  MemberAction action = 3;
+  bytes person_id = 4;          // identity key of the member
+  Role role = 5;
+  int64 at_ms = 6;
+  bytes signer = 7;             // identity key that signed this entry
+}
+
+// ---------------------------------------------------------------------------
+// Pairing channel payloads (SYN-06). The server relays these without reading
+// them: every binary frame on /v1/pair/{pairId} is a PairFrame encrypted by
+// the devices. They are listed here so that every client uses the same ones.
+// ---------------------------------------------------------------------------
+
+message PairFrame {
+  oneof m {
+    PairRequest request = 1;
+    PairAccept accept = 2;
+    PairReject reject = 3;
+  }
+}
+
+// New device to existing device.
+message PairRequest {
+  bytes device_pk = 1;
+  bytes box_pk = 2;
+  string name = 3;
+  string platform = 4;          // "ipados", "ios", "android", "harmonyos"
+}
+
+// Existing device to new device, after the user confirmed the 6-digit code.
+// The device list entry adding the new device has already been stored on the
+// server when this is sent.
+message PairAccept {
+  bytes person_id = 1;
+  string server_url = 2;
+  // Keyboxes sealed for the new device's box key, one per space and epoch.
+  repeated SealedKey keys = 3;
+  // Client-defined extra state (for example the sealed identity key and the
+  // profile space id). Opaque to everything but the clients.
+  bytes extra = 4;
+}
+
+message PairReject {
+  string reason = 1;
+}
+
+message SealedKey {
+  bytes space_id = 1;
+  uint32 epoch = 2;
+  bytes sealed = 3;
+}

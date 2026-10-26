@@ -2,7 +2,7 @@
 
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem } from 'libinkstead_ohos.so';
+import { Handoff, LibraryItem } from 'libinkstead_ohos.so';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { QuickSwitcher } from '../components/SearchView';
@@ -10,9 +10,13 @@ import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
 import { appLibrary, errorText, refreshIndex } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
+import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { Spacing } from '../design/Tokens';
 import { NotebookEditor } from '../editor/NotebookEditor';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
+import { HandoffBar } from '../sync/HandoffBar';
+import { SyncSettingsView } from '../sync/SyncSettingsView';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -31,8 +35,13 @@ struct Index {
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
+  @State showSync: boolean = false;
+  /** 'main', 'join' or 'recover' inside Sync and devices. */
+  @State syncPage: string = 'main';
   @State showSwitcher: boolean = false;
   @State openNotebook: string = '';
+  @State openNotebookPath: string = '';
+  @State openNotebookPage: string = '';
   @State openNote: string = '';
   @State openNoteLine: number = -1;
   @State place: string = 'allNotes';
@@ -42,6 +51,7 @@ struct Index {
   private noteHistory: string[] = [];
 
   aboutToAppear(): void {
+    SyncCenter.start(getContext(this));
     this.scheduleReindex();
   }
 
@@ -60,6 +70,14 @@ struct Index {
     }
     if (this.openNote.length > 0) {
       this.closeNote();
+      return true;
+    }
+    if (this.showSync) {
+      if (this.syncPage !== 'main') {
+        this.syncPage = 'main';
+      } else {
+        this.showSync = false;
+      }
       return true;
     }
     if (this.showSettings) {
@@ -92,6 +110,25 @@ struct Index {
         this.content()
       }
 
+      if (this.openNotebook.length === 0 && this.openNote.length === 0) {
+        Column() {
+          HandoffBar({
+            openPath: '',
+            onContinue: (h: Handoff) => this.continueFrom(h)
+          })
+        }
+        .width('100%')
+        // Above the tab bar on phones.
+        .padding({
+          left: Spacing.s4,
+          right: Spacing.s4,
+          bottom: Breakpoints.usesSidebar(this.breakpoint) ? Spacing.s6 : Spacing.s12 + Spacing.s6
+        })
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.Transparent)
+        .position({ bottom: 0 })
+      }
+
       if (this.showSwitcher) {
         QuickSwitcher({
           onOpenItem: (item: LibraryItem) => {
@@ -122,8 +159,11 @@ struct Index {
     if (this.openNotebook.length > 0) {
       NotebookEditor({
         notebookId: this.openNotebook,
+        notebookPath: this.openNotebookPath,
+        initialPageId: this.openNotebookPage,
         onClose: () => {
           this.openNotebook = '';
+          this.openNotebookPage = '';
         }
       })
     } else if (this.openNote.length > 0) {
@@ -142,11 +182,20 @@ struct Index {
           this.openNote = path;
         }
       })
+    } else if (this.showSync) {
+      SyncSettingsView({
+        page: $syncPage,
+        onBack: () => {
+          this.showSync = false;
+        },
+        onLibraryChanged: () => this.libraryReplaced()
+      })
     } else if (this.showSettings) {
       SettingsView({
         onBack: () => {
           this.showSettings = false;
-        }
+        },
+        onOpenSync: () => this.openSync()
       })
     } else if (Breakpoints.usesSidebar(this.breakpoint)) {
       TabletFrame({
@@ -157,6 +206,7 @@ struct Index {
         onOpenSettings: () => {
           this.showSettings = true;
         },
+        onOpenSync: () => this.openSync(),
         onOpenItem: (item: LibraryItem) => this.openItem(item, -1),
         onOpenHit: (path: string, line: number) => this.openPath(path, line),
         onQuickSwitch: () => {
@@ -181,8 +231,39 @@ struct Index {
     }
   }
 
+  private openSync(): void {
+    this.syncPage = 'main';
+    this.showSync = true;
+  }
+
+  /** A joined or recovered library replaced the old one: start over at its root. */
+  private libraryReplaced(): void {
+    this.noteHistory = [];
+    this.openNote = '';
+    this.openNotebook = '';
+    this.folderPath = '';
+    this.selectedTag = '';
+    this.place = 'allNotes';
+    this.showSync = false;
+    this.showSettings = false;
+    this.scheduleReindex();
+  }
+
+  /** "Continue where you left off": the item and page another device had open (SYN-11). */
+  private continueFrom(h: Handoff): void {
+    const item = LibraryApi.of(getContext(this)).find(h.path);
+    if (item === undefined) {
+      this.toast($r('app.string.handoff_missing'));
+      return;
+    }
+    const page = h.pageId;
+    this.showSync = false;
+    this.showSettings = false;
+    this.openItem(item, -1, page === undefined || page === null ? '' : page);
+  }
+
   /** Folders open in the library; notebooks and notes open their editor. */
-  private openItem(item: LibraryItem, line: number): void {
+  private openItem(item: LibraryItem, line: number, pageId: string = ''): void {
     const api = LibraryApi.of(getContext(this));
     switch (item.kind) {
       case 'folder':
@@ -198,6 +279,8 @@ struct Index {
         }
         api.markOpened(item.path);
         this.openNote = '';
+        this.openNotebookPath = item.path;
+        this.openNotebookPage = pageId;
         this.openNotebook = id;
         break;
       }

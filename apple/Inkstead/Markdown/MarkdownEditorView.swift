@@ -206,6 +206,13 @@ struct MarkdownEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear { model.saveNow() }
+        .onChange(of: store.remoteDocument) { _, change in
+            guard let change, change.concerns(model.path) else { return }
+            model.applyRemoteEdits()
+        }
+        .task(id: model.path) {
+            store.notePosition(path: model.path)
+        }
     }
 
     @ViewBuilder

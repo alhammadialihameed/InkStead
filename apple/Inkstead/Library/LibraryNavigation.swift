@@ -8,6 +8,8 @@ enum LibraryRoute: Hashable {
     case folder(String)
     case tag(String)
     case section(LibrarySection)
+    /// Sync and devices, from the phone's Notes list.
+    case syncSettings
 }
 
 /// The navigation stack of one library column, so a breadcrumb can jump to
@@ -61,6 +63,8 @@ extension View {
                     TagItemsScreen(tag: tag)
                 case .section(let section):
                     SectionScreen(section: section)
+                case .syncSettings:
+                    SyncSettingsView()
                 }
             }
             .environment(navigator)

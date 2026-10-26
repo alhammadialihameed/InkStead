@@ -5,6 +5,7 @@ import { preferences } from '@kit.ArkData';
 import { i18n } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { SortField, SortOrder } from 'libinkstead_ohos.so';
+import { jsonString } from '../core/SyncModel';
 import { AppKeys } from './Breakpoints';
 
 /** UI-07 `ui.theme`, without Paper until M9. */
@@ -40,12 +41,44 @@ export class FolderView {
   }
 }
 
+/** Synced settings (SYN-10) as AppSettings sees them: JSON strings by key. */
+export interface SettingsRemote {
+  get(key: string): string | undefined;
+  set(key: string, value: string): void;
+}
+
+/** Keys in the synced settings document, shared with the iPad and Android apps. */
+export class SyncedKeys {
+  static readonly THEME: string = 'theme';
+  static readonly LANGUAGE: string = 'language';
+  static readonly DARK_PAGES: string = 'darkPages';
+  static readonly NOTE_VIEW: string = 'editor.mode';
+}
+
+function isTheme(v: string): boolean {
+  return v === 'system' || v === 'light' || v === 'dark';
+}
+
+function isLanguage(v: string): boolean {
+  return v === 'system' || v === 'en' || v === 'nl' || v === 'ar';
+}
+
+function isDarkPages(v: string): boolean {
+  return v === 'paper' || v === 'tinted';
+}
+
+function isNoteView(v: string): boolean {
+  return v === 'live' || v === 'source' || v === 'reading';
+}
+
 /**
- * Settings kept on this device in app preferences (UI rules: local app storage until the synced
- * settings document arrives with M2b). Applies the theme and the language as they change and
+ * Settings kept on this device in app preferences, and, once the library syncs, in the synced
+ * settings (SYN-10) as well. The local copy is the fallback: it is what the app starts with and
+ * what it keeps when sync is off. Applies the theme and the language as they change and
  * publishes what screens need in AppStorage.
  */
 export class AppSettings {
+  private static remote: SettingsRemote | undefined = undefined;
   private static store: preferences.Preferences | undefined = undefined;
   private static appContext: common.ApplicationContext | undefined = undefined;
   private static themeChoice: ThemeChoice = 'system';
@@ -84,6 +117,7 @@ export class AppSettings {
   static setTheme(choice: ThemeChoice): void {
     AppSettings.themeChoice = choice;
     AppSettings.write('ui.theme', choice);
+    AppSettings.push(SyncedKeys.THEME, choice);
     AppSettings.applyTheme();
   }
 
@@ -131,6 +165,7 @@ export class AppSettings {
   static setDarkPages(choice: DarkPagesChoice): void {
     AppSettings.darkPagesChoice = choice;
     AppSettings.write('ui.theme.darkPages', choice);
+    AppSettings.push(SyncedKeys.DARK_PAGES, choice);
     AppStorage.setOrCreate<boolean>(AppKeys.TINTED_PAGES, choice === 'tinted');
   }
 
@@ -143,6 +178,7 @@ export class AppSettings {
   static setLanguage(choice: LanguageChoice): void {
     AppSettings.languageChoice = choice;
     AppSettings.write('ui.language', choice);
+    AppSettings.push(SyncedKeys.LANGUAGE, choice);
     AppSettings.applyLanguage();
     // Index rebuilds its tree when this changes, so every $r() string is looked up again.
     AppStorage.setOrCreate<number>(AppKeys.LANGUAGE_EPOCH, (AppStorage.get<number>(AppKeys.LANGUAGE_EPOCH) ?? 0) + 1);
@@ -206,6 +242,7 @@ export class AppSettings {
   static setDefaultNoteView(view: NoteView): void {
     AppSettings.noteView = view;
     AppSettings.write('md.defaultView', view);
+    AppSettings.push(SyncedKeys.NOTE_VIEW, view);
   }
 
   /** The view last used for a note, else the default (MD-01). */
@@ -227,6 +264,83 @@ export class AppSettings {
 
   static setFolderView(path: string, view: FolderView): void {
     AppSettings.write(`folders.${path}.view`, view.encode());
+  }
+
+  // Synced settings
+
+  /** Set by SyncCenter when the library syncs; undefined keeps everything local. */
+  static setRemote(remote: SettingsRemote | undefined): void {
+    AppSettings.remote = remote;
+  }
+
+  /**
+   * Takes over the synced values that differ from the local ones and applies them. Unknown or
+   * malformed values are ignored, so a newer app on another device cannot break this one.
+   */
+  static applyRemote(): void {
+    const theme = AppSettings.remoteValue(SyncedKeys.THEME);
+    if (isTheme(theme) && theme !== AppSettings.themeChoice) {
+      AppSettings.themeChoice = theme as ThemeChoice;
+      AppSettings.write('ui.theme', theme);
+      AppSettings.applyTheme();
+    }
+    const pages = AppSettings.remoteValue(SyncedKeys.DARK_PAGES);
+    if (isDarkPages(pages) && pages !== AppSettings.darkPagesChoice) {
+      AppSettings.darkPagesChoice = pages as DarkPagesChoice;
+      AppSettings.write('ui.theme.darkPages', pages);
+      AppStorage.setOrCreate<boolean>(AppKeys.TINTED_PAGES, pages === 'tinted');
+    }
+    const view = AppSettings.remoteValue(SyncedKeys.NOTE_VIEW);
+    if (isNoteView(view) && view !== AppSettings.noteView) {
+      AppSettings.noteView = view as NoteView;
+      AppSettings.write('md.defaultView', view);
+    }
+    const lang = AppSettings.remoteValue(SyncedKeys.LANGUAGE);
+    if (isLanguage(lang) && lang !== AppSettings.languageChoice) {
+      AppSettings.languageChoice = lang as LanguageChoice;
+      AppSettings.write('ui.language', lang);
+      AppSettings.applyLanguage();
+      AppStorage.setOrCreate<number>(AppKeys.LANGUAGE_EPOCH, (AppStorage.get<number>(AppKeys.LANGUAGE_EPOCH) ?? 0) + 1);
+    }
+  }
+
+  /** Writes every local value to the synced settings that has none there yet (first device). */
+  static pushAll(): void {
+    AppSettings.pushIfMissing(SyncedKeys.THEME, AppSettings.themeChoice);
+    AppSettings.pushIfMissing(SyncedKeys.DARK_PAGES, AppSettings.darkPagesChoice);
+    AppSettings.pushIfMissing(SyncedKeys.NOTE_VIEW, AppSettings.noteView);
+    AppSettings.pushIfMissing(SyncedKeys.LANGUAGE, AppSettings.languageChoice);
+  }
+
+  private static remoteValue(key: string): string {
+    const remote = AppSettings.remote;
+    if (remote === undefined) {
+      return '';
+    }
+    try {
+      return jsonString(remote.get(key));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'synced setting %{public}s unreadable: %{public}s', key, JSON.stringify(e));
+      return '';
+    }
+  }
+
+  private static push(key: string, value: string): void {
+    const remote = AppSettings.remote;
+    if (remote === undefined) {
+      return;
+    }
+    try {
+      remote.set(key, JSON.stringify(value));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'synced setting %{public}s not written: %{public}s', key, JSON.stringify(e));
+    }
+  }
+
+  private static pushIfMissing(key: string, value: string): void {
+    if (AppSettings.remote !== undefined && AppSettings.remoteValue(key).length === 0) {
+      AppSettings.push(key, value);
+    }
   }
 
   private static read(key: string, fallback: string): string {

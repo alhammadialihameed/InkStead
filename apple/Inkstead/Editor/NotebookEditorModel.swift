@@ -490,6 +490,54 @@ final class NotebookEditorModel {
     func pageSVG(_ id: String) -> String? {
         try? notebook.pageSVG(pageID: id)
     }
+
+    // MARK: - Remote changes (M2b)
+
+    /// Takes what other devices changed: strokes on the open page, and the
+    /// page list (pages added, moved, deleted, new previews).
+    func pullRemoteChanges() {
+        if let page {
+            let change = page.takeRemoteChange()
+            if !change.isEmpty {
+                if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
+                canvas?.apply(change)
+                strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+                refreshUndoState()
+                if let id = currentPage?.id { thumbnails.invalidate(id) }
+            }
+        }
+        title = notebook.title
+        let before = Dictionary(pages.map { ($0.id, $0.modifiedMs) }, uniquingKeysWith: { a, _ in a })
+        let currentID = currentPage?.id
+        guard (try? reloadPages()) != nil else { return }
+        for info in pages where before[info.id] != info.modifiedMs {
+            thumbnails.invalidate(info.id)
+        }
+        guard !pages.isEmpty else { return }
+        if let currentID, let index = pages.firstIndex(where: { $0.id == currentID }) {
+            currentIndex = index
+        } else if currentID != nil {
+            // The open page was deleted elsewhere: show the nearest one.
+            saveWork?.cancel()
+            dirty = false
+            page = nil
+            do {
+                try open(index: min(currentIndex, pages.count - 1))
+                toast = EditorToast(message: L10n.tr("This page was deleted on another device"))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
+    /// The pen box changed on another device.
+    func reloadPresets() {
+        guard let next = try? library.penPresets(), next != presets else { return }
+        presets = next
+        if let active = activePresetID, !next.contains(where: { $0.id == active }) {
+            activePresetID = nil
+        }
+    }
 }
 
 // MARK: - Canvas delegate

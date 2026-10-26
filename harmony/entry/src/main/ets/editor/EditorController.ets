@@ -58,7 +58,8 @@ export class EditorController {
     this.thumbDir = `${cacheDir}/thumbnails`;
   }
 
-  open(notebookId: string): boolean {
+  /** Opens the notebook on the page with `pageId` (from "Continue where you left off"), else the first. */
+  open(notebookId: string, pageId?: string): boolean {
     try {
       this.notebook = this.library.openNotebook(notebookId);
       this.title = this.notebook.title();
@@ -67,7 +68,7 @@ export class EditorController {
         this.notebook.addPage(0, 'lined');
         this.pages = this.notebook.pages();
       }
-      this.openPageAt(0);
+      this.openPageAt(pageId === undefined ? 0 : this.indexOfPage(pageId, 0));
       return true;
     } catch (e) {
       this.fail('open notebook', e as Error);
@@ -300,6 +301,48 @@ export class EditorController {
     }
   }
 
+  /**
+   * Pages and strokes that arrived from another device. The core has merged them already, so
+   * nothing is marked unsaved; the canvas and the page list just catch up. When the open page
+   * was deleted elsewhere, the nearest page opens.
+   */
+  pullRemote(): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    const currentId = this.currentPageId();
+    try {
+      this.title = book.title();
+      this.reloadPages();
+    } catch (e) {
+      this.fail('reload pages', e as Error);
+      return;
+    }
+    const index = this.pages.findIndex((p: PageSummary) => p.id === currentId);
+    if (index < 0) {
+      this.page = undefined;
+      this.dirty = false;
+      this.openPageAt(Math.min(this.pageIndex, this.pages.length - 1));
+      return;
+    }
+    this.pageIndex = index;
+    const page = this.page;
+    if (page !== undefined && typeof page.takeRemoteChange === 'function') {
+      try {
+        const change = page.takeRemoteChange();
+        if (change.added.length > 0 || change.removed.length > 0) {
+          this.merge(change);
+          this.bumpThumb(currentId);
+          this.onStrokesChanged();
+        }
+      } catch (e) {
+        this.fail('apply remote strokes', e as Error);
+      }
+    }
+    this.onStateChanged();
+  }
+
   strokesById(ids: string[]): StrokeView[] {
     return this.strokes.filter((s: StrokeView) => ids.indexOf(s.id) >= 0);
   }
@@ -370,6 +413,11 @@ export class EditorController {
       this.onStateChanged();
       return;
     }
+    this.merge(change);
+    this.edited();
+  }
+
+  private merge(change: PageChange): void {
     // Put replacements where the first removed stroke was, so a moved or split stroke keeps its
     // place in the drawing order.
     let at = this.strokes.length;
@@ -379,10 +427,12 @@ export class EditorController {
         at = first;
       }
     }
-    const kept = this.strokes.filter((s: StrokeView) => change.removed.indexOf(s.id) < 0);
+    // A stroke that is already shown is replaced, never drawn twice.
+    const addedIds = change.added.map((s: StrokeView) => s.id);
+    const kept = this.strokes.filter((s: StrokeView) =>
+      change.removed.indexOf(s.id) < 0 && addedIds.indexOf(s.id) < 0);
     at = Math.min(at, kept.length);
     this.strokes = kept.slice(0, at).concat(change.added).concat(kept.slice(at));
-    this.edited();
   }
 
   private edited(): void {

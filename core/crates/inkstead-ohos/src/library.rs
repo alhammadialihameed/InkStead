@@ -328,6 +328,18 @@ impl InkNote {
     pub fn save(&self) -> Result<()> {
         self.inner.save().map_err(to_js_error)
     }
+
+    /// Applies the changes other devices made since the last call and
+    /// returns them as text edits (UTF-16 offsets), in order.
+    #[napi]
+    pub fn take_remote_edits(&self) -> Vec<crate::TextEdit> {
+        self.inner
+            .take_remote_edits()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(start, len, text)| crate::TextEdit { start, len, text })
+            .collect()
+    }
 }
 
 #[napi]

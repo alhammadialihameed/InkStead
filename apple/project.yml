@@ -61,6 +61,10 @@ targets:
         # The library is the app's Documents folder, shown in Files (ORG-01).
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        # Permission prompts; translated in Resources/InfoPlist.xcstrings.
+        INFOPLIST_KEY_NSCameraUsageDescription: "Inkstead uses the camera only to read the pairing code shown on your other device."
+        INFOPLIST_KEY_NSFaceIDUsageDescription: "Inkstead asks for Face ID before showing your recovery code or revoking a device."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Inkstead connects to your own sync server when it runs on your home network."
         # All UI strings live in Resources/Localizable.xcstrings (en, nl, ar).
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES

@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.library
+
+/*
+ * The app's copy of the sync types in the core API (inkstead-ffi, M2b). Like LibraryTypes, the
+ * UI only uses these so that it compiles with or without the generated bindings, and NativeCore
+ * maps them one to one. No Android imports: the helpers below are tested on the JVM.
+ */
+
+enum class SyncState { Off, Connecting, Online, Offline, Error }
+
+data class SyncStatus(
+    val state: SyncState,
+    val server: String?,
+    /** Local updates the server has not acknowledged yet. */
+    val pending: Int,
+    /** 0 when this device has never synced. */
+    val lastSyncedMs: Long,
+    val deviceCount: Int,
+    /** A human-readable error from the core, in English. */
+    val message: String?,
+) {
+    val isOn: Boolean get() = state != SyncState.Off
+
+    companion object {
+        val Off = SyncStatus(SyncState.Off, server = null, pending = 0, lastSyncedMs = 0, deviceCount = 1, message = null)
+    }
+}
+
+data class DeviceInfo(
+    val id: String,
+    val name: String,
+    /** "ipados", "ios", "android" or "harmonyos". */
+    val platform: String,
+    val lastSeenMs: Long,
+    val thisDevice: Boolean,
+)
+
+/**
+ * What "Add a device" shows: [qrPayload] goes into the QR code as is, [code] is for typing.
+ * [confirmCode], when the core gives one, is the short code both devices show (SYN-06).
+ */
+data class PairingOffer(val qrPayload: String, val code: String, val expiresMs: Long, val confirmCode: String? = null)
+
+/** The latest position on another device (SYN-11). [pageId] is set for notebooks. */
+data class Handoff(val path: String, val pageId: String?, val deviceName: String, val atMs: Long)
+
+/** An edit another device made to an open note. UTF-16 offsets; apply in order. */
+data class RemoteTextEdit(val start: Int, val len: Int, val text: String)
+
+enum class ChangeKind {
+    /** Folders or items changed: lists reload. */
+    Tree,
+
+    /** The content of [LibraryChange.path] changed. */
+    Document,
+    Status,
+    Settings,
+    Handoff,
+}
+
+data class LibraryChange(val kind: ChangeKind, val path: String?)
+
+/** Called on a core thread; the app hops to the main thread. */
+fun interface LibraryObserver {
+    fun onChange(change: LibraryChange)
+}
+
+/** The sync-related calls on an open library (SYN-04 to SYN-12). */
+interface LibrarySync {
+    fun setObserver(observer: LibraryObserver?)
+
+    fun syncStatus(): SyncStatus
+
+    /** First device: creates the keys and the space, then uploads everything. */
+    fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus
+
+    /** Stops syncing on this device. The files stay. */
+    fun disableSync()
+
+    fun pairingOffer(): PairingOffer
+
+    fun devices(): List<DeviceInfo>
+
+    /** Removes the device and rotates the library key (SYN-08). */
+    fun revokeDevice(id: String)
+
+    fun recoveryCode(): String
+
+    fun setOnline(online: Boolean)
+
+    /** The app went to the background. */
+    fun pause()
+
+    /** The app came back. Also rescans the folder for outside changes (SYN-02). */
+    fun resume()
+
+    fun syncNow()
+
+    /** A synced setting as a JSON string, or null when it was never set (SYN-10). */
+    fun setting(key: String): String?
+
+    fun setSetting(key: String, value: String)
+
+    /** Where the user is: call on open and on every page change (SYN-11). */
+    fun setPosition(path: String, pageId: String?)
+
+    /** The latest position on another device, when it is newer than this one's. */
+    fun handoff(): Handoff?
+}
+
+/** The platform name the core and the other devices use for this app. */
+const val SYNC_PLATFORM = "android"
+
+/** Keys of synced settings that the Android app reads and writes. Values are JSON. */
+object SyncedSettings {
+    const val THEME = "theme"
+    const val LANGUAGE = "language"
+
+    /** A JSON string literal for [value]. Only the characters settings can contain need escaping. */
+    fun jsonString(value: String): String = buildString {
+        append('"')
+        value.forEach { c ->
+            when (c) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+            }
+        }
+        append('"')
+    }
+
+    /** The string inside a JSON string literal, or null when [json] is not one. */
+    fun parseString(json: String?): String? {
+        val s = json?.trim() ?: return null
+        if (s.length < 2 || s.first() != '"' || s.last() != '"') return null
+        val out = StringBuilder()
+        var i = 1
+        while (i < s.length - 1) {
+            val c = s[i]
+            if (c == '\\' && i + 1 < s.length - 1) {
+                val n = s[i + 1]
+                when (n) {
+                    'n' -> out.append('\n')
+                    't' -> out.append('\t')
+                    'u' -> {
+                        val hex = s.substring(i + 2, minOf(i + 6, s.length - 1))
+                        out.append(hex.toIntOrNull(16)?.toChar() ?: return null)
+                        i += 4
+                    }
+                    else -> out.append(n)
+                }
+                i += 2
+            } else {
+                out.append(c)
+                i++
+            }
+        }
+        return out.toString()
+    }
+}
+
+/** Pure helpers for the sync screens. */
+object SyncText {
+    /** How long a handoff stays interesting (SYN-11). */
+    const val HANDOFF_WINDOW_MS = 24L * 60 * 60 * 1000
+
+    /** True when the banner should show [handoff] at [nowMs]: recent, and not dismissed. */
+    fun showHandoff(handoff: Handoff?, nowMs: Long, dismissedAtMs: Long): Boolean =
+        handoff != null && handoff.atMs > dismissedAtMs && nowMs - handoff.atMs in 0..HANDOFF_WINDOW_MS
+
+    /** Seconds left before a pairing offer expires, never negative. */
+    fun secondsLeft(expiresMs: Long, nowMs: Long): Long = ((expiresMs - nowMs + 999) / 1000).coerceAtLeast(0)
+
+    /** "4:05" for a countdown. Digits only, so it reads the same in every language. */
+    fun countdown(seconds: Long): String = "%d:%02d".format(seconds / 60, seconds % 60)
+
+    /** A server address as the user typed it, with https:// added when the scheme is missing. */
+    fun normalizeServer(input: String): String? {
+        val s = input.trim()
+        if (s.isEmpty() || s.any { it.isWhitespace() }) return null
+        val withScheme = if ("://" in s) s else "https://$s"
+        val scheme = withScheme.substringBefore("://").lowercase()
+        if (scheme != "https" && scheme != "http") return null
+        val rest = withScheme.substringAfter("://").trimEnd('/')
+        if (rest.isEmpty()) return null
+        return "$scheme://$rest"
+    }
+
+    /** True for a scanned or pasted QR payload, which carries its own server. */
+    fun isQrPayload(offer: String): Boolean = offer.trim().startsWith("inkstead://pair?")
+
+    /**
+     * A typed pairing code as the core wants it: trimmed, upper case, groups joined with "-".
+     * Spaces and other separators people type are tolerated. A QR payload is left alone.
+     */
+    fun normalizeCode(input: String): String {
+        val s = input.trim()
+        if (isQrPayload(s)) return s
+        return s.split(Regex("[\\s\\-_.]+")).filter { it.isNotEmpty() }.joinToString("-") { it.uppercase() }
+    }
+
+    /** The server named in a QR payload (`s=`), or null. */
+    fun serverOf(qrPayload: String): String? {
+        if (!isQrPayload(qrPayload)) return null
+        return qrPayload.substringAfter('?').split('&')
+            .firstOrNull { it.startsWith("s=") }
+            ?.removePrefix("s=")
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+            ?.takeIf { it.isNotEmpty() && it != "lan" }
+    }
+
+    /** The groups of a recovery or pairing code, for showing them in rows. */
+    fun groups(code: String): List<String> = code.split('-', ' ').filter { it.isNotEmpty() }
+
+    /** What the status line says, before translation. */
+    enum class Line { Off, UpToDate, Syncing, Connecting, Offline, OfflineWaiting, Attention }
+
+    fun line(status: SyncStatus): Line = when (status.state) {
+        SyncState.Off -> Line.Off
+        SyncState.Connecting -> Line.Connecting
+        SyncState.Online -> if (status.pending > 0) Line.Syncing else Line.UpToDate
+        SyncState.Offline -> if (status.pending > 0) Line.OfflineWaiting else Line.Offline
+        SyncState.Error -> Line.Attention
+    }
+}
+
+/** Applies remote edits to an open text and keeps the cursor on the same text. */
+object RemoteEdits {
+    data class Result(val text: String, val selStart: Int, val selEnd: Int)
+
+    /**
+     * Applies [edits] in order. A cursor after an edit moves with the text; a cursor inside a
+     * replaced range ends up after the new text. Edits that do not fit the text are clamped.
+     */
+    fun apply(text: String, selStart: Int, selEnd: Int, edits: List<RemoteTextEdit>): Result {
+        var t = text
+        var a = selStart.coerceIn(0, t.length)
+        var b = selEnd.coerceIn(0, t.length)
+        for (e in edits) {
+            val start = e.start.coerceIn(0, t.length)
+            val end = (start + e.len.coerceAtLeast(0)).coerceAtMost(t.length)
+            t = t.substring(0, start) + e.text + t.substring(end)
+            a = shift(a, start, end, e.text.length)
+            b = shift(b, start, end, e.text.length)
+        }
+        return Result(t, a, b)
+    }
+
+    private fun shift(pos: Int, start: Int, end: Int, inserted: Int): Int = when {
+        pos < start -> pos
+        // Text inserted exactly at the cursor goes after it, so the cursor does not jump.
+        pos == start && end == start -> pos
+        pos >= end -> pos + inserted - (end - start)
+        else -> start + inserted
+    }
+}

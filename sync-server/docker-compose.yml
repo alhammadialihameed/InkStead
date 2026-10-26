@@ -1,0 +1,41 @@
+# Example: inkstead-sync behind Caddy, which gets a Let's Encrypt certificate.
+# See README.md. Replace sync.example.com, then:
+#
+#   openssl rand -hex 32 > admin_token.txt
+#   docker compose up -d
+#   docker compose exec inkstead-sync /inkstead-sync admin invite --name "Your name"
+
+services:
+  inkstead-sync:
+    image: ghcr.io/inkstead/inkstead-sync:1
+    # To build the image yourself from this repository instead:
+    # build:
+    #   context: ..
+    #   dockerfile: sync-server/Dockerfile
+    restart: unless-stopped
+    environment:
+      INKSTEAD_PUBLIC_URL: "https://sync.example.com"
+      INKSTEAD_ADMIN_TOKEN_FILE: "/run/secrets/admin_token"
+      INKSTEAD_REGISTRATION: "invite"          # invite | open | closed
+    volumes:
+      - inkstead_data:/data
+    secrets:
+      - admin_token
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  caddy:                                       # optional: TLS via Let's Encrypt
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+
+secrets:
+  admin_token:
+    file: ./admin_token.txt
+
+volumes:
+  inkstead_data:
+  caddy_data:

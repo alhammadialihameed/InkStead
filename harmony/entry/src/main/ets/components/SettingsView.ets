@@ -13,6 +13,7 @@ import { coreVersion, CoreVersion } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -59,7 +60,7 @@ const LANGUAGES: Choice[] = [
   new Choice('ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629')
 ];
 
-/** Settings: Appearance (theme, pages in dark theme), language, Markdown, and About. */
+/** Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices, and About. */
 @Component
 export struct SettingsView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -68,6 +69,8 @@ export struct SettingsView {
   @State language: string = AppSettings.language();
   @State noteView: string = AppSettings.defaultNoteView();
   onBack: () => void = () => {
+  };
+  onOpenSync: () => void = () => {
   };
   private core: CoreVersion = coreVersion();
   private appVersion: string = readAppVersion();
@@ -133,7 +136,20 @@ export struct SettingsView {
           .backgroundColor(this.c().surfaceRaised)
 
           Column() {
-            this.row($r('app.string.settings_sync_and_devices'), '')
+            Row() {
+              Text($r('app.string.settings_sync_and_devices'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s1 })
+            .onClick(() => this.onOpenSync())
+            .id('settingsSync')
+            SyncStatusCard({ compact: false, onOpen: () => this.onOpenSync() })
+              .padding({ left: Spacing.s1, right: Spacing.s1, bottom: Spacing.s1 })
           }
           .width('100%')
           .borderRadius(Radius.l)

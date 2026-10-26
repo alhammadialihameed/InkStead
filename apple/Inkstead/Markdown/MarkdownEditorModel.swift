@@ -27,6 +27,9 @@ final class MarkdownEditorModel {
     private(set) var externalRevision = 0
     /// Where the selection goes after an outside change.
     private(set) var pendingSelection: NSRange?
+    /// False when the outside change came from another device: the view
+    /// keeps the cursor where it is without scrolling to it.
+    private(set) var scrollsToPendingSelection = true
     /// The selection to apply after an outside change, once.
     func takePendingSelection() -> NSRange? {
         guard let selection = pendingSelection else { return nil }
@@ -118,6 +121,7 @@ final class MarkdownEditorModel {
             try note.replace(start: edit.range.location, length: edit.range.length, with: edit.replacement)
             text = ns.replacingCharacters(in: edit.range, with: edit.replacement)
             pendingSelection = edit.selection
+            scrollsToPendingSelection = true
             selection = edit.selection
             externalRevision += 1
             afterChange()
@@ -193,11 +197,41 @@ final class MarkdownEditorModel {
         if let change = TextDiff.replacement(from: old, to: new as NSString) {
             let end = change.range.location + (change.text as NSString).length
             pendingSelection = NSRange(location: end, length: 0)
+            scrollsToPendingSelection = true
             selection = pendingSelection ?? selection
         }
         text = new
         externalRevision += 1
         afterChange()
+    }
+
+    // MARK: Remote edits (M2b)
+
+    /// Applies what other devices typed into this note, keeping the cursor
+    /// on the same characters. The core already holds these edits, so
+    /// nothing needs saving.
+    func applyRemoteEdits() {
+        let edits = note.takeRemoteEdits()
+        guard !edits.isEmpty else { return }
+        let result = RemoteEdits.apply(edits, to: text, selection: selection)
+        let coreText = note.text()
+        if result.text == coreText {
+            text = result.text
+            selection = result.selection
+        } else {
+            // Out of step (an edit was missed): take the core's text and keep
+            // the cursor at the same offset as far as it fits.
+            text = coreText
+            let length = (coreText as NSString).length
+            let location = min(result.selection.location, length)
+            selection = NSRange(location: location, length: min(result.selection.length, length - location))
+        }
+        pendingSelection = selection
+        scrollsToPendingSelection = false
+        externalRevision += 1
+        restyle()
+        refreshUndo()
+        updateLinkQuery()
     }
 
     private func afterChange() {

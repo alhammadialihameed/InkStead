@@ -1,0 +1,568 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { DeviceInfo } from 'libinkstead_ohos.so';
+import { edges } from '../common/Format';
+import { InkIcon } from '../components/InkIcon';
+import { errorText } from '../core/CoreBridge';
+import { SyncCenter } from '../core/SyncCenter';
+import { platformLabel, serverAddress, statusKind, SyncView } from '../core/SyncModel';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { JoinView, RecoverView } from './JoinViews';
+import { DiagnosticsPanel, ltr, PairingPanel, RecoveryCodePanel } from './SyncPanels';
+import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+
+/**
+ * Settings › Sync and devices (flow 7, style A). With sync off: turn it on with your own server,
+ * join a library from another tablet, or recover one. With sync on: the status card, your
+ * devices with Revoke, Add a device, and the options (recovery code, diagnostics, turn off).
+ */
+@Component
+export struct SyncSettingsView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
+  @State view: SyncView = new SyncView();
+  @State devices: DeviceInfo[] = [];
+  /** 'main', 'join' or 'recover'; Index owns it so the system Back key steps back too. */
+  @Link page: string;
+  @State server: string = '';
+  @State deviceName: string = SyncCenter.deviceName();
+  @State busy: boolean = false;
+  @State failure: string = '';
+  @State recoveryCode: string = '';
+  @State recoveryOpen: boolean = false;
+  @State pairOpen: boolean = false;
+  @State diagOpen: boolean = false;
+  onBack: () => void = () => {
+  };
+  /** The app's library was replaced by a joined or recovered one. */
+  onLibraryChanged: () => void = () => {
+  };
+
+  aboutToAppear(): void {
+    SyncCenter.start(getContext(this));
+    SyncCenter.refreshStatus();
+    this.reload();
+  }
+
+  reload(): void {
+    this.view = SyncCenter.status();
+    this.devices = SyncCenter.devices();
+  }
+
+  build() {
+    Column() {
+      Row({ space: Spacing.s1 }) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.back'))
+        .onClick(() => this.back())
+        .id('syncBack')
+        Text($r('app.string.sync_title'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+      }
+      .width('100%')
+      .height(Size.toolbarHeight)
+      .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
+      // One sheet per component: a second bindSheet on the same component would replace the first.
+      .bindSheet($$this.recoveryOpen, this.recoverySheet(), {
+        height: SheetSize.FIT_CONTENT,
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.recoveryOpen = false;
+        }
+      })
+
+      Scroll() {
+        Column() {
+          if (this.page === 'join') {
+            JoinView({ onJoined: () => this.libraryChanged() })
+          } else if (this.page === 'recover') {
+            RecoverView({ onRecovered: () => this.libraryChanged() })
+          } else if (this.view.state === 'unavailable') {
+            Text($r('app.string.sync_needs_core'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurfaceMuted)
+              .padding(Spacing.s4)
+          } else if (this.view.isOn()) {
+            this.onContent()
+          } else {
+            this.offContent()
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .constraintSize({ maxWidth: 640 })
+        .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .align(Alignment.Top)
+      .bindSheet($$this.pairOpen, this.pairSheet(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.pairOpen = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .bindSheet($$this.diagOpen, this.diagSheet(), {
+      height: SheetSize.MEDIUM,
+      dragBar: true,
+      backgroundColor: this.c().surface,
+      onDisappear: () => {
+        this.diagOpen = false;
+      }
+    })
+  }
+
+  // Sync off: own server, join, recover
+
+  @Builder
+  offContent() {
+    this.groupTitle($r('app.string.sync_off_heading'))
+    Column({ space: Spacing.s3 }) {
+      Text($r('app.string.sync_off_body'))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      Text($r('app.string.sync_server_label'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      TextInput({ text: this.server, placeholder: $r('app.string.sync_server_placeholder') })
+        .type(InputType.URL)
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .placeholderColor(this.c().onSurfaceMuted)
+        .backgroundColor(this.c().surfaceSunken)
+        .borderRadius(Radius.m)
+        .onChange((v: string) => {
+          this.server = v;
+        })
+        .id('syncServer')
+      Text($r('app.string.sync_server_hint'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      Text($r('app.string.sync_device_name_label'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+      TextInput({ text: this.deviceName })
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .backgroundColor(this.c().surfaceSunken)
+        .borderRadius(Radius.m)
+        .onChange((v: string) => {
+          this.deviceName = v;
+        })
+        .id('syncDeviceName')
+      if (this.failure.length > 0) {
+        Text($r('app.string.sync_turn_on_failed', this.failure))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+      }
+      Button() {
+        if (this.busy) {
+          Row({ space: Spacing.s2 }) {
+            LoadingProgress().width(24).height(24).color(this.c().onAccent)
+            Text($r('app.string.sync_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
+          }
+        } else {
+          Text($r('app.string.sync_turn_on'))
+            .fontColor(this.c().onAccent)
+            .fontSize(TypeSize.callout)
+            .fontWeight(FontWeights.callout)
+        }
+      }
+      .width('100%')
+      .height(Size.hitTarget + 4)
+      .backgroundColor(this.c().accent)
+      .enabled(!this.busy && this.server.trim().length > 0 && this.deviceName.trim().length > 0)
+      .onClick(() => this.turnOn())
+      .id('syncTurnOn')
+      Text($r('app.string.sync_e2e_note'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+
+    Column() {
+      this.linkRow(IconPaths.scan, $r('app.string.sync_join_entry'), $r('app.string.sync_join_entry_body'),
+        'syncJoin', () => {
+          this.page = 'join';
+        })
+      Divider().color(this.c().outline)
+      this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
+        'syncRecover', () => {
+          this.page = 'recover';
+        })
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .margin({ top: Spacing.s6 })
+  }
+
+  // Sync on: status, devices, options
+
+  @Builder
+  onContent() {
+    Column({ space: Spacing.s3 }) {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: statusIcon(this.kind()), iconSize: 28, color: statusColor(this.kind(), this.c()) })
+        Column({ space: 2 }) {
+          Text(statusTitle(this.kind()))
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          Text(statusDetail(this.view))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Button($r('app.string.sync_now'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().accentContainer)
+          .height(Size.hitTarget - 8)
+          .enabled(this.view.state !== 'offline')
+          .onClick(() => SyncCenter.syncNow())
+          .id('syncNow')
+      }
+      .width('100%')
+      Divider().color(this.c().outline)
+      this.valueRow($r('app.string.sync_server_row'), ltr(this.view.server))
+      this.valueRow($r('app.string.sync_connection_row'), stateLabel(this.view.state))
+      this.valueRow($r('app.string.sync_waiting_row'), this.view.pending > 0 ?
+        $r('app.plural.sync_pending', this.view.pending, this.view.pending) : $r('app.string.sync_nothing'))
+      Text($r('app.string.sync_e2e_note'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .margin({ top: Spacing.s2 })
+    .id('syncStatus')
+
+    this.groupTitle($r('app.string.sync_your_devices'))
+    Column() {
+      ForEach(this.devices, (d: DeviceInfo, i: number) => {
+        if (i > 0) {
+          Divider().color(this.c().outline)
+        }
+        this.deviceRow(d)
+      }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
+      if (this.devices.length > 0) {
+        Divider().color(this.c().outline)
+      }
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.plus, color: this.c().accent })
+        Text($r('app.string.add_device'))
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().accent)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .onClick(() => {
+        this.pairOpen = true;
+      })
+      .id('syncAddDevice')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+
+    this.groupTitle($r('app.string.sync_options'))
+    Column() {
+      this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
+        'syncShowRecovery', () => this.showRecovery())
+      Divider().color(this.c().outline)
+      this.linkRow(IconPaths.info, $r('app.string.diagnostics'), $r('app.string.diagnostics_hint'),
+        'syncDiagnostics', () => {
+          this.diagOpen = true;
+        })
+      Divider().color(this.c().outline)
+      Row() {
+        Text($r('app.string.turn_off_sync'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().danger)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      .onClick(() => this.confirmTurnOff())
+      .id('syncTurnOff')
+    }
+    .width('100%')
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+  }
+
+  @Builder
+  deviceRow(d: DeviceInfo) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: IconPaths.device, color: d.thisDevice ? this.c().accent : this.c().onSurfaceMuted })
+      Column({ space: 2 }) {
+        Text(d.name)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (d.thisDevice) {
+          Text() {
+            Span(`${platformLabel(d.platform)} · `)
+            Span($r('app.string.device_this'))
+          }
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        } else {
+          Text() {
+            Span(`${platformLabel(d.platform)} · `)
+            Span($r('app.string.device_last_seen', d.lastSeenMs > 0 ? relativeTime(d.lastSeenMs) : '-'))
+          }
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (!d.thisDevice) {
+        Button($r('app.string.device_revoke'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+          .backgroundColor(Color.Transparent)
+          .height(Size.hitTarget)
+          .onClick(() => this.confirmRevoke(d))
+          .id(`revoke-${d.id}`)
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget + 12 })
+    .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, Spacing.s2))
+  }
+
+  @Builder
+  linkRow(icon: string, title: Resource, hint: Resource, id: string, action: () => void) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, color: this.c().onSurface })
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+        Text(hint)
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget + 12 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    .onClick(action)
+    .id(id)
+  }
+
+  @Builder
+  valueRow(label: Resource, value: ResourceStr) {
+    Row({ space: Spacing.s3 }) {
+      Text(label)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(value)
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: '65%' })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  groupTitle(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
+  }
+
+  @Builder
+  recoverySheet() {
+    RecoveryCodePanel({
+      code: this.recoveryCode,
+      onSaved: () => {
+        this.recoveryOpen = false;
+      }
+    })
+  }
+
+  @Builder
+  pairSheet() {
+    Column() {
+      if (this.pairOpen) {
+        PairingPanel({
+          onDone: () => {
+            this.pairOpen = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  diagSheet() {
+    Column() {
+      if (this.diagOpen) {
+        DiagnosticsPanel()
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  // Actions
+
+  private turnOn(): void {
+    const server = serverAddress(this.server);
+    if (server.length === 0 || this.busy) {
+      return;
+    }
+    this.busy = true;
+    this.failure = '';
+    // Let the button show "Connecting" before the call; the core does not block on the network.
+    setTimeout(() => {
+      try {
+        SyncCenter.enable(server, this.deviceName.trim());
+        this.reload();
+        this.showRecovery();
+      } catch (e) {
+        this.failure = errorText(e);
+        hilog.error(0x0000, 'Inkstead', 'enableSync failed: %{public}s', this.failure);
+      }
+      this.busy = false;
+    }, 0);
+  }
+
+  private showRecovery(): void {
+    const lib = SyncCenter.library();
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      this.recoveryCode = lib.recoveryCode();
+      this.recoveryOpen = this.recoveryCode.length > 0;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'recoveryCode failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private confirmRevoke(d: DeviceInfo): void {
+    promptAction.showDialog({
+      title: $r('app.string.revoke_title', d.name),
+      message: $r('app.string.revoke_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.device_revoke'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index !== 1) {
+        return;
+      }
+      try {
+        SyncCenter.revoke(d.id);
+        this.reload();
+        this.toast($r('app.string.revoked_toast'));
+      } catch (e) {
+        this.toast($r('app.string.revoke_failed', errorText(e)));
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private confirmTurnOff(): void {
+    promptAction.showDialog({
+      title: $r('app.string.turn_off_title'),
+      message: $r('app.string.turn_off_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.turn_off_sync'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index !== 1) {
+        return;
+      }
+      try {
+        SyncCenter.disable();
+        this.reload();
+      } catch (e) {
+        hilog.error(0x0000, 'Inkstead', 'disableSync failed: %{public}s', errorText(e));
+        this.toast($r('app.string.toast_failed'));
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private libraryChanged(): void {
+    this.page = 'main';
+    this.reload();
+    this.onLibraryChanged();
+  }
+
+  private back(): void {
+    if (this.page !== 'main') {
+      this.page = 'main';
+      return;
+    }
+    this.onBack();
+  }
+
+  private kind(): string {
+    return statusKind(this.view);
+  }
+
+  private toast(message: ResourceStr): void {
+    try {
+      promptAction.showToast({ message: message, duration: 2500 });
+    } catch (e) {
+      // Toasts are best effort.
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

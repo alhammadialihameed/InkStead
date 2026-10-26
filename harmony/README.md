@@ -29,6 +29,27 @@ M2 adds the library and Markdown notes:
   language (system, English, Nederlands, العربية) with right-to-left layout for Arabic, and the
   default Markdown view.
 
+M2b adds live sync through an inkstead-sync server (flow 7, style A):
+
+- Settings › Sync and devices: turn on sync with your own server (address and device name), the
+  recovery code shown once with Copy and "I saved it", "Add a device" with a QR code and the
+  typed code (five-minute countdown, new code when it runs out), "I use Inkstead on another
+  tablet" (scan with Scan Kit or type the code) and "I don't have another device" (recovery
+  code), the device list with Revoke, Sync now, Diagnostics, and Turn off sync.
+- The sidebar's footer card shows the sync status (up to date, syncing, offline, needs
+  attention, or "On this tablet, saved as files" with sync off); a tap opens Sync and devices.
+- Remote changes: lists reload, an open notebook takes the strokes and pages from other devices
+  (`takeRemoteChange`), and an open note applies `takeRemoteEdits` with the cursor and
+  selection kept on the same text.
+- The network monitor (`@kit.NetworkKit`) feeds `setOnline`; going to the background pauses
+  sync and coming back resumes it (which also rescans the folder).
+- "Continue where you left off": positions go to the core on open and page change, and a bar
+  offers the item another device had open in the last 24 hours.
+- Theme, language, pages in the dark theme and the default note view are synced settings
+  (JSON strings under `theme`, `language`, `darkPages`, `editor.mode`); the local preferences
+  stay as the fallback. Pen presets go through `penPresets`/`setPenPresets` as before and are
+  reloaded when another device changes settings.
+
 | | |
 |---|---|
 | Bundle name | `org.inkstead.app` (placeholder, set in `AppScope/app.json5`) |
@@ -66,6 +87,10 @@ entry/
     core/LibraryApi.ets             library calls with normalized records and error handling
     core/StubCore.ets               in-memory stand-in for the core when the .so is missing
     core/StubTree.ets, StubMarkdown.ets   the stub's library tree, search, links and Markdown
+    core/SyncCenter.ets             observer, network monitor, lifecycle, synced settings, handoff
+    core/SyncModel.ets              sync records, status kinds, caret shifting (pure, tested)
+    sync/                           Sync and devices, join and recover, pairing, recovery code,
+                                    diagnostics, the sidebar status card and the handoff bar
     markdown/                       the Markdown editor:
       MarkdownEditor.ets              screen: title bar, RichEditor, reading view, info panel
       MdRuns.ets                      core spans to styled runs, line edits, link helpers (pure)
@@ -108,7 +133,19 @@ library, links, tags and search can be tried. Its search, link resolution and Ma
 are simple stand-ins for the core's, good enough to exercise the UI.
 
 The library opens at `filesDir/library` with the search index in `filesDir/index`
-(`attachIndex`). Search, the quick switcher and `reindex` run on the UI thread (reindex 600 ms
+(`attachIndex`). With the M2b API it opens through `openLibraryWith(path, filesDir/keys,
+deviceId)`; the device id is made once with `newDeviceId` and kept in preferences. A library
+that came in through `joinLibrary` or `recoverLibrary` lives in `filesDir/libraries/<id>` with
+its own index folder, and its path is remembered; the library that was there before stays on
+disk.
+
+Sync: the observer passed to `setObserver` is a threadsafe function on the Rust side, so it runs
+on the UI thread. `SyncCenter` accepts both the plain `(change)` call and the error-first
+`(null, change)` form of napi-rs. `joinLibrary` and `recoverLibrary` are awaited; the app works
+with a synchronous export too, but an async one keeps the screen responsive while it connects.
+The stub fakes a single, always-online device so the sync screens can be tried without a core.
+The app needs `ohos.permission.INTERNET` and `ohos.permission.GET_NETWORK_INFO`; Scan Kit's
+scanner needs no camera permission. Search, the quick switcher and `reindex` run on the UI thread (reindex 600 ms
 after start and on return to the foreground). This is fine for a few thousand notes; a larger
 library needs a worker.
 

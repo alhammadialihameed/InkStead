@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui.sync
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.inkstead.app.BuildConfig
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.PairingOffer
+import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.SyncText
+import org.inkstead.app.sync.DeviceAuth
+import org.inkstead.app.sync.QrCodes
+import java.time.Instant
+
+/** A QR code drawn module by module: black on white with a quiet zone, in every theme. */
+@Composable
+fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
+    val matrix = remember(text) { runCatching { QrCodes.encode(text) }.getOrNull() }
+    Canvas(
+        modifier
+            .aspectRatio(1f)
+            .semantics { contentDescription = description }
+            .testTag("pairingQr"),
+    ) {
+        drawRect(Color.White)
+        val m = matrix ?: return@Canvas
+        val quiet = 4
+        val cell = size.minDimension / (m.size + 2 * quiet)
+        for (y in 0 until m.size) {
+            for (x in 0 until m.size) {
+                if (m[x, y]) {
+                    // A hair of overlap so no seams show between modules.
+                    drawRect(Color.Black, Offset((x + quiet) * cell, (y + quiet) * cell), Size(cell + 0.5f, cell + 0.5f))
+                }
+            }
+        }
+    }
+}
+
+/** A code in groups, left to right and monospaced in every language. */
+@Composable
+fun CodeText(code: String, modifier: Modifier = Modifier) {
+    Text(
+        text = SyncText.groups(code).joinToString(" "),
+        style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+        color = LocalInkColors.current.onSurface,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth().testTag("code"),
+    )
+}
+
+@Composable
+private fun DialogCard(onDismiss: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = LocalInkColors.current.surfaceRaised,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .padding(Spacing.s6)
+                .widthIn(max = if (wide) 640.dp else 480.dp),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6)) { content() }
+        }
+    }
+}
+
+/**
+ * "Add a device" (SYN-06): the QR code and, for a device without a camera, the typed code.
+ * Valid for five minutes and once. Closes by itself when the new device has joined.
+ */
+@Composable
+fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    var offer by remember { mutableStateOf<PairingOffer?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var showCode by remember { mutableStateOf(false) }
+    val startCount = remember { repository.syncStatus.deviceCount }
+    val now = rememberNow(1000)
+    LaunchedEffect(attempt) {
+        offer = null
+        error = null
+        runCatching { repository.io { pairingOffer() } }
+            .onSuccess { offer = it }
+            .onFailure { error = it.message }
+    }
+    LaunchedEffect(repository.syncStatus.deviceCount) {
+        if (repository.syncStatus.deviceCount > startCount) onDismiss()
+    }
+    DialogCard(onDismiss, wide = true) {
+        Text(stringResource(R.string.sync_add_device), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        Spacer(Modifier.height(Spacing.s4))
+        val code: @Composable (Modifier) -> Unit = { m ->
+            Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+                val o = offer
+                val secondsLeft = o?.let { SyncText.secondsLeft(it.expiresMs, now) } ?: 0
+                when {
+                    error != null -> Text(stringResource(R.string.sync_failed, error.orEmpty()), color = ink.danger)
+                    o == null -> CircularProgressIndicator(Modifier.padding(Spacing.s8))
+                    secondsLeft == 0L -> {
+                        Text(stringResource(R.string.pair_expired), color = ink.onSurface, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(Spacing.s3))
+                        Button(onClick = { attempt++ }) { Text(stringResource(R.string.pair_new_code)) }
+                    }
+                    showCode -> {
+                        CodeText(o.code)
+                        Spacer(Modifier.height(Spacing.s3))
+                        Text(
+                            stringResource(R.string.pair_type_this, "\u2066${repository.syncStatus.server.orEmpty()}\u2069"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    else -> QrImage(o.qrPayload, stringResource(R.string.pair_qr_description), Modifier.fillMaxWidth().widthIn(max = 280.dp))
+                }
+                val confirm = o?.confirmCode
+                if (confirm != null && secondsLeft > 0) {
+                    Spacer(Modifier.height(Spacing.s3))
+                    Text(stringResource(R.string.pair_confirm), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+                    CodeText(confirm, Modifier.testTag("pairConfirm"))
+                }
+                if (o != null && secondsLeft > 0) {
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(
+                        stringResource(R.string.pair_expires, "\u2066${SyncText.countdown(secondsLeft)}\u2069"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        textAlign = TextAlign.Center,
+                    )
+                    TextButton(onClick = { showCode = !showCode }, modifier = Modifier.testTag("pairToggle")) {
+                        Text(stringResource(if (showCode) R.string.pair_show_qr else R.string.pair_cant_scan))
+                    }
+                }
+            }
+        }
+        val steps: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                Text(stringResource(R.string.pair_scan), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                Text(stringResource(R.string.pair_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s4))
+                Step(1, stringResource(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
+                Step(2, stringResource(R.string.pair_step2), stringResource(R.string.pair_step2_detail))
+                Step(3, stringResource(R.string.pair_step3), null)
+                Spacer(Modifier.height(Spacing.s3))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        stringResource(R.string.pair_waiting),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s2),
+                    )
+                }
+            }
+        }
+        if (LocalConfiguration.current.screenWidthDp >= 600) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
+                code(Modifier.weight(1f))
+                steps(Modifier.weight(1f))
+            }
+        } else {
+            code(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(Spacing.s4))
+            steps(Modifier.fillMaxWidth())
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    }
+}
+
+/** A numbered step, as in the pairing design. */
+@Composable
+internal fun Step(number: Int, title: String, detail: String?) {
+    val ink = LocalInkColors.current
+    Row(Modifier.padding(vertical = Spacing.s1)) {
+        Surface(color = ink.accentContainer, contentColor = ink.onAccentContainer, shape = MaterialTheme.shapes.extraLarge, modifier = Modifier.size(24.dp)) {
+            Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelMedium) }
+        }
+        Column(Modifier.padding(start = Spacing.s3)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/**
+ * The recovery code (SYN-08), shown once when sync is turned on and again on request. It stays
+ * open until the user says it is saved.
+ */
+@Composable
+fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+        Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.padding(Spacing.s6).widthIn(max = 480.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("recoveryCode")) {
+                Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent)
+                Spacer(Modifier.height(Spacing.s2))
+                Text(stringResource(R.string.recovery_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+                Spacer(Modifier.height(Spacing.s2))
+                Text(stringResource(R.string.recovery_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s4))
+                Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                    // Three groups per row, so the twelve groups read as four short lines.
+                    Column(Modifier.padding(Spacing.s4)) {
+                        SyncText.groups(code).chunked(3).forEach { row -> CodeText(row.joinToString("-")) }
+                    }
+                }
+                Spacer(Modifier.height(Spacing.s3))
+                Text(stringResource(R.string.recovery_warning), style = MaterialTheme.typography.bodySmall, color = ink.warning)
+                Spacer(Modifier.height(Spacing.s4))
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = {
+                            DeviceAuth.copy(context, context.getString(R.string.recovery_title), code, sensitive = true)
+                            copied = true
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(Spacing.s2))
+                        Text(stringResource(if (copied) R.string.recovery_copied else R.string.recovery_copy))
+                    }
+                    Button(
+                        onClick = onSaved,
+                        colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                        modifier = Modifier.weight(1f).testTag("recoverySaved"),
+                    ) { Text(stringResource(R.string.recovery_saved)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Diagnostics (SYN-12): state, server, counts and times, a connection test, and a copy of all
+ * of it without any note name, text or key.
+ */
+@Composable
+fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val status = repository.syncStatus
+    val now = rememberNow(1000)
+    var testing by remember { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+    DialogCard(onDismiss) {
+        Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        Spacer(Modifier.height(Spacing.s3))
+        DetailRow(stringResource(R.string.diag_state), syncStateName(status.state))
+        DetailRow(stringResource(R.string.sync_detail_server), hostOf(status.server), ltr = true)
+        DetailRow(stringResource(R.string.sync_detail_waiting), status.pending.toString())
+        DetailRow(stringResource(R.string.sync_detail_last), relativeTime(status.lastSyncedMs, now))
+        DetailRow(stringResource(R.string.sync_devices), status.deviceCount.toString())
+        DetailRow(stringResource(R.string.diag_core), coreVersion, ltr = true)
+        Spacer(Modifier.height(Spacing.s2))
+        Text(stringResource(R.string.diag_message), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        Text(
+            status.message?.takeIf { it.isNotBlank() } ?: stringResource(R.string.diag_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (status.message.isNullOrBlank()) ink.onSurface else ink.danger,
+        )
+        Spacer(Modifier.height(Spacing.s4))
+        HorizontalDivider(color = ink.outline)
+        Spacer(Modifier.height(Spacing.s3))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = {
+                    testing = true
+                    repository.syncNow()
+                    scope.launch {
+                        delay(1500)
+                        repository.refreshSync()
+                        testing = false
+                    }
+                },
+                enabled = !testing && status.isOn,
+                modifier = Modifier.weight(1f).testTag("diagTest"),
+            ) { Text(stringResource(if (testing) R.string.diag_testing else R.string.diag_test)) }
+            OutlinedButton(
+                onClick = {
+                    DeviceAuth.copy(context, context.getString(R.string.diag_title), diagnosticsText(status, coreVersion, now))
+                    copied = true
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(if (copied) R.string.diag_copied else R.string.diag_copy)) }
+        }
+        Text(
+            stringResource(R.string.diag_copy_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s2),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+        }
+    }
+}
+
+/** The copied diagnostics, in English for whoever reads the report. No content, names or keys. */
+internal fun diagnosticsText(status: SyncStatus, coreVersion: String, now: Long): String = buildString {
+    appendLine("Inkstead diagnostics")
+    appendLine("time: ${Instant.ofEpochMilli(now)}")
+    appendLine("app: ${BuildConfig.VERSION_NAME} (android)")
+    appendLine("core: $coreVersion")
+    appendLine("state: ${status.state}")
+    appendLine("server host: ${hostOf(status.server)}")
+    appendLine("pending: ${status.pending}")
+    appendLine("last synced: ${if (status.lastSyncedMs > 0) Instant.ofEpochMilli(status.lastSyncedMs) else "never"}")
+    appendLine("devices: ${status.deviceCount}")
+    append("message: ${status.message ?: "none"}")
+}

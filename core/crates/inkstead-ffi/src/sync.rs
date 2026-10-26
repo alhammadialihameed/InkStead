@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Sync (M2b): status, pairing, devices, recovery, synced settings,
+//! handoff and the change observer. All waiting happens on the core's own
+//! threads, except `join_library` and `recover_library`, which wait for the
+//! network: call them off the main thread.
+
+use std::sync::Arc;
+
+use inkstead_core as core;
+
+use crate::{InkLibrary, InksteadError};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SyncState {
+    Off,
+    Connecting,
+    Online,
+    Offline,
+    Error,
+}
+
+impl From<core::SyncState> for SyncState {
+    fn from(s: core::SyncState) -> Self {
+        match s {
+            core::SyncState::Off => SyncState::Off,
+            core::SyncState::Connecting => SyncState::Connecting,
+            core::SyncState::Online => SyncState::Online,
+            core::SyncState::Offline => SyncState::Offline,
+            core::SyncState::Error => SyncState::Error,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SyncStatus {
+    pub state: SyncState,
+    pub server: Option<String>,
+    /// Local changes the server has not confirmed yet.
+    pub pending: u32,
+    /// Unix milliseconds, 0 when never.
+    pub last_synced_ms: i64,
+    pub device_count: u32,
+    /// What went wrong, in English.
+    pub message: Option<String>,
+}
+
+impl From<core::SyncStatus> for SyncStatus {
+    fn from(s: core::SyncStatus) -> Self {
+        SyncStatus {
+            state: s.state.into(),
+            server: s.server,
+            pending: s.pending,
+            last_synced_ms: s.last_synced_ms,
+            device_count: s.device_count,
+            message: s.message,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+    /// `ios`, `ipados`, `android` or `harmonyos`.
+    pub platform: String,
+    pub last_seen_ms: i64,
+    pub this_device: bool,
+}
+
+impl From<core::DeviceInfo> for DeviceInfo {
+    fn from(d: core::DeviceInfo) -> Self {
+        DeviceInfo {
+            id: d.id,
+            name: d.name,
+            platform: d.platform,
+            last_seen_ms: d.last_seen_ms,
+            this_device: d.this_device,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PairingOffer {
+    /// Show as a QR code.
+    pub qr_payload: String,
+    /// The same offer to type on the other device.
+    pub code: String,
+    pub expires_ms: i64,
+}
+
+impl From<core::PairingOffer> for PairingOffer {
+    fn from(o: core::PairingOffer) -> Self {
+        PairingOffer {
+            qr_payload: o.qr_payload,
+            code: o.code,
+            expires_ms: o.expires_ms,
+        }
+    }
+}
+
+/// Another device's latest position (continue where you left off).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct Handoff {
+    pub path: String,
+    pub page_id: Option<String>,
+    pub device_name: String,
+    pub at_ms: i64,
+}
+
+impl From<core::Handoff> for Handoff {
+    fn from(h: core::Handoff) -> Self {
+        Handoff {
+            path: h.path,
+            page_id: h.page_id,
+            device_name: h.device_name,
+            at_ms: h.at_ms,
+        }
+    }
+}
+
+/// A text change from another device, in UTF-16 units. Apply the edits of
+/// one batch in order, each against the text after the ones before it.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TextEdit {
+    pub start: u32,
+    pub len: u32,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ChangeKind {
+    /// Folders or items changed: refresh lists.
+    Tree,
+    /// The content of the item at `path` changed. For an open note call
+    /// `take_remote_edits`, for an open page `take_remote_change`.
+    Document,
+    /// The sync status changed: read `sync_status`.
+    Status,
+    /// Synced settings or pen presets changed.
+    Settings,
+    /// Another device has a newer position: read `handoff`.
+    Handoff,
+}
+
+impl From<core::ChangeKind> for ChangeKind {
+    fn from(k: core::ChangeKind) -> Self {
+        match k {
+            core::ChangeKind::Tree => ChangeKind::Tree,
+            core::ChangeKind::Document => ChangeKind::Document,
+            core::ChangeKind::Status => ChangeKind::Status,
+            core::ChangeKind::Settings => ChangeKind::Settings,
+            core::ChangeKind::Handoff => ChangeKind::Handoff,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct LibraryChange {
+    pub kind: ChangeKind,
+    pub path: Option<String>,
+}
+
+/// Receives changes, on a core thread: hop to the main thread before
+/// touching the UI, and keep the work short.
+#[uniffi::export(callback_interface)]
+pub trait LibraryObserver: Send + Sync {
+    fn on_change(&self, change: LibraryChange);
+}
+
+fn invalid(e: impl std::fmt::Display) -> InksteadError {
+    InksteadError::InvalidArgument {
+        detail: e.to_string(),
+    }
+}
+
+/// Opens (and if needed creates) a library with the app's private data
+/// folder, which holds the cache and the sync keys, and the device id the
+/// app keeps (`d-` followed by a ULID; `None` keeps the one in the library).
+/// Sync turned on earlier starts again.
+#[uniffi::export]
+pub fn open_library_with(
+    path: String,
+    app_data_dir: String,
+    device_id: Option<String>,
+) -> Result<Arc<InkLibrary>, InksteadError> {
+    let device_id = device_id
+        .map(|id| core::DeviceId::parse(&id).map_err(invalid))
+        .transpose()?;
+    InkLibrary::open(
+        path,
+        core::OpenOptions {
+            device_id,
+            app_data_dir: Some(app_data_dir.into()),
+        },
+    )
+}
+
+/// Joins a library from another device with the QR payload or the typed
+/// code (then `server_url` is needed), into the empty folder `target_dir`.
+/// Waits for the network: call it off the main thread.
+#[uniffi::export]
+pub fn join_library(
+    offer: String,
+    server_url: Option<String>,
+    target_dir: String,
+    app_data_dir: String,
+    device_name: String,
+    platform: String,
+) -> Result<Arc<InkLibrary>, InksteadError> {
+    let inner = core::join_library(
+        &offer,
+        server_url.as_deref(),
+        &target_dir,
+        &app_data_dir,
+        &device_name,
+        &platform,
+    )?;
+    Ok(InkLibrary::wrap(inner))
+}
+
+/// Brings a library back on a new device with its recovery code. Waits
+/// for the network: call it off the main thread.
+#[uniffi::export]
+pub fn recover_library(
+    recovery_code: String,
+    server_url: String,
+    target_dir: String,
+    app_data_dir: String,
+    device_name: String,
+    platform: String,
+) -> Result<Arc<InkLibrary>, InksteadError> {
+    let inner = core::recover_library(
+        &recovery_code,
+        &server_url,
+        &target_dir,
+        &app_data_dir,
+        &device_name,
+        &platform,
+    )?;
+    Ok(InkLibrary::wrap(inner))
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// Installs (or with `None` removes) the change observer.
+    pub fn set_observer(&self, observer: Option<Box<dyn LibraryObserver>>) {
+        let observer: Option<core::Observer> = observer.map(|o| {
+            let o: Arc<dyn LibraryObserver> = Arc::from(o);
+            Arc::new(move |change: core::LibraryChange| {
+                o.on_change(LibraryChange {
+                    kind: change.kind.into(),
+                    path: change.path,
+                })
+            }) as core::Observer
+        });
+        self.inner.set_observer(observer);
+    }
+
+    pub fn sync_status(&self) -> SyncStatus {
+        self.inner.sync_status().into()
+    }
+
+    /// Turns sync on with this library as the first device. Needs
+    /// `open_library_with`. `platform` is `ios`, `ipados`, `android` or
+    /// `harmonyos`.
+    pub fn enable_sync(
+        &self,
+        server_url: String,
+        device_name: String,
+        platform: String,
+    ) -> Result<SyncStatus, InksteadError> {
+        Ok(self
+            .inner
+            .enable_sync(&server_url, &device_name, &platform)?
+            .into())
+    }
+
+    /// Stops syncing on this device and forgets its keys. The files stay.
+    pub fn disable_sync(&self) -> Result<(), InksteadError> {
+        Ok(self.inner.disable_sync()?)
+    }
+
+    /// A one-time offer for adding a device, valid for a few minutes.
+    pub fn pairing_offer(&self) -> Result<PairingOffer, InksteadError> {
+        Ok(self.inner.pairing_offer()?.into())
+    }
+
+    pub fn devices(&self) -> Vec<DeviceInfo> {
+        self.inner.devices().into_iter().map(Into::into).collect()
+    }
+
+    /// Removes a device; the library gets a new key the device never sees.
+    pub fn revoke_device(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.inner.revoke_device(&id)?)
+    }
+
+    /// The recovery code (12 groups), to show once and keep on paper.
+    pub fn recovery_code(&self) -> Result<String, InksteadError> {
+        Ok(self.inner.recovery_code()?)
+    }
+
+    /// The network came or went (from the platform's reachability).
+    pub fn set_online(&self, online: bool) {
+        self.inner.set_online(online);
+    }
+
+    /// The app goes to the background: writes pending files and compacts.
+    pub fn pause(&self) -> Result<(), InksteadError> {
+        Ok(self.inner.pause()?)
+    }
+
+    /// The app comes back: picks up outside changes and reconnects.
+    pub fn resume(&self) -> Result<(), InksteadError> {
+        Ok(self.inner.resume()?)
+    }
+
+    /// Reconnects at once instead of waiting for the next retry.
+    pub fn sync_now(&self) {
+        self.inner.sync_now();
+    }
+
+    /// A synced setting (a JSON string), or `None` when not set.
+    pub fn setting(&self, key: String) -> Result<Option<String>, InksteadError> {
+        Ok(self.inner.setting(&key)?)
+    }
+
+    /// Sets a synced setting; `value` is a JSON string.
+    pub fn set_setting(&self, key: String, value: String) -> Result<(), InksteadError> {
+        Ok(self.inner.set_setting(&key, &value)?)
+    }
+
+    /// Records the item (and notebook page) open on this device.
+    pub fn set_position(&self, path: String, page_id: Option<String>) -> Result<(), InksteadError> {
+        Ok(self.inner.set_position(&path, page_id.as_deref())?)
+    }
+
+    /// Another device's newer position, if any.
+    pub fn handoff(&self) -> Result<Option<Handoff>, InksteadError> {
+        Ok(self.inner.handoff()?.map(Into::into))
+    }
+}
+
+pub(crate) fn text_edits(edits: Vec<core::merge::Edit>) -> Vec<TextEdit> {
+    edits
+        .into_iter()
+        .map(|(start, len, text)| TextEdit { start, len, text })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+
+    struct Recorder(Arc<Mutex<Vec<LibraryChange>>>);
+
+    impl LibraryObserver for Recorder {
+        fn on_change(&self, change: LibraryChange) {
+            self.0.lock().unwrap().push(change);
+        }
+    }
+
+    #[test]
+    fn sync_api_without_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = open_library_with(
+            dir.path().to_string_lossy().into_owned(),
+            data.path().to_string_lossy().into_owned(),
+            Some(crate::new_device_id()),
+        )
+        .unwrap();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        lib.set_observer(Some(Box::new(Recorder(Arc::clone(&seen)))));
+        assert_eq!(lib.sync_status().state, SyncState::Off);
+        assert!(lib.devices().is_empty());
+        assert!(lib.pairing_offer().is_err());
+
+        lib.set_setting("theme".into(), "\"dark\"".into()).unwrap();
+        assert_eq!(
+            lib.setting("theme".into()).unwrap().as_deref(),
+            Some("\"dark\"")
+        );
+        let note = lib.create_note("".into(), "Plan".into()).unwrap();
+        assert!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .any(|c| c.kind == ChangeKind::Tree)
+        );
+        lib.set_position(note.path.clone(), None).unwrap();
+        assert_eq!(lib.handoff().unwrap(), None);
+        assert!(
+            lib.open_note(note.path)
+                .unwrap()
+                .take_remote_edits()
+                .is_empty()
+        );
+        lib.set_observer(None);
+        lib.pause().unwrap();
+        lib.resume().unwrap();
+        assert!(matches!(
+            open_library_with("/tmp".into(), "/tmp".into(), Some("bad".into())),
+            Err(InksteadError::InvalidArgument { .. })
+        ));
+    }
+}
