@@ -170,7 +170,7 @@ struct SearchScreen: View {
                 ForEach(groups) { group in
                     SearchGroupView(group: group) { hit in
                         remember()
-                        store.open(path: hit.path, line: hit.kind == .note ? hit.line : nil)
+                        store.open(path: hit.path, line: hit.kind == .note ? hit.line : nil, from: L10n.tr("Search"))
                     }
                     .listRowBackground(colors.surface)
                     .listRowSeparatorTint(colors.outline)

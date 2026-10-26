@@ -4,8 +4,9 @@ import QuickLook
 import SwiftUI
 
 /// What every shell (iPad and iPhone) puts around the library: the editors
-/// full screen over it, Quick Look for other files, the quick switcher, the
-/// toast, errors, and a reindex when the app comes back.
+/// full screen over it, Quick Look for other files, the quick switcher,
+/// errors, and a reindex when the app comes back. The toast is placed by each
+/// shell and editor, above their bottom bars.
 private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
 
@@ -37,7 +38,6 @@ private struct LibraryChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(store)
-            .libraryToast(store)
             .task { store.load() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { store.reindex() }
@@ -46,17 +46,19 @@ private struct LibraryChrome: ViewModifier {
                 Group {
                     switch item {
                     case .note(let path, let line):
-                        MarkdownEditorScreen(path: path, line: line) { store.presented = nil }
+                        MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.presented = nil }
                     case .notebook(let notebook):
                         if let backend = store.backend {
-                            NotebookEditorScreen(notebook: notebook, library: backend) { store.presented = nil }
+                            NotebookEditorScreen(notebook: notebook, library: backend, origin: store.presentedOrigin) {
+                                store.presented = nil
+                            }
+                            .libraryToast(store)
                         }
                     case .file:
                         EmptyView()
                     }
                 }
                 .environment(store)
-                .libraryToast(store)
                 .inkThemed()
             }
             .quickLookPreview(fileURL)

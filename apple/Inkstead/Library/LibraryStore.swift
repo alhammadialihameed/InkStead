@@ -49,6 +49,9 @@ final class LibraryStore {
     private(set) var isLoaded = false
 
     var presented: PresentedItem?
+    /// The name of the place `presented` was opened from ("Physics", "#lab",
+    /// "Recent"); the editor's Back button shows it.
+    private(set) var presentedOrigin: String?
     var toast: LibraryToast?
     var errorMessage: String?
     var showsQuickSwitcher = false
@@ -140,8 +143,10 @@ final class LibraryStore {
 
     // MARK: Opening
 
-    func open(_ entry: LibraryEntry, line: Int? = nil) {
+    /// Opens an item; `origin` names the screen it was opened from, for Back.
+    func open(_ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil) {
         guard let backend else { return }
+        if entry.kind != .folder { presentedOrigin = origin }
         switch entry.kind {
         case .folder:
             folderRequest = entry.path
@@ -157,12 +162,12 @@ final class LibraryStore {
         try? backend.markOpened(entry.path)
     }
 
-    func open(path: String, line: Int? = nil) {
+    func open(path: String, line: Int? = nil, from origin: String? = nil) {
         guard let backend, let entry = try? backend.item(path) else {
             show(L10n.tr("This item is no longer in the library"))
             return
         }
-        open(entry, line: line)
+        open(entry, line: line, from: origin)
     }
 
     // MARK: Changes
@@ -200,9 +205,11 @@ final class LibraryStore {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != entry.name else { return entry }
         guard let renamed = perform({ try $0.rename(entry.path, to: name) }) else { return nil }
+        MarkdownEditorModel.moveStoredMode(from: entry.path, to: renamed.path)
         let oldName = entry.name
         show(L10n.tr("Renamed")) { [weak self] in
-            self?.perform { try $0.rename(renamed.path, to: oldName) }
+            guard let restored = self?.perform({ try $0.rename(renamed.path, to: oldName) }) else { return }
+            MarkdownEditorModel.moveStoredMode(from: renamed.path, to: restored.path)
         }
         return renamed
     }
@@ -211,10 +218,12 @@ final class LibraryStore {
     func move(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
         guard entry.parent != folder else { return entry }
         guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
+        MarkdownEditorModel.moveStoredMode(from: entry.path, to: moved.path)
         let origin = entry.parent
         let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
         show(L10n.tr("Moved to \(folderName)")) { [weak self] in
-            self?.perform { try $0.move(moved.path, to: origin) }
+            guard let restored = self?.perform({ try $0.move(moved.path, to: origin) }) else { return }
+            MarkdownEditorModel.moveStoredMode(from: moved.path, to: restored.path)
         }
         return moved
     }

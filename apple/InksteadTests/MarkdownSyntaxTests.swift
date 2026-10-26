@@ -148,6 +148,16 @@ final class MarkdownSyntaxTests: XCTestCase {
         XCTAssertEqual(MarkdownPreview.tags("Notes #bio and #course/physics #third", count: 2), ["#bio", "#course/physics"])
     }
 
+    func testPreviewSkipsHeadingEqualToTitle() {
+        let text = "---\ncourse: Physics\n---\n# The pendulum\n\nSecond lab.\n## Method"
+        XCTAssertEqual(MarkdownPreview.lines(text, title: "The pendulum"), ["Second lab.", "Method"])
+        XCTAssertEqual(MarkdownPreview.lines("# the Pendulum #\nText", title: "The pendulum"), ["Text"])
+        // A different heading, or a heading that is not first, stays.
+        XCTAssertEqual(MarkdownPreview.lines("# Lab 3: springs\nText", title: "Lab 3 springs"), ["Lab 3: springs", "Text"])
+        XCTAssertEqual(MarkdownPreview.lines("Intro\n# Notes", title: "Notes"), ["Intro", "Notes"])
+        XCTAssertEqual(MarkdownPreview.lines("The pendulum\nText", title: "The pendulum"), ["The pendulum", "Text"])
+    }
+
     func testRightToLeftDetection() {
         XCTAssertTrue(MarkdownStyler.startsRightToLeft("  ملاحظات المحاضرة"))
         XCTAssertFalse(MarkdownStyler.startsRightToLeft("1. Notes ملاحظات"))

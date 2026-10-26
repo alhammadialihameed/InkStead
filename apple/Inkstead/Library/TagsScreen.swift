@@ -93,7 +93,7 @@ struct TagItemsScreen: View {
 
     var body: some View {
         List(items) { entry in
-            Button { store.open(entry) } label: { EntryRow(entry: entry) }
+            Button { store.open(entry, from: "#" + tag) } label: { EntryRow(entry: entry) }
                 .buttonStyle(.plain)
                 .listRowBackground(colors.surface)
         }
@@ -126,7 +126,7 @@ struct RecentScreen: View {
                 }
             } else {
                 List(items) { entry in
-                    Button { store.open(entry) } label: { EntryRow(entry: entry) }
+                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
                         .buttonStyle(.plain)
                         .listRowBackground(colors.surface)
                 }

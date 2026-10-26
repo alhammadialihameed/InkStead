@@ -184,7 +184,7 @@ struct FolderScreen: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Tokens.Spacing.s4) {
                             ForEach(recents) { entry in
-                                Button { store.open(entry) } label: { RecentTile(entry: entry) }
+                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -287,7 +287,7 @@ struct FolderScreen: View {
         if entry.kind == .folder {
             navigator.push(.folder(entry.path))
         } else {
-            store.open(entry)
+            store.open(entry, from: title)
         }
     }
 
@@ -302,11 +302,11 @@ struct FolderScreen: View {
     }
 
     private func newNotebook() {
-        if let entry = store.createNotebook(in: path) { store.open(entry) }
+        if let entry = store.createNotebook(in: path) { store.open(entry, from: title) }
     }
 
     private func newNote() {
-        if let entry = store.createNote(in: path) { store.open(entry) }
+        if let entry = store.createNote(in: path) { store.open(entry, from: title) }
     }
 
     private func newFolder() {
