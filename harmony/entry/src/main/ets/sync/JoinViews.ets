@@ -388,7 +388,6 @@ export struct JoinView {
 @Component
 export struct RecoverView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudJoinStarted') cloudAuthVersion: number = 0;
   @State code: string = '';
   @State server: string = '';
   @State deviceName: string = SyncCenter.deviceName();
