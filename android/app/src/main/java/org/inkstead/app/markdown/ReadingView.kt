@@ -12,6 +12,7 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
@@ -130,6 +131,9 @@ fun ReadingView(page: String, baseUrl: String?, background: Color, onLink: (Read
                 view.loadDataWithBaseURL(baseUrl, page, "text/html", "utf-8", null)
             }
         },
-        modifier = modifier.testTag("readingView"),
+        // The WebView's draw functor fills the canvas clip with the page background, not just its
+        // own bounds. Compose layers do not clip by default, so without this the first frames of a
+        // new reading view paint over the title bar and divider above it.
+        modifier = modifier.clipToBounds().testTag("readingView"),
     )
 }
