@@ -77,6 +77,10 @@
       "value": "Synced, up to date"
     },
     {
+      "name": "sync_status_local",
+      "value": "Only on this device"
+    },
+    {
       "name": "no_folders",
       "value": "No folders yet"
     },
@@ -95,6 +99,14 @@
     {
       "name": "settings_about",
       "value": "About"
+    },
+    {
+      "name": "settings_appearance",
+      "value": "Appearance"
+    },
+    {
+      "name": "settings_markdown",
+      "value": "Markdown"
     },
     {
       "name": "about_app_version",
@@ -295,6 +307,430 @@
     {
       "name": "untitled_notebook",
       "value": "Untitled notebook"
+    },
+    {
+      "name": "untitled_note",
+      "value": "Untitled"
+    },
+    {
+      "name": "cannot_open_file",
+      "value": "Inkstead can't open this kind of file yet."
+    },
+    {
+      "name": "note_open_failed",
+      "value": "This note could not be opened."
+    },
+    {
+      "name": "empty_library",
+      "value": "Nothing here yet. Start writing."
+    },
+    {
+      "name": "empty_folder",
+      "value": "This folder is empty."
+    },
+    {
+      "name": "empty_recent",
+      "value": "Notes you open show up here."
+    },
+    {
+      "name": "empty_tags",
+      "value": "Use #tags in your notes."
+    },
+    {
+      "name": "empty_trash",
+      "value": "The trash is empty."
+    },
+    {
+      "name": "empty_backlinks",
+      "value": "No notes link here yet."
+    },
+    {
+      "name": "new_item",
+      "value": "New"
+    },
+    {
+      "name": "notebook",
+      "value": "Notebook"
+    },
+    {
+      "name": "notebook_hint",
+      "value": "Pages for the pen"
+    },
+    {
+      "name": "markdown_note",
+      "value": "Markdown note"
+    },
+    {
+      "name": "markdown_note_hint",
+      "value": "Text, links and #tags"
+    },
+    {
+      "name": "folder",
+      "value": "Folder"
+    },
+    {
+      "name": "new_folder",
+      "value": "New folder"
+    },
+    {
+      "name": "new_note",
+      "value": "New note"
+    },
+    {
+      "name": "import",
+      "value": "Import"
+    },
+    {
+      "name": "import_hint",
+      "value": "Markdown, text, images"
+    },
+    {
+      "name": "import_partial",
+      "value": "%d of %d files imported"
+    },
+    {
+      "name": "create",
+      "value": "Create"
+    },
+    {
+      "name": "open",
+      "value": "Open"
+    },
+    {
+      "name": "rename",
+      "value": "Rename"
+    },
+    {
+      "name": "move_to",
+      "value": "Move to"
+    },
+    {
+      "name": "move_to_ellipsis",
+      "value": "Move to…"
+    },
+    {
+      "name": "move_to_trash",
+      "value": "Move to trash"
+    },
+    {
+      "name": "library_root",
+      "value": "All notes"
+    },
+    {
+      "name": "name_taken",
+      "value": "There is already an item called “%s” here."
+    },
+    {
+      "name": "toast_moved",
+      "value": "Moved"
+    },
+    {
+      "name": "toast_moved_to_trash",
+      "value": "Moved to trash"
+    },
+    {
+      "name": "toast_restored",
+      "value": "Restored"
+    },
+    {
+      "name": "sort",
+      "value": "Sort"
+    },
+    {
+      "name": "sort_by",
+      "value": "Sort by"
+    },
+    {
+      "name": "sort_name",
+      "value": "Name"
+    },
+    {
+      "name": "sort_modified",
+      "value": "Date modified"
+    },
+    {
+      "name": "sort_created",
+      "value": "Date created"
+    },
+    {
+      "name": "sort_size",
+      "value": "Size"
+    },
+    {
+      "name": "sort_kind",
+      "value": "Kind"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Ascending"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Descending"
+    },
+    {
+      "name": "folders_first",
+      "value": "Folders first"
+    },
+    {
+      "name": "view_grid",
+      "value": "Show as grid"
+    },
+    {
+      "name": "view_list",
+      "value": "Show as list"
+    },
+    {
+      "name": "collapse",
+      "value": "Collapse"
+    },
+    {
+      "name": "expand",
+      "value": "Expand"
+    },
+    {
+      "name": "restore",
+      "value": "Restore"
+    },
+    {
+      "name": "delete_permanently",
+      "value": "Delete permanently"
+    },
+    {
+      "name": "delete_permanently_title",
+      "value": "Delete permanently?"
+    },
+    {
+      "name": "delete_permanently_message",
+      "value": "“%s” will be deleted from this device. This can't be undone."
+    },
+    {
+      "name": "empty_trash_action",
+      "value": "Empty trash"
+    },
+    {
+      "name": "empty_trash_title",
+      "value": "Empty the trash?"
+    },
+    {
+      "name": "empty_trash_message",
+      "value": "Everything in the trash will be deleted from this device. This can't be undone."
+    },
+    {
+      "name": "trash_explainer",
+      "value": "Items are deleted for good after 30 days."
+    },
+    {
+      "name": "trash_meta",
+      "value": "From %s · deleted %s"
+    },
+    {
+      "name": "search_placeholder",
+      "value": "Search"
+    },
+    {
+      "name": "search_hint",
+      "value": "Search finds titles, text and #tags. Try tag:#physics, path:School or \"exact words\"."
+    },
+    {
+      "name": "search_nothing",
+      "value": "Nothing found for “%s”."
+    },
+    {
+      "name": "clear_filters",
+      "value": "Clear filters"
+    },
+    {
+      "name": "filter_all",
+      "value": "All"
+    },
+    {
+      "name": "filter_notes",
+      "value": "Notes"
+    },
+    {
+      "name": "filter_notebooks",
+      "value": "Notebooks"
+    },
+    {
+      "name": "filter_files",
+      "value": "Files"
+    },
+    {
+      "name": "quick_switcher",
+      "value": "Open a note"
+    },
+    {
+      "name": "switcher_placeholder",
+      "value": "Type a note name"
+    },
+    {
+      "name": "create_note_named",
+      "value": "Create note “%s”"
+    },
+    {
+      "name": "note_placeholder",
+      "value": "Start writing"
+    },
+    {
+      "name": "note_view",
+      "value": "View"
+    },
+    {
+      "name": "note_info",
+      "value": "Note info"
+    },
+    {
+      "name": "view_live",
+      "value": "Live"
+    },
+    {
+      "name": "view_source",
+      "value": "Source"
+    },
+    {
+      "name": "view_reading",
+      "value": "Reading"
+    },
+    {
+      "name": "open_notes_in",
+      "value": "Open notes in"
+    },
+    {
+      "name": "properties",
+      "value": "Properties"
+    },
+    {
+      "name": "no_properties",
+      "value": "No properties."
+    },
+    {
+      "name": "outline",
+      "value": "Outline"
+    },
+    {
+      "name": "no_headings",
+      "value": "No headings yet."
+    },
+    {
+      "name": "linked_mentions",
+      "value": "Linked mentions"
+    },
+    {
+      "name": "unlinked_mentions",
+      "value": "Unlinked mentions"
+    },
+    {
+      "name": "no_unlinked_mentions",
+      "value": "No unlinked mentions."
+    },
+    {
+      "name": "link_action",
+      "value": "Link"
+    },
+    {
+      "name": "file_path",
+      "value": "File"
+    },
+    {
+      "name": "link_to_note",
+      "value": "Link to a note"
+    },
+    {
+      "name": "fmt_heading1",
+      "value": "Heading 1"
+    },
+    {
+      "name": "fmt_heading2",
+      "value": "Heading 2"
+    },
+    {
+      "name": "fmt_heading3",
+      "value": "Heading 3"
+    },
+    {
+      "name": "fmt_bold",
+      "value": "Bold"
+    },
+    {
+      "name": "fmt_italic",
+      "value": "Italic"
+    },
+    {
+      "name": "fmt_strike",
+      "value": "Strikethrough"
+    },
+    {
+      "name": "fmt_highlight",
+      "value": "Highlight"
+    },
+    {
+      "name": "fmt_code",
+      "value": "Code"
+    },
+    {
+      "name": "fmt_wikilink",
+      "value": "Link to a note"
+    },
+    {
+      "name": "fmt_link",
+      "value": "Web link"
+    },
+    {
+      "name": "fmt_task",
+      "value": "Task"
+    },
+    {
+      "name": "fmt_bullet",
+      "value": "Bulleted list"
+    },
+    {
+      "name": "fmt_numbered",
+      "value": "Numbered list"
+    },
+    {
+      "name": "fmt_quote",
+      "value": "Quote"
+    },
+    {
+      "name": "theme",
+      "value": "Theme"
+    },
+    {
+      "name": "theme_system",
+      "value": "Match system"
+    },
+    {
+      "name": "theme_light",
+      "value": "Light"
+    },
+    {
+      "name": "theme_dark",
+      "value": "Dark"
+    },
+    {
+      "name": "pages_in_dark_theme",
+      "value": "Pages in dark theme"
+    },
+    {
+      "name": "pages_in_dark_theme_hint",
+      "value": "Ink colors never change in your files."
+    },
+    {
+      "name": "pages_paper",
+      "value": "Paper"
+    },
+    {
+      "name": "pages_tinted",
+      "value": "Tinted"
+    },
+    {
+      "name": "language",
+      "value": "Language"
+    },
+    {
+      "name": "language_system",
+      "value": "Same as the system"
     }
   ]
 }

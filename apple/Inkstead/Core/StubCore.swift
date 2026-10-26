@@ -9,9 +9,9 @@ import Foundation
 // polygons and the undo history is a list of (removed, added) steps. It is not
 // meant to match the core's geometry, only its behavior.
 
-private let stubLock = NSRecursiveLock()
+let stubLock = NSRecursiveLock()
 
-private func locked<T>(_ body: () throws -> T) rethrows -> T {
+func locked<T>(_ body: () throws -> T) rethrows -> T {
     stubLock.lock()
     defer { stubLock.unlock() }
     return try body()
@@ -29,11 +29,11 @@ enum StubError: LocalizedError {
     }
 }
 
-private func newID(_ prefix: String) -> String {
+func newID(_ prefix: String) -> String {
     prefix + "-" + String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(26))
 }
 
-private func nowMs() -> Int64 {
+func nowMs() -> Int64 {
     Int64(Date().timeIntervalSince1970 * 1000)
 }
 
@@ -140,80 +140,6 @@ enum StubGeometry {
             i += 2
         }
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-    }
-}
-
-// MARK: - Library
-
-final class StubLibraryBackend: LibraryBackend {
-    private struct Entry {
-        var item: NotebookItem
-        let notebook: StubNotebookBackend
-    }
-
-    private var entries: [Entry] = []
-    private var presets: [InkPreset] = StubLibraryBackend.defaultPresets
-
-    /// One library for the whole run of the app, so notebooks survive closing
-    /// the editor.
-    static let shared = StubLibraryBackend()
-
-    var isStub: Bool { true }
-
-    /// The six default presets of PEN-09.
-    static var defaultPresets: [InkPreset] {
-        [
-            InkPreset(id: "pp-ballpoint-black", name: "Black",
-                      style: InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: Float(Units.mm(0.5)))),
-            InkPreset(id: "pp-ballpoint-blue", name: "Blue",
-                      style: InkStyle(tool: .ballpoint, color: "#1F5FBFFF", width: Float(Units.mm(0.5)))),
-            InkPreset(id: "pp-ballpoint-red", name: "Red",
-                      style: InkStyle(tool: .ballpoint, color: "#D62828FF", width: Float(Units.mm(0.5)))),
-            InkPreset(id: "pp-fountain-black", name: "Fountain",
-                      style: InkStyle(tool: .fountain, color: "#1A1A1AFF", width: Float(Units.mm(0.7)))),
-            InkPreset(id: "pp-pencil-gray", name: "Pencil",
-                      style: InkStyle(tool: .pencil, color: "#6B6B6BFF", width: Float(Units.mm(0.6)))),
-            InkPreset(id: "pp-highlighter-yellow", name: "Marker",
-                      style: InkStyle(tool: .highlighter, color: "#FFE14DFF", width: Float(Units.mm(5)))),
-        ]
-    }
-
-    func listNotebooks() throws -> [NotebookItem] {
-        locked { entries.map(\.item).sorted { $0.modified > $1.modified } }
-    }
-
-    func createNotebook(title: String) throws -> NotebookItem {
-        try locked {
-            let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { throw StubError.invalid("empty title") }
-            let notebook = StubNotebookBackend(id: newID("b"), title: trimmed)
-            let item = NotebookItem(id: notebook.id, title: trimmed, kind: "ink", modified: Date())
-            entries.append(Entry(item: item, notebook: notebook))
-            return item
-        }
-    }
-
-    func openNotebook(id: String) throws -> NotebookBackend {
-        try locked {
-            guard let entry = entries.first(where: { $0.item.id == id }) else { throw StubError.notFound(id) }
-            return entry.notebook
-        }
-    }
-
-    func penPresets() throws -> [InkPreset] {
-        locked { presets }
-    }
-
-    func setPenPresets(_ presets: [InkPreset]) throws {
-        locked { self.presets = presets }
-    }
-
-    func strokeOutline(style: InkStyle, points: [InkSample]) -> [Float] {
-        StubGeometry.outline(style: style, points: points)
-    }
-
-    func builtinTemplates() -> [String] {
-        PaperTemplate.fallbackNames
     }
 }
 

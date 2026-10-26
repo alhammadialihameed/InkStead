@@ -5,10 +5,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-/** True when scripts/build-core.sh has generated bindings that include the M1 ink API. */
-val hasInkBindings: Boolean = providers
+/**
+ * True when scripts/build-core.sh has generated bindings with the API NativeCore uses: the M1 ink
+ * API and the M2 library, Markdown and search API. Older bindings fall back to the stub.
+ */
+val hasCoreBindings: Boolean = providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
-    .asText.orNull?.contains(Regex("fun `?strokeOutline`?\\(")) == true
+    .asText.orNull?.let { bindings ->
+        listOf("strokeOutline", "markdownSpans", "listFolder", "quickSwitch").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
 
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
@@ -47,14 +54,17 @@ android {
             // be missing or empty; CoreBridge then falls back to its stub.
             kotlin.directories += "uniffi/kotlin"
             // NativeCore adapts the bindings to the app's InkCore. It only compiles against
-            // bindings with the M1 ink API, so older or missing bindings leave it out.
-            if (hasInkBindings) kotlin.directories += "src/native/kotlin"
+            // bindings with the M2 API, so older or missing bindings leave it out.
+            if (hasCoreBindings) kotlin.directories += "src/native/kotlin"
         }
     }
 }
 
 dependencies {
     implementation(libs.androidx.activity.compose)
+    // Per-app language (AppCompatDelegate.setApplicationLocales, also below Android 13) and the
+    // forced light or dark theme (setDefaultNightMode).
+    implementation(libs.androidx.appcompat)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

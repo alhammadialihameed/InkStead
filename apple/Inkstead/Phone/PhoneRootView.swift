@@ -7,10 +7,13 @@ enum PhoneTab: Hashable {
 }
 
 /// iPhone shell: a tab bar with Today, Notes, Study, Tasks and Voice. The
-/// Notes tab starts with the sidebar's places as a list (design/app-frame.md).
+/// Notes tab starts with the sidebar's places as a list (design/app-frame.md);
+/// folders, notes and editors push over it.
 struct PhoneRootView: View {
+    @State private var store = LibraryStore()
     @State private var tab: PhoneTab = .today
     @State private var showsSettings = false
+    @State private var notesNavigator = LibraryNavigator(rootFolder: nil)
 
     var body: some View {
         TabView(selection: $tab) {
@@ -21,7 +24,7 @@ struct PhoneRootView: View {
                 }
             }
             Tab("Notes", systemImage: LibrarySection.allNotes.systemImage, value: PhoneTab.notes) {
-                NavigationStack {
+                NotesStack(navigator: notesNavigator) {
                     NotesHomeView()
                         .toolbar { settingsItem }
                 }
@@ -39,9 +42,16 @@ struct PhoneRootView: View {
             Tab("Voice", systemImage: LibrarySection.voiceNotes.systemImage, value: PhoneTab.voice) {
                 NavigationStack {
                     PlaceholderScreen(section: .voiceNotes)
-                        .navigationTitle("Voice")
+                        .navigationTitle(Text("Voice"))
                 }
             }
+        }
+        .libraryChrome(store)
+        .onChange(of: store.folderRequest) { _, folder in
+            guard let folder else { return }
+            store.folderRequest = nil
+            tab = .notes
+            notesNavigator.goToFolder(folder)
         }
         .sheet(isPresented: $showsSettings) {
             SettingsView()
@@ -58,6 +68,20 @@ struct PhoneRootView: View {
             }
             .accessibilityIdentifier("settings.open")
         }
+    }
+}
+
+/// The Notes tab's navigation stack, so a breadcrumb can jump back up.
+private struct NotesStack<Root: View>: View {
+    @Bindable var navigator: LibraryNavigator
+    @ViewBuilder let root: () -> Root
+
+    var body: some View {
+        NavigationStack(path: $navigator.stack) {
+            root()
+                .libraryDestinations()
+        }
+        .environment(navigator)
     }
 }
 
@@ -81,13 +105,16 @@ struct TodayView: View {
             .padding(.horizontal, Tokens.Spacing.s4)
         }
         .background(colors.surface)
-        .navigationTitle("Today")
+        .navigationTitle(Text("Today"))
     }
 }
 
-/// The phone's first Notes screen: the sidebar places that are not tabs.
+/// The phone's first Notes screen: the sidebar places that are not tabs,
+/// the top-level folders and the tags.
 struct NotesHomeView: View {
+    @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @State private var folders: [LibraryEntry] = []
 
     var body: some View {
         List {
@@ -95,27 +122,58 @@ struct NotesHomeView: View {
                 row(.search)
             }
             Section {
-                ForEach(LibrarySection.libraryGroup) { row($0) }
-            }
-            Section("Folders") {
-                Text("No folders yet")
-                    .foregroundStyle(colors.onSurfaceMuted)
-                row(.tags)
+                row(.recent)
+                NavigationLink(value: LibraryRoute.folder("")) {
+                    Label(LibrarySection.allNotes.title, systemImage: LibrarySection.allNotes.systemImage)
+                }
+                .accessibilityIdentifier("notes.allNotes")
             }
             Section {
+                if folders.isEmpty {
+                    Text("No folders yet")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                ForEach(folders) { folder in
+                    NavigationLink(value: LibraryRoute.folder(folder.path)) {
+                        Label {
+                            Text(verbatim: folder.name)
+                        } icon: {
+                            Image(systemName: "folder")
+                        }
+                    }
+                    .accessibilityIdentifier("notes.folder")
+                }
+            } header: {
+                Text("Folders")
+            }
+            Section {
+                row(.tags)
                 row(.trash)
             }
         }
         .scrollContentBackground(.hidden)
         .background(colors.surface)
-        .navigationTitle("Notes")
-        .navigationDestination(for: LibrarySection.self) { section in
-            SectionScreen(section: section)
+        .navigationTitle(Text("Notes"))
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    store.showsQuickSwitcher = true
+                } label: {
+                    Label("Quick switcher", systemImage: "arrow.up.forward.square")
+                }
+                .accessibilityIdentifier("library.quickSwitcher")
+            }
+        }
+        .task(id: store.revision) {
+            guard let backend = store.backend else { return }
+            folders = await Task.detached(priority: .utility) {
+                ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
+            }.value
         }
     }
 
     private func row(_ section: LibrarySection) -> some View {
-        NavigationLink(value: section) {
+        NavigationLink(value: LibraryRoute.section(section)) {
             Label(section.title, systemImage: section.systemImage)
         }
         .accessibilityIdentifier("notes.\(section.rawValue)")

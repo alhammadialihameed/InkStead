@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "items_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d item"
+        },
+        {
+          "quantity": "other",
+          "value": "%d items"
+        }
+      ]
+    },
+    {
+      "name": "days_left",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d day left"
+        },
+        {
+          "quantity": "other",
+          "value": "%d days left"
+        }
+      ]
+    },
+    {
+      "name": "files_imported",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d file imported"
+        },
+        {
+          "quantity": "other",
+          "value": "%d files imported"
+        }
+      ]
+    }
+  ]
+}

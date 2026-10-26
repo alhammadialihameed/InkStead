@@ -24,6 +24,8 @@ pub mod origin {
     pub const LOCAL_UI: &str = "local-ui";
     pub const REMOTE: &str = "remote";
     pub const IMPORT: &str = "import";
+    /// Link updates after a rename or move (MD-07).
+    pub const RENAME: &str = "rename";
 }
 
 /// Schema version stored in every document's `meta.schema`.

@@ -11,10 +11,10 @@ enum PaperTemplate {
 
     static func title(_ name: String) -> String {
         switch name {
-        case "blank": "Blank"
-        case "lined": "Lined"
-        case "dotted": "Dots"
-        case "grid": "Grid"
+        case "blank": L10n.tr("Blank")
+        case "lined": L10n.tr("Lined")
+        case "dotted": L10n.tr("Dots")
+        case "grid": L10n.tr("Grid")
         default: name.prefix(1).uppercased() + name.dropFirst().replacingOccurrences(of: "-", with: " ")
         }
     }

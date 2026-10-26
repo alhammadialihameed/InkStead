@@ -1,0 +1,488 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.FolderLayout
+import org.inkstead.app.library.FolderView
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.SortField
+import java.io.File
+
+/** The pending dialog of the folder screen. */
+private sealed interface FolderDialog {
+    data object NewFolder : FolderDialog
+    data object NewNote : FolderDialog
+    data object NewNotebook : FolderDialog
+    data class Rename(val item: LibraryItem) : FolderDialog
+    data class Move(val item: LibraryItem) : FolderDialog
+}
+
+/**
+ * Moves an item to the trash and shows "Moved to trash" with Undo for 10 seconds (ORG-05).
+ * Shared by every list that offers Delete.
+ */
+fun trashWithUndo(
+    repository: InkRepository,
+    item: LibraryItem,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+    context: Context,
+    onError: () -> Unit,
+) {
+    scope.launch {
+        val entry = runCatching { repository.io { trashItem(item.path) } }.getOrElse {
+            onError()
+            return@launch
+        }
+        repository.changed()
+        val result = snackbar.showSnackbar(
+            message = context.getString(R.string.toast_moved_to_trash, isolate(item.name)),
+            actionLabel = context.getString(R.string.undo),
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            runCatching { repository.io { restoreTrash(entry.id) } }
+            repository.changed()
+        }
+    }
+}
+
+/**
+ * A library folder (ORG-01, 03, 04): breadcrumb, sort, grid or list, Import and New, and a
+ * context menu on every item. "" is All notes.
+ */
+@Composable
+fun LibraryScreen(
+    repository: InkRepository,
+    settings: AppSettings,
+    folder: String,
+    snackbar: SnackbarHostState,
+    onOpen: (LibraryItem) -> Unit,
+    onFolder: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
+    var items by remember(folder) { mutableStateOf<List<LibraryItem>?>(null) }
+    var failed by remember(folder) { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<FolderDialog?>(null) }
+
+    LaunchedEffect(folder, view, repository.revision) {
+        runCatching { repository.io { listFolder(folder, view.sort) } }
+            .onSuccess {
+                items = it
+                failed = false
+            }
+            .onFailure { failed = true }
+    }
+
+    fun showError() {
+        scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+    }
+
+    fun setView(new: FolderView) {
+        view = new
+        settings.setFolderView(folder, new)
+    }
+
+    fun mutate(open: Boolean = false, block: InkLibraryHandle.() -> LibraryItem) {
+        scope.launch {
+            runCatching { repository.io(block) }
+                .onSuccess { created ->
+                    repository.changed()
+                    if (open) onOpen(created)
+                }
+                .onFailure { showError() }
+        }
+    }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                uris.count { uri -> runCatching { importUri(context, repository, uri, folder) }.isSuccess }
+            }
+            repository.changed()
+            val text = if (imported == uris.size) {
+                context.resources.getQuantityString(R.plurals.toast_imported, imported, imported)
+            } else {
+                context.getString(R.string.toast_import_failed, uris.size - imported)
+            }
+            snackbar.showSnackbar(text)
+        }
+    }
+    val startImport = { importer.launch(IMPORT_TYPES) }
+
+    val actions = ItemActions(
+        onOpen = onOpen,
+        onRename = { dialog = FolderDialog.Rename(it) },
+        onMove = { dialog = FolderDialog.Move(it) },
+        onTrash = { item -> trashWithUndo(repository, item, snackbar, scope, context, ::showError) },
+    )
+
+    Column(modifier.fillMaxSize().testTag("library")) {
+        FolderToolbar(
+            folder = folder,
+            view = view,
+            onFolder = onFolder,
+            onView = ::setView,
+            onImport = startImport,
+            onNew = { kind ->
+                dialog = when (kind) {
+                    ItemKind.Folder -> FolderDialog.NewFolder
+                    ItemKind.Notebook -> FolderDialog.NewNotebook
+                    else -> FolderDialog.NewNote
+                }
+            },
+        )
+        HorizontalDivider(color = LocalInkColors.current.outline)
+        val list = items
+        when {
+            failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
+            list == null -> Box(Modifier.fillMaxSize())
+            list.isEmpty() && folder.isEmpty() -> EmptyState(
+                text = stringResource(R.string.empty_library),
+                primary = stringResource(R.string.new_notebook) to { dialog = FolderDialog.NewNotebook },
+                secondary = stringResource(R.string.import_action) to startImport,
+            )
+            list.isEmpty() -> EmptyState(
+                text = stringResource(R.string.empty_folder),
+                primary = stringResource(R.string.new_note) to { dialog = FolderDialog.NewNote },
+                secondary = stringResource(R.string.new_folder) to { dialog = FolderDialog.NewFolder },
+            )
+            view.layout == FolderLayout.Grid -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 150.dp),
+                contentPadding = PaddingValues(Spacing.s4),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s6),
+                modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
+            ) {
+                items(list, key = { it.path }) { item ->
+                    ItemTile(item, actions, onClick = { onOpen(item) })
+                }
+            }
+            else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList")) {
+                items(list, key = { it.path }) { item ->
+                    SwipeToTrash(onTrash = { actions.onTrash(item) }) {
+                        ItemRow(item, actions, onClick = { onOpen(item) })
+                    }
+                    HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
+                }
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        null -> Unit
+        FolderDialog.NewFolder -> NameDialog(
+            title = stringResource(R.string.new_folder),
+            initial = stringResource(R.string.new_folder_name),
+            confirmLabel = stringResource(R.string.create),
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            mutate { createFolder(folder, name) }
+        }
+        FolderDialog.NewNote -> NameDialog(
+            title = stringResource(R.string.new_note),
+            initial = stringResource(R.string.new_note_name),
+            confirmLabel = stringResource(R.string.create),
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            mutate(open = true) { createNote(folder, name) }
+        }
+        FolderDialog.NewNotebook -> NameDialog(
+            title = stringResource(R.string.new_notebook),
+            initial = stringResource(R.string.first_notebook_title),
+            confirmLabel = stringResource(R.string.create),
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            mutate(open = true) { createNotebookIn(folder, name) }
+        }
+        is FolderDialog.Rename -> NameDialog(
+            title = stringResource(R.string.action_rename),
+            initial = d.item.name,
+            confirmLabel = stringResource(R.string.action_rename),
+            onDismiss = { dialog = null },
+        ) { name ->
+            dialog = null
+            mutate { renameItem(d.item.path, name) }
+        }
+        is FolderDialog.Move -> MoveDialog(repository, d.item, onDismiss = { dialog = null }) { target ->
+            dialog = null
+            mutate { moveItem(d.item.path, target) }
+        }
+    }
+}
+
+/** Swipe a list row towards the start to move it to the trash (ORG-05). */
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+fun SwipeToTrash(onTrash: () -> Unit, content: @Composable () -> Unit) {
+    val state = rememberSwipeToDismissBoxState()
+    LaunchedEffect(state.currentValue) {
+        if (state.currentValue == SwipeToDismissBoxValue.EndToStart) {
+            onTrash()
+            state.snapTo(SwipeToDismissBoxValue.Settled)
+        }
+    }
+    val ink = LocalInkColors.current
+    SwipeToDismissBox(
+        state = state,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            Box(
+                contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ink.dangerContainer)
+                    .padding(horizontal = Spacing.s6),
+            ) {
+                Icon(painterResource(R.drawable.ic_trash), contentDescription = stringResource(R.string.action_trash), tint = ink.danger)
+            }
+        },
+    ) {
+        Box(Modifier.background(ink.surface)) { content() }
+    }
+}
+
+@Composable
+private fun FolderToolbar(
+    folder: String,
+    view: FolderView,
+    onFolder: (String) -> Unit,
+    onView: (FolderView) -> Unit,
+    onImport: () -> Unit,
+    onNew: (ItemKind) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var sortMenu by remember { mutableStateOf(false) }
+    var newMenu by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // On phones Import and New lose their labels so the breadcrumb keeps some room.
+        val compact = maxWidth < 600.dp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(horizontal = Spacing.s2),
+        ) {
+            Breadcrumb(folder, onFolder, Modifier.weight(1f))
+            Box {
+                IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sortButton")) {
+                    Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.sort))
+                }
+                SortMenu(view, sortMenu, onDismiss = { sortMenu = false }, onView = onView)
+            }
+            val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
+            IconButton(onClick = { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle")) {
+                Icon(
+                    painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid),
+                    contentDescription = stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
+                )
+            }
+            if (compact) {
+                IconButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
+                    Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
+                }
+            } else {
+                TextButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
+                    Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface)
+                    Text(stringResource(R.string.import_action), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
+                }
+            }
+            Box {
+                if (compact) {
+                    IconButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.new_action), tint = ink.accent)
+                    }
+                } else {
+                    TextButton(onClick = { newMenu = true }, modifier = Modifier.testTag("newButton")) {
+                        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.accent)
+                        Text(stringResource(R.string.new_action), color = ink.accent, modifier = Modifier.padding(start = Spacing.s1))
+                    }
+                }
+                DropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+                    listOf(
+                        Triple(ItemKind.Notebook, R.string.kind_notebook, R.drawable.ic_notebook),
+                        Triple(ItemKind.Note, R.string.kind_note, R.drawable.ic_note),
+                        Triple(ItemKind.Folder, R.string.kind_folder, R.drawable.ic_folder),
+                    ).forEach { (kind, label, icon) ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                            onClick = {
+                                newMenu = false
+                                onNew(kind)
+                            },
+                            modifier = Modifier.testTag("new-${kind.name}"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** All notes › School › Lab notes. Each part opens that folder. */
+@Composable
+private fun Breadcrumb(folder: String, onFolder: (String) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val parts = LibraryPaths.ancestry(folder)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .horizontalScroll(rememberScrollState(), reverseScrolling = true)
+            .testTag("breadcrumb"),
+    ) {
+        parts.forEachIndexed { i, path ->
+            val last = i == parts.lastIndex
+            if (i > 0) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                )
+            }
+            TextButton(onClick = { onFolder(path) }, enabled = !last) {
+                Text(
+                    folderLabel(context, path),
+                    style = if (last) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                    color = if (last) ink.onSurface else ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortMenu(view: FolderView, expanded: Boolean, onDismiss: () -> Unit, onView: (FolderView) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("sortMenu")) {
+        listOf(
+            SortField.Name to R.string.sort_name,
+            SortField.Modified to R.string.sort_modified,
+            SortField.Created to R.string.sort_created,
+            SortField.Size to R.string.sort_size,
+            SortField.Kind to R.string.sort_kind,
+        ).forEach { (field, label) ->
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                trailingIcon = { if (view.sort.field == field) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                onClick = { onView(view.copy(sort = view.sort.copy(field = field))) },
+            )
+        }
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sort_ascending)) },
+            trailingIcon = { if (view.sort.ascending) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            onClick = { onView(view.copy(sort = view.sort.copy(ascending = true))) },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sort_descending)) },
+            trailingIcon = { if (!view.sort.ascending) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            onClick = { onView(view.copy(sort = view.sort.copy(ascending = false))) },
+        )
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sort_folders_first)) },
+            trailingIcon = { if (view.sort.foldersFirst) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+            onClick = { onView(view.copy(sort = view.sort.copy(foldersFirst = !view.sort.foldersFirst))) },
+        )
+    }
+}
+
+/** Single files only in M2: Markdown, plain text and images (ORG-15). */
+private val IMPORT_TYPES = arrayOf("text/*", "image/*", "application/octet-stream")
+
+/**
+ * Copies a picked document to a private temporary file under its own name, then lets the core
+ * copy it into the library (the core needs a file path, the picker gives a content URI).
+ */
+private fun importUri(context: Context, repository: InkRepository, uri: Uri, folder: String): LibraryItem {
+    val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
+    val safe = LibraryPaths.cleanName(name) ?: "Imported"
+    val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
+    val temp = File(dir, safe)
+    try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { input.copyTo(it) }
+        } ?: throw java.io.FileNotFoundException(uri.toString())
+        return repository.library.importFile(temp.absolutePath, folder)
+    } finally {
+        dir.deleteRecursively()
+    }
+}

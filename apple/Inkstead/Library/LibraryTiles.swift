@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+// Tiles and rows for library items (UI-01, ORG-04): a cover for notebooks, a
+// paper card with the first lines for Markdown notes, a folder, or a file
+// with its type label.
+
+/// The notebook cover shape: a small radius at the spine, a larger one at the edge.
+let coverShape = UnevenRoundedRectangle(
+    topLeadingRadius: Tokens.Radius.s,
+    bottomLeadingRadius: Tokens.Radius.s,
+    bottomTrailingRadius: Tokens.Radius.m,
+    topTrailingRadius: Tokens.Radius.m,
+    style: .continuous
+)
+
+/// Cover colors from the pen palette, picked by a stable key so an item
+/// keeps its color between launches.
+enum CoverColor {
+    private static let covers: [Color] = [
+        Tokens.Ink.inkBlue, Tokens.Ink.inkRed, Tokens.Ink.inkGreen, Tokens.Ink.inkPurple,
+        Tokens.Ink.inkOrange, Tokens.Ink.inkBrown, Tokens.Ink.inkPink, Tokens.Ink.inkOlive,
+        Tokens.Ink.inkLightBlue,
+    ]
+
+    static func color(for key: String) -> Color {
+        let sum = key.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        return covers[sum % covers.count]
+    }
+}
+
+extension EntryKind {
+    var systemImage: String {
+        switch self {
+        case .folder: "folder"
+        case .notebook: "book.closed"
+        case .note: "doc.text"
+        case .file: "doc"
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .folder: "Folder"
+        case .notebook: "Notebook"
+        case .note: "Markdown note"
+        case .file: "File"
+        }
+    }
+}
+
+/// "12 items", the modified date, or the size, under a tile's name.
+struct EntryMeta: View {
+    let entry: LibraryEntry
+
+    var body: some View {
+        switch entry.kind {
+        case .folder:
+            Text("\(entry.childCount) items")
+        case .file:
+            Text(Int64(entry.size), format: .byteCount(style: .file))
+        case .note, .notebook:
+            Text(entry.modified, format: .relative(presentation: .named))
+        }
+    }
+}
+
+/// One grid tile.
+struct EntryTile: View {
+    let entry: LibraryEntry
+    var isDropTarget = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+            ZStack {
+                switch entry.kind {
+                case .notebook:
+                    coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
+                case .note:
+                    NoteCard(entry: entry)
+                case .folder:
+                    FolderArt(isTarget: isDropTarget)
+                case .file:
+                    FileArt(entry: entry)
+                }
+            }
+            .aspectRatio(0.75, contentMode: .fit)
+            .padding(.bottom, Tokens.Spacing.s1)
+
+            Text(entry.name)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(2)
+            EntryMeta(entry: entry)
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(entry.kind.title))
+    }
+}
+
+/// A Markdown note as a paper card with its title and first lines.
+private struct NoteCard: View {
+    let entry: LibraryEntry
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var lines: [String] = []
+    @State private var tags: [String] = []
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+            .fill(colors.surfaceRaised)
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .strokeBorder(colors.outline, lineWidth: 1)
+            )
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text(entry.name)
+                        .font(.system(.subheadline, design: .serif).weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(2)
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: line)
+                            .font(.system(size: 10))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(3)
+                    }
+                    if !tags.isEmpty {
+                        Text(verbatim: tags.joined(separator: " "))
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(colors.accent)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(Tokens.Spacing.s3)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            .task(id: "\(entry.path)#\(entry.modifiedMs)") {
+                guard let backend = store.backend else { return }
+                let path = entry.path
+                let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
+                lines = MarkdownPreview.lines(text, count: 3)
+                tags = MarkdownPreview.tags(text, count: 2)
+            }
+    }
+}
+
+private struct FolderArt: View {
+    var isTarget: Bool
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+            .fill(isTarget ? colors.accentContainer : colors.surfaceSunken)
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .strokeBorder(isTarget ? colors.accent : colors.outline, lineWidth: isTarget ? 2 : 1)
+            )
+            .overlay {
+                Image(systemName: "folder.fill")
+                    .font(.system(size: 44))
+                    .foregroundStyle(isTarget ? colors.accent : colors.onSurfaceMuted.opacity(0.6))
+            }
+    }
+}
+
+private struct FileArt: View {
+    let entry: LibraryEntry
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var thumbnail: UIImage?
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+            .fill(colors.surfaceRaised)
+            .overlay {
+                if let thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: entry.isImage ? "photo" : "doc")
+                        .font(.system(size: 36))
+                        .foregroundStyle(colors.onSurfaceMuted.opacity(0.6))
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !entry.fileExtension.isEmpty {
+                    Text(verbatim: entry.fileExtension.uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(colors.onAccentContainer)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.s).fill(colors.accentContainer))
+                        .padding(Tokens.Spacing.s2)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .strokeBorder(colors.outline, lineWidth: 1)
+            )
+            .task(id: entry.path) {
+                guard entry.isImage, let url = store.backend?.fileURL(for: entry.path) else { return }
+                thumbnail = await Task.detached(priority: .utility) {
+                    UIImage(contentsOfFile: url.path(percentEncoded: false))?
+                        .preparingThumbnail(of: CGSize(width: 360, height: 480))
+                }.value
+            }
+    }
+}
+
+/// One row of the list view: icon, name, kind, date and size.
+struct EntryRow: View {
+    let entry: LibraryEntry
+    var isDropTarget = false
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: entry.kind == .folder && isDropTarget ? "folder.fill" : entry.kind.systemImage)
+                .font(.body)
+                .foregroundStyle(entry.kind == .notebook ? CoverColor.color(for: entry.notebookID ?? entry.path) : colors.accent)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.body)
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(entry.kind.title)
+                    Text(verbatim: "·")
+                    Text(entry.modified, format: .dateTime.day().month().year())
+                    if entry.kind == .note || entry.kind == .file {
+                        Text(verbatim: "·")
+                        Text(Int64(entry.size), format: .byteCount(style: .file))
+                    }
+                    if entry.kind == .folder {
+                        Text(verbatim: "·")
+                        Text("\(entry.childCount) items")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if entry.kind == .folder {
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        }
+        .frame(minHeight: Tokens.Size.hitTarget)
+        .contentShape(Rectangle())
+        .background(isDropTarget ? colors.accentContainer.opacity(0.6) : Color.clear)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The small tile of the Recent strip on the library home.
+struct RecentTile: View {
+    let entry: LibraryEntry
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Group {
+                if entry.kind == .notebook {
+                    coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
+                } else {
+                    RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
+                        .fill(colors.surfaceSunken)
+                        .overlay(Image(systemName: entry.kind.systemImage).foregroundStyle(colors.onSurfaceMuted))
+                }
+            }
+            .frame(width: 44, height: 58)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                Text(entry.modified, format: .relative(presentation: .named))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(width: 236)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surfaceRaised)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The dark toast at the bottom centre (design/app-frame.md).
+struct ToastBar: View {
+    let toast: LibraryToast
+    let onDismiss: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Text(verbatim: toast.message)
+                .font(.subheadline)
+            if let title = toast.actionTitle, let action = toast.action {
+                Button {
+                    action()
+                    onDismiss()
+                } label: {
+                    Text(verbatim: title)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accentContainer)
+                .accessibilityIdentifier("toast.action")
+            }
+        }
+        .foregroundStyle(colors.surface)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.vertical, Tokens.Spacing.s3)
+        .background(Capsule().fill(colors.onSurface))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("library.toast")
+    }
+}
+
+extension View {
+    /// Shows the library store's toast at the bottom; it goes after 10 s
+    /// (the Undo window of ORG-03 and ORG-05).
+    func libraryToast(_ store: LibraryStore) -> some View {
+        overlay(alignment: .bottom) {
+            if let toast = store.toast {
+                ToastBar(toast: toast) { store.toast = nil }
+                    .padding(.bottom, Tokens.Spacing.s6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: toast.id) {
+                        try? await Task.sleep(for: .seconds(10))
+                        if store.toast?.id == toast.id {
+                            withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium)) { store.toast = nil }
+                        }
+                    }
+            }
+        }
+    }
+}

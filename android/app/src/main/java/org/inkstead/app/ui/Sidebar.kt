@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -23,56 +26,109 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.TagCount
+
+/** Places in the sidebar, in the order of design/app-frame.md. */
+enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: Int, val place: Place) {
+    Search(R.string.search, R.drawable.ic_search, Place.Search),
+    Recent(R.string.recent, R.drawable.ic_recent, Place.Recent),
+    Pinned(R.string.pinned, R.drawable.ic_pin, Place.Pinned),
+    AllNotes(R.string.all_notes, R.drawable.ic_note, Place.AllNotes),
+    Tags(R.string.tags, R.drawable.ic_tag, Place.Tags),
+    VoiceNotes(R.string.voice_notes, R.drawable.ic_mic, Place.VoiceNotes),
+    Study(R.string.study, R.drawable.ic_study, Place.Study),
+    Tasks(R.string.tasks, R.drawable.ic_tasks, Place.Tasks),
+    Trash(R.string.trash, R.drawable.ic_trash, Place.Trash),
+}
 
 /**
- * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, folders,
- * Tags, Voice notes, Study, Tasks, Trash, then sync status and the settings gear at the bottom.
+ * The app sidebar from design/app-frame.md: search field, Recent, Pinned, All notes, the folder
+ * tree, Tags (nested tags as a tree), Voice notes, Study, Tasks, Trash, then sync status and the
+ * settings gear at the bottom. In right-to-left languages it sits on the right and the tree
+ * indents from the right; Compose mirrors both.
  */
 @Composable
 fun ColumnScope.Sidebar(
-    selected: SidebarDestination,
-    onSelect: (SidebarDestination) -> Unit,
+    repository: InkRepository,
+    place: Place,
+    onPlace: (Place) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
+    var folders by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
+    var trashCount by remember { mutableStateOf(0) }
+    LaunchedEffect(repository.revision) {
+        runCatching {
+            repository.io {
+                Triple(
+                    listFolder("", SortOrder.Default).filter { it.kind == ItemKind.Folder },
+                    tags(),
+                    listTrash().size,
+                )
+            }
+        }.onSuccess { (f, t, n) ->
+            folders = f
+            tags = t
+            trashCount = n
+        }
+    }
+
     Column(
         modifier = Modifier
             .weight(1f)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.s3, vertical = Spacing.s3),
     ) {
-        SearchField(
-            selected = selected == SidebarDestination.Search,
-            onClick = { onSelect(SidebarDestination.Search) },
-        )
+        SearchField(selected = place == Place.Search, onClick = { onPlace(Place.Search) })
         Spacer(Modifier.size(Spacing.s2))
-        SidebarItem(SidebarDestination.Recent, selected, onSelect)
-        SidebarItem(SidebarDestination.Pinned, selected, onSelect)
-        SidebarItem(SidebarDestination.AllNotes, selected, onSelect)
+        SidebarItem(SidebarDestination.Recent, place, onPlace)
+        SidebarItem(SidebarDestination.Pinned, place, onPlace)
+        SidebarItem(SidebarDestination.AllNotes, place, onPlace)
 
         SectionHeader(stringResource(R.string.folders))
-        Text(
-            text = stringResource(R.string.no_folders),
-            style = MaterialTheme.typography.bodyMedium,
-            color = LocalInkColors.current.onSurfaceMuted,
-            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-        )
+        if (folders.isEmpty()) {
+            Text(
+                text = stringResource(R.string.no_folders),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalInkColors.current.onSurfaceMuted,
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            )
+        } else {
+            folders.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace) }
+        }
         Spacer(Modifier.size(Spacing.s2))
 
-        SidebarItem(SidebarDestination.Tags, selected, onSelect)
-        SidebarItem(SidebarDestination.VoiceNotes, selected, onSelect)
-        SidebarItem(SidebarDestination.Study, selected, onSelect)
-        SidebarItem(SidebarDestination.Tasks, selected, onSelect)
-        SidebarItem(SidebarDestination.Trash, selected, onSelect)
+        SidebarItem(SidebarDestination.Tags, place, onPlace)
+        TagTree(tags, place, onPlace)
+        SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
+        SidebarItem(SidebarDestination.Study, place, onPlace)
+        SidebarItem(SidebarDestination.Tasks, place, onPlace)
+        SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(onOpenSettings)
@@ -88,7 +144,8 @@ private fun SearchField(selected: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Size.hitTarget)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("sidebarSearch"),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -104,27 +161,144 @@ private fun SearchField(selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SidebarItem(
     destination: SidebarDestination,
-    selected: SidebarDestination,
-    onSelect: (SidebarDestination) -> Unit,
+    place: Place,
+    onPlace: (Place) -> Unit,
+    badge: String? = null,
+) {
+    val selected = when (destination) {
+        SidebarDestination.AllNotes -> place == Place.AllNotes
+        SidebarDestination.Tags -> place == Place.Tags
+        else -> place == destination.place
+    }
+    DrawerRow(
+        label = stringResource(destination.label),
+        icon = destination.icon,
+        selected = selected,
+        onClick = { onPlace(destination.place) },
+        badge = badge,
+    )
+}
+
+@Composable
+private fun DrawerRow(
+    label: String,
+    @DrawableRes icon: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
 ) {
     val ink = LocalInkColors.current
     NavigationDrawerItem(
-        label = { Text(stringResource(destination.label), style = MaterialTheme.typography.bodyLarge) },
-        icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-        selected = destination == selected,
-        onClick = { onSelect(destination) },
+        label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        icon = icon?.let { { Icon(painterResource(it), contentDescription = null) } },
+        badge = badge?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
+        selected = selected,
+        onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         colors = NavigationDrawerItemDefaults.colors(
             selectedContainerColor = ink.accentContainer,
             selectedTextColor = ink.onAccentContainer,
             selectedIconColor = ink.onAccentContainer,
+            selectedBadgeColor = ink.onAccentContainer,
             unselectedContainerColor = ink.surface,
             unselectedTextColor = ink.onSurface,
             unselectedIconColor = ink.onSurface,
+            unselectedBadgeColor = ink.onSurfaceMuted,
         ),
-        modifier = Modifier.heightIn(min = Size.hitTarget),
+        modifier = modifier.heightIn(min = Size.hitTarget),
     )
 }
+
+/** One folder in the tree, with its subfolders loaded when it is opened. */
+@Composable
+private fun FolderNode(
+    repository: InkRepository,
+    folder: LibraryItem,
+    depth: Int,
+    place: Place,
+    onPlace: (Place) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val current = (place as? Place.Folder)?.path
+    var expanded by rememberSaveable(folder.path) {
+        mutableStateOf(current != null && current.startsWith(folder.path + "/"))
+    }
+    var children by remember(folder.path) { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    LaunchedEffect(folder.path, expanded, repository.revision) {
+        if (expanded) {
+            children = runCatching {
+                repository.io { listFolder(folder.path, SortOrder.Default).filter { it.kind == ItemKind.Folder } }
+            }.getOrDefault(emptyList())
+        }
+    }
+    val selected = current == folder.path
+    val hasChildren = folder.childCount > 0
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = (depth * 16).dp)
+            .testTag("folder-${folder.name}"),
+    ) {
+        if (hasChildren) {
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_down),
+                    contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
+                    tint = ink.onSurfaceMuted,
+                    // Closed arrows point toward the text: right in LTR, left in RTL.
+                    modifier = Modifier.size(18.dp).rotate(if (expanded) 0f else if (rtl) 90f else -90f),
+                )
+            }
+        } else {
+            Spacer(Modifier.width(32.dp))
+        }
+        DrawerRow(
+            label = folder.name,
+            icon = R.drawable.ic_folder,
+            selected = selected,
+            onClick = { onPlace(Place.Folder(folder.path)) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+    if (expanded) {
+        children.forEach { FolderNode(repository, it, depth + 1, place, onPlace) }
+    }
+}
+
+/** Tags with their counts; nested tags ("a/b") indent under their parent. */
+@Composable
+private fun TagTree(tags: List<TagCount>, place: Place, onPlace: (Place) -> Unit) {
+    val ink = LocalInkColors.current
+    val current = (place as? Place.Tag)?.tag
+    tags.take(MAX_SIDEBAR_TAGS).forEach { t ->
+        val depth = t.tag.count { it == '/' }
+        val label = "#" + t.tag.substringAfterLast('/')
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 36.dp)
+                .clickable(role = Role.Button) { onPlace(Place.Tag(t.tag)) }
+                .padding(start = (40 + depth * 16).dp, end = Spacing.s4)
+                .testTag("tag-${t.tag}"),
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (current == t.tag) ink.accent else ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(t.count.toString(), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+private const val MAX_SIDEBAR_TAGS = 30
 
 @Composable
 private fun SectionHeader(text: String) {
@@ -159,7 +333,7 @@ private fun SidebarFooter(onOpenSettings: () -> Unit) {
                 .weight(1f)
                 .padding(start = Spacing.s2),
         )
-        IconButton(onClick = onOpenSettings) {
+        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("sidebarSettings")) {
             Icon(
                 painterResource(R.drawable.ic_settings),
                 contentDescription = stringResource(R.string.settings),

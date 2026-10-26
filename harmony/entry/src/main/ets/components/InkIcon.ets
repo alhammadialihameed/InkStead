@@ -3,12 +3,16 @@
 /**
  * One of the line icons in IconPaths, drawn as a stroked path so it takes any token color.
  * Path commands are in px, so the 24-unit icon grid is scaled to the requested vp size.
+ * Icons with a direction (back, chevrons) pass `directional` and are flipped in right-to-left
+ * layouts (UI-08); icons without a direction never flip.
  */
 @Component
 export struct InkIcon {
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @Prop path: string = '';
   @Prop color: string = '#000000';
   @Prop iconSize: number = 24;
+  @Prop directional: boolean = false;
 
   build() {
     Path()
@@ -20,6 +24,7 @@ export struct InkIcon {
       .strokeWidth(1.75 * this.iconSize / 24)
       .strokeLineCap(LineCapStyle.Round)
       .strokeLineJoin(LineJoinStyle.Round)
+      .scale({ x: this.directional && this.layoutRtl ? -1 : 1, y: 1 })
   }
 
   private scaledCommands(): string {

@@ -2,16 +2,40 @@
 
 import SwiftUI
 
-/// The content for one sidebar place. Only All notes has its own screen in M0.
+/// The content for one sidebar place.
 struct SectionScreen: View {
     let section: LibrarySection
 
     var body: some View {
         switch section {
         case .allNotes:
-            AllNotesView()
+            FolderScreen(path: "")
+        case .search:
+            SearchScreen()
+        case .recent:
+            RecentScreen()
+        case .tags:
+            TagsScreen()
+        case .trash:
+            TrashScreen()
         default:
             PlaceholderScreen(section: section)
+        }
+    }
+}
+
+/// The content for the iPad sidebar's selection: a place, a folder or a tag.
+struct SidebarDetail: View {
+    let selection: SidebarSelection
+
+    var body: some View {
+        switch selection {
+        case .section(let section):
+            SectionScreen(section: section)
+        case .folder(let path):
+            FolderScreen(path: path)
+        case .tag(let tag):
+            TagItemsScreen(tag: tag)
         }
     }
 }

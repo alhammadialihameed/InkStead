@@ -1,0 +1,700 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { promptAction } from '@kit.ArkUI';
+import { fileIo as fs, picker } from '@kit.CoreFileKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LibraryItem, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { AppSettings, FolderView } from '../common/AppSettings';
+import { bumpLibrary } from '../common/Breakpoints';
+import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
+import { errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { InkIcon } from './InkIcon';
+import { ItemSource, itemKey } from './ItemSource';
+import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
+
+const UNDO_MS = 10000;
+const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
+
+/** A crumb of the breadcrumb: the folder path and its label. */
+class Crumb {
+  path: string;
+  label: string;
+
+  constructor(path: string, label: string) {
+    this.path = path;
+    this.label = label;
+  }
+}
+
+/** Icon for an item kind. */
+export function iconForKind(kind: string): string {
+  switch (kind) {
+    case 'folder':
+      return IconPaths.folder;
+    case 'notebook':
+      return IconPaths.notebook;
+    case 'note':
+      return IconPaths.note;
+    default:
+      return IconPaths.image;
+  }
+}
+
+/** Short badge on a tile: MD for notes, the extension for files. */
+export function badgeFor(item: LibraryItem): string {
+  if (item.kind === 'note') {
+    return 'MD';
+  }
+  if (item.kind === 'file') {
+    const dot = item.path.lastIndexOf('.');
+    return dot > 0 ? item.path.substring(dot + 1).toUpperCase() : '';
+  }
+  return '';
+}
+
+/**
+ * One folder of the library (ORG-01, 03, 04, 05, 15): breadcrumb, sort menu, grid or list
+ * toggle, the "+" menu (Notebook, Markdown note, Folder, Import), a context menu per item
+ * (Open, Rename, Move to..., Move to trash), swipe to delete in the list, and an Undo bar.
+ * View and sort are remembered per folder.
+ */
+@Component
+export struct LibraryView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  @Link @Watch('onFolderChange') folderPath: string;
+  @Prop columns: number = 2;
+  onOpenItem: (item: LibraryItem) => void = () => {
+  };
+
+  @State grid: boolean = true;
+  @State sortField: SortField = 'name';
+  @State ascending: boolean = true;
+  @State foldersFirst: boolean = true;
+  @State itemCount: number = 0;
+  @State crumbs: Crumb[] = [];
+
+  // Overlays
+  @State promptMode: string = '';
+  @State promptInitial: string = '';
+  @State moveFolders: LibraryItem[] = [];
+  @State movePath: string = '';
+  @State moveParent: string = '';
+  @State undoVisible: boolean = false;
+  @State undoMessage: ResourceStr = '';
+
+  private source: ItemSource = new ItemSource();
+  private items: LibraryItem[] = [];
+  private promptPath: string = '';
+  private lastTrashed: TrashEntry | undefined = undefined;
+  private undoTimer: number = -1;
+
+  aboutToAppear(): void {
+    this.onFolderChange();
+  }
+
+  aboutToDisappear(): void {
+    clearTimeout(this.undoTimer);
+  }
+
+  onFolderChange(): void {
+    const view = AppSettings.folderView(this.folderPath);
+    this.grid = view.grid;
+    this.sortField = view.sort.field;
+    this.ascending = view.sort.ascending;
+    this.foldersFirst = view.sort.foldersFirst;
+    this.reload();
+  }
+
+  reload(): void {
+    const api = this.api();
+    try {
+      this.items = api.list(this.folderPath, {
+        field: this.sortField,
+        ascending: this.ascending,
+        foldersFirst: this.foldersFirst
+      });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'listFolder failed: %{public}s', errorText(e));
+      if (this.folderPath.length > 0) {
+        // The folder is gone (moved or trashed); go back to the root.
+        this.folderPath = '';
+        return;
+      }
+      this.items = [];
+    }
+    this.source.setItems(this.items);
+    this.itemCount = this.items.length;
+    this.crumbs = this.buildCrumbs();
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column() {
+        this.toolbar()
+        if (this.itemCount === 0) {
+          if (this.folderPath.length === 0) {
+            EmptyState({
+              icon: IconPaths.notebook,
+              message: $r('app.string.empty_library'),
+              primaryLabel: $r('app.string.new_notebook'),
+              secondaryLabel: $r('app.string.import'),
+              onPrimary: () => this.newNotebook(),
+              onSecondary: () => this.importFiles()
+            })
+          } else {
+            EmptyState({
+              icon: IconPaths.folder,
+              message: $r('app.string.empty_folder'),
+              primaryLabel: $r('app.string.new_note'),
+              secondaryLabel: $r('app.string.import'),
+              onPrimary: () => this.newNote(),
+              onSecondary: () => this.importFiles()
+            })
+          }
+        } else if (this.grid) {
+          this.gridView()
+        } else {
+          this.listView()
+        }
+      }
+      .width('100%')
+      .height('100%')
+
+      if (this.undoVisible) {
+        UndoBar({
+          message: this.undoMessage,
+          actionLabel: $r('app.string.undo'),
+          onAction: () => this.undoTrash()
+        })
+      }
+
+      if (this.promptMode.length > 0) {
+        NamePrompt({
+          heading: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.new_folder'),
+          initial: this.promptInitial,
+          confirmLabel: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.create'),
+          onDone: (name: string) => this.finishPrompt(name),
+          onCancel: () => {
+            this.promptMode = '';
+          }
+        })
+      }
+
+      if (this.movePath.length > 0) {
+        FolderPicker({
+          folders: this.moveFolders,
+          movingPath: this.movePath,
+          currentParent: this.moveParent,
+          onPick: (target: string) => this.finishMove(target),
+          onCancel: () => {
+            this.movePath = '';
+          }
+        })
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+  }
+
+  // Toolbar: breadcrumb, sort, view, new
+
+  @Builder
+  toolbar() {
+    Row({ space: Spacing.s1 }) {
+      Scroll() {
+        Row() {
+          ForEach(this.crumbs, (crumb: Crumb, i: number) => {
+            if (i > 0) {
+              InkIcon({ path: IconPaths.chevronRight, color: this.c().outlineStrong, iconSize: 16, directional: true })
+            }
+            Text(i === 0 ? $r('app.string.all_notes') : crumb.label)
+              .fontSize(TypeSize.subhead)
+              .fontWeight(i === this.crumbs.length - 1 ? FontWeights.headline : FontWeights.subhead)
+              .fontColor(i === this.crumbs.length - 1 ? this.c().onSurface : this.c().accent)
+              .maxLines(1)
+              .padding(edges(Spacing.s1, Spacing.s1, Spacing.s2, Spacing.s2))
+              .onClick(() => {
+                this.folderPath = crumb.path;
+              })
+              .id(`crumb-${i}`)
+          }, (crumb: Crumb) => crumb.path)
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .layoutWeight(1)
+      .align(Alignment.Start)
+
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: IconPaths.sort, color: this.c().onSurface })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText($r('app.string.sort'))
+      .bindMenu(this.sortMenu())
+      .id('sortButton')
+
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: this.grid ? IconPaths.listView : IconPaths.grid, color: this.c().onSurface })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText(this.grid ? $r('app.string.view_list') : $r('app.string.view_grid'))
+      .onClick(() => this.toggleView())
+      .id('viewToggle')
+
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: IconPaths.plus, color: this.c().accent })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(this.c().accentContainer)
+      .accessibilityText($r('app.string.new_item'))
+      .bindMenu(this.newMenu())
+      .id('newButton')
+    }
+    .width('100%')
+    .height(Size.hitTarget + Spacing.s2)
+    .padding(edges(Spacing.s3, Spacing.s2, 0, 0))
+  }
+
+  @Builder
+  sortMenu() {
+    Menu() {
+      MenuItemGroup({ header: $r('app.string.sort_by') }) {
+        this.sortItem($r('app.string.sort_name'), 'name')
+        this.sortItem($r('app.string.sort_modified'), 'modified')
+        this.sortItem($r('app.string.sort_created'), 'created')
+        this.sortItem($r('app.string.sort_size'), 'size')
+        this.sortItem($r('app.string.sort_kind'), 'kind')
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.sort_ascending') })
+          .selected(this.ascending)
+          .selectIcon(true)
+          .onClick(() => this.setSort(this.sortField, true, this.foldersFirst))
+        MenuItem({ content: $r('app.string.sort_descending') })
+          .selected(!this.ascending)
+          .selectIcon(true)
+          .onClick(() => this.setSort(this.sortField, false, this.foldersFirst))
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.folders_first') })
+          .selected(this.foldersFirst)
+          .selectIcon(true)
+          .onClick(() => this.setSort(this.sortField, this.ascending, !this.foldersFirst))
+      }
+    }
+  }
+
+  @Builder
+  sortItem(label: Resource, field: SortField) {
+    MenuItem({ content: label })
+      .selected(this.sortField === field)
+      .selectIcon(true)
+      .onClick(() => this.setSort(field, field === 'name' || field === 'kind' ? true : false, this.foldersFirst))
+  }
+
+  @Builder
+  newMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.notebook'), labelInfo: $r('app.string.notebook_hint') })
+        .onClick(() => this.newNotebook())
+      MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
+        .onClick(() => this.newNote())
+      MenuItem({ content: $r('app.string.folder') })
+        .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
+      MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
+        .onClick(() => this.importFiles())
+    }
+  }
+
+  // Grid and list
+
+  @Builder
+  gridView() {
+    Grid() {
+      LazyForEach(this.source, (item: LibraryItem) => {
+        GridItem() {
+          this.tile(item)
+        }
+      }, (item: LibraryItem) => itemKey(item))
+    }
+    .columnsTemplate(this.template())
+    .columnsGap(Spacing.s4)
+    .rowsGap(Spacing.s6)
+    .padding(Spacing.s4)
+    .width('100%')
+    .layoutWeight(1)
+    .cachedCount(8)
+    .id('libraryGrid')
+  }
+
+  @Builder
+  tile(item: LibraryItem) {
+    Column() {
+      Stack({ alignContent: Alignment.BottomStart }) {
+        Column() {
+          InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Center)
+        if (badgeFor(item).length > 0) {
+          Text(badgeFor(item))
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.caption)
+            .fontColor(this.c().onSurfaceMuted)
+            .padding(edges(Spacing.s1, Spacing.s1, 2, 2))
+            .margin(Spacing.s2)
+            .borderRadius(Radius.s)
+            .backgroundColor(this.c().surfaceSunken)
+        }
+      }
+      .width('100%')
+      .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
+      .borderRadius(Radius.m)
+      .border({ width: 1, color: this.c().outline })
+      .backgroundColor(item.kind === 'folder' ? this.c().surfaceSunken : this.c().surfaceRaised)
+
+      Text(item.name)
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ top: Spacing.s2 })
+      this.metaText(item)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .onClick(() => this.onOpenItem(item))
+    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .accessibilityText(item.name)
+    .id(`item-${item.path}`)
+  }
+
+  @Builder
+  metaText(item: LibraryItem) {
+    if (item.kind === 'folder') {
+      Text($r('app.plural.items_count', item.childCount, item.childCount))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+    } else {
+      Text(formatDate(item.modifiedMs, AppSettings.localeTag()))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+  }
+
+  @Builder
+  listView() {
+    List() {
+      LazyForEach(this.source, (item: LibraryItem) => {
+        ListItem() {
+          this.listRow(item)
+        }
+        .swipeAction({ end: this.swipeDelete(item) })
+      }, (item: LibraryItem) => itemKey(item))
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .divider({ strokeWidth: 1, color: this.c().outline, startMargin: Spacing.s4 + 32, endMargin: Spacing.s4 })
+    .cachedCount(12)
+    .id('libraryList')
+  }
+
+  @Builder
+  listRow(item: LibraryItem) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted })
+      Column() {
+        Text(item.name)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        this.metaText(item)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      if (item.kind !== 'folder') {
+        Text(formatSize(item.size, AppSettings.localeTag()))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget + Spacing.s3 })
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+    .backgroundColor(this.c().surface)
+    .onClick(() => this.onOpenItem(item))
+    .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .id(`row-${item.path}`)
+  }
+
+  @Builder
+  swipeDelete(item: LibraryItem) {
+    Button($r('app.string.delete'))
+      .fontColor(this.c().onDanger)
+      .backgroundColor(this.c().danger)
+      .type(ButtonType.Normal)
+      .height('100%')
+      .padding(edges(Spacing.s6, Spacing.s6, 0, 0))
+      .onClick(() => this.moveToTrash(item))
+  }
+
+  @Builder
+  itemMenu(item: LibraryItem) {
+    Menu() {
+      MenuItem({ content: $r('app.string.open') })
+        .onClick(() => this.onOpenItem(item))
+      MenuItem({ content: $r('app.string.rename') })
+        .onClick(() => this.startPrompt('rename', item.path, item.name))
+      MenuItem({ content: $r('app.string.move_to_ellipsis') })
+        .onClick(() => this.startMove(item))
+      MenuItem({ content: $r('app.string.move_to_trash') })
+        .onClick(() => this.moveToTrash(item))
+    }
+  }
+
+  // Actions
+
+  private setSort(field: SortField, ascending: boolean, foldersFirst: boolean): void {
+    this.sortField = field;
+    this.ascending = ascending;
+    this.foldersFirst = foldersFirst;
+    this.saveView();
+    this.reload();
+  }
+
+  private toggleView(): void {
+    this.grid = !this.grid;
+    this.saveView();
+  }
+
+  private saveView(): void {
+    const view = new FolderView();
+    view.grid = this.grid;
+    view.sort = { field: this.sortField, ascending: this.ascending, foldersFirst: this.foldersFirst };
+    AppSettings.setFolderView(this.folderPath, view);
+  }
+
+  private newNotebook(): void {
+    try {
+      const item = this.api().createNotebook(this.folderPath, this.text($r('app.string.untitled_notebook'), 'Notebook'));
+      bumpLibrary();
+      this.onOpenItem(item);
+    } catch (e) {
+      this.fail('createNotebookIn', e);
+    }
+  }
+
+  private newNote(): void {
+    try {
+      const item = this.api().createNote(this.folderPath, this.text($r('app.string.untitled_note'), 'Untitled'));
+      bumpLibrary();
+      this.onOpenItem(item);
+    } catch (e) {
+      this.fail('createNote', e);
+    }
+  }
+
+  private newFolderName(): string {
+    return this.text($r('app.string.new_folder'), 'New folder');
+  }
+
+  private startPrompt(mode: string, path: string, initial: string): void {
+    this.promptPath = path;
+    this.promptInitial = initial;
+    this.promptMode = mode;
+  }
+
+  private finishPrompt(name: string): void {
+    const mode = this.promptMode;
+    this.promptMode = '';
+    const api = this.api();
+    try {
+      if (mode === 'rename') {
+        const current = this.items.find((i: LibraryItem) => i.path === this.promptPath);
+        if (current !== undefined && current.name === name) {
+          return;
+        }
+        const clash = this.items.find((i: LibraryItem) => i.path !== this.promptPath &&
+          i.name.toLowerCase() === name.toLowerCase() && current !== undefined && i.kind === current.kind);
+        if (clash !== undefined) {
+          this.toast($r('app.string.name_taken', name));
+          return;
+        }
+        api.rename(this.promptPath, name);
+      } else {
+        api.createFolder(this.folderPath, name);
+      }
+      bumpLibrary();
+    } catch (e) {
+      this.fail(mode === 'rename' ? 'renameItem' : 'createFolder', e);
+    }
+  }
+
+  private startMove(item: LibraryItem): void {
+    try {
+      this.moveFolders = this.api().allFolders({ field: 'name', ascending: true, foldersFirst: true });
+    } catch (e) {
+      this.moveFolders = [];
+    }
+    this.moveParent = item.parent;
+    this.movePath = item.path;
+  }
+
+  private finishMove(target: string): void {
+    const path = this.movePath;
+    this.movePath = '';
+    try {
+      this.api().move(path, target);
+      bumpLibrary();
+      this.toast($r('app.string.toast_moved'));
+    } catch (e) {
+      this.fail('moveItem', e);
+    }
+  }
+
+  private moveToTrash(item: LibraryItem): void {
+    try {
+      this.lastTrashed = this.api().trash(item.path);
+      bumpLibrary();
+      this.showUndo($r('app.string.toast_moved_to_trash'));
+    } catch (e) {
+      this.fail('trashItem', e);
+    }
+  }
+
+  private undoTrash(): void {
+    const entry = this.lastTrashed;
+    this.undoVisible = false;
+    clearTimeout(this.undoTimer);
+    if (entry === undefined) {
+      return;
+    }
+    this.lastTrashed = undefined;
+    try {
+      this.api().restore(entry.id);
+      bumpLibrary();
+    } catch (e) {
+      this.fail('restoreTrash', e);
+    }
+  }
+
+  private showUndo(message: ResourceStr): void {
+    clearTimeout(this.undoTimer);
+    this.undoMessage = message;
+    this.undoVisible = true;
+    this.undoTimer = setTimeout(() => {
+      this.undoVisible = false;
+    }, UNDO_MS);
+  }
+
+  /** ORG-15 single files: copies each picked file into the app cache, then into this folder. */
+  private importFiles(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const options = new picker.DocumentSelectOptions();
+    options.maxSelectNumber = 20;
+    options.fileSuffixFilters = IMPORT_SUFFIXES;
+    const documentPicker = new picker.DocumentViewPicker(context);
+    documentPicker.select(options).then((uris: string[]) => {
+      let imported = 0;
+      const api = this.api();
+      const tmpDir = `${context.cacheDir}/import`;
+      try {
+        if (!fs.accessSync(tmpDir)) {
+          fs.mkdirSync(tmpDir, true);
+        }
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'import: no temp folder: %{public}s', errorText(e));
+      }
+      for (const uri of uris) {
+        const name = decodeURIComponent(lastSegment(uri));
+        const tmp = `${tmpDir}/${name}`;
+        try {
+          const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+          fs.copyFileSync(file.fd, tmp);
+          fs.closeSync(file);
+          api.importFile(tmp, this.folderPath);
+          imported++;
+        } catch (e) {
+          hilog.error(0x0000, 'Inkstead', 'import of %{public}s failed: %{public}s', name, errorText(e));
+        }
+        try {
+          fs.unlinkSync(tmp);
+        } catch (e) {
+          // Already gone.
+        }
+      }
+      if (uris.length > 0) {
+        bumpLibrary();
+        this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
+          $r('app.string.import_partial', imported, uris.length));
+      }
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);
+    });
+  }
+
+  // Helpers
+
+  private buildCrumbs(): Crumb[] {
+    const crumbs: Crumb[] = [new Crumb('', '')];
+    if (this.folderPath.length === 0) {
+      return crumbs;
+    }
+    let path = '';
+    for (const part of this.folderPath.split('/')) {
+      path = path.length === 0 ? part : `${path}/${part}`;
+      crumbs.push(new Crumb(path, part));
+    }
+    return crumbs;
+  }
+
+  private template(): string {
+    const parts: string[] = [];
+    for (let i = 0; i < this.columns; i++) {
+      parts.push('1fr');
+    }
+    return parts.join(' ');
+  }
+
+  private text(res: Resource, fallback: string): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(res.id);
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  private fail(call: string, e: Object): void {
+    hilog.error(0x0000, 'Inkstead', '%{public}s failed: %{public}s', call, errorText(e));
+    this.toast($r('app.string.toast_failed'));
+  }
+
+  private toast(message: ResourceStr): void {
+    try {
+      promptAction.showToast({ message: message, duration: 2000 });
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'toast failed');
+    }
+  }
+
+  private api(): LibraryApi {
+    return LibraryApi.of(getContext(this));
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use inkstead_core::{
-    Color, DeviceId, InkPoint, Library, NewStroke, NotebookId, NotebookKind, OpenOptions,
+    Color, DeviceId, InkPoint, ItemKind, Library, NewStroke, NotebookId, NotebookKind, OpenOptions,
     Orientation, PaperSize, StrokeStyle, Tool,
 };
 
@@ -82,13 +82,14 @@ fn create_and_list_notebooks_and_notes() {
     let lib = Library::open(dir.path()).unwrap();
     let bio = lib.create_notebook("Biology").unwrap();
     let bio2 = lib.create_notebook("biology").unwrap();
-    let note = lib.create_note("Lesson 1: cells").unwrap();
+    let note = lib.create_note("", "Lesson 1: cells").unwrap();
     assert_eq!(bio.kind, NotebookKind::Ink);
     assert_eq!(bio.title, "Biology");
     assert_eq!(bio.path, "Biology.ink");
     assert_eq!(bio2.path, "biology (2).ink");
     assert!(bio.id.starts_with("b-"));
-    assert_eq!(note.kind, NotebookKind::Markdown);
+    assert_eq!(note.kind, ItemKind::Note);
+    assert_eq!(note.name, "Lesson 1\u{A789} cells");
     assert_eq!(note.path, "Lesson 1\u{A789} cells.md");
     assert_eq!(
         fs::read_to_string(dir.path().join(&note.path)).unwrap(),
@@ -405,7 +406,7 @@ fn notes_save_reload_and_merge() {
     let dir_a = tempfile::tempdir().unwrap();
     let dir_b = tempfile::tempdir().unwrap();
     let lib = Library::open_with(dir_a.path(), device("d-a")).unwrap();
-    let id = lib.create_note("Plan").unwrap().id;
+    let id = lib.create_note("", "Plan").unwrap().path;
     let note = lib.open_note(&id).unwrap();
     assert_eq!(note.text(), "# Plan\n");
     note.insert(7, "Buy pens\n").unwrap();

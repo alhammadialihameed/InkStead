@@ -2,6 +2,22 @@
 
 package org.inkstead.app.ink
 
+import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.library.MdSpan
+import org.inkstead.app.library.NoteHandle
+import org.inkstead.app.library.NoteProperty
+import org.inkstead.app.library.SearchHit
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.library.StubMarkdown
+import org.inkstead.app.library.StubSearch
+import org.inkstead.app.library.StubTree
+import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TrashEntry
+import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.hypot
 
@@ -27,6 +43,15 @@ class StubCore : InkCore {
 
     override fun builtinTemplates(): List<String> = listOf("blank", "lined", "dotted", "grid")
 
+    override fun markdownSpans(text: String): List<MdSpan> = StubMarkdown.spans(text)
+
+    override fun markdownHtml(text: String, notePath: String): String {
+        val library = synchronized(this) { libraries.values.firstOrNull() }
+        return StubMarkdown.html(text) { target -> library?.resolveLink(target, notePath) }
+    }
+
+    override fun noteProperties(text: String): List<NoteProperty> = StubMarkdown.properties(text)
+
     companion object {
         const val STUB_VERSION = "0.0.0"
         internal val ids = AtomicLong()
@@ -37,6 +62,10 @@ class StubCore : InkCore {
 private class StubLibrary : InkLibraryHandle {
     private val notebooks = LinkedHashMap<String, StubNotebook>()
     private var presets: List<PenPreset> = PenDefaults.presets
+    private val tree = StubTree()
+    private val search = StubSearch(tree) { id -> notebooks[id]?.title }
+
+    private fun itemOf(n: StubTree.Node): LibraryItem = tree.toItem(n) { id -> notebooks[id]?.title }
 
     @Synchronized
     override fun listNotebooks(): List<NotebookInfo> =
@@ -44,9 +73,8 @@ private class StubLibrary : InkLibraryHandle {
 
     @Synchronized
     override fun createNotebook(title: String): NotebookInfo {
-        val nb = StubNotebook(StubCore.newId("n"), title)
-        notebooks[nb.id] = nb
-        return nb.info()
+        val item = createNotebookIn("", title)
+        return notebooks.getValue(item.notebookId!!).info()
     }
 
     @Synchronized
@@ -60,9 +88,204 @@ private class StubLibrary : InkLibraryHandle {
     override fun setPenPresets(presets: List<PenPreset>) {
         this.presets = presets.take(PenDefaults.MAX_PRESETS)
     }
+
+    @Synchronized
+    override fun listFolder(path: String, sort: SortOrder): List<LibraryItem> =
+        tree.list(path, sort).map(::itemOf)
+
+    @Synchronized
+    override fun item(path: String): LibraryItem = itemOf(tree.get(path))
+
+    @Synchronized
+    override fun createFolder(parent: String, name: String): LibraryItem =
+        itemOf(tree.create(parent, ItemKind.Folder, name))
+
+    @Synchronized
+    override fun createNote(parent: String, title: String): LibraryItem {
+        val clean = LibraryPaths.cleanName(title) ?: throw IllegalArgumentException("Empty title")
+        return itemOf(tree.create(parent, ItemKind.Note, clean, text = "# $clean\n"))
+    }
+
+    @Synchronized
+    override fun createNotebookIn(parent: String, title: String): LibraryItem {
+        val nb = StubNotebook(StubCore.newId("b"), title)
+        val node = tree.create(parent, ItemKind.Notebook, title, notebookId = nb.id)
+        nb.title = LibraryPaths.stem(node.path)
+        notebooks[nb.id] = nb
+        return itemOf(node)
+    }
+
+    @Synchronized
+    override fun renameItem(path: String, newName: String): LibraryItem {
+        val node = tree.rename(path, newName)
+        node.notebookId?.let { notebooks[it]?.title = LibraryPaths.stem(node.path) }
+        return itemOf(node)
+    }
+
+    @Synchronized
+    override fun moveItem(path: String, newParent: String): LibraryItem = itemOf(tree.move(path, newParent))
+
+    @Synchronized
+    override fun importFile(sourcePath: String, parent: String): LibraryItem {
+        val file = File(sourcePath)
+        val name = file.name
+        val ext = name.substringAfterLast('.', "").lowercase()
+        val node = if (ext in TEXT_EXTENSIONS) {
+            tree.create(parent, ItemKind.Note, name.substringBeforeLast('.'), text = file.readText())
+        } else {
+            tree.create(parent, ItemKind.File, name, size = file.length())
+        }
+        return itemOf(node)
+    }
+
+    @Synchronized
+    override fun trashItem(path: String): TrashEntry = tree.trash(path)
+
+    @Synchronized
+    override fun listTrash(): List<TrashEntry> = tree.listTrash()
+
+    @Synchronized
+    override fun restoreTrash(id: String): LibraryItem = itemOf(tree.restore(id))
+
+    @Synchronized
+    override fun deleteTrash(id: String) {
+        tree.deleteTrash(id)
+        dropRemovedNotebooks()
+    }
+
+    @Synchronized
+    override fun emptyTrash() {
+        tree.emptyTrash()
+        dropRemovedNotebooks()
+    }
+
+    @Synchronized
+    override fun purgeTrash(retentionDays: Int): Int = tree.purge(retentionDays).also { dropRemovedNotebooks() }
+
+    private fun dropRemovedNotebooks() {
+        tree.removedNotebooks.forEach { notebooks.remove(it) }
+        tree.removedNotebooks.clear()
+    }
+
+    @Synchronized
+    override fun openNote(path: String): NoteHandle {
+        val node = tree.get(path)
+        require(node.kind == ItemKind.Note) { "$path is not a note" }
+        return StubNote(this, node)
+    }
+
+    /** Called by notes; the node keeps its identity across renames and moves. */
+    @Synchronized
+    fun write(node: StubTree.Node, text: String) {
+        node.text = text
+        node.modifiedMs = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    override fun attachIndex(cacheDir: String): IndexStatus = status()
+
+    @Synchronized
+    override fun reindex(): IndexStatus = status()
+
+    private fun status(): IndexStatus {
+        val total = tree.all().count { it.kind != ItemKind.Folder }
+        return IndexStatus(total, total, ready = true)
+    }
+
+    @Synchronized
+    override fun search(query: String, limit: Int): List<SearchHit> = search.search(query, limit)
+
+    @Synchronized
+    override fun quickSwitch(query: String, limit: Int): List<LibraryItem> =
+        search.quickSwitch(query, limit).map(::itemOf)
+
+    @Synchronized
+    override fun markOpened(path: String) = tree.markOpened(path)
+
+    @Synchronized
+    override fun recent(limit: Int): List<LibraryItem> = tree.recent(limit).map(::itemOf)
+
+    @Synchronized
+    override fun backlinks(path: String): List<LinkRef> = search.backlinks(path)
+
+    @Synchronized
+    override fun unlinkedMentions(path: String): List<LinkRef> = search.unlinkedMentions(path)
+
+    @Synchronized
+    override fun resolveLink(target: String, fromPath: String): String? = tree.resolve(target, fromPath)
+
+    @Synchronized
+    override fun tags(): List<TagCount> = search.tags()
+
+    @Synchronized
+    override fun itemsWithTag(tag: String): List<LibraryItem> = search.itemsWithTag(tag).map(::itemOf)
+
+    private companion object {
+        val TEXT_EXTENSIONS = setOf("md", "markdown", "txt")
+    }
 }
 
-private class StubNotebook(override val id: String, override val title: String) : InkNotebookHandle {
+/** A note in the stub: whole-text snapshots as undo steps, written back on [save]. */
+private class StubNote(private val library: StubLibrary, private val node: StubTree.Node) : NoteHandle {
+    private var text = node.text
+    private val undoStack = ArrayDeque<String>()
+    private val redoStack = ArrayDeque<String>()
+
+    override fun path(): String = node.path
+
+    override fun title(): String = LibraryPaths.stem(node.path)
+
+    @Synchronized
+    override fun text(): String = text
+
+    @Synchronized
+    override fun replace(start: Int, len: Int, text: String) {
+        require(start in 0..this.text.length && start + len <= this.text.length) { "Range out of bounds" }
+        change(this.text.substring(0, start) + text + this.text.substring(start + len))
+    }
+
+    @Synchronized
+    override fun setText(text: String) = change(text)
+
+    private fun change(new: String) {
+        if (new == text) return
+        undoStack.addLast(text)
+        redoStack.clear()
+        text = new
+    }
+
+    @Synchronized
+    override fun undo(): Boolean {
+        val previous = undoStack.removeLastOrNull() ?: return false
+        redoStack.addLast(text)
+        text = previous
+        return true
+    }
+
+    @Synchronized
+    override fun redo(): Boolean {
+        val next = redoStack.removeLastOrNull() ?: return false
+        undoStack.addLast(text)
+        text = next
+        return true
+    }
+
+    @Synchronized
+    override fun canUndo(): Boolean = undoStack.isNotEmpty()
+
+    @Synchronized
+    override fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    override fun save() {
+        val snapshot = synchronized(this) { text }
+        library.write(node, snapshot)
+    }
+}
+
+private class StubNotebook(override val id: String, title: String) : InkNotebookHandle {
+    @Volatile
+    override var title: String = title
+
     private val pages = ArrayList<StubPage>()
     private var modified = System.currentTimeMillis()
 

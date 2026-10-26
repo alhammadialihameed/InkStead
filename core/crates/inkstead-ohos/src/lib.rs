@@ -13,13 +13,16 @@
 //! library.createNotebook(title: string): NotebookSummary
 //! ```
 //!
-//! M1 adds notebooks, pages and the pen box; see `index.d.ts`.
+//! M1 adds notebooks, pages and the pen box, M2 the library tree, trash,
+//! Markdown notes and search; see `index.d.ts`.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 
 mod ink;
+mod library;
 
 pub use ink::*;
+pub use library::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
@@ -88,20 +91,29 @@ pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibr
 
 #[napi]
 pub struct InkLibrary {
-    inner: Mutex<core::Library>,
+    inner: Arc<core::Library>,
+}
+
+/// The library opened last, for `markdownHtml`.
+static LAST_OPENED: Mutex<Option<Weak<core::Library>>> = Mutex::new(None);
+
+pub(crate) fn last_opened() -> Option<Arc<core::Library>> {
+    LAST_OPENED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(Weak::upgrade)
 }
 
 impl InkLibrary {
     fn open(path: String, options: core::OpenOptions) -> Result<Self> {
-        let inner = core::Library::open_with(path, options).map_err(to_js_error)?;
-        Ok(InkLibrary {
-            inner: Mutex::new(inner),
-        })
+        let inner = Arc::new(core::Library::open_with(path, options).map_err(to_js_error)?);
+        *LAST_OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::downgrade(&inner));
+        Ok(InkLibrary { inner })
     }
 
     fn with<T>(&self, f: impl FnOnce(&core::Library) -> T) -> T {
-        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        f(&guard)
+        f(&self.inner)
     }
 }
 

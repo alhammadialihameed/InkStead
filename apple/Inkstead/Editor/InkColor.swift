@@ -78,6 +78,8 @@ enum InkPalette {
         let hex: String
         var id: String { hex }
         var color: Color { InkColor(hex: hex)?.color ?? .black }
+        /// The name in the interface language; `name` stays English.
+        var title: String { L10n.color(name) }
     }
 
     static let pens: [Entry] = [
@@ -114,6 +116,11 @@ enum InkPalette {
     static func name(for hex: String) -> String {
         let normalized = InkColor.normalized(hex)
         return (pens + highlighters).first { $0.hex == normalized }?.name ?? normalized
+    }
+
+    /// The color's name in the interface language.
+    static func title(for hex: String) -> String {
+        L10n.color(name(for: hex))
     }
 
     private static func entry(_ name: String, _ color: Color) -> Entry {

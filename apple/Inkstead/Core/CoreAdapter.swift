@@ -111,9 +111,12 @@ extension NotebookItem {
 
 final class CoreLibraryBackend: LibraryBackend {
     private let library: InkLibrary
+    /// The library folder, for reading tile previews and opening files.
+    private let root: URL
 
     init(path: String) throws {
         library = try InksteadCore.openLibrary(path: path)
+        root = URL(fileURLWithPath: path, isDirectory: true)
     }
 
     var isStub: Bool { false }
@@ -255,6 +258,287 @@ final class CorePageBackend: PageBackend {
 
     func save() throws {
         try page.save()
+    }
+}
+// MARK: - Library, Markdown and search (M2)
+
+extension EntryKind {
+    init(_ kind: ItemKind) {
+        switch kind {
+        case .folder: self = .folder
+        case .notebook: self = .notebook
+        case .note: self = .note
+        case .file: self = .file
+        }
+    }
+}
+
+extension SortSpec {
+    /// Qualified: Foundation has a `SortOrder` too.
+    var core: InksteadCore.SortOrder {
+        let field: SortField
+        switch key {
+        case .name: field = .name
+        case .modified: field = .modified
+        case .created: field = .created
+        case .size: field = .size
+        case .kind: field = .kind
+        }
+        return InksteadCore.SortOrder(field: field, ascending: ascending, foldersFirst: foldersFirst)
+    }
+}
+
+extension LibraryEntry {
+    init(_ item: LibraryItem) {
+        self.init(
+            path: item.path, name: item.name, kind: EntryKind(item.kind), parent: item.parent,
+            modifiedMs: item.modifiedMs, createdMs: item.createdMs, size: item.size,
+            childCount: Int(item.childCount), notebookID: item.notebookId
+        )
+    }
+}
+
+extension TrashItem {
+    init(_ entry: TrashEntry) {
+        self.init(
+            id: entry.id, name: entry.name, kind: EntryKind(entry.kind), originalParent: entry.originalParent,
+            trashedMs: entry.trashedMs, daysLeft: Int(entry.daysLeft)
+        )
+    }
+}
+
+extension MarkdownSpanKind {
+    init(_ kind: MdSpanKind) {
+        switch kind {
+        case .heading: self = .heading
+        case .bold: self = .bold
+        case .italic: self = .italic
+        case .strike: self = .strike
+        case .highlight: self = .highlight
+        case .inlineCode: self = .inlineCode
+        case .codeBlock: self = .codeBlock
+        case .quote: self = .quote
+        case .listMarker: self = .listMarker
+        case .taskOpen: self = .taskOpen
+        case .taskDone: self = .taskDone
+        case .link: self = .link
+        case .wikilink: self = .wikilink
+        case .embed: self = .embed
+        case .tag: self = .tag
+        case .url: self = .url
+        case .frontMatter: self = .frontMatter
+        case .rule: self = .rule
+        case .table: self = .table
+        case .math: self = .math
+        case .comment: self = .comment
+        case .syntax: self = .syntax
+        }
+    }
+}
+
+extension IndexState {
+    init(_ status: IndexStatus) {
+        self.init(indexed: Int(status.indexed), total: Int(status.total), ready: status.ready)
+    }
+}
+
+extension Mention {
+    init(_ ref: LinkRef) {
+        self.init(sourcePath: ref.sourcePath, sourceTitle: ref.sourceTitle, line: Int(ref.line), context: ref.context)
+    }
+}
+
+/// Clamps a count or offset to the UInt32 the core takes.
+private func u32(_ value: Int) -> UInt32 {
+    UInt32(clamping: max(0, value))
+}
+
+extension CoreLibraryBackend {
+    func listFolder(_ path: String, sort: SortSpec) throws -> [LibraryEntry] {
+        try library.listFolder(path: path, sort: sort.core).map(LibraryEntry.init)
+    }
+
+    func item(_ path: String) throws -> LibraryEntry {
+        try LibraryEntry(library.item(path: path))
+    }
+
+    func createFolder(in parent: String, name: String) throws -> LibraryEntry {
+        try LibraryEntry(library.createFolder(parent: parent, name: name))
+    }
+
+    func createNote(in parent: String, title: String) throws -> LibraryEntry {
+        try LibraryEntry(library.createNote(parent: parent, title: title))
+    }
+
+    func createNotebook(in parent: String, title: String) throws -> LibraryEntry {
+        try LibraryEntry(library.createNotebookIn(parent: parent, title: title))
+    }
+
+    func rename(_ path: String, to newName: String) throws -> LibraryEntry {
+        try LibraryEntry(library.renameItem(path: path, newName: newName))
+    }
+
+    func move(_ path: String, to newParent: String) throws -> LibraryEntry {
+        try LibraryEntry(library.moveItem(path: path, newParent: newParent))
+    }
+
+    func importFile(at sourcePath: String, into parent: String) throws -> LibraryEntry {
+        try LibraryEntry(library.importFile(sourcePath: sourcePath, parent: parent))
+    }
+
+    func trash(_ path: String) throws -> TrashItem {
+        try TrashItem(library.trashItem(path: path))
+    }
+
+    func listTrash() throws -> [TrashItem] {
+        try library.listTrash().map(TrashItem.init)
+    }
+
+    func restoreTrash(id: String) throws -> LibraryEntry {
+        try LibraryEntry(library.restoreTrash(id: id))
+    }
+
+    func deleteTrash(id: String) throws {
+        try library.deleteTrash(id: id)
+    }
+
+    func emptyTrash() throws {
+        try library.emptyTrash()
+    }
+
+    @discardableResult
+    func purgeTrash(retentionDays: Int) throws -> Int {
+        try Int(library.purgeTrash(retentionDays: u32(retentionDays)))
+    }
+
+    func openNote(_ path: String) throws -> NoteBackend {
+        try CoreNoteBackend(library.openNote(path: path))
+    }
+
+    func attachIndex(cacheDir: String) throws -> IndexState {
+        try IndexState(library.attachIndex(cacheDir: cacheDir))
+    }
+
+    func reindex() throws -> IndexState {
+        try IndexState(library.reindex())
+    }
+
+    func search(_ query: String, limit: Int) throws -> [SearchResult] {
+        try library.search(query: query, limit: u32(limit)).map { hit in
+            SearchResult(path: hit.path, title: hit.title, kind: EntryKind(hit.kind), snippet: hit.snippet, line: Int(hit.line))
+        }
+    }
+
+    func quickSwitch(_ query: String, limit: Int) throws -> [LibraryEntry] {
+        try library.quickSwitch(query: query, limit: u32(limit)).map(LibraryEntry.init)
+    }
+
+    func markOpened(_ path: String) throws {
+        try library.markOpened(path: path)
+    }
+
+    func recent(limit: Int) throws -> [LibraryEntry] {
+        try library.recent(limit: u32(limit)).map(LibraryEntry.init)
+    }
+
+    func backlinks(_ path: String) throws -> [Mention] {
+        try library.backlinks(path: path).map(Mention.init)
+    }
+
+    func unlinkedMentions(_ path: String) throws -> [Mention] {
+        try library.unlinkedMentions(path: path).map(Mention.init)
+    }
+
+    func resolveLink(_ target: String, from path: String) throws -> String? {
+        try library.resolveLink(target: target, fromPath: path)
+    }
+
+    func tags() throws -> [TagInfo] {
+        try library.tags().map { TagInfo(tag: $0.tag, count: Int($0.count)) }
+    }
+
+    func items(withTag tag: String) throws -> [LibraryEntry] {
+        try library.itemsWithTag(tag: tag).map(LibraryEntry.init)
+    }
+
+    func preview(of path: String) -> String? {
+        guard path.lowercased().hasSuffix(".md") else { return nil }
+        let url = root.appendingPathComponent(path)
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: 2048) else { return nil }
+        // Cut at the last whole character; the read may end inside one.
+        var text = String(decoding: data, as: UTF8.self)
+        if text.hasSuffix("\u{FFFD}") { text.removeLast() }
+        return MarkdownPreview.body(text)
+    }
+
+    func fileURL(for path: String) -> URL? {
+        let url = root.appendingPathComponent(path)
+        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
+    }
+
+    func markdownSpans(_ text: String) -> [MarkdownSpan] {
+        let spans = InksteadCore.markdownSpans(text: text)
+        return spans.map { span in
+            MarkdownSpan(start: Int(span.start), end: Int(span.end), kind: MarkdownSpanKind(span.kind), level: Int(span.level))
+        }
+    }
+
+    func markdownHTML(_ text: String, notePath: String) -> String {
+        // The library's version resolves links against this library.
+        (try? library.markdownHtml(text: text, notePath: notePath))
+            ?? InksteadCore.markdownHtml(text: text, notePath: notePath)
+    }
+
+    func noteProperties(_ text: String) -> [PropertyEntry] {
+        let properties = InksteadCore.noteProperties(text: text)
+        return properties.map { PropertyEntry(key: $0.key, value: $0.value) }
+    }
+}
+
+final class CoreNoteBackend: NoteBackend {
+    private let note: InkNote
+
+    init(_ note: InkNote) {
+        self.note = note
+    }
+
+    var path: String { note.path() }
+    var title: String { note.title() }
+
+    func text() -> String {
+        note.text()
+    }
+
+    func replace(start: Int, length: Int, with text: String) throws {
+        try note.replace(start: u32(start), len: u32(length), text: text)
+    }
+
+    func setText(_ text: String) throws {
+        note.setText(text: text)
+    }
+
+    @discardableResult
+    func undo() throws -> Bool {
+        note.undo()
+    }
+
+    @discardableResult
+    func redo() throws -> Bool {
+        note.redo()
+    }
+
+    func canUndo() -> Bool {
+        note.canUndo()
+    }
+
+    func canRedo() -> Bool {
+        note.canRedo()
+    }
+
+    func save() throws {
+        try note.save()
     }
 }
 #endif

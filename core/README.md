@@ -1,19 +1,19 @@
 # Inkstead core
 
-The Rust core shared by the iPadOS, Android and HarmonyOS apps: the library folder, the ink format and the CRDT document model. The file formats are specified in [docs/formats/ink-format.md](../docs/formats/ink-format.md) and [docs/formats/library-format.md](../docs/formats/library-format.md).
+The Rust core shared by the iPadOS, Android and HarmonyOS apps: the library folder, the ink format, the CRDT document model, Markdown parsing and rendering, and search. The file formats are specified in [docs/formats/ink-format.md](../docs/formats/ink-format.md) and [docs/formats/library-format.md](../docs/formats/library-format.md).
 
 ## Crates
 
 | Crate | What |
 |---|---|
-| `crates/inkstead-core` | Pure Rust. Library on disk, `.inkj` and `book.json`, Yrs documents for notebooks, pages and notes, per-device CRDT log. |
+| `crates/inkstead-core` | Library on disk (tree, trash, `.inksteadignore`), `.inkj` and `book.json`, Yrs documents for notebooks, pages and notes, per-device CRDT log, Markdown (comrak), links and tags, the SQLite search index. |
 | `crates/inkstead-ffi` | UniFFI bindings (proc-macro style) for Swift and Kotlin. Library name `inkstead_ffi`. |
 | `crates/inkstead-ohos` | N-API bindings for ArkTS through ohos-rs (`napi-ohos`). Library name `inkstead_ohos`. |
 | `crates/uniffi-bindgen` | The `uniffi-bindgen` command, in its own crate so its dependencies stay out of the app libraries. |
 
 All four are default workspace members. `inkstead-ohos` compiles on Linux and macOS (the N-API symbols are resolved by the HarmonyOS runtime when the library is loaded), so `cargo clippy` checks it everywhere. Its test binary cannot link outside HarmonyOS, so the crate has `test = false`. Building the real `.so` needs the OpenHarmony NDK (see below).
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed.
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features).
 
 ## Checks
 
@@ -25,6 +25,16 @@ cargo test
 ```
 
 The tests cover stroke outlines (widths per pen, pressure simulation, tilt, loops, transforms, speed), the erasers, lasso, transforms and 1,000-step undo/redo, page operations, templates, bookmarks, SVG previews, the pen box, ids, order keys, point encodings, the `.inkj` and `book.json` round trip (byte for byte), the CRDT log (torn and damaged records), opening a library, listing, creating notebooks and notes, adding, erasing, recoloring and moving strokes, saving and reloading, importing files when the log is missing, keeping unknown fields, and two devices editing apart and merging (strokes, a concurrent move and recolor, new pages, a title change, and a Markdown note), ending with byte-identical files on both.
+
+M2 tests (`crates/inkstead-core/tests/m2.rs` and unit tests in the modules) cover the tree (listing, sorting, hidden and ignored entries, companions), create, rename (case only, notebook titles) and move, link updates in both link forms after renames and moves of notes and folders, the trash (restore to the original folder and to the root when it is gone, purge, entries without JSON), the query syntax, nested tags, NFC names, Markdown spans, HTML, properties, backlinks and unlinked mentions, open notes following a rename, stale CRDT history at a reused path, and that no SQLite file ever appears in the library folder.
+
+Benchmark (ignored by default):
+
+```sh
+cargo test --release -p inkstead-core --test m2 -- --ignored --nocapture bench_index_10000_notes
+```
+
+On the Linux container: full index of 10,000 notes 1.7 s, reindex with nothing changed 29 ms, a search 19 ms, quick switch 12 ms, backlinks 8 ms, spans of a 70 KB note 0.6 ms.
 
 ## API exported to the apps (M0)
 
@@ -46,7 +56,7 @@ Swift (module `InksteadCore`, built on the Clang module `InksteadFFI`) and Kotli
 - `open_library` throws when the folder cannot be created or read (`Io`), when the path is a file (`Io` or `InvalidArgument`), when `.inkstead/library.json` is damaged (`Format`) or newer (`NewerVersion`). It creates the folder and `.inkstead/` when they are missing.
 - `list_notebooks` throws only when a folder in the library cannot be listed (`Io`). Damaged notebooks are skipped, not reported.
 - `create_notebook` throws on write errors (`Io`).
-- `InkLibrary` is thread-safe; calls are serialized inside.
+- `InkLibrary` is thread-safe. Since M2 it is not one big lock: tree changes are serialized, the index has its own lock, and notes and pages lock themselves.
 - Device id: apps should call `new_device_id()` once per installation, keep the value in app-private storage and open with `open_library_as_device`. `open_library` falls back to an id stored in `.inkstead/local/device.json`, which is fine for the M0 shells but wrong once a library syncs through a cloud folder.
 
 ArkTS gets the same API through N-API, with camelCase names; see `crates/inkstead-ohos/index.d.ts`. `kind` is the string `"ink"` or `"markdown"`, `modifiedMs` a number, and failures throw an `Error` whose `message` is the detail text.
@@ -82,6 +92,38 @@ Conventions:
 
 Errors as in M0. `InkPage` methods other than `add_stroke`, `summary` and `save` do not throw; ids that are not on the page are ignored.
 
+## API added in M2
+
+Same naming rules. Paths are item paths: relative to the library root, `/` between names, `""` for the root, NFC (see [library-format.md](../docs/formats/library-format.md#item-paths-and-names)). Text offsets are UTF-16 code units.
+
+Records and enums: `ItemKind` (`folder`, `notebook`, `note`, `file`), `LibraryItem` (`path`, `name`, `kind`, `parent`, `modified_ms`, `created_ms`, `size`, `child_count`, `notebook_id`), `SortField` (`name`, `modified`, `created`, `size`, `kind`), `SortOrder` (`field`, `ascending`, `folders_first`), `TrashEntry` (`id`, `name`, `kind`, `original_parent`, `trashed_ms`, `days_left`), `IndexStatus` (`indexed`, `total`, `ready`), `SearchHit` (`path`, `title`, `kind`, `snippet`, `line`), `LinkRef` (`source_path`, `source_title`, `line`, `context`), `TagCount` (`tag`, `count`), `NoteProperty` (`key`, `value`), `MdSpanKind`, `MdSpan` (`start`, `end`, `kind`, `level`).
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.list_folder(path, sort)`, `item(path)` | One folder's visible items, sorted; one item. |
+| `create_folder(parent, name)`, `create_note(parent, title)`, `create_notebook_in(parent, title)` | New items; a taken name gets ` (2)`. |
+| `rename_item(path, new_name)` | Refused when the name is taken. Updates links. |
+| `move_item(path, new_parent)` | A taken name gets ` (2)`. Updates links. |
+| `import_file(source_path, parent)` | `.md`, `.markdown`, `.txt` become notes; other files are copied. |
+| `trash_item(path)`, `list_trash()`, `restore_trash(id)`, `delete_trash(id)`, `empty_trash()`, `purge_trash(days) -> u32` | The trash. Restore goes to the root when the original folder is gone. Call `purge_trash(30)` at start. |
+| `open_note(path) -> InkNote` | One shared instance per path while it is alive; it follows renames and moves (read `path()` again after one). |
+| `InkNote.path()`, `title()`, `text()`, `replace(start, len, text)`, `set_text(text)`, `undo()`, `redo()`, `can_undo()`, `can_redo()`, `save()` | Editing. `replace` throws `InvalidArgument` outside the text. `set_text` stores the smallest change. Undo covers only edits made through this object. `save` writes the log and the `.md` and updates the index. |
+| `attach_index(cache_dir) -> IndexStatus` | Puts `index.sqlite` in an app-private folder; refused inside the library. Without it the index lives in memory. |
+| `reindex() -> IndexStatus`, `index_status()` | Brings the index up to date (reads only changed files). Blocking: call it off the main thread at start and after the app returns to the foreground; `index_status()` can be polled from another thread meanwhile. |
+| `search(query, limit) -> [SearchHit]` | Full text. `snippet` marks matches with U+0002 ... U+0003. `line` counts from 0. |
+| `quick_switch(query, limit)`, `mark_opened(path)`, `recent(limit)` | Fuzzy name match with a bonus for recent items; an empty query gives the recent list (at most 200 kept). |
+| `backlinks(path)`, `unlinked_mentions(path) -> [LinkRef]` | `line` counts from 0; `context` is the line's text. |
+| `resolve_link(target, from_path) -> String?` | Obsidian rules; `|label` and `#anchor` are ignored. |
+| `tags() -> [TagCount]`, `items_with_tag(tag)` | Parents of nested tags are counted and listed too. |
+| `InkLibrary.markdown_html(text, note_path)` | Reading view HTML with links and embeds resolved in this library. |
+| `markdown_spans(text) -> [MdSpan]` | Style ranges for the editors. `level` is the heading level, else 0. |
+| `markdown_html(text, note_path)` (free function) | Same as the method, for the library opened last (plain rendering when none is open). Prefer the method. |
+| `note_properties(text) -> [NoteProperty]` | Front matter properties in order; a list or map value comes as JSON text. Invalid YAML gives none. |
+
+Query syntax: words are ANDed and match whole words without case or accents (`cafe` finds `Café`); `"exact phrase"`; `a OR b`; `-word` excludes; `pre*` is a prefix; `tag:biology` (with its children), `path:Courses` or `folder:Courses`, `kind:note|notebook|file` (also `md`, `markdown`, `ink`), `title:word`. Title matches rank above body matches.
+
+HTML: the core emits `<a href="inkstead://open?path=<path>&anchor=<anchor>">` for links that resolve, `inkstead://open?create=<target>` for ones that do not (class `internal-link unresolved`), `inkstead://tag/<tag>` for tags, `file://` URLs for embedded images, and note embeds inline up to three levels. Raw HTML in notes is shown as text, never run. The apps add their own CSS and intercept the `inkstead:` scheme.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
@@ -102,7 +144,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
 scripts/build-apple.sh             # PROFILE=debug for a debug build
 ```
 
-It builds static libraries for the device (`aarch64-apple-ios`) and the simulator (`aarch64-apple-ios-sim` and `x86_64-apple-ios`, joined with `lipo`) with `IPHONEOS_DEPLOYMENT_TARGET=18.0`, then writes exactly:
+The bundled SQLite is compiled by Xcode's clang through the `cc` crate; nothing extra is needed. It builds static libraries for the device (`aarch64-apple-ios`) and the simulator (`aarch64-apple-ios-sim` and `x86_64-apple-ios`, joined with `lipo`) with `IPHONEOS_DEPLOYMENT_TARGET=18.0`, then writes exactly:
 
 - `core/target/apple/InksteadFFI.xcframework`: the static library `libinkstead_ffi.a` per platform, with `InksteadFFI.h` and `module.modulemap` (Clang module `InksteadFFI`) as headers.
 - `core/target/apple/swift/InksteadCore.swift`: the generated Swift API. Add it to the app target (or a local Swift package) next to the XCFramework; it does `import InksteadFFI`.
@@ -116,7 +158,7 @@ export ANDROID_NDK_HOME=/path/to/ndk
 scripts/build-android.sh ../android/app/src/main/jniLibs
 ```
 
-It writes `libinkstead_ffi.so` for `arm64-v8a`, `x86_64` and `armeabi-v7a` (API level 29) into the given `jniLibs` folder (default `target/android/jniLibs`) and the Kotlin bindings into `target/android/kotlin/`. The Kotlin code loads the library through JNA: add `net.java.dev.jna:jna:5.18.1@aar` to the app.
+`cargo ndk` also points the `cc` crate at the NDK's clang, so the bundled SQLite builds without extra setup. It writes `libinkstead_ffi.so` for `arm64-v8a`, `x86_64` and `armeabi-v7a` (API level 29) into the given `jniLibs` folder (default `target/android/jniLibs`) and the Kotlin bindings into `target/android/kotlin/`. The Kotlin code loads the library through JNA: add `net.java.dev.jna:jna:5.18.1@aar` to the app.
 
 The Kotlin bindings were checked in this repository's Linux container: generated from the host library, compiled with Kotlin 2.3.20 against JNA 5.18.1 on the JVM, and called (`coreVersion`, `openLibrary`, `createNotebook`, `listNotebooks`, and an `InksteadException.InvalidArgument` with its `detail`).
 
@@ -128,7 +170,7 @@ export OHOS_NDK_HOME=<HarmonyOS SDK>/default/openharmony/native
 scripts/build-ohos.sh ../harmony/entry/libs
 ```
 
-It cross-compiles `inkstead-ohos` with the NDK's clang and sysroot and copies `libinkstead_ohos.so` to `<libs>/arm64-v8a/`. ArkTS imports it as `import core from 'libinkstead_ohos.so'`. `ohrs build` from ohos-rs works as well and also generates type declarations.
+It cross-compiles `inkstead-ohos` (and the bundled SQLite C code, through the same `CC_`, `CFLAGS_` and `AR_` variables) with the NDK's clang and sysroot and copies `libinkstead_ohos.so` to `<libs>/arm64-v8a/`. ArkTS imports it as `import core from 'libinkstead_ohos.so'`. `ohrs build` from ohos-rs works as well and also generates type declarations.
 
 ## What the core does in M0
 
@@ -146,5 +188,12 @@ It cross-compiles `inkstead-ohos` with the NDK's clang and sysroot and copies `l
 - A page editor that keeps outlines in memory and does the erasers, lasso selection, transforms, deletion and undo/redo, one Yrs transaction per step.
 - Page operations (insert, move, duplicate, soft delete), templates, bookmarks and SVG previews.
 - The pen box in the library's `settings` document.
+
+## What the core adds in M2
+
+- A library tree of folders, notebooks, notes and other files, with sorting, `.inksteadignore`, create, rename, move and import, and a trash in `.inkstead/trash/`.
+- Markdown through comrak with the Obsidian additions (wikilinks, embeds, highlights, comments, callouts, math, footnotes, front matter), giving editor spans, reading-view HTML and properties.
+- Links resolved the Obsidian way, updated in other notes after renames and moves.
+- A SQLite FTS5 index outside the library: search, quick switch, recent items, backlinks, unlinked mentions and tags.
 
 Not yet: the manifest and stable note ids, external-change detection, compaction, sync transport, restoring deleted pages, notebook-wide undo, and the JSON Schemas.

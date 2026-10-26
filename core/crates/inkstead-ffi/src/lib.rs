@@ -5,11 +5,13 @@
 //! This crate only translates types; all logic lives in `inkstead-core`.
 //! The API is described in `core/README.md`.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 
 mod ink;
+mod library;
 
 pub use ink::*;
+pub use library::*;
 
 use inkstead_core as core;
 
@@ -48,6 +50,7 @@ impl From<core::Error> for InksteadError {
             core::Error::NotFound(_) => InksteadError::NotFound { detail },
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
             core::Error::Crdt { .. } => InksteadError::Sync { detail },
+            core::Error::Index(_) => InksteadError::Io { detail },
         }
     }
 }
@@ -125,23 +128,33 @@ pub fn new_device_id() -> String {
     core::DeviceId::generate().to_string()
 }
 
-/// An open library. Safe to use from any thread.
+/// An open library. Safe to use from any thread; search, reindex and
+/// listings can run on background threads alongside each other.
 #[derive(uniffi::Object)]
 pub struct InkLibrary {
-    inner: Mutex<core::Library>,
+    inner: Arc<core::Library>,
+}
+
+/// The library opened last, for [`markdown_html`].
+static LAST_OPENED: Mutex<Option<Weak<core::Library>>> = Mutex::new(None);
+
+pub(crate) fn last_opened() -> Option<Arc<core::Library>> {
+    LAST_OPENED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(Weak::upgrade)
 }
 
 impl InkLibrary {
     fn open(path: String, options: core::OpenOptions) -> Result<Arc<Self>, InksteadError> {
-        let inner = core::Library::open_with(path, options)?;
-        Ok(Arc::new(InkLibrary {
-            inner: Mutex::new(inner),
-        }))
+        let inner = Arc::new(core::Library::open_with(path, options)?);
+        *LAST_OPENED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::downgrade(&inner));
+        Ok(Arc::new(InkLibrary { inner }))
     }
 
     fn with<T>(&self, f: impl FnOnce(&core::Library) -> T) -> T {
-        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        f(&guard)
+        f(&self.inner)
     }
 }
 

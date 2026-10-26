@@ -15,19 +15,25 @@ project.core.yml         merged in when the Rust core is linked (INKSTEAD_CORE=Y
 scripts/link-core.sh     copies the core's XCFramework and Swift bindings into Frameworks/
 scripts/generate.sh      runs xcodegen, with or without the core depending on Frameworks/
 Inkstead/
-  App/                   app entry, picks the iPad or iPhone shell
-  Core/                  InkTypes.swift (app-side types and backend protocols), CoreBridge.swift (entry
-                         point), CoreAdapter.swift (the only file that uses the generated types),
-                         StubCore.swift (in-memory stand-in when the core is not linked)
+  App/                   app entry, picks the iPad or iPhone shell; theme and language settings (L10n)
+  Core/                  InkTypes.swift and LibraryTypes.swift (app-side types and backend protocols),
+                         CoreBridge.swift (entry point), CoreAdapter.swift (the only file that uses the
+                         generated types), StubCore.swift, StubLibrary.swift and StubMarkdown.swift
+                         (in-memory stand-in when the core is not linked)
   Design/                Tokens.swift (generated, do not edit), Theme.swift, the mark
   Editor/                the notebook editor: canvas (UIKit), model, title bar, tool tray, pen box,
                          page panel, paper picker, SVG reader for page previews and icons
-  Library/               iPad sidebar, split view, All notes grid, placeholder screens
+  Library/               iPad sidebar with the folder and tag trees, folder screen (grid or list, sort,
+                         breadcrumb, New and Import), Move to…, Trash, Tags, Recent, the shared store
+  Markdown/              the Markdown editor: text view (TextKit 2), styling from the core's spans,
+                         reading view (WKWebView), formatting bar, link picker, outline and info panels
+  Search/                search screen and quick switcher
   Phone/                 iPhone tab bar: Today, Notes, Study, Tasks, Voice
-  Settings/              settings sheet and Settings › About
-  Resources/             asset catalog with the app icon (from design/logo/app-icon/ios-1024.png)
-InksteadTests/           unit tests (stub core, editor model, SVG, colors, geometry, core round trip)
-InksteadUITests/         UI tests: smoke test, drawing with a synthesized touch, adding a page
+  Settings/              settings sheet: language, theme, About
+  Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
+InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
+                         colors, geometry, core round trips)
+InksteadUITests/         UI tests: smoke test, drawing, adding a page, screenshots (English and Arabic)
 ```
 
 ## Build and run
@@ -75,8 +81,9 @@ You need a Mac with Xcode 16 or newer (iOS 18 SDK) and Homebrew.
 
    Choose the `Inkstead` scheme and an iPad simulator (for example iPad Pro 11-inch (M4)), then Run (Cmd-R).
    Settings › About (the gear at the bottom of the sidebar) shows the core version. Choose an iPhone simulator to
-   see the tab bar. Light and dark follow the system; switch with Features › Toggle Appearance (Shift-Cmd-A) in
-   the Simulator.
+   see the tab bar. Light and dark follow the system unless Settings › Appearance says otherwise; switch with
+   Features › Toggle Appearance (Shift-Cmd-A) in the Simulator. Add `-demo.seed` under Edit Scheme › Run ›
+   Arguments for a library with sample content.
 
    For a real device, set your team under Signing & Capabilities, or pass `DEVELOPMENT_TEAM=<id>` to xcodebuild.
 
@@ -129,6 +136,51 @@ one). The editor follows flow 2 of the prototypes: the 60 pt title bar, the page
 To check on a device: latency and smoothness at 120 Hz with Apple Pencil, palm rejection, double tap and
 squeeze, and the look of each pen next to the Android app.
 
+## Library, Markdown and search (M2)
+
+The library is the app's Documents folder, which Files shows as "On My iPad › Inkstead"
+(`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`). The search index lives in
+`Caches/Index`, never inside the library. On launch the app purges trash older than 30 days, attaches the
+index and reindexes off the main thread; it reindexes again when it comes back to the foreground.
+
+- **Library.** The iPad sidebar has Search, Recent, Pinned, All notes, the folder tree (folders accept
+  drops), the tag tree, Voice notes, Study, Tasks, Trash and the settings gear. A folder shows a breadcrumb,
+  grid or list, and a sort menu; both are remembered per folder. The + menu makes a notebook, a Markdown
+  note or a folder, or imports files (Markdown, text, images). Items have Rename, Move to… and Delete in
+  their context menu; drag an item onto a folder to move it; swipe a row to delete. Every change shows a
+  toast with Undo. Trash restores to the original folder (or the top level), deletes for good, and empties.
+- **Markdown editor.** Live view fades the markers (`**`, `#`, `[[`) on every line but the cursor's;
+  source view shows them all in a monospaced font; reading view is the core's HTML in a `WKWebView` with
+  the token colors, JavaScript off. Cmd-E cycles the views and the choice is kept per file. Every edit is
+  one `replace` on the core's note, so undo and redo (Cmd-Z, Shift-Cmd-Z) use the core's history. The
+  formatting bar covers headings, bold, italic, strikethrough, highlight, code, links, wikilinks, tasks,
+  lists and quotes; Enter continues lists and `[[` opens a note picker fed by `quickSwitch`. Tapping a
+  link opens the note (a missing one is created next to the current note); Back returns to the previous
+  note. The outline lists the headings; Note info shows properties, tags, backlinks, unlinked mentions
+  (with a Link button) and details. Notes save one second after the last edit and when the app pauses.
+- **Search.** The search screen sends the query syntax of ORG-10 to the core, with kind filters, results
+  grouped per note and matches highlighted; recent searches are kept on the device. The quick switcher
+  (Cmd-O or the toolbar button) opens the first match on Return or creates a note.
+- **Theme and language.** Settings › Appearance picks System, Light or Dark. Settings › General picks the
+  language (System, English, Nederlands, العربية); the app switches at once through the SwiftUI locale and
+  layout direction, and the choice is written to `AppleLanguages` so system menus follow from the next
+  launch. All strings are in `Resources/Localizable.xcstrings`; code that needs a `String` uses
+  `L10n.tr`. Arabic mirrors the layout; lines in the editor take their direction from their first letter.
+
+Launch arguments for testing: `-demo.seed` fills the library with sample folders, notebooks and notes
+(English and Arabic) once; `-ui.language ar` (with `-AppleLanguages "(ar)"`) starts in Arabic.
+
+To check on the Mac and on a device:
+
+- The project builds against the real core and the stub (`#if canImport(InksteadCore)`); there was no
+  Mac to build on while M2 was written.
+- Xcode lists English, Dutch and Arabic under the project's Localizations after `xcodegen` (the catalog
+  and `Inkstead/Info.plist` declare them); the Settings language switch changes every screen, including
+  plurals, and Arabic mirrors.
+- Typing feel in long notes: styling runs on every keystroke from `markdownSpans`.
+- The reading view shows images inside the library and follows links back into the app.
+- Drag and drop between the grid, the list and the sidebar folders.
+
 ## Design tokens
 
 Colors, spacing and radii come from `Inkstead/Design/Tokens.swift`, generated by `python3 tools/tokens/generate.py`
@@ -151,3 +203,16 @@ API used, with UniFFI's Swift names: `coreVersion()`, `openLibrary(path:)`, `str
 `save()`; records `InkPoint`, `StrokeStyle`, `StrokeView`, `Rect`, `PageSummary`, `PenPreset`, `PageChange`,
 `Affine`, `NotebookSummary` and the enum `PenTool`. `movePage(from:to:)` is called with the page's final
 index as `to`.
+
+M2 adds `markdownSpans(text:)`, `markdownHtml(text:notePath:)` (as a fallback), `noteProperties(text:)`;
+`InkLibrary.listFolder(path:sort:)`, `item(path:)`, `createFolder(parent:name:)`, `createNote(parent:title:)`,
+`createNotebookIn(parent:title:)`, `renameItem(path:newName:)` (the display name: no `.md` for notes),
+`moveItem(path:newParent:)`, `importFile(sourcePath:parent:)`, `trashItem(path:)`, `listTrash()`,
+`restoreTrash(id:)`, `deleteTrash(id:)`, `emptyTrash()`, `purgeTrash(retentionDays:)`, `openNote(path:)`,
+`markdownHtml(text:notePath:)`, `attachIndex(cacheDir:)`, `reindex()`, `search(query:limit:)`,
+`quickSwitch(query:limit:)`, `markOpened(path:)`, `recent(limit:)`, `backlinks(path:)`,
+`unlinkedMentions(path:)`, `resolveLink(target:fromPath:)`, `tags()`, `itemsWithTag(tag:)`; `InkNote.path()`,
+`title()`, `text()`, `replace(start:len:text:)`, `setText(text:)`, `undo()`, `redo()`, `canUndo()`,
+`canRedo()`, `save()`; records `LibraryItem`, `SortOrder` (written `InksteadCore.SortOrder`, since Foundation
+has one too), `TrashEntry`, `MdSpan`, `NoteProperty`, `IndexStatus`, `SearchHit`, `LinkRef`, `TagCount` and
+the enums `ItemKind`, `SortField`, `MdSpanKind`.

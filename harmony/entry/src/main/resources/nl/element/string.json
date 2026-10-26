@@ -1,0 +1,736 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "De Inkstead-app."
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Notities voor pentablets."
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Inkstead"
+    },
+    {
+      "name": "search",
+      "value": "Zoeken"
+    },
+    {
+      "name": "recent",
+      "value": "Recent"
+    },
+    {
+      "name": "pinned",
+      "value": "Vastgezet"
+    },
+    {
+      "name": "all_notes",
+      "value": "Alle notities"
+    },
+    {
+      "name": "folders",
+      "value": "Mappen"
+    },
+    {
+      "name": "tags",
+      "value": "Tags"
+    },
+    {
+      "name": "voice_notes",
+      "value": "Spraaknotities"
+    },
+    {
+      "name": "study",
+      "value": "Studeren"
+    },
+    {
+      "name": "tasks",
+      "value": "Taken"
+    },
+    {
+      "name": "trash",
+      "value": "Prullenbak"
+    },
+    {
+      "name": "today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "notes",
+      "value": "Notities"
+    },
+    {
+      "name": "voice",
+      "value": "Spraak"
+    },
+    {
+      "name": "settings",
+      "value": "Instellingen"
+    },
+    {
+      "name": "back",
+      "value": "Terug"
+    },
+    {
+      "name": "sync_status_up_to_date",
+      "value": "Gesynchroniseerd, up-to-date"
+    },
+    {
+      "name": "sync_status_local",
+      "value": "Alleen op dit apparaat"
+    },
+    {
+      "name": "no_folders",
+      "value": "Nog geen mappen"
+    },
+    {
+      "name": "placeholder_title",
+      "value": "Naamloos"
+    },
+    {
+      "name": "placeholder_empty",
+      "value": "Hier staat nog niets"
+    },
+    {
+      "name": "settings_sync_and_devices",
+      "value": "Synchronisatie en apparaten"
+    },
+    {
+      "name": "settings_about",
+      "value": "Over"
+    },
+    {
+      "name": "settings_appearance",
+      "value": "Uiterlijk"
+    },
+    {
+      "name": "settings_markdown",
+      "value": "Markdown"
+    },
+    {
+      "name": "about_app_version",
+      "value": "App-versie"
+    },
+    {
+      "name": "about_core_version",
+      "value": "Kernversie"
+    },
+    {
+      "name": "about_core_stub",
+      "value": "%s (stub, native kern niet meegeleverd)"
+    },
+    {
+      "name": "about_license",
+      "value": "Licentie"
+    },
+    {
+      "name": "about_license_value",
+      "value": "GPL-3.0-or-later"
+    },
+    {
+      "name": "add_page",
+      "value": "Pagina toevoegen"
+    },
+    {
+      "name": "after_this_page",
+      "value": "Na deze pagina"
+    },
+    {
+      "name": "apply",
+      "value": "Toepassen"
+    },
+    {
+      "name": "at_the_end",
+      "value": "Aan het eind"
+    },
+    {
+      "name": "bookmark_page",
+      "value": "Bladwijzer voor deze pagina"
+    },
+    {
+      "name": "remove_bookmark",
+      "value": "Bladwijzer verwijderen"
+    },
+    {
+      "name": "bookmarks",
+      "value": "Bladwijzers"
+    },
+    {
+      "name": "cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "change_paper",
+      "value": "Papier wijzigen"
+    },
+    {
+      "name": "delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "delete_page",
+      "value": "Pagina verwijderen"
+    },
+    {
+      "name": "done",
+      "value": "Klaar"
+    },
+    {
+      "name": "duplicate_page",
+      "value": "Pagina dupliceren"
+    },
+    {
+      "name": "eraser_precise",
+      "value": "Precies"
+    },
+    {
+      "name": "eraser_whole",
+      "value": "Hele lijn"
+    },
+    {
+      "name": "finger_drawing",
+      "value": "Tekenen met vinger"
+    },
+    {
+      "name": "finger_auto",
+      "value": "Automatisch"
+    },
+    {
+      "name": "finger_always",
+      "value": "Altijd"
+    },
+    {
+      "name": "finger_never",
+      "value": "Nooit"
+    },
+    {
+      "name": "more",
+      "value": "Meer"
+    },
+    {
+      "name": "move_earlier",
+      "value": "Naar voren"
+    },
+    {
+      "name": "move_later",
+      "value": "Naar achteren"
+    },
+    {
+      "name": "new_notebook",
+      "value": "Nieuw notitieboek"
+    },
+    {
+      "name": "no_bookmarks",
+      "value": "Nog geen bladwijzers. Gebruik de bladwijzerknop in de titelbalk om een pagina te markeren."
+    },
+    {
+      "name": "notebook_open_failed",
+      "value": "Dit notitieboek kon niet worden geopend."
+    },
+    {
+      "name": "page_of",
+      "value": "Pagina %d van %d"
+    },
+    {
+      "name": "pages",
+      "value": "Pagina's"
+    },
+    {
+      "name": "pen_box",
+      "value": "Pennendoos"
+    },
+    {
+      "name": "pen_box_hint",
+      "value": "Tik op een pen om hem te gebruiken"
+    },
+    {
+      "name": "redo",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "save_preset",
+      "value": "Pen bewaren"
+    },
+    {
+      "name": "selection_count",
+      "value": "%d geselecteerd"
+    },
+    {
+      "name": "toast_failed",
+      "value": "Dat lukte niet. Probeer het opnieuw."
+    },
+    {
+      "name": "toast_page_added",
+      "value": "Pagina %d toegevoegd"
+    },
+    {
+      "name": "toast_pen_found",
+      "value": "Pen gevonden. Vanaf nu schrijft de pen en scrollen en zoomen je vingers."
+    },
+    {
+      "name": "toast_preset_saved",
+      "value": "Bewaard in je pennendoos"
+    },
+    {
+      "name": "toast_undone",
+      "value": "Ongedaan gemaakt"
+    },
+    {
+      "name": "tool_ballpoint",
+      "value": "Balpen"
+    },
+    {
+      "name": "tool_eraser",
+      "value": "Gum"
+    },
+    {
+      "name": "tool_fountain",
+      "value": "Vulpen"
+    },
+    {
+      "name": "tool_highlighter",
+      "value": "Markeerstift"
+    },
+    {
+      "name": "tool_lasso",
+      "value": "Lasso"
+    },
+    {
+      "name": "tool_pencil",
+      "value": "Potlood"
+    },
+    {
+      "name": "undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "untitled_notebook",
+      "value": "Naamloos notitieboek"
+    },
+    {
+      "name": "untitled_note",
+      "value": "Naamloos"
+    },
+    {
+      "name": "cannot_open_file",
+      "value": "Inkstead kan dit soort bestand nog niet openen."
+    },
+    {
+      "name": "note_open_failed",
+      "value": "Deze notitie kon niet worden geopend."
+    },
+    {
+      "name": "empty_library",
+      "value": "Hier staat nog niets. Begin met schrijven."
+    },
+    {
+      "name": "empty_folder",
+      "value": "Deze map is leeg."
+    },
+    {
+      "name": "empty_recent",
+      "value": "Notities die je opent, verschijnen hier."
+    },
+    {
+      "name": "empty_tags",
+      "value": "Gebruik #tags in je notities."
+    },
+    {
+      "name": "empty_trash",
+      "value": "De prullenbak is leeg."
+    },
+    {
+      "name": "empty_backlinks",
+      "value": "Nog geen notities linken hiernaartoe."
+    },
+    {
+      "name": "new_item",
+      "value": "Nieuw"
+    },
+    {
+      "name": "notebook",
+      "value": "Notitieboek"
+    },
+    {
+      "name": "notebook_hint",
+      "value": "Pagina's voor de pen"
+    },
+    {
+      "name": "markdown_note",
+      "value": "Markdown-notitie"
+    },
+    {
+      "name": "markdown_note_hint",
+      "value": "Tekst, links en #tags"
+    },
+    {
+      "name": "folder",
+      "value": "Map"
+    },
+    {
+      "name": "new_folder",
+      "value": "Nieuwe map"
+    },
+    {
+      "name": "new_note",
+      "value": "Nieuwe notitie"
+    },
+    {
+      "name": "import",
+      "value": "Importeren"
+    },
+    {
+      "name": "import_hint",
+      "value": "Markdown, tekst, afbeeldingen"
+    },
+    {
+      "name": "import_partial",
+      "value": "%d van %d bestanden geïmporteerd"
+    },
+    {
+      "name": "create",
+      "value": "Maken"
+    },
+    {
+      "name": "open",
+      "value": "Openen"
+    },
+    {
+      "name": "rename",
+      "value": "Naam wijzigen"
+    },
+    {
+      "name": "move_to",
+      "value": "Verplaatsen naar"
+    },
+    {
+      "name": "move_to_ellipsis",
+      "value": "Verplaatsen naar…"
+    },
+    {
+      "name": "move_to_trash",
+      "value": "Naar prullenbak"
+    },
+    {
+      "name": "library_root",
+      "value": "Alle notities"
+    },
+    {
+      "name": "name_taken",
+      "value": "Er staat hier al een item met de naam ‘%s’."
+    },
+    {
+      "name": "toast_moved",
+      "value": "Verplaatst"
+    },
+    {
+      "name": "toast_moved_to_trash",
+      "value": "Naar prullenbak verplaatst"
+    },
+    {
+      "name": "toast_restored",
+      "value": "Teruggezet"
+    },
+    {
+      "name": "sort",
+      "value": "Sorteren"
+    },
+    {
+      "name": "sort_by",
+      "value": "Sorteren op"
+    },
+    {
+      "name": "sort_name",
+      "value": "Naam"
+    },
+    {
+      "name": "sort_modified",
+      "value": "Datum gewijzigd"
+    },
+    {
+      "name": "sort_created",
+      "value": "Datum gemaakt"
+    },
+    {
+      "name": "sort_size",
+      "value": "Grootte"
+    },
+    {
+      "name": "sort_kind",
+      "value": "Soort"
+    },
+    {
+      "name": "sort_ascending",
+      "value": "Oplopend"
+    },
+    {
+      "name": "sort_descending",
+      "value": "Aflopend"
+    },
+    {
+      "name": "folders_first",
+      "value": "Mappen eerst"
+    },
+    {
+      "name": "view_grid",
+      "value": "Als raster tonen"
+    },
+    {
+      "name": "view_list",
+      "value": "Als lijst tonen"
+    },
+    {
+      "name": "collapse",
+      "value": "Inklappen"
+    },
+    {
+      "name": "expand",
+      "value": "Uitklappen"
+    },
+    {
+      "name": "restore",
+      "value": "Terugzetten"
+    },
+    {
+      "name": "delete_permanently",
+      "value": "Definitief verwijderen"
+    },
+    {
+      "name": "delete_permanently_title",
+      "value": "Definitief verwijderen?"
+    },
+    {
+      "name": "delete_permanently_message",
+      "value": "‘%s’ wordt van dit apparaat verwijderd. Dit kan niet ongedaan worden gemaakt."
+    },
+    {
+      "name": "empty_trash_action",
+      "value": "Prullenbak legen"
+    },
+    {
+      "name": "empty_trash_title",
+      "value": "Prullenbak legen?"
+    },
+    {
+      "name": "empty_trash_message",
+      "value": "Alles in de prullenbak wordt van dit apparaat verwijderd. Dit kan niet ongedaan worden gemaakt."
+    },
+    {
+      "name": "trash_explainer",
+      "value": "Items worden na 30 dagen definitief verwijderd."
+    },
+    {
+      "name": "trash_meta",
+      "value": "Uit %s · verwijderd op %s"
+    },
+    {
+      "name": "search_placeholder",
+      "value": "Zoeken"
+    },
+    {
+      "name": "search_hint",
+      "value": "Zoeken vindt titels, tekst en #tags. Probeer tag:#natuurkunde, path:School of \"precieze woorden\"."
+    },
+    {
+      "name": "search_nothing",
+      "value": "Niets gevonden voor ‘%s’."
+    },
+    {
+      "name": "clear_filters",
+      "value": "Filters wissen"
+    },
+    {
+      "name": "filter_all",
+      "value": "Alles"
+    },
+    {
+      "name": "filter_notes",
+      "value": "Notities"
+    },
+    {
+      "name": "filter_notebooks",
+      "value": "Notitieboeken"
+    },
+    {
+      "name": "filter_files",
+      "value": "Bestanden"
+    },
+    {
+      "name": "quick_switcher",
+      "value": "Notitie openen"
+    },
+    {
+      "name": "switcher_placeholder",
+      "value": "Typ de naam van een notitie"
+    },
+    {
+      "name": "create_note_named",
+      "value": "Notitie ‘%s’ maken"
+    },
+    {
+      "name": "note_placeholder",
+      "value": "Begin met schrijven"
+    },
+    {
+      "name": "note_view",
+      "value": "Weergave"
+    },
+    {
+      "name": "note_info",
+      "value": "Notitie-info"
+    },
+    {
+      "name": "view_live",
+      "value": "Live"
+    },
+    {
+      "name": "view_source",
+      "value": "Bron"
+    },
+    {
+      "name": "view_reading",
+      "value": "Lezen"
+    },
+    {
+      "name": "open_notes_in",
+      "value": "Notities openen in"
+    },
+    {
+      "name": "properties",
+      "value": "Eigenschappen"
+    },
+    {
+      "name": "no_properties",
+      "value": "Geen eigenschappen."
+    },
+    {
+      "name": "outline",
+      "value": "Overzicht"
+    },
+    {
+      "name": "no_headings",
+      "value": "Nog geen koppen."
+    },
+    {
+      "name": "linked_mentions",
+      "value": "Gelinkte vermeldingen"
+    },
+    {
+      "name": "unlinked_mentions",
+      "value": "Niet-gelinkte vermeldingen"
+    },
+    {
+      "name": "no_unlinked_mentions",
+      "value": "Geen niet-gelinkte vermeldingen."
+    },
+    {
+      "name": "link_action",
+      "value": "Linken"
+    },
+    {
+      "name": "file_path",
+      "value": "Bestand"
+    },
+    {
+      "name": "link_to_note",
+      "value": "Link naar een notitie"
+    },
+    {
+      "name": "fmt_heading1",
+      "value": "Kop 1"
+    },
+    {
+      "name": "fmt_heading2",
+      "value": "Kop 2"
+    },
+    {
+      "name": "fmt_heading3",
+      "value": "Kop 3"
+    },
+    {
+      "name": "fmt_bold",
+      "value": "Vet"
+    },
+    {
+      "name": "fmt_italic",
+      "value": "Cursief"
+    },
+    {
+      "name": "fmt_strike",
+      "value": "Doorhalen"
+    },
+    {
+      "name": "fmt_highlight",
+      "value": "Markeren"
+    },
+    {
+      "name": "fmt_code",
+      "value": "Code"
+    },
+    {
+      "name": "fmt_wikilink",
+      "value": "Link naar een notitie"
+    },
+    {
+      "name": "fmt_link",
+      "value": "Weblink"
+    },
+    {
+      "name": "fmt_task",
+      "value": "Taak"
+    },
+    {
+      "name": "fmt_bullet",
+      "value": "Opsomming"
+    },
+    {
+      "name": "fmt_numbered",
+      "value": "Genummerde lijst"
+    },
+    {
+      "name": "fmt_quote",
+      "value": "Citaat"
+    },
+    {
+      "name": "theme",
+      "value": "Thema"
+    },
+    {
+      "name": "theme_system",
+      "value": "Zoals systeem"
+    },
+    {
+      "name": "theme_light",
+      "value": "Licht"
+    },
+    {
+      "name": "theme_dark",
+      "value": "Donker"
+    },
+    {
+      "name": "pages_in_dark_theme",
+      "value": "Pagina's in donker thema"
+    },
+    {
+      "name": "pages_in_dark_theme_hint",
+      "value": "Inktkleuren veranderen nooit in je bestanden."
+    },
+    {
+      "name": "pages_paper",
+      "value": "Papier"
+    },
+    {
+      "name": "pages_tinted",
+      "value": "Getint"
+    },
+    {
+      "name": "language",
+      "value": "Taal"
+    },
+    {
+      "name": "language_system",
+      "value": "Zoals het systeem"
+    }
+  ]
+}

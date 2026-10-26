@@ -316,7 +316,7 @@ final class InkPageView: UIView {
 
         isAccessibilityElement = true
         accessibilityIdentifier = "editor.canvas"
-        accessibilityLabel = "Page"
+        accessibilityLabel = L10n.tr("Page")
         accessibilityTraits = .allowsDirectInteraction
         updateAccessibility()
     }

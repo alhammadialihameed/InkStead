@@ -1,0 +1,548 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The library tree, trash, Markdown notes and search (M2), the same API as
+//! the UniFFI bindings. Item paths are relative to the library root with
+//! `/`; text offsets are UTF-16 code units, as in ArkTS strings. Byte
+//! sizes and times are numbers.
+
+use std::sync::Arc;
+
+use inkstead_core as core;
+use napi_derive_ohos::napi;
+use napi_ohos::Result;
+
+use crate::{InkLibrary, to_js_error};
+
+#[napi(string_enum = "lowercase")]
+pub enum ItemKind {
+    Folder,
+    Notebook,
+    Note,
+    File,
+}
+
+impl From<core::ItemKind> for ItemKind {
+    fn from(k: core::ItemKind) -> Self {
+        match k {
+            core::ItemKind::Folder => ItemKind::Folder,
+            core::ItemKind::Notebook => ItemKind::Notebook,
+            core::ItemKind::Note => ItemKind::Note,
+            core::ItemKind::File => ItemKind::File,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct LibraryItem {
+    pub path: String,
+    pub name: String,
+    pub kind: ItemKind,
+    pub parent: String,
+    pub modified_ms: i64,
+    pub created_ms: i64,
+    pub size: i64,
+    pub child_count: u32,
+    pub notebook_id: Option<String>,
+}
+
+impl From<core::LibraryItem> for LibraryItem {
+    fn from(i: core::LibraryItem) -> Self {
+        LibraryItem {
+            path: i.path,
+            name: i.name,
+            kind: i.kind.into(),
+            parent: i.parent,
+            modified_ms: i.modified_ms,
+            created_ms: i.created_ms,
+            size: i.size.min(i64::MAX as u64) as i64,
+            child_count: i.child_count,
+            notebook_id: i.notebook_id,
+        }
+    }
+}
+
+fn items(list: Vec<core::LibraryItem>) -> Vec<LibraryItem> {
+    list.into_iter().map(Into::into).collect()
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum SortField {
+    Name,
+    Modified,
+    Created,
+    Size,
+    Kind,
+}
+
+#[napi(object)]
+pub struct SortOrder {
+    pub field: SortField,
+    pub ascending: bool,
+    pub folders_first: bool,
+}
+
+impl From<SortOrder> for core::SortOrder {
+    fn from(s: SortOrder) -> Self {
+        core::SortOrder {
+            field: match s.field {
+                SortField::Name => core::SortField::Name,
+                SortField::Modified => core::SortField::Modified,
+                SortField::Created => core::SortField::Created,
+                SortField::Size => core::SortField::Size,
+                SortField::Kind => core::SortField::Kind,
+            },
+            ascending: s.ascending,
+            folders_first: s.folders_first,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct TrashEntry {
+    pub id: String,
+    pub name: String,
+    pub kind: ItemKind,
+    pub original_parent: String,
+    pub trashed_ms: i64,
+    pub days_left: u32,
+}
+
+impl From<core::TrashEntry> for TrashEntry {
+    fn from(t: core::TrashEntry) -> Self {
+        TrashEntry {
+            id: t.id,
+            name: t.name,
+            kind: t.kind.into(),
+            original_parent: t.original_parent,
+            trashed_ms: t.trashed_ms,
+            days_left: t.days_left,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct IndexStatus {
+    pub indexed: u32,
+    pub total: u32,
+    pub ready: bool,
+}
+
+impl From<core::IndexStatus> for IndexStatus {
+    fn from(s: core::IndexStatus) -> Self {
+        IndexStatus {
+            indexed: s.indexed,
+            total: s.total,
+            ready: s.ready,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct SearchHit {
+    pub path: String,
+    pub title: String,
+    pub kind: ItemKind,
+    pub snippet: String,
+    pub line: u32,
+}
+
+#[napi(object)]
+pub struct LinkRef {
+    pub source_path: String,
+    pub source_title: String,
+    pub line: u32,
+    pub context: String,
+}
+
+impl From<core::LinkRef> for LinkRef {
+    fn from(l: core::LinkRef) -> Self {
+        LinkRef {
+            source_path: l.source_path,
+            source_title: l.source_title,
+            line: l.line,
+            context: l.context,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct TagCount {
+    pub tag: String,
+    pub count: u32,
+}
+
+#[napi(object)]
+pub struct NoteProperty {
+    pub key: String,
+    pub value: String,
+}
+
+#[napi(string_enum = "camelCase")]
+pub enum MdSpanKind {
+    Heading,
+    Bold,
+    Italic,
+    Strike,
+    Highlight,
+    InlineCode,
+    CodeBlock,
+    Quote,
+    ListMarker,
+    TaskOpen,
+    TaskDone,
+    Link,
+    Wikilink,
+    Embed,
+    Tag,
+    Url,
+    FrontMatter,
+    Rule,
+    Table,
+    Math,
+    Comment,
+    Syntax,
+}
+
+impl From<core::MdSpanKind> for MdSpanKind {
+    fn from(k: core::MdSpanKind) -> Self {
+        use core::MdSpanKind as K;
+        match k {
+            K::Heading => MdSpanKind::Heading,
+            K::Bold => MdSpanKind::Bold,
+            K::Italic => MdSpanKind::Italic,
+            K::Strike => MdSpanKind::Strike,
+            K::Highlight => MdSpanKind::Highlight,
+            K::InlineCode => MdSpanKind::InlineCode,
+            K::CodeBlock => MdSpanKind::CodeBlock,
+            K::Quote => MdSpanKind::Quote,
+            K::ListMarker => MdSpanKind::ListMarker,
+            K::TaskOpen => MdSpanKind::TaskOpen,
+            K::TaskDone => MdSpanKind::TaskDone,
+            K::Link => MdSpanKind::Link,
+            K::Wikilink => MdSpanKind::Wikilink,
+            K::Embed => MdSpanKind::Embed,
+            K::Tag => MdSpanKind::Tag,
+            K::Url => MdSpanKind::Url,
+            K::FrontMatter => MdSpanKind::FrontMatter,
+            K::Rule => MdSpanKind::Rule,
+            K::Table => MdSpanKind::Table,
+            K::Math => MdSpanKind::Math,
+            K::Comment => MdSpanKind::Comment,
+            K::Syntax => MdSpanKind::Syntax,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct MdSpan {
+    pub start: u32,
+    pub end: u32,
+    pub kind: MdSpanKind,
+    pub level: u32,
+}
+
+#[napi]
+pub fn markdown_spans(text: String) -> Vec<MdSpan> {
+    core::markdown_spans(&text)
+        .into_iter()
+        .map(|s| MdSpan {
+            start: s.start,
+            end: s.end,
+            kind: s.kind.into(),
+            level: u32::from(s.level),
+        })
+        .collect()
+}
+
+#[napi]
+pub fn markdown_html(text: String, note_path: String) -> String {
+    crate::last_opened()
+        .and_then(|lib| lib.markdown_html(&text, &note_path).ok())
+        .unwrap_or_else(|| core::markdown_html_standalone(&text, &note_path))
+}
+
+#[napi]
+pub fn note_properties(text: String) -> Vec<NoteProperty> {
+    core::note_properties(&text)
+        .into_iter()
+        .map(|p| NoteProperty {
+            key: p.key,
+            value: p.value,
+        })
+        .collect()
+}
+
+#[napi]
+pub struct InkNote {
+    inner: Arc<core::Note>,
+}
+
+#[napi]
+impl InkNote {
+    #[napi]
+    pub fn path(&self) -> String {
+        self.inner.relative_path()
+    }
+
+    #[napi]
+    pub fn title(&self) -> String {
+        self.inner.title()
+    }
+
+    #[napi]
+    pub fn text(&self) -> String {
+        self.inner.text()
+    }
+
+    #[napi]
+    pub fn replace(&self, start: u32, len: u32, text: String) -> Result<()> {
+        self.inner.replace(start, len, &text).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn set_text(&self, text: String) {
+        self.inner.set_text(&text);
+    }
+
+    #[napi]
+    pub fn undo(&self) -> bool {
+        self.inner.undo()
+    }
+
+    #[napi]
+    pub fn redo(&self) -> bool {
+        self.inner.redo()
+    }
+
+    #[napi]
+    pub fn can_undo(&self) -> bool {
+        self.inner.can_undo()
+    }
+
+    #[napi]
+    pub fn can_redo(&self) -> bool {
+        self.inner.can_redo()
+    }
+
+    #[napi]
+    pub fn save(&self) -> Result<()> {
+        self.inner.save().map_err(to_js_error)
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    #[napi]
+    pub fn list_folder(&self, path: String, sort: SortOrder) -> Result<Vec<LibraryItem>> {
+        self.with(|lib| {
+            lib.list_folder(&path, sort.into())
+                .map(items)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn item(&self, path: String) -> Result<LibraryItem> {
+        self.with(|lib| lib.item(&path).map(Into::into).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn create_folder(&self, parent: String, name: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.create_folder(&parent, &name)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn create_note(&self, parent: String, title: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.create_note(&parent, &title)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn create_notebook_in(&self, parent: String, title: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.create_notebook_in(&parent, &title)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn rename_item(&self, path: String, new_name: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.rename_item(&path, &new_name)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn move_item(&self, path: String, new_parent: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.move_item(&path, &new_parent)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn import_file(&self, source_path: String, parent: String) -> Result<LibraryItem> {
+        self.with(|lib| {
+            lib.import_file(&source_path, &parent)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn trash_item(&self, path: String) -> Result<TrashEntry> {
+        self.with(|lib| lib.trash_item(&path).map(Into::into).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn list_trash(&self) -> Result<Vec<TrashEntry>> {
+        self.with(|lib| {
+            lib.list_trash()
+                .map(|l| l.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn restore_trash(&self, id: String) -> Result<LibraryItem> {
+        self.with(|lib| lib.restore_trash(&id).map(Into::into).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn delete_trash(&self, id: String) -> Result<()> {
+        self.with(|lib| lib.delete_trash(&id).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn empty_trash(&self) -> Result<()> {
+        self.with(|lib| lib.empty_trash().map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn purge_trash(&self, retention_days: u32) -> Result<u32> {
+        self.with(|lib| lib.purge_trash(retention_days).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn open_note(&self, path: String) -> Result<InkNote> {
+        let inner = self.with(|lib| lib.open_note(&path)).map_err(to_js_error)?;
+        Ok(InkNote { inner })
+    }
+
+    #[napi]
+    pub fn markdown_html(&self, text: String, note_path: String) -> Result<String> {
+        self.with(|lib| lib.markdown_html(&text, &note_path).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn attach_index(&self, cache_dir: String) -> Result<IndexStatus> {
+        self.with(|lib| {
+            lib.attach_index(&cache_dir)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn reindex(&self) -> Result<IndexStatus> {
+        self.with(|lib| lib.reindex().map(Into::into).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn index_status(&self) -> IndexStatus {
+        self.with(|lib| lib.index_status().into())
+    }
+
+    #[napi]
+    pub fn search(&self, query: String, limit: u32) -> Result<Vec<SearchHit>> {
+        self.with(|lib| {
+            lib.search(&query, limit)
+                .map(|hits| {
+                    hits.into_iter()
+                        .map(|h| SearchHit {
+                            path: h.path,
+                            title: h.title,
+                            kind: h.kind.into(),
+                            snippet: h.snippet,
+                            line: h.line,
+                        })
+                        .collect()
+                })
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn quick_switch(&self, query: String, limit: u32) -> Result<Vec<LibraryItem>> {
+        self.with(|lib| {
+            lib.quick_switch(&query, limit)
+                .map(items)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn mark_opened(&self, path: String) -> Result<()> {
+        self.with(|lib| lib.mark_opened(&path).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn recent(&self, limit: u32) -> Result<Vec<LibraryItem>> {
+        self.with(|lib| lib.recent(limit).map(items).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn backlinks(&self, path: String) -> Result<Vec<LinkRef>> {
+        self.with(|lib| {
+            lib.backlinks(&path)
+                .map(|l| l.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn unlinked_mentions(&self, path: String) -> Result<Vec<LinkRef>> {
+        self.with(|lib| {
+            lib.unlinked_mentions(&path)
+                .map(|l| l.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn resolve_link(&self, target: String, from_path: String) -> Result<Option<String>> {
+        self.with(|lib| lib.resolve_link(&target, &from_path).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn tags(&self) -> Result<Vec<TagCount>> {
+        self.with(|lib| {
+            lib.tags()
+                .map(|l| {
+                    l.into_iter()
+                        .map(|t| TagCount {
+                            tag: t.tag,
+                            count: t.count,
+                        })
+                        .collect()
+                })
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn items_with_tag(&self, tag: String) -> Result<Vec<LibraryItem>> {
+        self.with(|lib| lib.items_with_tag(&tag).map(items).map_err(to_js_error))
+    }
+}

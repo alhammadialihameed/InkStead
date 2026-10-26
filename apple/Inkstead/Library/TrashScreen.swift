@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// The trash (ORG-05): name, original folder, when it was deleted and the
+/// days left; Restore, Delete permanently and Empty trash.
+struct TrashScreen: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    @State private var items: [TrashItem] = []
+    @State private var isLoaded = false
+    @State private var deleting: TrashItem?
+    @State private var confirmsEmpty = false
+
+    var body: some View {
+        Group {
+            if isLoaded, items.isEmpty {
+                ContentUnavailableView {
+                    Label("Trash is empty", systemImage: "trash")
+                } description: {
+                    Text("Deleted notes stay here for 30 days.")
+                }
+            } else {
+                List {
+                    Section {
+                        ForEach(items) { item in
+                            TrashRow(item: item)
+                                .listRowBackground(colors.surface)
+                                .swipeActions(edge: .leading) {
+                                    Button { restore(item) } label: {
+                                        Label("Restore", systemImage: "arrow.uturn.backward")
+                                    }
+                                    .tint(colors.accent)
+                                }
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) { deleting = item } label: {
+                                        Label("Delete permanently", systemImage: "trash.slash")
+                                    }
+                                }
+                                .contextMenu {
+                                    Button { restore(item) } label: {
+                                        Label("Restore", systemImage: "arrow.uturn.backward")
+                                    }
+                                    Button(role: .destructive) { deleting = item } label: {
+                                        Label("Delete permanently", systemImage: "trash.slash")
+                                    }
+                                }
+                                .accessibilityIdentifier("trash.item")
+                        }
+                    } footer: {
+                        Text("Items are deleted for good after 30 days.")
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(colors.surface)
+        .navigationTitle(Text("Trash"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Empty trash", role: .destructive) { confirmsEmpty = true }
+                    .disabled(items.isEmpty)
+                    .accessibilityIdentifier("trash.empty")
+            }
+        }
+        .confirmationDialog(
+            Text("Delete permanently?"),
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete permanently", role: .destructive) {
+                if let item = deleting { remove(item) }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: {
+            Text("This can't be undone.")
+        }
+        .confirmationDialog(Text("Empty the trash?"), isPresented: $confirmsEmpty, titleVisibility: .visible) {
+            Button("Empty trash", role: .destructive) { emptyTrash() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Everything in the trash is deleted for good. This can't be undone.")
+        }
+        .task(id: store.revision) { await load() }
+    }
+
+    private func load() async {
+        guard let backend = store.backend else { return }
+        items = await Task.detached(priority: .userInitiated) { (try? backend.listTrash()) ?? [] }.value
+        isLoaded = true
+    }
+
+    private func restore(_ item: TrashItem) {
+        guard let backend = store.backend else { return }
+        do {
+            let entry = try backend.restoreTrash(id: item.id)
+            store.changed()
+            let folder = entry.parent.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(entry.parent)
+            store.show(L10n.tr("Restored to \(folder)"))
+        } catch {
+            store.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func remove(_ item: TrashItem) {
+        do {
+            try store.backend?.deleteTrash(id: item.id)
+            store.changed()
+        } catch {
+            store.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func emptyTrash() {
+        do {
+            try store.backend?.emptyTrash()
+            store.changed()
+        } catch {
+            store.errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct TrashRow: View {
+    let item: TrashItem
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: item.kind.systemImage)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.name)
+                    .font(.body)
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    if item.originalParent.isEmpty {
+                        Text("From All notes")
+                    } else {
+                        Text("From \(LibraryPath.lastComponent(item.originalParent))")
+                    }
+                    Text(verbatim: "·")
+                    Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
+                }
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Text("\(item.daysLeft) days left")
+                .font(.footnote)
+                .foregroundStyle(item.daysLeft <= 3 ? colors.danger : colors.onSurfaceMuted)
+        }
+        .frame(minHeight: Tokens.Size.hitTarget)
+        .accessibilityElement(children: .combine)
+    }
+}

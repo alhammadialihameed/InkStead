@@ -140,7 +140,7 @@ struct PenBoxView: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(String(format: "Width %.1f mm", mm))
+                    .accessibilityLabel(L10n.tr("Width \(String(format: "%.1f", mm)) mm"))
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 Text(String(format: "%.2f mm", Units.toMM(Double(style.width))))

@@ -7,19 +7,6 @@ import androidx.annotation.StringRes
 import androidx.window.core.layout.WindowSizeClass
 import org.inkstead.app.R
 
-/** Places in the tablet sidebar, in the order of design/app-frame.md. */
-enum class SidebarDestination(@StringRes val label: Int, @DrawableRes val icon: Int) {
-    Search(R.string.search, R.drawable.ic_search),
-    Recent(R.string.recent, R.drawable.ic_recent),
-    Pinned(R.string.pinned, R.drawable.ic_pin),
-    AllNotes(R.string.all_notes, R.drawable.ic_note),
-    Tags(R.string.tags, R.drawable.ic_tag),
-    VoiceNotes(R.string.voice_notes, R.drawable.ic_mic),
-    Study(R.string.study, R.drawable.ic_study),
-    Tasks(R.string.tasks, R.drawable.ic_tasks),
-    Trash(R.string.trash, R.drawable.ic_trash),
-}
-
 /** Tabs in the phone bottom bar. */
 enum class PhoneTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
     Today(R.string.today, R.drawable.ic_today),

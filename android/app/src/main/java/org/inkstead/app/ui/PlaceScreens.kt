@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.TrashEntry
+
+/** Loads a list off the main thread whenever the library changes. Null while loading. */
+@Composable
+private fun <T> rememberLoaded(repository: InkRepository, vararg keys: Any?, load: suspend () -> List<T>): List<T>? {
+    var value by remember(*keys) { mutableStateOf<List<T>?>(null) }
+    LaunchedEffect(repository.revision, *keys) {
+        value = runCatching { load() }.getOrDefault(emptyList())
+    }
+    return value
+}
+
+/** Recently opened items, newest first (ORG-13). */
+@Composable
+fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+    val items = rememberLoaded(repository) { repository.io { recent(RECENT_LIMIT) } } ?: return
+    if (items.isEmpty()) {
+        EmptyState(stringResource(R.string.empty_recent), modifier)
+        return
+    }
+    LazyColumn(modifier.fillMaxSize().testTag("recentList")) {
+        items(items, key = { it.path }) { item ->
+            ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
+            HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
+        }
+    }
+}
+
+/** Every tag with its count; nested tags indent under their parent (MD-09). */
+@Composable
+fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Modifier = Modifier) {
+    val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
+    if (tags.isEmpty()) {
+        EmptyState(stringResource(R.string.empty_tags), modifier)
+        return
+    }
+    val ink = LocalInkColors.current
+    LazyColumn(modifier.fillMaxSize().testTag("tagList")) {
+        items(tags, key = { it.tag }) { t ->
+            val depth = t.tag.count { it == '/' }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { onTag(t.tag) }
+                    .padding(start = (16 + depth * 20).dp, end = Spacing.s4),
+            ) {
+                Icon(painterResource(R.drawable.ic_tag), contentDescription = null, tint = ink.onSurfaceMuted)
+                Text(
+                    isolate("#" + t.tag.substringAfterLast('/')),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = ink.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = Spacing.s3),
+                )
+                Text(
+                    pluralStringResource(R.plurals.note_count, t.count, t.count),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                )
+            }
+        }
+    }
+}
+
+/** Notes with one tag, including the tags nested below it. */
+@Composable
+fun TagItemsScreen(repository: InkRepository, tag: String, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+    val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
+    if (items.isEmpty()) {
+        EmptyState(stringResource(R.string.empty_tags), modifier)
+        return
+    }
+    LazyColumn(modifier.fillMaxSize().testTag("tagItems")) {
+        items(items, key = { it.path }) { item ->
+            ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
+            HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
+        }
+    }
+}
+
+/**
+ * The trash (ORG-05): name, original folder, days left, Restore and Delete permanently, and
+ * Empty trash. Both deletes ask first.
+ */
+@Composable
+fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val entries = rememberLoaded<TrashEntry>(repository) { repository.io { listTrash() } } ?: return
+    var confirmEmpty by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<TrashEntry?>(null) }
+    val ink = LocalInkColors.current
+
+    fun perform(action: suspend () -> Unit) {
+        scope.launch {
+            runCatching { action() }.onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+            repository.changed()
+        }
+    }
+
+    if (entries.isEmpty()) {
+        EmptyState(stringResource(R.string.empty_trash), modifier)
+        return
+    }
+    Column(modifier.fillMaxSize().testTag("trash")) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        ) {
+            Text(
+                stringResource(R.string.trash_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { confirmEmpty = true }, modifier = Modifier.testTag("emptyTrash")) {
+                Text(stringResource(R.string.empty_trash_action), color = ink.danger)
+            }
+        }
+        HorizontalDivider(color = ink.outline)
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(entries, key = { it.id }) { e ->
+                TrashRow(
+                    entry = e,
+                    onRestore = {
+                        perform {
+                            val item = repository.io { restoreTrash(e.id) }
+                            snackbar.showSnackbar(
+                                context.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent))),
+                            )
+                        }
+                    },
+                    onDelete = { confirmDelete = e },
+                )
+                HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+            }
+        }
+    }
+    if (confirmEmpty) {
+        ConfirmDialog(
+            title = stringResource(R.string.empty_trash_title),
+            text = pluralStringResource(R.plurals.empty_trash_text, entries.size, entries.size),
+            confirmLabel = stringResource(R.string.empty_trash_action),
+            onDismiss = { confirmEmpty = false },
+        ) {
+            confirmEmpty = false
+            perform { repository.io { emptyTrash() } }
+        }
+    }
+    confirmDelete?.let { e ->
+        ConfirmDialog(
+            title = stringResource(R.string.delete_permanently_title),
+            text = stringResource(R.string.delete_permanently_text, isolate(e.name)),
+            confirmLabel = stringResource(R.string.delete_permanently),
+            onDismiss = { confirmDelete = null },
+        ) {
+            confirmDelete = null
+            perform { repository.io { deleteTrash(e.id) } }
+        }
+    }
+}
+
+@Composable
+private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+            .testTag("trash-${entry.name}"),
+    ) {
+        Icon(painterResource(iconFor(entry.kind, entry.name)), contentDescription = null, tint = ink.onSurfaceMuted)
+        Column(Modifier.weight(1f)) {
+            Text(entry.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                listOf(
+                    folderLabel(context, entry.originalParent),
+                    context.getString(R.string.trashed_on, formatDate(context, entry.trashedMs)),
+                    context.resources.getQuantityString(R.plurals.days_left, entry.daysLeft, entry.daysLeft),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                maxLines = 2,
+            )
+        }
+        Box {
+            Row {
+                TextButton(onClick = onRestore, modifier = Modifier.testTag("restore")) { Text(stringResource(R.string.restore), color = ink.accent) }
+                TextButton(onClick = onDelete, modifier = Modifier.testTag("deletePermanently")) {
+                    Text(stringResource(R.string.delete), color = ink.danger)
+                }
+            }
+        }
+    }
+}
+
+private const val RECENT_LIMIT = 50

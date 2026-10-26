@@ -25,15 +25,24 @@ extension EnvironmentValues {
 }
 
 /// Puts the token colors for the current light or dark appearance into the
-/// environment, and tints controls with the accent.
+/// environment, tints controls with the accent, and applies the theme and
+/// language chosen in Settings (UI-07, UI-08).
 private struct InkThemed: ViewModifier {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    private let settings = AppSettings.shared
 
     func body(content: Content) -> some View {
-        let colors = Tokens.Theme.system(scheme).colors
+        let effective = settings.theme.colorScheme ?? scheme
+        let colors = Tokens.Theme.system(effective).colors
         return content
             .environment(\.inkColors, colors)
+            .environment(\.locale, settings.localeOverride ?? locale)
+            .environment(\.layoutDirection, settings.layoutDirectionOverride ?? layoutDirection)
             .tint(colors.accent)
+            .preferredColorScheme(settings.theme.colorScheme)
     }
 }
 

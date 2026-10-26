@@ -1,40 +1,66 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { showsLibrary } from '../common/Destinations';
+import { LibraryItem } from 'libinkstead_ohos.so';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Size, ThemeColors } from '../design/Tokens';
 import { FrameHeader } from './FrameHeader';
-import { LibraryGrid, PlaceholderView } from './LibraryGrid';
+import { PlaceContent } from './PlaceContent';
 import { Sidebar } from './Sidebar';
 
 /** Tablet layout: the permanent sidebar next to the selected place. */
 @Component
 export struct TabletFrame {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
-  @State selected: string = 'allNotes';
+  @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
+  @Link place: string;
+  @Link folderPath: string;
+  @Link selectedTag: string;
   @Prop columns: number = 4;
   onOpenSettings: () => void = () => {
   };
-  onOpenNotebook: (id: string) => void = () => {
+  onOpenItem: (item: LibraryItem) => void = () => {
+  };
+  onOpenHit: (path: string, line: number) => void = () => {
+  };
+  onQuickSwitch: () => void = () => {
   };
 
   build() {
     SideBarContainer(SideBarContainerType.Embed) {
       Sidebar({
-        selected: this.selected,
+        selected: this.place,
+        folderPath: this.folderPath,
+        selectedTag: this.selectedTag,
         onSelect: (id: string) => {
-          this.selected = id;
+          if (id === 'allNotes') {
+            this.folderPath = '';
+          }
+          if (id === 'tags') {
+            this.selectedTag = '';
+          }
+          this.place = id;
+        },
+        onSelectFolder: (path: string) => {
+          this.folderPath = path;
+          this.place = 'allNotes';
+        },
+        onSelectTag: (tag: string) => {
+          this.selectedTag = tag;
+          this.place = 'tags';
         },
         onOpenSettings: this.onOpenSettings
       })
 
       Column() {
-        FrameHeader({ titleId: this.selected, showSettings: false })
-        if (showsLibrary(this.selected)) {
-          LibraryGrid({ columns: this.columns, onOpenNotebook: this.onOpenNotebook })
-        } else {
-          PlaceholderView()
-        }
+        FrameHeader({ titleId: this.place, showSettings: false, onQuickSwitch: this.onQuickSwitch })
+        PlaceContent({
+          place: this.place,
+          folderPath: $folderPath,
+          selectedTag: $selectedTag,
+          columns: this.columns,
+          onOpenItem: this.onOpenItem,
+          onOpenHit: this.onOpenHit
+        })
       }
       .width('100%')
       .height('100%')
@@ -43,7 +69,9 @@ export struct TabletFrame {
     .showSideBar(true)
     .showControlButton(false)
     .autoHide(false)
-    .sideBarPosition(SideBarPosition.Start)
+    // SideBarPosition is physical (Start is the left edge); in right-to-left layouts the sidebar
+    // belongs on the right (UI-01 edge cases).
+    .sideBarPosition(this.layoutRtl ? SideBarPosition.End : SideBarPosition.Start)
     .sideBarWidth(Size.sidebarWidth)
     .minSideBarWidth(Size.sidebarWidth)
     .maxSideBarWidth(Size.sidebarWidth)

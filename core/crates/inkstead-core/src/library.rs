@@ -4,9 +4,10 @@
 //! `.inkstead/` folder. The layout is described in
 //! `docs/formats/library-format.md`.
 
+use std::collections::HashMap;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock, RwLockReadGuard, Weak};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -17,6 +18,9 @@ use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{DeviceId, NotebookId, new_library_id};
+use crate::ignore::IgnoreRules;
+use crate::index::api::IndexSlot;
+use crate::paths;
 use crate::penbox::{PenPreset, SettingsSlot};
 use crate::util::{
     mtime_ms, now_ms, rfc3339_utc, safe_file_stem, to_pretty_json, unique_name, write_atomic,
@@ -95,12 +99,23 @@ pub struct OpenOptions {
     pub device_id: Option<DeviceId>,
 }
 
-/// An open library.
+/// An open library. Safe to share between threads: changes to the folder
+/// tree are serialized, searches and listings run alongside them.
 pub struct Library {
     root: PathBuf,
     info: LibraryInfo,
     log: Arc<CrdtLog>,
     settings: SettingsSlot,
+    ignore: RwLock<IgnoreRules>,
+    pub(crate) index: Arc<IndexSlot>,
+    /// Notes the apps have open, so a second open shares the first and a
+    /// rename or move can carry them along.
+    notes: Mutex<HashMap<String, Weak<Note>>>,
+    tree: Mutex<()>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl Library {
@@ -128,12 +143,63 @@ impl Library {
             None => read_or_create_device(&hidden.join(LOCAL_DIR))?,
         };
         let log = Arc::new(CrdtLog::new(hidden.join(CRDT_DIR), device));
+        let ignore = RwLock::new(IgnoreRules::load(&root));
         Ok(Library {
             root,
             info,
             log,
             settings: SettingsSlot::default(),
+            ignore,
+            index: Arc::default(),
+            notes: Mutex::default(),
+            tree: Mutex::default(),
         })
+    }
+
+    pub(crate) fn log(&self) -> &Arc<CrdtLog> {
+        &self.log
+    }
+
+    pub(crate) fn ignore(&self) -> RwLockReadGuard<'_, IgnoreRules> {
+        self.ignore.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Reads `.inksteadignore` again.
+    pub(crate) fn reload_ignore(&self) {
+        let rules = IgnoreRules::load(&self.root);
+        *self.ignore.write().unwrap_or_else(|e| e.into_inner()) = rules;
+    }
+
+    /// Serializes changes to the folder tree.
+    pub(crate) fn lock_tree(&self) -> MutexGuard<'_, ()> {
+        lock(&self.tree)
+    }
+
+    pub(crate) fn open_note_if_live(&self, path: &str) -> Option<Arc<Note>> {
+        let mut notes = lock(&self.notes);
+        notes.retain(|_, w| w.strong_count() > 0);
+        notes.get(path).and_then(Weak::upgrade)
+    }
+
+    pub(crate) fn take_open_note(&self, path: &str) -> Option<Arc<Note>> {
+        lock(&self.notes).remove(path).and_then(|w| w.upgrade())
+    }
+
+    pub(crate) fn register_note(&self, path: &str, note: &Arc<Note>) {
+        lock(&self.notes).insert(path.to_owned(), Arc::downgrade(note));
+    }
+
+    pub(crate) fn forget_note(&self, path: &str) {
+        lock(&self.notes).remove(path);
+    }
+
+    /// Open notes at or below `path`.
+    pub(crate) fn open_notes_within(&self, path: &str) -> Vec<(String, Arc<Note>)> {
+        lock(&self.notes)
+            .iter()
+            .filter(|(p, _)| paths::is_within(p, path))
+            .filter_map(|(p, w)| w.upgrade().map(|n| (p.clone(), n)))
+            .collect()
     }
 
     pub fn root(&self) -> &Path {
@@ -163,7 +229,7 @@ impl Library {
     /// read are left out.
     pub fn list_notebooks(&self) -> Result<Vec<NotebookSummary>> {
         let mut out = Vec::new();
-        self.walk(&self.root, "", &mut out)?;
+        self.walk_notebooks(&self.root, "", &mut out)?;
         out.sort_by(|a, b| {
             b.modified_ms
                 .cmp(&a.modified_ms)
@@ -173,7 +239,7 @@ impl Library {
         Ok(out)
     }
 
-    fn walk(&self, dir: &Path, rel: &str, out: &mut Vec<NotebookSummary>) -> Result<()> {
+    fn walk_notebooks(&self, dir: &Path, rel: &str, out: &mut Vec<NotebookSummary>) -> Result<()> {
         let mut entries: Vec<_> = fs::read_dir(dir).at(dir)?.filter_map(|e| e.ok()).collect();
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
@@ -200,7 +266,7 @@ impl Library {
                         out.push(summary);
                     }
                 } else {
-                    self.walk(&path, &rel_path, out)?;
+                    self.walk_notebooks(&path, &rel_path, out)?;
                 }
             } else if file_type.is_file()
                 && let Some(stem) = name.strip_suffix(".md")
@@ -258,41 +324,32 @@ impl Library {
         Notebook::open(Arc::clone(&self.log), self.root.join(&summary.path))
     }
 
-    /// Creates a Markdown note `<title>.md` in the library root with a
-    /// heading line.
-    pub fn create_note(&self, title: &str) -> Result<NotebookSummary> {
-        let title = title.trim();
-        let name = unique_name(&self.root, &safe_file_stem(title), ".md")?;
-        let note = Note::open(Arc::clone(&self.log), name.clone(), self.root.join(&name))?;
-        note.insert(0, &format!("# {title}\n"))?;
-        note.save()?;
-        let modified_ms = fs::metadata(note.path())
-            .map(|m| mtime_ms(&m))
-            .unwrap_or_else(|_| now_ms());
-        Ok(NotebookSummary {
-            id: name.clone(),
-            title: note.title(),
-            kind: NotebookKind::Markdown,
-            modified_ms,
-            path: name,
-        })
-    }
-
-    /// Opens a Markdown note by its id (its relative path in M0).
-    pub fn open_note(&self, id: &str) -> Result<Note> {
-        let relative = Path::new(id);
-        let safe = id.ends_with(".md")
-            && relative.components().all(
-                |c| matches!(c, Component::Normal(n) if !n.to_string_lossy().starts_with('.')),
-            );
-        if !safe {
-            return Err(Error::InvalidArgument(format!("{id:?} is not a note path")));
+    /// Opens a Markdown note by item path. Opening a note that is already
+    /// open returns the same object. When it is renamed or moved through
+    /// the library it follows along (see [`Note::relative_path`]).
+    pub fn open_note(&self, path: &str) -> Result<Arc<Note>> {
+        let rel = paths::normalize(path)?;
+        if !rel.ends_with(".md") {
+            return Err(Error::InvalidArgument(format!(
+                "{path:?} is not a note path"
+            )));
         }
-        let path = self.root.join(relative);
-        if !path.is_file() {
-            return Err(Error::NotFound(format!("note {id}")));
+        let mut notes = lock(&self.notes);
+        if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
+            return Ok(note);
         }
-        Note::open(Arc::clone(&self.log), id.to_owned(), path)
+        let abs = paths::fs_path(&self.root, &rel);
+        if !abs.is_file() {
+            return Err(Error::NotFound(format!("note {rel}")));
+        }
+        let note = Arc::new(Note::open(
+            Arc::clone(&self.log),
+            rel.clone(),
+            abs,
+            self.save_hook(),
+        )?);
+        notes.insert(rel, Arc::downgrade(&note));
+        Ok(note)
     }
 }
 

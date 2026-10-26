@@ -19,7 +19,7 @@ struct PagePanel: View {
     enum PanelTab: String, CaseIterable, Identifiable {
         case pages, bookmarks
         var id: String { rawValue }
-        var title: String { self == .pages ? "Pages" : "Bookmarks" }
+        var title: String { self == .pages ? L10n.tr("Pages") : L10n.tr("Bookmarks") }
     }
 
     var body: some View {
