@@ -1,0 +1,35 @@
+{
+  "format": "inkj",
+  "version": 1,
+  "generator": "Inkstead 0.1.0",
+  "page": {
+    "id": "p-01JBX4Q8RW3KZ5V7N2M4C6T8E0",
+    "width": 595.28,
+    "height": 841.89,
+    "unit": "pt"
+  },
+  "strokes": [
+    {
+      "id": "s-01JBX4R2D9F0A7Q1W5Y3H8K6M2",
+      "layer": "l-main",
+      "z": "a0",
+      "tool": "fountain",
+      "brush": {
+        "formula": 1,
+        "smoothing": 30,
+        "taper": true
+      },
+      "color": "#1A1A1AFF",
+      "width": 1.98,
+      "lineStyle": "solid",
+      "created": 1761390000123,
+      "author": "d-01JBX4P0000000000000000000",
+      "layout": ["x", "y", "p", "alt", "azi", "t"],
+      "encoding": "delta",
+      "pts": [12050, 30400, 412, 5200, 13500, 0, 35, 12, 20, 0, -10, 4, 41, 15, 18, -5, -8, 4],
+      "bbox": [120.5, 304.0, 121.26, 304.27],
+      "group": "g-1"
+    }
+  ],
+  "objects": []
+}

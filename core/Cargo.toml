@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/inkstead-core",
+    "crates/inkstead-ffi",
+    "crates/inkstead-ohos",
+    "crates/uniffi-bindgen",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.88"
+repository = "https://github.com/inkstead/inkstead"
+
+[workspace.dependencies]
+inkstead-core = { path = "crates/inkstead-core" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154", features = ["preserve_order"] }
+thiserror = "=2.0.21"
+ulid = "=3.0.0"
+yrs = { version = "=0.28.0", features = ["sync"] }
+uniffi = "=0.32.2"
+tempfile = "=3.27.0"
+
+[profile.release]
+lto = true
+codegen-units = 1

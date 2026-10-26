@@ -1,0 +1,16 @@
+# DevEco Studio and hvigor
+/.hvigor/
+/.idea/
+/local.properties
+/oh_modules/
+/build/
+/entry/.preview/
+/entry/build/
+/entry/oh_modules/
+/entry/.cxx/
+*.har
+*.hap
+*.app
+
+# Built by scripts/build-core.sh from core/
+/entry/libs/*/libinkstead_ohos.so

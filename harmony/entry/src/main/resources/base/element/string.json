@@ -1,0 +1,120 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "The Inkstead app."
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Notes for pen tablets."
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Inkstead"
+    },
+    {
+      "name": "search",
+      "value": "Search"
+    },
+    {
+      "name": "recent",
+      "value": "Recent"
+    },
+    {
+      "name": "pinned",
+      "value": "Pinned"
+    },
+    {
+      "name": "all_notes",
+      "value": "All notes"
+    },
+    {
+      "name": "folders",
+      "value": "Folders"
+    },
+    {
+      "name": "tags",
+      "value": "Tags"
+    },
+    {
+      "name": "voice_notes",
+      "value": "Voice notes"
+    },
+    {
+      "name": "study",
+      "value": "Study"
+    },
+    {
+      "name": "tasks",
+      "value": "Tasks"
+    },
+    {
+      "name": "trash",
+      "value": "Trash"
+    },
+    {
+      "name": "today",
+      "value": "Today"
+    },
+    {
+      "name": "notes",
+      "value": "Notes"
+    },
+    {
+      "name": "voice",
+      "value": "Voice"
+    },
+    {
+      "name": "settings",
+      "value": "Settings"
+    },
+    {
+      "name": "back",
+      "value": "Back"
+    },
+    {
+      "name": "sync_status_up_to_date",
+      "value": "Synced, up to date"
+    },
+    {
+      "name": "no_folders",
+      "value": "No folders yet"
+    },
+    {
+      "name": "placeholder_title",
+      "value": "Untitled"
+    },
+    {
+      "name": "placeholder_empty",
+      "value": "Nothing here yet"
+    },
+    {
+      "name": "settings_sync_and_devices",
+      "value": "Sync and devices"
+    },
+    {
+      "name": "settings_about",
+      "value": "About"
+    },
+    {
+      "name": "about_app_version",
+      "value": "App version"
+    },
+    {
+      "name": "about_core_version",
+      "value": "Core version"
+    },
+    {
+      "name": "about_core_stub",
+      "value": "%s (stub, native core not packaged)"
+    },
+    {
+      "name": "about_license",
+      "value": "License"
+    },
+    {
+      "name": "about_license_value",
+      "value": "GPL-3.0-or-later"
+    }
+  ]
+}

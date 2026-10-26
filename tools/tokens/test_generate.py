@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tests for generate.py. Run: python3 -m unittest discover -s tools/tokens"""
+
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import generate as g  # noqa: E402
+
+
+class ColorParsing(unittest.TestCase):
+    def test_hex6(self):
+        self.assertEqual(g.parse_color("#00687a", "t"), g.Rgba(0x00, 0x68, 0x7A, 255))
+
+    def test_hex8_keeps_alpha(self):
+        c = g.parse_color("#ffffff14", "t")
+        self.assertEqual(c.a, 0x14)
+        self.assertEqual(c.argb, 0x14FFFFFF)
+
+    def test_rgba(self):
+        c = g.parse_color("rgba(10, 20, 22, 0.40)", "t")
+        self.assertEqual((c.r, c.g, c.b, c.a), (10, 20, 22, 102))
+        self.assertEqual(c.opacity, 0.4)
+
+    def test_half_alpha_stays_half(self):
+        self.assertEqual(g.parse_color("rgba(0, 0, 0, 0.5)", "t").opacity, 0.5)
+
+    def test_rejects_unknown_formats(self):
+        for bad in ("#fff", "red", "rgba(300, 0, 0, 1)", "rgba(0, 0, 0, 2)", 12):
+            with self.subTest(bad=bad), self.assertRaises(g.TokenError):
+                g.parse_color(bad, "t")
+
+
+class Names(unittest.TestCase):
+    def test_camel(self):
+        self.assertEqual(g.camel("on-accent-container"), "onAccentContainer")
+        self.assertEqual(g.camel("hc-dark"), "hcDark")
+        self.assertEqual(g.camel("surface"), "surface")
+
+    def test_keyword_safe_motion_names(self):
+        self.assertEqual(g.easing_name("in"), "easeIn")
+        self.assertEqual(g.easing_name("in-out"), "easeInOut")
+        self.assertEqual(g.spring_name("snappy"), "springSnappy")
+
+
+class RealTokens(unittest.TestCase):
+    """Runs against the tokens in the repository."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.model = g.load_model(g.ROOT)
+        cls.files = g.generate(g.ROOT)
+
+    def test_every_theme_has_the_same_keys(self):
+        names = {t: [n for n, _ in colors] for t, colors in self.model.themes.items()}
+        self.assertEqual(set(names), set(g.THEMES))
+        for theme, keys in names.items():
+            self.assertEqual(keys, names["light"], theme)
+
+    def test_headers(self):
+        for path, text in self.files.items():
+            lines = text.splitlines()
+            with self.subTest(path=str(path)):
+                self.assertEqual(lines[0], "// " + g.GENERATED_LINE)
+                self.assertEqual(lines[1], "// " + g.SPDX_LINE)
+                self.assertTrue(text.endswith("\n"))
+
+    def test_every_color_reaches_every_file(self):
+        swift = self.files[g.SWIFT_OUT]
+        kotlin = self.files[g.KOTLIN_OUT]
+        arkts = self.files[g.ARKTS_OUT]
+        for theme, colors in self.model.themes.items():
+            for name, c in colors:
+                with self.subTest(theme=theme, name=name):
+                    self.assertIn(g.swift_color(c), swift)
+                    self.assertIn(f"{g.camel(name)} = {g.kotlin_color(c)}", kotlin)
+                    self.assertIn(f"{g.camel(name)}: '{g.arkts_color(c)}'", arkts)
+        for theme in g.THEMES:
+            self.assertIn(f"static let {g.camel(theme)} = Color(", swift)
+            self.assertIn(f"val {g.camel(theme)} = Colors(", kotlin)
+            self.assertIn(f"export const {g.camel(theme)}: ThemeColors = {{", arkts)
+
+    def test_known_values(self):
+        self.assertIn("surface: SwiftUI.Color(hex: 0xF6F8F8)", self.files[g.SWIFT_OUT])
+        self.assertIn("static let s4: CGFloat = 16", self.files[g.SWIFT_OUT])
+        self.assertIn("static let medium: TimeInterval = 0.2", self.files[g.SWIFT_OUT])
+        self.assertIn("val s4 = 16.dp", self.files[g.KOTLIN_OUT])
+        self.assertIn("val body = 17.sp", self.files[g.KOTLIN_OUT])
+        self.assertIn("const val medium: Int = 200", self.files[g.KOTLIN_OUT])
+        self.assertIn("static readonly s4: number = 16;", self.files[g.ARKTS_OUT])
+
+    def test_output_is_deterministic(self):
+        self.assertEqual(self.files, g.generate(g.ROOT))
+
+    def test_committed_files_are_current(self):
+        self.assertEqual(g.stale_files(g.ROOT, self.files), [],
+                         "run python3 tools/tokens/generate.py")
+
+
+class CheckMode(unittest.TestCase):
+    """Runs the command line on a copy of design/tokens in a temporary folder."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        shutil.copytree(g.ROOT / g.TOKENS_DIR, self.tmp / g.TOKENS_DIR)
+
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = g.main(["--root", str(self.tmp), *args])
+        return code, out.getvalue() + err.getvalue()
+
+    def test_check_fails_before_generating_and_passes_after(self):
+        code, text = self.run_main("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("out of date", text)
+
+        self.assertEqual(self.run_main()[0], 0)
+        self.assertEqual(self.run_main("--check")[0], 0)
+
+    def test_check_fails_after_a_token_changes(self):
+        self.run_main()
+        path = self.tmp / g.TOKENS_DIR / "color.dark.json"
+        data = json.loads(path.read_text())
+        data["color"]["accent"]["$value"] = "#123456"
+        path.write_text(json.dumps(data))
+
+        code, text = self.run_main("--check")
+        self.assertEqual(code, 1)
+        for rel in (g.SWIFT_OUT, g.KOTLIN_OUT, g.ARKTS_OUT):
+            self.assertIn(str(rel), text)
+
+    def test_check_fails_after_a_hand_edit(self):
+        self.run_main()
+        path = self.tmp / g.KOTLIN_OUT
+        path.write_text(path.read_text() + "// edited\n")
+        code, text = self.run_main("--check")
+        self.assertEqual(code, 1)
+        self.assertIn(str(g.KOTLIN_OUT), text)
+
+    def test_missing_key_in_one_theme_is_an_error(self):
+        path = self.tmp / g.TOKENS_DIR / "color.paper.json"
+        data = json.loads(path.read_text())
+        del data["color"]["lasso"]
+        path.write_text(json.dumps(data))
+
+        code, text = self.run_main("--check")
+        self.assertEqual(code, 2)
+        self.assertIn("color.paper.json", text)
+        self.assertIn("lasso", text)
+
+    def test_unknown_theme_file_is_an_error(self):
+        shutil.copy(self.tmp / g.TOKENS_DIR / "color.light.json",
+                    self.tmp / g.TOKENS_DIR / "color.sepia.json")
+        code, text = self.run_main()
+        self.assertEqual(code, 2)
+        self.assertIn("sepia", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

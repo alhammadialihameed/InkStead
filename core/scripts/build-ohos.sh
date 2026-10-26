@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds libinkstead_ohos.so for HarmonyOS NEXT (arm64).
+# Needs the OpenHarmony NDK from the HarmonyOS SDK (DevEco Studio):
+#   export OHOS_NDK_HOME=<sdk>/default/openharmony/native
+#   rustup target add aarch64-unknown-linux-ohos
+#
+# Usage: scripts/build-ohos.sh [libs-dir]   (default: target/ohos/libs)
+# Output: <libs>/arm64-v8a/libinkstead_ohos.so
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${OHOS_NDK_HOME:?set OHOS_NDK_HOME to the OpenHarmony native SDK folder}"
+libs="${1:-target/ohos/libs}"
+profile="${PROFILE:-release}"
+flag=$([ "$profile" = release ] && echo --release || true)
+target=aarch64-unknown-linux-ohos
+
+llvm="$OHOS_NDK_HOME/llvm/bin"
+sysroot="$OHOS_NDK_HOME/sysroot"
+export CC_aarch64_unknown_linux_ohos="$llvm/clang"
+export CFLAGS_aarch64_unknown_linux_ohos="--target=$target --sysroot=$sysroot"
+export AR_aarch64_unknown_linux_ohos="$llvm/llvm-ar"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$llvm/clang"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS="-Clink-arg=--target=$target -Clink-arg=--sysroot=$sysroot"
+
+cargo build -p inkstead-ohos $flag --target "$target"
+mkdir -p "$libs/arm64-v8a"
+cp "target/$target/$profile/libinkstead_ohos.so" "$libs/arm64-v8a/"
+echo "Wrote $libs/arm64-v8a/libinkstead_ohos.so"

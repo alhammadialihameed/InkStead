@@ -1,0 +1,9 @@
+# Names of the generated bindings. The apps import these.
+
+[bindings.swift]
+module_name = "InksteadCore"
+ffi_module_name = "InksteadFFI"
+
+[bindings.kotlin]
+package_name = "org.inkstead.core"
+cdylib_name = "inkstead_ffi"

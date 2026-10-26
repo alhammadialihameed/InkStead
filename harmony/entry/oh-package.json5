@@ -1,0 +1,12 @@
+{
+  "name": "entry",
+  "version": "0.1.0",
+  "description": "The Inkstead app module.",
+  "main": "",
+  "author": "",
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    // Type declarations for the Rust core. The library itself is entry/libs/<abi>/libinkstead_ohos.so.
+    "libinkstead_ohos.so": "file:./src/main/cpp/types/libinkstead_ohos"
+  }
+}

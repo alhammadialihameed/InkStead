@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Tokens
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "design/tokens/**"
+      - "tools/tokens/**"
+      - "apple/Inkstead/Design/Tokens.swift"
+      - "android/app/src/main/java/org/inkstead/app/design/Tokens.kt"
+      - "harmony/entry/src/main/ets/design/Tokens.ets"
+      - ".github/workflows/tokens.yml"
+  pull_request:
+    paths:
+      - "design/tokens/**"
+      - "tools/tokens/**"
+      - "apple/Inkstead/Design/Tokens.swift"
+      - "android/app/src/main/java/org/inkstead/app/design/Tokens.kt"
+      - "harmony/entry/src/main/ets/design/Tokens.ets"
+      - ".github/workflows/tokens.yml"
+
+concurrency:
+  group: tokens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Generated files are up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Test the generator
+        run: python -m unittest discover -s tools/tokens -p "test_*.py" -v
+
+      - name: Check generated files
+        run: python tools/tokens/generate.py --check

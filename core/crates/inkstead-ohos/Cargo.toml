@@ -1,0 +1,24 @@
+[package]
+name = "inkstead-ohos"
+description = "ArkTS bindings (N-API, ohos-rs) for the Inkstead core on HarmonyOS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+name = "inkstead_ohos"
+crate-type = ["cdylib"]
+# The N-API symbols come from the HarmonyOS runtime, so a test binary cannot
+# link on a desktop host. The library itself builds anywhere.
+test = false
+doctest = false
+
+[dependencies]
+inkstead-core.workspace = true
+napi-ohos = { version = "=1.2.0", default-features = false, features = ["napi4"] }
+napi-derive-ohos = "=1.2.0"
+
+[build-dependencies]
+napi-build-ohos = "=1.2.0"

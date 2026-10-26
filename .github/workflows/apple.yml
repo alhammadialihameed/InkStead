@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Apple
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apple/**"
+      - "core/**"
+      - ".github/workflows/apple.yml"
+  pull_request:
+    paths:
+      - "apple/**"
+      - "core/**"
+      - ".github/workflows/apple.yml"
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  XCODE_VERSION: "16.4"
+  XCODEGEN_VERSION: "2.43.0"
+  SIMULATOR: "platform=iOS Simulator,name=iPad Air 11-inch (M2),OS=latest"
+
+jobs:
+  test:
+    name: XCFramework, XcodeGen, tests on an iPad simulator
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+
+      - name: Install Rust targets
+        working-directory: core
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2.8.0
+        with:
+          workspaces: core
+
+      - name: Build the core XCFramework
+        run: ./core/scripts/build-apple.sh
+
+      - name: Copy the core into apple/Frameworks
+        run: ./apple/scripts/link-core.sh
+
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      # Links the core because apple/Frameworks now holds it.
+      - name: Generate the Xcode project
+        run: ./apple/scripts/generate.sh
+
+      - name: Test
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Inkstead.xcodeproj \
+            -scheme Inkstead \
+            -destination "${SIMULATOR}" \
+            -resultBundlePath build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: apple-test-results
+          path: apple/build/TestResults.xcresult

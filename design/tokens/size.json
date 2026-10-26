@@ -27,7 +27,7 @@
     },
     "sidebar-width": {
       "$type": "dimension",
-      "$value": "320px",
+      "$value": "264px",
       "$description": "Library sidebar on tablets in landscape."
     },
     "focus-width": {

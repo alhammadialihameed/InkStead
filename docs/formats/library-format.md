@@ -1,0 +1,247 @@
+# Library format, version 1
+
+A library is a regular folder. Inkstead adds one hidden folder, `.inkstead/`, and otherwise stores notes as files that other programs can open. This document describes the layout exactly as `inkstead-core` reads and writes it in M0 (`core/crates/inkstead-core/src/library.rs`, `book.rs`, `crdt/`). The page files are described in [ink-format.md](ink-format.md).
+
+## Layout
+
+```
+MyLibrary/
+├── .inkstead/
+│   ├── library.json             library id, name, format version, creation date
+│   ├── local/
+│   │   └── device.json          this copy's device id (M0 fallback, see below)
+│   └── crdt/
+│       ├── d-<ULID>/            one folder per device; only that device writes in it
+│       │   ├── seg-000001.log
+│       │   └── seg-000002.log
+│       └── d-<ULID>/
+├── Biology.ink/                 handwritten notebook
+│   ├── book.json                title, layers, page list and order
+│   ├── p-<ULID>.inkj            one file per page
+│   └── p-<ULID>.inkj
+├── Plan.md                      Markdown note
+└── Courses/
+    └── Cells.md
+```
+
+Planned in the architecture but not written by the M0 core: `p-<ULID>.svg` previews, `assets/`, `audio/` and `cover.webp` inside notebooks, `File.pdf.ink/` and `File.pdf.md` next to PDFs, `.inkstead/trash/`, `.inkstead/covers/`, `.inkstead/.inksteadignore`, and the manifest document. The search index and caches never go in the library; they live in app-private storage.
+
+## Opening a library
+
+`open_library(path)`:
+
+1. Creates the folder if it does not exist. A path that is a file is refused.
+2. Creates `.inkstead/` if needed.
+3. Reads `.inkstead/library.json`, or creates it with a new id when it is missing.
+4. Chooses the device id: the one the app passes, or the one in `.inkstead/local/device.json` (created when missing).
+
+Nothing else is written on open.
+
+## `.inkstead/library.json`
+
+```json
+{
+  "id": "01JBX4M3A9C7E5G3J1L9N7Q5S3",
+  "name": "My notes",
+  "format": 1,
+  "created": "2026-10-25T10:00:00Z"
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Library id, a ULID (26 characters, no prefix). It never changes. |
+| `name` | string | Display name. A new library takes the folder name. |
+| `format` | integer | Library format version, `1`. A higher value is refused. |
+| `created` | string | Creation time, RFC 3339 in UTC with second precision. |
+
+Unknown fields are kept.
+
+## `.inkstead/local/device.json`
+
+```json
+{
+  "device": "d-01JBX4P0000000000000000000"
+}
+```
+
+Each device that writes to a library needs its own id, because it names that device's CRDT log folder. The apps should create one id per installation (`new_device_id()`), keep it in app-private storage, and open libraries with `open_library_as_device(path, id)`. When they call `open_library(path)` instead, the core keeps the id in this file. That is a stopgap for M0: a folder synced through a cloud drive would carry the file to the other devices, so they would share one id.
+
+## Identifiers
+
+New ids are a type prefix, a dash and a ULID. Ids read from files may use any body of 1 to 64 characters from `A-Z a-z 0-9 _ -`, so hand-written ids such as `l-main` are valid.
+
+| Prefix | What |
+|---|---|
+| `b-` | notebook (`book.json` field `id`) |
+| `p-` | page; the page file is `<id>.inkj` |
+| `s-` | stroke |
+| `l-` | layer; every new notebook starts with `l-main` |
+| `o-` | object on a page |
+| `d-` | device |
+
+The library id is a bare ULID. The architecture documents mention UUIDv7 for library and item ids; M0 uses ULIDs everywhere.
+
+## Notebooks
+
+A notebook is a folder whose name ends in `.ink` and that contains a readable `book.json`. A new notebook is created in the library root with a folder name made from its title (see [File names](#file-names)), one layer `l-main` named "Layer 1", and one empty A4 portrait page.
+
+### `book.json`
+
+```json
+{
+  "format": "inkstead-book",
+  "version": 1,
+  "id": "b-01JBX4N7S5D3F1G9H7J5K3L1M9",
+  "title": "Biology",
+  "direction": "ltr",
+  "created": 1761390000000,
+  "layers": [
+    {
+      "id": "l-main",
+      "name": "Layer 1",
+      "order": "a0",
+      "visible": true,
+      "locked": false,
+      "opacity": 1.0
+    }
+  ],
+  "pages": [
+    {
+      "id": "p-01JBX4Q8RW3KZ5V7N2M4C6T8E0",
+      "order": "a0",
+      "size": "A4",
+      "orientation": "portrait",
+      "template": "t-lined-n"
+    },
+    {
+      "id": "p-01JBX4QB6M1T9V3C5X7Z2N4P6R",
+      "order": "a1",
+      "size": "A4",
+      "orientation": "portrait",
+      "locked": true
+    }
+  ],
+  "cover": {
+    "color": "#2A6F4EFF",
+    "kind": "color",
+    "label": "BIO"
+  }
+}
+```
+
+This is the test fixture `core/crates/inkstead-core/tests/fixtures/book.json`; reading and rewriting it gives the same bytes. `cover` and the page's `locked` are fields the M0 core does not know yet; they are kept.
+
+Top level:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `format` | string | yes | Always `"inkstead-book"`. |
+| `version` | integer | yes | `1`. A higher version is refused. |
+| `id` | string | yes | Notebook id. It does not change on rename or move; links use it. |
+| `title` | string | yes | Display name. It may contain characters the folder name cannot. |
+| `direction` | string | no | Reading direction, `"ltr"` or `"rtl"`. Missing reads as `"ltr"`. |
+| `created` | integer | no | Creation time, Unix milliseconds. Missing reads as `0`. |
+| `layers` | array | no | See below. |
+| `pages` | array | no | See below. |
+
+Layer:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | string | yes | Layer id; strokes refer to it. |
+| `name` | string | yes | Display name. |
+| `order` | string | yes | Order key ([ink-format.md](ink-format.md#order-keys)); layers are drawn from the lowest key up. |
+| `visible` | boolean | no | Missing reads as `true`. |
+| `locked` | boolean | no | Missing reads as `false`. |
+| `opacity` | number | no | 0 to 1. Missing reads as `1`. |
+
+Page:
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | string | yes | Page id; the page is `<id>.inkj` in the same folder. |
+| `order` | string | yes | Order key; pages are listed from the lowest key up. |
+| `size` | string | no | `A4`, `A5`, `Letter`, or a name this version does not know (kept). Missing reads as `"A4"`. |
+| `orientation` | string | no | `"portrait"` or `"landscape"`. Missing reads as `"portrait"`. |
+| `template` | string | no | Template id. Written only when set. |
+
+Unknown fields are kept at the top level, in layers and in pages. The file is written with the same rules as `.inkj` ([ink-format.md](ink-format.md#how-the-core-writes-a-file)): fixed field order, layers and pages sorted by `order` then `id`, unknown fields after the known ones and sorted by name, atomic write, untouched when unchanged.
+
+## Markdown notes
+
+Any `*.md` file is a note. The file holds the whole note, frontmatter included; the core does not add anything to it. A new note is `<title>.md` in the library root and starts with the line `# <title>`.
+
+In M0 a note's id is its path relative to the library root, with `/` as separator (for example `Courses/Cells.md`). Stable item ids come with the manifest (SYN-01) in M2.
+
+## What `list_notebooks` shows
+
+The core walks the whole library and returns notebooks and Markdown notes, newest first (then by title, then by id). It skips:
+
+- every file or folder whose name starts with `.` (including `.inkstead/` and `.obsidian/`), and everything inside them;
+- PDF and EPUB companions: `*.pdf.ink/`, `*.epub.ink/`, `*.pdf.md`, `*.epub.md`;
+- `.ink` folders without a readable `book.json`;
+- symbolic links.
+
+It does not descend into `.ink` folders. For a notebook, `modified_ms` is the newest modification time of `book.json` and the `.inkj` files; for a note, the file's modification time. `kind` is `ink` or `markdown`.
+
+## File names
+
+A new notebook or note gets a file name made from its title:
+
+- `:` becomes `꞉` (U+A789, looks the same);
+- `/ \ * ? " < > |` and control characters become `-`;
+- leading and trailing spaces and trailing dots are removed;
+- an empty name, or one starting with `.`, gets `Untitled` in front;
+- when the name is taken (compared without case), ` (2)`, ` (3)`, ... is added before the extension.
+
+The title itself is kept unchanged in `book.json`.
+
+## CRDT log
+
+Every notebook, page and note is a Yrs document (the Rust port of Yjs). The readable files are written from the document. Every change is stored as a Yrs update in the CRDT log, so two devices that edit offline merge without conflicts once their logs meet.
+
+### Documents
+
+| Document id | Root types |
+|---|---|
+| `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `extra`) |
+| `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
+| `md:<relative path>` | `body` (text: the whole file), `meta` (map: `schema`) |
+
+`schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a new document.
+
+A page is its own document rather than a Yrs subdocument of the notebook, so a page is loaded only when it is opened.
+
+When a document has no records in any log but its file exists (a page made by another app, a library copied without `.inkstead/`), the file is imported into a new document. Two devices that import the same file independently would each insert its content; for notebooks and pages this is harmless (the same keys get the same values), for Markdown notes the text would appear twice. The manifest and external-change handling in M2 remove this case.
+
+### Log files
+
+Each device writes only to `.inkstead/crdt/<device-id>/`, so two devices never write the same file, even in a cloud folder. Readers read the folders of all devices. A device folder holds segments `seg-NNNNNN.log` (six digits, from `000001`). A device appends to its newest segment and starts the next one once a record would take it past 8 MiB.
+
+A segment:
+
+```text
+header   "INKSTLOG" (8 bytes ASCII), format version u32 little-endian (= 1)
+records  one after another until the end of the file
+```
+
+A record:
+
+```text
+u32 LE   payload length in bytes
+payload  kind (u8), document id length (u16 LE), document id (UTF-8), data
+u32 LE   CRC-32C (Castagnoli) of the payload
+```
+
+| Kind | Data |
+|---|---|
+| 1 `update` | a Yrs update, v1 encoding |
+| 2 `checkpoint` | reserved for version markers (ORG-12); not written yet, skipped by readers |
+| 3 `snapshot` | the full state of a document as one Yrs v1 update; not written yet, read like an update |
+
+Other kinds are skipped. A segment with a higher format version is refused. Reading stops at the first record that is cut off or fails its CRC (a crash during a write); the records before it count. Before appending, a device truncates a damaged tail of its own newest segment. Each append is synced to disk.
+
+Saving a document appends the changes made since the last save as one merged update record, then rewrites the readable file. Updates from other devices that were applied to an open document are also written to this device's log, which is harmless because applying a Yrs update twice changes nothing. To load a document, the core applies the records for its id from all device folders; the order does not matter.
+
+Not in M0: packs and compaction (SYN-03), the private state cache, version markers, and detection of files changed outside Inkstead (SYN-02).
