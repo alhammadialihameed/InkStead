@@ -30,8 +30,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +73,8 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.NotebookEditorScreen
@@ -85,6 +87,11 @@ import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncedSettings
 import org.inkstead.app.markdown.MarkdownEditorScreen
 import org.inkstead.app.markdown.NoteNavigation
+import org.inkstead.app.reader.EpubReaderScreen
+import org.inkstead.app.reader.PdfReaderScreen
+import org.inkstead.app.reader.PendingShare
+import org.inkstead.app.reader.ReaderMessage
+import org.inkstead.app.reader.WebClipper
 import org.inkstead.app.sync.NetworkMonitor
 import org.inkstead.app.ui.sync.HandoffBanner
 import org.inkstead.app.ui.sync.PairingRequestDialog
@@ -190,7 +197,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
                 docCode = OpenDoc.Notebook(id, item.path).encode()
             }
             ItemKind.Note -> docCode = OpenDoc.Note(item.path, line).encode()
-            ItemKind.File -> if (isImage(item.path) && repository.fileOf(item.path) != null) {
+            ItemKind.File -> if (DocFiles.isDocument(item.path)) {
+                scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+                docCode = OpenDoc.Document(item.path).encode()
+            } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
             } else {
                 scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
@@ -198,7 +208,13 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         }
     }
 
-    fun openPath(path: String, line: Int? = null) {
+    fun openPath(target: String, line: Int? = null) {
+        // `[[Chapter3.pdf#page=12]]` opens the PDF at page 12 (Q-DOC-5).
+        val path = if (DocFiles.isDocument(DocFiles.fileOfTarget(target))) DocFiles.fileOfTarget(target) else target
+        if (DocFiles.isDocument(path)) {
+            docCode = OpenDoc.Document(path, DocFiles.pageOfTarget(target)?.minus(1)).encode()
+            return
+        }
         scope.launch {
             runCatching { repository.io { item(path) } }
                 .onSuccess { open(it, line) }
@@ -236,6 +252,20 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 
     val currentFolder = (place as? Place.Folder)?.path ?: ""
 
+    // A link shared from a browser becomes a PDF in Web/ and opens (DOC-12).
+    val sharedUrl = PendingShare.url
+    LaunchedEffect(sharedUrl) {
+        val url = sharedUrl ?: return@LaunchedEffect
+        PendingShare.url = null
+        snackbar.showSnackbar(context.getString(R.string.doc_saving_web_page))
+        runCatching { WebClipper.save(context, repository, url) }
+            .onSuccess { saved ->
+                repository.changed()
+                docCode = OpenDoc.Document(saved.path).encode()
+            }
+            .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
+    }
+
     // Back closes the editor, then Settings, then walks up the folders to All notes.
     BackHandler(enabled = doc == null && !showSettings && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
@@ -261,6 +291,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     when (val d = doc) {
         is OpenDoc.Notebook -> {
             NotebookHost(repository, d, onClose = { docCode = null })
+            return
+        }
+        is OpenDoc.Document -> {
+            DocumentHost(repository, d, onClose = { docCode = null })
             return
         }
         is OpenDoc.Note -> {
@@ -472,6 +506,24 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
         return
     }
     NotebookEditorScreen(controller = controller, onBack = onClose)
+}
+
+@Composable
+private fun DocumentHost(repository: InkRepository, doc: OpenDoc.Document, onClose: () -> Unit) {
+    var item by remember(doc.path) { mutableStateOf<LibraryItem?>(null) }
+    var missing by remember(doc.path) { mutableStateOf(false) }
+    LaunchedEffect(doc.path) {
+        runCatching { repository.io { item(doc.path) } }
+            .onSuccess { item = it }
+            .onFailure { missing = true }
+    }
+    val it = item
+    when {
+        it != null && DocFiles.kindOf(it.path) == DocKind.Epub -> EpubReaderScreen(repository, it, onBack = onClose)
+        it != null -> PdfReaderScreen(repository, it, doc.page, onBack = onClose)
+        missing -> ReaderMessage(stringResource(R.string.doc_open_failed), onClose)
+        else -> ReaderMessage(null, onClose)
+    }
 }
 
 @Composable

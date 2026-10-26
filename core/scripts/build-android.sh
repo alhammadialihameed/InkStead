@@ -9,6 +9,8 @@
 # Output: <jniLibs>/{arm64-v8a,x86_64,armeabi-v7a}/libinkstead_ffi.so
 #         target/android/kotlin/org/inkstead/core/inkstead_ffi.kt
 # The Kotlin code needs JNA on Android: net.java.dev.jna:jna:5.18.1@aar.
+# PDFium (libpdfium.so, loaded by the core at runtime) is copied next to
+# libinkstead_ffi.so for each ABI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 jni="${1:-target/android/jniLibs}"
@@ -16,6 +18,12 @@ flag=$([ "${PROFILE:-release}" = release ] && echo --release || true)
 
 cargo ndk -t arm64-v8a -t x86_64 -t armeabi-v7a --platform 29 -o "$jni" \
   build -p inkstead-ffi --lib $flag
+
+scripts/fetch-pdfium.sh android-arm64 android-x64 android-arm
+for pair in arm64-v8a:android-arm64 x86_64:android-x64 armeabi-v7a:android-arm; do
+  abi=${pair%%:*}
+  cp "target/pdfium/${pair#*:}/lib/libpdfium.so" "$jni/$abi/"
+done
 
 scripts/gen-bindings.sh target/bindings
 rm -rf target/android/kotlin

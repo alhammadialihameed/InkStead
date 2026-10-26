@@ -47,6 +47,7 @@ enum ImportTypes {
     static var all: [UTType] {
         var types: [UTType] = [.plainText, .text, .image]
         if let markdown = UTType("net.daringfireball.markdown") { types.insert(markdown, at: 0) }
+        types.append(contentsOf: DocumentFileTypes.importable)
         return types
     }
 }
@@ -69,6 +70,8 @@ struct FolderScreen: View {
     @State private var renameText = ""
     @State private var moving: LibraryEntry?
     @State private var importing = false
+    @State private var savingWebPage = false
+    @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
 
     init(path: String) {
@@ -95,8 +98,19 @@ struct FolderScreen: View {
             .onChange(of: options) { _, new in new.save(for: path) }
             .fileImporter(isPresented: $importing, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result {
-                    store.importFiles(urls, into: path)
+                    store.importDocuments(urls, into: path)
                 }
+            }
+            .sheet(isPresented: $savingWebPage, onDismiss: {
+                // Opened once the sheet is gone, like the quick switcher's choice.
+                if let entry = savedWebPage {
+                    savedWebPage = nil
+                    store.open(entry, from: title)
+                }
+            }) {
+                WebPageImportSheet { savedWebPage = $0 }
+                    .environment(store)
+                    .inkThemed()
             }
             .alert(
                 Text("Rename"),
@@ -261,6 +275,8 @@ struct FolderScreen: View {
                     .accessibilityIdentifier("new.folder")
                 Divider()
                 Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                Button { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
+                    .accessibilityIdentifier("new.webPage")
             } label: {
                 Label("New", systemImage: "plus")
             }

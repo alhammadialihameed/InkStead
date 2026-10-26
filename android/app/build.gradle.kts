@@ -28,6 +28,17 @@ fun buildConfigString(property: String): String {
     val value = providers.gradleProperty(property).orNull.orEmpty().trim()
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
+/**
+ * True when the bindings also carry the M3 document API (InkLibrary.openDocument and
+ * InkDocument). NativeDocuments then compiles; without it, PDFs open in the stub.
+ */
+val hasDocumentBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("openDocument", "renderTile", "pageText", "importWebPage", "epubPosition").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
 
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
@@ -74,6 +85,8 @@ android {
             // NativeCore adapts the bindings to the app's InkCore. It only compiles against
             // bindings with the M2 API, so older or missing bindings leave it out.
             if (hasCoreBindings) kotlin.directories += "src/native/kotlin"
+            // NativeDocuments adapts the M3 document API (DocumentBridge loads it by name).
+            if (hasDocumentBindings) kotlin.directories += "src/nativedoc/kotlin"
         }
     }
 }
@@ -105,6 +118,11 @@ dependencies {
     implementation(libs.androidx.biometric)
     // Signing in to Google Drive and Dropbox (SYN-29).
     implementation(libs.androidx.browser)
+    // EPUB reader (DOC-08). PDFs render through pdfium in the core instead.
+    implementation(libs.readium.shared)
+    implementation(libs.readium.streamer)
+    implementation(libs.readium.navigator)
+    implementation(libs.androidx.fragment.ktx)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

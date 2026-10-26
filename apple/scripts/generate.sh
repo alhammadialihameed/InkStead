@@ -23,5 +23,13 @@ INKSTEAD_GOOGLE_REDIRECT_URI="${INKSTEAD_GOOGLE_REDIRECT_URI:-}"
 INKSTEAD_DROPBOX_APP_KEY="${INKSTEAD_DROPBOX_APP_KEY:-}"
 INKSTEAD_DROPBOX_REDIRECT_URI="${INKSTEAD_DROPBOX_REDIRECT_URI:-}"
 export INKSTEAD_GOOGLE_CLIENT_ID INKSTEAD_GOOGLE_REDIRECT_URI INKSTEAD_DROPBOX_APP_KEY INKSTEAD_DROPBOX_REDIRECT_URI
+if [ -d Frameworks/PDFium.xcframework ]; then
+  INKSTEAD_PDFIUM=YES
+  echo "PDFium found, embedding it"
+else
+  INKSTEAD_PDFIUM=NO
+  echo "PDFium not found (scripts/fetch-pdfium.sh); the core can't render PDFs, PDFKit still shows them"
+fi
+export INKSTEAD_PDFIUM
 
 xcodegen generate --spec project.yml

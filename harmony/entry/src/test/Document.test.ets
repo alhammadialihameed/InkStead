@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { describe, expect, it } from '@ohos/hypium';
+import { DocHit, DocRect, DocSize, FormField, Highlight, LibraryItem, OutlineEntry, SortOrder, TextRun } from 'libinkstead_ohos.so';
+import { StubLibrary } from '../main/ets/core/StubCore';
+import {
+  clampZoom,
+  currentOutlineIndex,
+  docKindOfPath,
+  excerptNoteTitle,
+  excerptScale,
+  exportName,
+  fromCorePage,
+  hasChildren,
+  highlightFill,
+  isDocPath,
+  normalizeWebUrl,
+  paletteIndex,
+  parsePageInput,
+  toCorePage,
+  visibleOutline,
+  withoutDocSiblings
+} from '../main/ets/document/DocModel';
+import { charAt, cleanQuote, findInRuns, foldForSearch, select, TextPos, wordAt } from '../main/ets/document/PdfText';
+import {
+  bookProgression,
+  cfiFor,
+  cfiInner,
+  cfiSpineIndex,
+  chapterForProgression,
+  injectReader,
+  locatorJson,
+  makeLocator,
+  parseLocator,
+  parseOpf,
+  positionNumber,
+  positionStarts,
+  ReadiumLocator,
+  readiumStyle,
+  ReaderSettings,
+  resolveHref,
+  rootfilePath,
+  spineIndexOf
+} from '../main/ets/document/EpubBook';
+import { PdfLayout } from '../main/ets/document/PdfLayout';
+
+const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
+
+function names(items: LibraryItem[]): string {
+  return items.map((i: LibraryItem) => i.name).join(',');
+}
+
+/** The stub hands bytes over as a Uint8Array, like napi-ohos. */
+function utf8(view: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < view.length; i++) {
+    out += String.fromCharCode(view[i]);
+  }
+  return out;
+}
+
+function line(text: string, x: number, y: number): TextRun {
+  const rects: DocRect[] = [];
+  for (let i = 0; i < text.length; i++) {
+    rects.push({ x: x + i * 6, y: y, width: 6, height: 12 });
+  }
+  return { text: text, rects: rects };
+}
+
+export default function documentTest() {
+  describe('DocModel', () => {
+    it('recognizesDocuments', 0, () => {
+      expect(docKindOfPath('Papers/Cell.PDF')).assertEqual('pdf');
+      expect(docKindOfPath('Book.epub')).assertEqual('epub');
+      expect(isDocPath('Note.md')).assertFalse();
+      expect(toCorePage(fromCorePage(4))).assertEqual(4);
+    });
+
+    it('namesExportsAndExcerpts', 0, () => {
+      expect(exportName('Papers/Chapter3.pdf', true)).assertEqual('Chapter3 (annotated).pdf');
+      expect(exportName('Chapter3.pdf', false)).assertEqual('Chapter3 (annotations).pdf');
+      expect(excerptNoteTitle('Papers/Chapter3.pdf')).assertEqual('Excerpts - Chapter3');
+    });
+
+    it('excerptsAt300DpiCapped', 0, () => {
+      const small: DocRect = { x: 0, y: 0, width: 72, height: 72 };
+      expect(Math.abs(excerptScale(small) - 300 / 72) < 0.001).assertTrue();
+      const big: DocRect = { x: 0, y: 0, width: 1200, height: 100 };
+      expect(Math.round(excerptScale(big) * 1200)).assertEqual(2400);
+    });
+
+    it('parsesPagesAndZoom', 0, () => {
+      expect(parsePageInput(' 3 ', 10)).assertEqual(2);
+      expect(parsePageInput('0', 10)).assertEqual(-1);
+      expect(parsePageInput('11', 10)).assertEqual(-1);
+      expect(clampZoom(100)).assertEqual(8);
+      expect(clampZoom(0.01)).assertEqual(0.25);
+    });
+
+    it('walksTheOutline', 0, () => {
+      const entries: OutlineEntry[] = [
+        { title: 'A', level: 0, page: 0, href: null },
+        { title: 'A.1', level: 1, page: 2, href: null },
+        { title: 'B', level: 0, page: 5, href: null }
+      ];
+      expect(hasChildren(entries, 0)).assertTrue();
+      expect(hasChildren(entries, 1)).assertFalse();
+      expect(visibleOutline(entries, new Set<number>()).join(',')).assertEqual('0,1,2');
+      expect(visibleOutline(entries, new Set<number>([0])).join(',')).assertEqual('0,2');
+      expect(currentOutlineIndex(entries, 3)).assertEqual(1);
+      expect(currentOutlineIndex(entries, 9)).assertEqual(2);
+    });
+
+    it('mapsHighlightColors', 0, () => {
+      expect(paletteIndex('#9be67aff')).assertEqual(1);
+      expect(highlightFill('#FFE14DFF', 0.5).length).assertLarger(0);
+    });
+
+    it('normalizesWebAddresses', 0, () => {
+      expect(normalizeWebUrl('example.com/a')).assertEqual('https://example.com/a');
+      expect(normalizeWebUrl('http://example.com')).assertEqual('http://example.com');
+      expect(normalizeWebUrl('localhost:8080/x')).assertEqual('');
+      expect(normalizeWebUrl('intranet.local:8080/x')).assertEqual('https://intranet.local:8080/x');
+      expect(normalizeWebUrl('javascript:alert(1)')).assertEqual('');
+      expect(normalizeWebUrl('two words')).assertEqual('');
+    });
+  });
+
+  describe('PdfText', () => {
+    it('selectsWordsAndLines', 0, () => {
+      const runs: TextRun[] = [line('Hello brave', 72, 100), line('new world.', 72, 120)];
+      const pos = charAt(runs, 72 + 7 * 6 + 1, 105, 4);
+      expect(pos === undefined).assertFalse();
+      const word = wordAt(runs, pos as TextPos);
+      expect(word === undefined ? '' : word.quote).assertEqual('brave');
+      const sel = select(runs, new TextPos(1, 3), new TextPos(0, 6));
+      expect(sel.quote).assertEqual('brave new');
+      expect(sel.rects.length).assertEqual(2);
+      expect(sel.rects[0].x).assertEqual(72 + 36);
+    });
+
+    it('findsWithoutCaseOrAccents', 0, () => {
+      const runs: TextRun[] = [line('Café au lait', 0, 0), line('CAFE noir', 0, 20)];
+      expect(findInRuns(runs, 'cafe', 10).length).assertEqual(2);
+      expect(foldForSearch('Ünïcode').length).assertEqual(7);
+      expect(cleanQuote('ﬁne  print')).assertEqual('fine print');
+    });
+  });
+
+  describe('EpubBook', () => {
+    it('readsContainerAndOpf', 0, () => {
+      const container = '<container><rootfiles><rootfile full-path="OPS/book.opf" ' +
+        'media-type="application/oebps-package+xml"/></rootfiles></container>';
+      expect(rootfilePath(container)).assertEqual('OPS/book.opf');
+      const opf = '<package><metadata><dc:title>Kitab</dc:title><dc:language>ar</dc:language>' +
+        '<meta name="cover" content="img"/></metadata><manifest>' +
+        '<item id="img" href="images/cover.jpg" media-type="image/jpeg"/>' +
+        '<item id="c1" href="text/one.xhtml" media-type="application/xhtml+xml"/>' +
+        '<item id="c2" href="text/two%20b.xhtml" media-type="application/xhtml+xml"/>' +
+        '</manifest><spine><itemref idref="c1"/><itemref idref="c2" linear="no"/></spine></package>';
+      const pkg = parseOpf(opf, 'OPS/book.opf');
+      expect(pkg.title).assertEqual('Kitab');
+      expect(pkg.rtl).assertTrue();
+      expect(pkg.coverHref).assertEqual('OPS/images/cover.jpg');
+      expect(pkg.spine.length).assertEqual(2);
+      expect(pkg.spine[0].href).assertEqual('OPS/text/one.xhtml');
+      expect(pkg.spine[1].linear).assertFalse();
+      expect(spineIndexOf(pkg.spine, 'OPS/text/one.xhtml#note-3')).assertEqual(0);
+      expect(resolveHref('OPS/text/', '../images/a.png')).assertEqual('OPS/images/a.png');
+    });
+
+    it('countsPositions', 0, () => {
+      const starts = positionStarts([100, 3000, 0]);
+      expect(starts.join(',')).assertEqual('0,1,4,5');
+      expect(positionNumber(1, 0.5, starts)).assertEqual(3);
+      expect(bookProgression(2, 0, starts)).assertEqual(0.8);
+      const back = chapterForProgression(0.5, starts);
+      expect(back[0]).assertEqual(1);
+    });
+
+    it('buildsAndSplitsCfis', 0, () => {
+      const cfi = cfiFor(1, '/4/2/1:10');
+      expect(cfi).assertEqual('epubcfi(/6/4!/4/2/1:10)');
+      expect(cfiSpineIndex(cfi)).assertEqual(1);
+      expect(cfiInner(cfi)).assertEqual('/4/2/1:10');
+      expect(cfiSpineIndex('nonsense')).assertEqual(-1);
+    });
+
+    it('writesReadiumLocators', 0, () => {
+      const json = locatorJson(makeLocator('OEBPS/ch1.xhtml', 0.25, 0.1, 12, 'the quote', 'before ', ' after'));
+      expect(json).assertEqual('{"href":"OEBPS/ch1.xhtml","type":"application/xhtml+xml",' +
+        '"locations":{"progression":0.25,"totalProgression":0.1,"position":12},' +
+        '"text":{"highlight":"the quote","before":"before ","after":" after"}}');
+      const noText = locatorJson(makeLocator('a.xhtml', 2, -1, 0, '', '', ''));
+      expect(noText).assertEqual('{"href":"a.xhtml","type":"application/xhtml+xml","locations":{"progression":1}}');
+    });
+
+    it('readsReadiumLocatorsFromOtherApps', 0, () => {
+      const l = parseLocator('{"href":"/OEBPS/text/ch2.xhtml","type":"application/xhtml+xml","title":"Two",' +
+        '"locations":{"progression":0.4,"totalProgression":0.8,"position":31,"fragments":[]},' +
+        '"text":{"highlight":"weaker near the equator","before":"slightly "}}');
+      expect(l === undefined).assertFalse();
+      const v = l as ReadiumLocator;
+      expect(v.href).assertEqual('OEBPS/text/ch2.xhtml');
+      expect(v.locations.progression).assertEqual(0.4);
+      expect(v.locations.position).assertEqual(31);
+      expect(v.text.after).assertEqual('');
+      expect(v.text.before).assertEqual('slightly ');
+      expect(parseLocator('epubcfi(/6/4!/4/2)') === undefined).assertTrue();
+      expect(parseLocator('{"locations":{}}') === undefined).assertTrue();
+    });
+
+    it('injectsTheReaderAndDropsScripts', 0, () => {
+      const html = '<?xml version="1.0"?><html><head><title>x</title><script>alert(1)</script></head>' +
+        '<body><p>Hi</p></body></html>';
+      const out = injectReader(html, ['/__inkstead/a.css'], '/__inkstead/reader.js');
+      expect(out.indexOf('<?xml')).assertEqual(-1);
+      expect(out.indexOf('alert(1)')).assertEqual(-1);
+      expect(out.indexOf('href="/__inkstead/a.css"') > 0).assertTrue();
+      expect(out.indexOf('reader.js"></script></head>') > 0).assertTrue();
+    });
+
+    it('turnsSettingsIntoReadiumVariables', 0, () => {
+      const s = new ReaderSettings();
+      s.fontScale = 1.4;
+      s.theme = 'sepia';
+      s.justify = true;
+      const style = readiumStyle(s, true);
+      expect(style.indexOf('--USER__fontSize: 140%') >= 0).assertTrue();
+      expect(style.indexOf('--USER__colCount: 2') >= 0).assertTrue();
+      expect(style.indexOf('--USER__textAlign: justify') >= 0).assertTrue();
+      expect(style.indexOf('--USER__backgroundColor') >= 0).assertTrue();
+    });
+  });
+
+  describe('PdfLayout', () => {
+    it('stacksPagesWithMargins', 0, () => {
+      const layout = new PdfLayout();
+      const sizes: DocSize[] = [{ width: 600, height: 800 }, { width: 600, height: 800 }, { width: 400, height: 300 }];
+      layout.setPages(sizes, [0, 240, 0]);
+      expect(layout.width).assertEqual(840);
+      layout.setView(864, 1500);
+      expect(layout.fitScale()).assertEqual(1);
+      expect(layout.boxes[1].y).assertEqual(824);
+      expect(layout.boxes[1].x).assertEqual(0);
+      expect(layout.visiblePages().join(',')).assertEqual('0,1');
+      layout.scrollToPage(2, 0);
+      expect(layout.visiblePages().indexOf(2) >= 0).assertTrue();
+      expect(layout.currentPage()).assertLarger(0);
+    });
+
+    it('zoomsAroundAPoint', 0, () => {
+      const layout = new PdfLayout();
+      const sizes: DocSize[] = [{ width: 600, height: 800 }, { width: 600, height: 800 }];
+      layout.setPages(sizes, [0, 0]);
+      layout.setView(624, 800);
+      const before = layout.toLayoutX(300);
+      const beforeY = layout.toLayoutY(400);
+      layout.zoomAround(2, 300, 400);
+      expect(Math.abs(layout.toLayoutX(300) - before) < 0.001).assertTrue();
+      expect(Math.abs(layout.toLayoutY(400) - beforeY) < 0.001).assertTrue();
+      const hit = layout.hit(300, 400, 0);
+      expect(hit === undefined ? -1 : hit.page).assertEqual(0);
+    });
+  });
+
+  describe('StubDocuments', () => {
+    it('hidesDocumentSiblingsInTheList', 0, () => {
+      const lib = StubLibrary.withSamples();
+      lib.createNote('', 'Cell biology.pdf');
+      lib.createFolder('', 'Cell biology.pdf.ink');
+      lib.createNote('', 'Loose.pdf');
+      const shown = names(withoutDocSiblings(lib.listFolder('', BY_NAME)));
+      expect(shown.indexOf('Cell biology.pdf.ink') < 0).assertTrue();
+      expect(shown.indexOf('Cell biology.pdf') >= 0).assertTrue();
+      // A Markdown note whose PDF is not there stays visible.
+      expect(shown.indexOf('Loose.pdf') >= 0).assertTrue();
+    });
+
+    it('opensTheSamplePdf', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      expect(`${doc.kind()}`).assertEqual('pdf');
+      expect(doc.pageCount()).assertEqual(3);
+      expect(doc.outline().length).assertEqual(4);
+      expect(doc.pageText(0).length).assertLarger(0);
+      const hits: DocHit[] = doc.search('cell', 10);
+      expect(hits.length).assertLarger(1);
+      expect(hits[0].snippet.indexOf('\u0002') >= 0).assertTrue();
+      let threw = false;
+      try {
+        doc.renderPage(0, 1);
+      } catch (e) {
+        threw = true;
+      }
+      expect(threw).assertTrue();
+    });
+
+    it('keepsHighlightsAndMargins', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const h: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', '');
+      doc.updateHighlight(h.id, '#9BE67AFF', 'Key idea');
+      expect(doc.highlights()[0].note).assertEqual('Key idea');
+      doc.deleteHighlight(h.id);
+      expect(doc.highlights().length).assertEqual(0);
+      doc.setMargin(1, 240);
+      expect(doc.margin(1)).assertEqual(240);
+      // The same document comes back while the library lives.
+      expect(lib.openDocument('Cell biology.pdf').margin(1)).assertEqual(240);
+    });
+
+    it('fillsFormFields', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('Cell biology.pdf');
+      const fields: FormField[] = doc.formFields(1);
+      expect(fields.length).assertLarger(2);
+      const name = fields.find((f: FormField) => `${f.kind}` === 'text');
+      expect(name === undefined).assertFalse();
+      doc.setFormValue((name as FormField).id, 'Ada');
+      const again = doc.formFields(1).find((f: FormField) => f.id === (name as FormField).id);
+      expect(again === undefined ? '' : again.value).assertEqual('Ada');
+      const radios = doc.formFields(1).filter((f: FormField) => `${f.kind}` === 'radio');
+      doc.setFormValue(radios[0].id, 'M');
+      // Radios that share a name share the value.
+      expect(doc.formFields(1).filter((f: FormField) => `${f.kind}` === 'radio' && f.value === 'M').length)
+        .assertEqual(radios.length);
+    });
+
+    it('servesTheSampleBook', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('A Short History of Timekeeping.epub');
+      expect(`${doc.kind()}`).assertEqual('epub');
+      const container = utf8(doc.epubResource('META-INF/container.xml'));
+      const opfPath = rootfilePath(container);
+      const pkg = parseOpf(utf8((doc.epubResource(opfPath))), opfPath);
+      expect(pkg.spine.length).assertEqual(2);
+      expect(utf8((doc.epubResource(pkg.spine[0].href))).indexOf('pendulum') > 0).assertTrue();
+      expect(doc.search('Huygens', 5).length).assertEqual(1);
+      const json = locatorJson(makeLocator(pkg.spine[1].href, 0.5, 0.7, 3, 'Gravity', '', ''));
+      doc.setEpubPosition({ href: pkg.spine[1].href, cfi: json, progression: 0.7 });
+      const loc = doc.epubPosition();
+      const back = parseLocator(loc === undefined || loc === null ? '' : loc.cfi);
+      expect(back === undefined ? '' : back.href).assertEqual('OEBPS/text/ch2.xhtml');
+    });
+
+    it('importsAWebPageAsPdf', 0, () => {
+      const lib = new StubLibrary();
+      const item = lib.importWebPage('https://example.com/a', '<html><head><title>On clocks</title></head></html>', '');
+      expect(item.name).assertEqual('On clocks.pdf');
+      expect(isDocPath(item.path)).assertTrue();
+    });
+
+    it('keepsEpubHighlightsAsLocators', 0, () => {
+      const doc = StubLibrary.withSamples().openDocument('A Short History of Timekeeping.epub');
+      const json = locatorJson(makeLocator('OEBPS/text/ch1.xhtml', 0.3, 0.15, 0, 'Christiaan Huygens', 'when ', ' finished'));
+      const h: Highlight = doc.addHighlight(null, [], json, 'Christiaan Huygens', '#FFE14DFF', '');
+      const stored = parseLocator(doc.highlights()[0].cfi);
+      expect(stored === undefined ? '' : stored.text.highlight).assertEqual('Christiaan Huygens');
+      expect(h.quote).assertEqual('Christiaan Huygens');
+    });
+
+    it('appendsExcerptsToTheNote', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const note = lib.createNote('', 'Excerpts - Cell biology');
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rect: DocRect = { x: 0, y: 0, width: 10, height: 10 };
+      expect(doc.excerpt(2, rect, new Uint8Array(0), note.path)).assertEqual(note.path);
+      expect(lib.openNote(note.path).text().indexOf('Cell biology.pdf#page=3') >= 0).assertTrue();
+    });
+  });
+}

@@ -64,6 +64,19 @@
           "value": "%d apparaten"
         }
       ]
+    },
+    {
+      "name": "doc_matches",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d resultaat"
+        },
+        {
+          "quantity": "other",
+          "value": "%d resultaten"
+        }
+      ]
     }
   ]
 }

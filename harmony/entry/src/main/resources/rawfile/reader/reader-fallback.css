@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Pagination and themes when readium-css is not packaged (scripts/fetch-readium-css.sh adds
+   it). The same model as readium-css: CSS columns on the root, one page per view width. The
+   reader script sets the --inkstead-* variables from the reader settings. */
+
+:root {
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  column-width: 100vw;
+  column-count: var(--inkstead-columns, 1);
+  column-gap: 0;
+  column-fill: auto;
+  overflow: hidden;
+  background-color: var(--inkstead-bg, #ffffff) !important;
+  color: var(--inkstead-text, #121212) !important;
+}
+
+:root.inkstead-scroll {
+  height: auto;
+  columns: auto;
+  overflow-y: auto;
+}
+
+body {
+  margin: 0;
+  padding: 24px 32px;
+  box-sizing: border-box;
+  font-size: calc(100% * var(--inkstead-font-scale, 1));
+  font-family: var(--inkstead-font, inherit);
+  line-height: var(--inkstead-line-height, 1.5);
+  overflow-wrap: break-word;
+  color: inherit !important;
+  background: transparent !important;
+}
+
+body * {
+  color: inherit;
+}
+
+img, svg, video {
+  max-width: 100%;
+  max-height: 95vh;
+  object-fit: contain;
+  break-inside: avoid;
+}

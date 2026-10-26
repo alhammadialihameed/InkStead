@@ -14,3 +14,6 @@
 
 # Built by scripts/build-core.sh from core/
 /entry/libs/*/libinkstead_ohos.so
+
+# Fetched by scripts/fetch-readium-css.sh (pinned version and checksum)
+/entry/src/main/resources/rawfile/readium-css/

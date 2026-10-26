@@ -447,7 +447,7 @@ private fun Toast(text: String) {
 }
 
 /** Toast texts per message, read once per composition from resources. */
-private object MessageTexts {
+internal object MessageTexts {
     fun load(context: Context): Map<EditorMessage, String> = mapOf(
         EditorMessage.Undone to context.getString(R.string.toast_undone),
         EditorMessage.Redone to context.getString(R.string.toast_redone),

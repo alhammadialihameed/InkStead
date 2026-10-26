@@ -1,0 +1,557 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! PDFs and EPUBs (M3) for ArkTS. HarmonyOS builds the core without
+//! PDFium: PDF Kit shows the pages and does text, search and export, so
+//! `pageText`, `search` (PDF), `renderPage`, `renderTile`, `formFields` and
+//! `exportPdf` throw there. Highlights, ink pages, margins, the Markdown
+//! file and everything EPUB work. Call `setPageSize` with PDF Kit's page
+//! size before `openInkPage`. Pages count from 0.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use inkstead_core as core;
+use inkstead_core::document as doc;
+use napi_derive_ohos::napi;
+use napi_ohos::Result;
+use napi_ohos::bindgen_prelude::Buffer;
+
+use crate::{InkLibrary, InkPage, LibraryItem, to_js_error};
+
+#[napi(string_enum = "lowercase")]
+pub enum DocKind {
+    Pdf,
+    Epub,
+}
+
+#[napi(object)]
+pub struct DocSize {
+    pub width: f64,
+    pub height: f64,
+}
+
+#[napi(object)]
+pub struct OutlineEntry {
+    pub title: String,
+    pub level: u32,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+}
+
+#[napi(object)]
+#[derive(Clone, Copy)]
+pub struct DocRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl From<doc::DocRect> for DocRect {
+    fn from(r: doc::DocRect) -> Self {
+        DocRect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+
+impl From<DocRect> for doc::DocRect {
+    fn from(r: DocRect) -> Self {
+        doc::DocRect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct Highlight {
+    pub id: String,
+    pub page: Option<u32>,
+    pub rects: Vec<DocRect>,
+    pub cfi: Option<String>,
+    pub quote: String,
+    pub color: String,
+    pub note: String,
+    pub created_ms: i64,
+}
+
+impl From<doc::Highlight> for Highlight {
+    fn from(h: doc::Highlight) -> Self {
+        Highlight {
+            id: h.id,
+            page: h.page,
+            rects: h.rects.into_iter().map(Into::into).collect(),
+            cfi: h.cfi,
+            quote: h.quote,
+            color: h.color,
+            note: h.note,
+            created_ms: h.created_ms,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct TextRun {
+    pub text: String,
+    pub rects: Vec<DocRect>,
+}
+
+#[napi(object)]
+pub struct DocHit {
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub rects: Vec<DocRect>,
+    pub snippet: String,
+}
+
+#[napi(string_enum = "lowercase")]
+pub enum FieldKind {
+    Text,
+    Checkbox,
+    Radio,
+}
+
+#[napi(object)]
+pub struct FormField {
+    pub id: String,
+    pub name: String,
+    pub kind: FieldKind,
+    pub page: u32,
+    pub rect: DocRect,
+    pub value: String,
+    pub options: Vec<String>,
+    pub read_only: bool,
+}
+
+#[napi(object)]
+pub struct EpubLocation {
+    pub href: String,
+    /// A Readium Locator as JSON, or a CFI.
+    pub cfi: String,
+    pub progression: f64,
+}
+
+#[napi(object)]
+pub struct DocBookmark {
+    pub id: String,
+    pub page: Option<u32>,
+    pub href: Option<String>,
+    pub title: String,
+    pub created_ms: i64,
+}
+
+fn outline(o: doc::OutlineEntry) -> OutlineEntry {
+    OutlineEntry {
+        title: o.title,
+        level: u32::from(o.level),
+        page: o.page,
+        href: o.href,
+    }
+}
+
+#[napi]
+impl InkLibrary {
+    /// A PDF or EPUB by library path; the same object while it is open.
+    #[napi]
+    pub fn open_document(&self, path: String) -> Result<InkDocument> {
+        let inner = self.inner.open_document(&path).map_err(to_js_error)?;
+        Ok(InkDocument {
+            lib: Arc::clone(&self.inner),
+            inner,
+        })
+    }
+
+    /// DOC-12, the core's HTML route (needs PDFium; throws on HarmonyOS,
+    /// where the app prints with ArkWeb and calls `setDocumentMeta`).
+    #[napi]
+    pub fn import_web_page(
+        &self,
+        url: String,
+        html: String,
+        parent: String,
+    ) -> Result<LibraryItem> {
+        self.inner
+            .import_web_page(&url, &html, &parent)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    /// Records `source-url`, `saved`, `author`, `published`,
+    /// `source-original` or `conversion-method` in `File.pdf.md`.
+    #[napi]
+    pub fn set_document_meta(
+        &self,
+        path: String,
+        keys: Vec<String>,
+        values: Vec<String>,
+    ) -> Result<()> {
+        let meta: Vec<(&str, String)> = keys.iter().map(String::as_str).zip(values).collect();
+        self.inner
+            .set_document_meta(&path, &meta)
+            .map_err(to_js_error)
+    }
+
+    /// An EPUB's cover image (PDF thumbnails need PDFium).
+    #[napi]
+    pub fn document_thumbnail(&self, path: String, max_px: u32) -> Result<Buffer> {
+        self.inner
+            .document_thumbnail(&path, max_px)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    /// Reader-view Markdown of a web page.
+    #[napi]
+    pub fn web_page_markdown(&self, url: String, html: String) -> String {
+        doc::web::to_markdown(&doc::web::read_page(&html), &url)
+    }
+}
+
+#[napi]
+pub struct InkDocument {
+    lib: Arc<core::Library>,
+    inner: Arc<doc::Document>,
+}
+
+#[napi]
+impl InkDocument {
+    #[napi]
+    pub fn kind(&self) -> DocKind {
+        match self.inner.kind() {
+            doc::DocKind::Pdf => DocKind::Pdf,
+            doc::DocKind::Epub => DocKind::Epub,
+        }
+    }
+
+    #[napi]
+    pub fn path(&self) -> String {
+        self.inner.path()
+    }
+
+    #[napi]
+    pub fn title(&self) -> String {
+        self.inner.title()
+    }
+
+    #[napi]
+    pub fn page_count(&self) -> u32 {
+        self.inner.page_count()
+    }
+
+    #[napi]
+    pub fn page_size(&self, page: u32) -> Result<DocSize> {
+        let (width, height) = self.inner.page_size(page).map_err(to_js_error)?;
+        Ok(DocSize { width, height })
+    }
+
+    /// The visible page size from PDF Kit (needed for ink pages here).
+    #[napi]
+    pub fn set_page_size(&self, page: u32, width: f64, height: f64) {
+        self.inner.set_page_size(page, width, height);
+    }
+
+    #[napi]
+    pub fn is_rtl(&self) -> bool {
+        self.inner.is_rtl()
+    }
+
+    #[napi]
+    pub fn outline(&self) -> Result<Vec<OutlineEntry>> {
+        Ok(self
+            .inner
+            .outline()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(outline)
+            .collect())
+    }
+
+    #[napi]
+    pub fn page_text(&self, page: u32) -> Result<Vec<TextRun>> {
+        Ok(self
+            .inner
+            .page_text(page)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|t| TextRun {
+                text: t.text,
+                rects: t.rects.into_iter().map(Into::into).collect(),
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn search(&self, query: String, limit: u32) -> Result<Vec<DocHit>> {
+        Ok(self
+            .inner
+            .search(&query, limit)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|h| DocHit {
+                page: h.page,
+                href: h.href,
+                rects: h.rects.into_iter().map(Into::into).collect(),
+                snippet: h.snippet,
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn render_page(&self, page: u32, scale: f64) -> Result<Buffer> {
+        self.inner
+            .render_page(page, scale)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn render_tile(&self, page: u32, scale: f64, rect: DocRect) -> Result<Buffer> {
+        self.inner
+            .render_tile(page, scale, rect.into())
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn open_ink_page(&self, page: u32) -> Result<InkPage> {
+        let (book, id) = self.inner.ink_page(page).map_err(to_js_error)?;
+        InkPage::for_document(id, book)
+    }
+
+    #[napi]
+    pub fn margin(&self, page: u32) -> f64 {
+        self.inner.margin(page)
+    }
+
+    #[napi]
+    pub fn set_margin(&self, page: u32, width_pt: f64) -> Result<()> {
+        self.inner.set_margin(page, width_pt).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn highlights(&self) -> Vec<Highlight> {
+        self.inner
+            .highlights()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    #[napi]
+    pub fn add_highlight(
+        &self,
+        page: Option<u32>,
+        rects: Vec<DocRect>,
+        cfi: Option<String>,
+        quote: String,
+        color: String,
+        note: String,
+    ) -> Result<Highlight> {
+        self.add_annotation("highlight".into(), page, rects, cfi, quote, color, note)
+    }
+
+    /// `kind`: highlight, underline, strikethrough or note.
+    #[napi]
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_annotation(
+        &self,
+        kind: String,
+        page: Option<u32>,
+        rects: Vec<DocRect>,
+        cfi: Option<String>,
+        quote: String,
+        color: String,
+        note: String,
+    ) -> Result<Highlight> {
+        let rects: Vec<doc::DocRect> = rects.into_iter().map(Into::into).collect();
+        self.inner
+            .add_highlight(
+                core::docann::AnnKind::parse(&kind),
+                page,
+                &rects,
+                cfi,
+                quote,
+                &color,
+                note,
+            )
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn update_highlight(&self, id: String, color: String, note: String) -> Result<()> {
+        self.inner
+            .update_highlight(&id, &color, &note)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn delete_highlight(&self, id: String) -> Result<()> {
+        self.inner.delete_highlight(&id).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn form_fields(&self, page: u32) -> Result<Vec<FormField>> {
+        Ok(self
+            .inner
+            .form_fields(page)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|f| FormField {
+                id: f.id,
+                name: f.name,
+                kind: match f.kind {
+                    doc::FieldKind::Text => FieldKind::Text,
+                    doc::FieldKind::Checkbox => FieldKind::Checkbox,
+                    doc::FieldKind::Radio => FieldKind::Radio,
+                },
+                page: f.page,
+                rect: f.rect.into(),
+                value: f.value,
+                options: f.options,
+                read_only: f.read_only,
+            })
+            .collect())
+    }
+
+    /// Stored even without PDFium, so values from PDF Kit's form widgets
+    /// sync and land in `File.pdf.ink/form.json`.
+    #[napi]
+    pub fn set_form_value(&self, field_id: String, value: String) -> Result<()> {
+        self.inner
+            .set_form_value(&field_id, &value)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn export_pdf(&self, dest_path: String, flatten: bool) -> Result<()> {
+        self.inner
+            .export_pdf(Path::new(&dest_path), flatten)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn excerpt(
+        &self,
+        page: u32,
+        rect: DocRect,
+        png: Buffer,
+        note_path: String,
+    ) -> Result<String> {
+        self.inner
+            .excerpt(&self.lib, page, rect.into(), &png, &note_path)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn page_label(&self, page: u32) -> String {
+        self.inner.page_label(page)
+    }
+
+    #[napi]
+    pub fn bookmarks(&self) -> Vec<DocBookmark> {
+        self.inner
+            .bookmarks()
+            .into_iter()
+            .map(|b| DocBookmark {
+                id: b.id,
+                page: b.page,
+                href: b.href,
+                title: b.title,
+                created_ms: b.created_ms,
+            })
+            .collect()
+    }
+
+    #[napi]
+    pub fn add_bookmark(
+        &self,
+        page: Option<u32>,
+        href: Option<String>,
+        title: String,
+    ) -> Result<String> {
+        self.inner
+            .add_bookmark(page, href, &title)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn remove_bookmark(&self, id: String) -> Result<()> {
+        self.inner.remove_bookmark(&id).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn epub_position(&self) -> Option<EpubLocation> {
+        self.inner.epub_position().map(|l| EpubLocation {
+            href: l.href,
+            cfi: l.cfi,
+            progression: l.progression,
+        })
+    }
+
+    #[napi]
+    pub fn set_epub_position(&self, loc: EpubLocation) -> Result<()> {
+        self.inner
+            .set_epub_position(&doc::EpubLocation {
+                href: loc.href,
+                cfi: loc.cfi,
+                progression: loc.progression,
+            })
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn reading_page(&self) -> Option<u32> {
+        self.inner.reading_page()
+    }
+
+    #[napi]
+    pub fn set_reading_page(&self, page: u32) -> Result<()> {
+        self.inner.set_reading_page(page).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn epub_toc(&self) -> Result<Vec<OutlineEntry>> {
+        Ok(self
+            .inner
+            .epub_toc()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(outline)
+            .collect())
+    }
+
+    #[napi]
+    pub fn epub_resource(&self, href: String) -> Result<Buffer> {
+        self.inner
+            .epub_resource(&href)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn set_language(&self, lang: String) {
+        self.inner.set_language(&lang);
+    }
+
+    #[napi]
+    pub fn annotations_markdown(&self) -> String {
+        self.inner.annotations_markdown()
+    }
+
+    #[napi]
+    pub fn save(&self) -> Result<()> {
+        self.inner.save().map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn close(&self) -> Result<()> {
+        self.inner.close().map_err(to_js_error)
+    }
+}

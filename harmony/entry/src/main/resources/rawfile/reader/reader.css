@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Highlight layer of the EPUB reader (DOC-09). Always loaded, after readium-css. */
+
+#inkstead-highlights {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+  column-span: all;
+}
+
+#inkstead-highlights .inkstead-hl {
+  position: absolute;
+  opacity: 0.38;
+  mix-blend-mode: multiply;
+  border-radius: 2px;
+}
+
+:root[style*="readium-night-on"] #inkstead-highlights .inkstead-hl,
+:root[style*="--USER__backgroundColor: #1f1f1f"] #inkstead-highlights .inkstead-hl,
+:root[style*="--USER__backgroundColor: #000000"] #inkstead-highlights .inkstead-hl {
+  mix-blend-mode: normal;
+  opacity: 0.45;
+}
+
+#inkstead-highlights .inkstead-note {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #00687a;
+}
+
+#inkstead-highlights .inkstead-flash {
+  position: absolute;
+  outline: 2px dashed #00687a;
+  outline-offset: 1px;
+}
+
+/* Remote resources never load (DOC-08), so broken images should not take space. */
+img:not([src]) {
+  display: none;
+}

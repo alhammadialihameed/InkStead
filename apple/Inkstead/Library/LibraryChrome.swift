@@ -58,6 +58,16 @@ private struct LibraryChrome: ViewModifier {
                             }
                             .libraryToast(store)
                         }
+                    case .document(let path):
+                        if let backend = store.backend {
+                            DocumentReaderScreen(
+                                path: path, library: backend, origin: store.presentedOrigin,
+                                startPosition: store.requestedPageID
+                            ) {
+                                store.presented = nil
+                            }
+                            .libraryToast(store)
+                        }
                     case .file:
                         EmptyView()
                     }

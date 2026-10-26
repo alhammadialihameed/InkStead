@@ -90,6 +90,10 @@ impl Library {
         let mut pages: Option<HashMap<PageId, NotebookId>> = None;
         let mut changed: Vec<String> = Vec::new();
         for (doc, data) in &updates {
+            if let Some(path) = crate::document::route_remote(self, doc, data)? {
+                changed.push(path);
+                continue;
+            }
             if let Some(item) = doc.strip_prefix("md:") {
                 let Ok(id) = ItemId::parse(item) else {
                     continue;

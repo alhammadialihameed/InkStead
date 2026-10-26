@@ -1,0 +1,752 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Observation
+import PDFKit
+import SwiftUI
+import UIKit
+
+/// What a finger or the pencil does on a PDF page.
+enum ReaderTool: Equatable, Hashable {
+    /// Select text, tap highlights and form fields; the pencil selects too.
+    case select
+    case pen(InkTool)
+    case eraser
+    /// DOC-10: drag a rectangle to clip into a note.
+    case excerpt
+
+    var drawsInk: Bool {
+        if case .pen = self { return true }
+        return false
+    }
+
+    /// Tools that take the pencil away from text selection.
+    var capturesPencil: Bool { self != .select }
+}
+
+/// A text selection on the PDF, split per page.
+struct PDFTextSelection: Equatable {
+    struct Part: Equatable {
+        var page: Int
+        var rects: [CGRect]
+        var text: String
+    }
+
+    var parts: [Part]
+    var text: String { parts.map(\.text).joined(separator: " ") }
+    var firstPage: Int? { parts.first?.page }
+}
+
+/// An area picked with the Excerpt Pen.
+struct ExcerptArea: Identifiable, Equatable {
+    let id = UUID()
+    var page: Int
+    var rect: CGRect
+}
+
+/// What the PDF view shows; the model calls it to move and repaint.
+@MainActor
+protocol PDFReaderDisplay: AnyObject {
+    func go(toPage page: Int, rect: CGRect?)
+    func refreshOverlays(pages: Set<Int>?)
+    func reloadLayout()
+    func clearTextSelection()
+    func applyToolMode()
+}
+
+/// The open PDF: the core document, PDFKit's document for display, ink pages,
+/// highlights, search and form values (DOC-01 to DOC-06, DOC-10, DOC-15).
+@MainActor
+@Observable
+final class PDFReaderModel {
+    let library: LibraryBackend
+    let backend: DocumentBackend
+    let pdf: PDFDocument
+    let path: String
+    let title: String
+    let pageCount: Int
+    /// Q-DOC-6: no text leaves a PDF that forbids copying.
+    let allowsCopying: Bool
+    /// DOC-01: annotating works anyway, but exporting with notes is refused.
+    let allowsAnnotatedExport: Bool
+
+    private(set) var currentPage = 0
+    var tool: ReaderTool = .select {
+        didSet {
+            guard tool != oldValue else { return }
+            if tool != .select { textSelection = nil; display?.clearTextSelection() }
+            display?.applyToolMode()
+        }
+    }
+    private(set) var styles: [InkTool: InkStyle]
+    var eraserRadius: Float = 8
+    var fingerDraws = false
+
+    private(set) var outline: [DocOutlineItem] = []
+    private(set) var highlights: [DocHighlight] = []
+    private(set) var highlightsByPage: [Int: [DocHighlight]] = [:]
+    var textSelection: PDFTextSelection?
+    var activeHighlight: DocHighlight?
+    var excerptArea: ExcerptArea?
+
+    var searchQuery = ""
+    private(set) var searchHits: [DocSearchHit] = []
+    private(set) var hitsByPage: [Int: [DocSearchHit]] = [:]
+    private(set) var isSearching = false
+    var focusedHit: DocSearchHit?
+
+    private(set) var hasForm = false
+    var showsFormFields = true
+    private var fieldsByPage: [Int: [DocFormField]] = [:]
+
+    /// Margin widths per page, read by MarginPDFPage on PDFKit's threads.
+    @ObservationIgnored let marginTable = MarginTable()
+    private var inkPages: [Int: PageBackend] = [:]
+    private var inkHistory: [Int] = []
+    private var redoHistory: [Int] = []
+    private(set) var canUndo = false
+    private(set) var canRedo = false
+    /// Pages with ink this session, for the dots in the page grid.
+    private(set) var inkedPages: Set<Int> = []
+
+    var errorMessage: String?
+    var toast: String?
+
+    @ObservationIgnored weak var display: PDFReaderDisplay?
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private let queue = DispatchQueue(label: "org.inkstead.document", qos: .userInitiated)
+
+    init(library: LibraryBackend, backend: DocumentBackend, pdf: PDFDocument) {
+        self.library = library
+        self.backend = backend
+        self.pdf = pdf
+        path = backend.path
+        title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
+        pageCount = pdf.pageCount
+        allowsCopying = pdf.allowsCopying
+        allowsAnnotatedExport = pdf.allowsDocumentChanges || pdf.allowsCommenting
+        var styles: [InkTool: InkStyle] = [
+            .ballpoint: InkStyle(tool: .ballpoint, color: InkPalette.pens[2].hex, width: Float(Units.mm(0.5))),
+            .fountain: InkStyle(tool: .fountain, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.7))),
+            .pencil: InkStyle(tool: .pencil, color: InkPalette.pens[1].hex, width: Float(Units.mm(0.6))),
+            .highlighter: InkStyle(tool: .highlighter, color: InkPalette.highlighters[0].hex, width: Float(Units.mm(5))),
+        ]
+        // The pen box's presets give the starting style of each pen (PEN-09).
+        for preset in (try? library.penPresets()) ?? [] where styles[preset.style.tool] != nil {
+            styles[preset.style.tool] = preset.style
+        }
+        self.styles = styles
+    }
+
+    // MARK: Loading
+
+    /// Reads outline, highlights, margins and form fields off the main thread.
+    func load() {
+        let backend = backend
+        let pageCount = pageCount
+        let margins = self.marginTable
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let outline = (try? backend.outline()) ?? []
+            let highlights = (try? backend.highlights()) ?? []
+            var widths: [Int: CGFloat] = [:]
+            for page in 0..<pageCount {
+                let width = backend.margin(page)
+                if width > 0 { widths[page] = width }
+            }
+            margins.replace(widths)
+            // A form shows on its first pages in practice; look at up to 20.
+            var fields: [Int: [DocFormField]] = [:]
+            for page in 0..<min(pageCount, 20) {
+                let list = (try? backend.formFields(page)) ?? []
+                if !list.isEmpty { fields[page] = list }
+            }
+            await MainActor.run {
+                guard let self else { return }
+                self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
+                self.setHighlights(highlights)
+                self.fieldsByPage.merge(fields) { _, new in new }
+                self.hasForm = !fields.isEmpty
+                if !widths.isEmpty { self.display?.reloadLayout() }
+                self.display?.refreshOverlays(pages: nil)
+            }
+        }
+    }
+
+    /// PDFKit's outline, when the core has none to give.
+    private func pdfKitOutline() -> [DocOutlineItem] {
+        guard let root = pdf.outlineRoot else { return [] }
+        var items: [DocOutlineItem] = []
+        func walk(_ node: PDFOutline, level: Int) {
+            for i in 0..<node.numberOfChildren {
+                guard let child = node.child(at: i) else { continue }
+                let page = child.destination?.page.map { pdf.index(for: $0) }
+                items.append(DocOutlineItem(index: items.count, title: child.label ?? "", level: level, page: page, href: nil))
+                if items.count < 5000 { walk(child, level: level + 1) }
+            }
+        }
+        walk(root, level: 0)
+        return items
+    }
+
+    private func setHighlights(_ list: [DocHighlight]) {
+        highlights = list.sorted { ($0.page ?? 0, $0.bounds.minY, $0.bounds.minX) < ($1.page ?? 0, $1.bounds.minY, $1.bounds.minX) }
+        highlightsByPage = Dictionary(grouping: highlights.filter { $0.page != nil }) { $0.page ?? 0 }
+    }
+
+    // MARK: Pages
+
+    func pageSpace(_ page: PDFPage) -> PageSpace {
+        let crop = (page as? MarginPDFPage)?.originalCrop ?? page.bounds(for: .cropBox)
+        return PageSpace(crop: crop, rotation: page.rotation)
+    }
+
+    func index(of page: PDFPage) -> Int {
+        pdf.index(for: page)
+    }
+
+    func pageDidChange(to index: Int) {
+        guard index != currentPage, (0..<pageCount).contains(index) else { return }
+        currentPage = index
+        UserDefaults.standard.set(index, forKey: Self.positionKey(path))
+    }
+
+    func go(toPage page: Int) {
+        let page = min(max(0, page), max(0, pageCount - 1))
+        display?.go(toPage: page, rect: nil)
+    }
+
+    /// The page to open at: another device's position, else this device's last one (DOC-01).
+    func startPage(requested: String?) -> Int {
+        if let requested, let page = Int(requested), (0..<pageCount).contains(page) { return page }
+        let stored = UserDefaults.standard.integer(forKey: Self.positionKey(path))
+        return (0..<pageCount).contains(stored) ? stored : 0
+    }
+
+    static func positionKey(_ path: String) -> String { "document.page.\(path)" }
+
+    /// The outline entry the current page falls in.
+    var currentSection: DocOutlineItem? {
+        outline.last { ($0.page ?? Int.max) <= currentPage }
+    }
+
+    // MARK: Ink
+
+    func style(for tool: InkTool) -> InkStyle {
+        styles[tool] ?? InkStyle(tool: tool, color: InkPalette.pens[0].hex, width: 1.4)
+    }
+
+    var activeStyle: InkStyle {
+        if case .pen(let tool) = tool { return style(for: tool) }
+        return style(for: .ballpoint)
+    }
+
+    func setColor(_ hex: String, for tool: InkTool) {
+        var style = style(for: tool)
+        style.color = hex
+        styles[tool] = style
+    }
+
+    func setWidth(_ width: Float, for tool: InkTool) {
+        var style = style(for: tool)
+        style.width = width
+        styles[tool] = style
+    }
+
+    func inkPage(_ page: Int) -> PageBackend? {
+        if let open = inkPages[page] { return open }
+        guard let opened = try? backend.openInkPage(page) else { return nil }
+        inkPages[page] = opened
+        return opened
+    }
+
+    func strokes(onPage page: Int) -> [InkStroke] {
+        let strokes = (try? inkPage(page)?.strokes()) ?? []
+        if !strokes.isEmpty { inkedPages.insert(page) }
+        return strokes
+    }
+
+    func outline(style: InkStyle, points: [InkSample]) -> [Float] {
+        library.strokeOutline(style: style, points: points)
+    }
+
+    func commitStroke(page: Int, style: InkStyle, points: [InkSample]) -> InkStroke? {
+        guard points.count >= 1, let ink = inkPage(page) else { return nil }
+        do {
+            let stroke = try ink.addStroke(style: style, points: points)
+            recordEdit(on: page)
+            return stroke
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func erase(page: Int, path: [InkSample]) -> InkPageChange {
+        guard let ink = inkPage(page) else { return InkPageChange() }
+        let change = (try? ink.eraseStrokes(along: path, radius: eraserRadius)) ?? InkPageChange()
+        if !change.isEmpty { recordEdit(on: page) }
+        return change
+    }
+
+    private func recordEdit(on page: Int) {
+        inkHistory.append(page)
+        redoHistory.removeAll()
+        inkedPages.insert(page)
+        updateUndoState()
+        scheduleSave()
+    }
+
+    /// Unlimited undo per document within the session (DOC-02).
+    func undo() {
+        guard let page = inkHistory.popLast(), let ink = inkPages[page] else { return updateUndoState() }
+        _ = try? ink.undo()
+        redoHistory.append(page)
+        updateUndoState()
+        display?.refreshOverlays(pages: [page])
+        scheduleSave()
+    }
+
+    func redo() {
+        guard let page = redoHistory.popLast(), let ink = inkPages[page] else { return updateUndoState() }
+        _ = try? ink.redo()
+        inkHistory.append(page)
+        updateUndoState()
+        display?.refreshOverlays(pages: [page])
+        scheduleSave()
+    }
+
+    private func updateUndoState() {
+        canUndo = !inkHistory.isEmpty
+        canRedo = !redoHistory.isEmpty
+    }
+
+    // MARK: Highlights (DOC-03)
+
+    func highlights(onPage page: Int) -> [DocHighlight] {
+        highlightsByPage[page] ?? []
+    }
+
+    /// Turns the current text selection into one highlight per page.
+    func highlightSelection(color: String) {
+        guard let selection = textSelection else { return }
+        for part in selection.parts where !part.rects.isEmpty {
+            do {
+                let quote = allowsCopying ? part.text : ""
+                _ = try backend.addHighlight(page: part.page, rects: part.rects, cfi: nil, quote: quote, color: color, note: "")
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+        textSelection = nil
+        display?.clearTextSelection()
+        reloadHighlights(pages: Set(selection.parts.map(\.page)))
+    }
+
+    /// Highlights the selection and opens its note.
+    func noteOnSelection() {
+        guard let selection = textSelection, let part = selection.parts.first(where: { !$0.rects.isEmpty }) else { return }
+        let quote = allowsCopying ? part.text : ""
+        do {
+            let h = try backend.addHighlight(
+                page: part.page, rects: part.rects, cfi: nil, quote: quote, color: HighlightPalette.defaultHex, note: ""
+            )
+            textSelection = nil
+            display?.clearTextSelection()
+            reloadHighlights(pages: [part.page])
+            activeHighlight = h
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
+        do {
+            try backend.updateHighlight(id: highlight.id, color: color ?? highlight.color, note: note ?? highlight.note)
+            reloadHighlights(pages: highlight.page.map { [$0] })
+            if activeHighlight?.id == highlight.id {
+                activeHighlight = highlights.first { $0.id == highlight.id }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func delete(_ highlight: DocHighlight) {
+        do {
+            try backend.deleteHighlight(id: highlight.id)
+            if activeHighlight?.id == highlight.id { activeHighlight = nil }
+            reloadHighlights(pages: highlight.page.map { [$0] })
+            toast = L10n.tr("Highlight removed")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func reloadHighlights(pages: Set<Int>?) {
+        setHighlights((try? backend.highlights()) ?? highlights)
+        display?.refreshOverlays(pages: pages)
+        scheduleSave()
+    }
+
+    /// Copies the selection with a link back to the page (DOC-03), unless copying is forbidden.
+    func copySelection() {
+        guard let selection = textSelection else { return }
+        guard allowsCopying else {
+            toast = L10n.tr("This PDF doesn't allow copying text")
+            return
+        }
+        let page = selection.firstPage ?? 0
+        let quote = selection.text.split(separator: "\n").map { "> " + $0 }.joined(separator: "\n")
+        UIPasteboard.general.items = [[
+            "public.utf8-plain-text": selection.text,
+            "net.daringfireball.markdown": "\(quote)\n> \(sourceLink(page: page))",
+        ]]
+        textSelection = nil
+        display?.clearTextSelection()
+        toast = L10n.tr("Copied with a link to p. \(page + 1)")
+    }
+
+    /// `[[File.pdf#page=N]]`, the link Obsidian opens at that page (Q-DOC-5).
+    func sourceLink(page: Int) -> String {
+        "[[\(LibraryPath.lastComponent(path))#page=\(page + 1)]]"
+    }
+
+    // MARK: Search (DOC-04)
+
+    func search() {
+        searchTask?.cancel()
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            searchHits = []
+            hitsByPage = [:]
+            isSearching = false
+            display?.refreshOverlays(pages: nil)
+            return
+        }
+        isSearching = true
+        let backend = backend
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            let hits = await Task.detached(priority: .userInitiated) {
+                (try? backend.search(query, limit: 500)) ?? []
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.searchHits = hits
+            self.hitsByPage = Dictionary(grouping: hits.filter { $0.page != nil }) { $0.page ?? 0 }
+            self.isSearching = false
+            self.display?.refreshOverlays(pages: nil)
+        }
+    }
+
+    func clearSearch() {
+        searchQuery = ""
+        focusedHit = nil
+        search()
+    }
+
+    func hits(onPage page: Int) -> [DocSearchHit] {
+        hitsByPage[page] ?? []
+    }
+
+    func show(_ hit: DocSearchHit) {
+        guard let page = hit.page else { return }
+        focusedHit = hit
+        display?.go(toPage: page, rect: InkGeometry.union(hit.rects))
+        display?.refreshOverlays(pages: [page])
+    }
+
+    func show(_ highlight: DocHighlight) {
+        guard let page = highlight.page else { return }
+        display?.go(toPage: page, rect: highlight.bounds)
+    }
+
+    // MARK: Forms (DOC-15)
+
+    func formFields(onPage page: Int) -> [DocFormField] {
+        if let cached = fieldsByPage[page] { return cached }
+        let fields = (try? backend.formFields(page)) ?? []
+        fieldsByPage[page] = fields
+        if !fields.isEmpty { hasForm = true }
+        return fields
+    }
+
+    func setValue(_ value: String, for field: DocFormField) {
+        guard !field.readOnly else { return }
+        do {
+            try backend.setFormValue(fieldID: field.id, value: value)
+            // Fields that share a name share a value, and radio buttons clear each other.
+            let affected = fieldsByPage.filter { $0.value.contains { $0.name == field.name } }.map(\.key)
+            for page in affected { fieldsByPage[page] = nil }
+            display?.refreshOverlays(pages: Set(affected))
+            scheduleSave()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Margin (DOC-05)
+
+    func margin(_ page: Int) -> CGFloat {
+        marginTable.width(page)
+    }
+
+    /// Sets or removes (nil) the margin, as a share of each page's width.
+    func setMargin(share: Double?, pages: [Int]) {
+        for page in pages {
+            let width = share.map { DocumentUnits.marginWidth(share: $0, pageWidth: pageWidth(page)) } ?? 0
+            do {
+                try backend.setMargin(page, width: width)
+                marginTable.set(page, width)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
+        }
+        display?.reloadLayout()
+        scheduleSave()
+        toast = share == nil ? L10n.tr("Margin removed") : L10n.tr("Margin added")
+    }
+
+    private func pageWidth(_ page: Int) -> CGFloat {
+        guard let pdfPage = pdf.page(at: page) else { return Units.a4.width }
+        return pageSpace(pdfPage).visibleSize.width
+    }
+
+    // MARK: Excerpt (DOC-10)
+
+    /// The PNG of the area at 300 dpi, with the ink on it.
+    func excerptImage(_ area: ExcerptArea) -> Data? {
+        let scale = DocumentUnits.excerptScale(for: area.rect)
+        // The core renders with PDFium; without it, PDFKit draws the same area.
+        let base = (try? backend.renderTile(area.page, scale: scale, rect: area.rect)).flatMap { UIImage(data: $0) }
+            ?? pdfKitTile(area, scale: scale)
+        let strokes = strokes(onPage: area.page)
+        let size = CGSize(width: (area.rect.width * scale).rounded(), height: (area.rect.height * scale).rounded())
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let ctx = context.cgContext
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            base?.draw(in: CGRect(origin: .zero, size: size))
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.translateBy(x: -area.rect.minX, y: -area.rect.minY)
+            for stroke in strokes.sorted(by: { ($0.style.tool == .highlighter ? 0 : 1) < ($1.style.tool == .highlighter ? 0 : 1) })
+            where stroke.bbox.intersects(area.rect) {
+                ctx.addPath(InkGeometry.path(outline: stroke.outline))
+                let color = InkColor(hex: stroke.style.color) ?? InkColor(red: 0, green: 0, blue: 0)
+                ctx.setFillColor(CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: color.alpha * Double(stroke.opacity)))
+                ctx.fillPath(using: .winding)
+            }
+        }
+        return image.pngData()
+    }
+
+    /// The area drawn by PDFKit, in document space (top left of the visible page, y down).
+    private func pdfKitTile(_ area: ExcerptArea, scale: CGFloat) -> UIImage? {
+        guard let page = pdf.page(at: area.page) else { return nil }
+        let visible = PageSpace(crop: page.bounds(for: .cropBox), rotation: page.rotation).visibleSize
+        let size = CGSize(width: (area.rect.width * scale).rounded(), height: (area.rect.height * scale).rounded())
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let ctx = context.cgContext
+            UIColor.white.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.translateBy(x: -area.rect.minX, y: -area.rect.minY)
+            // PDFKit draws y up with the rotation and crop applied.
+            ctx.translateBy(x: 0, y: visible.height)
+            ctx.scaleBy(x: 1, y: -1)
+            page.draw(with: .cropBox, to: ctx)
+        }
+    }
+
+    /// The text inside the area, when the PDF has a text layer and allows copying.
+    func excerptText(_ area: ExcerptArea) -> String {
+        guard allowsCopying else { return "" }
+        let lines = (try? backend.pageText(area.page)) ?? []
+        return lines.filter { line in line.rects.contains { $0.intersects(area.rect) } }
+            .map(\.text).joined(separator: "\n")
+    }
+
+    /// Sends the excerpt to a note; returns the note's path.
+    func sendExcerpt(_ area: ExcerptArea, toNote notePath: String) -> String? {
+        guard let png = excerptImage(area) else { return nil }
+        do {
+            let result = try backend.excerpt(page: area.page, rect: area.rect, png: png, notePath: notePath)
+            scheduleSave()
+            return result
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// `Excerpts - Name.md` next to the PDF, made when needed (DOC-10).
+    func collectionNotePath() -> String? {
+        let parent = LibraryPath.parent(path)
+        let title = L10n.tr("Excerpts - \(LibraryPath.stem(path))")
+        let candidate = LibraryPath.join(parent, title + ".md")
+        if (try? library.item(candidate)) != nil { return candidate }
+        do {
+            return try library.createNote(in: parent, title: title).path
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    func copyExcerpt(_ area: ExcerptArea) {
+        guard let png = excerptImage(area) else { return }
+        var item: [String: Any] = ["public.png": png]
+        let text = excerptText(area)
+        let link = sourceLink(page: area.page)
+        item["public.utf8-plain-text"] = text.isEmpty ? link : "\(text)\n\(link)"
+        UIPasteboard.general.items = [item]
+        toast = L10n.tr("Copied with a link to p. \(area.page + 1)")
+    }
+
+    // MARK: Saving
+
+    /// Writes the `.md` and the ink a second after the last change.
+    func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.saveNow()
+        }
+    }
+
+    /// Saves on a background queue; called on pause and close too.
+    func saveNow() {
+        saveTask?.cancel()
+        let pages = Array(inkPages.values)
+        let backend = backend
+        queue.async {
+            for page in pages { try? page.save() }
+            try? backend.save()
+        }
+    }
+
+    /// Picks up strokes, highlights and values another device changed (M2b sync).
+    func pullRemoteChanges() {
+        for ink in inkPages.values { _ = ink.takeRemoteChange() }
+        setHighlights((try? backend.highlights()) ?? highlights)
+        fieldsByPage = [:]
+        display?.refreshOverlays(pages: nil)
+    }
+}
+
+/// Margin widths by page index, safe to read from any thread.
+final class MarginTable: @unchecked Sendable {
+    private let lock = NSLock()
+    private var widths: [Int: CGFloat] = [:]
+
+    func width(_ page: Int) -> CGFloat {
+        lock.lock()
+        defer { lock.unlock() }
+        return widths[page] ?? 0
+    }
+
+    func set(_ page: Int, _ width: CGFloat) {
+        lock.lock()
+        widths[page] = width > 0 ? width : nil
+        lock.unlock()
+    }
+
+    func replace(_ all: [Int: CGFloat]) {
+        lock.lock()
+        widths = all
+        lock.unlock()
+    }
+}
+
+/// A PDFKit page whose box grows by the extra margin on its visible right (DOC-05).
+/// The PDF file itself never changes; the margin exists only in the view.
+final class MarginPDFPage: PDFPage {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var tables: [ObjectIdentifier: MarginTable] = [:]
+    nonisolated(unsafe) static var paperColor = UIColor.white
+    nonisolated(unsafe) static var lineColor = UIColor(white: 0.85, alpha: 1)
+
+    /// Connects a document to the margins its pages read.
+    static func register(_ table: MarginTable, for document: PDFDocument) {
+        lock.lock()
+        tables[ObjectIdentifier(document)] = table
+        lock.unlock()
+    }
+
+    static func unregister(_ document: PDFDocument) {
+        lock.lock()
+        tables[ObjectIdentifier(document)] = nil
+        lock.unlock()
+    }
+
+    var originalCrop: CGRect { super.bounds(for: .cropBox) }
+
+    private var margin: CGFloat {
+        guard let document else { return 0 }
+        Self.lock.lock()
+        let table = Self.tables[ObjectIdentifier(document)]
+        Self.lock.unlock()
+        guard let table else { return 0 }
+        return table.width(document.index(for: self))
+    }
+
+    override func bounds(for box: PDFDisplayBox) -> CGRect {
+        let base = super.bounds(for: box)
+        let m = margin
+        guard m > 0 else { return base }
+        var r = base
+        switch ((rotation % 360) + 360) % 360 {
+        case 90: r.size.height += m
+        case 180: r.origin.x -= m; r.size.width += m
+        case 270: r.origin.y -= m; r.size.height += m
+        default: r.size.width += m
+        }
+        return r
+    }
+
+    override func draw(with box: PDFDisplayBox, to context: CGContext) {
+        super.draw(with: box, to: context)
+        let m = margin
+        guard m > 0 else { return }
+        let space = PageSpace(crop: originalCrop, rotation: rotation)
+        let size = space.visibleSize
+        // Draw in visible coordinates (y down) mapped into page space.
+        let o = space.toPage(.zero), x1 = space.toPage(CGPoint(x: 1, y: 0)), y1 = space.toPage(CGPoint(x: 0, y: 1))
+        let toPage = CGAffineTransform(a: x1.x - o.x, b: x1.y - o.y, c: y1.x - o.x, d: y1.y - o.y, tx: o.x, ty: o.y)
+        context.saveGState()
+        context.concatenate(toPage)
+        let area = CGRect(x: size.width, y: 0, width: m, height: size.height)
+        context.setFillColor(Self.paperColor.cgColor)
+        context.fill(area)
+        context.translateBy(x: area.minX, y: 0)
+        PaperTemplate.draw("lined", in: context, size: area.size, line: Self.lineColor.cgColor)
+        context.restoreGState()
+        // The page edge.
+        context.saveGState()
+        context.concatenate(toPage)
+        context.setStrokeColor(Self.lineColor.cgColor)
+        context.setLineWidth(0.75)
+        context.move(to: CGPoint(x: size.width, y: 0))
+        context.addLine(to: CGPoint(x: size.width, y: size.height))
+        context.strokePath()
+        context.restoreGState()
+    }
+}
+
+/// Makes the document create MarginPDFPage objects.
+final class MarginDocumentDelegate: NSObject, PDFDocumentDelegate {
+    func classForPage() -> AnyClass {
+        MarginPDFPage.self
+    }
+}
