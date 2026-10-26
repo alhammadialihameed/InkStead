@@ -76,7 +76,7 @@ export struct PdfReader {
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
   @State highlights: Highlight[] = [];
-  @State outline: OutlineEntry[] = [];
+  @State outlineEntries: OutlineEntry[] = [];
   @State hasForm: boolean = false;
   @State showFields: boolean = true;
 
@@ -133,7 +133,7 @@ export struct PdfReader {
       this.title = s.title;
       this.pageCount = s.pageCount;
       this.highlights = sortHighlights(s.highlights, false);
-      this.outline = s.outline();
+      this.outlineEntries = s.outline();
       this.hasForm = s.hasForm();
       this.loaded = s.pageCount > 0;
       if (!this.loaded) {
@@ -443,7 +443,7 @@ export struct PdfReader {
   sidebar() {
     DocSidebar({
       session: this.session,
-      outline: this.outline,
+      entries: this.outlineEntries,
       highlights: this.highlights,
       currentPage: this.page,
       pageCount: this.pageCount,

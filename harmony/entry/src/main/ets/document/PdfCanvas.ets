@@ -238,13 +238,13 @@ export struct PdfCanvas {
     const paint = this.paperPaint();
     const visible = l.visiblePages();
     for (const page of visible) {
-      this.drawPage(ctx, s, l.boxes[page], paint, colors);
+      this.paintPage(ctx, s, l.boxes[page], paint, colors);
     }
     s.trimBitmaps(visible);
     this.scheduleRenders(visible);
   }
 
-  private drawPage(ctx: CanvasRenderingContext2D, s: PdfSession, b: PageBox, paint: PagePaint, colors: ThemeColors): void {
+  private paintPage(ctx: CanvasRenderingContext2D, s: PdfSession, b: PageBox, paint: PagePaint, colors: ThemeColors): void {
     const l = this.controller.layout;
     const k = l.scale();
     const vx = l.toViewX(b.x);
