@@ -419,4 +419,70 @@ fn server_and_lan_together_without_duplicates() {
     let s = b.lib.sync_status();
     assert!(s.transports.contains(&Transport::Lan), "{s:?}");
     assert_eq!(s.lan_peers, 1);
+    assert_eq!(s.state, inkstead_core::SyncState::Online, "{s:?}");
+
+    // LAN contact alone moves "last synced" on both devices (the sender
+    // too, once the other device acknowledges) and "last seen" in the
+    // device list, which otherwise comes from the server.
+    std::thread::sleep(Duration::from_millis(1_500));
+    let t = now_ms();
+    a.lib.create_note("", "Only over the LAN").unwrap();
+    wait_until("the note on B", 10_000, || {
+        b.read("Only over the LAN.md").is_some()
+    });
+    wait_until("last synced on A", 10_000, || {
+        a.lib.sync_status().last_synced_ms >= t
+    });
+    wait_until("last synced on B", 10_000, || {
+        b.lib.sync_status().last_synced_ms >= t
+    });
+    for (lib, other) in [(&a.lib, "Galaxy Tab"), (&b.lib, "Study iPad")] {
+        let d = lib.devices().into_iter().find(|d| d.name == other).unwrap();
+        assert!(d.last_seen_ms >= t, "{d:?} {t}");
+    }
+}
+
+#[test]
+fn lan_contact_updates_last_synced_and_last_seen() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    let b = join(&net, &a, "Galaxy Tab");
+    wait_until("A and B connected", 10_000, || {
+        a.lib.sync_status().lan_peers == 1 && b.lib.sync_status().lan_peers == 1
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    let t = now_ms();
+    a.lib.create_note("", "Ping").unwrap();
+    wait_until("the note on B", 10_000, || b.read("Ping.md").is_some());
+    // B applied it; A heard B's acknowledgement.
+    wait_until("last synced on B", 10_000, || {
+        b.lib.sync_status().last_synced_ms >= t
+    });
+    wait_until("last synced on A", 10_000, || {
+        a.lib.sync_status().last_synced_ms >= t
+    });
+    let seen = |lib: &Library, name: &str| {
+        lib.devices()
+            .into_iter()
+            .find(|d| d.name == name)
+            .map(|d| d.last_seen_ms)
+            .unwrap()
+    };
+    assert!(seen(&a.lib, "Galaxy Tab") >= t);
+    assert!(seen(&b.lib, "Study iPad") >= t);
+
+    // After the session ends the stored time stays.
+    b.lib.set_lan_enabled(false).unwrap();
+    wait_until("B gone", 10_000, || a.lib.sync_status().lan_peers == 0);
+    let after = now_ms();
+    std::thread::sleep(Duration::from_millis(50));
+    let last = seen(&a.lib, "Galaxy Tab");
+    assert!(last >= t && last <= after, "{last} {t} {after}");
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
 }

@@ -269,6 +269,14 @@ impl Engine {
                 SyncState::Offline
             };
         }
+        if self.has_server()
+            && matches!(state, SyncState::Offline | SyncState::Connecting)
+            && !transports.is_empty()
+        {
+            // The server is out of reach but another transport carries
+            // the changes.
+            state = SyncState::Online;
+        }
         SyncStatus {
             state,
             server: self.has_server().then(|| self.api.base.clone()),
@@ -331,6 +339,9 @@ impl Engine {
                 this_device: true,
             }];
         };
+        // Contact over the LAN or a cloud folder counts as well as the
+        // server's last-seen time.
+        let connected = self.mesh.lan_connected();
         list.active()
             .map(|d| {
                 let (name, platform) = open_meta(&meta_key, &d.sealed_meta);
@@ -342,6 +353,7 @@ impl Engine {
                         now_ms()
                     } else {
                         d.last_seen_ms
+                            .max(self.mesh.seen_ms(&d.device_pk, &connected))
                     },
                     this_device: d.device_pk == me,
                 }

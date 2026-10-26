@@ -662,8 +662,10 @@ impl Lan {
                 if let Ok(v) = serde_json::from_slice::<Value>(body) {
                     for (s, n) in parse_vv(&v["have"]) {
                         if s == me {
+                            // The other device has this device's changes:
+                            // that is a sync too.
                             self.delivered.fetch_max(n, Ordering::SeqCst);
-                            engine.notify_status_change();
+                            engine.mark_synced();
                         }
                         let slot = have.entry(s).or_insert(0);
                         *slot = (*slot).max(n);
