@@ -171,6 +171,18 @@ final class StubLibraryTests: XCTestCase {
         XCTAssertEqual(try library.quickSwitch("", limit: 10).map(\.name), ["Cell biology", "Chemistry"])
     }
 
+    func testRestoredNoteKeepsItsRecentEntry() throws {
+        _ = try library.createNote(in: "", title: "Cell biology")
+        _ = try library.createNote(in: "", title: "Chemistry")
+        try library.markOpened("Chemistry.md")
+        try library.markOpened("Cell biology.md")
+
+        let trashed = try library.trash("Cell biology.md")
+        XCTAssertEqual(try library.recent(limit: 10).map(\.name), ["Chemistry"])
+        _ = try library.restoreTrash(id: trashed.id)
+        XCTAssertEqual(try library.recent(limit: 10).map(\.name), ["Cell biology", "Chemistry"])
+    }
+
     // MARK: Links and tags
 
     func testResolveBacklinksAndUnlinkedMentions() throws {
