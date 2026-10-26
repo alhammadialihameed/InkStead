@@ -243,7 +243,7 @@ struct SyncSettingsView: View {
                 try await Task.detached(priority: .userInitiated) { try backend.revokeDevice(id: id) }.value
                 store.show(L10n.tr("\(device.name) can no longer sync"))
             } catch {
-                store.errorMessage = error.localizedDescription
+                store.errorMessage = error.userMessage
             }
             await loadDevices()
         }

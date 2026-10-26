@@ -333,7 +333,7 @@ private struct LibraryReplaceConfirmation: ViewModifier {
                     }
                     flow.isDone = true
                 } catch {
-                    if !flow.isCancelled { flow.failure = error.localizedDescription }
+                    if !flow.isCancelled { flow.failure = error.userMessage }
                 }
                 flow.pending = nil
                 flow.waiting = nil

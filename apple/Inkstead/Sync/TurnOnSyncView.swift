@@ -260,7 +260,7 @@ struct RecoveryCodeView: View {
             code = try await Task.detached(priority: .userInitiated) { try backend.recoveryCode() }.value
         } catch {
             failed = true
-            store.errorMessage = error.localizedDescription
+            store.errorMessage = error.userMessage
         }
     }
 }

@@ -126,7 +126,7 @@ final class MarkdownEditorModel {
             externalRevision += 1
             afterChange()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -270,7 +270,7 @@ final class MarkdownEditorModel {
             try note.save()
             isDirty = false
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -287,7 +287,7 @@ final class MarkdownEditorModel {
             try reopen(at: entry)
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return false
         }
     }
@@ -297,7 +297,7 @@ final class MarkdownEditorModel {
         do {
             try reopen(at: try library.item(newPath))
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -374,7 +374,7 @@ final class MarkdownEditorModel {
             let entry = try library.createNote(in: folder, title: name)
             return entry.path
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return nil
         }
     }
@@ -417,7 +417,7 @@ final class MarkdownEditorModel {
             try other.save()
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return false
         }
     }

@@ -317,7 +317,7 @@ struct AddDeviceView: View {
             offer = try await Task.detached(priority: .userInitiated) { try backend.pairingOffer() }.value
         } catch {
             offer = nil
-            failure = error.localizedDescription
+            failure = error.userMessage
         }
     }
 
@@ -336,7 +336,7 @@ struct AddDeviceView: View {
             }
         } catch {
             answering = nil
-            answerFailure = error.localizedDescription
+            answerFailure = error.userMessage
         }
     }
 

@@ -99,7 +99,7 @@ private struct NoteLoader: View {
             do {
                 model = try MarkdownEditorModel(library: library, path: ref.path, line: ref.line, heading: ref.heading)
             } catch {
-                failure = error.localizedDescription
+                failure = error.userMessage
             }
         }
     }
@@ -666,7 +666,7 @@ private struct LinkPicker: View {
             model.completeLink(with: LibraryPath.stem(entry.path))
             store.changed()
         } catch {
-            model.errorMessage = error.localizedDescription
+            model.errorMessage = error.userMessage
         }
     }
 }

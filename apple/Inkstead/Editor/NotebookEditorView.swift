@@ -44,7 +44,7 @@ struct NotebookEditorScreen: View {
                 if let startPageID { opened.go(toPage: startPageID) }
                 model = opened
             } catch {
-                failure = error.localizedDescription
+                failure = error.userMessage
             }
         }
     }

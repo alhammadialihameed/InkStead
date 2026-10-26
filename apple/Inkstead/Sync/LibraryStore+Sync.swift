@@ -259,7 +259,7 @@ extension LibraryStore {
             AppSettings.shared.attach(backend)
             return code
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return nil
         }
     }
@@ -269,7 +269,7 @@ extension LibraryStore {
         do {
             try backend.disableSync()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
         refreshSyncStatus()
     }

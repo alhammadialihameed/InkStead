@@ -132,7 +132,7 @@ final class LibraryStore {
             attachIndex()
             startSync()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
         }
     }
 
@@ -250,7 +250,7 @@ final class LibraryStore {
             changed()
             return result
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage
             return nil
         }
     }
