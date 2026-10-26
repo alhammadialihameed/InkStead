@@ -6,7 +6,7 @@ import { util } from '@kit.ArkTS';
 import { DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { bytesOf, openInkDocument } from '../core/DocumentBridge';
-import { normHighlight, normHit, normOutline } from './DocModel';
+import { closeDocument, normHighlight, normHit, normOutline } from './DocModel';
 import {
   cfiInner,
   cfiSpineIndex,
@@ -346,8 +346,14 @@ export class EpubSession {
     }
   }
 
+  /** Like save, and the core always writes the reading position (Book.epub.md). */
   close(): void {
-    this.save();
+    this.flushPosition();
+    try {
+      closeDocument(this.doc);
+    } catch (e) {
+      this.fail('close', e);
+    }
   }
 
   private fail(call: string, e: Object): void {

@@ -23,6 +23,7 @@ import {
 import { appLibrary, errorText, isNativeLibrary, libraryRootPath } from '../core/CoreBridge';
 import { bytesOf, coreBytes, openInkDocument } from '../core/DocumentBridge';
 import {
+  closeDocument,
   normField,
   normHighlight,
   normHit,
@@ -30,6 +31,8 @@ import {
   normRect,
   normRun,
   normSize,
+  readingPageOf,
+  recordReadingPage,
   toCorePage
 } from './DocModel';
 import { PkOverlay } from './PdfKitDuck';
@@ -101,6 +104,8 @@ export class PdfSession {
   private redoSteps: InkStep[] = [];
   private saveTimer: number = -1;
   private dirty: boolean = false;
+  /** The page being read (0-based), -1 until the reader reports one. */
+  private readPage: number = -1;
 
   private constructor(lib: InkLibrary, path: string, doc: InkDocument, native: boolean) {
     this.lib = lib;
@@ -777,9 +782,52 @@ export class PdfSession {
     }
   }
 
+  /** The core's reading page (DOC-01), -1 when there is none. */
+  readingPage(): number {
+    try {
+      const p = readingPageOf(this.doc);
+      return p >= 0 && p < this.pageCount ? p : -1;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'doc: readingPage: %{public}s', errorText(e));
+      return -1;
+    }
+  }
+
+  /** The reader is on this page now; it goes into File.pdf.md with the next save or close. */
+  setReadingPage(page: number): void {
+    if (page < 0 || page === this.readPage) {
+      return;
+    }
+    this.readPage = page;
+    try {
+      recordReadingPage(this.doc, page);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'doc: setReadingPage: %{public}s', errorText(e));
+    }
+  }
+
+  /** Saves the ink, then closes the document, which also writes the reading position. */
   close(): void {
-    this.dirty = true;
-    this.saveNow();
+    if (this.saveTimer >= 0) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = -1;
+    }
+    this.dirty = false;
+    this.inkPages.forEach((ink: InkPage) => {
+      try {
+        ink.save();
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'doc: ink save: %{public}s', errorText(e));
+      }
+    });
+    try {
+      if (this.readPage >= 0) {
+        recordReadingPage(this.doc, this.readPage);
+      }
+      closeDocument(this.doc);
+    } catch (e) {
+      this.fail('close', e);
+    }
     this.kit?.close();
     this.kit = undefined;
     this.bitmaps = [];

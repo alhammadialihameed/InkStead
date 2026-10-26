@@ -29,6 +29,7 @@ import {
   MARGIN_DEFAULT_FRACTION,
   parentOf,
   parsePageInput,
+  pdfStartPage,
   sortHighlights
 } from './DocModel';
 import { DocSidebar } from './DocSidebar';
@@ -140,11 +141,13 @@ export struct PdfReader {
         this.failed = 'empty';
       }
       LibraryApi.of(getContext(this)).markOpened(this.docPath);
-      const start = this.initialPage >= 0 ? this.initialPage : this.handoffPage();
+      // A #page link or jump first, then another device's newer position, then the last one read.
+      const start = pdfStartPage(this.initialPage, this.handoffPage(), s.readingPage(), s.pageCount);
       if (start > 0) {
-        this.view.goToPage(Math.min(start, s.pageCount - 1), 0);
+        this.view.goToPage(start, 0);
         this.page = start;
       }
+      s.setReadingPage(start);
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'pdf: open %{public}s failed: %{public}s', this.docPath, errorText(e));
       this.failed = errorText(e);
@@ -809,6 +812,7 @@ export struct PdfReader {
     this.page = p;
     this.canUndo = this.session?.canUndo() ?? false;
     this.canRedo = this.session?.canRedo() ?? false;
+    this.session?.setReadingPage(p);
     if (p !== this.reportedPage) {
       this.reportedPage = p;
       // SYN-11: other devices can continue at this page. The page id of a PDF is its number.

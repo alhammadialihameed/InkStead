@@ -8,6 +8,7 @@ import {
   FieldKind,
   FormField,
   Highlight,
+  InkDocument,
   LibraryItem,
   OutlineEntry,
   TextRun
@@ -455,5 +456,50 @@ export function decodeScriptResult(result: string | undefined | null): string {
     return typeof v === 'string' ? v as string : `${v}`;
   } catch (e) {
     return result;
+  }
+}
+
+// Reading position (DOC-01)
+
+/**
+ * The page a PDF opens at (0-based, app numbering): a requested page (a #page link or a jump)
+ * when it is in the document, else another device's newer position (handoff), else the core's
+ * reading page from File.pdf.md, else the first page. -1 means "none" for each input.
+ */
+export function pdfStartPage(requested: number, handoff: number, reading: number, pageCount: number): number {
+  const inRange = (p: number): boolean => p >= 0 && p < pageCount;
+  if (inRange(requested)) {
+    return requested;
+  }
+  if (inRange(handoff)) {
+    return handoff;
+  }
+  if (inRange(reading)) {
+    return reading;
+  }
+  return 0;
+}
+
+/** The core's reading page in app numbering, -1 when there is none or the core lacks the call. */
+export function readingPageOf(doc: InkDocument): number {
+  if (typeof doc.readingPage !== 'function') {
+    return -1;
+  }
+  return fromCorePage(doc.readingPage());
+}
+
+/** Records the page being read; a no-op on a core without the call. */
+export function recordReadingPage(doc: InkDocument, page: number): void {
+  if (page >= 0 && typeof doc.setReadingPage === 'function') {
+    doc.setReadingPage(toCorePage(page));
+  }
+}
+
+/** close() writes the reading position too; a core without it gets save(). */
+export function closeDocument(doc: InkDocument): void {
+  if (typeof doc.close === 'function') {
+    doc.close();
+  } else {
+    doc.save();
   }
 }
