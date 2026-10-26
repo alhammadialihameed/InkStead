@@ -25,6 +25,20 @@ struct TurnOnSyncView: View {
     }
 
     var body: some View {
+        // The code replaces the form instead of being pushed: turning sync on
+        // swaps the Sync and devices list, which removes the link to this
+        // screen, and a destination pushed from here then never settles.
+        if let recoveryCode {
+            RecoveryCodeView(mode: .firstTime(recoveryCode)) {
+                // Back to Sync and devices, which now shows the status.
+                dismiss()
+            }
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -85,12 +99,6 @@ struct TurnOnSyncView: View {
         .navigationTitle(Text("Turn on sync"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if server.isEmpty { focus = .server } }
-        .navigationDestination(item: $recoveryCode) { code in
-            RecoveryCodeView(mode: .firstTime(code)) {
-                // Back to Sync and devices, which now shows the status.
-                dismiss()
-            }
-        }
     }
 
     private func connect() {
