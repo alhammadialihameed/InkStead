@@ -91,6 +91,9 @@ enum MarkdownText {
     /// The text of an unfinished `[[` link right before `location`, or nil.
     /// "[[Bio" gives "Bio"; a closed link or a line break gives nil.
     static func openWikilinkQuery(in text: NSString, before location: Int) -> (query: String, start: Int)? {
+        // UIKit reports the new selection before the text change reaches the
+        // model, so the location can run past the end of the text it has.
+        let location = min(max(0, location), text.length)
         let line = lineRange(in: text, at: location)
         let prefix = text.substring(with: NSRange(location: line.location, length: max(0, location - line.location))) as NSString
         let open = prefix.range(of: "[[", options: .backwards)

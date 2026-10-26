@@ -36,6 +36,8 @@ final class MarkdownSyntaxTests: XCTestCase {
         XCTAssertEqual(open.query, "Cel")
         XCTAssertEqual(open.start, 6)
         XCTAssertNil(MarkdownText.openWikilinkQuery(in: "See [[Cells]] now" as NSString, before: 17))
+        // A selection past the end (UIKit reports it before the text changes).
+        XCTAssertEqual(MarkdownText.openWikilinkQuery(in: text, before: text.length + 1)?.query, "Cel")
     }
 
     func testLines() {
