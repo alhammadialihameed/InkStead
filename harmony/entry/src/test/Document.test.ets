@@ -5,6 +5,7 @@ import { DocBookmark, DocHit, DocRect, DocSize, FormField, Highlight, LibraryIte
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   clampZoom,
+  closeDocument,
   currentOutlineIndex,
   decodeScriptResult,
   docKindOfPath,
@@ -18,6 +19,9 @@ import {
   normalizeWebUrl,
   paletteIndex,
   parsePageInput,
+  pdfStartPage,
+  readingPageOf,
+  recordReadingPage,
   toCorePage,
   visibleOutline,
   webImportFailureOf,
@@ -423,6 +427,38 @@ export default function documentTest() {
       expect(md.indexOf('Aantekeningen') >= 0).assertTrue();
       expect(md.indexOf('smallest unit') >= 0).assertTrue();
       doc.close();
+    });
+
+    it('picksTheStartPage', 0, () => {
+      // A #page link or jump wins, then another device's position, then the last page read.
+      expect(pdfStartPage(1, 2, 0, 3)).assertEqual(1);
+      expect(pdfStartPage(-1, 2, 1, 3)).assertEqual(2);
+      expect(pdfStartPage(-1, -1, 1, 3)).assertEqual(1);
+      expect(pdfStartPage(7, 9, 5, 3)).assertEqual(0);
+      expect(pdfStartPage(-1, -1, -1, 0)).assertEqual(0);
+    });
+
+    it('keepsTheReadingPageAcrossClose', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      expect(readingPageOf(doc)).assertEqual(-1);
+      recordReadingPage(doc, 2);
+      closeDocument(doc);
+      // Reopened, the PDF starts where it was left.
+      const again = lib.openDocument('Cell biology.pdf');
+      expect(readingPageOf(again)).assertEqual(2);
+      expect(pdfStartPage(-1, -1, readingPageOf(again), again.pageCount())).assertEqual(2);
+      recordReadingPage(again, -1);
+      expect(readingPageOf(again)).assertEqual(2);
+    });
+
+    it('closesAnEpubWithItsPosition', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('A Short History of Timekeeping.epub');
+      doc.setEpubPosition({ href: 'OEBPS/text/ch2.xhtml', cfi: '{}', progression: 0.6 });
+      closeDocument(doc);
+      const loc = lib.openDocument('A Short History of Timekeeping.epub').epubPosition();
+      expect(loc === undefined || loc === null ? '' : loc.href).assertEqual('OEBPS/text/ch2.xhtml');
     });
 
     it('makesWebPageMarkdown', 0, () => {
