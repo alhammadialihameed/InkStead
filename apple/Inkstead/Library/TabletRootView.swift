@@ -44,6 +44,7 @@ struct TabletRootView: View {
             SettingsView(page: sheet.page)
                 .environment(store)
                 .inkThemed()
+                .pairingRequestPrompt(store, isCovering: true)
         }
     }
 }

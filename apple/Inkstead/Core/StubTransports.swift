@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+// Same Wi-Fi and own cloud as the stub core fakes them. With LAN sync on and
+// the app in front, one other tablet is always "on the same Wi-Fi". Cloud
+// sign-in never opens a browser: the request points at a local redirect, and
+// finishing it simply turns the provider on.
+
+extension StubLibraryBackend {
+    /// The tablet the stub pretends to see on the network.
+    static let fakeLanPeer = LanDevice(id: "d-stub-lan-peer", name: "Galaxy Tab S9 FE", connected: true)
+
+    static func stubLanPeers(_ state: StubSyncState) -> [LanDevice] {
+        guard state.enabled, state.lanEnabled, state.online, !state.paused else { return [] }
+        return [fakeLanPeer]
+    }
+
+    static func stubTransports(_ state: StubSyncState) -> [SyncTransport] {
+        guard state.enabled else { return [] }
+        var transports: [SyncTransport] = []
+        if state.server != nil { transports.append(.server) }
+        if !stubLanPeers(state).isEmpty { transports.append(.lan) }
+        transports += CloudService.allCases.filter { state.clouds.contains($0) }.map(\.transport)
+        return transports
+    }
+
+    func isLanEnabled() -> Bool {
+        locked { syncState.lanEnabled }
+    }
+
+    func setLanEnabled(_ enabled: Bool) {
+        LanPreference.isEnabled = enabled
+        let changed: Bool = locked {
+            defer { syncState.lanEnabled = enabled }
+            return syncState.lanEnabled != enabled
+        }
+        if changed { events.post(LibraryEvent(kind: .status, path: nil)) }
+    }
+
+    func lanPeers() -> [LanDevice] {
+        locked { Self.stubLanPeers(syncState) }
+    }
+
+    func enableLanOnlySync(deviceName: String, platform: String) throws -> SyncInfo {
+        startStubSync(deviceName: deviceName, platform: platform)
+        setLanEnabled(true)
+        events.post(LibraryEvent(kind: .status, path: nil))
+        return syncStatus()
+    }
+
+    func cloudAuthStart(_ service: CloudService, clientID: String, redirectURI: String) throws -> CloudSignInRequest {
+        guard !clientID.isEmpty else { throw StubError.invalid("no client id for \(service.name)") }
+        guard var components = URLComponents(string: redirectURI), components.scheme != nil else {
+            throw StubError.invalid("redirect URI \(redirectURI)")
+        }
+        let state = UUID().uuidString.lowercased()
+        locked { syncState.cloudAuth[state] = service }
+        components.queryItems = [URLQueryItem(name: "code", value: "stub"), URLQueryItem(name: "state", value: state)]
+        guard let url = components.url else { throw StubError.invalid("redirect URI \(redirectURI)") }
+        return CloudSignInRequest(url: url, state: state)
+    }
+
+    func cloudAuthFinish(redirectURL: String) throws -> SyncInfo {
+        guard let items = URLComponents(string: redirectURL)?.queryItems,
+              let state = items.first(where: { $0.name == "state" })?.value else {
+            throw StubError.invalid("redirect without a state")
+        }
+        if let error = items.first(where: { $0.name == "error" })?.value {
+            throw StubError.invalid("sign-in refused: \(error)")
+        }
+        let service: CloudService = try locked {
+            guard let service = syncState.cloudAuth.removeValue(forKey: state) else {
+                throw StubError.invalid("unknown sign-in")
+            }
+            return service
+        }
+        startStubSync(deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform)
+        locked { _ = syncState.clouds.insert(service) }
+        events.post(LibraryEvent(kind: .status, path: nil))
+        return syncStatus()
+    }
+
+    func disableCloudSync(_ service: CloudService) throws {
+        locked {
+            syncState.clouds.remove(service)
+            // Nothing left to sync through: the fake sync stops.
+            if syncState.server == nil && syncState.clouds.isEmpty && !syncState.lanEnabled {
+                syncState.enabled = false
+                syncState.devices = []
+            }
+        }
+        events.post(LibraryEvent(kind: .status, path: nil))
+    }
+
+    /// Turns the fake sync on without a server, keeping it when it already runs.
+    private func startStubSync(deviceName: String, platform: String) {
+        locked {
+            if !syncState.enabled {
+                syncState.recoveryCode = Self.makeCode(groups: 12)
+                syncState.devices = [
+                    SyncDevice(id: SyncIdentity.deviceID, name: deviceName, platform: platform, lastSeenMs: nowMs(), isThisDevice: true)
+                ]
+            }
+            syncState.enabled = true
+            syncState.lastSyncedMs = nowMs()
+        }
+    }
+}

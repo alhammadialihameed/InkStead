@@ -135,3 +135,20 @@ The server stores and forwards: space and person ids, device public keys, docume
 - Resumable blob uploads; blobs above 256 MiB.
 - More than one person in a space (sharing).
 - Version markers.
+
+## Transports (SYN-09, SYN-29)
+
+From M2b part 2 a library syncs through any of: the server, devices on the same network ([lan-sync.md](lan-sync.md)) and the person's Google Drive or Dropbox ([cloud-sync.md](cloud-sync.md)). `enable_sync("")` (or `"lan"`) turns sync on without a server.
+
+All transports carry the same envelopes:
+
+- **Sealing.** Local updates still go to the outbox. The sealer merges the unsealed rows per document, gives each a `client_msg_id` and builds its envelope once, into `mesh.sqlite` (next to `sync.json`; tables `env(sender, msg, own, data)` and `meta`). With a server the outbox row keeps its `client_msg_id` until the server acknowledges it; without one it is removed.
+- **Ingest.** Envelopes from the server, a LAN peer or a cloud folder are checked the same way (space, a member as sender, signature, key, tag), then those whose `(sender, client_msg_id)` is already in `mesh.sqlite` are skipped and the rest applied as one batch and stored. So a change that arrives twice is applied once, and a device can pass on what it got from others.
+- **Members.** Without a server nobody keeps the signed device-list chain. Each device keeps a roster instead: a set of the same identity-signed device-list entries plus identity-signed keyboxes (format in [cloud-sync.md](cloud-sync.md#layout)), merged whenever two devices meet. A `REMOVE` entry wins. With a server the members are the roster and the server's list together.
+- **Baseline.** When `mesh.sqlite` is new, the device writes the full state of every document as its own envelopes once, so a device that joins over the LAN or a cloud folder gets everything.
+- **Adding a device** without a server: a LAN offer (QR code with addresses) or a cloud join request. Both end in the same `pairing_request()` and `answer_pairing(accept)` on the existing device and the same `JoinPending` on the new one.
+- **Removing a device** without a server: `revoke_device` adds a `REMOVE` entry and the next epoch's key, sealed in keyboxes for the remaining devices, to the roster; the roster travels over the LAN and in the cloud folders.
+
+`sync_status()` adds `transports` (connected now) and `lan_peers`. Without a server `state` is `Online` while any transport is connected, otherwise the cloud link's state or `Offline`; `pending` adds own envelopes no transport has delivered; `device_count` counts the roster. `disable_sync()` also deletes `mesh.sqlite` and `cloud.json`.
+
+Not done yet for these transports: files (blobs) travel only through a server; recovery codes need a server; the version vectors assume each device's envelopes arrive in order (a Merkle-style comparison as a fallback is left for later); LAN sessions and cloud folders are not compacted.

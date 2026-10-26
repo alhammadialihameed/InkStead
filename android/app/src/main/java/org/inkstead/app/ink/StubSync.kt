@@ -3,15 +3,22 @@
 package org.inkstead.app.ink
 
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.LibraryChange
+import org.inkstead.app.library.LanAdapter
+import org.inkstead.app.library.LanPeer
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibrarySync
+import org.inkstead.app.library.LibraryTransports
 import org.inkstead.app.library.PairingOffer
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.Transport
+import org.inkstead.app.library.TransportText
 import java.net.URLEncoder
 import java.security.SecureRandom
 import java.util.Timer
@@ -22,12 +29,16 @@ import kotlin.concurrent.schedule
  * lets the sync screens run without the native core. Nothing is sent anywhere. A pairing offer
  * is answered by a made-up device [PAIRING_DELAY_MS] later (through [schedule]), which can then
  * be added or turned away; an added device only shows up in the device list.
+ *
+ * LAN and own cloud (M2b part 2): with LAN sync on it always sees one made-up device nearby,
+ * and signing in to a cloud succeeds for any redirect that carries the state it handed out. It
+ * never uses the network or the platform's discovery.
  */
 class StubSync(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Runs the block after the delay in ms, on any thread. */
     private val schedule: (Long, () -> Unit) -> Unit = { delayMs, block -> timer.schedule(delayMs) { block() } },
-) : LibrarySync {
+) : LibrarySync, LibraryTransports {
     private var observer: LibraryObserver? = null
     private var status = SyncStatus.Off
     private var deviceName = ""
@@ -40,6 +51,10 @@ class StubSync(
 
     /** Bumped by every offer, so an answer to an older offer is dropped. */
     private var offerRound = 0
+    private var lanEnabled = true
+    private var lanAdapter: LanAdapter? = null
+    private val clouds = LinkedHashSet<CloudProvider>()
+    private val authStates = HashMap<String, CloudProvider>()
 
     @Synchronized
     override fun setObserver(observer: LibraryObserver?) {
@@ -52,7 +67,18 @@ class StubSync(
     }
 
     @Synchronized
-    override fun syncStatus(): SyncStatus = status
+    override fun syncStatus(): SyncStatus = decorated()
+
+    /** [status] with the transports and peers filled in. Call with the lock held. */
+    private fun decorated(): SyncStatus {
+        if (!status.isOn) return status
+        val transports = buildList {
+            if (TransportText.serverOf(status) != null && online) add(Transport.Server)
+            if (lanEnabled) add(Transport.Lan)
+            if (online) clouds.forEach { add(TransportText.transportOf(it)) }
+        }
+        return status.copy(transports = transports, lanPeers = if (lanEnabled) 1 else 0)
+    }
 
     override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus {
         require(serverUrl.isNotBlank()) { "A server address is needed." }
@@ -68,7 +94,7 @@ class StubSync(
                 deviceCount = 1 + others.size,
                 message = null,
             )
-            status
+            decorated()
         }
         notifyStatus()
         return result
@@ -79,6 +105,7 @@ class StubSync(
             status = SyncStatus.Off
             request = null
             offerRound++
+            clouds.clear()
         }
         notifyStatus()
     }
@@ -186,6 +213,75 @@ class StubSync(
     /** There is no other device, so there is never anything to continue. */
     override fun handoff(): Handoff? = null
 
+    // LAN and own cloud (M2b part 2)
+
+    @Synchronized
+    override fun setLanAdapter(adapter: LanAdapter?) {
+        // Kept only so tests can see it was set: the stub never advertises a made-up library.
+        lanAdapter = adapter
+    }
+
+    @Synchronized
+    fun lanAdapter(): LanAdapter? = lanAdapter
+
+    override fun setLanEnabled(enabled: Boolean) {
+        val changed = synchronized(this) { (lanEnabled != enabled).also { lanEnabled = enabled } }
+        if (changed) notifyStatus()
+    }
+
+    @Synchronized
+    override fun lanPeers(): List<LanPeer> =
+        if (status.isOn && lanEnabled) listOf(LanPeer(deviceId = LAN_PEER, name = LAN_PEER_NAME, connected = true)) else emptyList()
+
+    @Synchronized
+    override fun cloudAuthStart(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest {
+        val request = authRequest(provider, clientId, redirectUri)
+        authStates[request.state] = provider
+        return request
+    }
+
+    override fun cloudAuthFinish(redirectUrl: String, deviceName: String, platform: String): SyncStatus {
+        val provider = synchronized(this) { takeAuth(redirectUrl) }
+        return enableCloud(provider, deviceName, platform)
+    }
+
+    /** Syncs through [provider], turning sync on first when it was off. */
+    internal fun enableCloud(provider: CloudProvider, deviceName: String, platform: String): SyncStatus {
+        val result = synchronized(this) {
+            if (!status.isOn) {
+                this.deviceName = deviceName
+                this.platform = platform
+                if (recovery == null) recovery = randomCode(12)
+                status = SyncStatus(
+                    state = if (online) SyncState.Online else SyncState.Offline,
+                    server = null,
+                    pending = 0,
+                    lastSyncedMs = clock(),
+                    deviceCount = 1 + others.size,
+                    message = null,
+                )
+            }
+            clouds += provider
+            decorated()
+        }
+        notifyStatus()
+        return result
+    }
+
+    override fun disableCloudSync(provider: CloudProvider) {
+        val changed = synchronized(this) { clouds.remove(provider) }
+        if (changed) notifyStatus()
+    }
+
+    /** The provider a redirect belongs to; throws for a cancelled sign-in or an unknown state. */
+    private fun takeAuth(redirectUrl: String): CloudProvider {
+        require(TransportText.isOAuthRedirect(redirectUrl)) { "This is not a sign-in redirect." }
+        val state = TransportText.queryParam(redirectUrl, "state")
+        val provider = state?.let { authStates.remove(it) } ?: throw IllegalStateException("This sign-in has expired. Try again.")
+        if (TransportText.isOAuthError(redirectUrl)) throw IllegalStateException("Sign-in was cancelled.")
+        return provider
+    }
+
     private fun checkOn(): SyncStatus {
         check(status.isOn) { "Sync is off." }
         return status
@@ -200,12 +296,23 @@ class StubSync(
 
         /** The name of the made-up new device. */
         const val STUB_NEW_DEVICE = "Galaxy Tab S9"
+        const val LAN_PEER = "d-stub-nearby"
+        const val LAN_PEER_NAME = "Tablet nearby"
         private const val CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
         private val random = SecureRandom()
         private val timer by lazy { Timer("inkstead-stub-sync", true) }
 
         /** [count] random decimal digits, as in a confirmation code. */
         fun randomDigits(count: Int): String = (0 until count).map { '0' + random.nextInt(10) }.joinToString("")
+
+        /** A made-up sign-in page; the app opens it like a real one. */
+        fun authRequest(provider: CloudProvider, clientId: String, redirectUri: String): CloudAuthRequest {
+            require(clientId.isNotBlank()) { "Not configured in this build." }
+            val state = randomCode(4).replace("-", "")
+            val url = "https://stub.invalid/oauth?provider=" + provider.name +
+                "&redirect_uri=" + URLEncoder.encode(redirectUri, "UTF-8") + "&state=" + state
+            return CloudAuthRequest(url = url, state = state)
+        }
 
         /** [groups] groups of four Crockford base32 characters, joined with "-". */
         fun randomCode(groups: Int): String =

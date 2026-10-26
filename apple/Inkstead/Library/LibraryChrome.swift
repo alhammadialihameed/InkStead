@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What every shell (iPad and iPhone) puts around the library: the editors
 /// full screen over it, Quick Look for other files, the quick switcher,
-/// errors, and a reindex when the app comes back. The toast is placed by each
+/// errors, a device asking to be added, and a reindex when the app comes back. The toast is placed by each
 /// shell and editor, above their bottom bars.
 private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
@@ -64,6 +64,7 @@ private struct LibraryChrome: ViewModifier {
                 }
                 .environment(store)
                 .inkThemed()
+                .pairingRequestPrompt(store, isCovering: true)
             }
             .quickLookPreview(fileURL)
             .sheet(isPresented: $store.showsQuickSwitcher, onDismiss: {
@@ -76,6 +77,7 @@ private struct LibraryChrome: ViewModifier {
                     .environment(store)
                     .inkThemed()
             }
+            .pairingRequestPrompt(store)
             .alert(
                 Text("Something went wrong"),
                 isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })

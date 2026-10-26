@@ -56,19 +56,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يتصل Inkstead بخادم المزامنة الخاص بك عندما يعمل على شبكتك المنزلية."
+            "value" : "يعثر Inkstead على أجهزتك الأخرى وعلى خادم المزامنة الخاص بك على شبكتك المحلية."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead connects to your own sync server when it runs on your home network."
+            "value" : "Inkstead finds your other devices and your own sync server on your local network."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead maakt verbinding met je eigen syncserver als die op je thuisnetwerk draait."
+            "value" : "Inkstead vindt je andere apparaten en je eigen syncserver op je lokale netwerk."
           }
         }
       }

@@ -30,8 +30,8 @@ use yrs::updates::encoder::Encode;
 
 use super::config::SyncConfig;
 use super::crypto::{
-    decrypt, decrypt_detached_nonce, doc_tag, encrypt, encrypt_detached_nonce, library_subkey,
-    pack_payload, person_meta_key, subkey, unpack_payload, verify,
+    decrypt, doc_tag, encrypt, encrypt_detached_nonce, library_subkey, pack_payload,
+    person_meta_key, subkey, verify,
 };
 use super::http::{Api, DeviceList};
 use super::{DeviceInfo, SyncState, SyncStatus};
@@ -97,7 +97,7 @@ pub(crate) struct Engine {
     pub(crate) data_dir: PathBuf,
     pub(crate) cfg: RwLock<SyncConfig>,
     pub(crate) api: Api,
-    cache: Arc<Cache>,
+    pub(crate) cache: Arc<Cache>,
     wake: Arc<Notify>,
     control: Notify,
     online: AtomicBool,
@@ -111,6 +111,11 @@ pub(crate) struct Engine {
     blobs_again: AtomicBool,
     /// A new device waiting for this device's user (SYN-06).
     pub(crate) pairing: Mutex<Option<super::pairing::Pending>>,
+    /// What every transport shares: sealed envelopes, the roster, the LAN
+    /// and cloud links.
+    pub(crate) mesh: super::mesh::Mesh,
+    /// The library's outbox signal; the sealer waits on it.
+    outbox: Arc<Notify>,
 }
 
 impl Engine {
@@ -119,7 +124,13 @@ impl Engine {
         data_dir: PathBuf,
         cfg: SyncConfig,
     ) -> Result<Arc<Engine>> {
-        let api = Api::new(&cfg.shared.server_url)?;
+        let api = if cfg.shared.server_url.is_empty() {
+            // No server: the address is never used.
+            Api::new("http://127.0.0.1")?
+        } else {
+            Api::new(&cfg.shared.server_url)?
+        };
+        let mesh = super::mesh::Mesh::open(&data_dir)?;
         let (live, _) = watch::channel(false);
         let devices = lib
             .cache
@@ -131,7 +142,7 @@ impl Engine {
             cfg: RwLock::new(cfg),
             api,
             cache: Arc::clone(&lib.cache),
-            wake: Arc::clone(&lib.hub.outbox_wake),
+            wake: Arc::new(Notify::new()),
             control: Notify::new(),
             online: AtomicBool::new(true),
             paused: AtomicBool::new(false),
@@ -146,9 +157,12 @@ impl Engine {
             blobs_busy: AtomicBool::new(false),
             blobs_again: AtomicBool::new(false),
             pairing: Mutex::new(None),
+            mesh,
+            outbox: Arc::clone(&lib.hub.outbox_wake),
         });
         let run = Arc::clone(&engine);
         super::runtime().spawn(async move { run.run().await });
+        super::mesh::start(&engine);
         Ok(engine)
     }
 
@@ -181,6 +195,7 @@ impl Engine {
     // Control from the app.
 
     pub(crate) fn stop(&self) {
+        self.mesh.stop();
         self.stopped.store(true, Ordering::SeqCst);
         self.control.notify_waiters();
         self.control.notify_one();
@@ -188,6 +203,8 @@ impl Engine {
 
     pub(crate) fn set_online(&self, online: bool) {
         self.online.store(online, Ordering::SeqCst);
+        self.mesh.online.store(online, Ordering::SeqCst);
+        self.mesh.wake_links();
         self.control.notify_waiters();
         self.control.notify_one();
     }
@@ -202,6 +219,8 @@ impl Engine {
         self.control.notify_waiters();
         self.control.notify_one();
         self.wake.notify_one();
+        self.outbox.notify_one();
+        self.mesh.wake_links();
     }
 
     /// Waits until the first catch-up after starting is done.
@@ -216,19 +235,49 @@ impl Engine {
 
     pub(crate) fn status(&self) -> SyncStatus {
         let inner = self.status.lock().unwrap_or_else(|e| e.into_inner());
-        let device_count = self
-            .devices
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .map_or(1, |d| d.active().count().max(1)) as u32;
+        let mut state = inner.state;
+        let mut message = inner.message.clone();
+        let mut transports = self.mesh.active();
+        if self.has_server() && inner.state == SyncState::Online {
+            transports.insert(0, super::transport::Transport::Server);
+        }
+        let device_count = if self.has_server() {
+            self.devices
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map_or(1, |d| d.active().count().max(1)) as u32
+        } else {
+            self.mesh.active_members(self).len().max(1) as u32
+        };
+        let pending = if self.has_server() {
+            self.cache.outbox_len()
+        } else {
+            self.cache.outbox_len() + self.mesh.pending(self)
+        };
+        if !self.has_server() && state != SyncState::Error {
+            // Without a server the chip follows the other transports.
+            let cloud = self.mesh.cloud_state();
+            state = if !transports.is_empty() {
+                SyncState::Online
+            } else if let Some((s, m)) = cloud {
+                if message.is_none() {
+                    message = m;
+                }
+                s
+            } else {
+                SyncState::Offline
+            };
+        }
         SyncStatus {
-            state: inner.state,
-            server: Some(self.api.base.clone()),
-            pending: self.cache.outbox_len(),
+            state,
+            server: self.has_server().then(|| self.api.base.clone()),
+            pending,
             last_synced_ms: inner.last_synced_ms,
             device_count,
-            message: inner.message.clone(),
+            message,
+            transports,
+            lan_peers: self.mesh.lan_peer_count(),
         }
     }
 
@@ -365,6 +414,10 @@ impl Engine {
     // The loop.
 
     async fn run(self: Arc<Self>) {
+        if !self.has_server() {
+            // LAN and cloud folders only: the mesh does the work.
+            return;
+        }
         let mut backoff = RETRY_FIRST;
         let mut outage: Option<Instant> = None;
         loop {
@@ -643,7 +696,7 @@ impl Engine {
         }
     }
 
-    fn next_msg_id(&self) -> Result<u64> {
+    pub(crate) fn next_msg_id(&self) -> Result<u64> {
         let next = match self.cache.get_i64(MSG_COUNTER_KEY) {
             Some(n) => n + 1,
             // A fresh cache: start far from ids an earlier cache used.
@@ -654,7 +707,7 @@ impl Engine {
     }
 
     /// Builds the envelope for one update.
-    fn envelope(
+    pub(crate) fn envelope(
         &self,
         cfg: &SyncConfig,
         doc: &str,
@@ -701,33 +754,10 @@ impl Engine {
         if session.inflight.len() >= WINDOW {
             return Ok(());
         }
-        let mut entries = self.cache.outbox(4 * WINDOW)?;
-        // Unsent updates of one document go out as one.
-        let mut unsent: HashMap<String, Vec<usize>> = HashMap::new();
-        for (i, e) in entries.iter().enumerate() {
-            if e.msg == 0 {
-                unsent.entry(e.doc.clone()).or_default().push(i);
-            }
-        }
-        if unsent.values().any(|v| v.len() > 1) {
-            let mut ids = Vec::new();
-            let mut merged = Vec::new();
-            let mut docs: Vec<(&String, &Vec<usize>)> = unsent.iter().collect();
-            docs.sort_by_key(|(_, v)| v[0]);
-            for (doc, idx) in docs {
-                let updates: Vec<&[u8]> = idx.iter().map(|&i| entries[i].data.as_slice()).collect();
-                let data = if updates.len() == 1 {
-                    updates[0].to_vec()
-                } else {
-                    yrs::merge_updates_v1(&updates)
-                        .map_err(|e| Error::Sync(format!("cannot merge updates: {e}")))?
-                };
-                ids.extend(idx.iter().map(|&i| entries[i].id));
-                merged.push((doc.clone(), data, entries[idx[0]].created));
-            }
-            self.cache.replace_outbox(&ids, &merged)?;
-            entries = self.cache.outbox(4 * WINDOW)?;
-        }
+        // Unsent updates are merged per document and sealed by the mesh,
+        // which gives each its client_msg_id.
+        super::mesh::seal(self)?;
+        let entries = self.cache.outbox(4 * WINDOW)?;
         let cfg = self.config();
         let mut bundle: Vec<pb::Envelope> = Vec::new();
         let mut bytes = 0;
@@ -740,13 +770,11 @@ impl Engine {
             {
                 continue;
             }
-            let msg = if entry.msg == 0 {
-                let msg = self.next_msg_id()?;
-                self.cache.set_outbox_msg(entry.id, msg)?;
-                msg
-            } else {
-                entry.msg
-            };
+            if entry.msg == 0 {
+                // Arrived after the sealing above; the next flush takes it.
+                continue;
+            }
+            let msg = entry.msg;
             let env = match self.envelope(&cfg, &entry.doc, &entry.data, msg) {
                 Ok(env) => env,
                 Err(_) => {
@@ -911,7 +939,7 @@ impl Engine {
     async fn receive(&self, entries: pb::Entries, live: bool) -> std::result::Result<(), End> {
         let mut cfg = self.config();
         let me = cfg.device().public.to_vec();
-        let mut updates: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut updates: Vec<super::mesh::Opened> = Vec::new();
         let mut refreshed_devices = false;
         let mut refreshed_keys = false;
         for env in &entries.entries {
@@ -930,15 +958,18 @@ impl Engine {
                 continue;
             }
             let known = self
-                .device_list()
-                .is_some_and(|l| l.devices.iter().any(|d| d.device_pk == env.sender_device));
+                .mesh
+                .active_members(self)
+                .contains_key(&env.sender_device);
             if !known && !refreshed_devices {
                 refreshed_devices = true;
                 let _ = self.refresh_devices().await;
             }
             if !self
-                .device_list()
-                .is_some_and(|l| l.devices.iter().any(|d| d.device_pk == env.sender_device))
+                .mesh
+                .members(self)
+                .iter()
+                .any(|m| m.device_pk == env.sender_device)
             {
                 continue;
             }
@@ -947,52 +978,29 @@ impl Engine {
                 let _ = self.refresh_keys().await;
                 cfg = self.config();
             }
-            let (Some(key), Some(tag_key)) = (cfg.shared.key(env.key_epoch), cfg.shared.tag_key())
-            else {
-                continue;
-            };
-            let aad = envelope_aad(
-                &env.space_id,
-                &env.doc_tag,
-                &env.sender_device,
-                env.client_msg_id,
-                env.key_epoch,
-                env.kind,
-            );
-            let Ok(payload) = decrypt_detached_nonce(
-                &library_subkey(&key, subkey::DOC),
-                &env.nonce,
-                &env.ciphertext,
-                &aad,
-            ) else {
-                continue;
-            };
-            let Some((doc, update_v2)) = unpack_payload(&payload) else {
-                continue;
-            };
-            // A message moved to another document by the server is refused.
-            if doc_tag(&tag_key, &doc).as_slice() != env.doc_tag.as_slice() {
-                continue;
-            }
-            let Ok(update) = yrs::Update::decode_v2(&update_v2) else {
+            // The server's copy and a LAN peer's copy of one message are
+            // the same message: the mesh applies it once.
+            let Some((doc, update)) = super::mesh::open_envelope(&cfg, env) else {
                 continue;
             };
             if live {
                 self.saw_device(&env.sender_device);
             }
-            updates.push((doc, update.encode_v1()));
+            updates.push(super::mesh::Opened {
+                env: env.clone(),
+                doc,
+                update,
+            });
         }
         if !updates.is_empty() {
-            let Some(lib) = self.lib() else {
+            if self.lib().is_none() {
                 return Err(End::Closed);
-            };
-            let applied = tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
-                .await
-                .map_err(|_| End::Failed("applying changes failed".into()))?;
-            if let Err(e) = applied {
-                return Err(End::Failed(format!(
-                    "Changes from another device could not be saved: {e}"
-                )));
+            }
+            if let Err(e) = super::mesh::ingest_opened(self, updates).await {
+                return Err(End::Failed(match e {
+                    Error::Sync(m) => m,
+                    other => other.to_string(),
+                }));
             }
             self.run_blobs();
         }
@@ -1006,6 +1014,10 @@ impl Engine {
 
     /// Uploads and downloads files in the background (SYN-18).
     pub(crate) fn run_blobs(&self) {
+        if !self.has_server() {
+            // Files travel through the server only for now.
+            return;
+        }
         let Some(lib) = self.lib() else { return };
         if self.blobs_busy.swap(true, Ordering::SeqCst) {
             self.blobs_again.store(true, Ordering::SeqCst);
@@ -1029,6 +1041,46 @@ impl Engine {
             }
             engine.blobs_busy.store(false, Ordering::SeqCst);
         });
+    }
+}
+
+impl Engine {
+    /// True when this library syncs through a server.
+    pub(crate) fn has_server(&self) -> bool {
+        !self
+            .cfg
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .shared
+            .server_url
+            .is_empty()
+    }
+
+    /// The state of the server connection alone.
+    pub(crate) fn server_state(&self) -> SyncState {
+        self.status.lock().unwrap_or_else(|e| e.into_inner()).state
+    }
+
+    /// New envelopes for the server connection.
+    pub(crate) fn wake_server(&self) {
+        if self.has_server() {
+            self.wake.notify_one();
+        }
+    }
+
+    /// The library's outbox signal.
+    pub(crate) fn outbox_wake(&self) -> Arc<Notify> {
+        Arc::clone(&self.outbox)
+    }
+
+    /// A LAN peer or cloud folder caught up: like the server's first
+    /// catch-up for `wait_live`.
+    pub(crate) fn mark_live(&self) {
+        let _ = self.live.send(true);
+    }
+
+    pub(crate) fn mark_synced(&self) {
+        self.synced();
     }
 }
 

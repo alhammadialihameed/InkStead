@@ -16,10 +16,18 @@ val hasCoreBindings: Boolean = providers
         listOf(
             "strokeOutline", "markdownSpans", "listFolder", "quickSwitch",
             "openLibraryWith", "startJoin", "answerPairing", "syncStatus", "takeRemoteEdits",
+            // M2b part 2: LAN and own cloud sync.
+            "setLanAdapter", "cloudAuthStart", "startJoinFromCloud",
         ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
+
+/** A Gradle property as a Java string literal for BuildConfig; "" when it is not set. */
+fun buildConfigString(property: String): String {
+    val value = providers.gradleProperty(property).orNull.orEmpty().trim()
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
 
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
@@ -33,6 +41,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Own cloud sync (SYN-29) and Inkstead Sync. Empty means the option shows as "Not
+        // configured in this build". Set them in ~/.gradle/gradle.properties (see README).
+        buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString("inkstead.googleDriveClientId"))
+        buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
+        buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
     }
 
     buildTypes {
@@ -89,6 +103,8 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
     implementation(libs.androidx.biometric)
+    // Signing in to Google Drive and Dropbox (SYN-29).
+    implementation(libs.androidx.browser)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

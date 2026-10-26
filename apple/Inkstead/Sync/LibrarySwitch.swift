@@ -20,6 +20,8 @@ enum LibrarySwitch {
         /// one, and the name the other devices will see.
         case pairing(offer: String, serverURL: String?, deviceName: String)
         case recovery(code: String, serverURL: String)
+        /// Through the person's own cloud (SYN-29), after signing in there.
+        case cloud(service: CloudService, redirectURL: String)
     }
 
     /// The items at the top of the library that would come along: everything
@@ -30,8 +32,9 @@ enum LibrarySwitch {
         return top.filter { !StarterContent.isUntouchedStarter($0) }
     }
 
-    /// Replaces the library. For a pairing, `waiting` gets the join once it
-    /// waits for the other device, to show its code and offer Cancel.
+    /// Replaces the library. For a pairing or a join through the own cloud,
+    /// `waiting` gets the join once it waits for the other device, to show
+    /// its code and offer Cancel.
     static func run(_ source: Source, store: LibraryStore, waiting: (PendingJoin) -> Void = { _ in }) async throws {
         guard CoreBridge.isLinked else {
             // The stub keeps its library in memory: nothing to move.
@@ -82,19 +85,31 @@ enum LibrarySwitch {
             let pending = try await Task.detached(priority: .userInitiated) {
                 try CoreBridge.startJoin(offer: offer, serverURL: serverURL, path: path, deviceName: deviceName)
             }.value
-            waiting(pending)
-            // Leaving the screen ends the wait instead of leaving it for minutes.
-            return try await withTaskCancellationHandler {
-                try await Task.detached(priority: .userInitiated) {
-                    try UncheckedSendable(pending.finish())
-                }.value.value
-            } onCancel: {
-                pending.cancel()
-            }
+            return try await finishJoin(pending, waiting: waiting)
         case .recovery(let code, let serverURL):
             return try await Task.detached(priority: .userInitiated) {
                 try UncheckedSendable(CoreBridge.recoverLibrary(recoveryCode: code, serverURL: serverURL, path: path))
             }.value.value
+        case .cloud(let service, let redirectURL):
+            let deviceName = SyncIdentity.deviceName
+            let pending = try await Task.detached(priority: .userInitiated) {
+                try CoreBridge.startJoinFromCloud(service, redirectURL: redirectURL, path: path, deviceName: deviceName)
+            }.value
+            return try await finishJoin(pending, waiting: waiting)
+        }
+    }
+
+    /// Shows the join's code through `waiting`, then waits for the other
+    /// device to add this one.
+    private static func finishJoin(_ pending: PendingJoin, waiting: (PendingJoin) -> Void) async throws -> LibraryBackend {
+        waiting(pending)
+        // Leaving the screen ends the wait instead of leaving it for minutes.
+        return try await withTaskCancellationHandler {
+            try await Task.detached(priority: .userInitiated) {
+                try UncheckedSendable(pending.finish())
+            }.value.value
+        } onCancel: {
+            pending.cancel()
         }
     }
 

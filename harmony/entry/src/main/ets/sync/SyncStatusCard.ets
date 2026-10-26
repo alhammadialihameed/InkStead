@@ -7,10 +7,12 @@ import { statusKind, SyncView } from '../core/SyncModel';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+import { TransportChips } from './TransportViews';
 
 /**
  * The sync status card at the bottom of the sidebar (SYN-12). With sync off it is the old
- * "On this tablet, saved as files" card. A tap opens Sync and devices.
+ * "On this tablet, saved as files" card. With sync on it lists the transports in use (server, same
+ * Wi-Fi, a cloud). A tap opens Sync and devices.
  */
 @Component
 export struct SyncStatusCard {
@@ -44,6 +46,9 @@ export struct SyncStatusCard {
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.view.isOn() && this.view.transports.length > 0) {
+          TransportChips({ transports: this.view.transports, small: true })
+        }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)

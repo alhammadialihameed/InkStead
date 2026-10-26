@@ -25,6 +25,10 @@ struct StubSyncState {
     var offerNumber = 0
     /// How long after an offer the made-up device answers; nil never.
     var requestDelay: TimeInterval? = 2
+    // Same Wi-Fi and own cloud (StubTransports.swift).
+    var lanEnabled = LanPreference.isEnabled
+    var clouds: Set<CloudService> = []
+    var cloudAuth: [String: CloudService] = [:]
 }
 
 extension StubLibraryBackend {
@@ -35,7 +39,8 @@ extension StubLibraryBackend {
             let phase: SyncPhase = state.online && !state.paused ? .online : .offline
             return SyncInfo(
                 phase: phase, server: state.server, pending: 0, lastSyncedMs: state.lastSyncedMs,
-                deviceCount: state.devices.count, message: nil
+                deviceCount: state.devices.count, message: nil,
+                transports: Self.stubTransports(state), lanPeers: Self.stubLanPeers(state).count
             )
         }
     }
@@ -63,13 +68,16 @@ extension StubLibraryBackend {
             syncState.server = nil
             syncState.devices = []
             syncState.request = nil
+            syncState.clouds = []
         }
         events.post(LibraryEvent(kind: .status, path: nil))
     }
 
     func pairingOffer() throws -> PairingInfo {
         let (offer, number, delay, hadRequest): (PairingInfo, Int, TimeInterval?, Bool) = try locked {
-            guard syncState.enabled, let server = syncState.server else { throw StubError.invalid("sync is off") }
+            guard syncState.enabled else { throw StubError.invalid("sync is off") }
+            // Without a server (same Wi-Fi or own cloud) the offer names no server: "s=lan".
+            let server = syncState.server ?? "lan"
             let pair = Self.randomBase64URL(bytes: 16)
             let secret = Self.randomBase64URL(bytes: 32)
             let fingerprint = Self.randomBase64URL(bytes: 8)
@@ -230,20 +238,22 @@ extension StubLibraryBackend {
 final class StubPendingJoin: PendingJoin, @unchecked Sendable {
     let confirmCode = String(Int.random(in: 100_000..<1_000_000))
 
-    private let library: StubLibraryBackend
-    private let serverURL: String
-    private let deviceName: String
-    private let platform: String
     private let delay: TimeInterval
+    /// What the made-up other device's yes does here.
+    private let join: () throws -> LibraryBackend
     private let cancelled = NSCondition()
     private var isCancelled = false
 
-    init(library: StubLibraryBackend, serverURL: String, deviceName: String, platform: String, delay: TimeInterval) {
-        self.library = library
-        self.serverURL = serverURL
-        self.deviceName = deviceName
-        self.platform = platform
+    convenience init(library: StubLibraryBackend, serverURL: String, deviceName: String, platform: String, delay: TimeInterval) {
+        self.init(delay: delay) {
+            _ = try library.enableSync(serverURL: serverURL, deviceName: deviceName, platform: platform)
+            return library
+        }
+    }
+
+    init(delay: TimeInterval, join: @escaping () throws -> LibraryBackend) {
         self.delay = delay
+        self.join = join
     }
 
     func finish() throws -> LibraryBackend {
@@ -253,8 +263,7 @@ final class StubPendingJoin: PendingJoin, @unchecked Sendable {
         let stop = isCancelled
         cancelled.unlock()
         if stop { throw StubError.invalid("the join was cancelled") }
-        _ = try library.enableSync(serverURL: serverURL, deviceName: deviceName, platform: platform)
-        return library
+        return try join()
     }
 
     func cancel() {

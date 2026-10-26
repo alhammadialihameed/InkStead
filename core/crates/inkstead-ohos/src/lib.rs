@@ -21,10 +21,12 @@ use std::sync::{Arc, Mutex, Weak};
 mod ink;
 mod library;
 mod sync;
+mod transport;
 
 pub use ink::*;
 pub use library::*;
 pub use sync::*;
+pub use transport::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;

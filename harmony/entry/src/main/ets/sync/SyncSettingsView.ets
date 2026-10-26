@@ -5,33 +5,36 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DeviceInfo } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
+import { CloudAuth } from '../core/CloudAuth';
 import { errorText } from '../core/CoreBridge';
+import { providerName } from '../core/LanModel';
 import { SyncCenter } from '../core/SyncCenter';
-import { platformLabel, serverAddress, statusKind, SyncView } from '../core/SyncModel';
+import { platformLabel, statusKind, SyncView } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ChooseSyncView } from './ChooseSyncView';
 import { JoinView, RecoverView } from './JoinViews';
 import { DiagnosticsPanel, ltr, PairingPanel, RecoveryCodePanel } from './SyncPanels';
 import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+import { TransportChips, TransportsSection } from './TransportViews';
 
 /**
- * Settings › Sync and devices (flow 7, style A). With sync off: turn it on with your own server,
- * join a library from another tablet, or recover one. With sync on: the status card, your
- * devices with Revoke, Add a device, and the options (recovery code, diagnostics, turn off).
+ * Settings › Sync and devices (flow 7, style A). With sync off: choose how to sync (your own
+ * cloud, your own server, or the same Wi-Fi only), join a library from another tablet, or
+ * recover one. With sync on: the status card with the transports in use, the ways to sync (LAN
+ * and clouds), your devices with Revoke, Add a device, and the options (recovery code,
+ * diagnostics, turn off).
  */
 @Component
 export struct SyncSettingsView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.syncVersion') @Watch('reload') syncVersion: number = 0;
+  @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudAuthChanged') cloudAuthVersion: number = 0;
   @State view: SyncView = new SyncView();
   @State devices: DeviceInfo[] = [];
   /** 'main', 'join' or 'recover'; Index owns it so the system Back key steps back too. */
   @Link page: string;
-  @State server: string = '';
-  @State deviceName: string = SyncCenter.deviceName();
-  @State busy: boolean = false;
-  @State failure: string = '';
   @State recoveryCode: string = '';
   @State recoveryOpen: boolean = false;
   @State pairOpen: boolean = false;
@@ -129,79 +132,16 @@ export struct SyncSettingsView {
     })
   }
 
-  // Sync off: own server, join, recover
+  // Sync off: choose how to sync (cloud, own server, same Wi-Fi), join, recover
 
   @Builder
   offContent() {
-    this.groupTitle($r('app.string.sync_off_heading'))
-    Column({ space: Spacing.s3 }) {
-      Text($r('app.string.sync_off_body'))
-        .fontSize(TypeSize.callout)
-        .fontColor(this.c().onSurfaceMuted)
-      Text($r('app.string.sync_server_label'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.server, placeholder: $r('app.string.sync_server_placeholder') })
-        .type(InputType.URL)
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .placeholderColor(this.c().onSurfaceMuted)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => {
-          this.server = v;
-        })
-        .id('syncServer')
-      Text($r('app.string.sync_server_hint'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      Text($r('app.string.sync_device_name_label'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-      TextInput({ text: this.deviceName })
-        .height(Size.hitTarget + 4)
-        .fontSize(TypeSize.body)
-        .fontColor(this.c().onSurface)
-        .backgroundColor(this.c().surfaceSunken)
-        .borderRadius(Radius.m)
-        .onChange((v: string) => {
-          this.deviceName = v;
-        })
-        .id('syncDeviceName')
-      if (this.failure.length > 0) {
-        Text($r('app.string.sync_turn_on_failed', this.failure))
-          .fontSize(TypeSize.subhead)
-          .fontColor(this.c().danger)
+    ChooseSyncView({
+      onTurnedOn: () => {
+        this.reload();
+        this.showRecovery();
       }
-      Button() {
-        if (this.busy) {
-          Row({ space: Spacing.s2 }) {
-            LoadingProgress().width(24).height(24).color(this.c().onAccent)
-            Text($r('app.string.sync_connecting')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
-          }
-        } else {
-          Text($r('app.string.sync_turn_on'))
-            .fontColor(this.c().onAccent)
-            .fontSize(TypeSize.callout)
-            .fontWeight(FontWeights.callout)
-        }
-      }
-      .width('100%')
-      .height(Size.hitTarget + 4)
-      .backgroundColor(this.c().accent)
-      .enabled(!this.busy && this.server.trim().length > 0 && this.deviceName.trim().length > 0)
-      .onClick(() => this.turnOn())
-      .id('syncTurnOn')
-      Text($r('app.string.sync_e2e_note'))
-        .fontSize(TypeSize.footnote)
-        .fontColor(this.c().onSurfaceMuted)
-    }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
-    .padding(Spacing.s4)
-    .borderRadius(Radius.l)
-    .backgroundColor(this.c().surfaceRaised)
+    })
 
     Column() {
       this.linkRow(IconPaths.scan, $r('app.string.sync_join_entry'), $r('app.string.sync_join_entry_body'),
@@ -249,10 +189,30 @@ export struct SyncSettingsView {
       }
       .width('100%')
       Divider().color(this.c().outline)
-      this.valueRow($r('app.string.sync_server_row'), ltr(this.view.server))
+      if (this.view.server.length > 0) {
+        this.valueRow($r('app.string.sync_server_row'), ltr(this.view.server))
+      }
       this.valueRow($r('app.string.sync_connection_row'), stateLabel(this.view.state))
       this.valueRow($r('app.string.sync_waiting_row'), this.view.pending > 0 ?
         $r('app.plural.sync_pending', this.view.pending, this.view.pending) : $r('app.string.sync_nothing'))
+      Row({ space: Spacing.s3 }) {
+        Text($r('app.string.transport_active_row'))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurface)
+        if (this.view.transports.length > 0) {
+          Column() {
+            TransportChips({ transports: this.view.transports })
+          }
+          .layoutWeight(1)
+        } else {
+          Text($r('app.string.transport_none'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .textAlign(TextAlign.End)
+            .layoutWeight(1)
+        }
+      }
+      .width('100%')
       Text($r('app.string.sync_e2e_note'))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
@@ -264,6 +224,8 @@ export struct SyncSettingsView {
     .backgroundColor(this.c().surfaceRaised)
     .margin({ top: Spacing.s2 })
     .id('syncStatus')
+
+    TransportsSection()
 
     this.groupTitle($r('app.string.sync_your_devices'))
     Column() {
@@ -453,27 +415,6 @@ export struct SyncSettingsView {
 
   // Actions
 
-  private turnOn(): void {
-    const server = serverAddress(this.server);
-    if (server.length === 0 || this.busy) {
-      return;
-    }
-    this.busy = true;
-    this.failure = '';
-    // Let the button show "Connecting" before the call; the core does not block on the network.
-    setTimeout(() => {
-      try {
-        SyncCenter.enable(server, this.deviceName.trim());
-        this.reload();
-        this.showRecovery();
-      } catch (e) {
-        this.failure = errorText(e);
-        hilog.error(0x0000, 'Inkstead', 'enableSync failed: %{public}s', this.failure);
-      }
-      this.busy = false;
-    }, 0);
-  }
-
   private showRecovery(): void {
     const lib = SyncCenter.library();
     if (lib === undefined) {
@@ -534,6 +475,27 @@ export struct SyncSettingsView {
     }).catch(() => {
       // Dismissed.
     });
+  }
+
+  /** A cloud sign-in finished: thank, show the new recovery code, or take the joined library. */
+  cloudAuthChanged(): void {
+    if (CloudAuth.phase !== 'done') {
+      return;
+    }
+    const mode = CloudAuth.mode;
+    const turnedOn = CloudAuth.turnedSyncOn;
+    const name = providerName(CloudAuth.provider);
+    CloudAuth.acknowledge();
+    if (mode === 'join') {
+      this.toast($r('app.string.join_done'));
+      this.libraryChanged();
+      return;
+    }
+    this.reload();
+    this.toast($r('app.string.cloud_connected_toast', name));
+    if (turnedOn) {
+      this.showRecovery();
+    }
   }
 
   private libraryChanged(): void {

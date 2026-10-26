@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -7,15 +8,18 @@ import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText, PendingJoin, recoverInkLibrary, startInkJoin } from '../core/CoreBridge';
+import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
 import { isPairingPayload, PLATFORM, serverAddress } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ConfirmCode } from './SyncPanels';
+import { CloudJoinCard } from './TransportViews';
 
 // A new device joins a library: by scanning the QR code of a device that already syncs or by
-// typing its code (SYN-06), or with the recovery code when no other device is left (SYN-08).
+// typing its code (SYN-06), through the cloud folder the other device syncs with (SYN-29), or
+// with the recovery code when no other device is left (SYN-08).
 
 /** A labelled text field in the style of the settings cards. */
 @Component
@@ -63,6 +67,7 @@ struct SyncField {
 @Component
 export struct JoinView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudJoinStarted') cloudAuthVersion: number = 0;
   @State code: string = '';
   @State server: string = '';
   @State deviceName: string = SyncCenter.deviceName();
@@ -239,6 +244,9 @@ export struct JoinView {
       .padding(Spacing.s4)
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
+
+      // SYN-29: no server, the other tablet syncs through Dropbox or Google Drive.
+      CloudJoinCard({ deviceName: this.deviceName })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -303,17 +311,36 @@ export struct JoinView {
         pending.cancel();
         return;
       }
-      this.pending = pending;
-      this.confirmCode = pending.confirmCode();
-      pending.finish(context).then(() => {
-        // The joined library is the app's library now, even if Cancel came too late.
-        this.pending = undefined;
-        this.confirmCode = '';
-        this.busy = false;
-        SyncCenter.restart(context);
-        this.toast($r('app.string.join_done'));
-        this.onJoined();
-      }).catch((e: Error) => this.failed(run, e));
+      this.wait(run, context, pending);
+    }).catch((e: Error) => this.failed(run, e));
+  }
+
+  /** A join through the own cloud got its request in (CloudJoinCard): the same code and wait. */
+  cloudJoinStarted(): void {
+    if (CloudAuth.phase !== 'joining' || CloudAuth.mode !== 'join' || this.busy) {
+      return;
+    }
+    const pending = CloudAuth.takeJoin();
+    if (pending === undefined) {
+      return;
+    }
+    this.busy = true;
+    this.failure = '';
+    this.wait(++this.run, getContext(this), pending);
+  }
+
+  /** Shows the code, then waits for the other device's answer. */
+  private wait(run: number, context: common.Context, pending: PendingJoin): void {
+    this.pending = pending;
+    this.confirmCode = pending.confirmCode();
+    pending.finish(context).then(() => {
+      // The joined library is the app's library now, even if Cancel came too late.
+      this.pending = undefined;
+      this.confirmCode = '';
+      this.busy = false;
+      SyncCenter.restart(context);
+      this.toast($r('app.string.join_done'));
+      this.onJoined();
     }).catch((e: Error) => this.failed(run, e));
   }
 
@@ -361,6 +388,7 @@ export struct JoinView {
 @Component
 export struct RecoverView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.cloudAuthVersion') @Watch('cloudJoinStarted') cloudAuthVersion: number = 0;
   @State code: string = '';
   @State server: string = '';
   @State deviceName: string = SyncCenter.deviceName();

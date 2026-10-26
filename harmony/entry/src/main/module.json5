@@ -11,7 +11,7 @@
     "deliveryWithInstall": true,
     "installationFree": false,
     "pages": "$profile:main_pages",
-    // Sync talks to the inkstead-sync server and follows the network state. Both are granted at
+    // Sync talks to the inkstead-sync server and follows the network state. All of these are granted at
     // install. Scanning a pairing code uses Scan Kit's own screen, which needs no camera permission.
     "requestPermissions": [
       {
@@ -19,6 +19,10 @@
       },
       {
         "name": "ohos.permission.GET_NETWORK_INFO"
+      },
+      // LAN sync (SYN-09) finds the other devices with @ohos.net.mdns on the Wi-Fi network.
+      {
+        "name": "ohos.permission.GET_WIFI_INFO"
       }
     ],
     "abilities": [
@@ -38,6 +42,21 @@
             ],
             "actions": [
               "action.system.home"
+            ]
+          },
+          // The OAuth redirect after signing in to Google Drive or Dropbox (SYN-29). Keep it in
+          // step with BuildConfig.OAUTH_REDIRECT_URI.
+          {
+            "entities": [
+              "entity.system.browsable"
+            ],
+            "actions": [
+              "ohos.want.action.viewData"
+            ],
+            "uris": [
+              {
+                "scheme": "org.inkstead.app"
+              }
             ]
           }
         ]

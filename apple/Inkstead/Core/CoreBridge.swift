@@ -80,7 +80,7 @@ enum CoreBridge {
     }
 
     /// Keeps the joined library as the open one for its folder.
-    private final class RegisteringJoin: PendingJoin, @unchecked Sendable {
+    final class RegisteringJoin: PendingJoin, @unchecked Sendable {
         private let pending: PendingJoin
         private let path: String
 

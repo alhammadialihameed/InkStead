@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, Weak};
 mod ink;
 mod library;
 mod sync;
+mod transport;
 
 pub use ink::*;
 pub use library::*;

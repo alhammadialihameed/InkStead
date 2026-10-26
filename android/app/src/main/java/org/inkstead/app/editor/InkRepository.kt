@@ -27,9 +27,12 @@ import org.inkstead.app.ink.NotebookInfo
 import org.inkstead.app.ink.PendingJoin
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.library.ChangeKind
+import org.inkstead.app.library.CloudAuthRequest
+import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceNames
 import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.IndexStatus
+import org.inkstead.app.library.LanDiscovery
 import org.inkstead.app.library.LibraryChange
 import org.inkstead.app.library.LibraryObserver
 import org.inkstead.app.library.LibraryPaths
@@ -37,6 +40,8 @@ import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SYNC_PLATFORM
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.TransportText
+import org.inkstead.app.sync.NsdLanAdapter
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
@@ -67,6 +72,11 @@ class InkRepository(
     val defaultDeviceName: String = "Android",
     /** Makes the folder for a joined or recovered library. */
     private val newLibraryDir: () -> File = { File(libraryPath + "-" + System.currentTimeMillis()) },
+    /** The platform's LAN discovery (SYN-09); null for previews and tests. */
+    private val lanDiscovery: LanDiscovery? = null,
+    /** Whether LAN sync was on when the app last ran, and where to remember it. */
+    lanEnabled: Boolean = true,
+    private val saveLanEnabled: (Boolean) -> Unit = {},
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -99,12 +109,22 @@ class InkRepository(
     var pairingRequest by mutableStateOf<PairingRequest?>(null)
         private set
 
+    /**
+     * Add a device is open and answers [pairingRequest] itself. Otherwise the app frame asks,
+     * for requests that come without an offer (own cloud, SYN-29).
+     */
+    var addDeviceOpen by mutableStateOf(false)
+
     /** The latest position on another device (SYN-11), or null. */
     var handoff by mutableStateOf<Handoff?>(null)
         private set
 
     /** Bumped when synced settings or pen presets changed on another device (SYN-10). */
     var settingsRevision by mutableIntStateOf(0)
+        private set
+
+    /** LAN sync on this device (SYN-09). The core keeps its own copy; this one is for the UI. */
+    var lanEnabled by mutableStateOf(lanEnabled)
         private set
 
     private val documentListeners = CopyOnWriteArrayList<(String?) -> Unit>()
@@ -124,6 +144,11 @@ class InkRepository(
 
     private fun attach(lib: InkLibraryHandle) {
         runCatching { lib.setObserver(observer) }
+        lanDiscovery?.let { discovery ->
+            discovery.sink = lib
+            runCatching { lib.setLanAdapter(discovery) }
+        }
+        runCatching { lib.setLanEnabled(lanEnabled) }
         online?.let { value -> runCatching { lib.setOnline(value) } }
         mainExecutor.execute { refreshSync() }
     }
@@ -256,7 +281,11 @@ class InkRepository(
     fun syncNow() = later { syncNow() }
 
     /** Turns away a device still waiting to be added, for when "Add a device" closes unanswered. */
-    fun turnAwayPairing() = later { if (pairingRequest() != null) answerPairing(false) }
+    fun turnAwayPairing() {
+        // Cleared at once, so nothing asks about this device again while the answer goes out.
+        pairingRequest = null
+        later { if (pairingRequest() != null) answerPairing(false) }
+    }
 
     fun setPosition(path: String, pageId: String?) = later { setPosition(path, pageId) }
 
@@ -274,13 +303,16 @@ class InkRepository(
      * Starts joining the library another device offers (SYN-06) into a new folder. Returns once
      * this device's keys went over, with the code both screens show. Runs on the IO dispatcher.
      */
-    suspend fun startJoin(offer: String, serverUrl: String?, deviceName: String): Joining {
+    suspend fun startJoin(offer: String, serverUrl: String?, deviceName: String): Joining =
+        beginJoin { dir -> core.startJoin(offer, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+
+    private suspend fun beginJoin(start: (String) -> PendingJoin): Joining {
         val dir = newLibraryDir()
         // Not cancellable, so a join that started while the caller went away is still given up.
         val joining = withContext(Dispatchers.IO + NonCancellable) {
             if (core.isNative) dir.mkdirs()
             try {
-                Joining(core.startJoin(offer, serverUrl, dir.absolutePath, keysDir(), deviceName, SYNC_PLATFORM), dir)
+                Joining(start(dir.absolutePath), dir)
             } catch (e: Throwable) {
                 dir.delete()
                 throw e
@@ -317,6 +349,50 @@ class InkRepository(
         switchTo { dir -> core.recoverLibrary(recoveryCode, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
     }
 
+    // LAN and own cloud (M2b part 2)
+
+    /** Turns LAN sync on or off on this device and remembers it. */
+    fun setLanSync(value: Boolean) {
+        if (lanEnabled == value) return
+        lanEnabled = value
+        saveLanEnabled(value)
+        later { setLanEnabled(value) }
+    }
+
+    /** Starts signing in to [provider] for the open library. Open the URL in the browser. */
+    suspend fun cloudAuthStart(provider: CloudProvider, clientId: String): CloudAuthRequest =
+        io { cloudAuthStart(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+
+    /**
+     * Finishes signing in with the redirect URL and starts syncing through that cloud. Returns
+     * the recovery code, which is new when this turned sync on.
+     */
+    suspend fun cloudAuthFinish(redirectUrl: String): String? {
+        val code = io {
+            cloudAuthFinish(redirectUrl, defaultDeviceName, SYNC_PLATFORM)
+            runCatching { recoveryCode() }.getOrNull()
+        }
+        refreshSync()
+        return code
+    }
+
+    suspend fun disableCloudSync(provider: CloudProvider) {
+        io { disableCloudSync(provider) }
+        refreshSync()
+    }
+
+    /** Starts signing in on a device that joins through the cloud; then call [startJoinFromCloud]. */
+    suspend fun cloudAuthStartForJoin(provider: CloudProvider, clientId: String): CloudAuthRequest =
+        withContext(Dispatchers.IO) { core.cloudAuthStartForJoin(provider, clientId, TransportText.OAUTH_REDIRECT_URI) }
+
+    /**
+     * Starts joining a library whose devices sync through [provider], with the URL the browser
+     * came back with. Then the same steps as [startJoin]: show the code, [finishJoin] or
+     * [cancelJoin].
+     */
+    suspend fun startJoinFromCloud(provider: CloudProvider, clientId: String, redirectUrl: String, deviceName: String): Joining =
+        beginJoin { dir -> core.startJoinFromCloud(provider, clientId, redirectUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
+
     /** The keys folder; previews and tests without one use a folder next to the library. */
     private fun keysDir(): String = appDataDir ?: "$libraryPath-keys"
 
@@ -332,7 +408,10 @@ class InkRepository(
     private suspend fun install(dir: File, handle: InkLibraryHandle) {
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {
-                opened?.let { old -> runCatching { old.setObserver(null) } }
+                opened?.let { old ->
+                    runCatching { old.setObserver(null) }
+                    runCatching { old.setLanAdapter(null) }
+                }
                 opened = handle
                 libraryPath = dir.absolutePath
             }
@@ -346,6 +425,7 @@ class InkRepository(
         private const val PREFS = "inkstead"
         private const val KEY_DEVICE_ID = "deviceId"
         private const val KEY_LIBRARY = "libraryPath"
+        private const val KEY_LAN_ENABLED = "lanEnabled"
         private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
         private const val DOCUMENT_RELOAD_MS = 2000L
@@ -379,6 +459,10 @@ class InkRepository(
                 rememberLibrary = { path -> if (core.isNative) prefs.edit().putString(KEY_LIBRARY, path).apply() },
                 defaultDeviceName = deviceName(app),
                 newLibraryDir = { File(app.filesDir, "$DEFAULT_LIBRARY-${System.currentTimeMillis()}") },
+                // The stub has no real devices to find, so it gets no discovery on the network.
+                lanDiscovery = if (core.isNative) NsdLanAdapter(app) else null,
+                lanEnabled = prefs.getBoolean(KEY_LAN_ENABLED, true),
+                saveLanEnabled = { prefs.edit().putBoolean(KEY_LAN_ENABLED, it).apply() },
             )
         }
 

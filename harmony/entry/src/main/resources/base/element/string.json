@@ -1201,6 +1201,10 @@
       "value": "Get a new code to add a device."
     },
     {
+      "name": "pair_not_added_body",
+      "value": "It did not get your notes or keys."
+    },
+    {
       "name": "join_check_title",
       "value": "Check the code"
     },
@@ -1211,6 +1215,174 @@
     {
       "name": "join_waiting",
       "value": "Waiting for your other device…"
+    },
+    {
+      "name": "choose_title",
+      "value": "Choose how to sync"
+    },
+    {
+      "name": "choose_hosted",
+      "value": "Inkstead Sync"
+    },
+    {
+      "name": "choose_hosted_sub",
+      "value": "Under a second · Coming later"
+    },
+    {
+      "name": "choose_cloud",
+      "value": "Your own cloud"
+    },
+    {
+      "name": "choose_cloud_sub",
+      "value": "A few seconds · Free"
+    },
+    {
+      "name": "choose_server",
+      "value": "Your own server"
+    },
+    {
+      "name": "choose_server_sub",
+      "value": "Under a second · Free"
+    },
+    {
+      "name": "choose_lan",
+      "value": "Same Wi-Fi only"
+    },
+    {
+      "name": "choose_lan_sub",
+      "value": "Instant at home · Free"
+    },
+    {
+      "name": "choose_cloud_note",
+      "value": "Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes."
+    },
+    {
+      "name": "choose_lan_note",
+      "value": "Your tablets sync directly with each other whenever they are on the same Wi-Fi network, without a server or the internet."
+    },
+    {
+      "name": "choose_e2e",
+      "value": "Every option is end-to-end encrypted. Nobody, including us, can read your notes."
+    },
+    {
+      "name": "choose_continue_cloud",
+      "value": "Continue with %s"
+    },
+    {
+      "name": "choose_continue_lan",
+      "value": "Use same Wi-Fi only"
+    },
+    {
+      "name": "choose_lan_done",
+      "value": "Syncing directly with tablets on this Wi-Fi"
+    },
+    {
+      "name": "cloud_not_configured",
+      "value": "Not configured in this build"
+    },
+    {
+      "name": "cloud_waiting",
+      "value": "Finish signing in to %s in the browser. Inkstead continues when you come back."
+    },
+    {
+      "name": "cloud_finishing",
+      "value": "Connecting %s…"
+    },
+    {
+      "name": "cloud_failed",
+      "value": "Could not connect: %s"
+    },
+    {
+      "name": "cloud_connected_toast",
+      "value": "Connected to %s. Your library is uploading."
+    },
+    {
+      "name": "cloud_needs_core",
+      "value": "This build of the core cannot sync through a cloud yet."
+    },
+    {
+      "name": "lan_needs_core",
+      "value": "This build of the core has no LAN sync yet."
+    },
+    {
+      "name": "transports_title",
+      "value": "Ways to sync"
+    },
+    {
+      "name": "transport_active_row",
+      "value": "Active now"
+    },
+    {
+      "name": "transport_none",
+      "value": "None right now"
+    },
+    {
+      "name": "transport_server",
+      "value": "Server"
+    },
+    {
+      "name": "transport_lan",
+      "value": "Same Wi-Fi"
+    },
+    {
+      "name": "lan_toggle",
+      "value": "Sync over the same Wi-Fi"
+    },
+    {
+      "name": "lan_toggle_hint",
+      "value": "Tablets on this network sync directly, also without a server."
+    },
+    {
+      "name": "lan_nearby",
+      "value": "Devices nearby: %d"
+    },
+    {
+      "name": "lan_none_nearby",
+      "value": "No devices nearby on this network"
+    },
+    {
+      "name": "lan_peer_connected",
+      "value": "Connected over this Wi-Fi"
+    },
+    {
+      "name": "lan_peer_seen",
+      "value": "On this Wi-Fi"
+    },
+    {
+      "name": "cloud_add",
+      "value": "Add %s"
+    },
+    {
+      "name": "cloud_connected",
+      "value": "Connected"
+    },
+    {
+      "name": "cloud_folder_hint",
+      "value": "Encrypted pieces in Inkstead's own folder"
+    },
+    {
+      "name": "cloud_disconnect",
+      "value": "Disconnect"
+    },
+    {
+      "name": "cloud_disconnect_title",
+      "value": "Disconnect %s?"
+    },
+    {
+      "name": "cloud_disconnect_body",
+      "value": "This tablet stops syncing through it. Inkstead's folder stays in your cloud until you delete it."
+    },
+    {
+      "name": "join_cloud_title",
+      "value": "Join through your own cloud"
+    },
+    {
+      "name": "join_cloud_body",
+      "value": "Sign in to the same account your other tablet syncs with. Then approve this tablet there."
+    },
+    {
+      "name": "join_cloud_approve",
+      "value": "Approve this tablet on your other device to finish."
     }
   ]
 }

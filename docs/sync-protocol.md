@@ -562,3 +562,13 @@ Differences from [08-sync.md](spec/08-sync.md), by the server track:
 10. **Invite tokens in the app.** The app contract's `enable_sync(server_url, …)` has no invite parameter, so the
     server URL the app passes may be an invite link (`inkstead://server?u=…&t=…` or `https://…?invite=…`); the
     client extracts the token ([4.3](#43-persons-and-the-device-list)).
+
+## Without a server (M2b part 2)
+
+The same envelopes also travel without a server: directly between devices on the local network (SYN-09) and through a folder in the person's Google Drive or Dropbox (SYN-29). The server is not involved and its protocol does not change. The formats are in [formats/lan-sync.md](formats/lan-sync.md) and [formats/cloud-sync.md](formats/cloud-sync.md); how a client combines the transports is in [formats/sync-client.md](formats/sync-client.md#transports-syn-09-syn-29).
+
+What a server-side implementer needs to know:
+
+- A client may receive an envelope from the server that it already got over the LAN or from a cloud folder; it skips it by `(sender_device, client_msg_id)` and still advances `last_seq`.
+- `client_msg_id` values are assigned when an update is sealed, before it is pushed; a reconnecting client pushes the same envelope ids again, as before.
+- A device added through a cloud folder to a library that has a server is registered on the server by the device that approved it (`ADD` entry and keyboxes), exactly as in a server pairing.

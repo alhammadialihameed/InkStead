@@ -341,6 +341,7 @@
     <string name="pair_request_decline">Niet toevoegen</string>
     <string name="pair_adding">%1$s wordt toegevoegd…</string>
     <string name="pair_declined">%1$s is niet toegevoegd. Maak een nieuwe code om een apparaat toe te voegen.</string>
+    <string name="pair_not_added">%1$s is niet toegevoegd.</string>
     <string name="join_title">Koppel met je andere apparaat</string>
     <string name="join_detail">Je notities, pennen en instellingen komen ervan over. Geen account of wachtwoord nodig.</string>
     <string name="join_step1">Open op je andere apparaat Instellingen › Synchronisatie en apparaten</string>
@@ -392,5 +393,52 @@
     <plurals name="sync_device_count">
         <item quantity="one">%d apparaat kan je notities lezen</item>
         <item quantity="other">%d apparaten kunnen je notities lezen</item>
+    </plurals>
+
+    <!-- LAN and own cloud sync (M2b part 2) -->
+    <string name="sync_choose_title">Kies hoe je synchroniseert</string>
+    <string name="sync_choose_e2e">Elke optie is end-to-end versleuteld. Niemand, ook wij niet, kan je notities lezen.</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead_detail">Binnen een seconde, via de servers van Inkstead</string>
+    <string name="sync_option_cloud">Je eigen cloud</string>
+    <string name="sync_option_cloud_detail">Een paar seconden · Gratis</string>
+    <string name="sync_option_server">Je eigen server</string>
+    <string name="sync_option_server_detail">Binnen een seconde · Gratis</string>
+    <string name="sync_option_wifi">Alleen hetzelfde wifi</string>
+    <string name="sync_option_wifi_detail">Direct thuis · Gratis</string>
+    <string name="sync_not_configured">Niet ingesteld in deze build</string>
+    <string name="cloud_intro">Gratis synchroniseren via opslag die je al hebt. Wijzigingen komen binnen een paar seconden aan.</string>
+    <string name="cloud_folder_note">Alleen de eigen map van Inkstead wordt gebruikt. Daarin staan versleutelde stukjes, nooit leesbare notities.</string>
+    <string name="cloud_sign_in">Inloggen</string>
+    <string name="cloud_sign_in_detail">Opent je browser. Inkstead ziet je wachtwoord nooit.</string>
+    <string name="cloud_waiting">Rond het inloggen af in je browser</string>
+    <string name="cloud_working">Verbinden met %1$s</string>
+    <string name="cloud_no_browser">Geen browser gevonden om mee in te loggen.</string>
+    <string name="cloud_active">In gebruik</string>
+    <string name="cloud_not_connected">Niet gekoppeld</string>
+    <string name="cloud_connect">Koppelen</string>
+    <string name="cloud_disconnect">Ontkoppelen</string>
+    <string name="cloud_disconnect_title">%1$s ontkoppelen?</string>
+    <string name="cloud_disconnect_text">Dit apparaat synchroniseert niet meer via %1$s. Je notities blijven hier, en de Inkstead-map in %1$s kun je gewoon verwijderen.</string>
+    <string name="wifi_intro">Je apparaten synchroniseren rechtstreeks met elkaar als ze op hetzelfde wifi zitten. Geen server en geen internet nodig.</string>
+    <string name="lan_title">Hetzelfde wifi</string>
+    <string name="lan_detail">Rechtstreeks synchroniseren met je apparaten in de buurt</string>
+    <string name="lan_none">Geen apparaten gevonden op dit netwerk</string>
+    <string name="lan_peer_connected">Verbonden</string>
+    <string name="lan_peer_found">Gevonden</string>
+    <string name="transports_title">Hoe deze bibliotheek synchroniseert</string>
+    <string name="sync_detail_transports">Via</string>
+    <string name="transports_none">Nu niets</string>
+    <string name="server_reachable">Verbonden</string>
+    <string name="server_unreachable">Nu niet bereikbaar</string>
+    <string name="server_none">Geen</string>
+    <string name="join_cloud_title">Of doe mee via je eigen cloud</string>
+    <string name="join_cloud_detail">Log in met hetzelfde account waarmee je andere apparaat synchroniseert. Open op dat apparaat Apparaat toevoegen en laat het open tot dit apparaat erbij is.</string>
+    <string name="join_cloud_with">Meedoen</string>
+    <string name="join_cloud_waiting">Wachten op je andere apparaat</string>
+    <string name="join_cloud_waiting_detail">Keur dit apparaat goed op je andere apparaat. Laat Inkstead daar open.</string>
+    <plurals name="lan_peers_nearby">
+        <item quantity="one">%d apparaat in de buurt</item>
+        <item quantity="other">%d apparaten in de buurt</item>
     </plurals>
 </resources>

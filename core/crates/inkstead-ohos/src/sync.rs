@@ -31,6 +31,8 @@ pub struct SyncStatus {
     pub last_synced_ms: i64,
     pub device_count: u32,
     pub message: Option<String>,
+    pub transports: Vec<crate::transport::Transport>,
+    pub lan_peers: u32,
 }
 
 impl From<core::SyncStatus> for SyncStatus {
@@ -48,6 +50,8 @@ impl From<core::SyncStatus> for SyncStatus {
             last_synced_ms: s.last_synced_ms,
             device_count: s.device_count,
             message: s.message,
+            transports: s.transports.into_iter().map(Into::into).collect(),
+            lan_peers: s.lan_peers,
         }
     }
 }
@@ -200,6 +204,12 @@ impl JoinPending {
 
 /// Runs `start_join` on a worker thread.
 pub struct StartJoinTask(Option<Box<dyn FnOnce() -> core::Result<core::JoinPending> + Send>>);
+
+impl StartJoinTask {
+    pub(crate) fn new(run: Box<dyn FnOnce() -> core::Result<core::JoinPending> + Send>) -> Self {
+        StartJoinTask(Some(run))
+    }
+}
 
 impl Task for StartJoinTask {
     type Output = core::JoinPending;

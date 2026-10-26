@@ -134,6 +134,9 @@ const PAIR_STEPS: Step[] = [
  * five minutes and once. When it runs out, "Get a new code" asks the core for another. When a new
  * device answers, "Add <name>?" shows the code both screens have (step 7); only "Add" sends it
  * the keys, "Don't add" ends the offer.
+ *
+ * With answersOnly it makes no offer and only asks about the device that is waiting: one that
+ * asks through the own cloud folder (SYN-29) while Add a device is closed. The app frame shows it.
  */
 @Component
 export struct PairingPanel {
@@ -149,17 +152,26 @@ export struct PairingPanel {
   /** Name of the device just added, or turned away; '' while the offer is open. */
   @State addedName: string = '';
   @State declinedName: string = '';
+  @Prop answersOnly: boolean = false;
   onDone: () => void = () => {
   };
   private expiresMs: number = 0;
   private timer: number = -1;
 
   aboutToAppear(): void {
+    if (this.answersOnly) {
+      this.checkRequest();
+      return;
+    }
+    SyncCenter.addDeviceOpen = true;
     this.newOffer();
   }
 
   aboutToDisappear(): void {
     clearInterval(this.timer);
+    if (!this.answersOnly) {
+      SyncCenter.addDeviceOpen = false;
+    }
   }
 
   build() {
@@ -177,8 +189,10 @@ export struct PairingPanel {
             $r('app.string.pair_added_body'), false)
         } else if (this.declinedName.length > 0) {
           this.endCard(IconPaths.close, this.c().onSurfaceMuted,
-            $r('app.string.pair_declined', isolate(this.declinedName)), $r('app.string.pair_declined_body'), true)
-        } else {
+            $r('app.string.pair_declined', isolate(this.declinedName)),
+            this.answersOnly ? $r('app.string.pair_not_added_body') : $r('app.string.pair_declined_body'),
+            !this.answersOnly)
+        } else if (!this.answersOnly) {
           this.offerBody()
         }
 
@@ -375,12 +389,16 @@ export struct PairingPanel {
 
   /** A new device answered, or went away: the core says so with a status change. */
   checkRequest(): void {
-    if (this.addedName.length > 0 || this.declinedName.length > 0 || this.code.length === 0) {
+    if (this.addedName.length > 0 || this.declinedName.length > 0 || (this.code.length === 0 && !this.answersOnly)) {
       return;
     }
     const r = SyncCenter.pairingRequest();
     if (r === undefined) {
       this.request = undefined;
+      if (this.answersOnly) {
+        // The device gave up, or its time ran out, before anyone answered.
+        this.onDone();
+      }
     } else if (this.request === undefined || this.request.confirmCode !== r.confirmCode) {
       this.request = r;
       this.answerFailure = '';

@@ -100,6 +100,22 @@ export class InkLibrary {
   setPosition(path: string, pageId: string | null): void;
   /** Another device's newer position, or null. */
   handoff(): Handoff | null;
+  // M2b part 2 (see the end of this file).
+  setLanAdapter(adapter: LanAdapter | null): void;
+  lanServiceFound(serviceName: string, host: string, port: number, txt: Record<string, string>): void;
+  lanServiceLost(serviceName: string): void;
+  /** Per device, on by default. */
+  setLanEnabled(enabled: boolean): void;
+  lanEnabled(): boolean;
+  lanPeers(): LanPeer[];
+  /** Throws "... is not configured in this build" when clientId is empty. */
+  cloudAuthStart(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest;
+  /** Turns sync on (no server) when it was off. */
+  cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): Promise<SyncStatus>;
+  disableCloudSync(provider: CloudProvider): void;
+  /** The device waiting to be added (server, LAN or cloud), if any. */
+  pairingRequest(): PairingRequest | null;
+  answerPairing(accept: boolean): void;
 }
 
 export type SyncState = 'off' | 'connecting' | 'online' | 'offline' | 'error';
@@ -113,6 +129,10 @@ export interface SyncStatus {
   lastSyncedMs: number;
   deviceCount: number;
   message: string | null;
+  /** M2b part 2. The transports connected right now. */
+  transports: Transport[];
+  /** Devices connected over the local network. */
+  lanPeers: number;
 }
 
 export interface DeviceInfo {
@@ -157,9 +177,6 @@ export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
 /** M2b. appDataDir is app-private storage (cache, sync keys); deviceId null keeps the library's. */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
-/** M2b. Joins with the QR payload, or the typed code plus serverUrl. targetDir must be empty or missing. */
-export const joinLibrary: (offer: string, serverUrl: string | null, targetDir: string, appDataDir: string,
-  deviceName: string, platform: string) => Promise<InkLibrary>;
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string, appDataDir: string,
   deviceName: string, platform: string) => Promise<InkLibrary>;
 
@@ -388,3 +405,51 @@ export const markdownSpans: (text: string) => MdSpan[];
 export const markdownHtml: (text: string, notePath: string) => string;
 /** Front matter properties, in order. */
 export const noteProperties: (text: string) => NoteProperty[];
+
+// M2b part 2: sync without a server (LAN, SYN-09) and through the
+// person's own cloud folder (SYN-29).
+
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
+export type CloudProvider = 'googledrive' | 'dropbox';
+
+export interface CloudAuthRequest {
+  /** Open in the browser; the provider sends the person back to the redirect URI. */
+  url: string;
+  state: string;
+}
+
+export interface LanPeer {
+  deviceId: string;
+  name: string;
+  connected: boolean;
+}
+
+/** LAN discovery done by the app with mDNS for '_inkstead._tcp'. Called on the JS thread. */
+export interface LanAdapter {
+  /** Called again every hour with a new TXT record: replace the old advertisement. */
+  startAdvertising(serviceName: string, port: number, txt: Record<string, string>): void;
+  stopAdvertising(): void;
+  /** Report results with lanServiceFound and lanServiceLost. */
+  startBrowsing(): void;
+  stopBrowsing(): void;
+}
+
+/** A join waiting for the other device's user: show confirmCode(), then finish(). */
+export class JoinPending {
+  confirmCode(): string;
+  finish(): Promise<InkLibrary>;
+  cancel(): void;
+}
+
+export interface PairingRequest {
+  deviceName: string;
+  platform: string;
+  confirmCode: string;
+}
+
+/** Starts joining with a QR payload (server or LAN) or a typed code plus serverUrl. */
+export const startJoin: (offer: string, serverUrl: string | null, targetDir: string, appDataDir: string,
+  deviceName: string, platform: string) => Promise<JoinPending>;
+export const cloudAuthStartForJoin: (provider: CloudProvider, clientId: string, redirectUri: string) => CloudAuthRequest;
+export const startJoinFromCloud: (provider: CloudProvider, clientId: string, redirectUrl: string, targetDir: string,
+  appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;

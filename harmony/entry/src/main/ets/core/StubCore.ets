@@ -3,6 +3,8 @@
 import {
   Affine,
   ChangeKind,
+  CloudAuthRequest,
+  CloudProvider,
   DeviceInfo,
   Handoff,
   IndexStatus,
@@ -12,6 +14,8 @@ import {
   InkPage,
   InkPoint,
   JoinPending,
+  LanAdapter,
+  LanPeer,
   LibraryChange,
   LibraryItem,
   LibraryObserver,
@@ -29,6 +33,7 @@ import {
   StrokeView,
   SyncStatus,
   TagCount,
+  Transport,
   TrashEntry
 } from 'libinkstead_ohos.so';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
@@ -533,6 +538,14 @@ export class StubLibrary implements InkLibrary {
   private request: PairingRequest | undefined = undefined;
   private requestTimer: number = -1;
   private added: DeviceInfo[] = [];
+  // M2b part 2: sync is on with a server, LAN only, or a cloud. With LAN on and an adapter set,
+  // the stub fakes one tablet nearby; a cloud sign-in finishes without a network.
+  private syncOn: boolean = false;
+  private lanOn: boolean = true;
+  private lanAdapter: LanAdapter | null = null;
+  private cloud: string = '';
+  private authState: string = '';
+  private authProvider: string = '';
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -723,23 +736,38 @@ export class StubLibrary implements InkLibrary {
   }
 
   syncStatus(): SyncStatus {
-    if (this.syncServer.length === 0) {
-      return { state: 'off', server: null, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: null };
+    if (!this.syncOn) {
+      return {
+        state: 'off', server: null, pending: 0, lastSyncedMs: 0, deviceCount: 0, message: null,
+        transports: [], lanPeers: 0
+      };
+    }
+    const lanPeers = this.lanPeers().length;
+    const transports: Transport[] = [];
+    if (this.syncServer.length > 0 && this.syncOnline) {
+      transports.push('server');
+    }
+    if (lanPeers > 0) {
+      transports.push('lan');
+    }
+    if (this.cloud.length > 0 && this.syncOnline) {
+      transports.push(this.cloud as Transport);
     }
     return {
-      state: this.syncOnline ? 'online' : 'offline',
-      server: this.syncServer,
+      state: this.syncOnline || lanPeers > 0 ? 'online' : 'offline',
+      server: this.syncServer.length > 0 ? this.syncServer : null,
       pending: 0,
       lastSyncedMs: this.syncedAt,
-      deviceCount: 1 + this.added.length,
-      message: null
+      deviceCount: 1 + this.added.length + lanPeers,
+      message: null,
+      transports: transports,
+      lanPeers: lanPeers
     };
   }
 
+  /** An empty address turns on sync without a server (LAN only, or a cloud added later). */
   enableSync(serverUrl: string, deviceName: string, platform: string): SyncStatus {
-    if (serverUrl.trim().length === 0) {
-      throw new Error('server URL is empty');
-    }
+    this.syncOn = true;
     this.syncServer = serverUrl.trim();
     this.syncDeviceName = deviceName;
     this.syncPlatform = platform;
@@ -752,14 +780,16 @@ export class StubLibrary implements InkLibrary {
   }
 
   disableSync(): void {
+    this.syncOn = false;
     this.syncServer = '';
     this.endOffer();
+    this.cloud = '';
     this.notify('status');
   }
 
   /** A new offer replaces the old one; a pretend tablet answers it a few seconds later. */
   pairingOffer(): PairingOffer {
-    if (this.syncServer.length === 0) {
+    if (!this.syncOn) {
       throw new Error('sync is off');
     }
     const hadRequest = this.request !== undefined;
@@ -810,7 +840,7 @@ export class StubLibrary implements InkLibrary {
   }
 
   devices(): DeviceInfo[] {
-    if (this.syncServer.length === 0) {
+    if (!this.syncOn) {
       return [];
     }
     const own: DeviceInfo = {
@@ -820,7 +850,11 @@ export class StubLibrary implements InkLibrary {
       lastSeenMs: Date.now(),
       thisDevice: true
     };
-    return [own].concat(this.added);
+    const list: DeviceInfo[] = [own].concat(this.added);
+    for (const p of this.lanPeers()) {
+      list.push({ id: p.deviceId, name: p.name, platform: 'android', lastSeenMs: Date.now(), thisDevice: false });
+    }
+    return list;
   }
 
   revokeDevice(id: string): void {
@@ -858,7 +892,7 @@ export class StubLibrary implements InkLibrary {
   }
 
   syncNow(): void {
-    if (this.syncServer.length > 0 && this.syncOnline) {
+    if (this.syncOn && this.syncOnline) {
       this.syncedAt = Date.now();
       this.notify('status');
     }
@@ -884,6 +918,70 @@ export class StubLibrary implements InkLibrary {
     clearTimeout(this.requestTimer);
     this.requestTimer = -1;
     this.request = undefined;
+  }
+
+  // LAN and own cloud
+
+  /** Kept, never called: the stub does not put a service on the real network. */
+  setLanAdapter(adapter: LanAdapter | null): void {
+    this.lanAdapter = adapter;
+  }
+
+  lanServiceFound(serviceName: string, host: string, port: number, txt: Record<string, string>): void {
+    // The stub has no network: the one fake peer is always there while LAN is on.
+  }
+
+  lanServiceLost(serviceName: string): void {
+    // See lanServiceFound.
+  }
+
+  setLanEnabled(enabled: boolean): void {
+    if (this.lanOn !== enabled) {
+      this.lanOn = enabled;
+      this.notify('status');
+    }
+  }
+
+  lanPeers(): LanPeer[] {
+    // Without discovery (no adapter, as in unit tests) nobody is nearby.
+    if (!this.syncOn || !this.lanOn || this.lanAdapter === null) {
+      return [];
+    }
+    return [{ deviceId: 'stub-peer', name: 'Living room tablet', connected: true }];
+  }
+
+  cloudAuthStart(provider: CloudProvider, clientId: string, redirectUri: string): CloudAuthRequest {
+    if (clientId.trim().length === 0) {
+      throw new Error('no OAuth client id');
+    }
+    this.authState = stubCode(4).replace(/-/g, '');
+    this.authProvider = `${provider}`;
+    return {
+      url: `https://auth.example.com/authorize?client_id=${encodeURIComponent(clientId)}&state=${this.authState}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}`,
+      state: this.authState
+    };
+  }
+
+  cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): SyncStatus | Promise<SyncStatus> {
+    if (this.authState.length === 0 || redirectUrl.indexOf(`state=${this.authState}`) < 0) {
+      throw new Error('sign-in does not match');
+    }
+    this.authState = '';
+    this.cloud = this.authProvider;
+    if (!this.syncOn) {
+      this.enableSync('', deviceName, platform);
+    }
+    this.syncedAt = Date.now();
+    this.notify('status');
+    return this.syncStatus();
+  }
+
+  disableCloudSync(provider: CloudProvider): void {
+    if (this.cloud === `${provider}`) {
+      this.cloud = '';
+      this.notify('status');
+    }
   }
 
   private notify(kind: ChangeKind): void {

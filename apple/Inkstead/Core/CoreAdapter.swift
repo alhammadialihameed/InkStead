@@ -127,10 +127,12 @@ final class CoreLibraryBackend: LibraryBackend {
         self.library = library
         root = URL(fileURLWithPath: path, isDirectory: true)
         try? library.setObserver(observer: CoreLibraryObserver(hub: events))
+        installLanAdapter()
     }
 
     deinit {
         try? library.setObserver(observer: nil)
+        try? library.setLanAdapter(adapter: nil)
     }
 
     var isStub: Bool { false }
@@ -582,7 +584,8 @@ extension SyncInfo {
     init(_ status: SyncStatus) {
         self.init(
             phase: SyncPhase(status.state), server: status.server, pending: Int(status.pending),
-            lastSyncedMs: status.lastSyncedMs, deviceCount: Int(status.deviceCount), message: status.message
+            lastSyncedMs: status.lastSyncedMs, deviceCount: Int(status.deviceCount), message: status.message,
+            transports: status.transports.map(SyncTransport.init), lanPeers: Int(status.lanPeers)
         )
     }
 }

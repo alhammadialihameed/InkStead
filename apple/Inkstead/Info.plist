@@ -17,5 +17,19 @@
 		<string>InksteadText-SemiBold.ttf</string>
 		<string>InksteadText-Bold.ttf</string>
 	</array>
+	<!-- Same Wi-Fi sync (SYN-09): Bonjour through the system, no multicast entitlement needed. -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_inkstead._tcp</string>
+	</array>
+	<!-- Own cloud sync (SYN-29). Filled from build settings, empty by default; see README. -->
+	<key>InksteadGoogleClientID</key>
+	<string>$(INKSTEAD_GOOGLE_CLIENT_ID)</string>
+	<key>InksteadGoogleRedirectURI</key>
+	<string>$(INKSTEAD_GOOGLE_REDIRECT_URI)</string>
+	<key>InksteadDropboxAppKey</key>
+	<string>$(INKSTEAD_DROPBOX_APP_KEY)</string>
+	<key>InksteadDropboxRedirectURI</key>
+	<string>$(INKSTEAD_DROPBOX_REDIRECT_URI)</string>
 </dict>
 </plist>

@@ -344,6 +344,7 @@
     <string name="pair_request_decline">Don’t add</string>
     <string name="pair_adding">Adding %1$s…</string>
     <string name="pair_declined">%1$s was not added. Make a new code to add a device.</string>
+    <string name="pair_not_added">%1$s was not added.</string>
     <string name="join_title">Pair with your other device</string>
     <string name="join_detail">Your notes, pens and settings come over from it. No account or password needed.</string>
     <string name="join_step1">On your other device, open Settings › Sync and devices</string>
@@ -395,5 +396,52 @@
     <plurals name="sync_device_count">
         <item quantity="one">%d device can read your notes</item>
         <item quantity="other">%d devices can read your notes</item>
+    </plurals>
+
+    <!-- LAN and own cloud sync (M2b part 2) -->
+    <string name="sync_choose_title">Choose how to sync</string>
+    <string name="sync_choose_e2e">Every option is end-to-end encrypted. Nobody, including us, can read your notes.</string>
+    <string name="sync_option_inkstead">Inkstead Sync</string>
+    <string name="sync_option_inkstead_detail">Under a second, through Inkstead\'s servers</string>
+    <string name="sync_option_cloud">Your own cloud</string>
+    <string name="sync_option_cloud_detail">A few seconds · Free</string>
+    <string name="sync_option_server">Your own server</string>
+    <string name="sync_option_server_detail">Under a second · Free</string>
+    <string name="sync_option_wifi">Same Wi-Fi only</string>
+    <string name="sync_option_wifi_detail">Instant at home · Free</string>
+    <string name="sync_not_configured">Not configured in this build</string>
+    <string name="cloud_intro">Free sync through storage you already have. Changes arrive within a few seconds.</string>
+    <string name="cloud_folder_note">Only Inkstead\'s own folder is used. It holds encrypted pieces, never readable notes.</string>
+    <string name="cloud_sign_in">Sign in</string>
+    <string name="cloud_sign_in_detail">Opens your browser. Inkstead never sees your password.</string>
+    <string name="cloud_waiting">Finish signing in in your browser</string>
+    <string name="cloud_working">Connecting to %1$s</string>
+    <string name="cloud_no_browser">No browser found to sign in with.</string>
+    <string name="cloud_active">In use</string>
+    <string name="cloud_not_connected">Not connected</string>
+    <string name="cloud_connect">Connect</string>
+    <string name="cloud_disconnect">Disconnect</string>
+    <string name="cloud_disconnect_title">Disconnect %1$s?</string>
+    <string name="cloud_disconnect_text">This device stops syncing through %1$s. Your notes stay here, and the Inkstead folder in %1$s can simply be deleted.</string>
+    <string name="wifi_intro">Your devices sync directly with each other when they are on the same Wi-Fi. No server and no internet needed.</string>
+    <string name="lan_title">Same Wi-Fi</string>
+    <string name="lan_detail">Sync directly with your devices nearby</string>
+    <string name="lan_none">No devices found on this network</string>
+    <string name="lan_peer_connected">Connected</string>
+    <string name="lan_peer_found">Found</string>
+    <string name="transports_title">How this library syncs</string>
+    <string name="sync_detail_transports">Through</string>
+    <string name="transports_none">Nothing right now</string>
+    <string name="server_reachable">Connected</string>
+    <string name="server_unreachable">Not reachable right now</string>
+    <string name="server_none">None</string>
+    <string name="join_cloud_title">Or join through your own cloud</string>
+    <string name="join_cloud_detail">Sign in to the same account your other device syncs with. On that device, open Add a device and keep it open until this one has joined.</string>
+    <string name="join_cloud_with">Join</string>
+    <string name="join_cloud_waiting">Waiting for your other device</string>
+    <string name="join_cloud_waiting_detail">Approve this device on your other device. Keep Inkstead open there.</string>
+    <plurals name="lan_peers_nearby">
+        <item quantity="one">%d device nearby</item>
+        <item quantity="other">%d devices nearby</item>
     </plurals>
 </resources>

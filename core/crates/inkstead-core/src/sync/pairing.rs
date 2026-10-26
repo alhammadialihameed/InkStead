@@ -44,6 +44,14 @@ pub(crate) struct Pending {
 }
 
 impl Pending {
+    /// A request from another way of pairing (LAN, cloud folder).
+    pub(crate) fn new(request: PairingRequest, answer: tokio::sync::oneshot::Sender<bool>) -> Self {
+        Pending {
+            request,
+            answer: Some(answer),
+        }
+    }
+
     /// False when it was answered already.
     pub(crate) fn answer(&mut self, accept: bool) -> bool {
         self.answer.take().is_some_and(|tx| tx.send(accept).is_ok())

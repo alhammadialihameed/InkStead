@@ -377,6 +377,28 @@ impl Cache {
         rows.collect::<Result<Vec<_>, _>>().map_err(sql)
     }
 
+    /// The oldest entries without a `client_msg_id` yet, at most `limit`.
+    pub fn unsent_outbox(&self, limit: usize) -> Result<Vec<OutboxEntry>> {
+        let conn = self.conn();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, doc, data, created, msg FROM outbox WHERE msg = 0 ORDER BY id LIMIT ?1",
+            )
+            .map_err(sql)?;
+        let rows = stmt
+            .query_map([limit as i64], |r| {
+                Ok(OutboxEntry {
+                    id: r.get(0)?,
+                    doc: r.get(1)?,
+                    data: r.get(2)?,
+                    created: r.get(3)?,
+                    msg: r.get::<_, i64>(4)? as u64,
+                })
+            })
+            .map_err(sql)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(sql)
+    }
+
     pub fn outbox_len(&self) -> u32 {
         self.conn()
             .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get::<_, i64>(0))

@@ -71,8 +71,14 @@ final class LibraryStore {
 
     /// The sync status of the library, refreshed on every status event.
     var syncInfo = SyncInfo.off
-    /// A new device that answered Add a device and waits to be added (SYN-06).
+    /// A new device that answered Add a device and waits to be added (SYN-06),
+    /// or one that asks through the own cloud folder (SYN-29).
     var pairingRequest: PairingRequestInfo?
+    /// Add a device is open and answers `pairingRequest` itself.
+    var isAddDeviceOpen = false
+    /// Screens over the shell (settings, an editor) that can ask about a
+    /// waiting device instead of the shell; see PairingRequestPrompt.
+    var coveringScreens = 0
     /// The position another device left off at, while the banner may show it.
     var handoff: HandoffInfo?
     /// The last document another device changed; open editors pull its edits.

@@ -44,6 +44,10 @@ pub struct SyncStatus {
     pub device_count: u32,
     /// What went wrong, in English.
     pub message: Option<String>,
+    /// The transports connected right now.
+    pub transports: Vec<crate::transport::Transport>,
+    /// Devices connected over the local network.
+    pub lan_peers: u32,
 }
 
 impl From<core::SyncStatus> for SyncStatus {
@@ -55,6 +59,8 @@ impl From<core::SyncStatus> for SyncStatus {
             last_synced_ms: s.last_synced_ms,
             device_count: s.device_count,
             message: s.message,
+            transports: s.transports.into_iter().map(Into::into).collect(),
+            lan_peers: s.lan_peers,
         }
     }
 }
@@ -221,6 +227,12 @@ pub fn open_library_with(
 #[derive(uniffi::Object)]
 pub struct JoinPending {
     inner: core::JoinPending,
+}
+
+impl JoinPending {
+    pub(crate) fn wrap(inner: core::JoinPending) -> Arc<Self> {
+        Arc::new(JoinPending { inner })
+    }
 }
 
 #[uniffi::export]

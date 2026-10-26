@@ -84,7 +84,7 @@ struct SyncSettingsView: View {
         }
         Section {
             NavigationLink {
-                TurnOnSyncView()
+                ChooseSyncView()
             } label: {
                 Label("Turn on sync", systemImage: "arrow.triangle.2.circlepath")
             }
@@ -92,7 +92,7 @@ struct SyncSettingsView: View {
         } header: {
             Text("This is my first device")
         } footer: {
-            Text("Uses your own inkstead-sync server. Free and open source.")
+            Text("Through your own cloud, your own server, or only on the same Wi-Fi. All free.")
         }
         Section {
             NavigationLink {
@@ -101,6 +101,12 @@ struct SyncSettingsView: View {
                 Label("Join a library from another device", systemImage: "qrcode.viewfinder")
             }
             .accessibilityIdentifier("sync.join")
+            NavigationLink {
+                JoinFromCloudView()
+            } label: {
+                Label("Join through your own cloud", systemImage: "externaldrive.connected.to.line.below")
+            }
+            .accessibilityIdentifier("sync.joinCloud")
             NavigationLink {
                 RecoverLibraryView()
             } label: {
@@ -135,6 +141,11 @@ struct SyncSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
+                    if let ways = info.transportSummary {
+                        Text(verbatim: L10n.tr("Through \(ways)"))
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
                 }
             }
             .padding(.vertical, Tokens.Spacing.s1)
@@ -144,8 +155,11 @@ struct SyncSettingsView: View {
             } label: {
                 Label("Sync now", systemImage: "arrow.clockwise")
             }
-            .disabled(info.phase == .offline)
+            .disabled(info.phase == .offline && !info.isDirect)
         }
+
+        LanSyncSection()
+        CloudSyncSection()
 
         Section {
             ForEach(devices) { device in

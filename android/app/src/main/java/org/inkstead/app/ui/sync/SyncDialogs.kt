@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -171,6 +172,11 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
         if (repository.syncStatus.deviceCount > startCount) onDismiss()
     }
     val request = answered ?: repository.pairingRequest
+    // While this dialog is open it answers new devices itself.
+    DisposableEffect(repository) {
+        repository.addDeviceOpen = true
+        onDispose { repository.addDeviceOpen = false }
+    }
 
     fun reply(to: PairingRequest, accept: Boolean) {
         answer = Answer.Sending
@@ -287,6 +293,65 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
 }
 
 /**
+ * "Add <name>?" for a device that asks without "Add a device" being open: a join request left in
+ * the own cloud folder (SYN-29), or one that comes over the local network (SYN-09). The app frame
+ * shows it whenever [InkRepository.pairingRequest] is set and Add a device is closed. Closing it
+ * unanswered turns the device away.
+ */
+@Composable
+fun PairingRequestDialog(repository: InkRepository, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var answered by remember { mutableStateOf<PairingRequest?>(null) }
+    var answer by remember { mutableStateOf(Answer.None) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val startCount = remember { repository.syncStatus.deviceCount }
+    val request = answered ?: repository.pairingRequest
+    LaunchedEffect(repository.syncStatus.deviceCount) {
+        if (repository.syncStatus.deviceCount > startCount) onDismiss()
+    }
+    // The request went away unanswered (the device gave up, or the time ran out).
+    LaunchedEffect(request) {
+        if (request == null) onDismiss()
+    }
+    if (request == null) return
+
+    fun close() {
+        if (answer == Answer.None && repository.pairingRequest != null) repository.turnAwayPairing()
+        onDismiss()
+    }
+
+    DialogCard(::close) {
+        PairingRequestBody(
+            request = request,
+            answer = answer,
+            error = error,
+            onAnswer = { accept ->
+                answer = Answer.Sending
+                error = null
+                scope.launch {
+                    runCatching { repository.io { answerPairing(accept) } }
+                        .onSuccess {
+                            answered = request
+                            answer = if (accept) Answer.Added else Answer.TurnedAway
+                        }
+                        .onFailure {
+                            answer = Answer.None
+                            error = it.message
+                        }
+                    repository.refreshSync()
+                }
+            },
+            onNewCode = null,
+        )
+        if (answer == Answer.Added || answer == Answer.TurnedAway) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = ::close) { Text(stringResource(R.string.done)) }
+            }
+        }
+    }
+}
+
+/**
  * "Add <name>?" with the code both screens show. After Add it waits for the device to join;
  * after Don't add the offer is over and a new code can be made.
  */
@@ -296,7 +361,8 @@ private fun PairingRequestBody(
     answer: Answer,
     error: String?,
     onAnswer: (accept: Boolean) -> Unit,
-    onNewCode: () -> Unit,
+    /** Null when there is no offer to renew (a request that came without one). */
+    onNewCode: (() -> Unit)?,
 ) {
     val ink = LocalInkColors.current
     val name = isolate(request.deviceName)
@@ -348,13 +414,15 @@ private fun PairingRequestBody(
             }
             Answer.TurnedAway -> {
                 Text(
-                    stringResource(R.string.pair_declined, name),
+                    stringResource(if (onNewCode != null) R.string.pair_declined else R.string.pair_not_added, name),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurface,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(Spacing.s3))
-                Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                if (onNewCode != null) {
+                    Spacer(Modifier.height(Spacing.s3))
+                    Button(onClick = onNewCode, modifier = Modifier.testTag("pairNewCode")) { Text(stringResource(R.string.pair_new_code)) }
+                }
             }
         }
     }
