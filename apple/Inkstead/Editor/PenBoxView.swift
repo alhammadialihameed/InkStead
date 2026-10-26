@@ -186,14 +186,21 @@ private struct PresetButton: View {
     let action: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
+
+    /// Dark inks are shown at the display cap in the dark theme, as on a tinted page.
+    private var swatch: Color {
+        guard let ink = InkColor(hex: preset.style.color) else { return colors.onSurface }
+        return scheme == .dark && ink.isDarkNeutral ? colors.inkDisplayCap : ink.color
+    }
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 2) {
                 InkIconView(icon: InkIcon.forTool(preset.style.tool), size: 20)
-                    .foregroundStyle(InkColor(hex: preset.style.color)?.color ?? colors.onSurface)
+                    .foregroundStyle(swatch)
                 Capsule()
-                    .fill(InkColor(hex: preset.style.color)?.color ?? colors.onSurface)
+                    .fill(swatch)
                     .opacity(preset.style.tool == .highlighter ? 0.6 : 1)
                     .frame(width: 30, height: max(1.5, min(CGFloat(preset.style.width) * 1.2, 10)))
                     .frame(height: 10)

@@ -22,6 +22,12 @@ struct InkColor: Hashable {
         alpha = Double(rgba & 0xFF) / 255
     }
 
+    /// A near-black or dark gray ink, which would vanish on the dark UI.
+    var isDarkNeutral: Bool {
+        let hi = max(red, green, blue), lo = min(red, green, blue)
+        return hi - lo < 0.1 && hi < 0.35
+    }
+
     init(red: Double, green: Double, blue: Double, alpha: Double = 1) {
         self.red = red
         self.green = green
