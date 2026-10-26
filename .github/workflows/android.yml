@@ -40,6 +40,10 @@ jobs:
           java-version: "17"
 
       - uses: android-actions/setup-android@v3.2.2
+        with:
+          # The default list includes the retired "tools" package, which makes
+          # sdkmanager fail on current runners.
+          packages: platform-tools
 
       - name: Install the NDK
         run: |
