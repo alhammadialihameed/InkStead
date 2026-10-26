@@ -15,6 +15,8 @@ export struct TabletFrame {
   @Prop columns: number = 4;
   onOpenSettings: () => void = () => {
   };
+  onOpenNotebook: (id: string) => void = () => {
+  };
 
   build() {
     SideBarContainer(SideBarContainerType.Embed) {
@@ -29,7 +31,7 @@ export struct TabletFrame {
       Column() {
         FrameHeader({ titleId: this.selected, showSettings: false })
         if (showsLibrary(this.selected)) {
-          LibraryGrid({ columns: this.columns })
+          LibraryGrid({ columns: this.columns, onOpenNotebook: this.onOpenNotebook })
         } else {
           PlaceholderView()
         }

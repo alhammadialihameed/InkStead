@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.editor
+
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import org.inkstead.app.ink.Affine
+import org.inkstead.app.ink.InkColor
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.PenTool
+import org.inkstead.app.ink.StrokeView
+import org.inkstead.app.ink.Templates
+import org.inkstead.app.ink.ViewTransform
+
+/** Colors for the canvas, from the design tokens (ARGB). */
+data class CanvasColors(
+    val desk: Int,
+    val page: Int,
+    val pageEdge: Int,
+    val templateLine: Int,
+    val lasso: Int,
+    val accent: Int,
+    val handleFill: Int,
+)
+
+/** A committed stroke with its outline already turned into a Path (page coordinates). */
+class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val highlighter: Boolean)
+
+/**
+ * Everything the dry layer needs for one frame. Immutable once built, so the render thread can
+ * read it while the main thread prepares the next one.
+ */
+class DrySnapshot(
+    val transform: ViewTransform,
+    val pageWidth: Float,
+    val pageHeight: Float,
+    val pattern: Templates.Pattern,
+    val strokes: List<RenderStroke>,
+    val colors: CanvasColors,
+    /** Strokes the whole-stroke eraser is about to take; drawn faded. */
+    val hidden: Set<String> = emptySet(),
+    /** The selection while it is dragged, drawn with [moving] applied. */
+    val movingIds: Set<String> = emptySet(),
+    val moving: Affine = Affine.Identity,
+    /** The precise eraser's path so far, cut out of the ink as a preview. */
+    val eraseTrail: Path? = null,
+    val eraseWidth: Float = 0f,
+    /** Selection box in page coordinates, with handles. */
+    val selection: InkRect? = null,
+    val density: Float = 1f,
+)
+
+/** The wet layer: the stroke being written, a lasso loop or the eraser circle, in page coordinates. */
+class WetFrame(
+    val transform: ViewTransform,
+    val ink: Path? = null,
+    val inkArgb: Int = Color.BLACK,
+    val lassoLoop: Path? = null,
+    val eraserX: Float = Float.NaN,
+    val eraserY: Float = Float.NaN,
+    val eraserRadius: Float = 0f,
+    val colors: CanvasColors? = null,
+    val density: Float = 1f,
+)
+
+/** Draws snapshots onto any Canvas: the front-buffered layers or a plain surface. */
+object SceneRenderer {
+
+    fun pathOf(outline: FloatArray): Path {
+        // The core's outlines are filled with the nonzero rule.
+        val path = Path().apply { fillType = Path.FillType.WINDING }
+        if (outline.size < 2) return path
+        path.moveTo(outline[0], outline[1])
+        var i = 2
+        while (i + 1 < outline.size) {
+            path.lineTo(outline[i], outline[i + 1])
+            i += 2
+        }
+        path.close()
+        return path
+    }
+
+    /** Stroke color with the core's display opacity folded into the alpha. */
+    fun argbOf(view: StrokeView): Int {
+        val c = InkColor.toArgb(view.style.color)
+        val alpha = (((c ushr 24) and 0xFF) * view.opacity.coerceIn(0f, 1f)).toInt()
+        return (alpha shl 24) or (c and 0xFFFFFF)
+    }
+
+    fun renderStroke(view: StrokeView) =
+        RenderStroke(view, pathOf(view.outline), argbOf(view), view.style.tool == PenTool.Highlighter)
+
+    private val matrix = ThreadLocal.withInitial { Matrix() }
+
+    private fun Canvas.applyTransform(t: ViewTransform) {
+        val m = matrix.get()!!
+        m.setScale(t.scale, t.scale)
+        m.postTranslate(t.offsetX, t.offsetY)
+        concat(m)
+    }
+
+    private fun Affine.toMatrix(): Matrix = Matrix().apply {
+        setValues(floatArrayOf(a, c, tx, b, d, ty, 0f, 0f, 1f))
+    }
+
+    // Paints are per thread: the render thread and the fallback path never share one.
+    private class Paints {
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+        val highlighter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            blendMode = BlendMode.MULTIPLY
+        }
+        val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    }
+
+    private val paints = ThreadLocal.withInitial { Paints() }
+
+    fun drawDry(canvas: Canvas, s: DrySnapshot) {
+        val p = paints.get()!!
+        canvas.drawColor(s.colors.desk, PorterDuff.Mode.SRC)
+        canvas.save()
+        canvas.applyTransform(s.transform)
+
+        // Paper, hairline edge and template.
+        p.fill.color = s.colors.page
+        canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)
+        p.line.color = s.colors.pageEdge
+        p.line.strokeWidth = 1f / s.transform.scale
+        canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
+        drawPattern(canvas, s.pattern, s.colors.templateLine, p)
+
+        // Ink. The precise eraser preview cuts its path out of a separate layer.
+        val layer = if (s.eraseTrail != null) canvas.saveLayer(0f, 0f, s.pageWidth, s.pageHeight, null) else -1
+        val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
+        for (r in s.strokes) {
+            val paint = if (r.highlighter && layer < 0) p.highlighter else p.fill
+            var color = r.argb
+            if (r.view.id in s.hidden) color = (((color ushr 24) / 4) shl 24) or (color and 0xFFFFFF)
+            paint.color = color
+            if (movingMatrix != null && r.view.id in s.movingIds) {
+                canvas.save()
+                canvas.concat(movingMatrix)
+                canvas.drawPath(r.path, paint)
+                canvas.restore()
+            } else {
+                canvas.drawPath(r.path, paint)
+            }
+        }
+        if (layer >= 0) {
+            p.clear.strokeWidth = s.eraseWidth
+            canvas.drawPath(s.eraseTrail!!, p.clear)
+            canvas.restoreToCount(layer)
+        }
+
+        // Selection box and corner handles.
+        s.selection?.let { box ->
+            val shown = if (movingMatrix != null) s.moving.mapRect(box) else box
+            val pad = SELECTION_PADDING_DP * s.density / s.transform.scale
+            val r = RectF(shown.x - pad, shown.y - pad, shown.right + pad, shown.bottom + pad)
+            p.dash.color = s.colors.accent
+            p.dash.strokeWidth = 1.5f * s.density / s.transform.scale
+            val dashLen = 6f * s.density / s.transform.scale
+            p.dash.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f), 0f)
+            canvas.drawRect(r, p.dash)
+            p.dash.pathEffect = null
+            val hr = HANDLE_RADIUS_DP * s.density / s.transform.scale
+            for ((hx, hy) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) {
+                p.fill.color = s.colors.handleFill
+                canvas.drawCircle(hx, hy, hr, p.fill)
+                canvas.drawCircle(hx, hy, hr, p.dash)
+            }
+        }
+        canvas.restore()
+    }
+
+    private fun drawPattern(canvas: Canvas, pattern: Templates.Pattern, color: Int, p: Paints) {
+        if (pattern.isEmpty) return
+        p.line.color = color
+        p.line.strokeWidth = Templates.LINE_WIDTH
+        for (l in pattern.lines) canvas.drawLine(l.x1, l.y1, l.x2, l.y2, p.line)
+        if (pattern.dots.isNotEmpty()) {
+            p.fill.color = color
+            for ((x, y) in pattern.dots) canvas.drawCircle(x, y, pattern.dotRadius, p.fill)
+        }
+    }
+
+    fun drawWet(canvas: Canvas, w: WetFrame) {
+        val p = paints.get()!!
+        canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+        canvas.save()
+        canvas.applyTransform(w.transform)
+        w.ink?.let {
+            // One fill for the whole outline, so a translucent highlight never darkens where it
+            // crosses itself (PEN-02, PEN-07).
+            p.fill.color = w.inkArgb
+            canvas.drawPath(it, p.fill)
+        }
+        val colors = w.colors
+        if (w.lassoLoop != null && colors != null) {
+            p.dash.color = colors.lasso
+            p.dash.strokeWidth = 1.5f * w.density / w.transform.scale
+            val dashLen = 6f * w.density / w.transform.scale
+            p.dash.pathEffect = DashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f), 0f)
+            canvas.drawPath(w.lassoLoop, p.dash)
+            p.dash.pathEffect = null
+        }
+        if (!w.eraserX.isNaN() && colors != null) {
+            p.dash.color = colors.accent
+            p.dash.strokeWidth = 1.5f * w.density / w.transform.scale
+            canvas.drawCircle(w.eraserX, w.eraserY, w.eraserRadius, p.dash)
+        }
+        canvas.restore()
+    }
+
+    const val HANDLE_RADIUS_DP = 7f
+    const val SELECTION_PADDING_DP = 8f
+}

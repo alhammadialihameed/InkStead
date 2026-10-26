@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// The pen tray (design/app-frame.md): floating at the bottom centre with the
+/// four pens, eraser and lasso, then the quick colors and the color wheel that
+/// opens the pen box.
+struct ToolTray: View {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
+            ForEach(InkTool.allCases) { pen in
+                ToolButton(
+                    icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)",
+                    isSelected: model.tool == .pen(pen),
+                    dot: InkColor(hex: model.styles[pen]?.color ?? "")?.color
+                ) {
+                    model.selectTool(.pen(pen))
+                }
+            }
+            ToolButton(icon: .eraser, label: "Eraser", id: "tool.eraser", isSelected: model.tool == .eraser, dot: nil) {
+                model.selectTool(.eraser)
+            }
+            ToolButton(icon: .lasso, label: "Lasso", id: "tool.lasso", isSelected: model.tool == .lasso, dot: nil) {
+                model.selectTool(.lasso)
+            }
+
+            Rectangle()
+                .fill(colors.outline)
+                .frame(width: 1, height: 44)
+                .padding(.bottom, Tokens.Spacing.s2)
+
+            trailing
+                .frame(height: 60)
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.bottom, Tokens.Spacing.s2)
+        .frame(height: 86, alignment: .bottom)
+        .background(
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.10), radius: 18, y: 10)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Tools")
+        // On the tray, not the color button, so the pencil can open it with
+        // any tool active.
+        .popover(isPresented: $model.showsPenBox, arrowEdge: .bottom) {
+            PenBoxView(model: model)
+                .inkThemed()
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch model.tool {
+        case .eraser:
+            EraserOptions(model: model)
+        case .lasso:
+            Text("Draw a loop around ink")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(maxHeight: .infinity)
+        case .pen(let pen):
+            HStack(spacing: Tokens.Spacing.s3) {
+                ForEach(InkPalette.quickColors(for: pen)) { entry in
+                    ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[pen]?.color ?? "") == entry.hex) {
+                        model.setColor(entry.hex)
+                    }
+                }
+                PenBoxButton(model: model)
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+}
+
+/// The phone's compact tool bar: one pen button that fans out into the tools.
+struct PhoneToolBar: View {
+    @Bindable var model: NotebookEditorModel
+    @State private var expanded = false
+
+    @Environment(\.inkColors) private var colors
+
+    private var currentIcon: InkIcon {
+        switch model.tool {
+        case .pen(let pen): InkIcon.forTool(pen)
+        case .eraser: .eraser
+        case .lasso: .lasso
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            if expanded {
+                ForEach(InkTool.allCases) { pen in
+                    fanButton(icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)", tool: .pen(pen))
+                }
+                fanButton(icon: .eraser, label: "Eraser", id: "tool.eraser", tool: .eraser)
+                fanButton(icon: .lasso, label: "Lasso", id: "tool.lasso", tool: .lasso)
+                PenBoxButton(model: model)
+                    .transition(.scale.combined(with: .opacity))
+            }
+            Button {
+                withAnimation(Tokens.Motion.springSnappy.animation) { expanded.toggle() }
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    InkIconView(icon: expanded ? .plus : currentIcon, size: 24)
+                        .rotationEffect(.degrees(expanded ? 45 : 0))
+                        .foregroundStyle(colors.onAccent)
+                        .frame(width: 56, height: 56)
+                        .background(Circle().fill(colors.accent))
+                    if !expanded, model.tool.pen != nil {
+                        Circle()
+                            .fill(InkColor(hex: model.activeStyleValue.color)?.color ?? .black)
+                            .frame(width: 14, height: 14)
+                            .overlay(Circle().strokeBorder(colors.surfaceRaised, lineWidth: 2))
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(expanded ? "Close tools" : "Tools")
+            .accessibilityIdentifier("tool.fan")
+        }
+        .padding(Tokens.Spacing.s1)
+        .background(
+            Capsule()
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.10), radius: 14, y: 8)
+                .opacity(expanded ? 1 : 0)
+        )
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .sheet(isPresented: $model.showsPenBox) {
+            PenBoxView(model: model)
+                .inkThemed()
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func fanButton(icon: InkIcon, label: String, id: String, tool: EditorTool) -> some View {
+        Button {
+            model.selectTool(tool)
+            withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+        } label: {
+            InkIconView(icon: icon, size: 22)
+                .foregroundStyle(model.tool == tool ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(Circle().fill(model.tool == tool ? colors.accentContainer : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(model.tool == tool ? .isSelected : [])
+        .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
+    }
+}
+
+/// A tool in the tray. The selected one rises, like a pen taken from the tray.
+private struct ToolButton: View {
+    let icon: InkIcon
+    let label: String
+    let id: String
+    let isSelected: Bool
+    let dot: Color?
+    let action: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Tokens.Spacing.s1) {
+                InkIconView(icon: icon, size: 26)
+                    .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                    .frame(width: Tokens.Size.toolButton, height: Tokens.Size.toolButton)
+                    .background(
+                        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                            .fill(isSelected ? colors.accentContainer : Color.clear)
+                    )
+                Capsule()
+                    .fill(dot ?? Color.clear)
+                    .frame(width: 18, height: 4)
+            }
+            .offset(y: isSelected ? -10 : 0)
+            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: isSelected)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct ColorSwatch: View {
+    let entry: InkPalette.Entry
+    let isSelected: Bool
+    var size: CGFloat = 30
+    let action: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Button(action: action) {
+            Circle()
+                .fill(entry.color)
+                .frame(width: size, height: size)
+                .overlay(Circle().strokeBorder(colors.outline, lineWidth: 1))
+                .padding(3)
+                .overlay(Circle().strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2))
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The color wheel button; opens the pen box as a popover (a sheet on phones).
+private struct PenBoxButton: View {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Button {
+            model.showsPenBox.toggle()
+        } label: {
+            Circle()
+                .fill(AngularGradient(
+                    colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
+                             Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
+                    center: .center
+                ))
+                .overlay(Circle().fill(colors.surfaceRaised).padding(9))
+                .frame(width: 30, height: 30)
+                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More colors and pen settings")
+        .accessibilityIdentifier("tool.penBox")
+    }
+}
+
+private struct EraserOptions: View {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Picker("Eraser", selection: $model.eraserMode) {
+                ForEach(EraserMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 200)
+            .accessibilityIdentifier("eraser.mode")
+            ForEach([2.0, 5.0, 12.0], id: \.self) { size in
+                Button {
+                    model.eraserSizeMM = size
+                } label: {
+                    Circle()
+                        .strokeBorder(colors.onSurface, lineWidth: 1.5)
+                        .frame(width: 6 + size * 1.4, height: 6 + size * 1.4)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .background(
+                            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                                .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Eraser \(Int(size)) mm")
+                .accessibilityAddTraits(model.eraserSizeMM == size ? .isSelected : [])
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+}

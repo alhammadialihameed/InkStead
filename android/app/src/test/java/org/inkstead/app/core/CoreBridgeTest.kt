@@ -2,6 +2,7 @@
 
 package org.inkstead.app.core
 
+import org.inkstead.app.ink.StubCore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,6 +29,18 @@ class CoreBridgeTest {
         assertEquals("1.2.3", version.value)
         assertTrue(version.isNative)
     }
+
+    @Test
+    fun usesTheStubCoreWhenNativeCoreIsMissing() {
+        val core = CoreBridge.loadCore("org.inkstead.app.core.DoesNotExist")
+        assertTrue(core is StubCore)
+        assertFalse(core.isNative)
+    }
+
+    @Test
+    fun usesTheStubCoreWhenTheLibraryCannotLoad() {
+        assertTrue(CoreBridge.loadCore(BrokenCore::class.java.name) is StubCore)
+    }
 }
 
 object ThrowingBindings {
@@ -38,4 +51,9 @@ object ThrowingBindings {
 object WorkingBindings {
     @JvmStatic
     fun coreVersion(): String = "1.2.3"
+}
+
+/** Looks like NativeCore, but its library is missing. */
+object BrokenCore : org.inkstead.app.ink.InkCore by StubCore() {
+    override val version: String get() = throw UnsatisfiedLinkError("libinkstead_ffi.so not found")
 }

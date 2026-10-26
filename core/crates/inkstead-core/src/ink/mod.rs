@@ -5,8 +5,10 @@
 //! Values are stored as integers in fixed units (see [`InkPoint`]), so a stroke
 //! has exactly the same numbers on every device and every platform.
 
+pub mod geometry;
 pub mod inkj;
 pub mod points;
+pub mod svg;
 
 use std::fmt;
 
@@ -303,6 +305,20 @@ impl StrokeStyle {
             width,
             line_style: LineStyle::Solid,
         }
+    }
+
+    /// The style for a new stroke drawn with a pen of the pen box: the
+    /// current geometry formula, the pen's default smoothing (PEN-07) and
+    /// tapered ends for the fountain pen.
+    pub fn for_pen(tool: Tool, color: Color, width: f64) -> Self {
+        let mut style = StrokeStyle::new(tool, color, width);
+        style.brush = Brush {
+            formula: geometry::FORMULA,
+            smoothing: geometry::default_smoothing(&style.tool),
+            taper: matches!(style.tool, Tool::Fountain),
+            extra: Map::new(),
+        };
+        style
     }
 }
 

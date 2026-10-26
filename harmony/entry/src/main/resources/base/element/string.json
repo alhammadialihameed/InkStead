@@ -115,6 +115,186 @@
     {
       "name": "about_license_value",
       "value": "GPL-3.0-or-later"
+    },
+    {
+      "name": "add_page",
+      "value": "Add page"
+    },
+    {
+      "name": "after_this_page",
+      "value": "After this page"
+    },
+    {
+      "name": "apply",
+      "value": "Apply"
+    },
+    {
+      "name": "at_the_end",
+      "value": "At the end"
+    },
+    {
+      "name": "bookmark_page",
+      "value": "Bookmark this page"
+    },
+    {
+      "name": "remove_bookmark",
+      "value": "Remove bookmark"
+    },
+    {
+      "name": "bookmarks",
+      "value": "Bookmarks"
+    },
+    {
+      "name": "cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "change_paper",
+      "value": "Change paper"
+    },
+    {
+      "name": "delete",
+      "value": "Delete"
+    },
+    {
+      "name": "delete_page",
+      "value": "Delete page"
+    },
+    {
+      "name": "done",
+      "value": "Done"
+    },
+    {
+      "name": "duplicate_page",
+      "value": "Duplicate page"
+    },
+    {
+      "name": "eraser_precise",
+      "value": "Precise"
+    },
+    {
+      "name": "eraser_whole",
+      "value": "Whole stroke"
+    },
+    {
+      "name": "finger_drawing",
+      "value": "Draw with finger"
+    },
+    {
+      "name": "finger_auto",
+      "value": "Automatic"
+    },
+    {
+      "name": "finger_always",
+      "value": "Always"
+    },
+    {
+      "name": "finger_never",
+      "value": "Never"
+    },
+    {
+      "name": "more",
+      "value": "More"
+    },
+    {
+      "name": "move_earlier",
+      "value": "Move earlier"
+    },
+    {
+      "name": "move_later",
+      "value": "Move later"
+    },
+    {
+      "name": "new_notebook",
+      "value": "New notebook"
+    },
+    {
+      "name": "no_bookmarks",
+      "value": "No bookmarks yet. Use the bookmark button in the title bar to mark a page."
+    },
+    {
+      "name": "notebook_open_failed",
+      "value": "This notebook could not be opened."
+    },
+    {
+      "name": "page_of",
+      "value": "Page %d of %d"
+    },
+    {
+      "name": "pages",
+      "value": "Pages"
+    },
+    {
+      "name": "pen_box",
+      "value": "Pen box"
+    },
+    {
+      "name": "pen_box_hint",
+      "value": "Tap a pen to use it"
+    },
+    {
+      "name": "redo",
+      "value": "Redo"
+    },
+    {
+      "name": "save_preset",
+      "value": "Save pen"
+    },
+    {
+      "name": "selection_count",
+      "value": "%d selected"
+    },
+    {
+      "name": "toast_failed",
+      "value": "That did not work. Try again."
+    },
+    {
+      "name": "toast_page_added",
+      "value": "Page %d added"
+    },
+    {
+      "name": "toast_pen_found",
+      "value": "Pen found. From now on the pen writes and fingers scroll and zoom."
+    },
+    {
+      "name": "toast_preset_saved",
+      "value": "Saved to your pen box"
+    },
+    {
+      "name": "toast_undone",
+      "value": "Undone"
+    },
+    {
+      "name": "tool_ballpoint",
+      "value": "Ballpoint"
+    },
+    {
+      "name": "tool_eraser",
+      "value": "Eraser"
+    },
+    {
+      "name": "tool_fountain",
+      "value": "Fountain pen"
+    },
+    {
+      "name": "tool_highlighter",
+      "value": "Highlighter"
+    },
+    {
+      "name": "tool_lasso",
+      "value": "Lasso"
+    },
+    {
+      "name": "tool_pencil",
+      "value": "Pencil"
+    },
+    {
+      "name": "undo",
+      "value": "Undo"
+    },
+    {
+      "name": "untitled_notebook",
+      "value": "Untitled notebook"
     }
   ]
 }

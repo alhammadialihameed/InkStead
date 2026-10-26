@@ -21,7 +21,6 @@
 
     <string name="sync_status_up_to_date">Synced, up to date</string>
     <string name="no_folders">No folders yet</string>
-    <string name="placeholder_title">Untitled</string>
     <string name="placeholder_empty">Nothing here yet</string>
 
     <string name="settings_sync_and_devices">Sync and devices</string>
@@ -31,4 +30,94 @@
     <string name="about_core_stub">%1$s (stub, native core not packaged)</string>
     <string name="about_license">License</string>
     <string name="about_license_value" translatable="false">GPL-3.0-or-later</string>
+    <!-- Library -->
+    <string name="new_notebook">New notebook</string>
+    <string name="new_notebook_title">Notebook %1$d</string>
+    <string name="first_notebook_title">My notebook</string>
+    <string name="library_error">The library could not be opened.</string>
+    <string name="open_notebook">Open %1$s</string>
+
+    <!-- Editor title bar -->
+    <string name="editor_back">Library</string>
+    <string name="editor_pages_panel">Pages</string>
+    <string name="editor_context">Page %1$d of %2$d</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="bookmark_page">Bookmark this page</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="add_page">Add page</string>
+    <string name="more">More</string>
+    <string name="change_paper">Change paper</string>
+    <string name="duplicate_page">Duplicate page</string>
+    <string name="delete_page">Delete page</string>
+
+    <!-- Tools -->
+    <string name="tools">Tools</string>
+    <string name="tool_ballpoint">Ballpoint</string>
+    <string name="tool_fountain">Fountain pen</string>
+    <string name="tool_pencil">Pencil</string>
+    <string name="tool_highlighter">Highlighter</string>
+    <string name="tool_eraser">Eraser</string>
+    <string name="tool_lasso">Lasso</string>
+    <string name="pen_type_fountain">Fountain</string>
+    <string name="color_swatch">Color %1$s</string>
+    <string name="more_colors">More colors and pen settings</string>
+    <string name="pen_box">Pen box</string>
+    <string name="pen_box_hint">Tap a pen to use it</string>
+    <string name="save_current_pen">Save current pen</string>
+    <string name="delete_preset">Delete pen</string>
+    <string name="no_presets">Save your favorite pen</string>
+    <string name="close">Close</string>
+    <string name="width_mm">%1$s mm</string>
+    <string name="width_option">Width %1$s mm</string>
+    <string name="width">Width</string>
+    <string name="eraser_precise">Precise</string>
+    <string name="eraser_whole">Whole stroke</string>
+    <string name="eraser_size">Size %1$s mm</string>
+    <string name="preset_name">My pen %1$d</string>
+
+    <!-- Selection -->
+    <string name="selection">Selection</string>
+    <string name="selection_count">%1$d strokes</string>
+    <string name="delete">Delete</string>
+    <string name="done">Done</string>
+
+    <!-- Pages panel -->
+    <string name="tab_pages">Pages</string>
+    <string name="tab_bookmarks">Bookmarks</string>
+    <string name="page_number">Page %1$d</string>
+    <string name="bookmarked">Bookmarked</string>
+    <string name="no_bookmarks">No bookmarks yet. Tap the ribbon at the top of a page.</string>
+    <string name="move_earlier">Move earlier</string>
+    <string name="move_later">Move later</string>
+    <string name="page_actions">Actions for page %1$d</string>
+
+    <!-- Paper -->
+    <string name="paper">Paper</string>
+    <string name="template_blank">Blank</string>
+    <string name="template_lined">Lined</string>
+    <string name="template_dotted">Dotted</string>
+    <string name="template_grid">Grid</string>
+    <string name="where">Where</string>
+    <string name="position_after">After this page</string>
+    <string name="position_before">Before this page</string>
+    <string name="position_end">At the end</string>
+    <string name="cancel">Cancel</string>
+    <string name="apply">Apply</string>
+    <string name="paper_hint">Every page can have its own paper. You can change it later from the page menu.</string>
+
+    <!-- Toasts -->
+    <string name="toast_undone">Undone</string>
+    <string name="toast_redone">Redone</string>
+    <string name="toast_nothing_to_undo">Nothing to undo</string>
+    <string name="toast_eraser_precise">Eraser: precise</string>
+    <string name="toast_eraser_whole">Eraser: whole stroke</string>
+    <string name="toast_page_added">Page added</string>
+    <string name="toast_page_deleted">Page deleted</string>
+    <string name="toast_bookmarked">Page bookmarked</string>
+    <string name="toast_bookmark_removed">Bookmark removed</string>
+    <string name="toast_save_failed">Could not save the page. Your ink is still here.</string>
+    <string name="toast_pen_only">Pen only: your pen writes, fingers scroll and zoom.</string>
+    <string name="toast_preset_saved">Saved to the pen box</string>
+    <string name="toast_edit_failed">That did not work. Nothing was changed.</string>
 </resources>

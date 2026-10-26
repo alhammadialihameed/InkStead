@@ -24,7 +24,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 ```
 
-The tests cover ids, order keys, point encodings, the `.inkj` and `book.json` round trip (byte for byte), the CRDT log (torn and damaged records), opening a library, listing, creating notebooks and notes, adding, erasing, recoloring and moving strokes, saving and reloading, importing files when the log is missing, keeping unknown fields, and two devices editing apart and merging (strokes, a concurrent move and recolor, new pages, a title change, and a Markdown note), ending with byte-identical files on both.
+The tests cover stroke outlines (widths per pen, pressure simulation, tilt, loops, transforms, speed), the erasers, lasso, transforms and 1,000-step undo/redo, page operations, templates, bookmarks, SVG previews, the pen box, ids, order keys, point encodings, the `.inkj` and `book.json` round trip (byte for byte), the CRDT log (torn and damaged records), opening a library, listing, creating notebooks and notes, adding, erasing, recoloring and moving strokes, saving and reloading, importing files when the log is missing, keeping unknown fields, and two devices editing apart and merging (strokes, a concurrent move and recolor, new pages, a title change, and a Markdown note), ending with byte-identical files on both.
 
 ## API exported to the apps (M0)
 
@@ -50,6 +50,37 @@ Swift (module `InksteadCore`, built on the Clang module `InksteadFFI`) and Kotli
 - Device id: apps should call `new_device_id()` once per installation, keep the value in app-private storage and open with `open_library_as_device`. `open_library` falls back to an id stored in `.inkstead/local/device.json`, which is fine for the M0 shells but wrong once a library syncs through a cloud folder.
 
 ArkTS gets the same API through N-API, with camelCase names; see `crates/inkstead-ohos/index.d.ts`. `kind` is the string `"ink"` or `"markdown"`, `modifiedMs` a number, and failures throw an `Error` whose `message` is the detail text.
+
+## API added in M1
+
+Same naming rules (Swift and Kotlin camelCase; ArkTS through `crates/inkstead-ohos/index.d.ts`). Records: `PenTool` (`ballpoint`, `fountain`, `pencil`, `highlighter`), `InkPoint`, `StrokeStyle`, `StrokeView`, `Rect`, `PageSummary`, `PenPreset`, `PageChange`, `Affine`.
+
+| Call | What it does |
+|---|---|
+| `stroke_outline(style, points) -> [f32]` | Outline of the stroke being drawn, from the points so far. Equal to the committed stroke's outline for the same points. |
+| `builtin_templates() -> [String]` | `blank`, `lined`, `dotted`, `grid`. |
+| `InkLibrary.open_notebook(id) -> InkNotebook` | Throws `NotFound` for an unknown id. |
+| `InkLibrary.pen_presets()`, `set_pen_presets(list)` | The pen box. Six defaults until it is first saved; at most 24; new presets pass an empty id. |
+| `InkNotebook.id()`, `title()`, `pages()` | `pages()` lists the pages that are not deleted, in order. |
+| `InkNotebook.add_page(at, template)`, `move_page(from, to)`, `duplicate_page(id)`, `delete_page(id)`, `set_template(id, template)`, `set_bookmark(id, on)` | Page operations; each writes `book.json`. Positions count from 0. |
+| `InkNotebook.open_page(id) -> InkPage` | Opening the same page twice gives objects sharing one state. |
+| `InkNotebook.page_svg(id) -> String` | The saved SVG preview (written first if missing). |
+| `InkPage.summary()`, `strokes()` | Strokes in draw order, highlights first. |
+| `InkPage.add_stroke(style, points) -> StrokeView` | Commits a stroke. |
+| `InkPage.erase_strokes_at(path, radius)`, `erase_partial(path, radius)` | Whole-stroke and precise eraser for one eraser motion (radius in pt). |
+| `InkPage.select_lasso(polygon) -> [String]` | Strokes with at least 60 % of their points inside. |
+| `InkPage.transform(ids, m)`, `delete(ids)` | Lasso edits. Call `transform` once when the gesture ends. |
+| `InkPage.undo()`, `redo()`, `can_undo()`, `can_redo()` | Per page, in memory, unlimited (oldest steps go above 64 MB). |
+| `InkPage.save()` | Writes the CRDT log, the `.inkj` and the `.svg`. Call it debounced, off the main thread, and when the app pauses. |
+
+Conventions:
+
+- `InkPoint`: `x`, `y` in pt from the top left; `pressure` 0 to 1 (negative or NaN when the pen has none); `altitude` in radians, 0 flat to pi/2 upright (negative or NaN when unknown); `azimuth` in radians clockwise from the page's +x axis (NaN when unknown); `t_ms` since the stroke started. The core rounds to the file's units before computing anything, so live and stored strokes match.
+- `StrokeView.outline` is a closed polygon `x0, y0, x1, y1, ...` in page pt. Fill it with the nonzero winding rule in `style.color` at `opacity` (on top of the color's alpha). The pencil grain is the app's job.
+- Every edit, eraser motion and transform is one undo step and returns a `PageChange`: remove `removed`, then draw `added`. A moved stroke is in both.
+- Stroke geometry, template geometry and the SVG preview are specified in [ink-format.md](../docs/formats/ink-format.md#stroke-geometry-formula-1) and [library-format.md](../docs/formats/library-format.md#templates).
+
+Errors as in M0. `InkPage` methods other than `add_stroke`, `summary` and `save` do not throw; ids that are not on the page are ignored.
 
 ## Building for the apps
 
@@ -109,4 +140,11 @@ It cross-compiles `inkstead-ohos` with the NDK's clang and sysroot and copies `l
 - Reloading replays the logs of all devices. A document with no log records is imported from its file.
 - Unknown fields in `.inkj` and `book.json` survive the round trip through the CRDT.
 
-Not yet: the manifest and stable note ids, SVG previews, external-change detection, compaction, sync transport, trash, and the JSON Schemas.
+## What the core adds in M1
+
+- Stroke outlines per pen (pressure, tilt, speed, smoothing, tapers), about 0.2 ms for 1,000 points in a release build.
+- A page editor that keeps outlines in memory and does the erasers, lasso selection, transforms, deletion and undo/redo, one Yrs transaction per step.
+- Page operations (insert, move, duplicate, soft delete), templates, bookmarks and SVG previews.
+- The pen box in the library's `settings` document.
+
+Not yet: the manifest and stable note ids, external-change detection, compaction, sync transport, restoring deleted pages, notebook-wide undo, and the JSON Schemas.

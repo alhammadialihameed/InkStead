@@ -1,0 +1,435 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { fileIo } from '@kit.CoreFileKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import {
+  Affine,
+  InkLibrary,
+  InkNotebook,
+  InkPage,
+  InkPoint,
+  PageChange,
+  PageSummary,
+  StrokeStyle,
+  StrokeView
+} from 'libinkstead_ohos.so';
+
+const DOMAIN = 0x0000;
+const TAG = 'Inkstead';
+/** PEN-01: write the page after 500 ms without new edits. */
+const SAVE_DELAY_MS = 500;
+
+function describe(e: Error): string {
+  return e.message !== undefined && e.message.length > 0 ? e.message : JSON.stringify(e);
+}
+
+/**
+ * State of one open notebook in the editor: the page list, the open page and its strokes, undo
+ * and saving. It holds no UI; the canvas and the editor screen subscribe to its callbacks.
+ * Every core call is caught, logged and reported through onError, so a failing call never takes
+ * the editor down.
+ */
+export class EditorController {
+  notebook: InkNotebook | undefined = undefined;
+  pages: PageSummary[] = [];
+  pageIndex: number = 0;
+  page: InkPage | undefined = undefined;
+  strokes: StrokeView[] = [];
+  title: string = '';
+
+  /** Strokes changed; the canvas redraws its dry layer. */
+  onStrokesChanged: () => void = () => {
+  };
+  /** Page list, current page, undo state or bookmarks changed; the screen refreshes. */
+  onStateChanged: () => void = () => {
+  };
+  onError: (message: string) => void = () => {
+  };
+
+  private library: InkLibrary;
+  private thumbDir: string;
+  private saveTimer: number = -1;
+  private dirty: boolean = false;
+  /** Bumped when a page is saved, so its thumbnail file name changes and Image reloads it. */
+  private thumbVersions: Map<string, number> = new Map();
+
+  constructor(library: InkLibrary, cacheDir: string) {
+    this.library = library;
+    this.thumbDir = `${cacheDir}/thumbnails`;
+  }
+
+  open(notebookId: string): boolean {
+    try {
+      this.notebook = this.library.openNotebook(notebookId);
+      this.title = this.notebook.title();
+      this.pages = this.notebook.pages();
+      if (this.pages.length === 0) {
+        this.notebook.addPage(0, 'lined');
+        this.pages = this.notebook.pages();
+      }
+      this.openPageAt(0);
+      return true;
+    } catch (e) {
+      this.fail('open notebook', e as Error);
+      return false;
+    }
+  }
+
+  get currentPage(): PageSummary | undefined {
+    return this.pageIndex < this.pages.length ? this.pages[this.pageIndex] : undefined;
+  }
+
+  get canUndo(): boolean {
+    try {
+      return this.page !== undefined && this.page.canUndo();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  get canRedo(): boolean {
+    try {
+      return this.page !== undefined && this.page.canRedo();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Pages
+
+  openPageAt(index: number): void {
+    if (this.notebook === undefined || this.pages.length === 0) {
+      return;
+    }
+    this.saveNow();
+    const target = Math.max(0, Math.min(this.pages.length - 1, index));
+    try {
+      this.page = this.notebook.openPage(this.pages[target].id);
+      this.pageIndex = target;
+      this.strokes = this.page.strokes();
+    } catch (e) {
+      this.fail('open page', e as Error);
+      this.page = undefined;
+      this.strokes = [];
+    }
+    this.onStrokesChanged();
+    this.onStateChanged();
+  }
+
+  /** Adds a page at `at` (0-based) and opens it. */
+  addPage(at: number, template: string): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    this.saveNow();
+    try {
+      const added = book.addPage(at, template);
+      this.reloadPages();
+      this.openPageAt(this.indexOfPage(added.id, at));
+    } catch (e) {
+      this.fail('add page', e as Error);
+    }
+  }
+
+  duplicatePage(pageId: string): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    this.saveNow();
+    try {
+      const copy = book.duplicatePage(pageId);
+      this.reloadPages();
+      this.openPageAt(this.indexOfPage(copy.id, this.pageIndex + 1));
+    } catch (e) {
+      this.fail('duplicate page', e as Error);
+    }
+  }
+
+  deletePage(pageId: string): void {
+    const book = this.notebook;
+    if (book === undefined) {
+      return;
+    }
+    const currentId = this.currentPageId();
+    const wasCurrent = currentId === pageId;
+    const oldIndex = this.pageIndex;
+    if (wasCurrent) {
+      this.saveNow();
+      this.page = undefined;
+    }
+    try {
+      book.deletePage(pageId);
+      this.reloadPages();
+    } catch (e) {
+      this.fail('delete page', e as Error);
+    }
+    if (wasCurrent) {
+      this.openPageAt(Math.min(oldIndex, this.pages.length - 1));
+    } else {
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+      this.onStateChanged();
+    }
+  }
+
+  movePage(from: number, to: number): void {
+    const book = this.notebook;
+    if (book === undefined || to < 0 || to >= this.pages.length || from === to) {
+      return;
+    }
+    const currentId = this.currentPageId();
+    try {
+      book.movePage(from, to);
+      this.reloadPages();
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+    } catch (e) {
+      this.fail('move page', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  setBookmark(pageId: string, bookmarked: boolean): void {
+    try {
+      this.notebook?.setBookmark(pageId, bookmarked);
+      this.reloadPages();
+    } catch (e) {
+      this.fail('bookmark page', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  setTemplate(pageId: string, template: string): void {
+    try {
+      this.notebook?.setTemplate(pageId, template);
+      this.reloadPages();
+      this.bumpThumb(pageId);
+    } catch (e) {
+      this.fail('change paper', e as Error);
+    }
+    this.onStrokesChanged();
+    this.onStateChanged();
+  }
+
+  // Strokes. Each call is one undo step in the core.
+
+  addStroke(style: StrokeStyle, points: InkPoint[]): StrokeView | undefined {
+    if (this.page === undefined || points.length === 0) {
+      return undefined;
+    }
+    try {
+      const view = this.page.addStroke(style, points);
+      this.strokes.push(view);
+      this.edited();
+      return view;
+    } catch (e) {
+      this.fail('add stroke', e as Error);
+      return undefined;
+    }
+  }
+
+  erase(path: InkPoint[], radius: number, partial: boolean): void {
+    const page = this.page;
+    if (page === undefined || path.length === 0) {
+      return;
+    }
+    try {
+      this.apply(partial ? page.erasePartial(path, radius) : page.eraseStrokesAt(path, radius));
+    } catch (e) {
+      this.fail('erase', e as Error);
+    }
+  }
+
+  selectLasso(polygon: number[]): string[] {
+    if (this.page === undefined || polygon.length < 6) {
+      return [];
+    }
+    try {
+      return this.page.selectLasso(polygon);
+    } catch (e) {
+      this.fail('select', e as Error);
+      return [];
+    }
+  }
+
+  /** Returns the ids of the transformed strokes, which may be new ids. */
+  transform(ids: string[], m: Affine): string[] {
+    if (this.page === undefined || ids.length === 0) {
+      return ids;
+    }
+    try {
+      const change = this.page.transform(ids, m);
+      this.apply(change);
+      return change.added.map((s: StrokeView) => s.id);
+    } catch (e) {
+      this.fail('move selection', e as Error);
+      return ids;
+    }
+  }
+
+  deleteStrokes(ids: string[]): void {
+    if (this.page === undefined || ids.length === 0) {
+      return;
+    }
+    try {
+      this.apply(this.page.delete(ids));
+    } catch (e) {
+      this.fail('delete', e as Error);
+    }
+  }
+
+  undo(): void {
+    if (this.page === undefined) {
+      return;
+    }
+    try {
+      this.apply(this.page.undo());
+    } catch (e) {
+      this.fail('undo', e as Error);
+    }
+  }
+
+  redo(): void {
+    if (this.page === undefined) {
+      return;
+    }
+    try {
+      this.apply(this.page.redo());
+    } catch (e) {
+      this.fail('redo', e as Error);
+    }
+  }
+
+  strokesById(ids: string[]): StrokeView[] {
+    return this.strokes.filter((s: StrokeView) => ids.indexOf(s.id) >= 0);
+  }
+
+  // Saving
+
+  /** Saves the open page now if it has edits. Called on page change, pause and close. */
+  saveNow(): void {
+    if (this.saveTimer >= 0) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = -1;
+    }
+    if (!this.dirty || this.page === undefined) {
+      return;
+    }
+    try {
+      this.page.save();
+      this.dirty = false;
+      const id = this.currentPageId();
+      this.reloadPages();
+      this.bumpThumb(id);
+      this.onStateChanged();
+    } catch (e) {
+      this.fail('save page', e as Error);
+    }
+  }
+
+  close(): void {
+    this.saveNow();
+    this.page = undefined;
+    this.notebook = undefined;
+    this.strokes = [];
+  }
+
+  // Thumbnails (PAG-08). The core writes an SVG preview on save; Image shows it from a cache file.
+
+  thumbnailUri(pageId: string): string {
+    const book = this.notebook;
+    if (book === undefined) {
+      return '';
+    }
+    const version = this.thumbVersions.get(pageId) ?? 0;
+    const path = `${this.thumbDir}/${pageId}-${version}.svg`;
+    try {
+      if (!fileIo.accessSync(path)) {
+        if (!fileIo.accessSync(this.thumbDir)) {
+          fileIo.mkdirSync(this.thumbDir, true);
+        }
+        const svg = book.pageSvg(pageId);
+        if (svg.length === 0) {
+          return '';
+        }
+        const file = fileIo.openSync(path, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+        fileIo.writeSync(file.fd, svg);
+        fileIo.closeSync(file);
+      }
+      return `file://${path}`;
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'thumbnail for %{public}s failed: %{public}s', pageId, describe(e as Error));
+      return '';
+    }
+  }
+
+  // Internals
+
+  private apply(change: PageChange): void {
+    if (change.added.length === 0 && change.removed.length === 0) {
+      this.onStateChanged();
+      return;
+    }
+    // Put replacements where the first removed stroke was, so a moved or split stroke keeps its
+    // place in the drawing order.
+    let at = this.strokes.length;
+    if (change.removed.length > 0) {
+      const first = this.strokes.findIndex((s: StrokeView) => change.removed.indexOf(s.id) >= 0);
+      if (first >= 0) {
+        at = first;
+      }
+    }
+    const kept = this.strokes.filter((s: StrokeView) => change.removed.indexOf(s.id) < 0);
+    at = Math.min(at, kept.length);
+    this.strokes = kept.slice(0, at).concat(change.added).concat(kept.slice(at));
+    this.edited();
+  }
+
+  private edited(): void {
+    this.dirty = true;
+    if (this.saveTimer >= 0) {
+      clearTimeout(this.saveTimer);
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = -1;
+      this.saveNow();
+    }, SAVE_DELAY_MS);
+    this.onStrokesChanged();
+    this.onStateChanged();
+  }
+
+  private reloadPages(): void {
+    if (this.notebook !== undefined) {
+      this.pages = this.notebook.pages();
+    }
+  }
+
+  private currentPageId(): string {
+    const page = this.currentPage;
+    return page === undefined ? '' : page.id;
+  }
+
+  private indexOfPage(id: string, fallback: number): number {
+    const index = this.pages.findIndex((p: PageSummary) => p.id === id);
+    return index >= 0 ? index : Math.max(0, Math.min(this.pages.length - 1, fallback));
+  }
+
+  private bumpThumb(pageId: string): void {
+    const old = this.thumbVersions.get(pageId) ?? 0;
+    this.thumbVersions.set(pageId, old + 1);
+    const oldPath = `${this.thumbDir}/${pageId}-${old}.svg`;
+    try {
+      if (fileIo.accessSync(oldPath)) {
+        fileIo.unlinkSync(oldPath);
+      }
+    } catch (e) {
+      // A stale thumbnail in the cache is harmless.
+    }
+  }
+
+  private fail(what: string, e: Error): void {
+    const message = describe(e);
+    hilog.error(DOMAIN, TAG, '%{public}s failed: %{public}s', what, message);
+    this.onError(`Could not ${what}`);
+  }
+}

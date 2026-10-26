@@ -11,17 +11,21 @@
 pub mod book;
 pub mod crdt;
 pub mod doc;
+pub mod edit;
 pub mod error;
 pub mod ids;
 pub mod ink;
 pub mod library;
 pub mod order;
+pub mod penbox;
+pub mod template;
 mod util;
 
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use doc::note::Note;
-pub use doc::notebook::Notebook;
+pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;
+pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};
 pub use ids::{DeviceId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
 pub use ink::inkj::InkjFile;
@@ -29,6 +33,8 @@ pub use ink::{
     Brush, Color, InkPoint, LineStyle, NewStroke, Orientation, PaperSize, Stroke, StrokeStyle, Tool,
 };
 pub use library::{Library, LibraryInfo, NotebookKind, NotebookSummary, OpenOptions};
+pub use penbox::PenPreset;
+pub use template::builtin_templates;
 
 /// Version of this crate.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");

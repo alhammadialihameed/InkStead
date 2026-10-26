@@ -13,21 +13,24 @@
 //! - `pages` (map): page id to a nested map with `order`, `size`,
 //!   `orientation`, optionally `template` and `extra`.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, Weak};
 
 use yrs::{Any, In, Map, MapPrelim, MapRef, Out, Transact, TransactionMut};
 
 use super::page::Page;
-use super::{any_string, extra_any, get_bool, get_extra, get_f64, get_i64, get_str};
+use super::{any_string, extra_any, get_any, get_bool, get_extra, get_f64, get_i64, get_str};
 use crate::book::{BookFile, Direction, Layer, PageEntry};
 use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
+use crate::edit::{PageEditor, svg_path};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{LayerId, NotebookId, PageId};
 use crate::ink::{Orientation, PaperSize};
-use crate::util::{now_ms, write_if_changed};
+use crate::template;
+use crate::util::{any_to_json, mtime_ms, now_ms, write_if_changed};
 
 /// File name of the notebook structure file.
 pub const BOOK_FILE: &str = "book.json";
@@ -39,6 +42,22 @@ pub fn book_doc_id(id: &NotebookId) -> String {
     format!("book:{id}")
 }
 
+/// A page in the notebook's page list, as the apps show it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageSummary {
+    pub id: PageId,
+    /// Position among the pages that are not deleted, from 0.
+    pub index: u32,
+    /// Built-in template name (`blank` for none or an unknown name).
+    pub template: String,
+    /// Paper size in pt.
+    pub width: f64,
+    pub height: f64,
+    pub bookmarked: bool,
+    /// Last change of the page file, Unix milliseconds (0 when missing).
+    pub modified_ms: i64,
+}
+
 /// An open notebook.
 pub struct Notebook {
     id: NotebookId,
@@ -48,6 +67,7 @@ pub struct Notebook {
     meta: MapRef,
     layers: MapRef,
     pages: MapRef,
+    editors: Mutex<HashMap<PageId, Weak<Mutex<PageEditor>>>>,
 }
 
 impl Notebook {
@@ -71,6 +91,7 @@ impl Notebook {
             meta,
             layers,
             pages,
+            editors: Mutex::new(HashMap::new()),
         })
     }
 
@@ -89,7 +110,12 @@ impl Notebook {
         };
         let notebook = Self::load(log, book.id.clone(), dir)?;
         notebook.import(&book);
-        notebook.add_page(PaperSize::A4, Orientation::Portrait)?;
+        notebook.insert_page_entry(
+            0,
+            PaperSize::A4,
+            Orientation::Portrait,
+            Some(template::DEFAULT),
+        )?;
         notebook.save()?;
         Ok(notebook)
     }
@@ -180,8 +206,9 @@ impl Notebook {
         out
     }
 
-    /// Pages sorted by `order`, then `id`.
-    pub fn pages(&self) -> Vec<PageEntry> {
+    /// Every page entry, deleted ones included, sorted by `order`, then
+    /// `id`.
+    pub fn all_pages(&self) -> Vec<PageEntry> {
         let txn = self.state.doc.transact();
         let mut out: Vec<PageEntry> = self
             .pages
@@ -197,6 +224,14 @@ impl Notebook {
                         _ => Orientation::Portrait,
                     },
                     template: get_str(&m, &txn, "template"),
+                    bookmark: match get_any(&m, &txn, "bookmark") {
+                        Some(any @ Any::Map(_)) => match any_to_json(&any) {
+                            serde_json::Value::Object(map) => Some(map),
+                            _ => None,
+                        },
+                        _ => None,
+                    },
+                    deleted_at: get_i64(&m, &txn, "deletedAt"),
                     extra: get_extra(&m, &txn, "extra"),
                 })
             })
@@ -205,21 +240,113 @@ impl Notebook {
         out
     }
 
+    /// The pages that are not deleted, in order.
+    pub fn pages(&self) -> Vec<PageEntry> {
+        self.all_pages()
+            .into_iter()
+            .filter(|p| p.deleted_at.is_none())
+            .collect()
+    }
+
     fn page_path(&self, id: &PageId) -> PathBuf {
         self.dir.join(format!("{id}.inkj"))
     }
 
-    /// Appends a page and creates its empty `.inkj` file. The page list in
-    /// `book.json` is written on the next [`Notebook::save`].
-    pub fn add_page(&self, size: PaperSize, orientation: Orientation) -> Result<PageId> {
-        let last = self
-            .pages()
+    fn summary_of(&self, index: usize, entry: &PageEntry) -> PageSummary {
+        let size = PaperSize::from_name(&entry.size).unwrap_or(PaperSize::A4);
+        let (width, height) = size.dimensions(entry.orientation);
+        let modified_ms = fs::metadata(self.page_path(&entry.id))
+            .map(|m| mtime_ms(&m))
+            .unwrap_or(0);
+        PageSummary {
+            id: entry.id.clone(),
+            index: index as u32,
+            template: template::normalize(entry.template.as_deref().unwrap_or("")).to_owned(),
+            width,
+            height,
+            bookmarked: entry.bookmark.is_some(),
+            modified_ms,
+        }
+    }
+
+    /// The pages that are not deleted, in order, as the apps show them.
+    pub fn page_summaries(&self) -> Vec<PageSummary> {
+        self.pages()
+            .iter()
+            .enumerate()
+            .map(|(i, e)| self.summary_of(i, e))
+            .collect()
+    }
+
+    pub fn page_summary(&self, id: &PageId) -> Result<PageSummary> {
+        self.pages()
+            .iter()
+            .enumerate()
+            .find(|(_, e)| &e.id == id)
+            .map(|(i, e)| self.summary_of(i, e))
+            .ok_or_else(|| self.page_not_found(id))
+    }
+
+    fn page_not_found(&self, id: &PageId) -> Error {
+        Error::NotFound(format!("page {id} in notebook {}", self.id))
+    }
+
+    fn live_entry(&self, id: &PageId) -> Result<(usize, PageEntry)> {
+        self.pages()
+            .into_iter()
+            .enumerate()
+            .find(|(_, e)| &e.id == id)
+            .ok_or_else(|| self.page_not_found(id))
+    }
+
+    /// An order key for a page placed at `at` among the pages that are not
+    /// deleted (`live`, without the page being placed). When two pages
+    /// share a key (inserted on two devices at the same moment) the live
+    /// pages are renumbered first.
+    fn key_at(&self, live: &[PageEntry], at: usize) -> Result<String> {
+        let at = at.min(live.len());
+        let prev = at.checked_sub(1).map(|i| live[i].order.as_str());
+        let next = live.get(at).map(|e| e.order.as_str());
+        if let Ok(key) = crate::order::key_between(prev, next) {
+            return Ok(key);
+        }
+        // Renumber after the highest key in use, so the new keys never
+        // collide with deleted pages.
+        let mut last = self
+            .all_pages()
             .into_iter()
             .map(|p| p.order)
             .filter(|o| crate::order::is_valid_key(o))
             .max();
-        let order = crate::order::key_after(last.as_deref())
-            .map_err(|e| Error::InvalidArgument(e.to_string()))?;
+        let mut keys = Vec::with_capacity(live.len());
+        for _ in live {
+            let key = crate::order::key_after(last.as_deref())
+                .map_err(|e| Error::InvalidArgument(e.to_string()))?;
+            keys.push(key.clone());
+            last = Some(key);
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            for (entry, key) in live.iter().zip(&keys) {
+                if let Some(Out::YMap(m)) = self.pages.get(&txn, entry.id.as_str()) {
+                    m.insert(&mut txn, "order", any_string(key));
+                }
+            }
+        }
+        let prev = at.checked_sub(1).map(|i| keys[i].as_str());
+        let next = keys.get(at).map(String::as_str);
+        crate::order::key_between(prev, next).map_err(|e| Error::InvalidArgument(e.to_string()))
+    }
+
+    fn insert_page_entry(
+        &self,
+        at: usize,
+        size: PaperSize,
+        orientation: Orientation,
+        template: Option<&str>,
+    ) -> Result<PageId> {
+        let live = self.pages();
+        let order = self.key_at(&live, at)?;
         let id = PageId::generate();
         let (width, height) = size.dimensions(orientation);
         let page = Page::create(
@@ -229,18 +356,233 @@ impl Notebook {
             Some(width),
             Some(height),
         )?;
-        page.save()?;
+        let editor = PageEditor::new(page, template.unwrap_or(""), self.is_rtl());
+        editor.save()?;
         let entry = PageEntry {
             id: id.clone(),
             order,
             size: size.as_str().to_owned(),
             orientation,
-            template: None,
+            template: template.map(str::to_owned),
+            bookmark: None,
+            deleted_at: None,
             extra: serde_json::Map::new(),
         };
         let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
         insert_page(&self.pages, &mut txn, &entry);
         Ok(id)
+    }
+
+    fn is_rtl(&self) -> bool {
+        self.direction() == Direction::Rtl
+    }
+
+    /// Appends a page without a template and creates its empty `.inkj`
+    /// file. The page list in `book.json` is written on the next
+    /// [`Notebook::save`].
+    pub fn add_page(&self, size: PaperSize, orientation: Orientation) -> Result<PageId> {
+        self.insert_page_entry(usize::MAX, size, orientation, None)
+    }
+
+    /// Inserts a page at position `at` (clamped to the end) with the given
+    /// template, and saves the notebook. The page takes the paper size of
+    /// the page before it (or after it, at the start).
+    pub fn insert_page(&self, at: usize, template: &str) -> Result<PageSummary> {
+        let live = self.pages();
+        let at = at.min(live.len());
+        let neighbor = at
+            .checked_sub(1)
+            .and_then(|i| live.get(i))
+            .or_else(|| live.get(at));
+        let (size, orientation) = neighbor
+            .and_then(|e| PaperSize::from_name(&e.size).map(|s| (s, e.orientation)))
+            .unwrap_or((PaperSize::A4, Orientation::Portrait));
+        let template = (!template.is_empty()).then_some(template);
+        let id = self.insert_page_entry(at, size, orientation, template)?;
+        self.save()?;
+        self.page_summary(&id)
+    }
+
+    /// Moves the page at position `from` to position `to` (both among the
+    /// pages that are not deleted; `to` is clamped). Only its order key
+    /// changes.
+    pub fn move_page(&self, from: usize, to: usize) -> Result<()> {
+        let mut live = self.pages();
+        if from >= live.len() {
+            return Err(Error::InvalidArgument(format!(
+                "no page at position {from} (the notebook has {})",
+                live.len()
+            )));
+        }
+        let moved = live.remove(from);
+        let to = to.min(live.len());
+        if to == from {
+            return Ok(());
+        }
+        let key = self.key_at(&live, to)?;
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            if let Some(Out::YMap(m)) = self.pages.get(&txn, moved.id.as_str()) {
+                m.insert(&mut txn, "order", any_string(&key));
+            }
+        }
+        self.save()
+    }
+
+    /// Copies a page (strokes with new ids, objects, template and size) to
+    /// a new page right after it.
+    pub fn duplicate_page(&self, id: &PageId) -> Result<PageSummary> {
+        let (index, entry) = self.live_entry(id)?;
+        // An open editor may hold changes not in the log yet.
+        if let Some(editor) = self.cached_editor(id) {
+            editor.lock().unwrap_or_else(|e| e.into_inner()).save()?;
+        }
+        let source = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
+        let live = self.pages();
+        let order = self.key_at(&live, index + 1)?;
+        let new_id = PageId::generate();
+        let page = Page::create(
+            Arc::clone(&self.log),
+            new_id.clone(),
+            self.page_path(&new_id),
+            source.width(),
+            source.height(),
+        )?;
+        page.copy_content_from(&source);
+        let editor = PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
+        editor.save()?;
+        let copy = PageEntry {
+            id: new_id.clone(),
+            order,
+            bookmark: None,
+            deleted_at: None,
+            ..entry
+        };
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            insert_page(&self.pages, &mut txn, &copy);
+        }
+        self.save()?;
+        self.page_summary(&new_id)
+    }
+
+    /// Deletes a page: it gets a `deletedAt` time and leaves the page list,
+    /// but its entry and file stay so it can be restored (PAG-08). When the
+    /// last page is deleted an empty one takes its place.
+    pub fn delete_page(&self, id: &PageId) -> Result<()> {
+        let (_, entry) = self.live_entry(id)?;
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            if let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) {
+                m.insert(&mut txn, "deletedAt", Any::from(now_ms()));
+            }
+        }
+        if self.pages().is_empty() {
+            let size = PaperSize::from_name(&entry.size).unwrap_or(PaperSize::A4);
+            self.insert_page_entry(0, size, entry.orientation, entry.template.as_deref())?;
+        }
+        self.save()
+    }
+
+    /// Changes the template of a page and rewrites its SVG preview.
+    pub fn set_template(&self, id: &PageId, template: &str) -> Result<()> {
+        self.live_entry(id)?;
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            if let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) {
+                if template.is_empty() {
+                    m.remove(&mut txn, "template");
+                } else {
+                    m.insert(&mut txn, "template", any_string(template));
+                }
+            }
+        }
+        self.save()?;
+        match self.cached_editor(id) {
+            Some(editor) => {
+                let mut editor = editor.lock().unwrap_or_else(|e| e.into_inner());
+                editor.set_template(template);
+                editor.write_svg()
+            }
+            None => self.fresh_editor(id, template)?.write_svg(),
+        }
+    }
+
+    /// Sets or clears the bookmark of a page. Setting keeps an existing
+    /// bookmark's name and color.
+    pub fn set_bookmark(&self, id: &PageId, bookmarked: bool) -> Result<()> {
+        let (_, entry) = self.live_entry(id)?;
+        if entry.bookmark.is_some() == bookmarked {
+            return Ok(());
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            if let Some(Out::YMap(m)) = self.pages.get(&txn, id.as_str()) {
+                if bookmarked {
+                    m.insert(&mut txn, "bookmark", Any::Map(Arc::new(HashMap::new())));
+                } else {
+                    m.remove(&mut txn, "bookmark");
+                }
+            }
+        }
+        self.save()
+    }
+
+    fn cached_editor(&self, id: &PageId) -> Option<Arc<Mutex<PageEditor>>> {
+        self.editors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .and_then(Weak::upgrade)
+    }
+
+    fn fresh_editor(&self, id: &PageId, template: &str) -> Result<PageEditor> {
+        let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
+        Ok(PageEditor::new(page, template, self.is_rtl()))
+    }
+
+    /// Opens a page for editing. While the returned editor is alive, every
+    /// call for the same page returns it, so a page is never open twice.
+    pub fn open_editor(&self, id: &PageId) -> Result<Arc<Mutex<PageEditor>>> {
+        let (_, entry) = self.live_entry(id)?;
+        let mut editors = self.editors.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(editor) = editors.get(id).and_then(Weak::upgrade) {
+            return Ok(editor);
+        }
+        editors.retain(|_, w| w.strong_count() > 0);
+        let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
+        let editor = Arc::new(Mutex::new(PageEditor::new(
+            page,
+            entry.template.as_deref().unwrap_or(""),
+            self.is_rtl(),
+        )));
+        editors.insert(id.clone(), Arc::downgrade(&editor));
+        Ok(editor)
+    }
+
+    /// The SVG preview of a page, for thumbnails. It is the saved file;
+    /// when the file is missing it is written first.
+    pub fn page_svg(&self, id: &PageId) -> Result<String> {
+        let (_, entry) = self.live_entry(id)?;
+        let path = svg_path(&self.page_path(id));
+        match fs::read_to_string(&path) {
+            Ok(svg) => return Ok(svg),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e).at(&path),
+        }
+        let svg = match self.cached_editor(id) {
+            Some(editor) => {
+                let editor = editor.lock().unwrap_or_else(|e| e.into_inner());
+                editor.write_svg()?;
+                editor.svg()
+            }
+            None => {
+                let editor = self.fresh_editor(id, entry.template.as_deref().unwrap_or(""))?;
+                editor.write_svg()?;
+                editor.svg()
+            }
+        };
+        Ok(svg)
     }
 
     /// Opens a page of this notebook.
@@ -249,10 +591,7 @@ impl Notebook {
             .pages
             .contains_key(&self.state.doc.transact(), id.as_str());
         if !listed {
-            return Err(Error::NotFound(format!(
-                "page {id} in notebook {}",
-                self.id
-            )));
+            return Err(self.page_not_found(id));
         }
         Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))
     }
@@ -260,7 +599,7 @@ impl Notebook {
     /// The notebook as a `book.json` file.
     pub fn to_book(&self) -> BookFile {
         let layers = self.layers();
-        let pages = self.pages();
+        let pages = self.all_pages();
         let txn = self.state.doc.transact();
         BookFile {
             id: self.id.clone(),
@@ -333,6 +672,15 @@ fn insert_page(pages: &MapRef, txn: &mut TransactionMut, page: &PageEntry) {
     ];
     if let Some(template) = &page.template {
         fields.push(("template", any_string(template)));
+    }
+    if let Some(bookmark) = &page.bookmark {
+        fields.push((
+            "bookmark",
+            crate::util::json_to_any(&serde_json::Value::Object(bookmark.clone())),
+        ));
+    }
+    if let Some(deleted_at) = page.deleted_at {
+        fields.push(("deletedAt", Any::from(deleted_at)));
     }
     if let Some(extra) = extra_any(&page.extra) {
         fields.push(("extra", extra));

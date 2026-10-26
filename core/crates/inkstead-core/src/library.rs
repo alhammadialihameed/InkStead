@@ -17,6 +17,7 @@ use crate::doc::note::Note;
 use crate::doc::notebook::{BOOK_FILE, NOTEBOOK_EXTENSION, Notebook};
 use crate::error::{Error, IoContext, Result};
 use crate::ids::{DeviceId, NotebookId, new_library_id};
+use crate::penbox::{PenPreset, SettingsSlot};
 use crate::util::{
     mtime_ms, now_ms, rfc3339_utc, safe_file_stem, to_pretty_json, unique_name, write_atomic,
 };
@@ -99,6 +100,7 @@ pub struct Library {
     root: PathBuf,
     info: LibraryInfo,
     log: Arc<CrdtLog>,
+    settings: SettingsSlot,
 }
 
 impl Library {
@@ -126,7 +128,12 @@ impl Library {
             None => read_or_create_device(&hidden.join(LOCAL_DIR))?,
         };
         let log = Arc::new(CrdtLog::new(hidden.join(CRDT_DIR), device));
-        Ok(Library { root, info, log })
+        Ok(Library {
+            root,
+            info,
+            log,
+            settings: SettingsSlot::default(),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -225,6 +232,20 @@ impl Library {
         notebook_summary(notebook.dir(), &name).ok_or_else(|| {
             Error::NotFound(format!("{} after creating it", notebook.dir().display()))
         })
+    }
+
+    /// The pen box presets, in order. A library whose pen box was never
+    /// saved returns the six defaults (PEN-09) without writing anything.
+    pub fn pen_presets(&self) -> Result<Vec<PenPreset>> {
+        Ok(self.settings.get(&self.log)?.pen_presets())
+    }
+
+    /// Replaces the pen box (at most 24 presets). Presets with an empty id
+    /// get a new one.
+    pub fn set_pen_presets(&self, presets: Vec<PenPreset>) -> Result<()> {
+        self.settings
+            .get(&self.log)?
+            .set_pen_presets(&self.log, presets)
     }
 
     /// Opens a notebook by id.

@@ -46,4 +46,13 @@ class AppFrameTest {
         }
         compose.onNodeWithTag("libraryGrid").assertIsDisplayed()
     }
+
+    @Test
+    fun newNotebookOpensTheEditor() {
+        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+
+        compose.onNodeWithTag("newNotebook").performClick()
+        compose.onNodeWithTag("notebookEditor").assertIsDisplayed()
+        compose.onNodeWithTag("pageContext").assertTextContains("Page 1 of 1")
+    }
 }

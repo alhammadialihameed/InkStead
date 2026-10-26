@@ -1,24 +1,42 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { NotebookSummary } from 'libinkstead_ohos.so';
+import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
 
-/** The "All notes" grid. M0 shows empty placeholder tiles; the library arrives in M1. */
+/**
+ * The "All notes" grid: one tile per notebook in the library, plus "New notebook". When the
+ * library is empty a first notebook is created, so there is always something to open.
+ */
 @Component
 export struct LibraryGrid {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop columns: number = 2;
-  private tiles: number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+  @State notebooks: NotebookSummary[] = [];
+  onOpenNotebook: (id: string) => void = () => {
+  };
+
+  aboutToAppear(): void {
+    this.reload();
+    if (this.notebooks.length === 0) {
+      this.create();
+    }
+  }
 
   build() {
     Grid() {
-      ForEach(this.tiles, (tile: number) => {
+      ForEach(this.notebooks, (n: NotebookSummary) => {
         GridItem() {
-          this.placeholderTile()
+          this.notebookTile(n)
         }
-      }, (tile: number) => tile.toString())
+      }, (n: NotebookSummary) => `${n.id}-${n.modifiedMs}`)
+      GridItem() {
+        this.newTile()
+      }
     }
     .columnsTemplate(this.template())
     .columnsGap(Spacing.s4)
@@ -30,10 +48,10 @@ export struct LibraryGrid {
   }
 
   @Builder
-  placeholderTile() {
+  notebookTile(n: NotebookSummary) {
     Column() {
       Stack() {
-        InkIcon({ path: IconPaths.notebook, color: this.c().outlineStrong })
+        InkIcon({ path: n.kind === 'markdown' ? IconPaths.note : IconPaths.notebook, color: this.c().outlineStrong })
       }
       .width('100%')
       .aspectRatio(0.75)
@@ -41,13 +59,77 @@ export struct LibraryGrid {
       .border({ width: 1, color: this.c().outline })
       .backgroundColor(this.c().surfaceRaised)
 
-      Text($r('app.string.placeholder_title'))
+      Text(n.title.length > 0 ? n.title : this.untitled())
         .fontSize(TypeSize.subhead)
         .fontWeight(FontWeights.headline)
         .fontColor(this.c().onSurface)
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ top: Spacing.s2 })
+      Text(new Date(n.modifiedMs).toLocaleDateString())
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .enabled(n.kind === 'ink')
+    .onClick(() => this.onOpenNotebook(n.id))
+    .id(`notebook-${n.id}`)
+  }
+
+  @Builder
+  newTile() {
+    Column() {
+      Stack() {
+        InkIcon({ path: IconPaths.plus, color: this.c().accent })
+      }
+      .width('100%')
+      .aspectRatio(0.75)
+      .borderRadius(Radius.m)
+      .border({ width: 1, color: this.c().outline, style: BorderStyle.Dashed })
+
+      Text($r('app.string.new_notebook'))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().accent)
         .margin({ top: Spacing.s2 })
     }
     .alignItems(HorizontalAlign.Start)
+    .onClick(() => {
+      const id = this.create();
+      if (id.length > 0) {
+        this.onOpenNotebook(id);
+      }
+    })
+    .id('newNotebook')
+  }
+
+  private reload(): void {
+    try {
+      this.notebooks = appLibrary(getContext(this)).listNotebooks();
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'listNotebooks failed: %{public}s', JSON.stringify(e));
+      this.notebooks = [];
+    }
+  }
+
+  /** Creates a notebook and returns its id, or '' when the core refused. */
+  private create(): string {
+    try {
+      const created = appLibrary(getContext(this)).createNotebook(this.untitled());
+      this.reload();
+      return created.id;
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'createNotebook failed: %{public}s', JSON.stringify(e));
+      return '';
+    }
+  }
+
+  private untitled(): string {
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.untitled_notebook').id);
+    } catch (e) {
+      return 'Notebook';
+    }
   }
 
   private template(): string {

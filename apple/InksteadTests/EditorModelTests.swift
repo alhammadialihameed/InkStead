@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import CoreGraphics
+import UIKit
+import XCTest
+@testable import Inkstead
+
+/// The editor model against the in-memory stub, without a canvas.
+final class EditorModelTests: XCTestCase {
+    private var library: StubLibraryBackend!
+    private var model: NotebookEditorModel!
+
+    override func setUpWithError() throws {
+        library = StubLibraryBackend()
+        let item = try library.createNotebook(title: "Physics lab")
+        model = try NotebookEditorModel(library: library, notebookID: item.id)
+    }
+
+    private func scribble(y: Float = 100) -> [InkSample] {
+        (0..<30).map { i in
+            InkSample(x: 50 + Float(i) * 4, y: y, pressure: 0.6, altitude: 1.2, azimuth: 0.3, tMs: UInt32(i * 4))
+        }
+    }
+
+    func testOpensOnTheFirstPage() {
+        XCTAssertEqual(model.title, "Physics lab")
+        XCTAssertEqual(model.pages.count, 1)
+        XCTAssertEqual(model.currentIndex, 0)
+        XCTAssertFalse(model.canUndo)
+    }
+
+    func testStartsWithTheFirstPreset() {
+        XCTAssertEqual(model.tool, .pen(.ballpoint))
+        XCTAssertEqual(model.activePresetID, StubLibraryBackend.defaultPresets[0].id)
+        XCTAssertEqual(model.activeStyle.color, "#1A1A1AFF")
+    }
+
+    func testStrokeThenUndoAndRedo() {
+        let stroke = model.canvasCommitStroke(style: model.activeStyle, points: scribble())
+        XCTAssertNotNil(stroke)
+        XCTAssertEqual(model.strokeCount, 1)
+        XCTAssertTrue(model.canUndo)
+
+        model.undo()
+        XCTAssertEqual(model.strokeCount, 0)
+        XCTAssertFalse(model.canUndo)
+        XCTAssertTrue(model.canRedo)
+
+        model.redo()
+        XCTAssertEqual(model.strokeCount, 1)
+    }
+
+    func testEraserAndLasso() {
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble(y: 100))
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble(y: 300))
+        XCTAssertEqual(model.strokeCount, 2)
+
+        let selected = model.canvasLasso(polygon: [0, 50, 300, 50, 300, 150, 0, 150])
+        XCTAssertEqual(selected.count, 1)
+        model.canvasSelectionChanged(selected, bounds: nil)
+        model.deleteSelection()
+        XCTAssertEqual(model.strokeCount, 1)
+        XCTAssertTrue(model.selection.isEmpty)
+
+        let eraserPath = (0..<10).map { i in
+            InkSample(x: 100, y: 250 + Float(i) * 10, pressure: 0.5, altitude: 1, azimuth: 0, tMs: UInt32(i))
+        }
+        let change = model.canvasErase(path: eraserPath, radius: 4, partial: false)
+        XCTAssertEqual(change.removed.count, 1)
+        XCTAssertEqual(model.strokeCount, 0)
+    }
+
+    func testToolsColorsAndWidth() {
+        model.selectTool(.pen(.highlighter))
+        XCTAssertEqual(model.activeStyle.tool, .highlighter)
+        model.setColor("#9be67aff")
+        XCTAssertEqual(model.activeStyle.color, "#9BE67AFF")
+        model.setWidth(1000)
+        XCTAssertEqual(Double(model.activeStyle.width), InkTool.highlighter.widthRange.upperBound, accuracy: 0.001)
+
+        model.selectTool(.eraser)
+        XCTAssertEqual(model.eraserMode, .precise)
+        model.selectTool(.eraser)  // tapping the active eraser toggles the mode
+        XCTAssertEqual(model.eraserMode, .wholeStroke)
+        XCTAssertEqual(model.activeStyle.tool, .highlighter, "the last pen stays the reference")
+    }
+
+    func testSavingAPreset() throws {
+        model.selectTool(.pen(.fountain))
+        model.setColor(InkPalette.pens[2].hex)
+        let before = model.presets.count
+        model.saveCurrentPreset()
+        XCTAssertEqual(model.presets.count, before + 1)
+        XCTAssertEqual(try library.penPresets().last?.style.tool, .fountain)
+        XCTAssertEqual(model.activePresetID, model.presets.last?.id)
+
+        model.applyPreset(model.presets[0])
+        XCTAssertEqual(model.tool, .pen(.ballpoint))
+    }
+
+    func testPagesAddMoveDuplicateBookmarkDelete() {
+        let first = model.pages[0].id
+        model.addPage(template: "grid")
+        XCTAssertEqual(model.pages.count, 2)
+        XCTAssertEqual(model.currentIndex, 1)
+        XCTAssertEqual(model.currentPage?.template, "grid")
+
+        model.addPage(template: "dotted", position: .beforeCurrent)
+        XCTAssertEqual(model.pages.map(\.template), ["lined", "dotted", "grid"])
+        XCTAssertEqual(model.currentIndex, 1)
+
+        model.duplicatePage(first)
+        XCTAssertEqual(model.pages.count, 4)
+        XCTAssertEqual(model.currentIndex, 1)
+
+        model.toggleBookmark(first)
+        XCTAssertEqual(model.bookmarkedPages.map(\.id), [first])
+
+        model.movePage(from: 0, to: 3)
+        XCTAssertEqual(model.pages.last?.id, first)
+
+        model.setTemplate("blank", for: first)
+        XCTAssertEqual(model.pages.last?.template, "blank")
+
+        model.go(toPage: first)
+        model.deletePage(first)
+        XCTAssertEqual(model.pages.count, 3)
+        XCTAssertFalse(model.pages.contains { $0.id == first })
+        XCTAssertNotNil(model.currentPage)
+    }
+
+    func testInkStaysOnItsPage() {
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble())
+        model.addPage(template: "lined")
+        XCTAssertEqual(model.strokeCount, 0)
+        model.go(to: 0)
+        XCTAssertEqual(model.strokeCount, 1)
+    }
+
+    func testThumbnailFromTheSavedPreview() throws {
+        _ = model.canvasCommitStroke(style: model.activeStyle, points: scribble())
+        model.flushSaves()
+        let page = try XCTUnwrap(model.currentPage)
+        let svg = try XCTUnwrap(model.pageSVG(page.id))
+        XCTAssertNotNil(SVGImage(svg))
+
+        let done = expectation(description: "thumbnail")
+        model.thumbnails.load(
+            page, size: CGSize(width: 54, height: 76), background: .white, line: .lightGray,
+            svg: { svg }, done: { image in
+                XCTAssertEqual(image.size.width, 54, accuracy: 0.5)
+                done.fulfill()
+            }
+        )
+        wait(for: [done], timeout: 5)
+    }
+}

@@ -1,10 +1,10 @@
 # Ink format (`.inkj`), version 1
 
-Every handwritten page is one `.inkj` file: plain UTF-8 JSON that any program can read. This document describes version 1 exactly as `inkstead-core` reads and writes it (`core/crates/inkstead-core/src/ink/`). The folder around the page files is described in [library-format.md](library-format.md).
+Every handwritten page is one `.inkj` file: plain UTF-8 JSON that any program can read. This document describes version 1 exactly as `inkstead-core` reads and writes it (`core/crates/inkstead-core/src/ink/`), including how a stroke's shape is computed from its points and the SVG preview written next to each page. The folder around the page files is described in [library-format.md](library-format.md).
 
 ## Where page files live
 
-A notebook is a folder `Name.ink/`. Each page is `Name.ink/<page-id>.inkj`, where the page id is `p-` followed by a ULID, for example `p-01JBX4Q8RW3KZ5V7N2M4C6T8E0.inkj`. The page order is not in the page files; it is in `book.json` (see [library-format.md](library-format.md#bookjson)).
+A notebook is a folder `Name.ink/`. Each page is `Name.ink/<page-id>.inkj`, with its preview `Name.ink/<page-id>.svg` next to it, where the page id is `p-` followed by a ULID, for example `p-01JBX4Q8RW3KZ5V7N2M4C6T8E0.inkj`. The page order is not in the page files; it is in `book.json` (see [library-format.md](library-format.md#bookjson)).
 
 ## Example
 
@@ -101,6 +101,7 @@ A stroke is a committed line of ink (after pen-up). Nothing is stored while the 
 | `encoding` | string | no | `"delta"` or `"absolute"`. Missing reads as `"delta"`. Any other value is refused. |
 | `pts` | array of integers | yes | The points, flattened. |
 | `bbox` | array of 4 numbers | no | `[minX, minY, maxX, maxY]` in pt: the box around the sampled points after `transform`, rounded to 0.01 pt. It does not include the stroke width. It is only a lookup aid: readers ignore it and writers recompute it. Written for every stroke that has points. |
+| `from` | string | no | Set on the pieces a precise eraser leaves of a stroke: the id of the stroke they were cut from (PEN-10). Pieces keep the original's `layer`, `z`, style, `created`, `author` and `transform`. |
 
 `brush`:
 
@@ -111,6 +112,8 @@ A stroke is a committed line of ink (after pen-up). Nothing is stored while the 
 | `taper` | boolean | no | Tapered start and end. Missing reads as `false`. |
 
 Unknown `brush` fields are kept.
+
+New strokes made by the core get `formula` 1, the pen's default `smoothing` (ballpoint 25, fountain 30, pencil 15, highlighter 40) and `taper` true for the fountain pen.
 
 ### Points
 
@@ -202,9 +205,44 @@ then     for each point, for each channel in the mask from the lowest bit up:
 
 The core writes mask `0x3F`, or `0x7F` when any point has a known roll. Channels missing from the mask read as their unknown value; `x` and `y` must be present.
 
-## Limits of version 1 in M0
+## Stroke geometry (formula 1)
+
+The core turns the stored points into a filled outline; the apps and the SVG preview fill that polygon with the nonzero winding rule. Only the stored integers and the style go in, so a stroke looks the same everywhere. Implemented in `core/crates/inkstead-core/src/ink/geometry.rs`:
+
+1. Consecutive points at the same `x`, `y` are merged (the later pressure and angles win).
+2. Pressure: a three-point median removes spikes. When no point of the stroke has a pressure, it is simulated from speed `v` (pt per ms, smoothed): `0.62 − 0.24 · min(v / 0.8, 1)`.
+3. Positions are smoothed with an exponential filter, `s = s + α (p − s)` with `α = 1 − 0.8 · smoothing / 100`. The last raw point is appended, so the line ends at the pen tip. Points closer than 0.05 pt to the previous one are dropped.
+4. Radius per point, as a factor of half the base `width` (`p` is pressure 0 to 1):
+
+   | Pen | Factor |
+   |---|---|
+   | `ballpoint` (and unknown pens) | `0.85 + 0.3 p` |
+   | `fountain` | `(0.4 + 1.2 p) · (1 − 0.15 · min(v / 0.8, 1))`, times `1 − 0.3 · lean · abs(cos(direction − azimuth))` when altitude and azimuth are known (`lean = clamp((90° − altitude) / 60°, 0, 1)`), times the taper `0.3 + 0.7 · smoothstep` over the first `min(0.3 L, 3 width)` and last `min(0.2 L, 2 width)` of the length `L` when `taper` is set |
+   | `pencil` | `0.7 + 0.4 p`, times `1 + 3 (30° − altitude) / 30°` below 30° altitude |
+   | `highlighter` | `1` |
+
+   The radius is at least 0.05 pt.
+5. Each side is offset by the radius along the normal. Bends under 0.3 rad get one mitered point per side; sharper turns get a round join on the outer side. A point on the inner side that would move against the direction of travel (a turn tighter than the radius) is skipped, so a small loop is filled rather than folded into a hole. Ends get round caps; the highlighter gets flat ends. A single point is a circle (a square for the highlighter). Arcs use steps that keep the chord within 0.02 pt.
+6. The outline is built from the untransformed points and then mapped through `transform`, so a lasso scale scales the line width too.
+
+Opacity when drawing: the color's alpha, times `opacity` (1 when missing), times the pen's own opacity: highlighter 0.35, pencil 0.9, others 1. Highlights are drawn before (under) all other strokes of their layer, then strokes by `z` and `id`. A highlight is one polygon, so it does not darken where it crosses itself.
+
+A later formula gets a new `brush.formula` number; strokes keep the formula they were drawn with.
+
+## SVG preview
+
+Next to every page the core writes `<page-id>.svg` when the page is saved (and when a page is created, duplicated or its template changes). It is a plain SVG 1.1 file:
+
+- `width` and `height` in pt and `viewBox="0 0 <width> <height>"`, so one unit is one pt.
+- A `<rect>` with the paper color (`#FFFFFF`), then the template pattern in `#BCD0E2` (see [library-format.md](library-format.md#templates)).
+- One `<path>` per stroke in draw order, with `data-id` set to the stroke id, `fill` the stroke's `#RRGGBB`, `fill-opacity` when the effective opacity is below 1, and `style="mix-blend-mode:multiply"` for highlights. The path is the outline above, with coordinates rounded to 0.01 pt.
+
+The preview is for thumbnails and for reading a notebook without Inkstead. Readers never parse it; it is rewritten from the page.
+
+## Limits of version 1 in M1
 
 - Channels in `layout` that this version does not know are dropped when the core rewrites the file.
 - A stroke in the CRDT that this core cannot decode (written by a newer version) stays in the CRDT but is left out of the file.
-- The `.svg` preview next to each page, external-change detection (PEN-16 step 4) and the JSON Schema `ink-format.schema.json` come with M1.
+- External-change detection (PEN-16 step 4) and the JSON Schema `ink-format.schema.json` are not done yet.
 - Stroke ids are a full ULID (`s-` and 26 characters), not the 12 characters mentioned in the PEN-16 summary.
+- Pencil grain is drawn by the apps; it is not part of the outline.

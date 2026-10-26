@@ -37,4 +37,6 @@ export class Breakpoints {
 export class AppKeys {
   static readonly BREAKPOINT: string = 'inkstead.breakpoint';
   static readonly COLOR_MODE: string = 'inkstead.colorMode';
+  /** Time the app last went to the background; the editor saves when it changes. */
+  static readonly BACKGROUND_AT: string = 'inkstead.backgroundAt';
 }

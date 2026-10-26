@@ -1,0 +1,653 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Observation
+import SwiftUI
+import UIKit
+
+enum EditorTool: Equatable, Hashable {
+    case pen(InkTool)
+    case eraser
+    case lasso
+
+    var pen: InkTool? {
+        if case .pen(let tool) = self { return tool }
+        return nil
+    }
+}
+
+enum EraserMode: String, CaseIterable, Identifiable {
+    case precise, wholeStroke
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .precise: "Precise"
+        case .wholeStroke: "Whole stroke"
+        }
+    }
+}
+
+/// Where a new page goes (PAG-07).
+enum PagePosition: String, CaseIterable, Identifiable {
+    case afterCurrent, beforeCurrent, atEnd
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .afterCurrent: "After this page"
+        case .beforeCurrent: "Before this page"
+        case .atEnd: "At the end"
+        }
+    }
+}
+
+struct EditorToast: Identifiable, Equatable {
+    let id = UUID()
+    var message: String
+    var actionTitle: String?
+
+    static func == (a: EditorToast, b: EditorToast) -> Bool { a.id == b.id }
+}
+
+/// Device settings for pen input, kept in app storage (PEN-04, PEN-06).
+enum PenInputSettings {
+    static let seenPencilKey = "pen.seenPencil"
+    static let fingerDrawingKey = "pen.fingerDrawing"  // automatic, always, never
+
+    static var fingerDrawing: String {
+        UserDefaults.standard.string(forKey: fingerDrawingKey) ?? "automatic"
+    }
+
+    static var seenPencil: Bool {
+        get { UserDefaults.standard.bool(forKey: seenPencilKey) }
+        set { UserDefaults.standard.set(newValue, forKey: seenPencilKey) }
+    }
+
+    /// Whether one finger draws on the canvas. Automatic: until a pencil has
+    /// been seen, or the system prefers pencil-only drawing.
+    static var fingerDraws: Bool {
+        switch fingerDrawing {
+        case "always": true
+        case "never": false
+        default: !seenPencil && !UIPencilInteraction.prefersPencilOnlyDrawing
+        }
+    }
+}
+
+/// State and actions of the notebook editor. Talks to the core (or the stub)
+/// through the backend protocols and drives the canvas.
+@Observable
+final class NotebookEditorModel {
+    let notebookID: String
+    private(set) var title: String
+    private(set) var pages: [InkPageInfo] = []
+    private(set) var currentIndex = 0
+    private(set) var templates: [String]
+
+    // Tools.
+    private(set) var tool: EditorTool = .pen(.ballpoint)
+    private var previousTool: EditorTool = .eraser
+    private(set) var styles: [InkTool: InkStyle]
+    var eraserMode: EraserMode = .precise
+    var eraserSizeMM: Double = 5
+    private(set) var presets: [InkPreset] = []
+    private(set) var activePresetID: String?
+
+    // Page state.
+    private(set) var canUndo = false
+    private(set) var canRedo = false
+    private(set) var selection: [String] = []
+    private(set) var strokeCount = 0
+    private(set) var fingerDraws = PenInputSettings.fingerDraws
+
+    // Presentation the pencil can trigger.
+    var showsPenBox = false
+    var toast: EditorToast?
+    var errorMessage: String?
+
+    @ObservationIgnored let library: LibraryBackend
+    @ObservationIgnored private let notebook: NotebookBackend
+    @ObservationIgnored private var page: PageBackend?
+    @ObservationIgnored private weak var canvas: InkCanvasView?
+    @ObservationIgnored private var appearance: CanvasAppearance?
+    @ObservationIgnored private var saveWork: DispatchWorkItem?
+    @ObservationIgnored private var dirty = false
+    @ObservationIgnored let thumbnails = ThumbnailCache()
+    private static let saveQueue = DispatchQueue(label: "org.inkstead.save", qos: .utility)
+
+    init(library: LibraryBackend, notebookID: String) throws {
+        self.library = library
+        self.notebookID = notebookID
+        notebook = try library.openNotebook(id: notebookID)
+        title = notebook.title
+        templates = library.builtinTemplates()
+        if templates.isEmpty { templates = PaperTemplate.fallbackNames }
+        styles = [
+            .ballpoint: InkStyle(tool: .ballpoint, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.5))),
+            .fountain: InkStyle(tool: .fountain, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.7))),
+            .pencil: InkStyle(tool: .pencil, color: InkPalette.pens[1].hex, width: Float(Units.mm(0.6))),
+            .highlighter: InkStyle(tool: .highlighter, color: InkPalette.highlighters[0].hex, width: Float(Units.mm(5))),
+        ]
+        presets = (try? library.penPresets()) ?? []
+        if let first = presets.first {
+            applyPreset(first)
+        }
+        try reloadPages()
+        let remembered = UserDefaults.standard.string(forKey: lastPageKey)
+        let start = pages.firstIndex { $0.id == remembered } ?? 0
+        try open(index: start)
+    }
+
+    private var lastPageKey: String { "editor.lastPage.\(notebookID)" }
+
+    var currentPage: InkPageInfo? {
+        pages.indices.contains(currentIndex) ? pages[currentIndex] : nil
+    }
+
+    var bookmarkedPages: [InkPageInfo] {
+        pages.filter(\.bookmarked)
+    }
+
+    var activeStyleValue: InkStyle {
+        styles[tool.pen ?? lastPen] ?? InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
+    }
+
+    /// The pen the color and width controls refer to when the eraser or lasso is active.
+    private(set) var lastPen: InkTool = .ballpoint
+
+    // MARK: - Canvas
+
+    func attach(_ canvas: InkCanvasView, appearance: CanvasAppearance) {
+        self.canvas = canvas
+        self.appearance = appearance
+        canvas.delegate = self
+        canvas.updateFingerMode()
+        showCurrentPage()
+    }
+
+    func updateAppearance(_ appearance: CanvasAppearance) {
+        guard appearance != self.appearance else { return }
+        self.appearance = appearance
+        canvas?.updateAppearance(appearance)
+    }
+
+    private func showCurrentPage() {
+        guard let info = currentPage, let page else { return }
+        let strokes = (try? page.strokes()) ?? []
+        strokeCount = strokes.count
+        refreshUndoState()
+        if let canvas, let appearance {
+            canvas.show(page: info, strokes: strokes, appearance: appearance)
+        }
+    }
+
+    private func apply(_ change: InkPageChange) {
+        canvas?.apply(change)
+        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+        refreshUndoState()
+        if !change.isEmpty { markEdited() }
+    }
+
+    private func refreshUndoState() {
+        canUndo = page?.canUndo() ?? false
+        canRedo = page?.canRedo() ?? false
+    }
+
+    private func report(_ error: Error) {
+        errorMessage = error.localizedDescription
+    }
+
+    // MARK: - Tools
+
+    func selectTool(_ next: EditorTool) {
+        if next == tool {
+            // Tapping the active eraser toggles its mode (PEN-10).
+            if next == .eraser {
+                eraserMode = eraserMode == .precise ? .wholeStroke : .precise
+                toast = EditorToast(message: "Eraser: \(eraserMode.title.lowercased())")
+            }
+            return
+        }
+        if next != .lasso { clearSelection() }
+        previousTool = tool
+        tool = next
+        if let pen = next.pen { lastPen = pen }
+        activePresetID = nil
+    }
+
+    func setColor(_ hex: String) {
+        let pen = tool.pen ?? lastPen
+        styles[pen]?.color = InkColor.normalized(hex)
+        if tool.pen == nil { tool = .pen(pen) }
+        activePresetID = nil
+    }
+
+    func setWidth(_ points: Double) {
+        let pen = tool.pen ?? lastPen
+        let range = pen.widthRange
+        styles[pen]?.width = Float(min(max(points, range.lowerBound), range.upperBound))
+        activePresetID = nil
+    }
+
+    func applyPreset(_ preset: InkPreset) {
+        var style = preset.style
+        style.color = InkColor.normalized(style.color)
+        styles[style.tool] = style
+        clearSelection()
+        if tool != .pen(style.tool) { previousTool = tool }
+        tool = .pen(style.tool)
+        lastPen = style.tool
+        activePresetID = preset.id
+    }
+
+    /// Saves the current pen as a new preset (PEN-09: up to 24).
+    func saveCurrentPreset() {
+        guard presets.count < 24 else {
+            toast = EditorToast(message: "The pen box holds 24 pens")
+            return
+        }
+        let style = activeStyleValue
+        let width = String(format: "%.1f mm", Units.toMM(Double(style.width)))
+        let preset = InkPreset(
+            id: "pp-" + UUID().uuidString.lowercased(),
+            name: "\(InkPalette.name(for: style.color)) \(width)",
+            style: style
+        )
+        updatePresets(presets + [preset])
+        activePresetID = preset.id
+    }
+
+    func deletePreset(_ preset: InkPreset) {
+        updatePresets(presets.filter { $0.id != preset.id })
+    }
+
+    func movePresets(from source: IndexSet, to destination: Int) {
+        var next = presets
+        next.move(fromOffsets: source, toOffset: destination)
+        updatePresets(next)
+    }
+
+    private func updatePresets(_ next: [InkPreset]) {
+        presets = next
+        do {
+            try library.setPenPresets(next)
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: - Undo
+
+    func undo() {
+        guard let page else { return }
+        clearSelection()
+        do {
+            let change = try page.undo()
+            apply(change)
+            if !change.isEmpty { toast = EditorToast(message: "Undone", actionTitle: "Redo") }
+        } catch {
+            report(error)
+        }
+    }
+
+    func redo() {
+        guard let page else { return }
+        clearSelection()
+        do {
+            try apply(page.redo())
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: - Selection
+
+    func clearSelection() {
+        guard !selection.isEmpty else { return }
+        canvas?.clearSelection()
+        selection = []
+    }
+
+    func deleteSelection() {
+        guard let page, !selection.isEmpty else { return }
+        let ids = selection
+        canvas?.clearSelection()
+        selection = []
+        do {
+            try apply(page.delete(ids: ids))
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: - Pages
+
+    private func reloadPages() throws {
+        pages = try notebook.pages().sorted { $0.index < $1.index }
+    }
+
+    private func open(index: Int) throws {
+        guard !pages.isEmpty else { return }
+        saveNow()
+        clearSelection()
+        currentIndex = min(max(0, index), pages.count - 1)
+        page = try notebook.openPage(id: pages[currentIndex].id)
+        UserDefaults.standard.set(pages[currentIndex].id, forKey: lastPageKey)
+        showCurrentPage()
+    }
+
+    func go(to index: Int) {
+        guard index != currentIndex || page == nil else { return }
+        do {
+            try open(index: index)
+        } catch {
+            report(error)
+        }
+    }
+
+    func go(toPage id: String) {
+        if let index = pages.firstIndex(where: { $0.id == id }) { go(to: index) }
+    }
+
+    func addPage(template: String, position: PagePosition = .afterCurrent) {
+        let at: Int
+        switch position {
+        case .afterCurrent: at = currentIndex + 1
+        case .beforeCurrent: at = currentIndex
+        case .atEnd: at = pages.count
+        }
+        do {
+            saveNow()
+            let added = try notebook.addPage(at: at, template: template)
+            try reloadPages()
+            try open(index: pages.firstIndex { $0.id == added.id } ?? at)
+        } catch {
+            report(error)
+        }
+    }
+
+    func duplicatePage(_ id: String) {
+        do {
+            saveNow()
+            let copy = try notebook.duplicatePage(id: id)
+            try reloadPages()
+            try open(index: pages.firstIndex { $0.id == copy.id } ?? currentIndex)
+        } catch {
+            report(error)
+        }
+    }
+
+    func deletePage(_ id: String) {
+        do {
+            let wasCurrent = currentPage?.id == id
+            if wasCurrent {
+                saveWork?.cancel()
+                dirty = false
+                page = nil
+            }
+            try notebook.deletePage(id: id)
+            try reloadPages()
+            if pages.isEmpty {
+                // A notebook always keeps one page (PAG-08).
+                _ = try notebook.addPage(at: 0, template: "blank")
+                try reloadPages()
+            }
+            let currentID = wasCurrent ? nil : currentPage?.id
+            let index = currentID.flatMap { id in pages.firstIndex { $0.id == id } } ?? min(currentIndex, pages.count - 1)
+            page = nil
+            try open(index: index)
+            toast = EditorToast(message: "Page deleted")
+        } catch {
+            report(error)
+        }
+    }
+
+    func movePage(from: Int, to: Int) {
+        guard from != to, pages.indices.contains(from) else { return }
+        do {
+            let currentID = currentPage?.id
+            try notebook.movePage(from: from, to: min(max(0, to), pages.count - 1))
+            try reloadPages()
+            if let currentID, let index = pages.firstIndex(where: { $0.id == currentID }) {
+                currentIndex = index
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Moves the page `id` to where `target` is now.
+    func movePage(_ id: String, onto target: String) {
+        guard let from = pages.firstIndex(where: { $0.id == id }),
+              let to = pages.firstIndex(where: { $0.id == target }) else { return }
+        movePage(from: from, to: to)
+    }
+
+    func setTemplate(_ template: String, for id: String) {
+        do {
+            try notebook.setTemplate(pageID: id, template: template)
+            try reloadPages()
+            if currentPage?.id == id { showCurrentPage() }
+        } catch {
+            report(error)
+        }
+    }
+
+    func toggleBookmark(_ id: String) {
+        guard let info = pages.first(where: { $0.id == id }) else { return }
+        do {
+            try notebook.setBookmark(pageID: id, bookmarked: !info.bookmarked)
+            try reloadPages()
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: - Saving
+
+    private func markEdited() {
+        dirty = true
+        scheduleSave()
+    }
+
+    /// Writes the page 500 ms after the last edit (PEN-01), off the main thread.
+    private func scheduleSave() {
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.saveNow() }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    /// Saves the open page if it has unsaved edits. Called on page changes,
+    /// when the app goes to the background and when the editor closes.
+    func saveNow() {
+        saveWork?.cancel()
+        saveWork = nil
+        guard dirty, let page else { return }
+        dirty = false
+        let pageID = currentPage?.id
+        Self.saveQueue.async { [weak self] in
+            do {
+                try page.save()
+                DispatchQueue.main.async {
+                    if let pageID { self?.thumbnails.invalidate(pageID) }
+                    try? self?.reloadPages()
+                }
+            } catch {
+                DispatchQueue.main.async { self?.report(error) }
+            }
+        }
+    }
+
+    /// Waits for pending writes, for tests and for closing the editor.
+    func flushSaves() {
+        saveNow()
+        Self.saveQueue.sync {}
+    }
+
+    func pageSVG(_ id: String) -> String? {
+        try? notebook.pageSVG(pageID: id)
+    }
+}
+
+// MARK: - Canvas delegate
+
+extension NotebookEditorModel: InkCanvasDelegate {
+    var activeTool: EditorTool { tool }
+    var activeStyle: InkStyle { activeStyleValue }
+    var eraserRadius: Float { Float(Units.mm(eraserSizeMM)) / 2 }
+
+    func canvasOutline(style: InkStyle, points: [InkSample]) -> [Float] {
+        library.strokeOutline(style: style, points: points)
+    }
+
+    func canvasCommitStroke(style: InkStyle, points: [InkSample]) -> InkStroke? {
+        guard let page, !points.isEmpty else { return nil }
+        do {
+            let stroke = try page.addStroke(style: style, points: points)
+            strokeCount += 1
+            refreshUndoState()
+            markEdited()
+            return stroke
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    func canvasErase(path: [InkSample], radius: Float, partial: Bool) -> InkPageChange {
+        guard let page, !path.isEmpty else { return InkPageChange() }
+        do {
+            let change = try partial
+                ? page.erasePartial(along: path, radius: radius)
+                : page.eraseStrokes(along: path, radius: radius)
+            strokeCount = max(0, strokeCount + change.added.count - change.removed.count)
+            refreshUndoState()
+            if !change.isEmpty { markEdited() }
+            return change
+        } catch {
+            report(error)
+            return InkPageChange()
+        }
+    }
+
+    func canvasLasso(polygon: [Float]) -> [String] {
+        (try? page?.selectLasso(polygon: polygon)) ?? []
+    }
+
+    func canvasTransform(ids: [String], by transform: CGAffineTransform) -> InkPageChange {
+        guard let page else { return InkPageChange() }
+        do {
+            let change = try page.transform(ids: ids, by: transform)
+            refreshUndoState()
+            if !change.isEmpty { markEdited() }
+            return change
+        } catch {
+            report(error)
+            return InkPageChange()
+        }
+    }
+
+    func canvasSelectionChanged(_ ids: [String], bounds: CGRect?) {
+        selection = ids
+    }
+
+    func canvasDidSeePencil() {
+        guard !PenInputSettings.seenPencil else { return }
+        PenInputSettings.seenPencil = true
+        let draws = PenInputSettings.fingerDraws
+        if draws != fingerDraws {
+            fingerDraws = draws
+            canvas?.updateFingerMode()
+            toast = EditorToast(message: "Apple Pencil writes, fingers scroll and zoom")
+        }
+    }
+
+    func canvasUndo() { undo() }
+    func canvasRedo() { redo() }
+
+    /// Pencil double tap follows the system preference (PEN-06).
+    func canvasPencilTap() {
+        switch UIPencilInteraction.preferredTapAction {
+        case .ignore:
+            break
+        case .switchPrevious:
+            selectTool(previousTool)
+        case .showColorPalette, .showInkAttributes:
+            showsPenBox.toggle()
+        default:
+            selectTool(tool == .eraser ? (previousTool == .eraser ? .pen(lastPen) : previousTool) : .eraser)
+        }
+    }
+
+    /// Pencil Pro squeeze opens the pen box, or switches tools if the system says so.
+    func canvasPencilSqueeze() {
+        switch UIPencilInteraction.preferredSqueezeAction {
+        case .ignore:
+            break
+        case .switchEraser:
+            selectTool(tool == .eraser ? .pen(lastPen) : .eraser)
+        case .switchPrevious:
+            selectTool(previousTool)
+        default:
+            showsPenBox.toggle()
+        }
+    }
+}
+
+/// Page thumbnails rendered from the SVG previews the core saves, cached per
+/// page and modification time.
+final class ThumbnailCache {
+    private let cache = NSCache<NSString, UIImage>()
+    private let queue = DispatchQueue(label: "org.inkstead.thumbnails", qos: .utility, attributes: .concurrent)
+    private var generation: [String: Int] = [:]
+
+    func invalidate(_ pageID: String) {
+        generation[pageID, default: 0] += 1
+    }
+
+    private func key(_ page: InkPageInfo) -> NSString {
+        "\(page.id)-\(page.modifiedMs)-\(generation[page.id] ?? 0)" as NSString
+    }
+
+    func cached(_ page: InkPageInfo) -> UIImage? {
+        cache.object(forKey: key(page))
+    }
+
+    /// Renders the thumbnail in the background and calls `done` on the main thread.
+    func load(
+        _ page: InkPageInfo, size: CGSize, background: UIColor, line: UIColor,
+        svg: @escaping () -> String?, done: @escaping (UIImage) -> Void
+    ) {
+        let key = key(page)
+        if let image = cache.object(forKey: key) {
+            done(image)
+            return
+        }
+        queue.async { [cache] in
+            let text = svg()
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 2
+            format.opaque = true
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+                let ctx = context.cgContext
+                background.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                // The template is drawn here from its name, so a thumbnail looks
+                // right even if the preview carries only the ink.
+                let scale = min(size.width / page.width, size.height / page.height)
+                ctx.saveGState()
+                ctx.scaleBy(x: scale, y: scale)
+                PaperTemplate.draw(page.template, in: ctx, size: page.size, line: line.cgColor)
+                ctx.restoreGState()
+                if let text, let svg = SVGImage(text) {
+                    svg.draw(in: ctx, rect: CGRect(origin: .zero, size: size))
+                }
+            }
+            cache.setObject(image, forKey: key)
+            DispatchQueue.main.async { done(image) }
+        }
+    }
+}

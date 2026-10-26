@@ -288,6 +288,90 @@ impl Page {
         true
     }
 
+    /// The id written to `author` for strokes made here (this device).
+    pub fn author(&self) -> String {
+        self.log.device().to_string()
+    }
+
+    /// Changes the strokes `from` into the strokes `to` in one transaction:
+    /// ids only in `from` are removed, ids only in `to` are inserted, and
+    /// for ids in both only the fields that differ (`style`, `xf`, `z`,
+    /// `layer`, `extra`) are set, so concurrent edits of other fields
+    /// survive. A stroke in both lists that is no longer in the document
+    /// (erased on another device) is not brought back.
+    pub fn apply_diff(&self, from: &[Stroke], to: &[Stroke]) {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        for old in from {
+            if !to.iter().any(|s| s.id == old.id) {
+                self.strokes.remove(&mut txn, old.id.as_str());
+            }
+        }
+        for new in to {
+            let Some(old) = from.iter().find(|s| s.id == new.id) else {
+                self.insert_stroke(&mut txn, new);
+                continue;
+            };
+            let Some(map) = self.stroke_map(&txn, &new.id) else {
+                continue;
+            };
+            if old.style != new.style {
+                let style = serde_json::to_value(&new.style).unwrap_or(Value::Null);
+                map.insert(&mut txn, "style", json_to_any(&style));
+            }
+            if old.transform != new.transform {
+                match new.transform {
+                    Some(xf) => {
+                        map.insert(&mut txn, "xf", transform_any(xf));
+                    }
+                    None => {
+                        map.remove(&mut txn, "xf");
+                    }
+                }
+            }
+            if old.z != new.z {
+                map.insert(&mut txn, "z", any_string(&new.z));
+            }
+            if old.layer != new.layer {
+                map.insert(&mut txn, "layer", any_string(new.layer.as_str()));
+            }
+            if old.extra != new.extra {
+                match extra_any(&new.extra) {
+                    Some(extra) => {
+                        map.insert(&mut txn, "extra", extra);
+                    }
+                    None => {
+                        map.remove(&mut txn, "extra");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Copies every stroke and object of `source` into this page with new
+    /// stroke ids (duplicating a page, PAG-08).
+    pub(crate) fn copy_content_from(&self, source: &Page) {
+        let strokes = source.strokes();
+        let objects: Vec<(String, Any)> = {
+            let txn = source.state.doc.transact();
+            source
+                .objects
+                .iter(&txn)
+                .filter_map(|(k, v)| match v {
+                    Out::Any(any) => Some((k.to_owned(), any)),
+                    _ => None,
+                })
+                .collect()
+        };
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        for mut stroke in strokes {
+            stroke.id = StrokeId::generate();
+            self.insert_stroke(&mut txn, &stroke);
+        }
+        for (id, any) in objects {
+            self.objects.insert(&mut txn, id.as_str(), any);
+        }
+    }
+
     /// The page as an `.inkj` file.
     pub fn to_inkj(&self) -> InkjFile {
         let strokes = self.strokes();

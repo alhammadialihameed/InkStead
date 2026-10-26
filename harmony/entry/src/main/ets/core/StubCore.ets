@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import {
+  Affine,
+  InkLibrary,
+  InkNotebook,
+  InkPage,
+  InkPoint,
+  NotebookSummary,
+  PageChange,
+  PageSummary,
+  PenPreset,
+  Rect,
+  StrokeStyle,
+  StrokeView
+} from 'libinkstead_ohos.so';
+import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
+
+// An in-memory stand-in for the Rust core, used when libinkstead_ohos.so is not packaged (for
+// example on a fresh checkout in the emulator). It implements the same interfaces with simple
+// geometry so the editor can be tried end to end. Nothing is written to disk.
+
+const A4_WIDTH = 595.28;
+const A4_HEIGHT = 841.89;
+
+let nextId = 1;
+
+function newId(prefix: string): string {
+  nextId += 1;
+  return `${prefix}-${Date.now().toString(36)}-${nextId.toString(36)}`;
+}
+
+/** Opacity per tool, close to what the core uses. */
+export function stubOpacity(tool: string): number {
+  if (tool === 'highlighter') {
+    return 0.35;
+  }
+  return tool === 'pencil' ? 0.9 : 1;
+}
+
+/** Half width at one point. Ballpoint barely reacts to pressure; the highlighter not at all. */
+function halfWidth(style: StrokeStyle, p: InkPoint): number {
+  const pressure = p.pressure < 0 ? 0.5 : Math.min(1, Math.max(0, p.pressure));
+  switch (style.tool) {
+    case 'highlighter':
+      return style.width / 2;
+    case 'fountain':
+      return style.width / 2 * (0.45 + 1.1 * pressure);
+    case 'pencil':
+      return style.width / 2 * (0.6 + 0.6 * pressure);
+    default:
+      return style.width / 2 * (0.85 + 0.3 * pressure);
+  }
+}
+
+/** A variable-width outline: left side forward, right side back, round dot for a single point. */
+export function stubOutline(style: StrokeStyle, points: InkPoint[]): number[] {
+  const out: number[] = [];
+  if (points.length === 0) {
+    return out;
+  }
+  if (points.length === 1) {
+    const r = halfWidth(style, points[0]);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      out.push(points[0].x + Math.cos(a) * r, points[0].y + Math.sin(a) * r);
+    }
+    return out;
+  }
+  const left: number[] = [];
+  const right: number[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(points.length - 1, i + 1)];
+    let dx = next.x - prev.x;
+    let dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-6) {
+      dx = 1;
+      dy = 0;
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+    const r = halfWidth(style, points[i]);
+    left.push(points[i].x - dy * r, points[i].y + dx * r);
+    right.push(points[i].x + dy * r, points[i].y - dx * r);
+  }
+  for (let i = 0; i < left.length; i += 2) {
+    out.push(left[i], left[i + 1]);
+  }
+  for (let i = right.length - 2; i >= 0; i -= 2) {
+    out.push(right[i], right[i + 1]);
+  }
+  return out;
+}
+
+function boundsOf(points: InkPoint[]): Rect {
+  if (points.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+  let minX = points[0].x;
+  let minY = points[0].y;
+  let maxX = minX;
+  let maxY = minY;
+  for (const p of points) {
+    minX = Math.min(minX, p.x);
+    minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x);
+    maxY = Math.max(maxY, p.y);
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+class StubStroke {
+  id: string;
+  style: StrokeStyle;
+  points: InkPoint[];
+
+  constructor(id: string, style: StrokeStyle, points: InkPoint[]) {
+    this.id = id;
+    this.style = style;
+    this.points = points;
+  }
+
+  view(): StrokeView {
+    return {
+      id: this.id,
+      style: this.style,
+      bbox: boundsOf(this.points),
+      outline: stubOutline(this.style, this.points),
+      opacity: stubOpacity(this.style.tool)
+    };
+  }
+}
+
+/** One undo step: strokes it removed and strokes it added. */
+class StubEdit {
+  removed: StubStroke[] = [];
+  added: StubStroke[] = [];
+}
+
+class StubPageData {
+  id: string;
+  template: string;
+  bookmarked: boolean = false;
+  modifiedMs: number = Date.now();
+  strokes: StubStroke[] = [];
+
+  constructor(id: string, template: string) {
+    this.id = id;
+    this.template = template;
+  }
+}
+
+function changeOf(edit: StubEdit, reverse: boolean): PageChange {
+  const removed = reverse ? edit.added : edit.removed;
+  const added = reverse ? edit.removed : edit.added;
+  return {
+    added: added.map((s: StubStroke) => s.view()),
+    removed: removed.map((s: StubStroke) => s.id)
+  };
+}
+
+class StubPage implements InkPage {
+  private data: StubPageData;
+  private book: StubNotebook;
+  private undoStack: StubEdit[] = [];
+  private redoStack: StubEdit[] = [];
+
+  constructor(book: StubNotebook, data: StubPageData) {
+    this.book = book;
+    this.data = data;
+  }
+
+  summary(): PageSummary {
+    return this.book.summaryOf(this.data);
+  }
+
+  strokes(): StrokeView[] {
+    return this.data.strokes.map((s: StubStroke) => s.view());
+  }
+
+  addStroke(style: StrokeStyle, points: InkPoint[]): StrokeView {
+    const stroke = new StubStroke(newId('s'), style, points.slice());
+    const edit = new StubEdit();
+    edit.added.push(stroke);
+    this.commit(edit);
+    return stroke.view();
+  }
+
+  eraseStrokesAt(path: InkPoint[], radius: number): PageChange {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (this.touches(s, path, radius + s.style.width / 2)) {
+        edit.removed.push(s);
+      }
+    }
+    return this.commit(edit);
+  }
+
+  erasePartial(path: InkPoint[], radius: number): PageChange {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      const reach = radius + s.style.width / 2;
+      if (!this.touches(s, path, reach)) {
+        continue;
+      }
+      edit.removed.push(s);
+      let run: InkPoint[] = [];
+      for (const p of s.points) {
+        if (this.near(p, path, reach)) {
+          if (run.length > 1) {
+            edit.added.push(new StubStroke(newId('s'), s.style, run));
+          }
+          run = [];
+        } else {
+          run.push(p);
+        }
+      }
+      if (run.length > 1) {
+        edit.added.push(new StubStroke(newId('s'), s.style, run));
+      }
+    }
+    return this.commit(edit);
+  }
+
+  selectLasso(polygon: number[]): string[] {
+    const ids: string[] = [];
+    for (const s of this.data.strokes) {
+      let inside = 0;
+      for (const p of s.points) {
+        if (pointInPolygon(p.x, p.y, polygon)) {
+          inside++;
+        }
+      }
+      if (s.points.length > 0 && inside / s.points.length >= 0.7) {
+        ids.push(s.id);
+      }
+    }
+    return ids;
+  }
+
+  transform(ids: string[], m: Affine): PageChange {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (ids.indexOf(s.id) < 0) {
+        continue;
+      }
+      edit.removed.push(s);
+      const moved = s.points.map((p: InkPoint): InkPoint => {
+        const q = applyAffine(m, p.x, p.y);
+        return {
+          x: q[0],
+          y: q[1],
+          pressure: p.pressure,
+          altitude: p.altitude,
+          azimuth: p.azimuth,
+          tMs: p.tMs
+        };
+      });
+      const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      const style: StrokeStyle = { tool: s.style.tool, color: s.style.color, width: s.style.width * scale };
+      edit.added.push(new StubStroke(newId('s'), style, moved));
+    }
+    return this.commit(edit);
+  }
+
+  delete(ids: string[]): PageChange {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (ids.indexOf(s.id) >= 0) {
+        edit.removed.push(s);
+      }
+    }
+    return this.commit(edit);
+  }
+
+  undo(): PageChange {
+    const edit = this.undoStack.pop();
+    if (edit === undefined) {
+      return { added: [], removed: [] };
+    }
+    this.apply(edit, true);
+    this.redoStack.push(edit);
+    return changeOf(edit, true);
+  }
+
+  redo(): PageChange {
+    const edit = this.redoStack.pop();
+    if (edit === undefined) {
+      return { added: [], removed: [] };
+    }
+    this.apply(edit, false);
+    this.undoStack.push(edit);
+    return changeOf(edit, false);
+  }
+
+  canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  save(): void {
+    // Nothing to write: the stub keeps everything in memory.
+  }
+
+  private commit(edit: StubEdit): PageChange {
+    if (edit.removed.length === 0 && edit.added.length === 0) {
+      return { added: [], removed: [] };
+    }
+    this.apply(edit, false);
+    this.undoStack.push(edit);
+    this.redoStack = [];
+    return changeOf(edit, false);
+  }
+
+  private apply(edit: StubEdit, reverse: boolean): void {
+    const removed = reverse ? edit.added : edit.removed;
+    const added = reverse ? edit.removed : edit.added;
+    let at = this.data.strokes.length;
+    if (removed.length > 0) {
+      const first = this.data.strokes.indexOf(removed[0]);
+      if (first >= 0) {
+        at = first;
+      }
+    }
+    const kept = this.data.strokes.filter((s: StubStroke) => removed.indexOf(s) < 0);
+    at = Math.min(at, kept.length);
+    this.data.strokes = kept.slice(0, at).concat(added).concat(kept.slice(at));
+    this.data.modifiedMs = Date.now();
+  }
+
+  private touches(s: StubStroke, path: InkPoint[], reach: number): boolean {
+    for (const p of s.points) {
+      if (this.near(p, path, reach)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private near(p: InkPoint, path: InkPoint[], reach: number): boolean {
+    if (path.length === 1) {
+      return Math.hypot(p.x - path[0].x, p.y - path[0].y) <= reach;
+    }
+    for (let i = 1; i < path.length; i++) {
+      if (distanceToSegment(p.x, p.y, path[i - 1].x, path[i - 1].y, path[i].x, path[i].y) <= reach) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+class StubNotebook implements InkNotebook {
+  private notebookId: string;
+  private notebookTitle: string;
+  private list: StubPageData[] = [];
+
+  constructor(id: string, title: string) {
+    this.notebookId = id;
+    this.notebookTitle = title;
+    this.list.push(new StubPageData(newId('p'), 'lined'));
+  }
+
+  id(): string {
+    return this.notebookId;
+  }
+
+  title(): string {
+    return this.notebookTitle;
+  }
+
+  pages(): PageSummary[] {
+    return this.list.map((p: StubPageData) => this.summaryOf(p));
+  }
+
+  addPage(at: number, template: string): PageSummary {
+    const page = new StubPageData(newId('p'), template);
+    const index = Math.max(0, Math.min(this.list.length, at));
+    this.list.splice(index, 0, page);
+    return this.summaryOf(page);
+  }
+
+  movePage(from: number, to: number): void {
+    if (from < 0 || from >= this.list.length) {
+      return;
+    }
+    const page = this.list.splice(from, 1)[0];
+    this.list.splice(Math.max(0, Math.min(this.list.length, to)), 0, page);
+  }
+
+  duplicatePage(pageId: string): PageSummary {
+    const index = this.indexOf(pageId);
+    const source = this.list[index];
+    const copy = new StubPageData(newId('p'), source.template);
+    copy.strokes = source.strokes.map((s: StubStroke) => new StubStroke(newId('s'), s.style, s.points.slice()));
+    this.list.splice(index + 1, 0, copy);
+    return this.summaryOf(copy);
+  }
+
+  deletePage(pageId: string): void {
+    this.list.splice(this.indexOf(pageId), 1);
+    if (this.list.length === 0) {
+      this.list.push(new StubPageData(newId('p'), 'lined'));
+    }
+  }
+
+  setTemplate(pageId: string, template: string): void {
+    this.list[this.indexOf(pageId)].template = template;
+  }
+
+  setBookmark(pageId: string, bookmarked: boolean): void {
+    this.list[this.indexOf(pageId)].bookmarked = bookmarked;
+  }
+
+  openPage(pageId: string): InkPage {
+    return new StubPage(this, this.list[this.indexOf(pageId)]);
+  }
+
+  pageSvg(pageId: string): string {
+    const page = this.list[this.indexOf(pageId)];
+    const paths = page.strokes.map((s: StubStroke) => {
+      const o = stubOutline(s.style, s.points);
+      let d = '';
+      for (let i = 0; i < o.length; i += 2) {
+        d += `${i === 0 ? 'M' : 'L'}${o[i].toFixed(1)} ${o[i + 1].toFixed(1)} `;
+      }
+      const rgb = s.style.color.substring(0, 7);
+      return `<path d="${d}Z" fill="${rgb}" fill-opacity="${stubOpacity(s.style.tool)}"/>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${A4_WIDTH} ${A4_HEIGHT}">` +
+      `<rect width="${A4_WIDTH}" height="${A4_HEIGHT}" fill="#ffffff"/>${paths.join('')}</svg>`;
+  }
+
+  summaryOf(page: StubPageData): PageSummary {
+    return {
+      id: page.id,
+      index: this.list.indexOf(page),
+      template: page.template,
+      width: A4_WIDTH,
+      height: A4_HEIGHT,
+      bookmarked: page.bookmarked,
+      modifiedMs: page.modifiedMs
+    };
+  }
+
+  private indexOf(pageId: string): number {
+    const index = this.list.findIndex((p: StubPageData) => p.id === pageId);
+    if (index < 0) {
+      throw new Error(`no page ${pageId}`);
+    }
+    return index;
+  }
+}
+
+export class StubLibrary implements InkLibrary {
+  private books: StubNotebook[] = [];
+  private presets: PenPreset[] = defaultPresets();
+
+  id(): string {
+    return 'stub-library';
+  }
+
+  name(): string {
+    return 'Inkstead';
+  }
+
+  deviceId(): string {
+    return 'stub-device';
+  }
+
+  listNotebooks(): NotebookSummary[] {
+    return this.books.map((b: StubNotebook): NotebookSummary => {
+      return { id: b.id(), title: b.title(), kind: 'ink', modifiedMs: Date.now() };
+    });
+  }
+
+  createNotebook(title: string): NotebookSummary {
+    const book = new StubNotebook(newId('n'), title);
+    this.books.push(book);
+    return { id: book.id(), title: book.title(), kind: 'ink', modifiedMs: Date.now() };
+  }
+
+  openNotebook(id: string): InkNotebook {
+    const book = this.books.find((b: StubNotebook) => b.id() === id);
+    if (book === undefined) {
+      throw new Error(`no notebook ${id}`);
+    }
+    return book;
+  }
+
+  penPresets(): PenPreset[] {
+    return this.presets.slice();
+  }
+
+  setPenPresets(presets: PenPreset[]): void {
+    this.presets = presets.slice();
+  }
+}
+
+/** The pen box of the flow 2 prototype. The core seeds the same set on first run. */
+export function defaultPresets(): PenPreset[] {
+  return [
+    { id: 'black', name: 'Black', style: { tool: 'ballpoint', color: '#1A1A1AFF', width: 2.2 } },
+    { id: 'blue', name: 'Blue', style: { tool: 'ballpoint', color: '#1F5FBFFF', width: 2.2 } },
+    { id: 'red', name: 'Red', style: { tool: 'ballpoint', color: '#D62828FF', width: 2.2 } },
+    { id: 'ink', name: 'Ink', style: { tool: 'fountain', color: '#1F5FBFFF', width: 3.4 } },
+    { id: 'sketch', name: 'Sketch', style: { tool: 'pencil', color: '#6B6B6BFF', width: 2.6 } },
+    { id: 'mark', name: 'Mark', style: { tool: 'highlighter', color: '#FFE14DFF', width: 16 } }
+  ];
+}
