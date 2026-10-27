@@ -41,7 +41,10 @@ struct ReadingView: UIViewRepresentable {
         context.coordinator.onOpenLink = onOpenLink
         context.coordinator.onOpenPath = onOpenPath
         context.coordinator.onReady = onReady
-        let page = ReadingPage.document(body: html, colors: colors, rightToLeft: isRightToLeft)
+        let settings = KnowledgeSettings.shared
+        let codeClass = [settings.codeLineNumbers ? "code-ln" : "", settings.codeWrap ? "code-wrap" : ""]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        let page = ReadingPage.document(body: html, colors: colors, rightToLeft: isRightToLeft, bodyClass: codeClass)
         guard page != context.coordinator.loaded else { return }
         context.coordinator.loaded = page
         context.coordinator.load(page, in: view)
@@ -137,7 +140,7 @@ struct ReadingView: UIViewRepresentable {
 
 /// The HTML page around the core's reading view body.
 enum ReadingPage {
-    static func document(body: String, colors: Tokens.Color, rightToLeft: Bool) -> String {
+    static func document(body: String, colors: Tokens.Color, rightToLeft: Bool, bodyClass: String = "") -> String {
         """
         <!doctype html>
         <html dir="\(rightToLeft ? "rtl" : "ltr")">
@@ -148,7 +151,7 @@ enum ReadingPage {
         <link rel="stylesheet" href="katex/katex.min.css">
         <style>\(css(colors))\(ReadingRender.css(colors))</style>
         </head>
-        <body><article>\(body)</article></body>
+        <body class="\(bodyClass)"><article>\(body)</article></body>
         </html>
         """
     }

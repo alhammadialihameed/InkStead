@@ -97,6 +97,32 @@ final class KnowledgeSettings {
     var dailyFormat: String { string("daily.format", "YYYY-MM-DD") }
     var openDailyOnLaunch: Bool { bool("daily.openOnLaunch", false) }
 
+    /// The default template of a folder (MD-11 step 7, `templates.folderDefaults`,
+    /// folder path to template path); the nearest folder above counts too, as in the core.
+    func folderTemplate(_ folder: String) -> String? {
+        guard let json = raw("templates.folderDefaults"), let data = json.data(using: .utf8),
+              let map = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        var path = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        while true {
+            if let template = map[path] as? String, !template.isEmpty { return template }
+            if path.isEmpty { return nil }
+            path = LibraryPath.parent(path)
+        }
+    }
+
+    /// Sets, or with nil clears, the default template of exactly this folder.
+    func setFolderTemplate(_ folder: String, template: String?) {
+        var map: [String: Any] = [:]
+        if let json = raw("templates.folderDefaults"), let data = json.data(using: .utf8),
+           let old = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            map = old
+        }
+        let key = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if let template, !template.isEmpty { map[key] = template } else { map[key] = nil }
+        guard let data = try? JSONSerialization.data(withJSONObject: map, options: [.sortedKeys]) else { return }
+        store("templates.folderDefaults", String(decoding: data, as: UTF8.self))
+    }
+
     // MARK: Tasks and checklists (LRN-01, LRN-02)
 
     var defaultReminderTime: String { string("tasks.defaultReminderTime", "09:00") }

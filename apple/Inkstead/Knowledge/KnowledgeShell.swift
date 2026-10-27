@@ -50,8 +50,10 @@ struct KnowledgePlaceScreen: View {
             }
         }
         .background(colors.surface)
-        // The screens have their own title rows; the phone keeps its bar for Back.
-        .toolbar(UIDevice.current.userInterfaceIdiom == .pad ? .hidden : .automatic, for: .navigationBar)
+        // The screens have their own title rows; the bar stays for Back on
+        // the phone and for the sidebar button on the iPad (without it a
+        // collapsed sidebar can't be opened again from here).
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func open(_ path: String, line: Int) {
@@ -194,6 +196,7 @@ struct TodayKnowledgeView: View {
 
 // MARK: - Files
 
+@MainActor
 enum KnowledgeFile {
     /// The library opens these with an M6 screen instead of Quick Look.
     static func handles(_ path: String) -> Bool {
@@ -252,6 +255,8 @@ final class KnowledgeActions {
         case daily
         case capture(kind: String, via: String)
         case newFromTemplate(parent: String)
+        /// A new note in a folder that has a default template (MD-11 step 7).
+        case newFromDefaultTemplate(parent: String, template: String)
         case newBase(parent: String)
         case newChecklist(parent: String)
         case tasks
@@ -310,6 +315,7 @@ private struct KnowledgeChrome: ViewModifier {
     @State private var actions = KnowledgeActions.shared
     @State private var reminders = ReminderScheduler.shared
     @State private var templateParent: String?
+    @State private var templatePreselected: String?
     @State private var baseParent: String?
     @State private var baseName = ""
     @State private var openedDailyOnLaunch = false
@@ -341,6 +347,11 @@ private struct KnowledgeChrome: ViewModifier {
                 await reminders.reschedule(library: backend)
             }
             .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
+            .onReceive(NotificationCenter.default.publisher(for: CaptureShared.requestPosted)) { _ in
+                if let pending = CaptureShared.takeRequest() {
+                    actions.request = .capture(kind: pending.kind, via: pending.via)
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     if let pending = CaptureShared.takeRequest() {
@@ -358,8 +369,10 @@ private struct KnowledgeChrome: ViewModifier {
                 reminders.openRequest = nil
                 store.open(path: request.path, line: request.path.lowercased().hasSuffix(".md") ? request.line : nil)
             }
-            .sheet(item: Binding(get: { templateParent.map(ParentItem.init) }, set: { templateParent = $0?.parent })) { item in
-                TemplatePickerSheet(library: store.backend ?? StubLibraryBackend.shared, title: KL.tr("Untitled"), folder: item.parent) { choice in
+            .sheet(item: Binding(get: { templateParent.map(ParentItem.init) },
+                                 set: { templateParent = $0?.parent; if $0 == nil { templatePreselected = nil } })) { item in
+                NoteTemplatePickerSheet(library: store.backend ?? StubLibraryBackend.shared, title: KL.tr("Untitled"), folder: item.parent,
+                                        preselected: templatePreselected) { choice in
                     createFromTemplate(choice, in: item.parent)
                 }
                 .environment(store)
@@ -397,7 +410,23 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 store.open(entry, from: KL.tr("Quick note"))
             case .newFromTemplate(let parent):
+                templatePreselected = nil
                 templateParent = parent
+            case .newFromDefaultTemplate(let parent, let template):
+                // Straight from the default template; only a template with
+                // questions shows the sheet, to ask them.
+                let context = NoteTemplateContext(title: KL.tr("Untitled"), folder: parent, nowMs: Date().epochMs,
+                                                  lang: KL.lang, clipboard: "", answers: [:])
+                if let result = try? knowledge.expandTemplate(template, context: context), result.prompts.isEmpty,
+                   !template.isEmpty {
+                    let entry = try knowledge.createNoteFromTemplate(in: parent, title: KL.tr("Untitled"),
+                                                                    templatePath: template, context: context)
+                    store.changed()
+                    store.open(entry)
+                } else {
+                    templatePreselected = template
+                    templateParent = parent
+                }
             case .newBase(let parent):
                 baseName = KL.tr("Database")
                 baseParent = parent

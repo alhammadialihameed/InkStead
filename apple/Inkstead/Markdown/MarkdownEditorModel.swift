@@ -263,7 +263,11 @@ final class MarkdownEditorModel {
         }
         blocks = found
         blockKeys = RichBlockStyler.keys(found)
-        isChecklist = properties.contains { $0.key == "type" && $0.value.lowercased() == "checklist" }
+        // `checklist: true` is the format (tasks-format.md); `type: checklist` is read too.
+        isChecklist = properties.contains { property in
+            let value = property.value.trimmingCharacters(in: .whitespaces).lowercased()
+            return (property.key == "checklist" && value == "true") || (property.key == "type" && value == "checklist")
+        }
     }
 
     /// The checked items at the bottom of a checklist note, for the "Checked (n)" group.

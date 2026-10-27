@@ -212,7 +212,10 @@ final class BlockOverlayHost {
 
         func lineFrame(at offset: Int) -> CGRect? {
             guard let location = content.location(content.documentRange.location, offsetBy: offset),
-                  let fragment = layoutManager.textLayoutFragment(for: location) else { return nil }
+                  let fragment = layoutManager.textLayoutFragment(for: location),
+                  // A fragment TextKit hasn't laid out yet (off screen) has
+                  // no real position; its overlay waits until it has one.
+                  fragment.state == .layoutAvailable else { return nil }
             let frame = fragment.layoutFragmentFrame
             let line = fragment.textLineFragments.first?.typographicBounds ?? CGRect(origin: .zero, size: frame.size)
             return CGRect(x: inset.left + padding, y: frame.minY + line.minY + inset.top, width: width, height: line.height)
@@ -259,6 +262,7 @@ final class MathOverlayView: BlockOverlayView {
     private let imageView = UIImageView()
     private let errorLabel = UILabel()
     private var source: String?
+    private var renderedDark: Bool?
     private var renderTask: Task<Void, Never>?
     private var hasError = false
 
@@ -282,8 +286,10 @@ final class MathOverlayView: BlockOverlayView {
     override func configure(block: MarkdownBlock, source: String, context: BlockOverlayContext) {
         errorLabel.textColor = context.theme.danger
         accessibilityLabel = KL.tr("Formula") + ": " + source
-        guard source != self.source else { return }
+        // A theme change draws the formula again in the new text color.
+        guard source != self.source || context.dark != renderedDark else { return }
         self.source = source
+        renderedDark = context.dark
         renderTask?.cancel()
         let library = context.library
         let dark = context.dark
@@ -338,6 +344,7 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
     private let errorLabel = UILabel()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private var source: String?
+    private var renderedDark: Bool?
     private var svg: String?
     private var renderTask: Task<Void, Never>?
     private var hasError = false
@@ -384,8 +391,9 @@ final class DiagramOverlayView: BlockOverlayView, UIScrollViewDelegate, UIContex
         errorLabel.textColor = context.theme.danger
         accessibilityLabel = Self.accessibilityText(source)
         let width = host?.textView.map { host?.overlayWidth($0) ?? 600 } ?? 600
-        guard source != self.source || abs(width - renderWidth) > 1 else { return }
+        guard source != self.source || abs(width - renderWidth) > 1 || context.dark != renderedDark else { return }
         self.source = source
+        renderedDark = context.dark
         renderWidth = width
         renderTask?.cancel()
         let library = context.library
@@ -578,7 +586,13 @@ final class CodeOverlayView: BlockOverlayView {
         addSubview(header)
         copyButton.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
         copyButton.setImage(UIImage(systemName: "doc.on.doc"), for: .normal)
-        copyButton.addAction(UIAction { [weak self] _ in self?.copyCode() }, for: .touchUpInside)
+        // A tap recognizer of its own that the text view's taps wait for:
+        // otherwise they move the cursor into the block and swap the overlay
+        // for its source before the button sees the touch end.
+        copyButton.addAction(UIAction { [weak self] _ in self?.copyCode() }, for: .primaryActionTriggered)
+        let copyTap = UITapGestureRecognizer(target: self, action: #selector(copyTapped))
+        copyTap.delegate = OverlayControlTap.shared
+        copyButton.addGestureRecognizer(copyTap)
         copyButton.accessibilityLabel = KL.tr("Copy code")
         addSubview(copyButton)
         numbers.numberOfLines = 0
@@ -700,6 +714,8 @@ final class CodeOverlayView: BlockOverlayView {
     }
 
     /// Exactly the code, without line numbers (MD-15).
+    @objc private func copyTapped() { copyCode() }
+
     private func copyCode() {
         UIPasteboard.general.string = source
         copyButton.setImage(UIImage(systemName: "checkmark"), for: .normal)
@@ -965,5 +981,16 @@ final class InkOverlayView: BlockOverlayView {
         hosting?.view.frame = bounds
         imageView.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - noticeHeight)
         notice.frame = CGRect(x: 0, y: bounds.height - noticeHeight, width: bounds.width, height: noticeHeight)
+    }
+}
+
+/// Makes a tap on a control inside an overlay win over the text view's own
+/// taps (cursor placement), which then wait for it to fail.
+final class OverlayControlTap: NSObject, UIGestureRecognizerDelegate {
+    static let shared = OverlayControlTap()
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        other.view is UITextView || other.view?.superview is UITextView
     }
 }

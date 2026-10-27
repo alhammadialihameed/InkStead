@@ -219,7 +219,7 @@ struct MarkdownEditorView: View {
             Text(verbatim: model.errorMessage ?? "")
         }
         .sheet(isPresented: $showsTemplates) {
-            TemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
+            NoteTemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
                 if model.mode == .reading { model.setMode(.live) }
                 model.insertTemplateText(choice.result)
             }
