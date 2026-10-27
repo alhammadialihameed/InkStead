@@ -26,6 +26,8 @@ use crate::util::now_ms;
 
 /// How long a deleted layer can be restored.
 pub const RESTORE_DAYS: i64 = 30;
+/// The most live layers a notebook can have (Q-PEN-6).
+pub const MAX_LAYERS: usize = 64;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
 /// A layer as the layers panel shows it for one page.
@@ -182,6 +184,11 @@ impl Notebook {
     /// Adds a layer right above `above` (on top when `None`).
     pub fn add_layer(&self, name: &str, above: Option<&str>) -> Result<LayerInfo> {
         let live = self.live_layers();
+        if live.len() >= MAX_LAYERS {
+            return Err(Error::InvalidArgument(format!(
+                "a notebook has at most {MAX_LAYERS} layers"
+            )));
+        }
         let (lo, hi) = match above {
             Some(a) => {
                 let i = live
@@ -699,6 +706,15 @@ mod tests {
         assert!(book.open_in_read());
         let json = std::fs::read_to_string(book.dir().join("book.json")).unwrap();
         assert!(json.contains("\"openIn\": \"read\""));
+    }
+
+    #[test]
+    fn a_notebook_stops_at_64_layers() {
+        let (_dir, _lib, book) = book();
+        for i in 1..MAX_LAYERS {
+            book.add_layer(&format!("Layer {}", i + 1), None).unwrap();
+        }
+        assert!(book.add_layer("One too many", None).is_err());
     }
 
     #[test]
