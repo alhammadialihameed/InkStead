@@ -565,6 +565,30 @@ fn decode_png(b: &[u8]) -> Option<Image> {
     })
 }
 
+/// The image's `crop`, `[x, y, w, h]` as fractions of the image, when it is a
+/// real one (not the whole image, nothing empty or out of range).
+fn image_crop(m: &serde_json::Map<String, Value>) -> Option<[f64; 4]> {
+    let v: Vec<f64> = m
+        .get("crop")?
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_f64)
+        .collect();
+    let [x, y, w, h] = <[f64; 4]>::try_from(v).ok()?;
+    let valid =
+        w > 0.0 && h > 0.0 && x >= 0.0 && y >= 0.0 && x + w <= 1.0 + 1e-6 && y + h <= 1.0 + 1e-6;
+    let whole =
+        x.abs() < 1e-6 && y.abs() < 1e-6 && (w - 1.0).abs() < 1e-6 && (h - 1.0).abs() < 1e-6;
+    (valid && !whole).then_some([x, y, w, h])
+}
+
+/// Horizontal and vertical flips of an image. The apps write `flipH` and
+/// `flipV`; `flip` (a mirror transform in the core) flips horizontally too.
+pub(crate) fn image_flips(m: &serde_json::Map<String, Value>) -> (bool, bool) {
+    let get = |k: &str| m.get(k).and_then(Value::as_bool).unwrap_or(false);
+    (get("flip") != get("flipH"), get("flipV"))
+}
+
 fn decode_image(bytes: &[u8]) -> Option<Image> {
     if let Some((w, h, comps)) = jpeg_info(bytes) {
         return Some(Image {
@@ -763,22 +787,50 @@ impl Ctx<'_> {
                 } else if let Some(i) = self.image(src) {
                     let img = &self.images[i];
                     let (iw, ih) = (f64::from(img.width), f64::from(img.height));
-                    let s = (o.w / iw).min(h / ih);
-                    let (dw, dh) = (iw * s, ih * s);
-                    let (x, y) = (o.x + (o.w - dw) / 2.0, o.y + (h - dh) / 2.0);
+                    let crop = image_crop(&m);
+                    // A crop shows that part of the image stretched to the box; an
+                    // image without one is fitted into the box, as before.
+                    let (dw, dh, x, y) = match crop {
+                        Some([cx, cy, cw, ch]) => {
+                            let (fw, fh) = (o.w / cw, h / ch);
+                            (fw, fh, o.x - cx * fw, o.y - cy * fh)
+                        }
+                        None => {
+                            let s = (o.w / iw).min(h / ih);
+                            let (dw, dh) = (iw * s, ih * s);
+                            (dw, dh, o.x + (o.w - dw) / 2.0, o.y + (h - dh) / 2.0)
+                        }
+                    };
+                    // Flips mirror the shown picture around the box centre.
+                    let (flip_h, flip_v) = image_flips(&m);
+                    let (mut a, mut e) = (dw, x);
+                    let (mut d, mut f) = (-dh, y + dh);
+                    if flip_h {
+                        a = -a;
+                        e = 2.0 * o.x + o.w - e;
+                    }
+                    if flip_v {
+                        d = -d;
+                        f = 2.0 * o.y + h - f;
+                    }
                     let opacity = m.get("opacity").and_then(Value::as_f64).unwrap_or(1.0);
                     c.alpha(opacity.clamp(0.0, 1.0));
                     let name = format!("Im{i}");
                     if !c.images.contains(&name) {
                         c.images.push(name.clone());
                     }
+                    let clip = if crop.is_some() {
+                        format!("{} {} {} {} re W n ", num(o.x), num(o.y), num(o.w), num(h))
+                    } else {
+                        String::new()
+                    };
                     let _ = writeln!(
                         c.ops,
-                        "q {} 0 0 {} {} {} cm /{name} Do Q",
-                        num(dw),
-                        num(-dh),
-                        num(x),
-                        num(y + dh)
+                        "q {clip}{} 0 0 {} {} {} cm /{name} Do Q",
+                        num(a),
+                        num(d),
+                        num(e),
+                        num(f)
                     );
                 } else {
                     c.rect(o.x, o.y, o.w, h, None, Some("#E0E0E0FF"));
@@ -1292,6 +1344,26 @@ pub(crate) mod tests {
 
     fn find(h: &[u8], n: &[u8]) -> Option<usize> {
         h.windows(n.len()).position(|w| w == n)
+    }
+
+    #[test]
+    fn image_crop_and_flips_are_read() {
+        let m = |j: &str| serde_json::from_str::<serde_json::Map<String, Value>>(j).unwrap();
+        assert_eq!(
+            image_crop(&m(r#"{"crop":[0.5,0,0.5,1]}"#)),
+            Some([0.5, 0.0, 0.5, 1.0])
+        );
+        assert_eq!(image_crop(&m(r#"{"crop":[0,0,1,1]}"#)), None);
+        assert_eq!(image_crop(&m(r#"{"crop":[0.6,0,0.6,1]}"#)), None);
+        assert_eq!(
+            image_flips(&m(r#"{"flipH":true,"flipV":true}"#)),
+            (true, true)
+        );
+        assert_eq!(
+            image_flips(&m(r#"{"flip":true,"flipH":true}"#)),
+            (false, false)
+        );
+        assert_eq!(image_flips(&m(r#"{"flip":true}"#)), (true, false));
     }
 
     #[test]
