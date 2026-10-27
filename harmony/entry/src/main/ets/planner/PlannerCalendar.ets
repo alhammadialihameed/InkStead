@@ -7,13 +7,18 @@ import { AppSettings } from '../common/AppSettings';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SheetHeader } from '../canvas/InsertSheets';
-import { eventText, PlannerEvent } from './PlannerModel';
+import { isoOfMs } from '../knowledge/Dates';
+import { Knowledge } from '../knowledge/KnowledgeCore';
+import { agendaEvents, eventText, PlannerEvent } from './PlannerModel';
 
-// System calendar events on a planner page (Q-PAG-13): read-only, fetched when the sheet opens and never
-// stored. "Put on page" copies one into a text box, which is then ordinary page content.
+// System calendar events on a planner page (Q-PAG-13), together with the library's own agenda (dated
+// tasks and calendar notes): read-only, fetched when the sheet opens and never stored. "Put on page"
+// copies one into a text box, which is then ordinary page content.
 
 const READ_CALENDAR: Permissions = 'ohos.permission.READ_CALENDAR';
 const FALLBACK_COLOR = '#3F6FB5';
+/** Agenda items of the library, apart from the calendars' own colors. */
+const AGENDA_COLOR = '#2A9D8F';
 
 /** Asks for calendar access once; false when the person said no. */
 export async function calendarAllowed(context: common.UIAbilityContext): Promise<boolean> {
@@ -142,17 +147,26 @@ export struct PlannerCalendarSheet {
 
   private async load(): Promise<void> {
     const context = getContext(this) as common.UIAbilityContext;
+    const range = plannerDateRange(this.plannerDate);
+    let agenda: PlannerEvent[] = [];
+    try {
+      agenda = agendaEvents(Knowledge.of(context).agenda(isoOfMs(range[0]), isoOfMs(range[1] - 1)), AGENDA_COLOR);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'agenda: %{public}s', (e as Error).message);
+    }
     if (!await calendarAllowed(context)) {
-      this.state = 'denied';
+      this.events = agenda;
+      this.state = agenda.length > 0 ? 'ready' : 'denied';
       return;
     }
     try {
-      const range = plannerDateRange(this.plannerDate);
-      this.events = await calendarEvents(context, range[0], range[1]);
+      const events = await calendarEvents(context, range[0], range[1]);
+      this.events = events.concat(agenda).sort((a: PlannerEvent, b: PlannerEvent) => a.startMs - b.startMs);
       this.state = 'ready';
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'calendar events: %{public}s', (e as Error).message);
-      this.state = 'failed';
+      this.events = agenda;
+      this.state = agenda.length > 0 ? 'ready' : 'failed';
     }
   }
 

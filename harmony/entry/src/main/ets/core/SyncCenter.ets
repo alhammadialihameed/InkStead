@@ -88,6 +88,11 @@ export class SyncCenter {
   private static net: connection.NetConnection | undefined = undefined;
   private static lan: MdnsLanAdapter | undefined = undefined;
 
+  /** Sync is set up on this device (whatever the connection is doing). */
+  static isOn(): boolean {
+    return SyncCenter.view.isOn();
+  }
+
   /** Starts sync for the app's library. Safe to call more than once. */
   static start(context: common.Context): void {
     const lib = appLibrary(context);

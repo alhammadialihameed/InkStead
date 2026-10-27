@@ -1,17 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { CanvasLibrary, CanvasNotebook, canvasLibraryOf, canvasNotebookOf } from '../main/ets/canvas/CanvasApi';
+import { CanvasLibrary, CanvasNotebook } from '../main/ets/canvas/CanvasApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
-  addMonths, dayKey, defaultPlanner, EventChip, eventText, layoutDay, monthsBetween, PlannerEvent, plannerPageCount,
-  plannerProblem, todayKey, togglePageKind
+  addMonths, AGENDA_DEFAULT_MS, agendaEvents, dayKey, defaultPlanner, EventChip, eventText, layoutDay, monthsBetween,
+  PlannerEvent, plannerPageCount, plannerProblem, todayKey, togglePageKind
 } from '../main/ets/planner/PlannerModel';
 
 const HOUR = 3600000;
 
 export default function plannerTest() {
   describe('Planner', () => {
+    it('agendaItemsBecomeEvents', 0, () => {
+      const events = agendaEvents([
+        { date: '2027-03-15', start: '09:30', end: null, title: 'Lab', source: 'task', path: 'a.md', line: 1 },
+        { date: '2027-03-15', start: '13:00', end: '14:15', title: 'Exam', source: 'calendar', path: 'c.txt', line: 2 },
+        { date: '2027-03-16', start: null, end: null, title: 'Essay due', source: 'task', path: 'b.md', line: 3 },
+        { date: 'soon', start: null, end: null, title: 'Bad', source: 'task', path: 'b.md', line: 4 }
+      ], '#123456');
+      expect(events.length).assertEqual(3);
+      expect(events[0].startMs).assertEqual(new Date(2027, 2, 15, 9, 30).getTime());
+      expect(events[0].endMs - events[0].startMs).assertEqual(AGENDA_DEFAULT_MS);
+      expect(events[1].endMs).assertEqual(new Date(2027, 2, 15, 14, 15).getTime());
+      expect(events[2].allDay).assertTrue();
+      expect(events[2].endMs - events[2].startMs).assertEqual(24 * HOUR);
+      expect(events[2].color).assertEqual('#123456');
+    });
+
     it('specAndPageCount', 0, () => {
       const spec = defaultPlanner(new Date(2027, 2, 15), 'Planner 2027', 'nl');
       expect(spec.from).assertEqual('2027-03');
@@ -43,11 +59,11 @@ export default function plannerTest() {
 
     it('createsAndFindsToday', 0, () => {
       const library = new StubLibrary();
-      const lib = canvasLibraryOf(library) as CanvasLibrary;
+      const lib: CanvasLibrary = library;
       const spec = defaultPlanner(new Date(2027, 0, 1), 'Planner', 'en');
       spec.pages = ['month'];
       const item = lib.createPlanner('', spec);
-      const book = canvasNotebookOf(library.openNotebook(item.notebookId as string)) as CanvasNotebook;
+      const book: CanvasNotebook = library.openNotebook(item.notebookId as string);
       const page = book.plannerPage(todayKey(spec, new Date(2027, 4, 20)));
       expect(page !== undefined && page !== null).assertTrue();
     });

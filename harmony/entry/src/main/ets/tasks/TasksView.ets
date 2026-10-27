@@ -702,7 +702,7 @@ export struct TasksView {
 
   private setDone(t: TaskItem, done: boolean): void {
     try {
-      Knowledge.of(getContext(this)).setTaskDone(t.id, done);
+      Knowledge.of(getContext(this)).setDone(t, done);
       this.changed();
     } catch (e) {
       this.fail(e);

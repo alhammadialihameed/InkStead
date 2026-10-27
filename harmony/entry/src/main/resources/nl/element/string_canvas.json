@@ -345,10 +345,6 @@
       "value": "Een testscherm voor handschriftblokken in notities. Alleen in debugbuilds."
     },
     {
-      "name": "ink_block_unavailable",
-      "value": "Handschriftblokken hebben een nieuwere kern nodig"
-    },
-    {
       "name": "insert_sticker",
       "value": "Sticker"
     },

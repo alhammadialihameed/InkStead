@@ -249,6 +249,7 @@ export struct MarkdownEditor {
     clearTimeout(this.refoldTimer);
     clearTimeout(this.readingTimer);
     this.session.close();
+    this.nameFromHeading(this.session.path);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
     } catch (e) {
@@ -1746,6 +1747,19 @@ export struct MarkdownEditor {
   private close(): void {
     this.session.saveNow();
     this.onClose();
+  }
+
+  /** A new note that kept its "Untitled" name takes its first heading as its name when it closes. */
+  private nameFromHeading(path: string): void {
+    try {
+      const untitled = getContext(this).resourceManager.getStringSync($r('app.string.untitled_note').id);
+      const renamed = appLibrary(getContext(this)).titleFromHeading(path, untitled);
+      if (renamed !== null && renamed !== undefined) {
+        bumpLibrary();
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'name from heading: %{public}s', errorText(e));
+    }
   }
 
   private usesSidePanel(): boolean {

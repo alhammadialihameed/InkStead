@@ -345,10 +345,6 @@
       "value": "A test screen for handwriting blocks in notes. Only in debug builds."
     },
     {
-      "name": "ink_block_unavailable",
-      "value": "Handwriting blocks need a newer core"
-    },
-    {
       "name": "insert_sticker",
       "value": "Sticker"
     },

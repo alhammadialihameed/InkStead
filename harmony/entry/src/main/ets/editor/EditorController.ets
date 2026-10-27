@@ -344,22 +344,32 @@ export class EditorController implements InkHost {
       return;
     }
     this.pageIndex = index;
-    const page = this.page;
-    if (page !== undefined && typeof page.takeRemoteChange === 'function') {
-      try {
-        const change = page.takeRemoteChange();
-        const m4 = changeM4(change);
-        if (change.added.length > 0 || change.removed.length > 0 || m4.addedObjects.length > 0 ||
-          m4.removedObjects.length > 0) {
-          this.merge(change);
-          this.bumpThumb(currentId);
-          this.onStrokesChanged();
-        }
-      } catch (e) {
-        this.fail('apply remote strokes', e as Error);
-      }
-    }
+    this.pullRemoteStrokes();
     this.onStateChanged();
+  }
+
+  /**
+   * Strokes and objects other devices changed on the open page, if any arrived. Cheap when nothing
+   * did, so the editor also calls it on a timer while sync is on, in case a document event was
+   * missed.
+   */
+  pullRemoteStrokes(): void {
+    const page = this.page;
+    if (page === undefined || typeof page.takeRemoteChange !== 'function') {
+      return;
+    }
+    try {
+      const change = page.takeRemoteChange();
+      const m4 = changeM4(change);
+      if (change.added.length > 0 || change.removed.length > 0 || m4.addedObjects.length > 0 ||
+        m4.removedObjects.length > 0) {
+        this.merge(change);
+        this.bumpThumb(this.currentPageId());
+        this.onStrokesChanged();
+      }
+    } catch (e) {
+      this.fail('apply remote strokes', e as Error);
+    }
   }
 
   strokesById(ids: string[]): StrokeView[] {

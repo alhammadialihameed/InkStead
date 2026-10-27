@@ -240,7 +240,7 @@ export function tableOf(o: Json): TableModel {
 /** An image or sticker (PAG-17, PAG-18). */
 export class PictureModel {
   src: string = '';
-  /** x, y, w, h in the image's own pixels; empty when not cropped. */
+  /** x, y, w, h as fractions of the image (0 to 1); empty when not cropped. */
   crop: number[] = [];
   flip: boolean = false;
   flipV: boolean = false;
