@@ -243,6 +243,16 @@ impl Api {
         Ok((status, bytes))
     }
 
+    /// True when the server has the complete blob at `path` (`HEAD`).
+    pub async fn blob_complete(&self, path: &str, token: &str) -> bool {
+        match self.send(Method::HEAD, path, Some(token), None).await {
+            Ok((_, headers, _)) => {
+                headers.get("upload-complete").and_then(|v| v.to_str().ok()) == Some("?1")
+            }
+            Err(_) => false,
+        }
+    }
+
     /// A fresh challenge for `public_key`.
     pub async fn challenge(&self, public_key: &[u8]) -> Result<Vec<u8>> {
         let v = self

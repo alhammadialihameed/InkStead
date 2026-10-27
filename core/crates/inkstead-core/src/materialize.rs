@@ -1258,6 +1258,9 @@ impl Library {
 
     /// A downloaded blob in the app data folder.
     pub(crate) fn blob_file(&self, blob_id: &str) -> Option<PathBuf> {
+        if !crate::sync::blobs::valid_id(blob_id) {
+            return None;
+        }
         let path = self.data_dir()?.join("blobs").join(blob_id);
         path.is_file().then_some(path)
     }

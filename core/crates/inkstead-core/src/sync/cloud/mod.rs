@@ -10,11 +10,14 @@
 //!   counts from 1, zero-padded to 20 digits);
 //! - `<space>/keys.bin`: the roster (signed device entries and keyboxes);
 //! - `<space>/pair/<device>.req` and `.acc`: a new device's join request
-//!   and the answer.
+//!   and the answer;
+//! - `<space>/blobs/<id>/<epoch>/`: files, as sealed blobs in parts (see
+//!   [`files`]).
 //!
 //! A batch file is `IKL1` and then, per envelope, a 4-byte big-endian
 //! length and the protobuf `Envelope`. See docs/formats/cloud-sync.md.
 
+mod files;
 pub(crate) mod mailbox;
 pub(crate) mod oauth;
 
@@ -175,6 +178,10 @@ pub(crate) struct CloudLink {
     known: Mutex<HashMap<String, BTreeSet<u64>>>,
     requests: Mutex<BTreeSet<String>>,
     handled: Mutex<HashSet<String>>,
+    /// Blobs complete in the folder: id to the epoch they were sealed in.
+    blob_done: Mutex<HashMap<String, u32>>,
+    /// Blob part files in the folder.
+    blob_parts: Mutex<HashSet<String>>,
 }
 
 impl Link for CloudLink {
@@ -335,6 +342,18 @@ impl CloudLink {
             }
             if p == keys_path {
                 keys_changed = true;
+            } else if let Some((id, epoch, done)) = files::parse_blob_path(&self.space, &p) {
+                if done {
+                    self.blob_done
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(id, epoch);
+                } else {
+                    self.blob_parts
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(p);
+                }
             } else if let Some((_, device, seq)) = parse_log_path(&p) {
                 if device == self.me {
                     own_last = own_last.max(seq);
@@ -363,6 +382,7 @@ impl CloudLink {
         self.upload(engine).await?;
         self.download(engine).await?;
         self.read_requests(engine).await?;
+        self.files(engine).await?;
         Ok(())
     }
 
@@ -732,6 +752,8 @@ fn start_link(engine: &Arc<Engine>, account: &AccountConfig) {
         known: Mutex::new(HashMap::new()),
         requests: Mutex::new(BTreeSet::new()),
         handled: Mutex::new(HashSet::new()),
+        blob_done: Mutex::new(HashMap::new()),
+        blob_parts: Mutex::new(HashSet::new()),
     });
     {
         let mut clouds = engine.mesh.clouds.lock().unwrap_or_else(|e| e.into_inner());

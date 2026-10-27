@@ -1666,13 +1666,12 @@ pub(crate) fn route_remote(lib: &Library, doc: &str, data: &[u8]) -> Result<Opti
                 d.write_markdown(None)?;
             }
             None => {
-                // The file is written from the log on the next open; when
-                // it exists already, bring it up to date now.
-                if companion(&abs, ".md").exists() {
-                    let d = lib.open_document(&rel)?;
-                    d.write_form_json()?;
-                    d.write_markdown(None)?;
-                }
+                // Bring the Markdown file up to date now, or write it when
+                // this is the first annotation (the file may have arrived
+                // before it).
+                let d = lib.open_document(&rel)?;
+                d.write_form_json()?;
+                d.write_markdown(None)?;
             }
         }
         return Ok(Some(rel));

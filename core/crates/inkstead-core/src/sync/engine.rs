@@ -1026,10 +1026,6 @@ impl Engine {
 
     /// Uploads and downloads files in the background (SYN-18).
     pub(crate) fn run_blobs(&self) {
-        if !self.has_server() {
-            // Files travel through the server only for now.
-            return;
-        }
         let Some(lib) = self.lib() else { return };
         if self.blobs_busy.swap(true, Ordering::SeqCst) {
             self.blobs_again.store(true, Ordering::SeqCst);

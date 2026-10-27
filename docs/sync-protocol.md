@@ -490,7 +490,7 @@ Blob paths: `/v1/spaces/{sid}/blobs/{bid}`. All need a device token of a member;
   otherwise `409` with the stored `Upload-Offset`. → `204` with the new `Upload-Offset` and `Upload-Complete`.
 - `HEAD` → `200` with `Upload-Length`, `Upload-Offset` and `Upload-Complete: ?0 | ?1` (and `Content-Length` when
   complete), or `404`.
-- The device sets the manifest entry only after the upload is complete (SYN-18).
+- Clients set the manifest entry from the content as soon as they have the file, before any upload; the blob id is the same on every transport, and devices without the blob get it from the server, other devices on the LAN or a cloud folder ([formats/sync-client.md](formats/sync-client.md#files-syn-18)). A client uploads every blob it has once (`HEAD` first), so devices that only use the server get it too.
 
 **Download:** `GET` returns the complete blob (`application/octet-stream`), or one byte range with `Range:
 bytes=a-b` (`206`, `Content-Range`), or `416` for a range outside the blob. Incomplete blobs are `404`.

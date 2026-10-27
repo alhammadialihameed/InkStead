@@ -34,6 +34,8 @@ Paths are relative to the app folder. On Google Drive there are no folders: each
 | `<space>/log/<device>/<seq>.bin` | a batch of one device's envelopes |
 | `<space>/pair/<device>.req` | a new device's join request |
 | `<space>/pair/<device>.acc` | the answer to it |
+| `<space>/blobs/<id>/<epoch>/<nnnnnn>.bin` | part `n` (from 0, 6 digits) of a sealed blob, 4 MiB each but the last |
+| `<space>/blobs/<id>/<epoch>/done.json` | `{"v":1, "total", "parts", "part"}`, written after the last part |
 
 `<space>` is the space id and `<device>` the device key, both in lowercase hex; `<seq>` counts from 1, as 20 digits. A device writes only its own `log/<device>/` files and never changes one once written.
 
@@ -50,8 +52,18 @@ A device runs a round when it starts, when it has new envelopes, and on a change
 3. Upload its own envelopes not uploaded yet as new batch files (store keys `cloud:<provider>:seq` and `:up`). After turning sync through a provider off and on again, numbering continues after the files already there.
 4. Read every other device's new batches in order (store key `cloud:<provider>:read:<device>`), check and apply them as from any other transport, and skip those already applied.
 5. Answer join requests (below).
+6. Files (below), at most 16 parts per round; the next round follows at once.
 
 Errors: `429`, `5xx` and rate-limit answers wait and try again with a growing pause (up to a minute); a full account shows "Your Google Drive is full. Changes stay on this device."; a refused refresh token shows "Sign in to ... again."
+
+## Files
+
+How files travel in general is in [sync-client.md](sync-client.md#files-syn-18). In the folder each blob is stored sealed, in parts (layout above), so neither the Drive multipart limit nor the Dropbox upload limit is reached and an interrupted upload or download goes on part by part:
+
+- **Upload.** For every blob this device has whose `done.json` is not listed: the parts not listed yet, then `done.json`. A blob with a `done.json` is never uploaded again, by any device.
+- **Download.** For every wanted blob with a `done.json` (and not being downloaded through another transport): read `done.json`, then the parts from where an earlier download stopped (`blobs/<id>.part` in the app data folder, when its total and epoch match), then check and keep the blob.
+
+Part files are never changed once written; `<epoch>` keeps blobs sealed in different epochs apart. Readers ignore other files under `blobs/`, so a later version can add some.
 
 ## Joining through the cloud
 

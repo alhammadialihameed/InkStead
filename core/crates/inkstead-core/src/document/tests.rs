@@ -925,7 +925,7 @@ fn annotations_before_their_pdf() {
     a.set_blob(
         &pdf_id,
         &crate::manifest::BlobRef {
-            id: "00ff".into(),
+            id: "00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff".into(),
             size: bytes.len() as u64,
         },
     )
@@ -986,7 +986,11 @@ fn annotations_before_their_pdf() {
     // The blob arrives.
     let blobs = b.data_dir().unwrap().join("blobs");
     std::fs::create_dir_all(&blobs).unwrap();
-    std::fs::write(blobs.join("00ff"), &bytes).unwrap();
+    std::fs::write(
+        blobs.join("00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff"),
+        &bytes,
+    )
+    .unwrap();
     b.write_tree().unwrap();
     assert_eq!(std::fs::read(b_dir.path().join("text.pdf")).unwrap(), bytes);
     let md = md_of(b_dir.path(), "text.pdf");
@@ -1053,7 +1057,7 @@ fn two_devices(
     a.set_blob(
         &pdf_id,
         &crate::manifest::BlobRef {
-            id: "00ff".into(),
+            id: "00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff".into(),
             size: bytes.len() as u64,
         },
     )
@@ -1071,7 +1075,11 @@ fn two_devices(
     sync_docs(&a, &b, &[crate::manifest::MANIFEST_DOC.to_owned()]);
     let blobs = b.data_dir().unwrap().join("blobs");
     std::fs::create_dir_all(&blobs).unwrap();
-    std::fs::write(blobs.join("00ff"), &bytes).unwrap();
+    std::fs::write(
+        blobs.join("00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff"),
+        &bytes,
+    )
+    .unwrap();
     b.write_tree().unwrap();
     assert!(b_dir.path().join(name).is_file());
     (a_dir, a, b_dir, b_data, b)

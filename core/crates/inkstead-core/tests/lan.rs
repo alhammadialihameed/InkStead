@@ -486,3 +486,219 @@ fn now_ms() -> i64 {
         .unwrap()
         .as_millis() as i64
 }
+
+// Files over the LAN (SYN-18), without a server.
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/documents")
+        .join(name)
+}
+
+/// A PDF with a highlight and ink, and an EPUB with a highlight. False
+/// when this build cannot open PDFs in tests (PDFium built in but not
+/// found): then the PDF has no annotations.
+fn annotate(lib: &Library) -> bool {
+    use inkstead_core::docann::AnnKind;
+    use inkstead_core::document::DocRect;
+    use inkstead_core::{Color, InkPoint, StrokeStyle, Tool};
+    lib.import_file(fixture("text.pdf").to_str().unwrap(), "")
+        .unwrap();
+    lib.import_file(fixture("book.epub").to_str().unwrap(), "")
+        .unwrap();
+    annotate_epub(lib);
+    let Ok(doc) = lib.open_document("text.pdf") else {
+        return false;
+    };
+    doc.set_page_size(0, 595.28, 841.89);
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(0),
+        &[DocRect {
+            x: 72.0,
+            y: 100.0,
+            width: 100.0,
+            height: 12.0,
+        }],
+        None,
+        "The cell".into(),
+        "yellow",
+        "From A".into(),
+    )
+    .unwrap();
+    let (book, page) = doc.ink_page(0).unwrap();
+    {
+        let nb = book.lock().unwrap();
+        let editor = nb.open_editor(&page).unwrap();
+        let mut editor = editor.lock().unwrap();
+        let points: Vec<InkPoint> = (0..10)
+            .map(|i| InkPoint::new(100.0 + f64::from(i) * 5.0, 300.0, i * 8))
+            .collect();
+        let pen = StrokeStyle::for_pen(Tool::Fountain, Color::parse("#1A1A1A").unwrap(), 2.0);
+        editor.add_stroke(pen, points).unwrap();
+        editor.save().unwrap();
+    }
+    doc.close().unwrap();
+    true
+}
+
+fn annotate_epub(lib: &Library) {
+    use inkstead_core::docann::AnnKind;
+    let epub = lib.open_document("book.epub").unwrap();
+    let locator = r#"{"href":"/OEBPS/text/ch2.xhtml","locations":{"progression":0.5},"text":{"highlight":"double layer","before":"Lipids form a ","after":"."}}"#;
+    epub.add_highlight(
+        AnnKind::Highlight,
+        None,
+        &[],
+        Some(locator.into()),
+        String::new(),
+        "blue",
+        "Over lipiden".into(),
+    )
+    .unwrap();
+    epub.close().unwrap();
+}
+
+#[test]
+fn files_travel_over_the_lan_without_a_server() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    let pdf_ok = annotate(&a.lib);
+    wait_until("blob references on A", 10_000, || {
+        a.lib.blob_ref_for_test("text.pdf").is_some()
+            && a.lib.blob_ref_for_test("book.epub").is_some()
+    });
+    let b = join(&net, &a, "Galaxy Tab");
+    for name in ["text.pdf", "book.epub"] {
+        let want = fs::read(fixture(name)).unwrap();
+        wait_until(name, 20_000, || {
+            fs::read(b.lib.root().join(name)).ok().as_deref() == Some(want.as_slice())
+        });
+    }
+    wait_until("the companions on B", 10_000, || {
+        b.read("book.epub.md")
+            .is_some_and(|m| m.contains("Over lipiden"))
+            && (!pdf_ok
+                || (b.read("text.pdf.md").is_some_and(|m| m.contains("From A"))
+                    && b.lib.root().join("text.pdf.ink/book.json").is_file()))
+    });
+    if pdf_ok {
+        let doc = b.lib.open_document("text.pdf").unwrap();
+        assert_eq!(doc.highlights()[0].note, "From A");
+    }
+    let (_, lan, cloud, _) = b.lib.blob_stats_for_test();
+    assert_eq!((lan, cloud), (2, 0));
+
+    // A file added later, on B this time, reaches A.
+    let src = tempfile::tempdir().unwrap();
+    let image: Vec<u8> = (0..70_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    fs::write(src.path().join("Diagram.png"), &image).unwrap();
+    b.lib
+        .import_file(src.path().join("Diagram.png").to_str().unwrap(), "")
+        .unwrap();
+    wait_until("the image on A", 20_000, || {
+        fs::read(a.lib.root().join("Diagram.png")).ok().as_deref() == Some(image.as_slice())
+    });
+}
+
+/// A big file cut off halfway goes on from where it stopped.
+#[test]
+fn a_cut_off_file_resumes() {
+    // Small parts and a pause before each, so the cut comes halfway.
+    Library::set_blob_parts_for_test(64 * 1024, 15);
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    let src = tempfile::tempdir().unwrap();
+    let big: Vec<u8> = (0..3_000_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    fs::write(src.path().join("Scan.pdf"), &big).unwrap();
+    a.lib
+        .import_file(src.path().join("Scan.pdf").to_str().unwrap(), "")
+        .unwrap();
+    let b = join(&net, &a, "Galaxy Tab");
+    wait_until("part of the file on B", 20_000, || {
+        b.lib.blob_partial_bytes_for_test() > 1_000_000
+    });
+    b.lib.set_lan_enabled(false).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    let kept = b.lib.blob_partial_bytes_for_test();
+    assert!(kept > 1_000_000, "{kept}");
+    assert!(b.read("Scan.pdf").is_none());
+    b.lib.set_lan_enabled(true).unwrap();
+    wait_until("the whole file on B", 30_000, || {
+        fs::read(b.lib.root().join("Scan.pdf")).ok().as_deref() == Some(big.as_slice())
+    });
+    Library::set_blob_parts_for_test(0, 0);
+    let (_, lan, _, bytes) = b.lib.blob_stats_for_test();
+    assert_eq!(lan, 1);
+    // Sealed size is the file plus 44 bytes; nothing was fetched twice.
+    let sealed = big.len() as u64 + 44;
+    assert!(bytes < sealed + 64 * 1024, "{bytes} for {sealed}");
+    assert_eq!(b.lib.blob_partial_bytes_for_test(), 0);
+}
+
+/// Files imported before sync was turned on get their blob references.
+#[test]
+fn files_from_before_sync_get_references() {
+    let (lib, _root, _data) = new_library();
+    lib.import_file(fixture("text.pdf").to_str().unwrap(), "")
+        .unwrap();
+    assert!(lib.blob_ref_for_test("text.pdf").is_none());
+    lib.enable_sync("", "Study iPad", "ipados").unwrap();
+    wait_until("the reference", 10_000, || {
+        lib.blob_ref_for_test("text.pdf").is_some()
+    });
+    let (_, size) = lib.blob_ref_for_test("text.pdf").unwrap();
+    assert_eq!(size, fs::metadata(fixture("text.pdf")).unwrap().len());
+}
+
+/// With a server and the LAN, a file is downloaded once (whichever
+/// transport has it first), and the server gets it for devices that only
+/// use the server.
+#[test]
+fn files_with_server_and_lan_download_once() {
+    let server = start_server();
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, &server.url);
+    assert!(a.lib.wait_synced_for_test(20_000));
+    annotate(&a.lib);
+    let b = join(&net, &a, "Galaxy Tab");
+    for name in ["text.pdf", "book.epub"] {
+        let want = fs::read(fixture(name)).unwrap();
+        wait_until(name, 20_000, || {
+            fs::read(b.lib.root().join(name)).ok().as_deref() == Some(want.as_slice())
+        });
+    }
+    std::thread::sleep(Duration::from_millis(1_000));
+    let (server_n, lan_n, cloud_n, _) = b.lib.blob_stats_for_test();
+    assert_eq!(
+        server_n + lan_n + cloud_n,
+        2,
+        "{server_n} {lan_n} {cloud_n}"
+    );
+
+    // A device that only uses the server (no LAN discovery) gets the
+    // files from there.
+    let offer = a.lib.pairing_offer().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = inkstead_core::sync::start_join(
+        &offer.qr_payload,
+        None,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "Phone",
+        "android",
+    )
+    .unwrap();
+    wait_until("the request", 10_000, || a.lib.pairing_request().is_some());
+    a.lib.answer_pairing(true).unwrap();
+    let c = pending.finish().unwrap();
+    c.set_lan_enabled(false).unwrap();
+    let want = fs::read(fixture("text.pdf")).unwrap();
+    wait_until("the PDF on C", 30_000, || {
+        fs::read(c.root().join("text.pdf")).ok().as_deref() == Some(want.as_slice())
+    });
+    assert!(c.blob_stats_for_test().0 >= 1);
+}

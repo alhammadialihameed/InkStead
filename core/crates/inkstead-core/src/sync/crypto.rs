@@ -164,6 +164,28 @@ pub(crate) fn encrypt(key: &[u8; 32], message: &[u8], ad: &[u8]) -> Result<Vec<u
     Ok(out)
 }
 
+/// Like [`encrypt`] with a given nonce. Only for content-addressed data
+/// (blobs), where the nonce is derived from the content's keyed hash: the
+/// same nonce then only ever goes with the same message.
+pub(crate) fn encrypt_with_nonce(
+    key: &[u8; 32],
+    nonce: &[u8; NONCE],
+    message: &[u8],
+    ad: &[u8],
+) -> Result<Vec<u8>> {
+    let mut out = vec![0u8; NONCE + message.len() + CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES];
+    out[..NONCE].copy_from_slice(nonce);
+    aead::crypto_aead_xchacha20poly1305_ietf_encrypt(
+        &mut out[NONCE..],
+        message,
+        Some(ad),
+        nonce,
+        key,
+    )
+    .map_err(|_| crypto_err("encryption"))?;
+    Ok(out)
+}
+
 /// Opens what [`encrypt`] made.
 pub(crate) fn decrypt(key: &[u8; 32], sealed: &[u8], ad: &[u8]) -> Result<Vec<u8>> {
     if sealed.len() < NONCE + CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES {

@@ -80,6 +80,8 @@ pub(crate) struct Mesh {
     pub(crate) skipped: AtomicU64,
     /// Test hook: cloud poll interval in ms (0: the default).
     pub(crate) poll_ms: AtomicU64,
+    /// Files in transit (SYN-18), whichever transport carries them.
+    pub(crate) blobs: super::blobs::BlobState,
 }
 
 impl Mesh {
@@ -105,6 +107,7 @@ impl Mesh {
             applied: AtomicU64::new(0),
             skipped: AtomicU64::new(0),
             poll_ms: AtomicU64::new(0),
+            blobs: Default::default(),
         })
     }
 
@@ -771,6 +774,8 @@ pub(crate) async fn ingest_opened(engine: &Engine, opened: Vec<Opened>) -> Resul
     mesh.applied.fetch_add(fresh.len() as u64, Ordering::SeqCst);
     mesh.changed.send_modify(|v| *v += 1);
     engine.mark_synced();
+    // The manifest may name files this device does not have yet.
+    engine.run_blobs();
     Ok(fresh.len())
 }
 
@@ -798,6 +803,8 @@ pub(crate) fn start(engine: &Arc<Engine>) {
                     task.wake_server();
                     task.mesh.wake_links();
                     task.notify_status_change();
+                    // New files get their blob references.
+                    task.run_blobs();
                 }
                 Ok(_) => {}
                 Err(e) => task.set_state_message(task.status().state, Some(e.to_string())),
@@ -813,6 +820,18 @@ pub(crate) fn start(engine: &Arc<Engine>) {
         start_lan(engine);
     }
     super::cloud::start_links(engine);
+    // Files: references for files that have none yet, and a retry now
+    // and then for files no transport had.
+    let task = Arc::clone(engine);
+    super::runtime().spawn(async move {
+        loop {
+            if task.mesh.stopped() {
+                break;
+            }
+            task.run_blobs();
+            tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+        }
+    });
 }
 
 pub(crate) fn start_lan(engine: &Arc<Engine>) {

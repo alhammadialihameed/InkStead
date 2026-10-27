@@ -115,9 +115,17 @@ The recovery code is 28 random bytes and a 2-byte BLAKE3 checksum, shown as 12 g
 
 Deviation: the code carries 224 bits of secret (the brief says 256) so it fits in 12 groups with a checksum.
 
-## Files (SYN-18, basic)
+## Files (SYN-18)
 
-A file item without a blob is uploaded after the engine reaches the live state and after each received batch: blob id = keyed BLAKE3 (`bid` subkey) of the content, body = `u32 BE epoch ‖ nonce ‖ XChaCha20-Poly1305(content)` with the `blob` subkey and the blob id as associated data, `PUT /v1/spaces/<space>/blobs/<id>` with `Upload-Length`. Then the manifest entry gets `blob: {id, size}`. Another device downloads a missing blob into `blobs/`, checks its id, and writes the file. Files up to 256 MiB; resumable uploads are left for later.
+Files that are not CRDT documents (PDFs, EPUBs, images, anything else) travel as blobs over every transport: the server, the LAN and cloud folders. Code: `sync/blobs.rs`, `sync/lan/files.rs`, `sync/cloud/files.rs`.
+
+- **Blob id.** Keyed BLAKE3 (`bid` subkey of the first epoch) of the content, lowercase hex. The same file has the same id on every device and every transport.
+- **Reference first.** A device computes the id from the file and sets the manifest entry's `blob: {id, size}` at once, with no transport involved (before M3 part 2 this waited for a server upload). A blob pass runs when sync starts, after local changes, after changes from other devices and every 20 seconds; it gives every file item without a reference one. That includes items imported before sync was on or by an older build. Files above 256 MiB get no reference and do not sync.
+- **Sealed form.** `u32 BE epoch ‖ nonce ‖ XChaCha20-Poly1305(content)` with the `blob` subkey of that epoch and the 32-byte blob id as associated data. The nonce is the first 24 bytes of `BLAKE3-keyed(blob subkey, "inkstead-blob-nonce-v1" ‖ blob id)`. Sealing is deterministic within an epoch, so a download that stopped halfway goes on from its offset, from the same or another device. The nonce is derived from the content's keyed hash, so it is only ever reused with the same message.
+- **Wanting.** A device wants a blob when the manifest names it, the library file is missing and `blobs/<id>` (in the app data folder) is not there. Each blob is downloaded through one transport at a time; whichever has it first wins, and a blob that arrived is not fetched again. Downloads in parts are kept in `blobs/<id>.part` (sealed bytes so far) and `blobs/<id>.part.json` (`{"v":1,"total"}`) until complete. Then the blob is decrypted, its id checked against the keyed hash, the plaintext kept as `blobs/<id>` and the tree written (PDF and EPUB companions appear as in [annotation-format.md](annotation-format.md)).
+- **Server.** Every blob a device has (library file or `blobs/`, its hash checked when read) is uploaded once: `HEAD /v1/spaces/<space>/blobs/<id>` first, and `PUT` with `Upload-Length` when the server lacks it. Store key `blob_srv:<id>` remembers it. So devices that only use the server get files that reached this device over the LAN or a cloud folder. A wanted blob the server does not have yet is asked for again after 30 seconds.
+- **LAN.** Pulled part by part from a connected peer (4 MiB of sealed bytes per message); see [lan-sync.md](lan-sync.md#files).
+- **Cloud folders.** Stored in parts under `<space>/blobs/`; see [cloud-sync.md](cloud-sync.md#files).
 
 ## Settings and handoff (SYN-10, SYN-11)
 
@@ -132,7 +140,7 @@ The server stores and forwards: space and person ids, device public keys, docume
 - Seeds in the platform keychain.
 - Server snapshots (`SnapshotPut`): a new device downloads every update since the start.
 - Awareness (live cursors).
-- Resumable blob uploads; blobs above 256 MiB.
+- Resumable uploads to the server (cloud folders and the LAN resume); blobs above 256 MiB.
 - More than one person in a space (sharing).
 - Version markers.
 
