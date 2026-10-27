@@ -131,3 +131,23 @@ fun List<Highlight>.hitTest(page: Int, x: Float, y: Float, slop: Float = 2f): Hi
     asReversed().firstOrNull { h ->
         h.page == page && h.rects.any { r -> x >= r.x - slop && x <= r.right + slop && y >= r.y - slop && y <= r.bottom + slop }
     }
+
+/**
+ * The highlight a tap on a page means (DOC-03): one under the point, or one whose note mark (the
+ * small square in the right margin, see PageLook.drawNoteMark) is under it. [slop] is in page
+ * points; fingers are wider than the 9 pt mark.
+ */
+fun List<Highlight>.hitTestTap(page: Int, x: Float, y: Float, pageWidth: Float, slop: Float = 6f): Highlight? {
+    hitTest(page, x, y, slop)?.let { return it }
+    val markLeft = pageWidth - NOTE_MARK_SIZE - NOTE_MARK_INSET
+    return asReversed().firstOrNull { h ->
+        if (h.page != page || h.note.isBlank()) return@firstOrNull false
+        val top = h.rects.minOfOrNull { it.y } ?: return@firstOrNull false
+        x >= markLeft - slop && x <= markLeft + NOTE_MARK_SIZE + slop &&
+            y >= top - slop && y <= top + NOTE_MARK_SIZE + slop
+    }
+}
+
+/** The note mark's size and its distance from the page's right edge, in page points. */
+const val NOTE_MARK_SIZE = 9f
+const val NOTE_MARK_INSET = 4f
