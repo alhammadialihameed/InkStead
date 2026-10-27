@@ -341,8 +341,11 @@ class InkRepository(
         val since = connectingSince
         syncStatus = SyncText.shown(raw, since, clock(), networkDown = online == false)
         // Read again when the window ends, so a library that really is offline says so.
-        if (since != null && raw.state == SyncState.Offline) {
-            mainDelayed(SyncText.CONNECT_WINDOW_MS - (clock() - since) + 50) { if (opened != null) refreshStatus() }
+        // Only while the window is still open: once it has passed the status is final, and
+        // rescheduling with a delay of zero or less would spin the main thread (ANRs, M4 test).
+        val remaining = if (since != null && raw.state == SyncState.Offline) SyncText.CONNECT_WINDOW_MS - (clock() - since) else 0L
+        if (remaining > 0) {
+            mainDelayed(remaining + 50) { if (opened != null) refreshStatus() }
         }
         pairingRequest = runCatching { library.pairingRequest() }.getOrNull()
     }

@@ -191,7 +191,7 @@
 
     <!-- Selection -->
     <string name="selection">التحديد</string>
-    <string name="selection_count">الخطوط: %1$d</string>
+    <string name="selection_count">المحدد: %1$d</string>
     <string name="delete">حذف</string>
     <string name="done">تم</string>
 

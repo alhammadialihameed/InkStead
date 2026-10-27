@@ -228,13 +228,13 @@ private fun QuickCaptureScreen(
 
     // "Photo": the camera writes into a file, which becomes the first page of a new notebook.
     var photoFile by remember { mutableStateOf<java.io.File?>(null) }
-    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+    val takePhoto = rememberTakePicture(onDenied = { photoFile?.delete(); photoFile = null }) { ok ->
         val f = photoFile
         photoFile = null
         val repo = repository
         if (!ok || f == null || repo == null) {
             f?.delete()
-            return@rememberLauncherForActivityResult
+            return@rememberTakePicture
         }
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { PhotoCapture.notebookWithPhoto(context, repo, f, via) } }
@@ -280,8 +280,7 @@ private fun QuickCaptureScreen(
                 KbIconButton(R.drawable.ic_camera, stringResource(R.string.kb_capture_photo), tag = "capturePhoto") {
                     val f = CanvasImages.cameraFile(context)
                     photoFile = f
-                    runCatching { takePhoto.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f)) }
-                        .onFailure { photoFile = null }
+                    takePhoto(FileProvider.getUriForFile(context, context.packageName + ".files", f))
                 }
             }
             if (item != null) {

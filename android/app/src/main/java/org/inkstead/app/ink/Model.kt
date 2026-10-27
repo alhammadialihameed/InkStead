@@ -159,6 +159,13 @@ data class Affine(
         /** Scales by [sx], [sy] around the fixed point ([px], [py]). */
         fun scale(sx: Float, sy: Float, px: Float, py: Float) =
             Affine(a = sx, d = sy, tx = px - sx * px, ty = py - sy * py)
+
+        /** Rotates by [radians] (clockwise on screen, y points down) around ([px], [py]). */
+        fun rotate(radians: Float, px: Float, py: Float): Affine {
+            val cos = kotlin.math.cos(radians)
+            val sin = kotlin.math.sin(radians)
+            return Affine(a = cos, b = sin, c = -sin, d = cos, tx = px - cos * px + sin * py, ty = py - sin * px - cos * py)
+        }
     }
 }
 

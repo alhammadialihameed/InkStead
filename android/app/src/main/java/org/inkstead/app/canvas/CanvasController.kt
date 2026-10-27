@@ -34,7 +34,7 @@ import org.inkstead.app.library.LinkRef
 import org.inkstead.app.planner.EventBox
 
 /** Short messages the canvas shows after an action (a snackbar on Android). */
-enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled }
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape }
 
 /** The text box or table cell being typed in. */
 data class TextTarget(val objectId: String, val cell: String? = null)
@@ -374,6 +374,35 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         reselect(sel)
     }
 
+    /**
+     * "Convert to shape" in the lasso menu (PEN-18 rule 6): each selected stroke the core
+     * recognizes becomes its clean shape in the stroke's own pen. Shapes and strokes that fit
+     * nothing stay as they are.
+     */
+    fun convertToShapes() {
+        val sel = selection ?: return
+        val p = page ?: return
+        val g = editor.canvas?.geometry ?: return
+        if (editor.refuseLocked()) return
+        var converted = 0
+        for (id in sel.strokes) {
+            val view = editor.scene[id] ?: continue
+            if (view.shape != null) continue
+            val style = PenStyle(view.style.tool, view.style.color, view.style.width, opacity = view.opacity)
+            val points = runCatching { fragmentPoints(p.copy(CanvasSelection(listOf(id), emptyList())), view.bbox) }.getOrNull()
+            if (points == null || points.size < 2) continue
+            val fit = runCatching { g.recognizeShape(style, points, true) }.getOrNull() ?: continue
+            val done = guarded {
+                apply(p.delete(listOf(id)))
+                apply(p.addShape(style, fit))
+            }
+            if (done == null) break
+            converted++
+        }
+        editor.clearSelection()
+        if (converted == 0) notify(CanvasNotice.NoShape) else notify(CanvasNotice.ShapesConverted, converted)
+    }
+
     /** Reflows the selected handwriting to [width]; the direction follows the setting (PEN-25). */
     fun reflow(width: Float) {
         val sel = selection ?: return
@@ -606,6 +635,47 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         }
     }
 
+    /** The one image in the selection, for the image actions (PAG-17). */
+    fun selectedImage(): CanvasObject? {
+        val sel = selection ?: return null
+        if (sel.strokes.isNotEmpty() || sel.objects.size != 1) return null
+        return editor.scene.objectOf(sel.objects[0])?.takeIf { it.kind == ObjectKind.Image }
+    }
+
+    /** Turns the selection by [degrees] around its centre, one undo step (PAG-17 "rotate 90°"). */
+    fun rotateSelection(degrees: Float) {
+        val b = editor.state.selection?.bounds ?: return
+        editor.transformSelection(Affine.rotate(Math.toRadians(degrees.toDouble()).toFloat(), b.x + b.width / 2, b.y + b.height / 2))
+    }
+
+    fun flipImage(id: String, horizontal: Boolean) {
+        val o = editor.scene.objectOf(id) ?: return
+        val key = if (horizontal) "flipH" else "flipV"
+        updateObject(id, key to (Json.obj(o.json)[key] != true))
+    }
+
+    /**
+     * Crops an image to [crop] (x, y, w, h as fractions of the image). The box shrinks or grows
+     * with the crop so the picture keeps its scale and stays where it was.
+     */
+    fun cropImage(id: String, crop: List<Float>) {
+        val o = editor.scene.objectOf(id) ?: return
+        if (crop.size != 4 || crop[2] <= 0f || crop[3] <= 0f) return
+        val old = (Json.obj(o.json)["crop"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { it.size == 4 && it[2] > 0f && it[3] > 0f }
+            ?: listOf(0f, 0f, 1f, 1f)
+        val fullW = o.w / old[2]
+        val fullH = o.h / old[3]
+        updateObject(
+            id,
+            "crop" to crop,
+            "x" to o.x + (crop[0] - old[0]) * fullW,
+            "y" to o.y + (crop[1] - old[1]) * fullH,
+            "w" to crop[2] * fullW,
+            "h" to crop[3] * fullH,
+        )
+        editor.clearSelection()
+    }
+
     fun updateObject(id: String, vararg fields: Pair<String, Any?>) {
         apply(guarded { page?.updateObject(id, Json.patch(*fields)) })
     }
@@ -643,7 +713,15 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         }
     }
 
-    fun tableEdit(id: String, op: String, index: Int, to: Int = 0) = apply(guarded { page?.tableEdit(id, op, index, to) })
+    fun tableEdit(id: String, op: String, index: Int, to: Int = 0) {
+        // A refused edit (an unknown op, an index past the end) must not take the editor down.
+        val change = try {
+            guarded { page?.tableEdit(id, op, index, to) }
+        } catch (e: RuntimeException) {
+            null
+        }
+        apply(change)
+    }
 
     fun tableMarkdown(id: String): String = runCatching { page?.tableMarkdown(id) }.getOrNull().orEmpty()
     fun tableTsv(id: String): String = runCatching { page?.tableTsv(id) }.getOrNull().orEmpty()
@@ -783,4 +861,45 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     /** The tools of the tray when the canvas is there; the M1 six otherwise. */
     val tools: List<EditorTool>
         get() = if (isAvailable) EditorTool.entries.toList() else EditorTool.basic
+}
+
+/**
+ * The points of the one stroke in a copied fragment, in page points. The core writes an `.inkj`
+ * fragment whose origin is the stroke's box (`layout`, delta encoded, 1/100 pt, optional
+ * `transform`); the stub writes absolute x, y, pressure triples.
+ */
+internal fun fragmentPoints(fragment: String, box: InkRect): List<org.inkstead.app.ink.InkPoint>? {
+    val stroke = (Json.obj(fragment)["strokes"] as? List<*>)?.firstOrNull() as? Map<*, *> ?: return null
+    val pts = (stroke["pts"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: return null } ?: return null
+    val layout = (stroke["layout"] as? List<*>)?.map { it as? String }
+    if (layout == null) {
+        if (pts.size % 3 != 0) return null
+        return (0 until pts.size / 3).map { i ->
+            org.inkstead.app.ink.InkPoint(pts[3 * i].toFloat(), pts[3 * i + 1].toFloat(), pts[3 * i + 2].toFloat(), -1f, -1f, i * 8)
+        }
+    }
+    val n = layout.size
+    if (n == 0 || pts.size % n != 0) return null
+    val xi = layout.indexOf("x").takeIf { it >= 0 } ?: return null
+    val yi = layout.indexOf("y").takeIf { it >= 0 } ?: return null
+    val pi = layout.indexOf("p")
+    val ti = layout.indexOf("t")
+    val delta = (stroke["encoding"] as? String ?: "delta") == "delta"
+    val m = (stroke["transform"] as? List<*>)?.map { (it as? Number)?.toDouble() ?: return null } ?: listOf(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    if (m.size != 6) return null
+    val acc = DoubleArray(n)
+    val out = ArrayList<org.inkstead.app.ink.InkPoint>(pts.size / n)
+    var i = 0
+    while (i < pts.size) {
+        for (c in 0 until n) acc[c] = if (delta) acc[c] + pts[i + c] else pts[i + c]
+        i += n
+        val x = acc[xi] / 100
+        val y = acc[yi] / 100
+        val px = m[0] * x + m[2] * y + m[4] + box.x
+        val py = m[1] * x + m[3] * y + m[5] + box.y
+        val pressure = if (pi >= 0 && acc[pi] >= 0) (acc[pi] / 1000).toFloat() else 0.5f
+        val t = if (ti >= 0) acc[ti].toInt().coerceAtLeast(0) else out.size * 8
+        out += org.inkstead.app.ink.InkPoint(px.toFloat(), py.toFloat(), pressure, -1f, -1f, t)
+    }
+    return out
 }

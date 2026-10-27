@@ -268,8 +268,12 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                         if (layer.order > 0) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.cv_merge_down)) }, onClick = { menu = false; canvas.mergeLayerDown(layer.id) })
                         }
-                        DropdownMenuItem(text = { Text(stringResource(R.string.cv_move_up)) }, onClick = { menu = false; canvas.moveLayer(layer.id, layer.order + 1) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.cv_move_down)) }, onClick = { menu = false; canvas.moveLayer(layer.id, (layer.order - 1).coerceAtLeast(0)) })
+                        if (layer.order < count - 1) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.cv_move_up)) }, onClick = { menu = false; canvas.moveLayer(layer.id, layer.order + 1) })
+                        }
+                        if (layer.order > 0) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.cv_move_down)) }, onClick = { menu = false; canvas.moveLayer(layer.id, layer.order - 1) })
+                        }
                         if (count > 1) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.cv_delete)) }, onClick = { menu = false; canvas.deleteLayer(layer.id) })
                         }

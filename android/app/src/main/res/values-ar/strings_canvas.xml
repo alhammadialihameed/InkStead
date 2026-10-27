@@ -308,4 +308,27 @@
         <item quantity="other">مُسح %d عنصر</item>
     </plurals>
     <string name="cv_kind_planner">مخطط</string>
+    <string name="cv_convert_shapes">تحويل إلى شكل</string>
+    <string name="cv_notice_no_shape">لم يُتعرّف على شكل</string>
+    <plurals name="cv_notice_shapes_converted">
+        <item quantity="zero">لم يُحوَّل شيء</item>
+        <item quantity="one">حُوّل عنصر واحد إلى شكل</item>
+        <item quantity="two">حُوّل عنصران إلى أشكال</item>
+        <item quantity="few">حُوّلت %d عناصر إلى أشكال</item>
+        <item quantity="many">حُوّل %d عنصرًا إلى أشكال</item>
+        <item quantity="other">حُوّل %d عنصر إلى أشكال</item>
+    </plurals>
+    <string name="cv_tape_checks">مربعات</string>
+    <string name="cv_tape_washi">واشي</string>
+    <string name="cv_move_row_up">نقل الصف لأعلى</string>
+    <string name="cv_move_row_down">نقل الصف لأسفل</string>
+    <string name="cv_move_col_earlier">نقل العمود إلى الأمام</string>
+    <string name="cv_move_col_later">نقل العمود إلى الخلف</string>
+    <string name="cv_crop">قص</string>
+    <string name="cv_rotate_90">تدوير 90°</string>
+    <string name="cv_flip_h">قلب أفقي</string>
+    <string name="cv_flip_v">قلب عمودي</string>
+    <string name="cv_crop_width">العرض</string>
+    <string name="cv_crop_height">الارتفاع</string>
+    <string name="cv_crop_reset">إعادة الضبط</string>
 </resources>

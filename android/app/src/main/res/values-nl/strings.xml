@@ -191,7 +191,7 @@
 
     <!-- Selection -->
     <string name="selection">Selectie</string>
-    <string name="selection_count">%1$d streken</string>
+    <string name="selection_count">%1$d geselecteerd</string>
     <string name="delete">Verwijderen</string>
     <string name="done">Klaar</string>
 

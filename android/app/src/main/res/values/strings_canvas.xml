@@ -296,4 +296,23 @@
         <item quantity="other">Erased %d items</item>
     </plurals>
     <string name="cv_kind_planner">Planner</string>
+    <string name="cv_convert_shapes">Convert to shape</string>
+    <string name="cv_notice_no_shape">No shape recognized</string>
+    <plurals name="cv_notice_shapes_converted">
+        <item quantity="one">%d converted to a shape</item>
+        <item quantity="other">%d converted to shapes</item>
+    </plurals>
+    <string name="cv_tape_checks">Checks</string>
+    <string name="cv_tape_washi">Washi</string>
+    <string name="cv_move_row_up">Move row up</string>
+    <string name="cv_move_row_down">Move row down</string>
+    <string name="cv_move_col_earlier">Move column earlier</string>
+    <string name="cv_move_col_later">Move column later</string>
+    <string name="cv_crop">Crop</string>
+    <string name="cv_rotate_90">Rotate 90°</string>
+    <string name="cv_flip_h">Flip horizontally</string>
+    <string name="cv_flip_v">Flip vertically</string>
+    <string name="cv_crop_width">Width</string>
+    <string name="cv_crop_height">Height</string>
+    <string name="cv_crop_reset">Reset</string>
 </resources>

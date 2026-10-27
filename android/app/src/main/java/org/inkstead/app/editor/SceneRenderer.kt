@@ -209,7 +209,11 @@ object SceneRenderer {
             canvas.drawRect(r, p.dash)
             p.dash.pathEffect = null
             val hr = HANDLE_RADIUS_DP * s.density / s.transform.scale
-            for ((hx, hy) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom)) {
+            // The rotation handle sits above the box on a short stem (PEN-13, M4).
+            val rx = r.centerX()
+            val ry = r.top - ROTATE_HANDLE_OFFSET_DP * s.density / s.transform.scale
+            canvas.drawLine(rx, r.top, rx, ry, p.dash)
+            for ((hx, hy) in listOf(r.left to r.top, r.right to r.top, r.left to r.bottom, r.right to r.bottom, rx to ry)) {
                 p.fill.color = s.colors.handleFill
                 canvas.drawCircle(hx, hy, hr, p.fill)
                 canvas.drawCircle(hx, hy, hr, p.dash)
@@ -263,5 +267,8 @@ object SceneRenderer {
     private fun viewHeightOf(canvas: Canvas): Float = canvas.height.toFloat()
 
     const val HANDLE_RADIUS_DP = 7f
+
+    /** Distance from the selection box's top edge to the rotation handle. */
+    const val ROTATE_HANDLE_OFFSET_DP = 28f
     const val SELECTION_PADDING_DP = 8f
 }

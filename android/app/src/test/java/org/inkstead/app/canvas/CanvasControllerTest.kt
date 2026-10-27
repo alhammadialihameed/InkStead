@@ -170,6 +170,14 @@ class CanvasControllerTest {
         canvas.editText(t.id, layout.key(1, 0), "", "Water")
         assertEquals("Water", canvas.objectText(t.id, layout.key(1, 0)))
         assertTrue(canvas.tableMarkdown(t.id).contains("Water"))
+        // The menu uses the core's op names; a row added and moved keeps its cells.
+        canvas.tableEdit(t.id, "insertRow", 3)
+        assertEquals(4, TableLayout.of(editor.scene.objectOf(t.id)!!).rows.size)
+        canvas.tableEdit(t.id, "moveRow", 1, 2)
+        val moved = TableLayout.of(editor.scene.objectOf(t.id)!!)
+        assertEquals("Water", canvas.objectText(t.id, moved.key(2, 0)))
+        canvas.tableEdit(t.id, "addRow", 0)
+        assertEquals(4, TableLayout.of(editor.scene.objectOf(t.id)!!).rows.size)
 
         val box = canvas.addCheckbox(60f, 200f)!!
         val check = pts(60f, 208f, 64f, 213f, 67f, 216f, 72f, 206f, 76f, 196f, 79f, 190f)
@@ -306,5 +314,56 @@ class CanvasControllerTest {
         canvas.restoreOriginal()
         val back = editor.scene.strokes().first { it.bbox.y < 520f && it.shape == null }
         assertTrue(original.contentEquals(back.outline))
+    }
+
+    @Test
+    fun convertToShapeReplacesARoughRectangle() {
+        val rect = pts(100f, 600f, 300f, 602f, 302f, 700f, 98f, 698f, 100f, 604f)
+        editor.commitStroke((0 until rect.size - 1).flatMap { i ->
+            (0 until 10).map { k -> InkPoint(rect[i].x + (rect[i + 1].x - rect[i].x) * k / 10, rect[i].y + (rect[i + 1].y - rect[i].y) * k / 10, 0.5f, Float.NaN, Float.NaN, (i * 10 + k) * 8) }
+        })
+        val before = editor.scene.strokes().count { it.shape != null }
+        assertTrue(editor.lasso(floatArrayOf(50f, 550f, 350f, 550f, 350f, 750f, 50f, 750f)))
+        canvas.convertToShapes()
+        assertNull(editor.state.selection)
+        assertEquals(before + 1, editor.scene.strokes().count { it.shape != null })
+        assertTrue(editor.scene.strokes().none { it.shape == null && it.bbox.y > 550f && it.bbox.y < 750f })
+    }
+
+    @Test
+    fun fragmentPointsReadsTheCoreFormat() {
+        val json = """{"strokes":[{"layout":["x","y","p","t"],"encoding":"delta","pts":[100,200,500,0,1000,0,100,8],"transform":[1,0,0,1,0,0]}]}"""
+        val p = fragmentPoints(json, InkRect(10f, 20f, 5f, 5f))!!
+        assertEquals(2, p.size)
+        assertEquals(11f, p[0].x, 0.001f)
+        assertEquals(22f, p[0].y, 0.001f)
+        assertEquals(21f, p[1].x, 0.001f)
+        assertEquals(0.6f, p[1].pressure, 0.001f)
+    }
+
+    @Test
+    fun cropKeepsTheImageScaleAndFlipToggles() {
+        val img = canvas.addImage(ByteArray(8), "png", InkRect(100f, 100f, 200f, 100f))!!
+        assertTrue(editor.select(org.inkstead.app.ink.CanvasSelection(emptyList(), listOf(img.id))))
+        assertEquals(img.id, canvas.selectedImage()?.id)
+        canvas.cropImage(img.id, listOf(0.5f, 0f, 0.5f, 1f))
+        val cropped = editor.scene.objectOf(img.id)!!
+        assertEquals(200f, cropped.x, 0.01f)
+        assertEquals(100f, cropped.w, 0.01f)
+        assertEquals(100f, cropped.h, 0.01f)
+        canvas.flipImage(img.id, horizontal = true)
+        assertEquals(true, org.inkstead.app.ink.Json.obj(editor.scene.objectOf(img.id)!!.json)["flipH"])
+    }
+
+    @Test
+    fun aLassoTapOrLongPressSelectsTheObjectUnderIt() {
+        val img = canvas.addImage(ByteArray(8), "png", InkRect(400f, 400f, 100f, 100f))!!
+        assertTrue(editor.lasso(floatArrayOf(450f, 450f, 451f, 451f)))
+        assertEquals(listOf(img.id), editor.state.selection?.objects)
+        editor.clearSelection()
+        assertTrue(editor.selectObjectAt(420f, 480f))
+        assertEquals(listOf(img.id), editor.state.selection?.objects)
+        editor.clearSelection()
+        assertFalse(editor.lasso(floatArrayOf(5f, 5f, 6f, 6f)))
     }
 }
