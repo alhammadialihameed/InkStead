@@ -17,7 +17,7 @@ function inkBlockEditor(request: InkBlockRequest) {
     notePath: request.notePath,
     svgPath: request.svgPath,
     inkjPath: request.inkjPath,
-    width: request.width
+    blockWidth: request.width
   })
 }
 

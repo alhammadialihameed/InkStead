@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { Affine, InkLibrary, InkPage, InkPoint, PageChange, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
-import { CanvasLibrary, changeM4, PageChangeM4 } from '../canvas/CanvasApi';
+import { CanvasLibrary, canvasLibraryOf, changeM4, PageChangeM4 } from '../canvas/CanvasApi';
 import { InkHost } from '../canvas/CanvasInput';
 import { CanvasSession } from '../canvas/CanvasSession';
 
@@ -48,7 +48,7 @@ export class InkBlockModel implements InkHost {
 
   open(library: InkLibrary, inkjPath: string): boolean {
     this.inkjPath = inkjPath;
-    this.lib = library;
+    this.lib = canvasLibraryOf(library);
     const lib = library;
     try {
       const page = lib.openInkBlock(inkjPath);

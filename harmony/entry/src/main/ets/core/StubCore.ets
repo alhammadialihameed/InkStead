@@ -3177,11 +3177,6 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.customSticker(name, packId, 'png');
   }
 
-  /** The stub has no sticker drawings: an empty picture of the requested size. */
-  stickerArt(packId: string, stickerId: string, size: number): TemplateArt {
-    return { paths: [], texts: [], hotspots: [], slots: [] };
-  }
-
   createPlanner(parent: string, spec: PlannerSpec): LibraryItem {
     const item = this.createNotebookIn(parent, spec.title);
     const book = this.books.find((b: StubNotebook) => b.id() === item.notebookId);
