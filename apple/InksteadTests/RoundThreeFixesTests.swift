@@ -41,6 +41,24 @@ final class RoundThreeFixesTests: XCTestCase {
 
     // MARK: C2
 
+    func testRecentAnnouncesNewTimesSoTheStripIsRedrawn() {
+        let touched = expectation(forNotification: RecentActivity.changedNotification, object: nil)
+        RecentActivity.touch("A.pdf", defaults: defaults)
+        wait(for: [touched], timeout: 1)
+        let moved = expectation(forNotification: RecentActivity.changedNotification, object: nil)
+        RecentActivity.move(from: "A.pdf", to: "B.pdf", defaults: defaults)
+        wait(for: [moved], timeout: 1)
+    }
+
+    func testRecentLabelFollowsTheClock() {
+        let opened = Date(timeIntervalSince1970: 1_000_000)
+        let nl = Locale(identifier: "nl")
+        let first = RecentTile.relative(opened, to: opened.addingTimeInterval(5), locale: nl)
+        let later = RecentTile.relative(opened, to: opened.addingTimeInterval(180), locale: nl)
+        XCTAssertNotEqual(first, later)
+        XCTAssertTrue(later.contains("3"), later)
+    }
+
     func testRecentFollowsOpenAndEditTimesNotFileDates() {
         let a = entry("A.pdf", modified: 9_000_000_000_000)
         let b = entry("B.md", modified: 1_000)

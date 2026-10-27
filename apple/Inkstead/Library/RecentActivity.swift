@@ -21,6 +21,9 @@ enum RecentActivity {
     /// editor); the library store marks the item it presents.
     static let editedNotification = Notification.Name("org.inkstead.recentActivity.edited")
 
+    /// Posted after a time changed, so Recent can reorder and relabel.
+    static let changedNotification = Notification.Name("org.inkstead.recentActivity.changed")
+
     /// The item was opened, or edited, now.
     static func touch(_ path: String, at date: Date = Date(), defaults: UserDefaults = .standard) {
         guard !path.isEmpty else { return }
@@ -32,6 +35,7 @@ enum RecentActivity {
             }
         }
         defaults.set(times, forKey: key)
+        NotificationCenter.default.post(name: changedNotification, object: nil)
     }
 
     /// Like `touch`, at most once per `editInterval` per item: for edits.
@@ -54,7 +58,10 @@ enum RecentActivity {
             times[newPath + path.dropFirst(oldPath.count)] = time
             changed = true
         }
-        if changed { defaults.set(times, forKey: key) }
+        if changed {
+            defaults.set(times, forKey: key)
+            NotificationCenter.default.post(name: changedNotification, object: nil)
+        }
     }
 
     /// When the item was last opened or edited here; the file's date for

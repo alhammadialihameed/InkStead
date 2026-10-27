@@ -64,6 +64,11 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
+    /// When each recent item was opened or edited here, read with the list
+    /// so a tile is redrawn when its time changes.
+    @State private var recentDates: [String: Date] = [:]
+    /// Bumped when this device opens or edits an item, to reload Recent.
+    @State private var recentActivity = 0
     @State private var options = FolderViewOptions()
     @State private var isLoaded = false
     @State private var renaming: LibraryEntry?
@@ -92,10 +97,13 @@ struct FolderScreen: View {
             .background(colors.surface)
             .navigationTitle(title)
             .toolbar { toolbar }
-            .task(id: "\(store.revision)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
+            .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
                 await load()
             }
             .onChange(of: options) { _, new in new.save(for: path) }
+            .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
+                if path.isEmpty { recentActivity += 1 }
+            }
             .fileImporter(isPresented: $importing, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: true) { result in
                 if case .success(let urls) = result {
                     store.importDocuments(urls, into: path)
@@ -198,7 +206,7 @@ struct FolderScreen: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Tokens.Spacing.s4) {
                             ForEach(recents) { entry in
-                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry) }
+                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry, activity: recentDates[entry.path] ?? entry.modified) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -347,6 +355,7 @@ struct FolderScreen: View {
         }.value
         items = result.0
         recents = result.1
+        recentDates = Dictionary(result.1.map { ($0.path, RecentActivity.date(for: $0)) }, uniquingKeysWith: { a, _ in a })
         isLoaded = true
     }
 }
