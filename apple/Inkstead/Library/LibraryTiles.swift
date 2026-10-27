@@ -286,8 +286,11 @@ struct EntryRow: View {
 /// The small tile of the Recent strip on the library home.
 struct RecentTile: View {
     let entry: LibraryEntry
+    /// When it was opened or edited here, not the file's date (item C2).
+    let activity: Date
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
@@ -306,10 +309,14 @@ struct RecentTile: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
-                // When it was opened or edited here, not the file's date (item C2).
-                Text(RecentActivity.date(for: entry), format: .relative(presentation: .named))
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
+                // Relabelled every half minute, so "1 minute ago" doesn't stay.
+                // The string is made from the timeline's date: a Text with a date
+                // format keeps its first rendering.
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(verbatim: Self.relative(activity, to: context.date, locale: locale))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -322,6 +329,14 @@ struct RecentTile: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
+    }
+
+    /// "now", "3 minutes ago", in the app's language.
+    static func relative(_ date: Date, to now: Date, locale: Locale) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.locale = locale
+        return formatter.localizedString(for: min(date, now), relativeTo: now)
     }
 }
 
