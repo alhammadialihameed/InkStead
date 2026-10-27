@@ -283,6 +283,8 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     fun newNote(folder: String) {
+        val name = context.getString(R.string.new_note_name)
+        if (org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(org.inkstead.app.knowledge.KnowledgeSettings.forApp(context), folder, name)) return
         scope.launch {
             runCatching { repository.io { createNote(folder, context.getString(R.string.new_note_name)) } }
                 .onSuccess {

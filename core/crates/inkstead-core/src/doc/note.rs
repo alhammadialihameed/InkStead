@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use yrs::undo::{Options as UndoOptions, UndoManager};
-use yrs::{Any, GetString, Map, Origin, Text, TextRef, Transact};
+use yrs::{Any, GetString, Map, Origin, ReadTxn, Text, TextRef, Transact};
 
 use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
@@ -381,9 +381,14 @@ impl Note {
                 return Ok(Vec::new());
             }
             let before = inner.body.get_string(&inner.state.doc.transact());
+            let known = inner.state.doc.transact().state_vector();
             let queued = std::mem::take(&mut inner.queued);
             for update in &queued {
                 inner.state.apply_logged(update)?;
+            }
+            // Lines typed at the same place on two devices (MD-12).
+            for update in &queued {
+                crate::daily::separate_joined_lines(&inner.state.doc, &inner.body, update, &known);
             }
             let after = inner.body.get_string(&inner.state.doc.transact());
             crate::merge::diff_sequential(&before, &after)
@@ -401,7 +406,19 @@ impl Note {
     }
 
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
-        self.lock().state.apply_remote(update)
+        let inner = self.lock();
+        let known = inner.state.doc.transact().state_vector();
+        inner.state.apply_remote(update)?;
+        crate::daily::separate_joined_lines(&inner.state.doc, &inner.body, update, &known);
+        Ok(())
+    }
+
+    /// Puts a newline between lines typed at the same place on two devices
+    /// (MD-12), after `update` arrived on a document whose state vector was
+    /// `known`. True when the text changed.
+    pub(crate) fn separate_joined_lines(&self, update: &[u8], known: &yrs::StateVector) -> bool {
+        let inner = self.lock();
+        crate::daily::separate_joined_lines(&inner.state.doc, &inner.body, update, known)
     }
 }
 

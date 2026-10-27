@@ -124,6 +124,48 @@ fn fixtures_give_the_expected_rows() {
 }
 
 #[test]
+fn an_emptied_column_stays() {
+    let (dir, _a, lib) = lib();
+    books(dir.path());
+    std::fs::write(dir.path().join("Reading.base"), BASE).unwrap();
+    lib.reindex().ok();
+    let board = lib.base_query("Reading.base", "Board", 0, 0).unwrap();
+    assert_eq!(board.groups, ["done", "reading", "todo"]);
+    // Dune, the only "done" card, moves to "reading": "done" stays empty.
+    lib.set_note_property("Books/Dune.md", "status", "reading")
+        .unwrap();
+    let board = lib.base_query("Reading.base", "Board", 0, 0).unwrap();
+    assert_eq!(board.groups, ["done", "reading", "todo"]);
+    assert!(board.rows.iter().all(|r| r.group != "done"));
+    // And back.
+    lib.set_note_property("Books/Dune.md", "status", "done")
+        .unwrap();
+    let board = lib.base_query("Reading.base", "Board", 0, 0).unwrap();
+    let done: Vec<&str> = board
+        .rows
+        .iter()
+        .filter(|x| x.group == "done")
+        .map(|x| x.cells[0].as_str())
+        .collect();
+    assert_eq!(done, ["Dune"]);
+    // A new value adds its column in order.
+    lib.set_note_property("Books/Emma.md", "status", "paused")
+        .unwrap();
+    let board = lib.base_query("Reading.base", "Board", 0, 0).unwrap();
+    assert_eq!(board.groups, ["done", "paused", "reading", "todo"]);
+    // A changed base starts again from its cards.
+    std::fs::write(
+        dir.path().join("Reading.base"),
+        BASE.replace("A comment that stays", "Changed"),
+    )
+    .unwrap();
+    lib.set_note_property("Books/Dune.md", "status", "reading")
+        .unwrap();
+    let board = lib.base_query("Reading.base", "Board", 0, 0).unwrap();
+    assert_eq!(board.groups, ["paused", "reading", "todo"]);
+}
+
+#[test]
 fn unsupported_gives_a_notice_and_no_rows() {
     let (dir, _a, lib) = lib();
     books(dir.path());

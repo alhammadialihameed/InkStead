@@ -126,9 +126,23 @@ enum TaskDates {
         if day == today { return KL.tr("Today") }
         if day == DayString.adding(days: 1, to: today) { return KL.tr("Tomorrow") }
         if day == DayString.adding(days: -1, to: today) { return KL.tr("Yesterday") }
+        return date(day)
+    }
+
+    /// A short date in the app language, never a relative word.
+    static func date(_ day: String) -> String {
         guard let date = DayString.date(day) else { return day }
         let style = Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppSettings.shared.locale)
         return date.formatted(style)
+    }
+
+    /// A calendar day heading. Next to the Hijri date the Gregorian date
+    /// always shows too, after "Today" and the other relative words.
+    static func heading(_ day: String, withDate: Bool) -> String {
+        let relative = display(day)
+        guard withDate else { return relative }
+        let full = date(day)
+        return relative == full ? full : relative + " · " + full
     }
 
     static func time(_ value: String) -> String {

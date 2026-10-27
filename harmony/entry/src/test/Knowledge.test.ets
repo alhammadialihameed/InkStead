@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { BaseResult, BaseRow, CodeSpan, MdBlock, MdSpan, Reminder, TaskItem, TxtSpan } from 'libinkstead_ohos.so';
+import { BaseResult, BaseRow, CodeSpan, MdBlock, MdSpan, Reminder, TaskItem, TemplateContext, TxtSpan } from 'libinkstead_ohos.so';
+import { folderTemplateIn } from '../main/ets/knowledge/KnowledgeSettings';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import { StubKnowledge } from '../main/ets/knowledge/StubKnowledge';
 import {
@@ -613,6 +614,31 @@ export default function knowledgeTest() {
       expect(uncheckAll('- [x] a\n- [ ] b')).assertEqual('- [ ] a\n- [ ] b');
       expect(deleteChecked('- [x] a\n  - [ ] sub\n- [ ] b')).assertEqual('- [ ] b');
       expect(linesAsItems('eggs\n- flour\n\n')).assertEqual('- [ ] eggs\n- [ ] flour');
+    });
+
+    it('folderDefaultTemplates', 0, () => {
+      const json = '{"Work":"Templates/Meeting.md","Work/Old":""}';
+      expect(folderTemplateIn(json, 'Work')).assertEqual('Templates/Meeting.md');
+      expect(folderTemplateIn(json, 'Work/Sub/Deeper')).assertEqual('Templates/Meeting.md');
+      expect(folderTemplateIn(json, '/Work/Old/')).assertEqual('Templates/Meeting.md');
+      expect(folderTemplateIn(json, 'Home')).assertEqual('');
+      expect(folderTemplateIn('', 'Work')).assertEqual('');
+      expect(folderTemplateIn('[1]', 'Work')).assertEqual('');
+      const lib = StubLibrary.withSamples();
+      const k = new StubKnowledge(lib, () => NOW);
+      lib.createFolder('', 'Templates');
+      const t = lib.createNote('Templates', 'Meeting');
+      const tn = lib.openNote(t.path);
+      tn.setText('# {{title}}\n\n## Agenda\n');
+      tn.save();
+      lib.createFolder('', 'Work');
+      k.setFolderTemplate('Work', t.path);
+      const ctx: TemplateContext = { title: 'Standup', folder: 'Work', nowMs: NOW, lang: 'en', clipboard: '', answers: {} };
+      const made = k.createNoteFromTemplate('Work', 'Standup', '', ctx);
+      expect(lib.openNote(made.path).text()).assertEqual('# Standup\n\n## Agenda\n');
+      k.setFolderTemplate('Work', '');
+      const plain = k.createNoteFromTemplate('Work', 'Plain', '', ctx);
+      expect(lib.openNote(plain.path).text()).assertEqual('# Plain\n');
     });
 
     it('answersLikeTheCore', 0, () => {

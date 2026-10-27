@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -127,6 +128,7 @@ fun LiveBlocksField(
     cursorBrush: Brush,
     focus: FocusRequester,
     modifier: Modifier = Modifier,
+    formulas: InlineFormulas = InlineFormulas.Empty,
     placeholder: @Composable () -> Unit = {},
 ) {
     val text = value.text
@@ -185,15 +187,18 @@ fun LiveBlocksField(
                     val part = remember(styled, seg.start, seg.end) {
                         if (styled.length >= seg.end) styled.subSequence(seg.start, seg.end) else AnnotatedString(text.substring(seg.start, seg.end))
                     }
+                    val inline = remember(formulas, seg.start, seg.end) { formulas.within(seg.start, seg.end) }
                     key(n) {
+                        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                         BasicTextField(
                             value = local,
                             onValueChange = { edit(seg, it, mine = focused == n) },
                             textStyle = textStyle,
                             cursorBrush = cursorBrush,
-                            visualTransformation = MarkdownTransformation(part),
+                            visualTransformation = MarkdownTransformation(part, inline),
+                            onTextLayout = { layout = it },
                             decorationBox = { inner ->
-                                Box {
+                                Box(Modifier.inlineFormulas(inline) { layout }) {
                                     if (text.isEmpty()) placeholder()
                                     inner()
                                 }

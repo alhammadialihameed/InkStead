@@ -36,6 +36,7 @@ import { stubCalendarSpans } from '../tasks/CalendarTxt';
 import { stubParseNaturalDate } from '../tasks/TaskLine';
 import { stubTodoSpans } from '../tasks/TodoTxt';
 import { formatMoment } from './Dates';
+import { folderTemplateIn, KnowledgeKeys, settingJson } from './KnowledgeSettings';
 import { StubKnowledge } from './StubKnowledge';
 
 // The one place the M6 screens talk to the core. Each call goes to the native library when it
@@ -375,6 +376,49 @@ export class Knowledge {
 
   templatesFolder(): string {
     return this.stubbed.templatesFolder();
+  }
+
+  /** The default template of a folder or the nearest folder above (MD-11 step 7); '' for none. */
+  folderTemplate(folder: string): string {
+    return folderTemplateIn(settingJson(this.lib, KnowledgeKeys.TEMPLATES_FOLDER_DEFAULTS), folder);
+  }
+
+  /**
+   * A new note in `parent` started from the folder's default template (MD-11 step 7). Undefined
+   * when the folder has none, or the template asks questions (then the caller makes a plain note).
+   */
+  createNoteWithFolderDefault(parent: string, title: string, lang: string): LibraryItem | undefined {
+    if (this.folderTemplate(parent).length === 0) {
+      return undefined;
+    }
+    const answers: Record<string, string> = {};
+    const ctx: TemplateContext = {
+      title: title,
+      folder: parent,
+      nowMs: Date.now(),
+      lang: lang,
+      clipboard: '',
+      answers: answers
+    };
+    try {
+      const r = this.expandTemplate(this.folderTemplate(parent), ctx);
+      if (r.prompts.length > 0) {
+        return undefined;
+      }
+      return this.createNoteFromTemplate(parent, title, '', ctx);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'folder template not used: %{public}s', String(e));
+      return undefined;
+    }
+  }
+
+  /** Sets (or with '' clears) the default template of new notes in `folder`. */
+  setFolderTemplate(folder: string, templatePath: string): void {
+    if (this.isNative && typeof this.lib.setFolderTemplate === 'function') {
+      this.lib.setFolderTemplate(folder, templatePath);
+    } else {
+      this.stubbed.setFolderTemplate(folder, templatePath);
+    }
   }
 
   expandTemplate(templatePath: string, ctx: TemplateContext): TemplateResult {

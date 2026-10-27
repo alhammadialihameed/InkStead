@@ -500,9 +500,10 @@ struct CalendarTxtScreen: View {
                         .font(.footnote)
                 } header: {
                     HStack {
-                        Text(verbatim: TaskDates.display(day.date))
+                        let hijri = KnowledgeSettings.shared.calendarHijri ? day.hijri : nil
+                        Text(verbatim: TaskDates.heading(day.date, withDate: hijri != nil))
                             .foregroundStyle(day.date == DayString.today ? colors.accent : colors.onSurfaceMuted)
-                        if KnowledgeSettings.shared.calendarHijri, let hijri = day.hijri {
+                        if let hijri {
                             Text(verbatim: hijri).foregroundStyle(colors.onSurfaceMuted)
                         }
                         Spacer()

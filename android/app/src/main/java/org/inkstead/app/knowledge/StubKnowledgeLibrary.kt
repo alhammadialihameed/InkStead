@@ -224,7 +224,9 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
     }
 
     override fun createNoteFromTemplate(parent: String, title: String, templatePath: String, ctx: TemplateContext): LibraryItem {
-        val result = expandTemplate(templatePath, ctx.copy(title = title, folder = parent))
+        // "" is the folder's default template (MD-11 step 7); with none, a plain note as in the core.
+        val template = templatePath.ifEmpty { FolderTemplates.lookup(runCatching { library.setting(KnowledgeSettings.FOLDER_TEMPLATES) }.getOrNull(), parent).orEmpty() }
+        val result = if (template.isEmpty()) TemplateResult("# $title\n", 0) else expandTemplate(template, ctx.copy(title = title, folder = parent))
         require(result.prompts.isEmpty()) { "Template needs answers" }
         val item = library.createNote(parent, title)
         writeText(item.path, result.text)

@@ -166,6 +166,60 @@ fn two_devices_create_the_same_day_offline() {
 }
 
 #[test]
+fn lines_typed_offline_on_two_devices_stay_lines() {
+    let a_dir = tempfile::tempdir().unwrap();
+    let a_data = tempfile::tempdir().unwrap();
+    let a = open(a_dir.path(), a_data.path());
+    a.create_folder("", "Templates").unwrap();
+    let t = a.create_note("Templates", "Day").unwrap();
+    let note = a.open_note(&t.path).unwrap();
+    note.set_text("# {{title}}\n\n## Tasks\n");
+    note.save().unwrap();
+    drop(note);
+    a.set_setting("daily.template", "\"Templates/Day.md\"")
+        .unwrap();
+    let b_dir = tempfile::tempdir().unwrap();
+    let b_data = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(b_dir.path().join(".inkstead")).unwrap();
+    std::fs::copy(
+        a_dir.path().join(".inkstead/library.json"),
+        b_dir.path().join(".inkstead/library.json"),
+    )
+    .unwrap();
+    let b = open(b_dir.path(), b_data.path());
+    sync_all(&a, &b);
+
+    // Each types a line without pressing return at the end.
+    for (lib, line) in [(&a, "- from the iPad"), (&b, "- from the phone")] {
+        let item = lib.daily_note("2026-10-25").unwrap();
+        let note = lib.open_note(&item.path).unwrap();
+        note.insert(note.len_utf16(), line).unwrap();
+        note.save().unwrap();
+    }
+    // They meet; the repair one of them makes goes to the other.
+    sync_all(&a, &b);
+    sync_all(&b, &a);
+    sync_all(&a, &b);
+    let mut texts = Vec::new();
+    for (lib, dir) in [(&a, &a_dir), (&b, &b_dir)] {
+        let note = lib.open_note("Daily notes/2026-10-25.md").unwrap();
+        let text = note.text();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 5, "{text:?}");
+        assert!(lines.contains(&"- from the iPad"), "{text:?}");
+        assert!(lines.contains(&"- from the phone"), "{text:?}");
+        assert!(
+            text.starts_with("# 2026-10-25\n\n## Tasks\n- from the "),
+            "{text:?}"
+        );
+        let disk = std::fs::read_to_string(dir.path().join("Daily notes/2026-10-25.md")).unwrap();
+        assert_eq!(disk, text);
+        texts.push(text);
+    }
+    assert_eq!(texts[0], texts[1]);
+}
+
+#[test]
 fn vault_daily_settings() {
     let dir = tempfile::tempdir().unwrap();
     let o = dir.path().join(".obsidian");

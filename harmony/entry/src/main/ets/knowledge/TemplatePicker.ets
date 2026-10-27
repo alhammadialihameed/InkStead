@@ -44,6 +44,8 @@ export struct TemplatePicker {
   @State promptOptions: string[] = [];
   @State answer: string = '';
   @State folderName: string = '';
+  /** The default template of the folder new notes go to (MD-11 step 7), '' for none. */
+  @State folderDefault: string = '';
   private answers: Record<string, string> = {};
   private knowledge: Knowledge | undefined = undefined;
 
@@ -53,6 +55,7 @@ export struct TemplatePicker {
     try {
       this.templates = k.templates();
       this.folderName = k.templatesFolder();
+      this.folderDefault = k.folderTemplate(this.targetFolder());
     } catch (e) {
       this.templates = [];
     }
@@ -94,6 +97,10 @@ export struct TemplatePicker {
       .layoutWeight(1)
       .justifyContent(FlexAlign.Center)
     } else {
+      Text($r('app.string.kn_template_folder_hint'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
       List({ space: 2 }) {
         ForEach(this.visible(), (t: LibraryItem) => {
           ListItem() {
@@ -111,20 +118,44 @@ export struct TemplatePicker {
                     .fontColor(this.c().onSurfaceMuted)
                     .maxLines(1)
                 }
+                if (t.path === this.folderDefault) {
+                  Text($r('app.string.kn_template_folder_default'))
+                    .fontSize(TypeSize.footnote)
+                    .fontColor(this.c().accent)
+                    .maxLines(1)
+                    .id('templateFolderDefault')
+                }
               }
               .alignItems(HorizontalAlign.Start)
               .layoutWeight(1)
+              if (t.path === this.folderDefault) {
+                InkIcon({ path: KIcons.check, color: this.c().accent, iconSize: 18 })
+              }
             }
             .width('100%')
             .height(Size.hitTarget + Spacing.s2)
             .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
             .borderRadius(Radius.m)
             .onClick(() => this.choose(t.path))
+            .bindContextMenu(this.defaultMenu(t.path), ResponseType.LongPress)
           }
-        }, (t: LibraryItem) => t.path)
+        }, (t: LibraryItem) => t.path + (t.path === this.folderDefault ? '*' : ''))
       }
       .layoutWeight(1)
       .width('100%')
+    }
+  }
+
+  @Builder
+  defaultMenu(path: string) {
+    Menu() {
+      if (path === this.folderDefault) {
+        MenuItem({ content: $r('app.string.kn_template_stop_for_folder') })
+          .onClick(() => this.setFolderDefault(''))
+      } else {
+        MenuItem({ content: $r('app.string.kn_template_use_for_folder') })
+          .onClick(() => this.setFolderDefault(path))
+      }
     }
   }
 
@@ -197,6 +228,24 @@ export struct TemplatePicker {
         .onClick(onConfirm)
     }
     .width('100%')
+  }
+
+  /** The folder of the new note, or of the note a template goes into. */
+  private targetFolder(): string {
+    return this.mode === 'create' ? this.parent : folderOf(this.notePath);
+  }
+
+  private setFolderDefault(path: string): void {
+    const k = this.knowledge;
+    if (k === undefined) {
+      return;
+    }
+    try {
+      k.setFolderTemplate(this.targetFolder(), path);
+      this.folderDefault = k.folderTemplate(this.targetFolder());
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'folder template failed: %{public}s', errorText(e));
+    }
   }
 
   private visible(): LibraryItem[] {

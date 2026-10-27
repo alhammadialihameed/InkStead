@@ -181,9 +181,43 @@ fn next_weekday(today: NaiveDate, day: Weekday, skip_this_week: bool) -> NaiveDa
     d
 }
 
-/// A time word: `17:00`, `5pm`, `5`, `9.30` (after "at", "om", "الساعة").
-fn time_of(w: &str, next: Option<&str>, explicit: bool) -> Option<(NaiveTime, bool)> {
+/// A time word: `17:00`, `5pm`, `5`, `9.30` (after "at", "om", "الساعة"),
+/// `9u`, `9u30`, `9h` (Dutch and French style: the letter marks a time),
+/// `9` before "uur".
+///
+/// A bare hour from 1 to 6 (no minutes, no am/pm, no morning or evening
+/// word) is in the afternoon: "om 5 uur" and "الساعة 5" are 17:00, as
+/// people say them; nobody sets a task for 5 at night by saying "at 5".
+/// It also looks one word further, past "uur" ("om 7 uur 's avonds").
+/// The number is how many words after `w` were used for the part of the
+/// day.
+fn time_with_part(
+    w: &str,
+    next: Option<&str>,
+    after: Option<&str>,
+    explicit: bool,
+) -> Option<(NaiveTime, usize)> {
     let w = w.trim();
+    let part = |x: Option<&str>| -> (bool, bool) {
+        (
+            matches!(
+                x,
+                Some(
+                    "pm" | "مساء"
+                        | "مساءا"
+                        | "'s avonds"
+                        | "avond"
+                        | "avonds"
+                        | "middags"
+                        | "namiddag"
+                )
+            ),
+            matches!(
+                x,
+                Some("am" | "صباحا" | "صباح" | "ochtend" | "ochtends" | "morgens")
+            ),
+        )
+    };
     let (body, pm, am) = if let Some(b) = w.strip_suffix("pm") {
         (b, true, false)
     } else if let Some(b) = w.strip_suffix("am") {
@@ -191,15 +225,31 @@ fn time_of(w: &str, next: Option<&str>, explicit: bool) -> Option<(NaiveTime, bo
     } else {
         (w, false, false)
     };
-    let next_pm = matches!(next, Some("pm" | "مساء" | "مساءا" | "'s avonds" | "avond"));
-    let next_am = matches!(next, Some("am" | "صباحا" | "صباح" | "ochtend"));
-    let (h, m) = match body.split_once([':', '.', 'h']) {
-        Some((h, m)) => (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?),
+    let (mut next_pm, mut next_am) = part(next);
+    let mut used = usize::from(next_pm || next_am);
+    if next == Some("uur") && !(next_pm || next_am) {
+        (next_pm, next_am) = part(after);
+        if next_pm || next_am {
+            used = 2;
+        }
+    }
+    // `9u`, `9h`: the letter alone makes it a time.
+    let marked = body.len() > 1
+        && body.ends_with(['u', 'h'])
+        && body[..body.len() - 1].chars().all(|c| c.is_ascii_digit());
+    let body = if marked {
+        &body[..body.len() - 1]
+    } else {
+        body
+    };
+    let explicit = explicit || marked || matches!(next, Some("uur"));
+    let (h, m, minutes) = match body.split_once([':', '.', 'h', 'u']) {
+        Some((h, m)) => (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?, true),
         None => {
             if !(explicit || pm || am) {
                 return None;
             }
-            (body.parse::<u32>().ok()?, 0)
+            (body.parse::<u32>().ok()?, 0, false)
         }
     };
     if !(explicit || pm || am || body.contains(':')) {
@@ -212,7 +262,10 @@ fn time_of(w: &str, next: Option<&str>, explicit: bool) -> Option<(NaiveTime, bo
     if (am || next_am) && h == 12 {
         h = 0;
     }
-    Some((NaiveTime::from_hms_opt(h, m, 0)?, next_pm || next_am))
+    if !(pm || am || next_pm || next_am || minutes) && (1..=6).contains(&h) {
+        h += 12;
+    }
+    Some((NaiveTime::from_hms_opt(h, m, 0)?, used))
 }
 
 /// Finds a date (and time and recurrence) in `text`.
@@ -293,12 +346,21 @@ pub fn parse_natural_date(text: &str, lang: &str, now_ms: i64) -> Option<Natural
         if time.is_none() {
             let lead = matches!(w, "at" | "om" | "الساعه" | "ساعه" | "@");
             let (k, explicit) = if lead { (i + 1, true) } else { (i, false) };
+            // "'s" of "'s avonds" is a word of its own; look past it.
+            let after = if get(k + 2) == Some("s") {
+                k + 3
+            } else {
+                k + 2
+            };
             if let Some(tw) = get(k)
-                && let Some((t, used_next)) = time_of(tw, get(k + 1), explicit)
+                && let Some((t, used)) = time_with_part(tw, get(k + 1), get(after), explicit)
             {
                 let mut end = ws[k].end;
                 let mut j = k + 1;
-                if matches!(get(k + 1), Some("uur")) || used_next {
+                if used == 2 {
+                    end = ws[after].end;
+                    j = after + 1;
+                } else if matches!(get(k + 1), Some("uur")) || used == 1 {
                     end = ws[k + 1].end;
                     j = k + 2;
                 }
@@ -640,6 +702,31 @@ mod tests {
             None,
             "next Tuesday",
         );
+        check("Call at 5", "en", "2026-10-25", Some("17:00"), None, "at 5");
+        check(
+            "Run at 6am",
+            "en",
+            "2026-10-25",
+            Some("06:00"),
+            None,
+            "at 6am",
+        );
+        check(
+            "Train at 5:30",
+            "en",
+            "2026-10-25",
+            Some("05:30"),
+            None,
+            "at 5:30",
+        );
+        check(
+            "Lunch at 12",
+            "en",
+            "2026-10-25",
+            Some("12:00"),
+            None,
+            "at 12",
+        );
         assert!(parse_natural_date("Nothing here", "en", now()).is_none());
     }
 
@@ -701,6 +788,56 @@ mod tests {
             None,
             "volgende week",
         );
+        // Belgian and short forms (M6 follow-up): the time is kept.
+        check(
+            "Tandarts morgen 9u",
+            "nl",
+            "2026-10-26",
+            Some("09:00"),
+            None,
+            "morgen 9u",
+        );
+        check(
+            "Les morgen om 9u30",
+            "nl",
+            "2026-10-26",
+            Some("09:30"),
+            None,
+            "morgen om 9u30",
+        );
+        check(
+            "Bellen morgen 10 uur",
+            "nl",
+            "2026-10-26",
+            Some("10:00"),
+            None,
+            "morgen 10 uur",
+        );
+        // A bare hour from 1 to 6 is in the afternoon.
+        check(
+            "Sport vrijdag om 5 uur",
+            "nl",
+            "2026-10-30",
+            Some("17:00"),
+            None,
+            "vrijdag om 5 uur",
+        );
+        check(
+            "Opstaan morgen om 5 uur 's ochtends",
+            "nl",
+            "2026-10-26",
+            Some("05:00"),
+            None,
+            "morgen om 5 uur 's ochtends",
+        );
+        check(
+            "Film vrijdag om 8 uur 's avonds",
+            "nl",
+            "2026-10-30",
+            Some("20:00"),
+            None,
+            "vrijdag om 8 uur 's avonds",
+        );
         check(
             "Afval elke week",
             "nl",
@@ -717,7 +854,7 @@ mod tests {
             "اتصل بأمي غداً الساعة 5",
             "ar",
             "2026-10-26",
-            Some("05:00"),
+            Some("17:00"),
             None,
             "غداً الساعة 5",
         );
@@ -762,6 +899,22 @@ mod tests {
             "كل اثنين",
         );
         check("درس بعد غد", "ar", "2026-10-27", None, None, "بعد غد");
+        check(
+            "موعد غداً الساعة ٩",
+            "ar",
+            "2026-10-26",
+            Some("09:00"),
+            None,
+            "غداً الساعة ٩",
+        );
+        check(
+            "رياضة غداً الساعة 5 صباحاً",
+            "ar",
+            "2026-10-26",
+            Some("05:00"),
+            None,
+            "غداً الساعة 5 صباحاً",
+        );
         check(
             "تقرير اليوم الساعة 14:30",
             "ar",

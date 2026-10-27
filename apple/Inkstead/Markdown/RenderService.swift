@@ -77,6 +77,27 @@ final class RenderService: NSObject, WKNavigationDelegate {
     func mathImage(html: String, fontSize: CGFloat, color: UIColor, display: Bool, key: String) async -> UIImage? {
         let cacheKey = "\(key)@\(fontSize)" as NSString
         if let image = images.object(forKey: cacheKey) { return image }
+        // One snapshot at a time: the page has one snapshot box, and two
+        // formulas drawn at once would both get the last one's picture.
+        return await serialized { [self] in
+            if let image = images.object(forKey: cacheKey) { return image }
+            return await drawMath(html: html, fontSize: fontSize, color: color, cacheKey: cacheKey)
+        }
+    }
+
+    private var snapshotTail: Task<Void, Never>?
+
+    private func serialized(_ work: @escaping @MainActor () async -> UIImage?) async -> UIImage? {
+        let previous = snapshotTail
+        let task = Task { @MainActor in
+            await previous?.value
+            return await work()
+        }
+        snapshotTail = Task { _ = await task.value }
+        return await task.value
+    }
+
+    private func drawMath(html: String, fontSize: CGFloat, color: UIColor, cacheKey: NSString) async -> UIImage? {
         guard await ensureReady(), let webView else { return nil }
         let script = """
         let box = document.getElementById('inkstead-snapshot');

@@ -89,6 +89,35 @@ export function settingNumber(lib: InkLibrary, key: string, fallback: number): n
   return raw(lib, key).trim().length === 0 || Number.isNaN(v) ? fallback : v;
 }
 
+/**
+ * The default template of a folder in `templates.folderDefaults` (folder path to template path,
+ * MD-11 step 7): the folder's own, else the nearest folder above, as the core reads it; '' for none.
+ */
+export function folderTemplateIn(json: string, folder: string): string {
+  let map: Record<string, Object> = {};
+  try {
+    const parsed: Object | null = json.length > 0 ? JSON.parse(json) as Object | null : null;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return '';
+    }
+    map = parsed as Record<string, Object>;
+  } catch (e) {
+    return '';
+  }
+  let f = folder.replace(/^\/+|\/+$/g, '');
+  while (true) {
+    const t: Object | undefined = map[f];
+    if (typeof t === 'string' && (t as string).length > 0) {
+      return t as string;
+    }
+    if (f.length === 0) {
+      return '';
+    }
+    const cut = f.lastIndexOf('/');
+    f = cut < 0 ? '' : f.substring(0, cut);
+  }
+}
+
 /** A setting whose value is itself JSON (an array or object), as text; '' when missing. */
 export function settingJson(lib: InkLibrary, key: string): string {
   return raw(lib, key);

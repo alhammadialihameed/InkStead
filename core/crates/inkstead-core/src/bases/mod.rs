@@ -75,6 +75,12 @@ fn note_cache() -> &'static Mutex<NoteCache> {
     CACHE.get_or_init(Mutex::default)
 }
 
+/// Kanban columns seen per base view (see [`Library::base_query`]).
+fn seen_groups() -> &'static Mutex<HashMap<String, Vec<String>>> {
+    static SEEN: OnceLock<Mutex<HashMap<String, Vec<String>>>> = OnceLock::new();
+    SEEN.get_or_init(Mutex::default)
+}
+
 struct RowCtx<'a> {
     note: &'a NoteData,
     formulas: &'a [(String, Expr)],
@@ -660,6 +666,27 @@ impl Library {
                     groups.push(g);
                 }
             }
+            // A column whose last card moved out stays, so the card can
+            // go back (M6): the columns seen for this view while the app
+            // runs are kept until the base itself changes.
+            let key = format!(
+                "{}\u{1f}{source}\u{1f}{}\u{1f}{}",
+                self.root().display(),
+                chosen.name,
+                blake3::hash(text.as_bytes()).to_hex()
+            );
+            let mut seen = seen_groups().lock().unwrap_or_else(|e| e.into_inner());
+            let known = seen.entry(key).or_default();
+            for g in known.iter() {
+                if !groups.contains(g) {
+                    groups.push(g.clone());
+                }
+            }
+            groups.sort_by(|a, b| {
+                let o = expr::compare(&Value::Str(a.clone()), &Value::Str(b.clone()));
+                if group_desc { o.reverse() } else { o }
+            });
+            known.clone_from(&groups);
         }
         let rows = hits
             .into_iter()

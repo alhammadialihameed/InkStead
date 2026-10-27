@@ -43,6 +43,10 @@
     <string name="kb_base_scope_tag">الملاحظات التي تحمل وسمًا</string>
     <string name="kb_choose_template">اختر قالبًا</string>
     <string name="kb_no_templates">لا توجد قوالب بعد</string>
+    <string name="kb_template_folder_default">الافتراضي لهذا المجلد</string>
+    <string name="kb_template_use_for_folder">استخدامه للملاحظات الجديدة في هذا المجلد</string>
+    <string name="kb_template_stop_for_folder">إيقاف استخدامه للملاحظات الجديدة هنا</string>
+    <string name="kb_template_folder_hint">اضغط مطولًا على قالب لاستخدامه لكل ملاحظة جديدة في هذا المجلد.</string>
     <string name="kb_no_templates_body">الملاحظات في المجلد %1$s هي قوالبك. اكتب واحدًا هناك، مع {{date}} أو {{title}} حيث تريد أن تُملأ.</string>
     <string name="kb_template_failed">تعذّر استخدام القالب.</string>
     <string name="kb_template_question">إجابتك</string>

@@ -256,6 +256,132 @@ final class BlockOverlayHost {
     }
 }
 
+// MARK: - Inline formulas
+
+/// Draws the inline `$...$` formulas of live view (MD-13) as pictures on the
+/// room the styler left for them. The source stays in the text under the
+/// picture; the pictures don't take touches, so a tap puts the cursor in the
+/// formula and the styler shows its source again.
+@MainActor
+final class InlineMathHost {
+    weak var textView: UITextView?
+    /// Called when a rendered size differs from the room the styler left.
+    var onSizesChanged: (() -> Void)?
+    private(set) var sizes: [String: CGSize] = [:]
+    private(set) var failed: Set<String> = []
+    private var images: [String: UIImage] = [:]
+    private var pending: Set<String> = []
+    private var placements: [InlineMathPlacement] = []
+    private var views: [UIImageView] = []
+    private var themeKey = ""
+    private var notifyPending = false
+
+    func update(_ placements: [InlineMathPlacement], context: BlockOverlayContext) {
+        let theme = context.theme
+        let key = "\(context.dark)|\(theme.scale)|\(theme.text.description)"
+        if key != themeKey {
+            // A theme change draws every formula again in the new text color.
+            themeKey = key
+            images = [:]
+            pending = []
+        }
+        self.placements = placements
+        let fontSize = Tokens.TypeSize.mdBody * theme.scale
+        let maxHeight = theme.lineHeight(.live, arabic: false)
+        for formula in Set(placements.map(\.formula)) where images[formula] == nil && !pending.contains(formula) {
+            pending.insert(formula)
+            let library = context.library
+            let dark = context.dark
+            let color = theme.text
+            Task { [weak self] in
+                let renderKey = RenderKey.make(kind: "math", source: formula, display: false, dark: dark, library: library)
+                let output = await RenderCache.output(kind: "math", source: formula, display: false, dark: dark, library: library, key: renderKey)
+                var image: UIImage?
+                if output.isValid {
+                    image = await RenderService.shared.mathImage(html: output.markup, fontSize: fontSize, color: color, display: false, key: renderKey)
+                }
+                guard let self, key == self.themeKey else { return }
+                self.pending.remove(formula)
+                guard let image, image.size.width > 0, image.size.height > 0 else {
+                    // KaTeX's error: the source shows instead.
+                    if self.failed.insert(formula).inserted { self.scheduleNotify() }
+                    return
+                }
+                self.failed.remove(formula)
+                self.images[formula] = image
+                let fit = min(1, maxHeight / image.size.height)
+                let size = CGSize(width: ceil(image.size.width * fit), height: image.size.height * fit)
+                if let old = self.sizes[formula], abs(old.width - size.width) <= 0.5 {
+                    self.sizes[formula] = size
+                    self.textView?.setNeedsLayout()
+                } else {
+                    self.sizes[formula] = size
+                    self.scheduleNotify()
+                }
+            }
+        }
+        textView?.setNeedsLayout()
+    }
+
+    private func scheduleNotify() {
+        guard !notifyPending else { return }
+        notifyPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.notifyPending = false
+            self.onSizesChanged?()
+        }
+    }
+
+    /// Puts each picture on its formula's line. Called from the text view's `layoutSubviews`.
+    func layout() {
+        guard let textView, let layoutManager = textView.textLayoutManager,
+              let content = layoutManager.textContentManager else { return }
+        let inset = textView.textContainerInset
+        var used = 0
+        for placement in placements {
+            guard let image = images[placement.formula], let size = sizes[placement.formula],
+                  let location = content.location(content.documentRange.location, offsetBy: placement.range.location),
+                  let fragment = layoutManager.textLayoutFragment(for: location),
+                  fragment.state == .layoutAvailable else { continue }
+            let paragraphStart = content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location)
+            let local = placement.range.location - paragraphStart
+            guard let line = fragment.textLineFragments.first(where: { NSLocationInRange(local, $0.characterRange) })
+                ?? fragment.textLineFragments.last else { continue }
+            let frame = fragment.layoutFragmentFrame
+            let bounds = line.typographicBounds
+            let x = frame.minX + bounds.minX + line.locationForCharacter(at: local).x + inset.left
+            let y = frame.minY + bounds.minY + inset.top + (bounds.height - size.height) / 2
+            let view: UIImageView
+            if used < views.count {
+                view = views[used]
+            } else {
+                view = UIImageView()
+                view.contentMode = .scaleAspectFit
+                view.isUserInteractionEnabled = false
+                // Formulas are always left to right (MD-13).
+                view.semanticContentAttribute = .forceLeftToRight
+                // VoiceOver reads the source text underneath.
+                view.isAccessibilityElement = false
+                textView.addSubview(view)
+                views.append(view)
+            }
+            used += 1
+            if view.image !== image { view.image = image }
+            let rect = CGRect(x: x, y: y, width: size.width, height: size.height)
+            if view.frame != rect { view.frame = rect }
+            view.isHidden = false
+        }
+        for view in views.dropFirst(used) { view.isHidden = true; view.image = nil }
+    }
+
+    func removeAll() {
+        views.forEach { $0.removeFromSuperview() }
+        views = []
+        placements = []
+    }
+}
+
 // MARK: - Formula
 
 final class MathOverlayView: BlockOverlayView {

@@ -136,14 +136,22 @@ private fun headingLineHeight(level: Int) = when (level) {
     else -> InkTokens.LineHeight.mdBody
 }
 
-/** Shows [styled] when it matches the field's text, plain text otherwise. Offsets are unchanged. */
-class MarkdownTransformation(private val styled: AnnotatedString) : VisualTransformation {
+/**
+ * Shows [styled] when it matches the field's text, plain text otherwise. Offsets are unchanged,
+ * except that in live view each of [formulas] stands in for its source (see [InlineMath]).
+ */
+class MarkdownTransformation(
+    private val styled: AnnotatedString,
+    private val formulas: InlineFormulas = InlineFormulas.Empty,
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
-        val shown = if (styled.text == text.text) styled else text
-        return TransformedText(shown, OffsetMapping.Identity)
+        if (styled.text != text.text) return TransformedText(text, OffsetMapping.Identity)
+        val t = text.text
+        val fits = formulas.slots.all { it.end <= t.length && t[it.start] == '$' && t[it.end - 1] == '$' }
+        return if (fits) InlineMath.transform(styled, formulas.slots) else TransformedText(styled, OffsetMapping.Identity)
     }
 
-    override fun equals(other: Any?): Boolean = other is MarkdownTransformation && other.styled == styled
+    override fun equals(other: Any?): Boolean = other is MarkdownTransformation && other.styled == styled && other.formulas === formulas
 
-    override fun hashCode(): Int = styled.hashCode()
+    override fun hashCode(): Int = styled.hashCode() * 31 + System.identityHashCode(formulas)
 }

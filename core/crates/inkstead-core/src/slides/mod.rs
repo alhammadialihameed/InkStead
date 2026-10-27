@@ -2,9 +2,10 @@
 
 //! Slides from a note (MD-20), split the way Obsidian's Slides plugin does:
 //! a line with only `---` starts a new slide; front matter and `---` inside
-//! code are not breaks. Speaker notes come in three forms and are taken out
-//! of the slide: a paragraph starting `Note:` (to the end of the slide), an
-//! `<aside class="notes">` block, and an HTML comment.
+//! code are not breaks. Speaker notes are taken out of the slide: an
+//! Obsidian comment `%% ... %%` (the form Inkstead writes), a paragraph
+//! starting `Note:` (to the end of the slide), an `<aside class="notes">`
+//! block, and an HTML comment.
 
 use crate::error::Result;
 use crate::library::Library;
@@ -79,11 +80,99 @@ pub fn split(text: &str) -> Vec<std::ops::Range<usize>> {
         .collect()
 }
 
+/// Takes `%% ... %%` comments out of `slide` (not inside code fences or
+/// inline code), adding their text to `notes`.
+fn take_percent_notes(slide: &str, notes: &mut Vec<String>) -> String {
+    let mut out = String::with_capacity(slide.len());
+    let mut fence: Option<(char, usize)> = None;
+    let mut open: Option<String> = None;
+    for line in slide.split_inclusive('\n') {
+        if open.is_none() {
+            let t = line.trim_start();
+            if let Some(c) = t.chars().next().filter(|c| *c == '`' || *c == '~') {
+                let n = t.len() - t.trim_start_matches(c).len();
+                if n >= 3 {
+                    match fence {
+                        None => fence = Some((c, n)),
+                        Some((fc, fnn))
+                            if fc == c && n >= fnn && t.trim_start_matches(c).trim().is_empty() =>
+                        {
+                            fence = None
+                        }
+                        _ => {}
+                    }
+                    out.push_str(line);
+                    continue;
+                }
+            }
+            if fence.is_some() {
+                out.push_str(line);
+                continue;
+            }
+        }
+        let mut rest = line;
+        loop {
+            if let Some(note) = open.as_mut() {
+                match rest.find("%%") {
+                    Some(end) => {
+                        note.push_str(&rest[..end]);
+                        let text = note.trim().to_owned();
+                        if !text.is_empty() {
+                            notes.push(text);
+                        }
+                        open = None;
+                        rest = &rest[end + 2..];
+                    }
+                    None => {
+                        note.push_str(rest);
+                        break;
+                    }
+                }
+            } else {
+                // `%%` inside inline code stays.
+                let mut at = None;
+                let mut in_code = false;
+                let b = rest.as_bytes();
+                let mut i = 0;
+                while i < b.len() {
+                    if b[i] == b'`' {
+                        in_code = !in_code;
+                    } else if !in_code && b[i] == b'%' && b.get(i + 1) == Some(&b'%') {
+                        at = Some(i);
+                        break;
+                    }
+                    i += 1;
+                }
+                match at {
+                    Some(start) => {
+                        out.push_str(&rest[..start]);
+                        open = Some(String::new());
+                        rest = &rest[start + 2..];
+                    }
+                    None => {
+                        out.push_str(rest);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    // An unclosed comment runs to the end of the slide, as in Obsidian.
+    if let Some(note) = open {
+        let text = note.trim().to_owned();
+        if !text.is_empty() {
+            notes.push(text);
+        }
+    }
+    out
+}
+
 /// A slide's text without its notes, and the notes.
 pub fn take_notes(slide: &str) -> (String, String) {
     let mut body = String::new();
     let mut notes: Vec<String> = Vec::new();
-    let mut rest = slide;
+    let without_percent = take_percent_notes(slide, &mut notes);
+    let mut rest = without_percent.as_str();
     // HTML comments and asides.
     loop {
         let c = rest.find("<!--");
@@ -234,22 +323,42 @@ mod tests {
     }
 
     #[test]
+    fn percent_comments_are_notes() {
+        let (body, notes) = take_notes("# T\n\nPoint %%say it slowly%%\n");
+        assert_eq!(body, "# T\n\nPoint \n");
+        assert_eq!(notes, "say it slowly");
+        let (body, notes) = take_notes("# T\n%%\nFirst line\nsecond\n%%\nEnd\n");
+        assert_eq!(body, "# T\n\nEnd\n");
+        assert_eq!(notes, "First line\nsecond");
+        // Code keeps its %%; an unclosed comment runs to the end.
+        let (body, notes) =
+            take_notes("`100%%` ok\n```\n%% not a note %%\n```\nText\n%% open\nmore\n");
+        assert_eq!(body, "`100%%` ok\n```\n%% not a note %%\n```\nText\n");
+        assert_eq!(notes, "open\nmore");
+        // With the other forms, in order: %% first, then comments, then Note:.
+        let (_, notes) = take_notes("A %%one%%\n<!-- two -->\nNote: three\n");
+        assert_eq!(notes, "one\n\ntwo\n\nthree");
+    }
+
+    #[test]
     fn deck() {
         let dir = tempfile::tempdir().unwrap();
         let lib = Library::open(dir.path()).unwrap();
-        let text = "---\naspect: 4:3\n---\n# مرحبا\n\nنص عربي\n\n---\n\n# ثانية\nNote: ملاحظة\n";
+        let text = "---\naspect: 4:3\n---\n# مرحبا\n\nنص عربي %%قل مرحبا%%\n\n---\n\n# ثانية\nNote: ملاحظة\n";
         let d = lib.slides("Deck.md", text).unwrap();
         assert_eq!(d.aspect, "4:3");
         assert_eq!(d.theme, "default");
         assert!(d.rtl);
         assert_eq!(d.slides.len(), 2);
         assert!(d.slides[0].html.contains("مرحبا"));
+        assert_eq!(d.slides[0].notes, "قل مرحبا");
+        assert!(!d.slides[0].html.contains("قل مرحبا"));
         assert_eq!(d.slides[1].notes, "ملاحظة");
         assert!(!d.slides[1].html.contains("ملاحظة"));
         let units: Vec<u16> = text.encode_utf16().collect();
         let first =
             String::from_utf16(&units[d.slides[0].start as usize..d.slides[0].end as usize])
                 .unwrap();
-        assert_eq!(first, "# مرحبا\n\nنص عربي");
+        assert_eq!(first, "# مرحبا\n\nنص عربي %%قل مرحبا%%");
     }
 }

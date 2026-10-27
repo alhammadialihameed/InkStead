@@ -43,6 +43,10 @@
     <string name="kb_base_scope_tag">Notities met een tag</string>
     <string name="kb_choose_template">Kies een sjabloon</string>
     <string name="kb_no_templates">Nog geen sjablonen</string>
+    <string name="kb_template_folder_default">Standaard voor deze map</string>
+    <string name="kb_template_use_for_folder">Gebruiken voor nieuwe notities in deze map</string>
+    <string name="kb_template_stop_for_folder">Niet meer gebruiken voor nieuwe notities hier</string>
+    <string name="kb_template_folder_hint">Houd een sjabloon ingedrukt om het voor elke nieuwe notitie in deze map te gebruiken.</string>
     <string name="kb_no_templates_body">Notities in de map %1$s zijn je sjablonen. Schrijf er een, met {{date}} of {{title}} waar de notitie ze moet invullen.</string>
     <string name="kb_template_failed">Het sjabloon kon niet worden gebruikt.</string>
     <string name="kb_template_question">Je antwoord</string>

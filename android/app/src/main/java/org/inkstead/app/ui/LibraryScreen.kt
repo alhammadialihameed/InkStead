@@ -274,7 +274,11 @@ fun LibraryScreen(
             onDismiss = { dialog = null },
         ) { name ->
             dialog = null
-            mutate(open = true) { createNote(folder, name) }
+            // A folder with a default template starts its notes from it (MD-11 step 7).
+            val kb = org.inkstead.app.knowledge.KnowledgeSettings.forApp(context)
+            if (!org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(kb, folder, name)) {
+                mutate(open = true) { createNote(folder, name) }
+            }
         }
         FolderDialog.NewNotebook -> NameDialog(
             title = stringResource(R.string.new_notebook),

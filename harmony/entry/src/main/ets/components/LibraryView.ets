@@ -18,6 +18,8 @@ import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, with
 import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
+import { Knowledge } from '../knowledge/KnowledgeCore';
+import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
@@ -628,7 +630,10 @@ export struct LibraryView {
 
   private newNote(): void {
     try {
-      const item = this.api().createNote(this.folderPath, this.text($r('app.string.untitled_note'), 'Untitled'));
+      const title = this.text($r('app.string.untitled_note'), 'Untitled');
+      // A folder with a default template starts its notes from it (MD-11 step 7).
+      const item = Knowledge.of(getContext(this)).createNoteWithFolderDefault(this.folderPath, title,
+        langOf(AppSettings.languageTag())) ?? this.api().createNote(this.folderPath, title);
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {

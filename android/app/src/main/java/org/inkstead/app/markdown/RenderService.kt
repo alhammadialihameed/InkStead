@@ -38,6 +38,9 @@ data class RenderResult(
     val width: Float = 0f,
     val height: Float = 0f,
     val error: String? = null,
+    /** Inline formulas: the baseline below the top in CSS pixels, and the drawn image as base64 PNG. */
+    val baseline: Float = 0f,
+    val png: String? = null,
 ) {
     fun toJson(): String = JSONObject().apply {
         put("ok", ok)
@@ -46,6 +49,8 @@ data class RenderResult(
         put("w", width.toDouble())
         put("h", height.toDouble())
         error?.let { put("error", it) }
+        if (baseline > 0f) put("b", baseline.toDouble())
+        png?.let { put("png", it) }
     }.toString()
 
     companion object {
@@ -58,6 +63,8 @@ data class RenderResult(
                 width = o.optDouble("w", 0.0).toFloat(),
                 height = o.optDouble("h", 0.0).toFloat(),
                 error = o.optString("error").takeIf { o.has("error") },
+                baseline = o.optDouble("b", 0.0).toFloat(),
+                png = o.optString("png").takeIf { o.has("png") },
             )
         }.getOrNull()
 
@@ -123,6 +130,8 @@ class RenderService private constructor(private val app: Context) {
                     view.evaluateJavascript(ADAPTER_JS) { ready.complete(true) }
                 }
             }
+            // Transparent, so an inline formula drawn from it has no background (see mathImage).
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             translationX = -100_000f
             alpha = 0f
             isFocusable = false
@@ -172,6 +181,60 @@ class RenderService private constructor(private val app: Context) {
     suspend fun math(source: String, display: Boolean, macros: String, fontPx: Float): RenderResult =
         call({ id -> "window.__ink.math(${q(id)}, ${q(MathSource.prepare(source))}, $display, ${q(macros)}, $fontPx)" }, MATH_TIMEOUT_MS)
 
+    /**
+     * An inline formula (MD-13) drawn to a bitmap: KaTeX (not display mode) in [colorCss] at
+     * [fontPx] CSS pixels, laid out on the hidden page and drawn from the WebView at its own
+     * scale, so one CSS pixel is [density] bitmap pixels. The result has the PNG and the
+     * baseline; not ok when KaTeX fails or the page could not be drawn.
+     */
+    suspend fun mathImage(source: String, macros: String, fontPx: Float, colorCss: String, density: Float): RenderResult = lock.withLock {
+        val ok = withTimeoutOrNull(PAGE_TIMEOUT_MS) { ready.await() } ?: false
+        if (!ok) return RenderResult(ok = false, error = "unavailable")
+        val id = "r" + ids.incrementAndGet()
+        val result = CompletableDeferred<String>()
+        pending[id] = result
+        val script = "window.__ink.mathInline(${q(id)}, ${q(MathSource.prepare(source))}, ${q(macros)}, $fontPx, ${q(colorCss)})"
+        withContext(Dispatchers.Main) { web?.evaluateJavascript(script, null) }
+        val json = withTimeoutOrNull(MATH_TIMEOUT_MS) { result.await() }
+        pending.remove(id)
+        val laid = json?.let { RenderResult.fromJson(it) } ?: return RenderResult.TooLarge
+        if (!laid.ok || laid.width <= 0f || laid.height <= 0f) return laid
+        val png = withContext(Dispatchers.Main) {
+            val view = web ?: return@withContext null
+            // Wait until the WebView's drawing shows the new formula.
+            withTimeoutOrNull(VISUAL_TIMEOUT_MS) {
+                val drawn = CompletableDeferred<Unit>()
+                view.postVisualStateCallback(ids.incrementAndGet().toLong(), object : WebView.VisualStateCallback() {
+                    override fun onComplete(requestId: Long) {
+                        drawn.complete(Unit)
+                    }
+                })
+                drawn.await()
+            }
+            val w = kotlin.math.ceil(laid.width * density).toInt().coerceIn(1, PAGE_WIDTH)
+            val h = kotlin.math.ceil(laid.height * density).toInt().coerceIn(1, PAGE_HEIGHT)
+            val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            runCatching { view.draw(android.graphics.Canvas(bitmap)) }.getOrNull() ?: return@withContext null
+            if (!hasInk(bitmap)) return@withContext null
+            withContext(Dispatchers.Default) {
+                val out = java.io.ByteArrayOutputStream()
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+            }
+        } ?: return RenderResult(ok = false, error = "unavailable")
+        laid.copy(png = png)
+    }
+
+    /** False for a bitmap with nothing drawn on it (the page was not ready to be drawn). */
+    private fun hasInk(bitmap: android.graphics.Bitmap): Boolean {
+        val row = IntArray(bitmap.width)
+        for (y in 0 until bitmap.height) {
+            bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+            if (row.any { (it ushr 24) != 0 }) return true
+        }
+        return false
+    }
+
     /** Mermaid with the theme variables in [themeJson] (Mermaid's `base` theme). */
     suspend fun mermaid(source: String, themeJson: String): RenderResult =
         call({ id -> "window.__ink.mermaid(${q(id)}, ${q(source)}, ${q(themeJson)})" }, MERMAID_TIMEOUT_MS)
@@ -187,6 +250,7 @@ class RenderService private constructor(private val app: Context) {
         private const val PAGE_HEIGHT = 900
         private const val PAGE_TIMEOUT_MS = 8_000L
         private const val MATH_TIMEOUT_MS = 2_000L
+        private const val VISUAL_TIMEOUT_MS = 500L
 
         /** "Diagram too large to render" after 5 seconds (MD-14). */
         private const val MERMAID_TIMEOUT_MS = 5_000L
@@ -239,9 +303,26 @@ class RenderService private constructor(private val app: Context) {
                   try {
                     var html = katex.renderToString(src, { displayMode: display, throwOnError: true, output: 'htmlAndMathml',
                       macros: JSON.parse(macros || '{}'), trust: false, strict: 'ignore' });
-                    var s = stage(); s.style.fontSize = size + 'px'; s.innerHTML = html;
+                    var s = stage(); s.style.fontSize = size + 'px'; s.style.padding = '0'; s.style.color = ''; s.innerHTML = html;
                     var r = s.getBoundingClientRect();
                     reply(id, { ok: true, html: html, w: r.width, h: r.height });
+                  } catch (e) { reply(id, { ok: false, error: String((e && e.message) || e) }); }
+                },
+                // An inline formula laid out at the page's top left for the app to draw (mathImage).
+                mathInline: function (id, src, macros, size, color) {
+                  try {
+                    var html = katex.renderToString(src, { displayMode: false, throwOnError: true, output: 'htmlAndMathml',
+                      macros: JSON.parse(macros || '{}'), trust: false, strict: 'ignore' });
+                    var s = stage(); s.style.fontSize = size + 'px'; s.style.color = color;
+                    s.style.padding = '2px'; s.style.background = 'transparent'; s.style.direction = 'ltr';
+                    s.innerHTML = html + '<span style="display:inline-block;width:0;height:0;vertical-align:baseline"></span>';
+                    void s.offsetWidth;
+                    // Measure once KaTeX's fonts are in, or the drawing would use a fallback font.
+                    document.fonts.ready.then(function () {
+                      var r = s.getBoundingClientRect();
+                      var mark = s.lastChild.getBoundingClientRect();
+                      reply(id, { ok: true, html: html, w: r.width, h: r.height, b: mark.top - r.top });
+                    });
                   } catch (e) { reply(id, { ok: false, error: String((e && e.message) || e) }); }
                 },
                 mermaid: function (id, src, theme) {

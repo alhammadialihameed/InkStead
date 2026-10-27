@@ -27,6 +27,9 @@ use crate::templates::format::Locale;
 use crate::templates::{Expand, expand, local_time, obsidian, setting_json, setting_str};
 use crate::tree::{ItemKind, LibraryItem};
 
+mod lines;
+pub(crate) use lines::separate_joined_lines;
+
 /// The folder for daily notes in a library that is not a vault.
 pub const DEFAULT_FOLDER: &str = "Daily notes";
 /// The default name format (Moment tokens).
