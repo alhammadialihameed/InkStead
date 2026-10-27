@@ -638,9 +638,19 @@ extension NotebookEditorModel: InkCanvasDelegate {
     func canvasErase(path: [InkSample], radius: Float, partial: Bool) -> InkPageChange {
         guard let page, !path.isEmpty else { return InkPageChange() }
         do {
-            let change = try partial
-                ? page.erasePartial(along: path, radius: radius)
-                : page.eraseStrokes(along: path, radius: radius)
+            // The M4 core takes the eraser filter (PEN-11); the preview on the
+            // canvas applies it too, so both erase the same strokes.
+            let change: InkPageChange
+            if let board {
+                let filter = eraserFilter
+                change = try partial
+                    ? board.erasePartialFiltered(along: path, radius: radius, filter: filter)
+                    : board.eraseStrokesFiltered(along: path, radius: radius, filter: filter)
+            } else {
+                change = try partial
+                    ? page.erasePartial(along: path, radius: radius)
+                    : page.eraseStrokes(along: path, radius: radius)
+            }
             strokeCount = max(0, strokeCount + change.added.count - change.removed.count)
             refreshUndoState()
             if !change.isEmpty { markEdited() }

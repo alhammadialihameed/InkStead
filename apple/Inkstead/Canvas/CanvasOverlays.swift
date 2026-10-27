@@ -24,11 +24,14 @@ struct MinimapView: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(colors.surfaceRaised)
-                if let image {
+                if let image, !box.isEmpty {
+                    // The core's minimap covers the content box only; place it
+                    // where that box sits in the world, next to the viewport.
+                    let content = mapped(box)
                     Image(uiImage: image)
                         .resizable()
-                        .scaledToFit()
-                        .frame(width: size.width, height: size.height)
+                        .frame(width: max(1, content.width), height: max(1, content.height))
+                        .offset(x: content.minX, y: content.minY)
                 }
                 let view = viewportRect
                 Rectangle()
@@ -71,12 +74,14 @@ struct MinimapView: View {
         min(size.width / max(world.width, 1), size.height / max(world.height, 1))
     }
 
-    private var viewportRect: CGRect {
+    private var viewportRect: CGRect { mapped(model.viewport) }
+
+    /// A rectangle in page space, in minimap points.
+    private func mapped(_ rect: CGRect) -> CGRect {
         let w = world
         let s = scale
         let inset = CGPoint(x: (size.width - w.width * s) / 2, y: (size.height - w.height * s) / 2)
-        let v = model.viewport
-        return CGRect(x: inset.x + (v.minX - w.minX) * s, y: inset.y + (v.minY - w.minY) * s, width: v.width * s, height: v.height * s)
+        return CGRect(x: inset.x + (rect.minX - w.minX) * s, y: inset.y + (rect.minY - w.minY) * s, width: rect.width * s, height: rect.height * s)
     }
 
     private func jump(to point: CGPoint) {
@@ -94,8 +99,10 @@ struct MinimapView: View {
             image = nil
             return
         }
-        image = svg.image(size: size, background: .clear)
         if box.isEmpty { box = svg.viewBox }
+        // Rendered with the content's own aspect, so it is not stretched when placed.
+        let fit = min(size.width / max(svg.viewBox.width, 1), size.height / max(svg.viewBox.height, 1))
+        image = svg.image(size: CGSize(width: max(1, svg.viewBox.width * fit), height: max(1, svg.viewBox.height * fit)), background: .clear)
     }
 }
 

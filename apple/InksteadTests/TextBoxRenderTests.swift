@@ -26,6 +26,24 @@ final class TextBoxRenderTests: XCTestCase {
     }
     #endif
 
+    /// `dir` `auto` follows each paragraph's first strong letter, whatever
+    /// the app's language, as on Android (FIRSTSTRONG_LTR).
+    func testAutoDirectionFollowsTheText() throws {
+        let object = try XCTUnwrap(InkObject(fields: [
+            "id": "o-2", "type": "text", "layer": "", "z": "a0", "x": 0, "y": 0, "w": 240, "h": 0, "rot": 0,
+            "md": "Call the plumber\nاتصل بأحمد", "locked": false,
+            "style": ["align": "start", "dir": "auto", "font": "system", "size": 14],
+        ]))
+        let text = TextBoxLayout.attributed(object, spans: nil)
+        let string = text.string as NSString
+        let english = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual(english.baseWritingDirection, .leftToRight)
+        XCTAssertEqual(english.alignment, .left)
+        let arabic = try XCTUnwrap(text.attribute(.paragraphStyle, at: string.length - 1, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual(arabic.baseWritingDirection, .rightToLeft)
+        XCTAssertEqual(arabic.alignment, .right)
+    }
+
     private func check(_ context: CanvasRenderContext) throws {
         let object = try XCTUnwrap(InkObject(fields: [
             "id": "o-1", "type": "text", "layer": "", "z": "a0", "x": 160, "y": 90, "w": 240, "h": 0, "rot": 0,

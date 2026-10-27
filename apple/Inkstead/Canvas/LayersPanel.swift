@@ -36,7 +36,12 @@ struct LayersPanel: View {
                     }
                     .onMove(perform: move)
                 } footer: {
-                    Text(canvas: "Hidden layers are skipped by the eraser and the lasso.")
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        Text(canvas: "Hidden layers are skipped by the eraser and the lasso.")
+                        if !model.canAddLayer {
+                            Text(canvas: "A notebook has at most 64 layers.")
+                        }
+                    }
                 }
 
                 if !deleted.isEmpty {
@@ -72,7 +77,11 @@ struct LayersPanel: View {
                         .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .disabled(!model.canAddLayer)
                 .padding(Tokens.Spacing.s3)
+                // Opaque down to the screen edge, so a long list (64 layers)
+                // does not show through under the button.
+                .background(colors.surface.ignoresSafeArea(edges: .bottom))
                 .accessibilityIdentifier("layers.add")
             }
             .alert(CanvasL10n.tr("Rename layer"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
