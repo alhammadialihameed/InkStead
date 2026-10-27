@@ -262,6 +262,14 @@ export function pictureOf(o: Json): PictureModel {
     p.flip = flip === 'h' || flip === 'both';
     p.flipV = flip === 'v' || flip === 'both';
   }
+  // The apps write flipH and flipV; the core's flip (a mirror transform) also
+  // flips horizontally, so flip and flipH together cancel out.
+  if (o['flipH'] === true) {
+    p.flip = !p.flip;
+  }
+  if (o['flipV'] === true) {
+    p.flipV = true;
+  }
   p.opacity = Math.max(0, Math.min(1, jNum(o, 'opacity', 1)));
   p.radius = Math.max(0, jNum(o, 'radius', 0));
   p.alt = jStr(o, 'alt', '');
