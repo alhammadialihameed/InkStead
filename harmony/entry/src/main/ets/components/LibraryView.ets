@@ -21,7 +21,7 @@ import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
-import { canvasLibraryOf, PlannerSpec } from '../canvas/CanvasApi';
+import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
 
 const UNDO_MS = 10000;
@@ -386,14 +386,12 @@ export struct LibraryView {
         .onClick(() => this.newNotebook())
       MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
         .onClick(() => this.newNote())
-      if (canvasLibraryOf(this.api().raw()) !== undefined) {
-        MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
-          .onClick(() => this.newWhiteboard())
-        MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
-          .onClick(() => {
-            this.plannerOpen = true;
-          })
-      }
+      MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
+        .onClick(() => this.newWhiteboard())
+      MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
+        .onClick(() => {
+          this.plannerOpen = true;
+        })
       MenuItem({ content: $r('app.string.folder') })
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
       MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
@@ -608,12 +606,8 @@ export struct LibraryView {
   }
 
   private newWhiteboard(): void {
-    const lib = canvasLibraryOf(this.api().raw());
-    if (lib === undefined) {
-      return;
-    }
     try {
-      const item = lib.createWhiteboard(this.folderPath, this.text($r('app.string.untitled_whiteboard'), 'Whiteboard'));
+      const item = this.api().raw().createWhiteboard(this.folderPath, this.text($r('app.string.untitled_whiteboard'), 'Whiteboard'));
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {
@@ -622,13 +616,9 @@ export struct LibraryView {
   }
 
   private newPlanner(spec: PlannerSpec): void {
-    const lib = canvasLibraryOf(this.api().raw());
     this.plannerOpen = false;
-    if (lib === undefined) {
-      return;
-    }
     try {
-      const item = lib.createPlanner(this.folderPath, spec);
+      const item = this.api().raw().createPlanner(this.folderPath, spec);
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {

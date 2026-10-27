@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { InkPoint } from 'libinkstead_ohos.so';
-import { CanvasLibrary, canvasLibraryOf } from '../main/ets/canvas/CanvasApi';
+import { CanvasLibrary } from '../main/ets/canvas/CanvasApi';
 import { CanvasInput } from '../main/ets/canvas/CanvasInput';
 import { ToolSettings } from '../main/ets/canvas/ToolSettings';
 import { StubLibrary } from '../main/ets/core/StubCore';
@@ -16,7 +16,7 @@ export default function inkBlockTest() {
   describe('InkBlock', () => {
     it('drawsSavesAndGrows', 0, () => {
       const library = new StubLibrary();
-      const lib = canvasLibraryOf(library) as CanvasLibrary;
+      const lib: CanvasLibrary = library;
       const info = lib.createInkBlock('Biology/Cells.md', 600, 200, 'blank');
       expect(info.inkjPath.indexOf('Biology/_ink/Cells-')).assertEqual(0);
       expect(info.embed.indexOf('![[Cells-')).assertEqual(0);

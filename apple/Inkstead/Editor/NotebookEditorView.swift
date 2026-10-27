@@ -130,6 +130,15 @@ struct NotebookEditorView: View {
             guard let change, change.concerns(store?.presentedPath) else { return }
             model.pullRemoteChanges()
         }
+        // While sync is on, strokes from other devices also show without a
+        // document event (a missed event left the page stale until reopened).
+        .task(id: (store?.syncInfo.phase ?? .off) != .off) {
+            guard let phase = store?.syncInfo.phase, phase != .off else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                model.pullRemoteStrokes()
+            }
+        }
         .onChange(of: store?.settingsRevision) { _, _ in
             model.reloadPresets()
         }

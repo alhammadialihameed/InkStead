@@ -747,7 +747,8 @@ extension NotebookEditorModel {
     }
 
     func toggleCheckbox(_ object: InkObject) {
-        updateObject(object.id, ["checked": !(object.bool("checked") ?? false)])
+        guard let board else { return }
+        run { try board.toggleCheckbox(object.id) }
     }
 
     /// A frame on a whiteboard (PAG-13).
@@ -1135,12 +1136,17 @@ extension NotebookEditorModel {
     }
 
     func refreshEvents(for info: InkPageInfo) {
-        guard let art = templateArt, !art.slots.isEmpty, CanvasSettings.shared.showsAppointments(notebookID) else {
+        guard let art = templateArt, !art.slots.isEmpty else {
             canvas?.pageView.setEvents([])
             return
         }
+        // The library's own agenda always shows; the system calendar when the
+        // user turned on appointments for this planner.
+        let system = CanvasSettings.shared.showsAppointments(notebookID)
         let calendars = CanvasSettings.shared.plannerCalendars(notebookID)
-        PlannerCalendar.shared.events(for: art.slots, calendars: calendars) { [weak self] chips in
+        PlannerCalendar.shared.events(
+            for: art.slots, calendars: calendars, system: system, knowledge: library.knowledge
+        ) { [weak self] chips in
             guard self?.currentPage?.id == info.id else { return }
             self?.canvas?.pageView.setEvents(chips)
         }

@@ -7,6 +7,7 @@ import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.knowledge.AgendaItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -87,5 +88,24 @@ class PlannerEventsTest {
         val art = canvasNb.templateArt(day)!!
         assertTrue(art.hotspots.isNotEmpty())
         assertTrue(art.hotspots.all { h -> pages.any { it.id == h.pageId } })
+    }
+
+    @Test
+    fun agendaItemsBecomeEventsOnTheirDay() {
+        val items = listOf(
+            AgendaItem(date = "2027-03-10", start = "09:00", end = "10:30", title = "Lecture", source = "calendar", path = "calendar.txt", line = 3),
+            AgendaItem(date = "2027-03-10", start = "14:00", title = "Call", source = "markdown", path = "Plan.md", line = 1),
+            AgendaItem(date = "2027-03-11", title = "Essay due", source = "markdown", path = "Plan.md", line = 2),
+            AgendaItem(date = "not a date", title = "Broken", source = "calendar", path = "calendar.txt", line = 9),
+        )
+        val events = AgendaEvents.of(items, zone)
+        assertEquals(3, events.size)
+        assertEquals(at("2027-03-10", 9), events[0].startMs)
+        assertEquals(at("2027-03-10", 10, 30), events[0].endMs)
+        assertEquals(at("2027-03-10", 14, 30), events[1].endMs)
+        assertTrue(events[2].allDay)
+        assertTrue(events.all { it.id < 0 })
+        val week = PlannerEvents.range("2027-W10", zone)!!
+        assertEquals("2027-03-08" to "2027-03-14", AgendaEvents.dates(week, zone))
     }
 }

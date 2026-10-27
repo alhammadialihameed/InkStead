@@ -2,14 +2,18 @@
 
 //! Moment.js date formats (MD-11 step 5), our own implementation on
 //! chrono, with English, Dutch and Arabic names as Moment's `en`, `nl` and
-//! `ar` locales give them. Arabic uses Western digits unless the language
-//! is `ar-arab` (or carries `-u-nu-arab`), which gives Eastern Arabic ones.
+//! `ar-iq` locales give them (month and weekday names come from the shared
+//! table in `crate::datenames`). Arabic uses Western digits unless the
+//! language is `ar-arab` (or carries `-u-nu-arab`), which gives Eastern
+//! Arabic ones.
 //!
 //! Tokens: `YYYY YY Y M MM MMM MMMM Mo D DD Do DDD DDDD DDDo d do dd ddd dddd
 //! e E H HH h hh k kk m mm s ss S SS SSS A a W WW Wo w ww wo gg gggg GG GGGG
 //! Q Qo X x Z ZZ`, text in `[ ]` and `\` before one character as literals.
 
 use chrono::{DateTime, Datelike, FixedOffset, NaiveDate, Timelike};
+
+use crate::datenames::{self, NameLang};
 
 /// The three app languages.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,50 +49,7 @@ impl Locale {
     }
 
     pub fn months(&self) -> [&'static str; 12] {
-        match self.lang {
-            Lang::En => [
-                "January",
-                "February",
-                "March",
-                "April",
-                "May",
-                "June",
-                "July",
-                "August",
-                "September",
-                "October",
-                "November",
-                "December",
-            ],
-            Lang::Nl => [
-                "januari",
-                "februari",
-                "maart",
-                "april",
-                "mei",
-                "juni",
-                "juli",
-                "augustus",
-                "september",
-                "oktober",
-                "november",
-                "december",
-            ],
-            Lang::Ar => [
-                "يناير",
-                "فبراير",
-                "مارس",
-                "أبريل",
-                "مايو",
-                "يونيو",
-                "يوليو",
-                "أغسطس",
-                "سبتمبر",
-                "أكتوبر",
-                "نوفمبر",
-                "ديسمبر",
-            ],
-        }
+        datenames::months(self.name_lang())
     }
 
     pub fn months_short(&self) -> [&'static str; 12] {
@@ -106,50 +67,27 @@ impl Locale {
 
     /// Sunday first.
     pub fn weekdays(&self) -> [&'static str; 7] {
-        match self.lang {
-            Lang::En => [
-                "Sunday",
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-            ],
-            Lang::Nl => [
-                "zondag",
-                "maandag",
-                "dinsdag",
-                "woensdag",
-                "donderdag",
-                "vrijdag",
-                "zaterdag",
-            ],
-            Lang::Ar => [
-                "الأحد",
-                "الإثنين",
-                "الثلاثاء",
-                "الأربعاء",
-                "الخميس",
-                "الجمعة",
-                "السبت",
-            ],
-        }
+        datenames::sunday_first(datenames::weekdays(self.name_lang()))
     }
 
     pub fn weekdays_short(&self) -> [&'static str; 7] {
         match self.lang {
             Lang::En => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
             Lang::Nl => ["zo.", "ma.", "di.", "wo.", "do.", "vr.", "za."],
-            Lang::Ar => ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
+            Lang::Ar => ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"],
         }
     }
 
     pub fn weekdays_min(&self) -> [&'static str; 7] {
+        datenames::sunday_first(datenames::weekdays_min(self.name_lang()))
+    }
+
+    /// The row of the shared name table (`crate::datenames`).
+    fn name_lang(&self) -> NameLang {
         match self.lang {
-            Lang::En => ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"],
-            Lang::Nl => ["zo", "ma", "di", "wo", "do", "vr", "za"],
-            Lang::Ar => ["ح", "ن", "ث", "ر", "خ", "ج", "س"],
+            Lang::En => NameLang::En,
+            Lang::Nl => NameLang::Nl,
+            Lang::Ar => NameLang::Ar,
         }
     }
 
@@ -532,8 +470,8 @@ mod tests {
             ("YY", ["26", "26", "26"]),
             ("M", ["10", "10", "10"]),
             ("MM", ["10", "10", "10"]),
-            ("MMM", ["Oct", "okt.", "أكتوبر"]),
-            ("MMMM", ["October", "oktober", "أكتوبر"]),
+            ("MMM", ["Oct", "okt.", "تشرين الأول"]),
+            ("MMMM", ["October", "oktober", "تشرين الأول"]),
             ("D", ["25", "25", "25"]),
             ("DD", ["25", "25", "25"]),
             ("Do", ["25th", "25ste", "25"]),
@@ -575,7 +513,7 @@ mod tests {
     fn longer_formats_and_digits() {
         assert_eq!(f("dddd D MMMM YYYY", "en"), "Sunday 25 October 2026");
         assert_eq!(f("dddd D MMMM YYYY", "nl"), "zondag 25 oktober 2026");
-        assert_eq!(f("dddd D MMMM YYYY", "ar"), "الأحد 25 أكتوبر 2026");
+        assert_eq!(f("dddd D MMMM YYYY", "ar"), "الأحد 25 تشرين الأول 2026");
         assert_eq!(f("YYYY-MM-DD", "ar-arab"), "٢٠٢٦-١٠-٢٥");
         assert_eq!(f("HH:mm", "en"), "14:32");
         assert_eq!(f("\\[YYYY\\]", "en"), "[2026]");

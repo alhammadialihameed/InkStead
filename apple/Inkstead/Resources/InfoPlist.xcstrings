@@ -32,19 +32,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يستخدم Inkstead الكاميرا فقط لقراءة رمز الإقران الظاهر على جهازك الآخر."
+            "value" : "يستخدم Inkstead الكاميرا لالتقاط صور لصفحاتك ولقراءة رمز الإقران الظاهر على جهازك الآخر."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead uses the camera only to read the pairing code shown on your other device."
+            "value" : "Inkstead uses the camera to take photos for your pages and to read the pairing code shown on your other device."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead gebruikt de camera alleen om de koppelcode op je andere apparaat te lezen."
+            "value" : "Inkstead gebruikt de camera om foto's voor je pagina's te maken en om de koppelcode op je andere apparaat te lezen."
           }
         }
       }

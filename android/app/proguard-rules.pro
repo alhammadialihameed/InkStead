@@ -28,11 +28,13 @@
 -keep class * implements org.inkstead.core.** { *; }
 -keep class uniffi.** { *; }
 -keep class * implements uniffi.** { *; }
-# CoreBridge and DocumentBridge load the adapters by name ("…INSTANCE" field), and read
-# coreVersion() from the bindings' file class by name. libinkstead_ffi.so and libpdfium.so are
+# CoreBridge, DocumentBridge, KnowledgeBridge and CanvasBridge load the adapters by name
+# ("…INSTANCE" field), and read coreVersion() from the bindings' file class by name. libinkstead_ffi.so and libpdfium.so are
 # loaded by JNA by library name; R8 does not touch jniLibs.
 -keep class org.inkstead.app.core.NativeCore { *; }
 -keep class org.inkstead.app.core.NativeDocuments { *; }
+-keep class org.inkstead.app.core.NativeCanvas { *; }
+-keep class org.inkstead.app.knowledge.NativeKnowledge { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 

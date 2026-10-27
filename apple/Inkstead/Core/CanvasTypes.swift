@@ -527,6 +527,8 @@ protocol CanvasPageBackend: AnyObject {
     func updateObject(_ id: String, patch: String) throws -> InkPageChange
     func objectText(_ id: String, cell: String?) throws -> String
     func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws
+    /// Ticks or clears a checkbox (PAG-21). One undo step.
+    func toggleCheckbox(_ id: String) throws -> InkPageChange
     func tableEdit(_ id: String, op: String, index: Int, to: Int) throws -> InkPageChange
     func tableMarkdown(_ id: String) throws -> String
     func tableTSV(_ id: String) throws -> String

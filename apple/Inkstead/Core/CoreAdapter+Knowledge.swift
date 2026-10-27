@@ -78,7 +78,8 @@ extension TaskEntry {
             id: item.id, path: item.path, source: TaskSource(rawValue: item.source) ?? .markdown, line: Int(item.line),
             pageID: item.pageId, text: item.text, done: item.done, due: item.due, scheduled: item.scheduled,
             start: item.start, doneDate: item.doneDate, recurrence: item.recurrence, reminder: item.reminder,
-            priority: Int(item.priority), tags: item.tags, projects: item.projects, contexts: item.contexts
+            priority: Int(item.priority), tags: item.tags, projects: item.projects, contexts: item.contexts,
+            objectID: item.objectId
         )
     }
 }

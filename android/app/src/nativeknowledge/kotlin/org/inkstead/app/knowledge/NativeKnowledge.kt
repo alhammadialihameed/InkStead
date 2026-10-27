@@ -258,6 +258,7 @@ private fun FfiTaskItem.toApp() = TaskItem(
     tags = tags,
     projects = projects,
     contexts = contexts,
+    objectId = objectId,
 )
 
 private fun FfiReminder.toApp() = Reminder(id, taskId, title, body, path, line.toInt(), fireAtMs)

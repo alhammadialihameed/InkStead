@@ -172,6 +172,9 @@ protocol FolderBackend: AnyObject {
     func createNotebook(in parent: String, title: String) throws -> LibraryEntry
     /// `newName` is the display name: without `.md` for notes.
     func rename(_ path: String, to newName: String) throws -> LibraryEntry
+    /// Renames a note still called `untitled` (or `untitled (2)`, ...) after
+    /// its first heading. Nil when the name stays.
+    func titleFromHeading(_ path: String, untitled: String) throws -> LibraryEntry?
     func move(_ path: String, to newParent: String) throws -> LibraryEntry
     func importFile(at sourcePath: String, into parent: String) throws -> LibraryEntry
 
@@ -265,4 +268,9 @@ enum LibraryPath {
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
         return String(name[..<dot])
     }
+}
+
+extension FolderBackend {
+    /// Backends without the core (previews, tests) keep the name.
+    func titleFromHeading(_ path: String, untitled: String) throws -> LibraryEntry? { nil }
 }

@@ -10,7 +10,8 @@ import WebKit
 // "Note:" for speaker notes. One presentation runs at a time through
 // `PresentationHost`. With an external display the audience sees the slide
 // there and the iPad shows the presenter view (current, next, notes,
-// timer). Ink drawn on a slide fades after a few seconds (LRN-11). Arrow
+// timer). Ink drawn on a slide fades after a few seconds, and the laser
+// pointer leaves a red trail that fades after 1.5 seconds (LRN-11). Arrow
 // keys, space and Page Up/Down come from keyboards and presentation clickers.
 
 /// The running presentation, shared by the device's view and the external display.
@@ -25,6 +26,11 @@ final class PresentationHost {
     /// The fading ink, in the presenter slide's coordinates.
     var ink = PKDrawing()
     var inkCanvasSize = CGSize(width: 1, height: 1)
+    /// The laser pointer is on: a finger or the pencil points instead of
+    /// turning the slide.
+    var laserOn = false
+    /// The laser trail in fractions of the slide; nil separates two touches.
+    var laser: [SlideLaser.Point?] = []
     /// An external display scene is connected.
     var externalConnected = false
     var colors: Tokens.Color = Tokens.light
@@ -45,6 +51,7 @@ final class PresentationHost {
         guard target != index else { return }
         index = target
         ink = PKDrawing()
+        laser = []
         blackout = false
     }
 
@@ -52,6 +59,8 @@ final class PresentationHost {
         deck = nil
         index = 0
         ink = PKDrawing()
+        laserOn = false
+        laser = []
         blackout = false
     }
 }
@@ -143,6 +152,82 @@ struct SlideWebView: UIViewRepresentable {
 }
 
 /// The audience's view of the current slide, with the presenter's ink.
+/// The laser pointer on slides (LRN-11): a red dot with a trail that fades
+/// after `fade` seconds, drawn on the device and on an external display.
+enum SlideLaser {
+    struct Point {
+        /// x and y in fractions of the slide.
+        var at: CGPoint
+        var time: TimeInterval
+    }
+
+    static let fade: TimeInterval = 1.5
+    static let color = Color(red: 0.9, green: 0.28, blue: 0.3)
+
+    /// Draws the trail of `points` at `now` into a slide of `size`.
+    static func draw(_ points: [Point?], now: TimeInterval, size: CGSize, in context: inout GraphicsContext) {
+        var previous: Point?
+        var last: Point?
+        for point in points {
+            guard let point, now - point.time <= fade else {
+                previous = nil
+                continue
+            }
+            if let previous {
+                let alpha = max(0, 1 - (now - point.time) / fade) * 0.8
+                var path = Path()
+                path.move(to: CGPoint(x: previous.at.x * size.width, y: previous.at.y * size.height))
+                path.addLine(to: CGPoint(x: point.at.x * size.width, y: point.at.y * size.height))
+                context.stroke(path, with: .color(color.opacity(alpha)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            }
+            previous = point
+            last = point
+        }
+        if let last, points.last.flatMap({ $0 }) != nil {
+            let center = CGPoint(x: last.at.x * size.width, y: last.at.y * size.height)
+            context.fill(Path(ellipseIn: CGRect(x: center.x - 12, y: center.y - 12, width: 24, height: 24)), with: .color(color.opacity(0.3)))
+            context.fill(Path(ellipseIn: CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)), with: .color(color))
+        }
+    }
+}
+
+/// The laser's trail over a slide, redrawn every frame while it is on.
+struct SlideLaserLayer: View {
+    let host: PresentationHost
+
+    var body: some View {
+        if host.laserOn {
+            TimelineView(.animation) { timeline in
+                Canvas { context, size in
+                    SlideLaser.draw(host.laser, now: timeline.date.timeIntervalSinceReferenceDate, size: size, in: &context)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+/// Takes the touches for the laser while it is on.
+struct SlideLaserInput: View {
+    let host: PresentationHost
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let size = geometry.size
+                        let at = CGPoint(x: value.location.x / max(1, size.width), y: value.location.y / max(1, size.height))
+                        let now = Date.now.timeIntervalSinceReferenceDate
+                        host.laser.removeAll { $0.map { now - $0.time > SlideLaser.fade } ?? false }
+                        host.laser.append(SlideLaser.Point(at: at, time: now))
+                    }
+                    .onEnded { _ in host.laser.append(nil) })
+        }
+    }
+}
+
 struct AudienceSlideView: View {
     let host: PresentationHost
 
@@ -160,6 +245,7 @@ struct AudienceSlideView: View {
                                 .resizable()
                                 .allowsHitTesting(false)
                         }
+                        SlideLaserLayer(host: host)
                     }
                     .frame(width: size.width, height: size.height)
                 }
@@ -281,6 +367,10 @@ struct SlideShowView: View {
                         let forward = value.translation.width < 0
                         host.go((forward != (host.deck?.rtl ?? false)) ? 1 : -1)
                     })
+                    if host.laserOn {
+                        SlideLaserInput(host: host)
+                            .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
+                    }
                     VStack {
                         HStack {
                             Button(action: close) { Image(systemName: "xmark") }
@@ -288,6 +378,16 @@ struct SlideShowView: View {
                             Spacer()
                             Text(verbatim: counter).monospacedDigit()
                             Spacer()
+                            Button {
+                                host.laserOn.toggle()
+                                host.laser = []
+                            } label: {
+                                Image(systemName: host.laserOn ? "smallcircle.filled.circle.fill" : "smallcircle.filled.circle")
+                            }
+                            .accessibilityLabel(Text(CanvasL10n.tr("Laser pointer")))
+                            .accessibilityAddTraits(host.laserOn ? .isSelected : [])
+                            .accessibilityIdentifier("slides.laser")
+                            .padding(.trailing, Tokens.Spacing.s4)
                             Button(action: exportPDF) { Image(systemName: "square.and.arrow.up") }
                                 .accessibilityLabel(Text(k: "Export as PDF"))
                         }
@@ -324,6 +424,8 @@ struct SlideShowView: View {
                         ZStack {
                             SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors))
                             SlideInkCanvas(host: host, size: CGSize(width: width, height: width / deck.aspectRatio))
+                            SlideLaserLayer(host: host)
+                            if host.laserOn { SlideLaserInput(host: host) }
                         }
                         .frame(width: width, height: width / deck.aspectRatio)
                         .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m))
@@ -336,6 +438,11 @@ struct SlideShowView: View {
                         Button { host.blackout.toggle() } label: {
                             KLabel(host.blackout ? "Show slide" : "Black screen", systemImage: "rectangle.fill")
                         }
+                        Toggle(isOn: Binding(get: { host.laserOn }, set: { host.laserOn = $0; host.laser = [] })) {
+                            Label(CanvasL10n.tr("Laser pointer"), systemImage: "smallcircle.filled.circle")
+                        }
+                        .toggleStyle(.button)
+                        .accessibilityIdentifier("slides.presenter.laser")
                         Spacer()
                         Text(verbatim: counter).monospacedDigit()
                         TimelineView(.periodic(from: started, by: 1)) { context in

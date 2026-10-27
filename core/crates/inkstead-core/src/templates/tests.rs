@@ -111,7 +111,7 @@ fn inkstead_extensions() {
     assert_eq!(c.cursor, Some(10));
     assert_eq!(
         run("{{date:dddd D MMMM}}", "ar", &none).text,
-        "الأحد 25 أكتوبر"
+        "الأحد 25 تشرين الأول"
     );
     assert_eq!(
         run("{{date:dddd D MMMM}}", "nl", &none).text,

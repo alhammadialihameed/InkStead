@@ -6,7 +6,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
 import { InkLibrary, LinkRef, PageSummary, PenPreset, PenTool, Rect } from 'libinkstead_ohos.so';
 import {
-  CanvasLibrary, canvasLibraryOf, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
+  CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
@@ -51,6 +51,8 @@ import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
+/** How often the open page looks for strokes from other devices while sync is on. */
+const REMOTE_POLL_MS = 1000;
 const CHECKBOX_SIZE_PT = 18;
 /** The pack that stickers made from a selection go into (PAG-18). */
 const MY_STICKERS = 'my-stickers';
@@ -151,6 +153,7 @@ export struct NotebookEditor {
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
   private remoteListener: number = -1;
+  private remotePoll: number = -1;
   private reportedPage: string = '';
 
   aboutToAppear(): void {
@@ -171,10 +174,18 @@ export struct NotebookEditor {
         this.title = this.controller?.title ?? this.title;
       }
     });
+    // While sync is on, strokes from other devices also show without a document event (a missed
+    // event left the page stale until it was opened again).
+    this.remotePoll = setInterval(() => {
+      if (SyncCenter.isOn()) {
+        this.controller?.pullRemoteStrokes();
+      }
+    }, REMOTE_POLL_MS);
   }
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    clearInterval(this.remotePoll);
     this.controller?.close();
   }
 
@@ -1399,7 +1410,7 @@ export struct NotebookEditor {
   }
 
   private canvasLib(): CanvasLibrary | undefined {
-    return canvasLibraryOf(this.library);
+    return this.library;
   }
 
   private canvasBook(): CanvasNotebook | undefined {

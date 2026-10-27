@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.canvas.LaserTrail
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -181,7 +183,7 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
  * Arabic), arrow keys, Page Up and Page Down from clickers. With an external display the slide
  * goes there and this screen becomes the presenter view: next slide, notes and a timer. Notes
  * hide while the screen is being recorded (Android 15 and later). The pen draws temporary ink
- * that fades.
+ * that fades; the laser pointer leaves a red trail that fades after 1.5 seconds.
  */
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -194,6 +196,9 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     var index by remember { mutableIntStateOf(0) }
     var chrome by remember { mutableStateOf(true) }
     var penOn by remember { mutableStateOf(false) }
+    var laserOn by remember { mutableStateOf(false) }
+    val laser = remember { LaserTrail() }
+    var laserFrame by remember { mutableLongStateOf(0L) }
     var showNotes by remember { mutableStateOf(true) }
     var recorded by remember { mutableStateOf(false) }
     val strokes = remember { mutableStateListOf<InkStroke>() }
@@ -218,6 +223,14 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
         }
     }
     LaunchedEffect(index) { strokes.clear() }
+    // The laser trail fades smoothly, so it redraws every frame while it is on.
+    LaunchedEffect(laserOn) {
+        if (!laserOn) {
+            laser.clear()
+            return@LaunchedEffect
+        }
+        while (true) withFrameMillis { laserFrame = System.currentTimeMillis() }
+    }
 
     // External display: a Presentation on the first presentation display.
     val presentation = remember { mutableStateOf<SlidePresentation?>(null) }
@@ -336,8 +349,15 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                     Canvas(
                         Modifier
                             .fillMaxSize()
-                            .pointerInput(penOn, deckRtl, count) {
-                                if (penOn) {
+                            .pointerInput(penOn, laserOn, deckRtl, count) {
+                                if (laserOn) {
+                                    detectDragGestures(
+                                        onDragStart = { laser.add(it.x, it.y, System.currentTimeMillis()) },
+                                        onDrag = { change, _ -> laser.add(change.position.x, change.position.y, System.currentTimeMillis()) },
+                                        onDragEnd = { laser.lift(System.currentTimeMillis()) },
+                                        onDragCancel = { laser.lift(System.currentTimeMillis()) },
+                                    )
+                                } else if (penOn) {
                                     detectDragGestures(
                                         onDragStart = { current = listOf(it) },
                                         onDrag = { change, _ -> current = current + change.position },
@@ -360,8 +380,8 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                                     )
                                 }
                             }
-                            .pointerInput(penOn, deckRtl, count) {
-                                if (!penOn) {
+                            .pointerInput(penOn, laserOn, deckRtl, count) {
+                                if (!penOn && !laserOn) {
                                     detectTapGestures { pos ->
                                         val third = size.width / 3f
                                         when {
@@ -384,6 +404,22 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                         }
                         strokes.forEach { s -> draw(s.points, (1f - (now - s.endedAt).toFloat() / fade).coerceIn(0f, 1f)) }
                         draw(current, 1f)
+                        if (laserOn) {
+                            val frame = laserFrame
+                            val dots = laser.visible(if (frame == 0L) System.currentTimeMillis() else frame)
+                            val width = 4.dp.toPx()
+                            dots.zipWithNext().forEach { (a, b) ->
+                                if (!a.first.x.isNaN() && !b.first.x.isNaN()) {
+                                    drawLine(penColor.copy(alpha = b.second * 0.8f), Offset(a.first.x, a.first.y), Offset(b.first.x, b.first.y), width, StrokeCap.Round)
+                                }
+                            }
+                            val last = dots.lastOrNull()?.first
+                            if (last != null && !last.x.isNaN()) {
+                                val at = Offset(last.x, last.y)
+                                drawCircle(penColor.copy(alpha = 0.3f), radius = 12.dp.toPx(), center = at)
+                                drawCircle(penColor, radius = 5.dp.toPx(), center = at)
+                            }
+                        }
                     }
                 }
                 AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter)) {
@@ -400,7 +436,14 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
                         KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous), tint = Color.White) { go(if (rtl == deckRtl) -1 else 1) }
                         Text("${index + 1} / $count", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("slideCounter"))
                         KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next), tint = Color.White) { go(if (rtl == deckRtl) 1 else -1) }
-                        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_slides_pen), pressed = penOn, tint = Color.White, tag = "slidesPen") { penOn = !penOn }
+                        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_slides_pen), pressed = penOn, tint = Color.White, tag = "slidesPen") {
+                            penOn = !penOn
+                            if (penOn) laserOn = false
+                        }
+                        KbIconButton(R.drawable.ic_laser, stringResource(R.string.cv_tool_laser), pressed = laserOn, tint = Color.White, tag = "slidesLaser") {
+                            laserOn = !laserOn
+                            if (laserOn) penOn = false
+                        }
                         KbIconButton(R.drawable.ic_kb_export, stringResource(R.string.kb_export_slides), tint = Color.White) {
                             scope.launch { SlidesPdf.export(context, repository, path, null) }
                         }

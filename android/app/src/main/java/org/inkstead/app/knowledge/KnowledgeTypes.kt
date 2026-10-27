@@ -101,6 +101,8 @@ data class TaskItem(
     val tags: List<String> = emptyList(),
     val projects: List<String> = emptyList(),
     val contexts: List<String> = emptyList(),
+    /** For notebook checkboxes: the checkbox object on page [pageId]. */
+    val objectId: String? = null,
 )
 
 data class TaskFilter(

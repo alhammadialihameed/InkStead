@@ -148,7 +148,7 @@ class ExecutorSaveScheduler(
  */
 class EditorController(
     private val core: InkCore,
-    private val library: InkLibraryHandle,
+    val library: InkLibraryHandle,
     private val notebook: InkNotebookHandle,
     private val saver: SaveScheduler,
     /** Where save results are reported; the main thread in the app. */
@@ -610,6 +610,22 @@ class EditorController(
             update { it.copy(pages = pages, currentIndex = index) }
             scene.updateSummary(pages[index])
         }
+        takeRemoteStrokes()
+        sceneChanged()
+    }
+
+    /**
+     * Brings in strokes and objects other devices added to the open pages, without reading the
+     * page list. The editor calls it every second while sync is on, so ink from another device
+     * shows even when a change event did not reach this screen.
+     */
+    fun pollRemote() {
+        if (takeRemoteStrokes()) sceneChanged()
+    }
+
+    /** Applies the remote changes of the open pages; true when there were any. */
+    private fun takeRemoteStrokes(): Boolean {
+        val currentId = state.currentPage.id
         val touched = ArrayList<String>()
         for ((id, handle) in openPages.toList()) {
             val c = canvasOf(id)
@@ -625,7 +641,7 @@ class EditorController(
         if (touched.isNotEmpty()) {
             update { st -> st.copy(savedVersions = st.savedVersions + touched.associateWith { (st.savedVersions[it] ?: 0) + 1 }) }
         }
-        sceneChanged()
+        return touched.isNotEmpty()
     }
 
     /** Reloads the pen box after another device changed the presets (SYN-10). */

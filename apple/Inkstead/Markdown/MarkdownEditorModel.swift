@@ -398,7 +398,7 @@ final class MarkdownEditorModel {
         guard let create = InkBlockHost.create else { return }
         saveNow()
         do {
-            let embed = try create(path)
+            let embed = try create(path, library)
             insertBlock(embed + "\n", caret: (embed as NSString).length + 1)
         } catch {
             errorMessage = error.userMessage
