@@ -122,7 +122,7 @@ fun SyncSettingsScreen(
     fun failed(e: Throwable) {
         scope.launch {
             snackbar.showSnackbar(
-                e.message?.takeIf { it.isNotBlank() }?.let { context.getString(R.string.sync_failed, it) }
+                org.inkstead.app.library.SyncErrors.clean(e.message)?.let { context.getString(R.string.sync_failed, it) }
                     ?: context.getString(R.string.sync_failed_unknown),
             )
         }
@@ -456,6 +456,9 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     var job by remember { mutableStateOf<Job?>(null) }
     // A new scanner after a failed attempt, so the same code can be read again.
     var scanRound by remember { mutableStateOf(0) }
+    // Why the last attempt failed. It stays on the form (a snackbar was gone before people saw
+    // it) until the next attempt.
+    var joinError by remember { mutableStateOf<Throwable?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permitted = granted
         denied = !granted
@@ -472,10 +475,11 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     fun begin(start: suspend (deviceName: String) -> InkRepository.Joining) {
         if (connecting || joining != null) return
         connecting = true
+        joinError = null
         val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
         job = scope.launch {
             val started = runCatching { start(deviceName) }
-                .onFailure { if (isActive) onFailed(it) }
+                .onFailure { if (isActive) joinError = it }
                 .getOrNull()
             connecting = false
             if (started == null) {
@@ -484,14 +488,18 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             }
             joining = started
             runCatching { repository.finishJoin(started, onAdded = { added = true }) }
-                .onSuccess { onJoined() }
+                .onSuccess {
+                    // The joined library syncs at once, not after a retry or a restart.
+                    org.inkstead.app.sync.AppSync.libraryOpened(repository)
+                    onJoined()
+                }
                 .onFailure {
                     // After Cancel the join is over already; only report what the user did not ask for.
                     if (isActive) {
                         joining = null
                         added = false
                         scanRound++
-                        onFailed(it)
+                        joinError = it
                     }
                 }
         }
@@ -519,6 +527,21 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
     Spacer(Modifier.height(Spacing.s4))
     val waiting = joining
+    val failure = joinError
+    if (failure != null && !connecting && !added && waiting == null) {
+        val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
+            org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
+            org.inkstead.app.library.SyncErrors.Kind.Other ->
+                org.inkstead.app.library.SyncErrors.clean(failure.message)?.let { stringResource(R.string.sync_failed, it) }
+                    ?: stringResource(R.string.sync_failed_unknown)
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.danger,
+            modifier = Modifier.padding(bottom = Spacing.s3).testTag("joinError"),
+        )
+    }
     if (connecting || added) {
         Card {
             Column(Modifier.fillMaxWidth().padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -704,7 +727,10 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
                         working = true
                         scope.launch {
                             runCatching { repository.recover(normalized, target, repository.defaultDeviceName) }
-                                .onSuccess { onRecovered() }
+                                .onSuccess {
+                                    org.inkstead.app.sync.AppSync.libraryOpened(repository)
+                                    onRecovered()
+                                }
                                 .onFailure(onFailed)
                             working = false
                         }

@@ -62,8 +62,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinks, optimises and obfuscates the release build only; debug builds stay as
+            // they are. The keep rules for UniFFI/JNA, the classes loaded by name, Readium and
+            // the PDF printer are in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // For testing a release build on a device that has the debug build: signed with the
+            // debug key it installs over it and keeps the library. Never for a store build.
+            //   ./gradlew assembleRelease -Pinkstead.signReleaseWithDebugKey=true
+            if (providers.gradleProperty("inkstead.signReleaseWithDebugKey").orNull == "true") {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -98,6 +108,12 @@ dependencies {
     // Per-app language (AppCompatDelegate.setApplicationLocales, also below Android 13) and the
     // forced light or dark theme (setDefaultNightMode).
     implementation(libs.androidx.appcompat)
+    // Sync follows the app to the background and back, not one activity (a language or theme
+    // change recreates the activity).
+    implementation(libs.androidx.lifecycle.process)
+    // Installs the baseline profile (src/main/baseline-prof.txt) on every install, also without
+    // Play.
+    implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

@@ -382,6 +382,8 @@
     <string name="join_type_instead">لا يمكنك المسح؟ اكتب الرمز</string>
     <string name="join_scan_instead">امسح الرمز بدلًا من ذلك</string>
     <string name="join_code_label">الرمز من جهازك الآخر</string>
+    <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
+    <string name="join_code_expired">لم يعد هذا الرمز صالحًا. اعرض رمزًا جديدًا.</string>
     <string name="join_button">اقتران</string>
     <string name="join_working">جارٍ نقل مكتبتك…</string>
     <string name="join_working_detail">يمكنك البدء بمجرد وصول القائمة. يصل الباقي في الخلفية.</string>

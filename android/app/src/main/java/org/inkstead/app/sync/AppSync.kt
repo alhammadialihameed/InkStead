@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.sync
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.inkstead.app.editor.InkRepository
+
+/**
+ * Keeps sync running for the whole process, not for one activity (SYN-02, SYN-05).
+ *
+ * The library and its sync engine live in [InkRepository.shared], which outlives activities.
+ * What used to follow the activity was the background/foreground signal: a language, theme or
+ * rotation change recreates the activity, the old one stops (the core paused sync) and the new
+ * one skipped its first resume, so sync stayed paused ("Offline", changes waiting) until the
+ * app was restarted. Pairing switches to the synced language, so it hit right after pairing.
+ *
+ * Here the pause and resume follow [ProcessLifecycleOwner], which does not stop for a
+ * configuration change, and the network monitor runs once per process. The UI only observes
+ * the repository's state.
+ */
+object AppSync {
+    /** Work that must not end with a composition: preparing and reopening the library. */
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var attached: InkRepository? = null
+    private var monitor: NetworkMonitor? = null
+    private val prepared = java.util.Collections.newSetFromMap(java.util.WeakHashMap<InkRepository, Boolean>())
+
+    /**
+     * Ties [repository] to the process lifecycle and the network monitor. Safe to call more
+     * than once and from any thread; the work happens on the main thread.
+     */
+    fun attach(context: Context, repository: InkRepository) {
+        val app = context.applicationContext
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { attach(app, repository) }
+            return
+        }
+        if (attached === repository) return
+        attached = repository
+        ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(repository))
+        monitor?.stop()
+        monitor = NetworkMonitor(app) { online -> repository.setOnline(online) }.also { it.start() }
+    }
+
+    /**
+     * Purges the trash and brings the index up to date once per process (and library), not
+     * again for every recreated activity. Main thread.
+     */
+    fun prepareOnce(repository: InkRepository) {
+        if (!prepared.add(repository)) return
+        scope.launch { repository.prepare(firstTime = true) }
+    }
+
+    /**
+     * A library was just joined or recovered: start talking to the other devices now, without
+     * waiting for a retry or a restart.
+     */
+    fun libraryOpened(repository: InkRepository) {
+        repository.syncNow()
+    }
+
+    /** The app (not an activity) went to the background or came back. */
+    private class Foreground(private val repository: InkRepository) : DefaultLifecycleObserver {
+        // The first start is the app opening; the library starts syncing when it opens.
+        private var started = false
+
+        override fun onStart(owner: LifecycleOwner) {
+            if (started) {
+                repository.resume()
+                scope.launch { repository.prepare(firstTime = false) }
+            }
+            started = true
+        }
+
+        override fun onStop(owner: LifecycleOwner) {
+            repository.pause()
+        }
+    }
+}
