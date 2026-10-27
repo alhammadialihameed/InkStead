@@ -537,6 +537,39 @@ fn notebook_assets_travel_as_blobs() {
     settle(&[&a, &b]);
 }
 
+/// A handwriting block in a note: its page syncs as a document and its
+/// `.svg` as a file, so the note on the other device shows the drawing.
+#[test]
+fn handwriting_blocks_reach_the_other_device() {
+    use inkstead_core::{Color, InkPoint, StrokeStyle, Tool};
+    let server = start_server();
+    let a = first_device(&server);
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    a.lib.create_note("", "Cells").unwrap();
+    let info = a
+        .lib
+        .create_ink_block("Cells.md", 600.0, 200.0, "blank")
+        .unwrap();
+    {
+        let editor = a.lib.open_ink_block(&info.inkj_path).unwrap();
+        let mut ed = editor.lock().unwrap();
+        let points = (0..20).map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8)).collect();
+        ed.add_stroke(StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0), points)
+            .unwrap();
+        ed.save().unwrap();
+    }
+    a.lib.sync_now();
+    wait_until("the drawing on B", 20_000, || {
+        fs::read_to_string(b.root().join(&info.svg_path)).is_ok_and(|svg| svg.contains("<path"))
+    });
+    settle(&[&a, &b]);
+}
+
 #[test]
 fn handoff_names_a_position_from_before_sync() {
     let server = start_server();
