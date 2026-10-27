@@ -84,6 +84,10 @@ final class RenderService: NSObject, WKNavigationDelegate {
         box.style.cssText = 'position:absolute;left:0;top:0;padding:2px 3px;display:inline-block;white-space:nowrap;background:transparent;'
             + 'font-size:' + size + 'px;color:' + color + ';direction:ltr;';
         box.innerHTML = html;
+        // KaTeX's fonts load on first use; measuring before they are in
+        // gives the fallback font's smaller box and a cropped picture.
+        void box.offsetHeight;
+        if (document.fonts && document.fonts.ready) { await document.fonts.ready; }
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const rect = box.getBoundingClientRect();
         return [Math.ceil(rect.width), Math.ceil(rect.height)];
@@ -159,7 +163,13 @@ final class RenderService: NSObject, WKNavigationDelegate {
         // The page's own entry point when render.js has one, else KaTeX and
         // Mermaid directly. Either way nothing leaves the page.
         let script = """
-        if (typeof window.inksteadRender === 'function') { return await window.inksteadRender(request); }
+        if (window.inkRender && typeof window.inkRender.render === 'function') {
+            const job = { kind: request.kind === 'mermaid' ? 'mermaid' : (request.display ? 'display' : 'inline'),
+                source: request.source, theme: request.dark ? 'dark' : 'light', macros: request.macros || '{}' };
+            const out = (await window.inkRender.render([job]))[0] || {};
+            if (!out.ok) { return { error: String(out.error || 'render failed') }; }
+            return request.kind === 'mermaid' ? { svg: out.output } : { html: out.output };
+        }
         if (request.kind === 'math') {
             let macros = {};
             try { macros = JSON.parse(request.macros || '{}'); } catch (e) {}
@@ -171,7 +181,7 @@ final class RenderService: NSObject, WKNavigationDelegate {
         if (request.kind === 'mermaid') {
             try {
                 mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: request.dark ? 'dark' : 'default',
-                    flowchart: { htmlLabels: false } });
+                    htmlLabels: false, flowchart: { htmlLabels: false } });
                 const { svg } = await mermaid.render('inkstead-' + Date.now(), request.source);
                 return { svg: svg };
             } catch (e) { return { error: String(e.message || e) }; }
@@ -248,6 +258,9 @@ final class RenderService: NSObject, WKNavigationDelegate {
             view.isOpaque = false
             view.backgroundColor = .clear
             view.scrollView.backgroundColor = .clear
+            // No safe-area inset: snapshots take page coordinates, and an
+            // inset (the phone's status bar) would shift and crop them.
+            view.scrollView.contentInsetAdjustmentBehavior = .never
             view.navigationDelegate = self
             view.isUserInteractionEnabled = false
             view.accessibilityElementsHidden = true
@@ -298,6 +311,11 @@ final class RenderService: NSObject, WKNavigationDelegate {
         let configuration = WKSnapshotConfiguration()
         configuration.rect = rect
         configuration.afterScreenUpdates = true
+        // The snapshot carries the view's own alpha; it sits under the
+        // app's opaque views, so full alpha for the capture stays unseen.
+        let alpha = webView.alpha
+        webView.alpha = 1
+        defer { webView.alpha = alpha }
         return try? await webView.takeSnapshot(configuration: configuration)
     }
 

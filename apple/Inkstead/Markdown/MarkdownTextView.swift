@@ -353,8 +353,12 @@ struct MarkdownTextView: UIViewRepresentable {
             guard let position = textView.closestPosition(to: point) else { return }
             let offset = textView.offset(from: textView.beginningOfDocument, to: position)
             let ns = textView.text as NSString
-            // A tap on a checkbox checks or unchecks the task (LRN-01).
-            if let box = model.spans.last(where: { ($0.kind == .taskOpen || $0.kind == .taskDone) && $0.start <= offset && offset <= $0.end }) {
+            // A tap on a checkbox checks or unchecks the task (LRN-01). The
+            // core's task span runs to the end of the line; only its first
+            // three characters, `[ ]`, are the box.
+            if let box = model.spans.last(where: {
+                ($0.kind == .taskOpen || $0.kind == .taskDone) && $0.start <= offset && offset <= min($0.end, $0.start + 3)
+            }) {
                 let line = MarkdownText.lineNumber(in: ns, at: box.start)
                 model.toggleTask(line: line)
                 syncAfterOwnEdit()

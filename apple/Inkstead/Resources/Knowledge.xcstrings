@@ -1414,6 +1414,29 @@
         }
       }
     },
+    "Default for this folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default for this folder"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standaard voor deze map"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الافتراضي لهذا المجلد"
+          }
+        }
+      }
+    },
     "Default reminder time": {
       "extractionState": "manual",
       "localizations": {
@@ -4602,6 +4625,29 @@
         }
       }
     },
+    "Stop using for new notes here": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop using for new notes here"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet meer gebruiken voor nieuwe notities hier"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف استخدامه للملاحظات الجديدة هنا"
+          }
+        }
+      }
+    },
     "Strike through checked items": {
       "extractionState": "manual",
       "localizations": {
@@ -5357,6 +5403,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "استخدام شاشة خارجية"
+          }
+        }
+      }
+    },
+    "Use for new notes in this folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use for new notes in this folder"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruiken voor nieuwe notities in deze map"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدامه للملاحظات الجديدة في هذا المجلد"
           }
         }
       }

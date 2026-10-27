@@ -5,7 +5,7 @@ import SwiftUI
 /// The notebook's outline (PAG-11): headings that point at a spot on a page,
 /// nested, in their own order. Indents follow the layout direction, so in
 /// Arabic they come from the right.
-struct OutlinePanel: View {
+struct CanvasOutlinePanel: View {
     @Bindable var model: NotebookEditorModel
 
     @State private var collapsed: Set<String> = []

@@ -123,7 +123,7 @@ export struct TodoView {
 
   build() {
     Column() {
-      this.toolbar()
+      this.toolBar()
       if (this.asText) {
         TxtSourceView({
           path: this.path,
@@ -166,7 +166,7 @@ export struct TodoView {
   }
 
   @Builder
-  toolbar() {
+  toolBar() {
     Row({ space: Spacing.s2 }) {
       Row() {
         this.segment($r('app.string.kn_list'), !this.asText, () => this.setText(false))

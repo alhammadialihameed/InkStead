@@ -3,7 +3,6 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { reminderAgentManager } from '@kit.BackgroundTasksKit';
-import { BusinessError } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { errorText } from '../core/CoreBridge';
@@ -32,15 +31,13 @@ export const REMINDER_TASK = 'inksteadReminderTask';
 
 /**
  * Task reminders through reminderAgentManager (LRN-02, reminders table in 06): the next 25 are
- * published as calendar reminders with "Done" and "Later" buttons; tapping opens the task. The
+ * published as calendar reminders with "Dismiss" and "Later" buttons; tapping opens the task. The
  * schedule is brought in step when the app starts, comes to the foreground, and after any task
  * change. Ids and handled reminders are kept in app preferences (per device, not synced).
  */
 export class ReminderScheduler {
   private static busy: boolean = false;
   private static again: boolean = false;
-  /** Whether the custom "Done" button is accepted on this system (it may be system-only). */
-  private static customDone: boolean = true;
 
   private static store(context: common.Context): preferences.Preferences | undefined {
     try {
@@ -170,20 +167,13 @@ export class ReminderScheduler {
     return out;
   }
 
-  private static request(context: common.UIAbilityContext, r: Reminder,
-    customDone: boolean): reminderAgentManager.ReminderRequestCalendar {
+  private static request(context: common.UIAbilityContext, r: Reminder): reminderAgentManager.ReminderRequestCalendar {
     const d = new Date(r.fireAtMs);
     const bundle = context.abilityInfo.bundleName;
     const ability = context.abilityInfo.name;
-    const done: reminderAgentManager.ActionButton = customDone ? {
-      title: context.resourceManager.getStringByNameSync('kn_done'),
-      type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CUSTOM,
-      wantAgent: {
-        pkgName: bundle,
-        abilityName: ability,
-        parameters: { inksteadReminderAction: 'done', inksteadReminderTask: r.taskId, inksteadReminderId: r.id }
-      }
-    } : {
+    // ACTION_BUTTON_TYPE_CUSTOM (a "Done" button with its own wantAgent) is a system API and is
+    // not in the public SDK, so the notification offers Dismiss and Later; tapping it opens the task.
+    const done: reminderAgentManager.ActionButton = {
       title: context.resourceManager.getStringByNameSync('kn_dismiss'),
       type: reminderAgentManager.ActionButtonType.ACTION_BUTTON_TYPE_CLOSE
     };
@@ -217,17 +207,8 @@ export class ReminderScheduler {
   }
 
   private static async publish(context: common.UIAbilityContext, r: Reminder): Promise<number> {
-    if (ReminderScheduler.customDone) {
-      try {
-        return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r, true));
-      } catch (e) {
-        // A custom button can be refused; fall back to Dismiss and Later for the rest of the run.
-        ReminderScheduler.customDone = false;
-        hilog.info(0x0000, TAG, 'custom Done button refused: %{public}s', (e as BusinessError).message);
-      }
-    }
     try {
-      return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r, false));
+      return await reminderAgentManager.publishReminder(ReminderScheduler.request(context, r));
     } catch (e) {
       hilog.warn(0x0000, TAG, 'publishReminder failed: %{public}s', errorText(e));
       return -1;

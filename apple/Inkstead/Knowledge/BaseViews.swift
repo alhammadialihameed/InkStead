@@ -234,6 +234,7 @@ private struct BaseContent: View {
     private var columnWidth: CGFloat { compact ? 140 : 180 }
 
     private var table: some View {
+        GeometryReader { geometry in
         ScrollView([.horizontal, .vertical]) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 Section {
@@ -272,6 +273,9 @@ private struct BaseContent: View {
                     .background(colors.surfaceRaised)
                 }
             }
+            // A short table starts at the top left, not in the middle.
+            .frame(minWidth: geometry.size.width, minHeight: geometry.size.height, alignment: .topLeading)
+        }
         }
     }
 

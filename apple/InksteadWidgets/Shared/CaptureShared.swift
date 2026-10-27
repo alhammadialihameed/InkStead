@@ -19,6 +19,11 @@ enum CaptureShared {
 
     private static let requestKey = "capture.request"
 
+    /// Posted in the app's process when the intent leaves a request while
+    /// the app is already active (it opens the app before `perform`, so
+    /// the scene's "became active" has passed by then).
+    static let requestPosted = Notification.Name("org.inkstead.capture.request")
+
     /// Leaves a capture for the app: "note" or "notebook", and where it came from.
     static func request(kind: String, via: String) {
         defaults?.set(["kind": kind, "via": via, "at": Date().timeIntervalSince1970], forKey: requestKey)
@@ -89,6 +94,7 @@ struct QuickNoteIntent: AppIntent {
 
     func perform() async throws -> some IntentResult {
         CaptureShared.request(kind: kind.rawValue, via: "intent")
+        await MainActor.run { NotificationCenter.default.post(name: CaptureShared.requestPosted, object: nil) }
         return .result()
     }
 }

@@ -331,7 +331,7 @@ export struct PresentationView {
   }
 
   @Builder
-  barButton(icon: string, label: ResourceStr, action: () => void, directional: boolean = false) {
+  barButton(icon: string, label: Resource, action: () => void, directional: boolean = false) {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
       InkIcon({
         path: icon,

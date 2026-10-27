@@ -333,6 +333,11 @@ struct FolderScreen: View {
     }
 
     private func newNote() {
+        // A folder with a default template starts its notes from it (MD-11 step 7).
+        if let template = KnowledgeSettings.shared.folderTemplate(path) {
+            KnowledgeActions.shared.request = .newFromDefaultTemplate(parent: path, template: template)
+            return
+        }
         if let entry = store.createNote(in: path) { store.open(entry, from: title) }
     }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ColorMetrics, LengthMetrics } from '@kit.ArkUI';
+import { LengthMetrics } from '@kit.ArkUI';
 import { InkIcon } from '../components/InkIcon';
 import { ReadingFont } from '../design/ReadingFont';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -103,7 +103,7 @@ export function calloutPicture(d: BlockPictureData) {
   .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
   .backgroundColor(withAlpha(d.color, 0.1))
   .borderRadius(Radius.m)
-  .border({ width: { start: LengthMetrics.vp(3) }, color: { start: ColorMetrics.resourceColor(d.color) } })
+  .border({ width: { start: LengthMetrics.vp(3) }, color: { start: d.color } })
   .direction(Direction.Auto)
 }
 

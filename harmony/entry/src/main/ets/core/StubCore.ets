@@ -2332,10 +2332,10 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
       return exact.id;
     }
     const month = this.list.find((p: StubPageData) => p.plannerDate === date.substring(0, 7));
-    return month === undefined ? null : month.id;
+    return month?.id ?? null;
   }
 
-  /** The stub has no vector art for assets; pictures draw from their files. */
+  /** The stub draws no vector art for assets; the canvas shows the asset file itself. */
   assetArt(src: string): TemplateArt | null {
     return null;
   }
@@ -3123,14 +3123,13 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       return { kind: 'missing', path: file };
     }
     if (path.endsWith('.ink')) {
-      return fragment.startsWith('p-') ? { kind: 'page', path: path, pageId: fragment } : { kind: 'page', path: path };
+      return { kind: 'page', path: path, pageId: fragment.startsWith('p-') ? fragment : undefined };
     }
     if (path.endsWith('.md')) {
-      return fragment.length > 0 ? { kind: 'note', path: path, heading: fragment } : { kind: 'note', path: path };
+      return { kind: 'note', path: path, heading: fragment.length > 0 ? fragment : undefined };
     }
     const page = /^page=(\d+)$/.exec(fragment);
-    return page === null ? { kind: 'document', path: path } :
-      { kind: 'document', path: path, page: parseInt(page[1], 10) };
+    return { kind: 'document', path: path, page: page === null ? undefined : parseInt(page[1], 10) };
   }
 
   pageBacklinks(notebookPath: string, pageId: string): LinkRef[] {
@@ -3176,6 +3175,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   stickerFromImage(png: CoreBytes, name: string, packId: string): Sticker {
     return this.customSticker(name, packId, 'png');
+  }
+
+  /** The stub has no sticker drawings: an empty picture of the requested size. */
+  stickerArt(packId: string, stickerId: string, size: number): TemplateArt {
+    return { paths: [], texts: [], hotspots: [], slots: [] };
   }
 
   createPlanner(parent: string, spec: PlannerSpec): LibraryItem {
