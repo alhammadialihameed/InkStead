@@ -61,10 +61,10 @@ The log on disk stores v1 updates; the client converts to v2 for the wire and ba
 
 ## The engine
 
-One per library, on a tokio runtime the core owns (two worker threads named `inkstead-sync`). App calls return at once; only `join_library` and `recover_library` wait.
+One per library, on a tokio runtime the core owns (four worker threads named `inkstead-sync`). App calls return at once; only `join_library` and `recover_library` wait.
 
-- **Connection**: WebSocket `/v1/sync`, `Hello`, `Challenge`, `Auth` (device signature), `Welcome`, then `Subscribe` from the stored position. A lost connection is retried after 0.5 s, doubling to 30 s, with jitter; at once after `set_online(true)`, `resume()` or `sync_now()`. A ping goes out every 25 s.
-- **Sending**: a local change is appended to the log and to the outbox in the same step. The engine waits 30 ms for more, merges the unsent updates of each document into one, and sends them as `Push` (or `PushBundle` up to 1 MiB) with a `client_msg_id` from a counter in the cache. Up to 512 messages are in flight. A row leaves the outbox when the server acknowledges its message. After a reconnect every unacknowledged row is sent again with the same `client_msg_id`, which the server deduplicates.
+- **Connection**: WebSocket `/v1/sync` with `TCP_NODELAY`, `Hello`, `Challenge`, `Auth` (device signature), `Welcome`, then `Subscribe` from the stored position. A lost connection is retried after 0.25 s, doubling to 2 s during the first minute of an outage and to 30 s after that, with jitter; at once after `set_online(true)`, `resume()` or `sync_now()`. A ping goes out every 25 s. A connection is taken for dead and opened again when nothing at all came from the server for 60 s, or for 15 s while a sent change waits for its acknowledgement (a network that dropped the connection without closing it).
+- **Sending**: a local change is appended to the log and to the outbox in the same step, which wakes the sealer. The sealer waits 30 ms for more, merges the unsent updates of each document into one and seals them (below); the connection sends them at once as `Push` (or `PushBundle` up to 1 MiB) with a `client_msg_id` from a counter in the cache. Up to 512 messages are in flight. A row leaves the outbox when the server acknowledges its message. After a reconnect every unacknowledged row is sent again with the same `client_msg_id`, which the server deduplicates.
 - **Receiving**: `Entries` are checked (signature of a device in the verified device list, epoch key known, tag), decrypted and converted to v1, then applied as one batch (below). The position (`through_seq`) is stored after the batch is in the log. A sender the list does not know makes the engine fetch the list once; entries from a device still not in it are skipped. An unknown epoch makes it fetch the keyboxes once.
 - **Keys**: a `SpaceInfo` with a newer `key_epoch` makes the engine fetch and open its keyboxes.
 - **Devices**: `DevicesChanged` makes it fetch the device list and check the chain of identity signatures. `devices()` answers from the last checked list.
@@ -79,7 +79,7 @@ For each batch (`remote.rs`):
 3. Note updates: an open note queues them and the observer hears `Document` with the note's path; the app calls `take_remote_edits()`, which applies them and returns the text edits (UTF-16), so the text view keeps its cursor. A closed note's file is rewritten from its document.
 4. Notebook and page updates: an open notebook applies `book:` updates at once; an open page editor queues `page:` updates and the app calls `take_remote_change()` for what to redraw. Closed pages' `.inkj` and `.svg` are rewritten.
 
-Documents whose open object has not taken its updates yet are written when the app pauses or the object closes. The tree lock is held while the disk is changed, so local operations and remote changes never interleave.
+Documents whose open object has not taken its updates yet are written when the app pauses or the object closes. The tree lock is held while the disk is changed, so local operations and remote changes never interleave. Large files (above 1 MiB) are not copied while the lock is held: an arrived blob, or an imported file, is first copied under a hidden temporary name next to its place (`.<name>.<random>.inkstead-tmp`, which folder scans skip) and only renamed under the lock, so changes from other devices never wait behind a long copy.
 
 ## Offline and merging (SYN-05)
 
@@ -123,13 +123,40 @@ Files that are not CRDT documents (PDFs, EPUBs, images, anything else) travel as
 - **Reference first.** A device computes the id from the file and sets the manifest entry's `blob: {id, size}` at once, with no transport involved (before M3 part 2 this waited for a server upload). A blob pass runs when sync starts, after local changes, after changes from other devices and every 20 seconds; it gives every file item without a reference one. That includes items imported before sync was on or by an older build. Files above 256 MiB get no reference and do not sync.
 - **Sealed form.** `u32 BE epoch ‖ nonce ‖ XChaCha20-Poly1305(content)` with the `blob` subkey of that epoch and the 32-byte blob id as associated data. The nonce is the first 24 bytes of `BLAKE3-keyed(blob subkey, "inkstead-blob-nonce-v1" ‖ blob id)`. Sealing is deterministic within an epoch, so a download that stopped halfway goes on from its offset, from the same or another device. The nonce is derived from the content's keyed hash, so it is only ever reused with the same message.
 - **Wanting.** A device wants a blob when the manifest names it, the library file is missing and `blobs/<id>` (in the app data folder) is not there. Each blob is downloaded through one transport at a time; whichever has it first wins, and a blob that arrived is not fetched again. Downloads in parts are kept in `blobs/<id>.part` (sealed bytes so far) and `blobs/<id>.part.json` (`{"v":1,"total"}`) until complete. Then the blob is decrypted, its id checked against the keyed hash, the plaintext kept as `blobs/<id>` and the tree written (PDF and EPUB companions appear as in [annotation-format.md](annotation-format.md)).
-- **Server.** Every blob a device has (library file or `blobs/`, its hash checked when read) is uploaded once: `HEAD /v1/spaces/<space>/blobs/<id>` first, and `PUT` with `Upload-Length` when the server lacks it. Store key `blob_srv:<id>` remembers it. So devices that only use the server get files that reached this device over the LAN or a cloud folder. A wanted blob the server does not have yet is asked for again after 30 seconds.
-- **LAN.** Pulled part by part from a connected peer (4 MiB of sealed bytes per message); see [lan-sync.md](lan-sync.md#files).
+- **Server.** Every blob a device has (library file or `blobs/`, its hash checked when read) is uploaded once: `HEAD /v1/spaces/<space>/blobs/<id>` first, and `PUT` with `Upload-Length` when the server lacks it. Store key `blob_srv:<id>` remembers it. So devices that only use the server get files that reached this device over the LAN or a cloud folder. A wanted blob the server does not have yet (its device is often still uploading it) is asked for again after 2 seconds, then after twice as long each time up to 60 seconds. An upload that fails is tried again after 30 seconds; the other uploads and the downloads go on. Downloads are checked and kept off the async threads.
+- **LAN.** Pulled part by part from a connected peer (256 KiB of sealed bytes per message, so a change sent meanwhile waits behind one small part at most); see [lan-sync.md](lan-sync.md#files).
 - **Cloud folders.** Stored in parts under `<space>/blobs/`; see [cloud-sync.md](cloud-sync.md#files).
 
 ## Settings and handoff (SYN-10, SYN-11)
 
 `setting(key)` and `set_setting(key, json)` read and write the `values` map of `settings`; the pen box lives in the same document. `set_position(path, page_id)` records where this device is (by item id, with its name); `handoff()` gives the newest position of another device. See [library-format.md](library-format.md#pen-box-and-synced-settings).
+
+## Diagnostics: live sync timing
+
+The core writes one line per step of a change's way to the platform log, so the time from an edit on one device to its arrival on another can be read off two devices' logs:
+
+| Platform | Where | Filter |
+| --- | --- | --- |
+| Android | logcat, tag `InksteadSync`, level INFO | `adb logcat -s InksteadSync` |
+| iPadOS, iOS | unified log through `syslog`, level Default, process `Inkstead` | `log stream --predicate 'eventMessage BEGINSWITH "InksteadSync"'` on a Mac with the device attached, or Console.app with the device selected and the search `InksteadSync` |
+| HarmonyOS | hilog, domain `0x4953`, tag `InksteadSync`, level INFO | `hdc shell hilog -T InksteadSync` |
+| Desktop, tests | standard error, only with `INKSTEAD_SYNC_LOG=1` | |
+
+Every line is `InksteadSync <event> t=<Unix ms> <fields>`. A message id `msg=<sender>:<client_msg_id>` (the sending device's first 4 key bytes in hex) is the same on both devices. No content and no names are logged.
+
+| Event | Device | Fields |
+| --- | --- | --- |
+| `seal` | sender | `doc`, `msg`, `bytes`, `queued_ms` (since the edit reached the outbox) |
+| `send` | sender | `via=server`: `doc`, `msg`, `queued_ms`; `via=lan`: `peer`, `msgs=<first>..<last>`, `n` |
+| `ack` | sender | `via=server`, `msg`, `seq`, `rtt_ms` (send to acknowledgement) |
+| `apply` | receiver | `via` (`server`, `lan`, `cloud`), `doc`, `msg`, `wait_ms` (queued behind another batch), `apply_ms` (writing it, including the tree lock) |
+| `dup` | receiver | `via`, `doc`, `msg`: the second copy of a change, skipped |
+| `apply_failed` | receiver | `via`, `error`; the batch comes again |
+| `server_connected`, `server_live`, `server_closed`, `server_retry`, `server_error` | both | the connection: `since_seq`, `seq`, `after_ms`, `live`, `end`, `in_ms`, `outage_ms`, `code` |
+| `lan_connected`, `lan_closed` | both | `peer`, `initiator`, `after_ms`, `end` |
+| `blob_upload`, `blob_done` | both | `via`, `id` (first 8 hex digits), `bytes`, `ms`, `ok` |
+
+Edit to visible = the receiver's `apply` `t` minus the sender's `seal` `t` minus `queued_ms` of that `seal` (the two clocks must agree; compare against `ntp`). The sender's `send` and `ack` lines and the receiver's `wait_ms` and `apply_ms` show where the time went.
 
 ## Privacy (SYN-28)
 

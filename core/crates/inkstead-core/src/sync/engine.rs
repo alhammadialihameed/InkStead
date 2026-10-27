@@ -34,6 +34,7 @@ use super::crypto::{
     person_meta_key, subkey, verify,
 };
 use super::http::{Api, DeviceList};
+use super::trace;
 use super::{DeviceInfo, SyncState, SyncStatus};
 use crate::cache::Cache;
 use crate::error::{Error, Result};
@@ -59,12 +60,18 @@ const RETRY_FAST_MAX: Duration = Duration::from_secs(2);
 const RETRY_FAST_FOR: Duration = Duration::from_secs(60);
 const RETRY_MAX: Duration = Duration::from_secs(30);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(15);
+/// Changes were sent and nothing at all came back for this long: the
+/// connection is taken for dead (a network that dropped it without a word)
+/// and opened again, so changes do not wait for the operating system to
+/// notice.
+const ANSWER_WAIT: Duration = Duration::from_secs(15);
+/// Nothing at all from the server for this long (it answers every ping):
+/// the connection is dead.
+const SILENCE: Duration = Duration::from_secs(60);
 /// Messages sent and not yet acknowledged, at most.
 const WINDOW: usize = 512;
 /// Bytes of envelopes in one `PushBundle`, at most.
 const BUNDLE_BYTES: usize = 1 << 20;
-/// Local updates that arrive within this time go out together (SYN-04).
-const BATCH_WINDOW: Duration = Duration::from_millis(30);
 
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
@@ -107,6 +114,8 @@ pub(crate) struct Engine {
     devices: Mutex<Option<DeviceList>>,
     live: watch::Sender<bool>,
     blobs_busy: AtomicBool,
+    /// A `write_tree` is on its way (see [`Engine::write_tree_soon`]).
+    tree_pending: AtomicBool,
     /// A blob pass was asked for while one was running.
     blobs_again: AtomicBool,
     /// A new device waiting for this device's user (SYN-06).
@@ -155,6 +164,7 @@ impl Engine {
             devices: Mutex::new(devices),
             live,
             blobs_busy: AtomicBool::new(false),
+            tree_pending: AtomicBool::new(false),
             blobs_again: AtomicBool::new(false),
             pairing: Mutex::new(None),
             mesh,
@@ -462,7 +472,15 @@ impl Engine {
             }
             self.set_state(SyncState::Connecting, self.status_message());
             let mut reached_live = false;
+            let started = Instant::now();
             let end = self.session(&mut reached_live).await;
+            trace::event(
+                "server_closed",
+                format_args!(
+                    "after_ms={} live={reached_live} end={end:?}",
+                    started.elapsed().as_millis()
+                ),
+            );
             match end {
                 End::Closed => {}
                 End::Revoked => {
@@ -485,6 +503,14 @@ impl Engine {
                 outage = None;
             }
             let since = *outage.get_or_insert_with(Instant::now);
+            trace::event(
+                "server_retry",
+                format_args!(
+                    "in_ms={} outage_ms={}",
+                    backoff.as_millis(),
+                    since.elapsed().as_millis()
+                ),
+            );
             self.wait_retry(backoff).await;
             backoff = next_backoff(backoff, since);
         }
@@ -553,8 +579,12 @@ impl Engine {
 
     async fn session(&self, reached_live: &mut bool) -> End {
         let url = self.api.ws_url("/v1/sync");
-        let connect =
-            tokio::time::timeout(HANDSHAKE_TIMEOUT, tokio_tungstenite::connect_async(url));
+        // Small frames go out at once (no Nagle delay behind an
+        // unacknowledged one).
+        let connect = tokio::time::timeout(
+            HANDSHAKE_TIMEOUT,
+            tokio_tungstenite::connect_async_with_config(url, None, true),
+        );
         let mut ws = match connect.await {
             Ok(Ok((ws, _))) => ws,
             Ok(Err(e)) => {
@@ -588,6 +618,10 @@ impl Engine {
         let mut presence = tokio::time::interval(PRESENCE_EVERY);
         presence.tick().await;
         let mut retry: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
+        let mut watchdog = tokio::time::interval(Duration::from_secs(2));
+        watchdog.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut last_heard = Instant::now();
+        trace::event("server_connected", format_args!("since_seq={since}"));
         if let Err(e) = self.flush(&mut ws, &mut session).await {
             return e;
         }
@@ -619,18 +653,36 @@ impl Engine {
                             }
                             return End::Failed(close_message(code));
                         }
-                        Some(Ok(_)) => continue,
+                        Some(Ok(_)) => {
+                            last_heard = Instant::now();
+                            continue;
+                        }
                         Some(Err(e)) => return End::Failed(format!("The connection to the sync server broke ({}).", short(&e.to_string()))),
                         None => return End::Failed("The sync server closed the connection.".into()),
                     };
-                    match self.handle(&mut ws, &mut session, msg, reached_live).await {
+                    let result = self.handle(&mut ws, &mut session, msg, reached_live).await;
+                    // Time spent handling (applying a large batch) is not
+                    // silence.
+                    last_heard = Instant::now();
+                    match result {
                         Ok(Some(delay)) => retry = Some(Box::pin(tokio::time::sleep(delay))),
                         Ok(None) => {}
                         Err(end) => return end,
                     }
                 }
+                _ = watchdog.tick() => {
+                    let silent = last_heard.elapsed();
+                    let waiting = session.oldest_unanswered().is_some_and(|t| t.elapsed() >= ANSWER_WAIT);
+                    if silent >= SILENCE || (waiting && silent >= ANSWER_WAIT) {
+                        return End::Failed(format!(
+                            "The sync server stopped answering ({} s).",
+                            silent.as_secs()
+                        ));
+                    }
+                }
                 _ = self.wake.notified() => {
-                    tokio::time::sleep(BATCH_WINDOW).await;
+                    // The sealer woke this after its own batching window
+                    // (SYN-04): send at once.
                     if let Err(e) = self.flush(&mut ws, &mut session).await {
                         return e;
                     }
@@ -771,13 +823,14 @@ impl Engine {
         super::mesh::seal(self)?;
         let entries = self.cache.outbox(4 * WINDOW)?;
         let cfg = self.config();
+        let me = cfg.device().public;
         let mut bundle: Vec<pb::Envelope> = Vec::new();
         let mut bytes = 0;
         for entry in entries {
             if session.inflight.len() >= WINDOW {
                 break;
             }
-            if session.inflight.values().any(|id| *id == entry.id)
+            if session.inflight.values().any(|(id, _)| *id == entry.id)
                 || session.held.contains(&entry.id)
             {
                 continue;
@@ -795,8 +848,17 @@ impl Engine {
                     continue;
                 }
             };
-            session.inflight.insert(msg, entry.id);
+            session.inflight.insert(msg, (entry.id, Instant::now()));
             session.manifest_sent |= entry.doc == crate::manifest::MANIFEST_DOC;
+            trace::event(
+                "send",
+                format_args!(
+                    "via=server doc={} msg={} queued_ms={}",
+                    entry.doc,
+                    trace::msg_id(&me, msg),
+                    now_ms() - entry.created
+                ),
+            );
             bytes += env.ciphertext.len() + 200;
             bundle.push(env);
             if bytes >= BUNDLE_BYTES {
@@ -833,6 +895,7 @@ impl Engine {
                 }
                 if info.live && !*reached_live {
                     *reached_live = true;
+                    trace::event("server_live", format_args!("seq={}", info.head_seq));
                     self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);
                     self.synced();
@@ -844,8 +907,17 @@ impl Engine {
                 }
             }
             server_msg::M::Ack(ack) => {
-                if let Some(id) = session.inflight.remove(&ack.client_msg_id) {
+                if let Some((id, sent)) = session.inflight.remove(&ack.client_msg_id) {
                     self.cache.remove_outbox(&[id])?;
+                    trace::event(
+                        "ack",
+                        format_args!(
+                            "via=server msg={} seq={} rtt_ms={}",
+                            trace::msg_id(&self.config().device().public, ack.client_msg_id),
+                            ack.seq,
+                            sent.elapsed().as_millis()
+                        ),
+                    );
                 }
                 if session.inflight.is_empty() {
                     self.synced();
@@ -889,7 +961,15 @@ impl Engine {
         let code = ErrorCode::try_from(err.code).unwrap_or(ErrorCode::Unspecified);
         let entry = (err.client_msg_id != 0)
             .then(|| session.inflight.remove(&err.client_msg_id))
-            .flatten();
+            .flatten()
+            .map(|(id, _)| id);
+        trace::event(
+            "server_error",
+            format_args!(
+                "code={code:?} msg={} retry_after_ms={}",
+                err.client_msg_id, err.retry_after_ms
+            ),
+        );
         match code {
             ErrorCode::RateLimited | ErrorCode::Unavailable => {
                 if let Some(id) = entry {
@@ -1008,7 +1088,7 @@ impl Engine {
             if self.lib().is_none() {
                 return Err(End::Closed);
             }
-            if let Err(e) = super::mesh::ingest_opened(self, updates).await {
+            if let Err(e) = super::mesh::ingest_opened(self, updates, "server").await {
                 return Err(End::Failed(match e {
                     Error::Sync(m) => m,
                     other => other.to_string(),
@@ -1022,6 +1102,24 @@ impl Engine {
         }
         self.synced();
         Ok(())
+    }
+
+    /// Writes arrived files into the library soon, in the background (a
+    /// large one was left out while the tree lock was held).
+    pub(crate) fn write_tree_soon(&self) {
+        if self.tree_pending.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let Some(lib) = self.lib() else {
+            self.tree_pending.store(false, Ordering::SeqCst);
+            return;
+        };
+        super::runtime().spawn(async move {
+            if let Some(engine) = lib.sync_engine() {
+                engine.tree_pending.store(false, Ordering::SeqCst);
+            }
+            super::blobs::arrived(lib).await;
+        });
     }
 
     /// Uploads and downloads files in the background (SYN-18).
@@ -1094,13 +1192,22 @@ impl Engine {
 
 #[derive(Default)]
 struct Session {
-    /// client_msg_id to outbox row, for messages not acknowledged yet.
-    inflight: HashMap<u64, i64>,
+    /// client_msg_id to outbox row and when it was sent, for messages not
+    /// acknowledged yet.
+    inflight: HashMap<u64, (i64, Instant)>,
     /// Outbox rows held back until a retry.
     held: HashSet<i64>,
     /// A manifest update went out: new files may need uploading once the
     /// server has it.
     manifest_sent: bool,
+}
+
+impl Session {
+    /// When the oldest message still waiting for its acknowledgement went
+    /// out.
+    fn oldest_unanswered(&self) -> Option<Instant> {
+        self.inflight.values().map(|(_, t)| *t).min()
+    }
 }
 
 /// The wait after `backoff`, for an outage that started at `since`.

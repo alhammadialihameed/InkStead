@@ -294,7 +294,7 @@ We picked `dryoc` because it's libsodium-compatible and compiles to every target
 7. Ephemeral messages (`Awareness`): cursors, selections, strokes in progress, "continue where you left off". The server forwards them without storing (SYN-26).
 8. Bulk (first upload, import): `PushBundle` carries up to 4 MiB of updates for many documents at once, so 1 million notes don't cost a million messages.
 9. Priority: the open document and the manifest first, then recently opened items, then the rest. Blobs use a separate HTTP connection (SYN-18) so a large PDF never holds up live ink.
-10. Reconnect: exponential backoff from 0.5 s to 30 s with jitter; immediate retry on network change. Ping every 25 s.
+10. Reconnect: exponential backoff from 0.25 s to 30 s with jitter; immediate retry on network change. Ping every 25 s. A connection that stays silent while a sent change waits for its acknowledgement (15 s), or silent altogether for 60 s, is taken for dead and reopened.
 11. Background: the app flushes pending updates and closes the connection after 30 s. Content-free push notifications can trigger a short sync (Q-SYN-3).
 
 Latency budget from pen lift to visible on another device (target p95 under 1 s; typically 200 to 400 ms):

@@ -44,7 +44,7 @@ The first byte is the type; JSON bodies use base64url for keys.
 | 5 `Roster` | the roster, sent again when it changes |
 | 6 `Ping` | empty, every 15 seconds; a session silent for 45 seconds ends |
 | 7 `BlobWant` | `{"v":1, "id", "from", "total", "epoch"}`: send the sealed blob `id` from byte `from`; `total` and `epoch` describe the part already here (0 when none) |
-| 8 `BlobPart` | `id` (32 bytes) ‖ `u64 BE offset` ‖ `u64 BE total` ‖ sealed bytes, at most 4 MiB |
+| 8 `BlobPart` | `id` (32 bytes) ‖ `u64 BE offset` ‖ `u64 BE total` ‖ sealed bytes, at most 4 MiB (256 KiB from this version) |
 | 9 `BlobNone` | `{"v":1, "id"}`: this device does not have the blob |
 
 A device ignores message types it does not know, so a newer peer can add types; a peer whose `Hello` has no `blobs` (or a lower version) is not sent file messages.
@@ -61,7 +61,7 @@ How files travel in general is in [sync-client.md](sync-client.md#files-syn-18).
 2. The peer reads the file (from `blobs/<id>`, or a library file whose reference is `id`, checking the keyed hash), seals it and answers with one `BlobPart` from `from`. If `total` or `epoch` do not match its sealed bytes (the key was rotated meanwhile) it starts from 0. If it does not have the blob it answers `BlobNone`; that blob is asked of that peer again after 15 seconds.
 3. The receiver writes the part at its offset (offset 0 starts over) and asks for the next one. When it has `total` bytes it checks the blob, keeps it and writes the file.
 
-The transfer is encrypted twice: by Noise and by the blob's own encryption, so the bytes are those of the server and cloud folders. A request without an answer in 30 seconds is given up. Parts stay at 4 MiB, far below the 64 MiB message limit. Each session buffers up to 256 Noise frames, so two devices sending each other parts at the same time do not block.
+The transfer is encrypted twice: by Noise and by the blob's own encryption, so the bytes are those of the server and cloud folders. A request without an answer in 30 seconds is given up. A part is 256 KiB, far below the 64 MiB message limit: envelopes travel over the same connection, so a change made during a transfer waits behind one part at most (about 0.1 s on a 3 MB/s network; with 4 MiB parts it was about 1.5 s). A receiver takes parts of any size up to 4 MiB, so older devices interoperate. Each session buffers up to 256 Noise frames, so two devices sending each other parts at the same time do not block.
 
 ## Adding a device over the LAN
 

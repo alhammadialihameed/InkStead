@@ -23,6 +23,7 @@ pub(crate) mod mesh;
 pub(crate) mod pairing;
 pub(crate) mod roster;
 pub(crate) mod store;
+pub(crate) mod trace;
 pub(crate) mod transport;
 
 use std::path::{Path, PathBuf};
@@ -103,12 +104,14 @@ pub struct PairingRequest {
     pub confirm_code: String,
 }
 
-/// The core's runtime for network work.
+/// The core's runtime for network work. Some of its tasks do short
+/// blocking work (SQLite, sealing); four threads keep one busy task from
+/// holding up the live changes of the others.
 pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
+            .worker_threads(4)
             .thread_name("inkstead-sync")
             .enable_all()
             .build()
@@ -601,14 +604,21 @@ impl Library {
         Ok(())
     }
 
-    /// Writes the tree again (after blobs arrived).
+    /// Writes the tree again (after blobs arrived). The arrived files are
+    /// copied into place before the tree lock is taken.
     pub(crate) fn write_tree(&self) -> Result<()> {
-        let _guard = self.lock_tree();
-        let report = self.reconcile_locked(false, &Default::default())?;
-        for rel in &report.documents {
-            crate::document::source_arrived(self, rel);
-        }
-        Ok(())
+        let _one = self.writing_tree.lock().unwrap_or_else(|e| e.into_inner());
+        let staged = self.stage_blobs();
+        let result = crate::materialize::with_large_copies(|| {
+            let _guard = self.lock_tree();
+            let report = self.reconcile_locked(false, &Default::default())?;
+            for rel in &report.documents {
+                crate::document::source_arrived(self, rel);
+            }
+            Ok(())
+        });
+        self.drop_staged(&staged);
+        result
     }
 
     /// Test hook: waits until sync has caught up (first catch-up done and

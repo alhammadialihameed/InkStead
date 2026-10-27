@@ -17,6 +17,7 @@ use super::{Lan, message};
 use crate::error::Result;
 use crate::sync::blobs::{self, Via};
 use crate::sync::engine::Engine;
+use crate::sync::trace;
 use crate::util::{hex, unhex};
 
 pub(super) const BLOB_WANT: u8 = 7;
@@ -178,8 +179,8 @@ impl Lan {
         if !same || from >= total {
             from = 0;
         }
-        let end = (from as usize + blobs::part_size()).min(sealed.len());
-        if let Some(delay) = blobs::part_delay() {
+        let end = (from as usize + blobs::lan_part_size()).min(sealed.len());
+        if let Some(delay) = blobs::part_delay(end - from as usize) {
             tokio::time::sleep(delay).await;
         }
         let mut out = Vec::with_capacity(1 + 48 + end - from as usize);
@@ -244,6 +245,10 @@ impl Lan {
             .unwrap_or(Ok(false))?;
         blobs_state.release(&id);
         pull.current = None;
+        trace::event(
+            "blob_done",
+            format_args!("via=lan id={} bytes={total} ok={ok}", &id[..8]),
+        );
         if ok {
             blobs_state.count(Via::Lan);
             // Written into the library in the background, so this session
