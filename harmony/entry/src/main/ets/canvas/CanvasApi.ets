@@ -27,7 +27,13 @@ import {
   PageChange,
   PageSummary,
   Rect,
-  StrokeView
+  StrokeView,
+  InkBlockInfo,
+  LinkTarget,
+  PlannerSpec,
+  Sticker,
+  StickerPack,
+  TemplateArt
 } from 'libinkstead_ohos.so';
 
 // The M4 part of the core's API (pen and canvas), as the core exports it through napi-ohos:
@@ -59,6 +65,20 @@ export {
   SnapResult
 } from 'libinkstead_ohos.so';
 
+// The M4 records the canvas, the stub and the native core pass around (declared in index.d.ts).
+export {
+  ArtPath,
+  ArtText,
+  DaySlot,
+  Hotspot,
+  InkBlockInfo,
+  LinkTarget,
+  PlannerSpec,
+  Sticker,
+  StickerPack,
+  TemplateArt
+} from 'libinkstead_ohos.so';
+
 /** PenTool plus the M4 pens. Older cores draw the new ones as ballpoint. */
 export type CanvasTool = PenToolM4;
 /** StrokeView with the M4 fields (layer, z, fill, pattern, mirror and group). */
@@ -67,94 +87,6 @@ export type StrokeViewM4 = StrokeView;
 export type PageChangeM4 = PageChange;
 /** PageSummary with kind, lock and planner date. */
 export type PageSummaryM4 = PageSummary;
-
-export interface LinkTarget {
-  /** page, note, document, web or missing */
-  kind: string;
-  path: string;
-  pageId?: string | null;
-  heading?: string | null;
-  page?: number | null;
-  url?: string | null;
-}
-
-export interface StickerPack {
-  id: string;
-  name: string;
-  builtin: boolean;
-  hidden: boolean;
-}
-
-export interface Sticker {
-  id: string;
-  name: string;
-  keywords: string[];
-  /** svg, png or inkj */
-  kind: string;
-  path: string;
-}
-
-export interface PlannerSpec {
-  title: string;
-  /** 2027-01 */
-  from: string;
-  to: string;
-  /** year, month, week, day */
-  pages: string[];
-  /** monday, sunday or saturday */
-  weekStart: string;
-  /** en, nl or ar */
-  locale: string;
-  hijri: boolean;
-  /** light, calm or colorful */
-  style: string;
-  paper: string;
-  weekLayout: string;
-}
-
-export interface ArtPath {
-  outline: number[];
-  color: string;
-  fill: boolean;
-}
-
-export interface ArtText {
-  x: number;
-  y: number;
-  size: number;
-  text: string;
-  weight: number;
-  /** start, center or end */
-  align: string;
-  rtl: boolean;
-}
-
-export interface Hotspot {
-  rect: Rect;
-  pageId: string;
-}
-
-export interface DaySlot {
-  /** YYYY-MM-DD */
-  date: string;
-  rect: Rect;
-}
-
-export interface TemplateArt {
-  paths: ArtPath[];
-  texts: ArtText[];
-  hotspots: Hotspot[];
-  slots: DaySlot[];
-}
-
-export interface InkBlockInfo {
-  svgPath: string;
-  inkjPath: string;
-  /** The line to insert in the note. */
-  embed: string;
-  width: number;
-  height: number;
-}
 
 /** InkPage, M4 methods. */
 export interface CanvasPage {

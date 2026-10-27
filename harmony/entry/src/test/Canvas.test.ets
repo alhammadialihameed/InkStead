@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { InkNotebook, InkPage, InkPoint, PageChange, StrokeView } from 'libinkstead_ohos.so';
+import { InkNotebook, InkPage, InkPoint, PageChange, Rect, StrokeView } from 'libinkstead_ohos.so';
 import {
   allKinds,
   CanvasNotebook,
@@ -224,7 +224,7 @@ export default function canvasTest() {
     });
 
     it('keepsProportionsOnCornerHandles', 0, () => {
-      const box = { x: 0, y: 0, width: 100, height: 50 };
+      const box: Rect = { x: 0, y: 0, width: 100, height: 50 };
       const m = scaleForHandle(box, 'se', 100, 50, 200, 60);
       expect(m.a).assertClose(2, 1e-9);
       expect(m.d).assertClose(2, 1e-9);
@@ -236,7 +236,7 @@ export default function canvasTest() {
     });
 
     it('hitsHandlesBeforeTheBox', 0, () => {
-      const box = { x: 0, y: 0, width: 100, height: 50 };
+      const box: Rect = { x: 0, y: 0, width: 100, height: 50 };
       expect(hitHandle(box, 20, 50, -20, 6)).assertEqual('rotate');
       expect(hitHandle(box, 20, 99, 49, 6)).assertEqual('se');
       expect(hitHandle(box, 20, 40, 20, 6)).assertEqual('move');

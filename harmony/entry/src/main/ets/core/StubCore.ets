@@ -2326,20 +2326,25 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     throw new Error('PDF export needs the Inkstead core.');
   }
 
-  plannerPage(date: string): string | null | undefined {
+  plannerPage(date: string): string | null {
     const exact = this.list.find((p: StubPageData) => p.plannerDate === date);
     if (exact !== undefined) {
       return exact.id;
     }
     const month = this.list.find((p: StubPageData) => p.plannerDate === date.substring(0, 7));
-    return month?.id;
+    return month?.id ?? null;
   }
 
-  templateArt(pageId: string): TemplateArt | null | undefined {
+  /** The stub draws no vector art for assets; the canvas shows the asset file itself. */
+  assetArt(src: string): TemplateArt | null {
+    return null;
+  }
+
+  templateArt(pageId: string): TemplateArt | null {
     const page = this.list[this.indexOf(pageId)];
     const date = page.plannerDate;
     if (date === undefined) {
-      return undefined;
+      return null;
     }
     return stubPlannerArt(date, page.width, (d: string): string => this.plannerPage(d) ?? '');
   }
@@ -3096,13 +3101,13 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       return { kind: 'missing', path: file };
     }
     if (path.endsWith('.ink')) {
-      return { kind: 'page', path: path, pageId: fragment.startsWith('p-') ? fragment : null };
+      return { kind: 'page', path: path, pageId: fragment.startsWith('p-') ? fragment : undefined };
     }
     if (path.endsWith('.md')) {
-      return { kind: 'note', path: path, heading: fragment.length > 0 ? fragment : null };
+      return { kind: 'note', path: path, heading: fragment.length > 0 ? fragment : undefined };
     }
     const page = /^page=(\d+)$/.exec(fragment);
-    return { kind: 'document', path: path, page: page === null ? null : parseInt(page[1], 10) };
+    return { kind: 'document', path: path, page: page === null ? undefined : parseInt(page[1], 10) };
   }
 
   pageBacklinks(notebookPath: string, pageId: string): LinkRef[] {
@@ -3148,6 +3153,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   stickerFromImage(png: CoreBytes, name: string, packId: string): Sticker {
     return this.customSticker(name, packId, 'png');
+  }
+
+  /** The stub has no sticker drawings: an empty picture of the requested size. */
+  stickerArt(packId: string, stickerId: string, size: number): TemplateArt {
+    return { paths: [], texts: [], hotspots: [], slots: [] };
   }
 
   createPlanner(parent: string, spec: PlannerSpec): LibraryItem {
