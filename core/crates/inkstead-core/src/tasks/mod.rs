@@ -55,6 +55,9 @@ pub struct TaskItem {
     pub tags: Vec<String>,
     pub projects: Vec<String>,
     pub contexts: Vec<String>,
+    /// For notebook checkboxes: the checkbox object on the page, to tick
+    /// it there (`InkPage::toggle_checkbox`).
+    pub object_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -166,6 +169,7 @@ pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
             projects: Vec::new(),
             contexts: Vec::new(),
             text: t.description,
+            object_id: None,
         });
     }
     out
@@ -205,6 +209,7 @@ pub fn todo_tasks(path: &str, text: &str) -> Vec<TaskItem> {
             projects: t.projects.clone(),
             contexts: t.contexts.clone(),
             text: description,
+            object_id: None,
         });
     }
     out
@@ -234,6 +239,7 @@ pub fn notebook_tasks(path: &str, page_id: &str, json: &[u8]) -> Vec<TaskItem> {
                     .and_then(|t| t.get("due"))
                     .and_then(|v| v.as_str())
                     .map(str::to_owned),
+                object_id: (!id.is_empty()).then(|| id.to_owned()),
                 ..TaskItem::default()
             }
         })

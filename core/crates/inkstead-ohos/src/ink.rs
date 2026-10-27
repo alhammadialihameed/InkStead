@@ -508,9 +508,16 @@ impl InkPage {
         self.editor().transform(&stroke_ids(&ids), &m).into()
     }
 
+    /// Deletes strokes and (M4) objects by id. Locked objects stay. One
+    /// undo step.
     #[napi]
     pub fn delete(&self, ids: Vec<String>) -> PageChange {
-        self.editor().delete(&stroke_ids(&ids)).into()
+        let sel = core::edit::Selection {
+            strokes: stroke_ids(&ids),
+            objects: ids,
+            locked_skipped: 0,
+        };
+        self.editor().delete_items(&sel).into()
     }
 
     #[napi]

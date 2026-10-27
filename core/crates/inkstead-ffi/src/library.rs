@@ -443,6 +443,18 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.rename_item(&path, &new_name)?.into()))
     }
 
+    /// Renames a note that still has its "Untitled" name (`untitled`, the
+    /// name the app gives new notes, or `untitled (N)`) after its first
+    /// heading. Call it when the user leaves the note. Returns the renamed
+    /// item, or `None` when the name stays.
+    pub fn title_from_heading(
+        &self,
+        path: String,
+        untitled: String,
+    ) -> Result<Option<LibraryItem>, InksteadError> {
+        self.with(|lib| Ok(lib.title_from_heading(&path, &untitled)?.map(Into::into)))
+    }
+
     /// Moves an item into a folder and updates relative links. Throws
     /// `InvalidArgument` for a move into itself.
     pub fn move_item(

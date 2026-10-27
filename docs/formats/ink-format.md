@@ -197,7 +197,7 @@ Fields per type:
 
 - `text`: `md`, the text as a Markdown subset (inline formatting, headings, lists, tasks), and `style` `{ font, size, color, bg, border, align, dir }`.
 - `table`: `cols` (`[{ id, w }]`), `rows` (`[{ id, h, header }]`), `cells` keyed `row:col` with `{ md, bg }`, and `style` `{ borders, dir }`. In a table with `dir` `rtl` the first column is on the right. No merged cells.
-- `image`: `src`, an asset of the notebook (`assets/<hash>.<ext>`), and optionally `flip`.
+- `image`: `src`, an asset of the notebook (`assets/<hash>.<ext>`), and optionally `flip` and `crop`, `[x, y, w, h]` as fractions of the image (0 to 1): the part of the image that is shown, stretched to the object's box.
 - `sticker`: `src`, an asset: an `.inkj` fragment, an `.svg` or a `.png`.
 - `link`: `text` and `link`. `linkcard`: `link` and the text shown on the card.
 - `frame` (whiteboards): `title`. Exported and presented as a page of its own.
