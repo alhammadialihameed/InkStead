@@ -137,6 +137,7 @@ struct FolderScreen: View {
                     .environment(store)
                     .inkThemed()
             }
+            .modifier(CanvasLibrarySheets(path: path))
     }
 
     @ViewBuilder
@@ -278,6 +279,7 @@ struct FolderScreen: View {
                     .accessibilityIdentifier("new.notebook")
                 Button { newNote() } label: { Label("Markdown note", systemImage: "doc.text") }
                     .accessibilityIdentifier("new.note")
+                NewCanvasItems(parent: path, origin: title)
                 Button { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
                     .accessibilityIdentifier("new.folder")
                 Divider()

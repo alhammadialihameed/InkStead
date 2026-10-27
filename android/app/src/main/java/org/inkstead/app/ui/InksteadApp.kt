@@ -581,6 +581,7 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
         if (controller != null) {
+            controller.notebookPath = doc.path
             if (doc.pageId != null) controller.goToPageId(doc.pageId)
             if (doc.path.isNotEmpty()) {
                 controller.onPageShown = { pageId -> repository.setPosition(doc.path, pageId) }

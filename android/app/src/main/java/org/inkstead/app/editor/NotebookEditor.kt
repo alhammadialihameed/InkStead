@@ -79,6 +79,20 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorMessage
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.canvas.CanvasSelectionBar
+import org.inkstead.app.canvas.CanvasSidebar
+import org.inkstead.app.canvas.EraserFilterBar
+import org.inkstead.app.canvas.Minimap
+import org.inkstead.app.canvas.ReadModePill
+import org.inkstead.app.canvas.RestyleBar
+import org.inkstead.app.canvas.SelectionActions
+import org.inkstead.app.canvas.ShapePanel
+import org.inkstead.app.canvas.StickersSheet
+import org.inkstead.app.canvas.TapeBar
+import org.inkstead.app.canvas.TextBoxEditor
+import org.inkstead.app.canvas.ZoomWindowPane
+import org.inkstead.app.canvas.noticeText
+import org.inkstead.app.canvas.zoomFrameGuide
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
@@ -98,6 +112,10 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
     val focus = remember { FocusRequester() }
+    // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
+    val cv = rememberCanvasScreen(controller)
+    val reading = cv?.state?.readMode == true
+    ImmersiveWhile(reading)
 
     val messages = MessageTexts.load(context)
     fun show(text: String) {
@@ -126,6 +144,13 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
         onDispose { lifecycle.removeObserver(observer) }
     }
 
+    LaunchedEffect(cv?.state?.notice) {
+        val st = cv?.state ?: return@LaunchedEffect
+        val n = st.notice ?: return@LaunchedEffect
+        show(noticeText(context, n, st.noticeCount))
+        cv.canvas.noticeShown()
+    }
+
     LaunchedEffect(toastSerial) {
         if (toast != null) {
             delay(TOAST_MS)
@@ -142,6 +167,10 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
 
     BackHandler {
         when {
+            cv?.state?.editing != null -> cv.canvas.stopEditing()
+            cv?.dialog == CanvasDialog.InkBlockScratch -> cv.dialog = CanvasDialog.None
+            reading -> cv?.canvas?.setReadMode(false)
+            cv?.shapePanel == true -> cv.shapePanel = false
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
             panelOpen -> panelOpen = false
@@ -188,8 +217,26 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
             .focusable()
             .trackKeyNavigation(keyNav)
             .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return@onPreviewKeyEvent false
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Typing on the page starts a text box (PAG-14).
+                if (!e.isCtrlPressed && cv != null && cv.state.editing == null && cv.state.prefs.typingStartsTextBox && !reading) {
+                    val ch = e.utf16CodePoint
+                    if (ch > 32 && !Character.isISOControl(ch)) {
+                        val (x, y) = cv.viewCentre()
+                        guarded { cv.canvas.addTextBox(x - 120f, y, String(Character.toChars(ch))) }
+                        return@onPreviewKeyEvent true
+                    }
+                }
+                if (!e.isCtrlPressed) return@onPreviewKeyEvent false
                 when {
+                    cv != null && e.key == Key.C && state.selection != null -> { cv.canvas.copy()?.let { copyToClipboard(context, it.first) }; true }
+                    cv != null && e.key == Key.X && state.selection != null -> { cv.canvas.cut()?.let { copyToClipboard(context, it.first) }; true }
+                    cv != null && e.key == Key.V -> {
+                        val text = clipboardText(context)
+                        val (x, y) = cv.viewCentre()
+                        if (text != null && !cv.canvas.paste(text, x, y) && cv.state.prefs.typingStartsTextBox) guarded { cv.canvas.addTextBox(x - 120f, y, text) }
+                        true
+                    }
                     e.key == Key.Z && e.isShiftPressed -> { guarded { controller.redo() }; true }
                     e.key == Key.Z -> { guarded { controller.undo() }; true }
                     e.key == Key.Y -> { guarded { controller.redo() }; true }
@@ -200,7 +247,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
     ) {
         val compact = maxWidth < 600.dp
         Column(Modifier.fillMaxSize()) {
-            TitleBar(
+            if (!reading) TitleBar(
                 state = state,
                 compact = compact,
                 panelOpen = panelOpen,
@@ -214,34 +261,78 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                 onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
                 keyNav = keyNav,
+                canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
+                moreItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
             )
-            HorizontalDivider(color = ink.outline)
+            if (!reading) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                if (panelOpen) {
-                    PagesPanel(
-                        state = state,
-                        actions = pageActions,
-                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp),
-                    )
+                if (panelOpen && !reading) {
+                    val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
+                    if (cv != null) {
+                        CanvasSidebar(cv.canvas, cv.state, onOutlineHere = {
+                            val (_, y) = cv.viewCentre()
+                            guarded { cv.canvas.addOutline(context.getString(R.string.cv_outline_new_heading, state.currentIndex + 1), y) }
+                        }, modifier = panelModifier) {
+                            PagesPanel(state = state, actions = pageActions)
+                        }
+                    } else {
+                        PagesPanel(
+                            state = state,
+                            actions = pageActions,
+                            modifier = panelModifier,
+                        )
+                    }
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
                 if (!(compact && panelOpen)) {
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         AndroidView(
-                            factory = { ctx -> InkSurfaceView(ctx, penSettings).apply { bind(controller); exit.view = this } },
+                            factory = { ctx ->
+                                InkSurfaceView(ctx, penSettings).apply {
+                                    bind(controller)
+                                    exit.view = this
+                                    cv?.let { screen ->
+                                        bindCanvas(screen.canvas)
+                                        screen.view = this
+                                        onTap = { x, y -> canvasTap(screen, x, y, pen = false) }
+                                        onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
+                                        extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
+                                        onSideButtonClick = {
+                                            // A click of the side button (PEN-06): the lasso, or back to the previous tool.
+                                            when (screen.state.prefs.sideButtonClick) {
+                                                "lasso" -> controller.selectTool(if (controller.state.tool == EditorTool.Lasso) EditorTool.of(controller.state.lastPen) else EditorTool.Lasso)
+                                                "previous" -> controller.selectTool(EditorTool.of(controller.state.lastPen))
+                                            }
+                                        }
+                                    }
+                                }
+                            },
                             update = { view ->
                                 view.bind(controller)
                                 view.setColors(canvasColors)
                             },
                             onRelease = { view ->
+                                view.bindCanvas(null)
                                 view.bind(null)
                                 exit.view = null
+                                cv?.view = null
                             },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
                         CanvasExitCover(exit, ink.surfaceSunken)
+                        if (cv != null) {
+                            PlannerCalendarLayer(cv, state.currentPage.plannerDate)
+                            if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
+                            if (state.currentPage.isWhiteboard && cv.state.prefs.showMinimap && cv.viewW > 0f) {
+                                Minimap(
+                                    cv.canvas, cv.transform, cv.viewW, cv.viewH,
+                                    onCentre = { x, y -> cv.view?.centreOn(x, y) },
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s3),
+                                )
+                            }
+                        }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -252,15 +343,76 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                             AnimatedVisibility(visible = toast != null, enter = fadeIn(), exit = fadeOut()) {
                                 Toast(toast.orEmpty())
                             }
-                            state.selection?.let { sel ->
-                                SelectionBar(
-                                    count = sel.ids.size,
-                                    onDelete = { guarded { controller.deleteSelection() } },
-                                    onDone = { controller.clearSelection() },
-                                )
+                            if (cv != null && !reading) {
+                                cv.state.restyle?.let { RestyleBar(cv.canvas, it) }
+                                cv.state.editing?.let { target -> TextBoxEditor(cv.canvas, target, onClose = { cv.canvas.stopEditing() }) }
+                                if (cv.dialog == CanvasDialog.Stickers) {
+                                    val pickers = rememberCanvasPickers(cv) { show(context.getString(R.string.toast_edit_failed)) }
+                                    StickersSheet(
+                                        cv.canvas,
+                                        lang = context.resources.configuration.locales[0].language,
+                                        onPick = { pack, sticker ->
+                                            cv.dialog = CanvasDialog.None
+                                            val (x, y) = cv.viewCentre()
+                                            guarded { cv.canvas.placeSticker(pack.id, sticker.id, x - 40f, y - 40f) }
+                                        },
+                                        onImportPack = pickers.stickerPack,
+                                        onClose = { cv.dialog = CanvasDialog.None },
+                                    )
+                                }
+                                if (state.tool == EditorTool.Shapes && cv.shapePanel) ShapePanel(cv.canvas, cv.state, onClose = { cv.shapePanel = false })
+                                if (state.tool == EditorTool.Eraser && state.selection == null) {
+                                    EraserFilterBar(cv.canvas, cv.state) { f, n ->
+                                        cv.eraseAll = f to n
+                                        cv.dialog = CanvasDialog.EraseAll
+                                    }
+                                }
+                                if (state.tool == EditorTool.Tape) TapeBar(cv.canvas, cv.state)
                             }
-                            if (penBoxOpen) {
+                            state.selection?.let { sel ->
+                                if (cv != null) {
+                                    val clip = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                                    CanvasSelectionBar(
+                                        canvas = cv.canvas,
+                                        state = cv.state,
+                                        count = sel.size,
+                                        lockedSkipped = sel.lockedSkipped,
+                                        pages = state.pages,
+                                        currentPage = state.currentIndex,
+                                        actions = SelectionActions(
+                                            onDelete = { guarded { controller.deleteSelection() } },
+                                            onDone = { controller.clearSelection() },
+                                            onCopy = { guarded { clip(cv.canvas.copy()) } },
+                                            onCut = { guarded { clip(cv.canvas.cut()) } },
+                                            onCopyMermaid = { guarded { cv.canvas.mermaid()?.let { copyToClipboard(context, it, "mermaid") } } },
+                                            onLink = { cv.dialog = CanvasDialog.Link },
+                                            onMakeSticker = {
+                                                guarded {
+                                                    val lib = controller.canvasLibrary
+                                                    val packs = lib?.stickerPacks().orEmpty()
+                                                    val mine = packs.firstOrNull { !it.builtin }?.id ?: packs.firstOrNull()?.id
+                                                    if (lib != null && mine != null) {
+                                                        lib.stickerFromSelection(controller.notebookId, state.currentPage.id, sel.canvas, context.getString(R.string.cv_sticker_default_name), mine)
+                                                        show(context.getString(R.string.cv_notice_sticker_made))
+                                                    }
+                                                }
+                                            },
+                                            onEditText = sel.objects.singleOrNull()?.takeIf { id ->
+                                                controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
+                                            }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
+                                        ),
+                                    )
+                                } else {
+                                    SelectionBar(
+                                        count = sel.ids.size,
+                                        onDelete = { guarded { controller.deleteSelection() } },
+                                        onDone = { controller.clearSelection() },
+                                    )
+                                }
+                            }
+                            if (penBoxOpen && !reading) {
                                 PenBox(
+                                    extraPens = cv != null,
                                     state = state,
                                     actions = PenBoxActions(
                                         onPreset = { controller.applyPreset(it) },
@@ -278,11 +430,17 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                                     ),
                                 )
                             }
-                            ToolTray(
+                            if (!reading) ToolTray(
                                 state = state,
                                 compact = compact,
+                                tools = if (cv != null) canvasTrayTools(compact) else EditorTool.basic,
                                 onTool = { tool ->
                                     when {
+                                        // The shape tool opens its panel (PEN-19).
+                                        tool == EditorTool.Shapes && cv != null -> {
+                                            if (state.tool == tool) cv.shapePanel = !cv.shapePanel else { controller.selectTool(tool); cv.shapePanel = true }
+                                            penBoxOpen = false
+                                        }
                                         // Tap the active pen again for its settings (flow 2).
                                         tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
                                         // Tap the active eraser to switch mode (PEN-10).
@@ -299,6 +457,15 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                         }
                     }
                 }
+            }
+            cv?.state?.zoomWindow?.let { z ->
+                if (!reading) ZoomWindowPane(cv.canvas, z, canvasColors, penSettings, onClose = { cv.canvas.setZoomWindow(null) })
+            }
+        }
+        cv?.let { screen ->
+            CanvasDialogs(screen) { show(it) }
+            if (screen.dialog == CanvasDialog.InkBlockScratch) {
+                org.inkstead.app.inkblock.InkBlockScratch(controller.libraryHandle, onBack = { screen.dialog = CanvasDialog.None })
             }
         }
         paper?.let { req ->
@@ -334,6 +501,10 @@ private fun TitleBar(
     onDuplicatePage: () -> Unit,
     onDeletePage: () -> Unit,
     keyNav: KeyNavigation = remember { KeyNavigation() },
+    /** The M4 buttons (read mode, guides, insert, today), before undo. */
+    canvasActions: (@Composable () -> Unit)? = null,
+    /** The M4 entries of the More menu; they get a function that closes the menu. */
+    moreItems: (@Composable (() -> Unit) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -365,6 +536,7 @@ private fun TitleBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        canvasActions?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
         if (!compact) {
@@ -391,13 +563,14 @@ private fun TitleBar(
                 DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.duplicate_page)) }, onClick = { more = false; onDuplicatePage() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_page)) }, onClick = { more = false; onDeletePage() })
+                moreItems?.invoke { more = false }
             }
         }
     }
 }
 
 @Composable
-private fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
+internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean = false, tag: String? = null, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     IconButton(
         onClick = onClick,
@@ -476,6 +649,9 @@ internal object MessageTexts {
         EditorMessage.Bookmarked to context.getString(R.string.toast_bookmarked),
         EditorMessage.BookmarkRemoved to context.getString(R.string.toast_bookmark_removed),
         EditorMessage.SaveFailed to context.getString(R.string.toast_save_failed),
+        EditorMessage.PageLocked to context.getString(R.string.cv_notice_page_locked),
+        EditorMessage.LayerLocked to context.getString(R.string.cv_notice_layer_locked),
+        EditorMessage.Scribbled to context.getString(R.string.cv_notice_scribbled),
     )
 }
 

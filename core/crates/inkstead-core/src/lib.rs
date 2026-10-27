@@ -8,12 +8,14 @@
 //! from it, and every change is kept in a per-device log under
 //! `.inkstead/crdt/`.
 
+pub mod assets;
 pub mod bases;
 pub mod book;
 pub mod cache;
 pub mod capture;
 pub mod crdt;
 pub mod daily;
+pub mod diagram;
 pub mod doc;
 pub mod docann;
 pub mod document;
@@ -25,20 +27,30 @@ pub mod ids;
 pub mod ignore;
 pub mod index;
 pub mod ink;
+pub mod inkblock;
+pub mod inklinks;
+pub mod layers;
 pub mod library;
 pub mod manifest;
 pub mod markdown;
 mod materialize;
+pub mod measure;
 pub mod merge;
+pub mod objects;
 pub mod order;
+pub mod outline;
 pub mod paths;
 pub mod pdf;
 pub mod penbox;
+pub mod planner;
 mod relink;
 mod remote;
 pub mod render;
 pub mod resolve;
+pub mod shapes;
 pub mod slides;
+pub mod smartink;
+pub mod stickers;
 pub mod sync;
 pub mod tasks;
 pub mod template;
@@ -47,6 +59,7 @@ pub mod text;
 pub mod trash;
 pub mod tree;
 mod util;
+pub mod whiteboard;
 
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use doc::note::Note;

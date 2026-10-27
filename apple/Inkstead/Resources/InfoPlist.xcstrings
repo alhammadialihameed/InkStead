@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSCalendarsFullAccessUsageDescription" : {
+      "comment" : "Permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض Inkstead مواعيدك على صفحات المخطط. تبقى في تقويمك ولا تُكتب أبدًا في الدفتر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead shows your appointments on planner pages. They stay in your calendar and are never written into the notebook."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead toont je afspraken op plannerpagina's. Ze blijven in je agenda en worden nooit in het notitieboek opgeslagen."
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription" : {
       "comment" : "Permission prompt",
       "extractionState" : "manual",
@@ -69,6 +93,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inkstead vindt je andere apparaten en je eigen syncserver op je lokale netwerk."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "Permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحفظ Inkstead الصفحات التي تصدّرها في مكتبة صورك عندما تطلب ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead saves pages you export to your photo library when you ask it to."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead bewaart pagina's die je exporteert in je fotobibliotheek als je daarom vraagt."
           }
         }
       }

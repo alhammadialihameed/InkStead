@@ -1,0 +1,10 @@
+Twemoji graphics 15.0.0
+Copyright 2019 Twitter, Inc and other contributors; 2023 jdecked and other contributors.
+Graphics licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+The optimized SVG files come from the @twemoji/svg 15.0.0 package
+(MIT License, Copyright (c) 2023 Samuel Kopp).
+
+twemoji.zip holds 300 of these graphics unchanged, plus index.json with the
+Unicode name of each emoji. Inkstead shows this attribution in About and in
+the sticker pack.

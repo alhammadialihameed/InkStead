@@ -21,27 +21,53 @@ object PenDefaults {
     /** The three colors shown in the tray for a pen; the pen box shows the full palette. */
     fun trayColors(tool: PenTool): List<String> = when (tool) {
         PenTool.Highlighter -> highlighterPalette.take(3)
+        PenTool.Tape -> tapePalette.take(3)
         else -> listOf("#1A1A1AFF", "#1F5FBFFF", "#D62828FF")
     }
 
-    fun paletteFor(tool: PenTool): List<String> =
-        if (tool == PenTool.Highlighter) highlighterPalette + palette.take(4) else palette.take(8) + highlighterPalette.take(2)
+    fun paletteFor(tool: PenTool): List<String> = when (tool) {
+        PenTool.Highlighter -> highlighterPalette + palette.take(4)
+        PenTool.Tape -> tapePalette
+        else -> palette.take(8) + highlighterPalette.take(2)
+    }
+
+    /** Twelve tape colors (PEN-22), soft yellow first. */
+    val tapePalette: List<String> = listOf(
+        "#F6E27AFF", "#F4B183FF", "#F49AC1FF", "#B9A3E3FF", "#8FC1E9FF", "#8ED1C6FF",
+        "#A9D18EFF", "#D9D9D9FF", "#7F7F7FFF", "#E2C29FFF", "#FFFFFFFF", "#3B4A4CFF",
+    )
+
+    /** Tape patterns (PEN-22), drawn from the same small vector patterns everywhere. */
+    val tapePatterns: List<String> = listOf("solid", "stripes", "dots", "checks", "washi")
+
+    /** The twelve preset tape widths from 3 to 30 mm (PEN-22). */
+    val tapeWidths: List<Float> = listOf(3f, 4f, 5f, 6f, 8f, 10f, 12f, 15f, 18f, 22f, 26f, 30f).map { mm(it) }
 
     /** Width buttons in mm, as in the flow 2 pen box. The highlighter uses four times these. */
     private val penWidthsMm = listOf(0.3f, 0.5f, 0.7f, 1.0f, 1.4f)
 
-    fun widthOptions(tool: PenTool): List<Float> =
-        penWidthsMm.map { mm(if (tool == PenTool.Highlighter) it * 4f else it) }
+    fun widthOptions(tool: PenTool): List<Float> = when (tool) {
+        PenTool.Tape -> listOf(5f, 8f, 12f, 18f, 30f).map { mm(it) }
+        PenTool.Calligraphy, PenTool.Brush, PenTool.SoftPaint -> penWidthsMm.map { mm(it * 3f) }
+        else -> penWidthsMm.map { mm(if (tool == PenTool.Highlighter) it * 4f else it) }
+    }
 
-    /** Slider range in pt: pens 0.1 to 20 mm, highlighter 1 to 30 mm. */
-    fun widthRange(tool: PenTool): ClosedFloatingPointRange<Float> =
-        if (tool == PenTool.Highlighter) mm(1f)..mm(30f) else mm(0.1f)..mm(20f)
+    /** Slider range in pt: pens 0.1 to 20 mm, highlighter 1 to 30 mm, tape 3 to 30 mm. */
+    fun widthRange(tool: PenTool): ClosedFloatingPointRange<Float> = when (tool) {
+        PenTool.Highlighter -> mm(1f)..mm(30f)
+        PenTool.Tape -> mm(3f)..mm(30f)
+        else -> mm(0.1f)..mm(20f)
+    }
 
     fun defaultStyle(tool: PenTool): StrokeStyle = when (tool) {
         PenTool.Ballpoint -> StrokeStyle(tool, "#1A1A1AFF", mm(0.5f))
         PenTool.Fountain -> StrokeStyle(tool, "#1F5FBFFF", mm(0.7f))
         PenTool.Pencil -> StrokeStyle(tool, "#6B6B6BFF", mm(0.6f))
         PenTool.Highlighter -> StrokeStyle(tool, "#FFE14DFF", mm(5f))
+        PenTool.Calligraphy -> StrokeStyle(tool, "#1A1A1AFF", mm(2f))
+        PenTool.SoftPaint -> StrokeStyle(tool, "#3FA7E0FF", mm(4f))
+        PenTool.Brush -> StrokeStyle(tool, "#1A1A1AFF", mm(1.5f))
+        PenTool.Tape -> StrokeStyle(tool, "#F6E27AFF", mm(8f))
     }
 
     /** The six default presets of PEN-09. The core keeps its own copy; the stub uses these. */
@@ -63,6 +89,7 @@ object PenDefaults {
     fun opacity(tool: PenTool): Float = when (tool) {
         PenTool.Highlighter -> 0.35f
         PenTool.Pencil -> 0.9f
+        PenTool.SoftPaint -> 0.7f
         else -> 1f
     }
 

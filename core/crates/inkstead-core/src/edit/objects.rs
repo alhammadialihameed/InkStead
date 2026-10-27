@@ -1,0 +1,635 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Object edits on a page: adding objects, merge patches, typed text in
+//! text boxes and table cells, table structure, connectors (PAG-14 to
+//! PAG-21) and checkboxes (LRN-01 step 10).
+
+use std::collections::HashSet;
+
+use serde_json::{Value, json};
+
+use crate::error::{Error, Result};
+use crate::ids::StrokeId;
+use crate::ink::geometry::{self, Transform};
+use crate::ink::{Stroke, fields};
+use crate::objects::{self as obj, CanvasObject, ObjectJson, ObjectKind, table, text};
+
+use super::{PageChange, PageEditor, Selection};
+
+type P = (f64, f64);
+
+/// One end of a new connector: attached to an object or shape stroke at
+/// an anchor, or loose at a point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConnectorEnd {
+    pub object_id: Option<String>,
+    /// `top`, `right`, `bottom`, `left`, a corner (`topLeft`, ...) or
+    /// `center`. Empty picks the anchor nearest to `x`, `y`.
+    pub anchor: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Consecutive edits of the same text within this time are one undo step.
+const TYPING_STEP_MS: i64 = 1500;
+
+fn parse_object(json: &str) -> Result<ObjectJson> {
+    match serde_json::from_str::<Value>(json) {
+        Ok(Value::Object(m)) => Ok(m),
+        Ok(_) => Err(Error::InvalidArgument(
+            "an object must be a JSON object".into(),
+        )),
+        Err(e) => Err(Error::InvalidArgument(format!("invalid object JSON: {e}"))),
+    }
+}
+
+fn invert(m: &Transform) -> Option<Transform> {
+    let det = m[0] * m[3] - m[1] * m[2];
+    if det.abs() < 1e-12 {
+        return None;
+    }
+    let (a, b, c, d) = (m[3] / det, -m[1] / det, -m[2] / det, m[0] / det);
+    Some([a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])])
+}
+
+/// The transform of a table cell's top left corner (page coordinates).
+fn cell_frame(t: &ObjectJson, key: &str) -> Option<Transform> {
+    let (r, c) = table::split_key(key)?;
+    let (x, y, _, _) = table::cell_local_rect(t, r, c)?;
+    let m = table::local_to_page(t);
+    Some(geometry::compose(&m, &[1.0, 0.0, 0.0, 1.0, x, y]))
+}
+
+impl PageEditor {
+    pub(crate) fn object_view(&self, id: &str) -> Option<CanvasObject> {
+        self.objects.get(id).map(|o| o.view.clone())
+    }
+
+    fn new_object(&self, mut o: ObjectJson) -> Result<ObjectJson> {
+        obj::normalize_new(&mut o);
+        if let Some(id) = obj::id_of(&o)
+            && self.objects.contains_key(id)
+        {
+            o.insert(
+                "id".into(),
+                json!(crate::ids::ObjectId::generate().to_string()),
+            );
+        }
+        let layer = match o.get("layer").and_then(Value::as_str) {
+            Some(l) => {
+                crate::ids::LayerId::parse(l).unwrap_or_else(|_| self.active_layer().clone())
+            }
+            None => self.active_layer().clone(),
+        };
+        o.insert("layer".into(), json!(layer.as_str()));
+        o.insert("z".into(), json!(self.top_z(&layer)?));
+        Ok(o)
+    }
+
+    /// Adds an object (PAG-14 to PAG-21) on top of the active layer. The
+    /// core fills in `id`, `layer`, `z` and the type's defaults. One undo
+    /// step.
+    pub fn add_object(&mut self, json: &str) -> Result<CanvasObject> {
+        self.check_unlocked()?;
+        self.check_active_layer()?;
+        let o = self.new_object(parse_object(json)?)?;
+        let id = obj::id_of(&o).unwrap_or_default().to_owned();
+        self.commit_all(Vec::new(), Vec::new(), Vec::new(), vec![o]);
+        self.object_view(&id)
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))
+    }
+
+    /// Strokes anchored to a table, moved to follow its cells after it
+    /// changed from `old` to `new`. Ink in a cell that is gone is dropped.
+    fn follow_table(&self, old: &ObjectJson, new: &ObjectJson) -> (Vec<Stroke>, Vec<Stroke>) {
+        let Some(id) = obj::id_of(new) else {
+            return (Vec::new(), Vec::new());
+        };
+        let tables: HashSet<String> = [id.to_owned()].into_iter().collect();
+        let mut before = Vec::new();
+        let mut after = Vec::new();
+        for s in self.anchored_to(&tables) {
+            let Some((_, cell)) = s.anchor() else {
+                continue;
+            };
+            let cell = cell.to_owned();
+            match (cell_frame(old, &cell), cell_frame(new, &cell)) {
+                (Some(o), Some(n)) => {
+                    let Some(inv) = invert(&o) else { continue };
+                    let delta = geometry::compose(&n, &inv);
+                    if delta
+                        .iter()
+                        .zip(geometry::IDENTITY.iter())
+                        .all(|(a, b)| (a - b).abs() < 1e-9)
+                    {
+                        continue;
+                    }
+                    let mut moved = s.clone();
+                    let xf = moved.transform.unwrap_or(geometry::IDENTITY);
+                    moved.transform = Some(geometry::compose(&delta, &xf));
+                    before.push(s);
+                    after.push(moved);
+                }
+                (Some(_), None) => before.push(s),
+                _ => {}
+            }
+        }
+        (before, after)
+    }
+
+    /// Changes an object with an RFC 7386 merge patch. A locked object only
+    /// takes `locked`; an object of an unknown type can only be moved.
+    /// Ink anchored to a table follows it. One undo step.
+    pub fn update_object(&mut self, id: &str, patch: &str) -> Result<PageChange> {
+        self.check_unlocked()?;
+        let current = self
+            .objects
+            .get(id)
+            .map(|o| o.json.clone())
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        let patch: Value = serde_json::from_str(patch)
+            .map_err(|e| Error::InvalidArgument(format!("invalid patch: {e}")))?;
+        let keys: Vec<String> = patch
+            .as_object()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+        if obj::is_locked(&current) && keys.iter().any(|k| k != "locked") {
+            return Err(Error::InvalidArgument("the object is locked".into()));
+        }
+        if ObjectKind::of(&current) == ObjectKind::Unknown
+            && keys
+                .iter()
+                .any(|k| !matches!(k.as_str(), "x" | "y" | "locked" | "layer" | "z"))
+        {
+            return Err(Error::InvalidArgument(
+                "an object of an unknown type can only be moved".into(),
+            ));
+        }
+        if keys.iter().any(|k| k == "id" || k == "type") {
+            return Err(Error::InvalidArgument("id and type cannot change".into()));
+        }
+        let mut value = Value::Object(current.clone());
+        obj::merge_patch(&mut value, &patch);
+        let Value::Object(new) = value else {
+            return Err(Error::InvalidArgument("a patch must keep an object".into()));
+        };
+        let (sb, sa) = if ObjectKind::of(&new) == ObjectKind::Table {
+            self.follow_table(&current, &new)
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        Ok(self.commit_all(sb, sa, vec![current], vec![new]))
+    }
+
+    /// The text of a text box, a connector label (`cell` None) or a table
+    /// cell (`cell` `row:col`).
+    pub fn object_text(&self, id: &str, cell: Option<&str>) -> Result<String> {
+        let o = self
+            .objects
+            .get(id)
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        Ok(text::text_of(&o.json, cell))
+    }
+
+    /// Replaces `len` UTF-16 units at `start` with `text`. Typing on two
+    /// devices merges per character. Edits of the same text within 1.5 s
+    /// are one undo step.
+    pub fn edit_object_text(
+        &mut self,
+        id: &str,
+        cell: Option<&str>,
+        start: u32,
+        len: u32,
+        new_text: &str,
+    ) -> Result<PageChange> {
+        self.check_unlocked()?;
+        let current = self
+            .objects
+            .get(id)
+            .map(|o| o.json.clone())
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        if obj::is_locked(&current) {
+            return Err(Error::InvalidArgument("the object is locked".into()));
+        }
+        if let Some(key) = cell
+            && !table::has_cell(&current, key)
+        {
+            return Err(Error::NotFound(format!("cell {key} in {id}")));
+        }
+        let old = text::text_of(&current, cell);
+        let updated = text::splice_utf16(&old, start, len, new_text);
+        let mut new = current.clone();
+        text::set_text_of(&mut new, cell, &updated);
+        // Write the splice itself, so concurrent typing merges per
+        // character, then record the step.
+        let kind = ObjectKind::of(&current);
+        if kind != ObjectKind::Connector {
+            self.page()
+                .splice_object_text(&current, cell, start, len, new_text);
+        }
+        let now = crate::util::now_ms();
+        let merge = self.undo.last().is_some_and(|s| {
+            s.before.is_empty()
+                && s.after.is_empty()
+                && s.obj_after.len() == 1
+                && obj::id_of(&s.obj_after[0]) == Some(id)
+                && s.obj_after[0].get("_typing").is_none()
+        }) && self.last_typing.as_ref().is_some_and(|(tid, tcell, at)| {
+            tid == id && tcell.as_deref() == cell && now - at < TYPING_STEP_MS
+        });
+        let change = if merge {
+            // Extend the last step; the document already holds the text.
+            let mut step = self.undo.pop().expect("checked above");
+            let change = self.apply(
+                &[],
+                &[],
+                std::slice::from_ref(&current),
+                std::slice::from_ref(&new),
+            );
+            step.obj_after = vec![new];
+            self.undo.push(step);
+            self.redo.clear();
+            change
+        } else {
+            self.commit_all(Vec::new(), Vec::new(), vec![current], vec![new])
+        };
+        self.last_typing = Some((id.to_owned(), cell.map(str::to_owned), now));
+        Ok(change)
+    }
+
+    /// Changes a table's rows or columns (`insertRow`, `insertCol`,
+    /// `deleteRow`, `deleteCol`, `moveRow`, `moveCol`). Ink in deleted
+    /// cells is deleted with them; ink in other cells follows. One undo
+    /// step.
+    pub fn table_edit(&mut self, id: &str, op: &str, index: u32, to: u32) -> Result<PageChange> {
+        self.check_unlocked()?;
+        let current = self
+            .objects
+            .get(id)
+            .map(|o| o.json.clone())
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        if ObjectKind::of(&current) != ObjectKind::Table {
+            return Err(Error::InvalidArgument(format!("{id} is not a table")));
+        }
+        if obj::is_locked(&current) {
+            return Err(Error::InvalidArgument("the table is locked".into()));
+        }
+        let mut new = current.clone();
+        table::edit(&mut new, op, index as usize, to as usize).map_err(Error::InvalidArgument)?;
+        let (sb, sa) = self.follow_table(&current, &new);
+        Ok(self.commit_all(sb, sa, vec![current], vec![new]))
+    }
+
+    fn table_json(&self, id: &str) -> Result<&ObjectJson> {
+        let o = self
+            .objects
+            .get(id)
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        if ObjectKind::of(&o.json) != ObjectKind::Table {
+            return Err(Error::InvalidArgument(format!("{id} is not a table")));
+        }
+        Ok(&o.json)
+    }
+
+    /// The table as a Markdown table ("Copy as text").
+    pub fn table_markdown(&self, id: &str) -> Result<String> {
+        Ok(table::markdown(self.table_json(id)?))
+    }
+
+    /// The table as tab-separated values.
+    pub fn table_tsv(&self, id: &str) -> Result<String> {
+        Ok(table::tsv(self.table_json(id)?))
+    }
+
+    /// The table cell under a point, as `row:col`, for anchoring ink.
+    pub(crate) fn table_cell_at(&self, p: P) -> Option<(String, String)> {
+        self.objects_near([p.0, p.1, p.0, p.1], 0.0)
+            .into_iter()
+            .rev()
+            .filter(|o| o.view.kind == ObjectKind::Table)
+            .find_map(|o| {
+                let (r, c) = table::cell_at(&o.json, p)?;
+                Some((o.view.id.clone(), table::cell_key(&r, &c)))
+            })
+    }
+
+    /// Adds a connector between two ends (PAG-21). An end with an object
+    /// and no anchor attaches to the anchor nearest to its point. One undo
+    /// step.
+    pub fn connect(
+        &mut self,
+        from: &ConnectorEnd,
+        to: &ConnectorEnd,
+        route: &str,
+        heads: &str,
+    ) -> Result<CanvasObject> {
+        self.check_unlocked()?;
+        self.check_active_layer()?;
+        if !matches!(route, "straight" | "elbow" | "curved") {
+            return Err(Error::InvalidArgument(format!("unknown route {route:?}")));
+        }
+        if !matches!(heads, "none" | "start" | "end" | "both") {
+            return Err(Error::InvalidArgument(format!("unknown heads {heads:?}")));
+        }
+        let end = |e: &ConnectorEnd| -> Value {
+            if let Some(target) = &e.object_id {
+                let anchors = self.anchors_of(target);
+                if !anchors.is_empty() {
+                    let name = if anchors.iter().any(|(n, _)| n == &e.anchor) {
+                        e.anchor.clone()
+                    } else {
+                        anchors
+                            .iter()
+                            .min_by(|a, b| {
+                                let da = (a.1.0 - e.x).hypot(a.1.1 - e.y);
+                                let db = (b.1.0 - e.x).hypot(b.1.1 - e.y);
+                                da.total_cmp(&db)
+                            })
+                            .map(|(n, _)| n.clone())
+                            .unwrap_or_else(|| "center".into())
+                    };
+                    // The point is where the end stays if the item goes.
+                    let at = anchors
+                        .iter()
+                        .find(|(n, _)| n == &name)
+                        .map_or((e.x, e.y), |(_, p)| *p);
+                    return json!({
+                        "object": target,
+                        "anchor": name,
+                        "point": [obj::num(at.0), obj::num(at.1)],
+                    });
+                }
+            }
+            json!({ "point": [obj::num(e.x), obj::num(e.y)] })
+        };
+        let o = json!({
+            "type": "connector",
+            "from": end(from),
+            "to": end(to),
+            "route": route,
+            "radius": 6,
+            "heads": heads,
+            "waypoints": [],
+            "style": { "color": "#1A1A1AFF", "width": 1.42 }
+        });
+        let Value::Object(o) = o else { unreachable!() };
+        let o = self.new_object(o)?;
+        let id = obj::id_of(&o).unwrap_or_default().to_owned();
+        self.commit_all(Vec::new(), Vec::new(), Vec::new(), vec![o]);
+        self.object_view(&id)
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))
+    }
+
+    /// A Mermaid `flowchart` of the selected shapes, text boxes and
+    /// connectors ("Copy as Mermaid", PAG-21).
+    pub fn mermaid(&self, sel: &Selection) -> String {
+        let mut nodes = Vec::new();
+        for id in &sel.strokes {
+            if let Some(e) = self.entries.get(id)
+                && let Some(shape) = e.stroke.shape()
+            {
+                let kind = shape
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("rectangle");
+                let label = self.shape_label(id.as_str(), e.view.bbox);
+                nodes.push(crate::diagram::MermaidNode {
+                    id: id.to_string(),
+                    kind: kind.to_owned(),
+                    label,
+                    bbox: e.view.bbox,
+                });
+            }
+        }
+        let mut edges = Vec::new();
+        for id in &sel.objects {
+            let Some(o) = self.objects.get(id) else {
+                continue;
+            };
+            match o.view.kind {
+                ObjectKind::Connector => edges.push(o.json.clone()),
+                ObjectKind::Text if obj::get_str(&o.json, "attachedTo").is_none() => {
+                    nodes.push(crate::diagram::MermaidNode {
+                        id: id.clone(),
+                        kind: "rectangle".into(),
+                        label: text::plain(obj::get_str(&o.json, "md").unwrap_or("")),
+                        bbox: super::view_bbox(&o.view),
+                    });
+                }
+                ObjectKind::Frame => {}
+                _ => {}
+            }
+        }
+        crate::diagram::mermaid(&nodes, &edges)
+    }
+
+    /// The text attached to a shape (PEN-19 step 6), or the text box that
+    /// sits inside it.
+    fn shape_label(&self, id: &str, bbox: [f64; 4]) -> String {
+        let attached = self
+            .objects
+            .values()
+            .find(|o| obj::get_str(&o.json, "attachedTo") == Some(id));
+        if let Some(o) = attached {
+            return text::plain(obj::get_str(&o.json, "md").unwrap_or(""));
+        }
+        self.objects
+            .values()
+            .filter(|o| o.view.kind == ObjectKind::Text)
+            .find(|o| {
+                let c = (
+                    o.view.x + o.view.w / 2.0,
+                    o.view.y + o.view.h.max(0.0) / 2.0,
+                );
+                c.0 >= bbox[0] && c.0 <= bbox[2] && c.1 >= bbox[1] && c.1 <= bbox[3]
+            })
+            .map(|o| text::plain(obj::get_str(&o.json, "md").unwrap_or("")))
+            .unwrap_or_default()
+    }
+
+    /// Checks or unchecks a checkbox object (a tap). One undo step.
+    pub fn toggle_checkbox(&mut self, id: &str) -> Result<PageChange> {
+        let o = self
+            .objects
+            .get(id)
+            .map(|o| o.json.clone())
+            .ok_or_else(|| Error::NotFound(format!("object {id}")))?;
+        if ObjectKind::of(&o) != ObjectKind::Checkbox {
+            return Err(Error::InvalidArgument(format!("{id} is not a checkbox")));
+        }
+        let checked = o.get("checked").and_then(Value::as_bool).unwrap_or(false);
+        self.update_object(id, &json!({ "checked": !checked }).to_string())
+    }
+
+    /// The anchors of an object or shape stroke, for connector handles.
+    pub fn anchors(&self, id: &str) -> Vec<(String, f64, f64)> {
+        self.anchors_of(id)
+            .into_iter()
+            .map(|(n, p)| (n, p.0, p.1))
+            .collect()
+    }
+
+    /// Stroke ids anchored to a table cell, for tests and the apps.
+    pub fn anchored_strokes(&self, table_id: &str) -> Vec<StrokeId> {
+        let set: HashSet<String> = [table_id.to_owned()].into_iter().collect();
+        let mut ids: Vec<StrokeId> = self.anchored_to(&set).into_iter().map(|s| s.id).collect();
+        ids.sort();
+        ids
+    }
+
+    /// Anchors a new stroke to the table cell under its first point.
+    pub(crate) fn anchor_new_stroke(&self, s: &mut Stroke) {
+        let Some(first) = s.points.first() else {
+            return;
+        };
+        if let Some((table, cell)) = self.table_cell_at((first.x_pt(), first.y_pt())) {
+            s.set_field(
+                fields::ANCHOR,
+                Some(json!({ "object": table, "cell": cell })),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::tests::{editor, pen};
+    use crate::ink::InkPoint;
+
+    #[test]
+    fn objects_add_patch_text_and_unknown_types() {
+        let (_dir, mut ed) = editor();
+        let t = ed
+            .add_object(r###"{"type":"text","x":72,"y":140,"w":300,"md":"## Cell"}"###)
+            .unwrap();
+        assert!(t.id.starts_with("o-"));
+        assert_eq!(t.h, -1.0);
+        ed.edit_object_text(&t.id, None, 7, 0, " division").unwrap();
+        ed.edit_object_text(&t.id, None, 0, 3, "").unwrap();
+        assert_eq!(ed.object_text(&t.id, None).unwrap(), "Cell division");
+        // Both edits were one undo step.
+        ed.undo();
+        assert_eq!(ed.object_text(&t.id, None).unwrap(), "## Cell");
+        ed.redo();
+        let change = ed
+            .update_object(&t.id, r#"{"x": 100, "style": {"size": 18}}"#)
+            .unwrap();
+        assert_eq!(change.added_objects[0].x, 100.0);
+        assert!(ed.update_object(&t.id, r#"{"type": "image"}"#).is_err());
+        ed.update_object(&t.id, r#"{"locked": true}"#).unwrap();
+        assert!(ed.update_object(&t.id, r#"{"x": 1}"#).is_err());
+        ed.update_object(&t.id, r#"{"locked": null}"#).unwrap();
+
+        let u = ed
+            .add_object(r#"{"type":"hologram","x":0,"y":0,"w":10,"h":10,"beam":42}"#)
+            .unwrap();
+        assert_eq!(u.kind, ObjectKind::Unknown);
+        assert!(ed.update_object(&u.id, r#"{"beam": 1}"#).is_err());
+        ed.update_object(&u.id, r#"{"x": 5}"#).unwrap();
+        ed.save().unwrap();
+        let file = std::fs::read_to_string(ed.page().path()).unwrap();
+        assert!(file.contains("\"beam\": 42"));
+        assert!(file.contains("Cell division"));
+    }
+
+    #[test]
+    fn table_ink_follows_cells() {
+        let (_dir, mut ed) = editor();
+        let t = ed
+            .add_object(r#"{"type":"table","x":100,"y":100,"rows":2,"cols":2}"#)
+            .unwrap();
+        // Ink starting in the second cell of the first row.
+        let pts: Vec<InkPoint> = (0..10)
+            .map(|i| InkPoint::new(210.0 + f64::from(i), 110.0, i as u32))
+            .collect();
+        let mut s = ed.new_stroke(
+            &crate::ids::LayerId::main(),
+            ed.top_z(&crate::ids::LayerId::main()).unwrap(),
+            pen(),
+            pts,
+        );
+        ed.anchor_new_stroke(&mut s);
+        assert!(s.anchor().is_some());
+        let sid = s.id.clone();
+        ed.commit(Vec::new(), vec![s]);
+        assert_eq!(ed.anchored_strokes(&t.id), vec![sid.clone()]);
+        // Inserting a first column moves the ink right by one column.
+        ed.table_edit(&t.id, "insertCol", 0, 0).unwrap();
+        let b = ed.entries[&sid].view.bbox;
+        assert!(b[0] > 300.0, "{b:?}");
+        // Moving the table moves the ink.
+        ed.update_object(&t.id, r#"{"x": 150}"#).unwrap();
+        assert!(ed.entries[&sid].view.bbox[0] > 350.0);
+        // Deleting the row deletes its ink.
+        let change = ed.table_edit(&t.id, "deleteRow", 0, 0).unwrap();
+        assert_eq!(change.removed, vec![sid.clone()]);
+        ed.undo();
+        assert!(ed.stroke(&sid).is_some());
+        assert!(
+            ed.table_markdown(&t.id)
+                .unwrap()
+                .starts_with("|  |  |  |\n| --- |")
+        );
+        let rows = table::row_ids(ed.object(&t.id).unwrap());
+        let cols = table::col_ids(ed.object(&t.id).unwrap());
+        let key = table::cell_key(&rows[1], &cols[0]);
+        ed.edit_object_text(&t.id, Some(&key), 0, 0, "Prophase")
+            .unwrap();
+        assert_eq!(ed.object_text(&t.id, Some(&key)).unwrap(), "Prophase");
+        assert!(ed.table_tsv(&t.id).unwrap().contains("Prophase"));
+    }
+
+    #[test]
+    fn connectors_follow_their_shapes() {
+        let (_dir, mut ed) = editor();
+        let a = ed
+            .add_object(r#"{"type":"text","x":0,"y":0,"w":100,"h":40,"md":"Start"}"#)
+            .unwrap();
+        let b = ed
+            .add_object(r#"{"type":"text","x":300,"y":0,"w":100,"h":40,"md":"End"}"#)
+            .unwrap();
+        let c = ed
+            .connect(
+                &ConnectorEnd {
+                    object_id: Some(a.id.clone()),
+                    anchor: String::new(),
+                    x: 100.0,
+                    y: 20.0,
+                },
+                &ConnectorEnd {
+                    object_id: Some(b.id.clone()),
+                    anchor: "left".into(),
+                    x: 0.0,
+                    y: 0.0,
+                },
+                "elbow",
+                "end",
+            )
+            .unwrap();
+        assert!(!c.path.is_empty());
+        assert!((c.x - 100.0).abs() < 3.0);
+        let change = ed.update_object(&b.id, r#"{"y": 200}"#).unwrap();
+        let moved = change.added_objects.iter().find(|o| o.id == c.id).unwrap();
+        assert!(moved.y + moved.h > 210.0);
+        assert!(change.removed_objects.contains(&c.id));
+        let sel = Selection {
+            objects: vec![a.id.clone(), b.id.clone(), c.id.clone()],
+            ..Selection::default()
+        };
+        let m = ed.mermaid(&sel);
+        assert!(m.starts_with("flowchart"));
+        assert!(m.contains("Start") && m.contains("End") && m.contains("-->"));
+        // A deleted end leaves the line where it was.
+        let del = Selection {
+            objects: vec![b.id.clone()],
+            ..Selection::default()
+        };
+        ed.delete_items(&del);
+        assert!(
+            ed.objects()
+                .iter()
+                .any(|o| o.id == c.id && !o.path.is_empty())
+        );
+    }
+}

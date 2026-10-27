@@ -9,11 +9,19 @@ import Foundation
 // with the real core and with the in-memory stub. Only CoreAdapter.swift
 // converts between the two.
 
-/// The four pens of PEN-07.
+/// The four pens of PEN-07, and the M4 pens and tape (PEN-22, PEN-28).
 enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
     case ballpoint, fountain, pencil, highlighter
+    case calligraphy, softpaint, brush, tape
 
     var id: String { rawValue }
+
+    /// The four pens of M1. The PDF reader and the M1 pen box list these;
+    /// `allCases` stays at these four so they keep doing that.
+    static var allCases: [InkTool] { [.ballpoint, .fountain, .pencil, .highlighter] }
+
+    /// Every pen the notebook editor offers (PEN-07 and PEN-28). Tape has its own tool.
+    static let notebookPens: [InkTool] = [.ballpoint, .fountain, .pencil, .highlighter, .calligraphy, .softpaint, .brush]
 
     var name: String {
         switch self {
@@ -21,12 +29,19 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
         case .fountain: L10n.tr("Fountain pen")
         case .pencil: L10n.tr("Pencil")
         case .highlighter: L10n.tr("Highlighter")
+        case .calligraphy: CanvasL10n.tr("Calligraphy pen")
+        case .softpaint: CanvasL10n.tr("SoftPaint")
+        case .brush: CanvasL10n.tr("Brush")
+        case .tape: CanvasL10n.tr("Tape")
         }
     }
 
     /// Width range in points (PEN-08: 0.1 to 20 mm for pens, 1 to 30 mm for the highlighter).
     var widthRange: ClosedRange<Double> {
-        self == .highlighter ? Units.mm(1)...Units.mm(30) : Units.mm(0.1)...Units.mm(20)
+        switch self {
+        case .highlighter, .tape: Units.mm(1)...Units.mm(30)
+        default: Units.mm(0.1)...Units.mm(20)
+        }
     }
 
     /// The width quick buttons, in millimetres.
@@ -36,6 +51,10 @@ enum InkTool: String, CaseIterable, Identifiable, Hashable, Codable {
         case .fountain: [0.5, 0.7, 1, 1.5, 2.5]
         case .pencil: [0.4, 0.6, 1, 1.5, 3]
         case .highlighter: [3, 5, 8, 12, 20]
+        case .calligraphy: [1, 2, 3, 4.5, 6]
+        case .softpaint: [2, 4, 6, 10, 16]
+        case .brush: [1, 2, 4, 6, 10]
+        case .tape: [3, 5, 8, 12, 20]
         }
     }
 }
@@ -70,6 +89,21 @@ struct InkStroke: Identifiable, Equatable {
     /// x0, y0, x1, y1, ... in page points.
     var outline: [Float]
     var opacity: Float
+
+    // M4 fields (output only; an M1 core leaves them at these defaults).
+    /// The layer, "" for the notebook's first layer.
+    var layer: String = ""
+    /// Fractional index, shared with objects (PAG-19).
+    var z: String = ""
+    /// The `.inkj` shape field as JSON, for recognized and panel shapes (PEN-18, PEN-19).
+    var shape: String?
+    /// The filled interior of a shape, drawn under the outline.
+    var fillOutline: [Float] = []
+    var fillColor: String?
+    /// Tape pattern: solid, stripes, dots, checks, washi (PEN-22).
+    var pattern: String?
+    var mirrorOf: String?
+    var group: String?
 }
 
 struct InkPageInfo: Identifiable, Equatable, Hashable {
@@ -80,8 +114,14 @@ struct InkPageInfo: Identifiable, Equatable, Hashable {
     var height: CGFloat
     var bookmarked: Bool
     var modifiedMs: Int64
+    /// "paper" or "whiteboard" (PAG-13).
+    var kind: String = "paper"
+    var locked: Bool = false
+    /// `2027`, `2027-03`, `2027-W11` or `2027-03-15` on planner pages (PAG-22).
+    var plannerDate: String?
 
     var size: CGSize { CGSize(width: width, height: height) }
+    var isWhiteboard: Bool { kind == "whiteboard" }
 }
 
 struct InkPreset: Identifiable, Equatable, Hashable, Codable {
@@ -94,8 +134,21 @@ struct InkPreset: Identifiable, Equatable, Hashable, Codable {
 struct InkPageChange: Equatable {
     var added: [InkStroke] = []
     var removed: [String] = []
+    /// Objects added or changed (M4).
+    var addedObjects: [InkObject] = []
+    var removedObjects: [String] = []
 
-    var isEmpty: Bool { added.isEmpty && removed.isEmpty }
+    var isEmpty: Bool { added.isEmpty && removed.isEmpty && addedObjects.isEmpty && removedObjects.isEmpty }
+
+    /// Both changes, this one first.
+    func merged(with other: InkPageChange) -> InkPageChange {
+        InkPageChange(
+            added: added.filter { !other.removed.contains($0.id) } + other.added,
+            removed: removed + other.removed,
+            addedObjects: addedObjects.filter { !other.removedObjects.contains($0.id) } + other.addedObjects,
+            removedObjects: removedObjects + other.removedObjects
+        )
+    }
 }
 
 /// The notebook a library lists.

@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Observation
+import SwiftUI
+
+/// The M4 pen and canvas settings, kept on this device (PEN-06, 11 to 13, 18,
+/// 21 to 26; PAG-13 to 20). Pen gestures, the eraser filter, laser, zoom
+/// window and calendar choices are device settings by design; the others are
+/// synced in the spec and stay on the device until the synced settings
+/// document carries them.
+@Observable
+final class CanvasSettings {
+    static let shared = CanvasSettings()
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        func bool(_ key: String, _ fallback: Bool) -> Bool {
+            defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key)
+        }
+        func string(_ key: String, _ fallback: String) -> String {
+            defaults.string(forKey: key) ?? fallback
+        }
+        func double(_ key: String, _ fallback: Double) -> Double {
+            defaults.object(forKey: key) == nil ? fallback : defaults.double(forKey: key)
+        }
+        holdForShape = bool("canvas.holdForShape", true)
+        shapeDelayMs = Int(double("canvas.shapeDelayMs", 400))
+        snapAngles = bool("canvas.snapAngles", true)
+        scribbleToErase = bool("canvas.scribbleToErase", true)
+        lassoRectangle = string("canvas.lassoMode", "freeform") == "rectangle"
+        lassoMostly = string("canvas.selectionRule", "mostly") == "mostly"
+        scaleLineWidth = bool("canvas.scaleLineWidth", true)
+        smartAlignment = bool("canvas.smartAlignment", true)
+        snapToGrid = bool("canvas.snapGrid", true)
+        snapToObjects = bool("canvas.snapObjects", true)
+        snapWhenRotating = bool("canvas.snapRotation", true)
+        hoverPreview = bool("pen.gestures.hover", true)
+        doubleTapAction = string("pen.gestures.doubleTap", "system")
+        squeezeAction = string("pen.gestures.squeeze", "palette")
+        laserTrail = string("canvas.laserMode", "trail") == "trail"
+        laserColor = string("canvas.laserColor", "#D62828FF")
+        laserFade = double("canvas.laserFade", 1.5)
+        rulerImperial = bool("canvas.rulerImperial", Locale.current.region?.identifier == "US")
+        rulerScale = double("canvas.rulerScale", 1)
+        easternDigits = bool("canvas.easternDigits", false)
+        tapeColor = string("canvas.tapeColor", "#FFE9A8FF")
+        tapePattern = string("canvas.tapePattern", "solid")
+        tapeWidthMM = double("canvas.tapeWidth", 8)
+        tapeFreehand = bool("canvas.tapeFreehand", false)
+        zoomMagnification = double("canvas.zoomMagnification", 3)
+        zoomAutoAdvance = bool("canvas.zoomAutoAdvance", true)
+        typingStartsTextBox = bool("canvas.typingStartsTextBox", true)
+        penFollowsLinks = bool("canvas.penFollowsLinks", false)
+        insertSpacePushes = string("canvas.insertSpaceOverflow", "next") == "next"
+        reflowDirection = string("canvas.reflowDirection", "auto")
+        outlineLevels = Int(double("canvas.outlineLevels", 2))
+        imageOriginal = string("canvas.imageQuality", "optimized") == "original"
+        stripLocation = bool("canvas.stripLocation", true)
+        lockImagesOnPlace = bool("canvas.lockImages", false)
+        newLayerAboveActive = bool("canvas.newLayerAbove", true)
+        hiddenLayerChoice = string("canvas.hiddenLayerChoice", "ask")
+        showMinimap = bool("canvas.showMinimap", true)
+        inkBlockAutostart = bool("canvas.inkBlockAutostart", true)
+        inkBlockBackground = string("canvas.inkBlockBackground", "blank")
+        if let data = defaults.data(forKey: "eraser.filter"), let filter = try? JSONDecoder().decode(InkEraseFilter.self, from: data) {
+            eraserFilter = filter
+        } else {
+            eraserFilter = .none
+        }
+        if let data = defaults.data(forKey: "canvas.lassoKinds"), let kinds = try? JSONDecoder().decode(InkSelectKinds.self, from: data) {
+            lassoKinds = kinds
+        } else {
+            lassoKinds = .all
+        }
+    }
+
+    // MARK: Shapes and lasso (PEN-13, PEN-18)
+
+    var holdForShape: Bool { didSet { defaults.set(holdForShape, forKey: "canvas.holdForShape") } }
+    /// 300, 400 or 600 ms.
+    var shapeDelayMs: Int { didSet { defaults.set(Double(shapeDelayMs), forKey: "canvas.shapeDelayMs") } }
+    var snapAngles: Bool { didSet { defaults.set(snapAngles, forKey: "canvas.snapAngles") } }
+    var scribbleToErase: Bool { didSet { defaults.set(scribbleToErase, forKey: "canvas.scribbleToErase") } }
+    var lassoRectangle: Bool { didSet { defaults.set(lassoRectangle ? "rectangle" : "freeform", forKey: "canvas.lassoMode") } }
+    var lassoMostly: Bool { didSet { defaults.set(lassoMostly ? "mostly" : "fully", forKey: "canvas.selectionRule") } }
+    var scaleLineWidth: Bool { didSet { defaults.set(scaleLineWidth, forKey: "canvas.scaleLineWidth") } }
+    var lassoKinds: InkSelectKinds {
+        didSet { defaults.set(try? JSONEncoder().encode(lassoKinds), forKey: "canvas.lassoKinds") }
+    }
+
+    // MARK: Alignment (PEN-24, PAG-19)
+
+    var smartAlignment: Bool { didSet { defaults.set(smartAlignment, forKey: "canvas.smartAlignment") } }
+    var snapToGrid: Bool { didSet { defaults.set(snapToGrid, forKey: "canvas.snapGrid") } }
+    var snapToObjects: Bool { didSet { defaults.set(snapToObjects, forKey: "canvas.snapObjects") } }
+    var snapWhenRotating: Bool { didSet { defaults.set(snapWhenRotating, forKey: "canvas.snapRotation") } }
+
+    // MARK: Eraser (PEN-11, PEN-12)
+
+    var eraserFilter: InkEraseFilter {
+        didSet { defaults.set(try? JSONEncoder().encode(eraserFilter), forKey: "eraser.filter") }
+    }
+
+    // MARK: Pen gestures (PEN-06), device only
+
+    var hoverPreview: Bool { didSet { defaults.set(hoverPreview, forKey: "pen.gestures.hover") } }
+    /// system, eraser, previous, palette, undo, nothing.
+    var doubleTapAction: String { didSet { defaults.set(doubleTapAction, forKey: "pen.gestures.doubleTap") } }
+    /// palette, eraser, previous, laser, nothing.
+    var squeezeAction: String { didSet { defaults.set(squeezeAction, forKey: "pen.gestures.squeeze") } }
+
+    // MARK: Laser (PEN-23)
+
+    var laserTrail: Bool { didSet { defaults.set(laserTrail ? "trail" : "dot", forKey: "canvas.laserMode") } }
+    var laserColor: String { didSet { defaults.set(laserColor, forKey: "canvas.laserColor") } }
+    /// Seconds: 1, 1.5 or 3.
+    var laserFade: Double { didSet { defaults.set(laserFade, forKey: "canvas.laserFade") } }
+
+    // MARK: Ruler (PEN-21)
+
+    var rulerImperial: Bool { didSet { defaults.set(rulerImperial, forKey: "canvas.rulerImperial") } }
+    /// 1 means 1:1, 100 means 1:100.
+    var rulerScale: Double { didSet { defaults.set(rulerScale, forKey: "canvas.rulerScale") } }
+    var easternDigits: Bool { didSet { defaults.set(easternDigits, forKey: "canvas.easternDigits") } }
+
+    // MARK: Tape (PEN-22)
+
+    var tapeColor: String { didSet { defaults.set(tapeColor, forKey: "canvas.tapeColor") } }
+    /// solid, stripes, dots, checks, washi.
+    var tapePattern: String { didSet { defaults.set(tapePattern, forKey: "canvas.tapePattern") } }
+    var tapeWidthMM: Double { didSet { defaults.set(tapeWidthMM, forKey: "canvas.tapeWidth") } }
+    var tapeFreehand: Bool { didSet { defaults.set(tapeFreehand, forKey: "canvas.tapeFreehand") } }
+
+    // MARK: Zoom window (PEN-26)
+
+    var zoomMagnification: Double { didSet { defaults.set(zoomMagnification, forKey: "canvas.zoomMagnification") } }
+    var zoomAutoAdvance: Bool { didSet { defaults.set(zoomAutoAdvance, forKey: "canvas.zoomAutoAdvance") } }
+
+    // MARK: Canvas (PAG-12 to 20, PEN-20, PEN-25)
+
+    var typingStartsTextBox: Bool { didSet { defaults.set(typingStartsTextBox, forKey: "canvas.typingStartsTextBox") } }
+    /// Off: the pen follows links in read mode only.
+    var penFollowsLinks: Bool { didSet { defaults.set(penFollowsLinks, forKey: "canvas.penFollowsLinks") } }
+    var insertSpacePushes: Bool { didSet { defaults.set(insertSpacePushes ? "next" : "extend", forKey: "canvas.insertSpaceOverflow") } }
+    /// auto, ltr or rtl.
+    var reflowDirection: String { didSet { defaults.set(reflowDirection, forKey: "canvas.reflowDirection") } }
+    var outlineLevels: Int { didSet { defaults.set(Double(outlineLevels), forKey: "canvas.outlineLevels") } }
+    var imageOriginal: Bool { didSet { defaults.set(imageOriginal ? "original" : "optimized", forKey: "canvas.imageQuality") } }
+    var stripLocation: Bool { didSet { defaults.set(stripLocation, forKey: "canvas.stripLocation") } }
+    var lockImagesOnPlace: Bool { didSet { defaults.set(lockImagesOnPlace, forKey: "canvas.lockImages") } }
+    var newLayerAboveActive: Bool { didSet { defaults.set(newLayerAboveActive, forKey: "canvas.newLayerAbove") } }
+    /// What a stroke on a hidden layer does: ask, write or switch.
+    var hiddenLayerChoice: String { didSet { defaults.set(hiddenLayerChoice, forKey: "canvas.hiddenLayerChoice") } }
+    var showMinimap: Bool { didSet { defaults.set(showMinimap, forKey: "canvas.showMinimap") } }
+
+    // MARK: Handwriting blocks (MD-18, ink side)
+
+    var inkBlockAutostart: Bool { didSet { defaults.set(inkBlockAutostart, forKey: "canvas.inkBlockAutostart") } }
+    /// blank, lined, grid or dotted.
+    var inkBlockBackground: String { didSet { defaults.set(inkBlockBackground, forKey: "canvas.inkBlockBackground") } }
+
+    /// The reflow direction for the app language, or the pinned one.
+    var reflowRightToLeft: Bool? {
+        switch reflowDirection {
+        case "ltr": false
+        case "rtl": true
+        default: nil
+        }
+    }
+
+    // MARK: Per notebook, on this device
+
+    /// The planner's calendars shown on its pages (PAG-22): device only.
+    func plannerCalendars(_ notebookID: String) -> [String] {
+        defaults.stringArray(forKey: "planner.calendars.\(notebookID)") ?? []
+    }
+
+    func setPlannerCalendars(_ ids: [String], for notebookID: String) {
+        defaults.set(ids, forKey: "planner.calendars.\(notebookID)")
+    }
+
+    func showsAppointments(_ notebookID: String) -> Bool {
+        defaults.bool(forKey: "planner.appointments.\(notebookID)")
+    }
+
+    func setShowsAppointments(_ on: Bool, for notebookID: String) {
+        defaults.set(on, forKey: "planner.appointments.\(notebookID)")
+    }
+
+    /// Where the ruler lay in a notebook (PEN-21: kept in app storage).
+    func rulerPose(_ notebookID: String) -> InkRulerPose? {
+        guard let data = defaults.data(forKey: "ruler.\(notebookID)") else { return nil }
+        return try? JSONDecoder().decode(InkRulerPose.self, from: data)
+    }
+
+    func setRulerPose(_ pose: InkRulerPose?, for notebookID: String) {
+        defaults.set(pose.flatMap { try? JSONEncoder().encode($0) }, forKey: "ruler.\(notebookID)")
+    }
+}
+
+// MARK: - Settings screen
+
+/// The "Pen and canvas" row in Settings; one line in SettingsView includes it.
+struct CanvasSettingsSection: View {
+    var body: some View {
+        Section {
+            NavigationLink {
+                CanvasSettingsView()
+            } label: {
+                Label { Text(canvas: "Pen and canvas") } icon: { Image(systemName: "pencil.tip.crop.circle") }
+            }
+            .accessibilityIdentifier("settings.canvas")
+        }
+    }
+}
+
+struct CanvasSettingsView: View {
+    @Bindable private var settings = CanvasSettings.shared
+
+    private func toggle(_ key: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) { Text(canvas: key) }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                toggle("Hold for shape", $settings.holdForShape)
+                Picker(selection: $settings.shapeDelayMs) {
+                    Text(verbatim: "300 ms").tag(300)
+                    Text(verbatim: "400 ms").tag(400)
+                    Text(verbatim: "600 ms").tag(600)
+                } label: {
+                    Text(canvas: "Hold delay")
+                }
+                toggle("Snap to angles", $settings.snapAngles)
+                toggle("Scribble to erase", $settings.scribbleToErase)
+            } header: {
+                Text(canvas: "Shapes")
+            }
+
+            Section {
+                Picker(selection: $settings.lassoMostly) {
+                    Text(canvas: "Mostly inside the loop").tag(true)
+                    Text(canvas: "Fully inside the loop").tag(false)
+                } label: {
+                    Text(canvas: "Selection rule")
+                }
+                toggle("Scale line width", $settings.scaleLineWidth)
+                toggle("Snap when rotating", $settings.snapWhenRotating)
+                toggle("Smart alignment", $settings.smartAlignment)
+                toggle("Snap to template grid", $settings.snapToGrid)
+                toggle("Snap to objects", $settings.snapToObjects)
+            } header: {
+                Text(canvas: "Lasso and objects")
+            }
+
+            Section {
+                toggle("Hover preview", $settings.hoverPreview)
+                Picker(selection: $settings.doubleTapAction) {
+                    Text(canvas: "Follow system").tag("system")
+                    Text(canvas: "Switch to eraser").tag("eraser")
+                    Text(canvas: "Switch to previous tool").tag("previous")
+                    Text(canvas: "Show color palette").tag("palette")
+                    Text(canvas: "Undo").tag("undo")
+                    Text(canvas: "Nothing").tag("nothing")
+                } label: {
+                    Text(canvas: "Double tap")
+                }
+                Picker(selection: $settings.squeezeAction) {
+                    Text(canvas: "Context palette").tag("palette")
+                    Text(canvas: "Switch to eraser").tag("eraser")
+                    Text(canvas: "Switch to previous tool").tag("previous")
+                    Text(canvas: "Laser pointer").tag("laser")
+                    Text(canvas: "Nothing").tag("nothing")
+                } label: {
+                    Text(canvas: "Squeeze")
+                }
+            } header: {
+                Text(canvas: "Apple Pencil")
+            } footer: {
+                Text(canvas: "Pen gestures are kept on this device.")
+            }
+
+            Section {
+                Picker(selection: $settings.rulerImperial) {
+                    Text(canvas: "Centimeters").tag(false)
+                    Text(canvas: "Inches").tag(true)
+                } label: {
+                    Text(canvas: "Ruler unit")
+                }
+                Picker(selection: $settings.rulerScale) {
+                    Text(verbatim: "1:1").tag(1.0)
+                    Text(verbatim: "1:10").tag(10.0)
+                    Text(verbatim: "1:50").tag(50.0)
+                    Text(verbatim: "1:100").tag(100.0)
+                } label: {
+                    Text(canvas: "Scale")
+                }
+                if AppSettings.shared.languageCode == "ar" {
+                    toggle("Eastern Arabic digits", $settings.easternDigits)
+                }
+            } header: {
+                Text(canvas: "Ruler and measuring")
+            }
+
+            Section {
+                Picker(selection: $settings.laserTrail) {
+                    Text(canvas: "Trail").tag(true)
+                    Text(canvas: "Dot").tag(false)
+                } label: {
+                    Text(canvas: "Laser pointer")
+                }
+                Picker(selection: $settings.laserFade) {
+                    Text(verbatim: "1 s").tag(1.0)
+                    Text(verbatim: "1.5 s").tag(1.5)
+                    Text(verbatim: "3 s").tag(3.0)
+                } label: {
+                    Text(canvas: "Fade after")
+                }
+                Picker(selection: $settings.zoomMagnification) {
+                    ForEach([2.0, 3.0, 4.0, 5.0, 6.0], id: \.self) { value in
+                        Text(verbatim: "\(Int(value))×").tag(value)
+                    }
+                } label: {
+                    Text(canvas: "Zoom window")
+                }
+                toggle("Advance the zoom window", $settings.zoomAutoAdvance)
+            } header: {
+                Text(canvas: "Presenting and writing small")
+            }
+
+            Section {
+                toggle("Typing starts a text box", $settings.typingStartsTextBox)
+                toggle("Follow links with the pen while writing", $settings.penFollowsLinks)
+                toggle("New layer above the active layer", $settings.newLayerAboveActive)
+                toggle("Push to the next page when inserting space", $settings.insertSpacePushes)
+                Picker(selection: $settings.reflowDirection) {
+                    Text(canvas: "From the app language").tag("auto")
+                    Text(canvas: "Left to right").tag("ltr")
+                    Text(canvas: "Right to left").tag("rtl")
+                } label: {
+                    Text(canvas: "Reflow direction")
+                }
+                Picker(selection: $settings.outlineLevels) {
+                    Text(verbatim: "1").tag(1)
+                    Text(verbatim: "2").tag(2)
+                    Text(canvas: "All").tag(6)
+                } label: {
+                    Text(canvas: "Outline levels open")
+                }
+                toggle("Show the minimap on whiteboards", $settings.showMinimap)
+            } header: {
+                Text(canvas: "Canvas")
+            }
+
+            Section {
+                Picker(selection: $settings.imageOriginal) {
+                    Text(canvas: "Optimized").tag(false)
+                    Text(canvas: "Original").tag(true)
+                } label: {
+                    Text(canvas: "Image quality")
+                }
+                toggle("Strip location from photos", $settings.stripLocation)
+                toggle("Lock images after placing", $settings.lockImagesOnPlace)
+            } header: {
+                Text(canvas: "Images")
+            }
+
+            Section {
+                toggle("Start a block when the pen touches the text", $settings.inkBlockAutostart)
+                Picker(selection: $settings.inkBlockBackground) {
+                    Text(canvas: "Blank").tag("blank")
+                    Text(canvas: "Lined").tag("lined")
+                    Text(canvas: "Grid").tag("grid")
+                    Text(canvas: "Dotted").tag("dotted")
+                } label: {
+                    Text(canvas: "Background")
+                }
+            } header: {
+                Text(canvas: "Handwriting blocks in notes")
+            }
+
+            #if DEBUG
+            Section {
+                NavigationLink {
+                    InkBlockDebugScreen()
+                } label: {
+                    Text(canvas: "Handwriting block test page")
+                }
+            } header: {
+                Text(canvas: "For testing")
+            }
+            #endif
+        }
+        .navigationTitle(CanvasL10n.tr("Pen and canvas"))
+    }
+}

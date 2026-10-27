@@ -12,20 +12,29 @@ use napi_ohos::{Error, Result};
 
 use crate::to_js_error;
 
-fn invalid(detail: impl ToString) -> Error {
+pub(crate) fn invalid(detail: impl ToString) -> Error {
     Error::from_reason(detail.to_string())
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 #[napi(string_enum = "lowercase")]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PenTool {
     Ballpoint,
     Fountain,
     Pencil,
     Highlighter,
+    /// Flat nib at an angle (M4).
+    Calligraphy,
+    /// Soft marker with feathered edges (M4).
+    SoftPaint,
+    /// Pressure and speed brush (M4).
+    Brush,
+    /// Masking tape (M4).
+    Tape,
 }
 
 impl From<&core::Tool> for PenTool {
@@ -34,6 +43,10 @@ impl From<&core::Tool> for PenTool {
             core::Tool::Fountain => PenTool::Fountain,
             core::Tool::Pencil => PenTool::Pencil,
             core::Tool::Highlighter => PenTool::Highlighter,
+            core::Tool::Calligraphy => PenTool::Calligraphy,
+            core::Tool::SoftPaint => PenTool::SoftPaint,
+            core::Tool::Brush => PenTool::Brush,
+            core::Tool::Tape => PenTool::Tape,
             _ => PenTool::Ballpoint,
         }
     }
@@ -46,6 +59,10 @@ impl From<PenTool> for core::Tool {
             PenTool::Fountain => core::Tool::Fountain,
             PenTool::Pencil => core::Tool::Pencil,
             PenTool::Highlighter => core::Tool::Highlighter,
+            PenTool::Calligraphy => core::Tool::Calligraphy,
+            PenTool::SoftPaint => core::Tool::SoftPaint,
+            PenTool::Brush => core::Tool::Brush,
+            PenTool::Tape => core::Tool::Tape,
         }
     }
 }
@@ -82,11 +99,11 @@ impl InkPoint {
     }
 }
 
-fn core_points(points: &[InkPoint]) -> Vec<core::InkPoint> {
+pub(crate) fn core_points(points: &[InkPoint]) -> Vec<core::InkPoint> {
     points.iter().filter_map(InkPoint::to_core).collect()
 }
 
-fn path_points(points: &[InkPoint]) -> Vec<(f64, f64)> {
+pub(crate) fn path_points(points: &[InkPoint]) -> Vec<(f64, f64)> {
     points
         .iter()
         .filter(|p| p.x.is_finite() && p.y.is_finite())
@@ -114,6 +131,10 @@ impl StrokeStyle {
             PenTool::Fountain => core::Tool::Fountain,
             PenTool::Pencil => core::Tool::Pencil,
             PenTool::Highlighter => core::Tool::Highlighter,
+            PenTool::Calligraphy => core::Tool::Calligraphy,
+            PenTool::SoftPaint => core::Tool::SoftPaint,
+            PenTool::Brush => core::Tool::Brush,
+            PenTool::Tape => core::Tool::Tape,
         };
         Ok(core::StrokeStyle::for_pen(tool, color, self.width))
     }
@@ -146,6 +167,19 @@ pub struct StrokeView {
     /// rule.
     pub outline: Vec<f64>,
     pub opacity: f64,
+    /// The layer id (M4).
+    pub layer: String,
+    /// Fractional order key within the layer (M4).
+    pub z: String,
+    /// The shape kind when the stroke is a shape.
+    pub shape: Option<String>,
+    /// Fill polygon of a filled shape, drawn under `outline`.
+    pub fill_outline: Vec<f64>,
+    pub fill_color: Option<String>,
+    /// Tape pattern.
+    pub pattern: Option<String>,
+    pub mirror_of: Option<String>,
+    pub group: Option<String>,
 }
 
 impl From<core::StrokeView> for StrokeView {
@@ -162,6 +196,14 @@ impl From<core::StrokeView> for StrokeView {
             },
             outline: v.outline.into_iter().map(f64::from).collect(),
             opacity: v.opacity,
+            layer: v.layer.to_string(),
+            z: v.z,
+            shape: v.shape,
+            fill_outline: v.fill_outline.into_iter().map(f64::from).collect(),
+            fill_color: v.fill_color,
+            pattern: v.pattern,
+            mirror_of: v.mirror_of,
+            group: v.group,
         }
     }
 }
@@ -170,6 +212,9 @@ impl From<core::StrokeView> for StrokeView {
 pub struct PageChange {
     pub added: Vec<StrokeView>,
     pub removed: Vec<String>,
+    /// Objects to (re)draw (M4).
+    pub added_objects: Vec<crate::canvas::CanvasObject>,
+    pub removed_objects: Vec<String>,
 }
 
 impl From<core::PageChange> for PageChange {
@@ -177,6 +222,8 @@ impl From<core::PageChange> for PageChange {
         PageChange {
             added: c.added.into_iter().map(Into::into).collect(),
             removed: c.removed.into_iter().map(|id| id.to_string()).collect(),
+            added_objects: c.added_objects.into_iter().map(Into::into).collect(),
+            removed_objects: c.removed_objects,
         }
     }
 }
@@ -200,6 +247,10 @@ pub struct PageSummary {
     pub height: f64,
     pub bookmarked: bool,
     pub modified_ms: i64,
+    /// `paper` or `whiteboard` (M4).
+    pub kind: String,
+    pub locked: bool,
+    pub planner_date: Option<String>,
 }
 
 impl From<core::PageSummary> for PageSummary {
@@ -212,6 +263,9 @@ impl From<core::PageSummary> for PageSummary {
             height: p.height,
             bookmarked: p.bookmarked,
             modified_ms: p.modified_ms,
+            kind: p.kind,
+            locked: p.locked,
+            planner_date: p.planner_date,
         }
     }
 }
@@ -260,13 +314,13 @@ pub fn builtin_templates() -> Vec<String> {
     core::builtin_templates()
 }
 
-fn page_id(id: &str) -> Result<core::PageId> {
+pub(crate) fn page_id(id: &str) -> Result<core::PageId> {
     core::PageId::parse(id).map_err(invalid)
 }
 
 #[napi]
 pub struct InkNotebook {
-    inner: Arc<Mutex<core::Notebook>>,
+    pub(crate) inner: Arc<Mutex<core::Notebook>>,
 }
 
 impl InkNotebook {
@@ -348,7 +402,7 @@ impl InkNotebook {
         let editor = lock(&self.inner).open_editor(&id).map_err(to_js_error)?;
         Ok(InkPage {
             id,
-            notebook: Arc::clone(&self.inner),
+            notebook: Some(Arc::clone(&self.inner)),
             editor,
         })
     }
@@ -362,9 +416,10 @@ impl InkNotebook {
 
 #[napi]
 pub struct InkPage {
-    id: core::PageId,
-    notebook: Arc<Mutex<core::Notebook>>,
-    editor: Arc<Mutex<core::PageEditor>>,
+    pub(crate) id: core::PageId,
+    /// `None` for a handwriting block in a note (M4), which has no notebook.
+    pub(crate) notebook: Option<Arc<Mutex<core::Notebook>>>,
+    pub(crate) editor: Arc<Mutex<core::PageEditor>>,
 }
 
 impl InkPage {
@@ -376,13 +431,13 @@ impl InkPage {
         let editor = lock(&notebook).open_editor(&id).map_err(to_js_error)?;
         Ok(InkPage {
             id,
-            notebook,
+            notebook: Some(notebook),
             editor,
         })
     }
 }
 
-fn stroke_ids(ids: &[String]) -> Vec<core::StrokeId> {
+pub(crate) fn stroke_ids(ids: &[String]) -> Vec<core::StrokeId> {
     ids.iter()
         .filter_map(|id| core::StrokeId::parse(id).ok())
         .collect()
@@ -390,16 +445,19 @@ fn stroke_ids(ids: &[String]) -> Vec<core::StrokeId> {
 
 #[napi]
 impl InkPage {
-    fn editor(&self) -> MutexGuard<'_, core::PageEditor> {
+    pub(crate) fn editor(&self) -> MutexGuard<'_, core::PageEditor> {
         lock(&self.editor)
     }
 
     #[napi]
     pub fn summary(&self) -> Result<PageSummary> {
-        lock(&self.notebook)
-            .page_summary(&self.id)
-            .map(Into::into)
-            .map_err(to_js_error)
+        match &self.notebook {
+            Some(book) => lock(book)
+                .page_summary(&self.id)
+                .map(Into::into)
+                .map_err(to_js_error),
+            None => Ok(core::inkblock::block_summary(&self.editor()).into()),
+        }
     }
 
     #[napi]
@@ -457,12 +515,26 @@ impl InkPage {
 
     #[napi]
     pub fn undo(&self) -> PageChange {
-        self.editor().undo().into()
+        let linked = match &self.notebook {
+            Some(book) => lock(book).undo_page(&self.id),
+            None => Err(core::Error::NotFound("notebook".into())),
+        };
+        match linked {
+            Ok(change) => change.into(),
+            Err(_) => self.editor().undo().into(),
+        }
     }
 
     #[napi]
     pub fn redo(&self) -> PageChange {
-        self.editor().redo().into()
+        let linked = match &self.notebook {
+            Some(book) => lock(book).redo_page(&self.id),
+            None => Err(core::Error::NotFound("notebook".into())),
+        };
+        match linked {
+            Ok(change) => change.into(),
+            Err(_) => self.editor().redo().into(),
+        }
     }
 
     #[napi]

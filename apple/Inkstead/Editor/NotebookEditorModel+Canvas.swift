@@ -1,0 +1,1373 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+// The M4 part of the editor model: objects, layers, shapes, tools, outline,
+// links, stickers, images, planners. It reaches the canvas API through the
+// Canvas protocols with `as?`; on an M1 core every call here is a no-op and
+// the editor keeps working with the M1 tools.
+
+/// Sheets and popovers the M4 tools open.
+enum CanvasSheet: Identifiable, Hashable {
+    case shapes, stickers, photos, camera, files, link, linkedFrom, export, restyle, moveToPage, eraseAll
+    case crop(String), altText(String)
+
+    var id: String {
+        switch self {
+        case .crop(let id): "crop-\(id)"
+        case .altText(let id): "alt-\(id)"
+        default: "\(self)"
+        }
+    }
+}
+
+/// What the lasso bar's "Align" menu offers (PEN-24).
+enum AlignMode: String, CaseIterable, Identifiable {
+    case left, center, right, top, middle, bottom
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .left: CanvasL10n.tr("Align left edges")
+        case .center: CanvasL10n.tr("Align centers")
+        case .right: CanvasL10n.tr("Align right edges")
+        case .top: CanvasL10n.tr("Align top edges")
+        case .middle: CanvasL10n.tr("Align middles")
+        case .bottom: CanvasL10n.tr("Align bottom edges")
+        }
+    }
+}
+
+/// A link the editor can't open itself: another notebook, a note, a document.
+struct CanvasOpenRequest: Equatable, Identifiable {
+    let id = UUID()
+    var path: String
+    var pageID: String?
+
+    static func == (a: CanvasOpenRequest, b: CanvasOpenRequest) -> Bool { a.id == b.id }
+}
+
+enum CanvasPasteboard {
+    /// The fragment type (PEN-13): strokes and objects as `.inkj` JSON.
+    static let fragmentType = "org.inkstead.inkj"
+}
+
+extension NotebookEditorModel {
+    // MARK: Backends
+
+    var board: CanvasPageBackend? { page as? CanvasPageBackend }
+    var notebookCanvas: CanvasNotebookBackend? { notebook as? CanvasNotebookBackend }
+    var libraryCanvas: CanvasLibraryBackend? { library as? CanvasLibraryBackend }
+
+    /// Whether this core has the M4 canvas.
+    var hasCanvas: Bool { board != nil }
+
+    var isReadOnly: Bool { readMode || currentPage?.locked == true }
+
+    // MARK: Loading a page
+
+    /// Objects, layers and template art for a page. Called before the strokes
+    /// are read: the stub adds its demo items on the first `objects()` call.
+    func canvasContent(for info: InkPageInfo) -> CanvasPageContent {
+        var content = CanvasPageContent()
+        content.objects = (try? board?.objects()) ?? []
+        reloadLayers()
+        content.layers = layers
+        templateArt = notebookCanvas?.templateArt(pageID: info.id)
+        content.art = templateArt
+        content.render = renderContext
+        if info.isWhiteboard, let box = try? board?.contentBounds(), !box.isNull, !box.isEmpty {
+            content.focus = CGPoint(x: box.midX, y: box.midY)
+        }
+        canvasSelection = .empty
+        selectionBounds = nil
+        refreshEvents(for: info)
+        refreshBacklinks()
+        return content
+    }
+
+    var renderContext: CanvasRenderContext {
+        var context = CanvasRenderContext()
+        let notebook = notebookCanvas
+        context.assetPath = { src in notebook?.assetPath(src) ?? src }
+        let library = self.library
+        context.markdownSpans = { text in library.markdownSpans(text) }
+        let board = self.board
+        context.fragmentSVG = { text in
+            // A sticker drawn as ink: an `.inkj` fragment, drawn through its SVG.
+            text.hasPrefix("{") ? (try? board?.fragmentSVG(text)) : nil
+        }
+        return context
+    }
+
+    // MARK: Pens
+
+    var activePenStyleValue: InkPenStyle {
+        if tool == .shape {
+            var pen = InkPenStyle(styles[lastPen] ?? activeStyleValue)
+            pen.fill = shapeFill
+            pen.heads = shapeHeads
+            pen.lineStyle = shapeLineStyle
+            return pen
+        }
+        let style = activeStyleValue
+        var pen = penExtras[style.tool] ?? InkPenStyle(style)
+        pen.tool = style.tool
+        pen.color = style.color
+        pen.width = style.width
+        if style.tool == .tape { pen.pattern = CanvasSettings.shared.tapePattern }
+        return pen
+    }
+
+    func updatePenExtras(_ change: (inout InkPenStyle) -> Void) {
+        let pen = tool.pen ?? lastPen
+        var extras = penExtras[pen] ?? InkPenStyle(styles[pen] ?? activeStyleValue)
+        change(&extras)
+        penExtras[pen] = extras
+        activePresetID = nil
+    }
+
+    /// The four M1 pens plus the M4 ones, with defaults for the new ones.
+    static func m4Styles() -> [InkTool: InkStyle] {
+        let settings = CanvasSettings.shared
+        return [
+            .calligraphy: InkStyle(tool: .calligraphy, color: InkPalette.pens[0].hex, width: Float(Units.mm(2))),
+            .softpaint: InkStyle(tool: .softpaint, color: InkPalette.pens[2].hex, width: Float(Units.mm(6))),
+            .brush: InkStyle(tool: .brush, color: InkPalette.pens[0].hex, width: Float(Units.mm(2))),
+            .tape: InkStyle(tool: .tape, color: InkColor.normalized(settings.tapeColor), width: Float(Units.mm(settings.tapeWidthMM))),
+        ]
+    }
+
+    // MARK: Editing helpers
+
+    /// Book-keeping after the core changed the page; the canvas draws `change` itself.
+    func noteEdited(_ change: InkPageChange) {
+        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+        refreshUndoState()
+        if !change.isEmpty { markEdited() }
+    }
+
+    /// Applies a change the canvas didn't ask for (menus, panels).
+    func applyCanvasChange(_ change: InkPageChange) {
+        canvas?.apply(change)
+        noteEdited(change)
+    }
+
+    private func run(_ body: () throws -> InkPageChange) {
+        do {
+            applyCanvasChange(try body())
+        } catch {
+            report(error)
+        }
+    }
+
+    /// The active layer must be writable before ink lands (PEN-20, Q-PEN-6).
+    func ensureWritableLayer() -> Bool {
+        guard let layer = layers.first(where: { $0.id == activeLayerID }) else { return true }
+        if layer.locked {
+            toast = EditorToast(message: CanvasL10n.format("%@ is locked", layer.name))
+            return false
+        }
+        guard !layer.isShown else { return true }
+        switch CanvasSettings.shared.hiddenLayerChoice {
+        case "switch":
+            if let other = layers.filter({ $0.isShown && !$0.locked }).max(by: { $0.order < $1.order }) {
+                setActiveLayer(other.id)
+                toast = EditorToast(message: CanvasL10n.format("Writing on %@", other.name))
+            }
+            return true
+        case "write":
+            setLayer(layer.id, shown: true)
+            return true
+        default:
+            let id = layer.id
+            toast = EditorToast(message: CanvasL10n.format("%@ is hidden", layer.name), actionTitle: CanvasL10n.tr("Show")) { [weak self] in
+                self?.setLayer(id, shown: true)
+            }
+            return false
+        }
+    }
+
+    // MARK: Read mode and locks (PAG-20)
+
+    func setReadMode(_ on: Bool) {
+        guard readMode != on else { return }
+        readMode = on
+        if on {
+            clearSelection()
+            canvas?.endTextEditing()
+        }
+        canvas?.updateFingerMode()
+    }
+
+    func setOpensInRead(_ on: Bool) {
+        do {
+            try notebookCanvas?.setOpensInRead(on)
+            opensInRead = on
+        } catch {
+            report(error)
+        }
+    }
+
+    func togglePageLock() {
+        guard let page = currentPage, let notebookCanvas else { return }
+        do {
+            try notebookCanvas.setPageLocked(page.id, locked: !page.locked)
+            try reloadPages()
+            canvas?.updateFingerMode()
+            toast = EditorToast(message: page.locked ? CanvasL10n.tr("Page unlocked") : CanvasL10n.tr("Page locked"))
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: Layers (PEN-20)
+
+    func reloadLayers() {
+        guard let notebookCanvas, let id = currentPage?.id else {
+            layers = []
+            return
+        }
+        layers = ((try? notebookCanvas.layers(pageID: id)) ?? []).sorted { $0.order < $1.order }
+        let live = layers.filter { !$0.isDeleted }
+        let remembered = UserDefaults.standard.string(forKey: activeLayerKey)
+        if !live.contains(where: { $0.id == activeLayerID }) {
+            activeLayerID = live.first(where: { $0.id == remembered })?.id ?? live.first?.id ?? ""
+        }
+        if !activeLayerID.isEmpty { try? board?.setActiveLayer(activeLayerID) }
+    }
+
+    private var activeLayerKey: String { "canvas.activeLayer.\(notebookID)" }
+
+    private func layersChanged() {
+        reloadLayers()
+        canvas?.pageView.update(layers: layers)
+        markEdited()
+    }
+
+    func setActiveLayer(_ id: String) {
+        activeLayerID = id
+        UserDefaults.standard.set(id, forKey: activeLayerKey)
+        do {
+            try board?.setActiveLayer(id)
+        } catch {
+            report(error)
+        }
+    }
+
+    func addLayer() {
+        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        let number = layers.filter { !$0.isDeleted }.count + 1
+        let above = CanvasSettings.shared.newLayerAboveActive ? activeLayerID : layers.filter { !$0.isDeleted }.last?.id
+        do {
+            if let layer = try notebookCanvas.addLayer(name: CanvasL10n.format("Layer %lld", number), above: above, pageID: pageID) {
+                setActiveLayer(layer.id)
+            }
+            layersChanged()
+        } catch {
+            report(error)
+        }
+    }
+
+    func updateLayer(_ layer: InkLayer) {
+        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        do {
+            try notebookCanvas.updateLayer(layer, pageID: pageID)
+            layersChanged()
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Shows or hides a layer everywhere.
+    func setLayer(_ id: String, shown: Bool) {
+        guard var layer = layers.first(where: { $0.id == id }) else { return }
+        if layer.hiddenOnPage, shown, let pageID = currentPage?.id {
+            try? notebookCanvas?.setLayerHidden(id, on: pageID, hidden: false)
+        }
+        layer.visible = shown
+        updateLayer(layer)
+    }
+
+    func setLayerHiddenOnPage(_ id: String, hidden: Bool) {
+        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        do {
+            try notebookCanvas.setLayerHidden(id, on: pageID, hidden: hidden)
+            layersChanged()
+        } catch {
+            report(error)
+        }
+    }
+
+    func moveLayer(_ id: String, to index: Int) {
+        do {
+            try notebookCanvas?.moveLayer(id, to: index)
+            layersChanged()
+        } catch {
+            report(error)
+        }
+    }
+
+    func duplicateLayer(_ id: String) {
+        guard let pageID = currentPage?.id else { return }
+        do {
+            _ = try notebookCanvas?.duplicateLayer(id, pageID: pageID)
+            reloadCurrentPageContent()
+        } catch {
+            report(error)
+        }
+    }
+
+    func deleteLayer(_ id: String) {
+        guard layers.filter({ !$0.isDeleted }).count > 1 else {
+            toast = EditorToast(message: CanvasL10n.tr("A notebook keeps at least one layer"))
+            return
+        }
+        do {
+            try notebookCanvas?.deleteLayer(id)
+            if activeLayerID == id { activeLayerID = "" }
+            reloadCurrentPageContent()
+            toast = EditorToast(message: CanvasL10n.tr("Layer moved to Deleted layers"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
+                self?.restoreLayer(id)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func restoreLayer(_ id: String) {
+        do {
+            try notebookCanvas?.restoreLayer(id)
+            reloadCurrentPageContent()
+        } catch {
+            report(error)
+        }
+    }
+
+    func mergeLayerDown(_ id: String) {
+        do {
+            try notebookCanvas?.mergeLayerDown(id)
+            reloadCurrentPageContent()
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Reads the open page again: after layer, space and page moves.
+    func reloadCurrentPageContent() {
+        saveNow()
+        if let id = currentPage?.id {
+            page = try? notebook.openPage(id: id)
+        }
+        showCurrentPage()
+    }
+
+    // MARK: Pen commit (PEN-12, PEN-18, PEN-21, PEN-29)
+
+    func commitStroke(style: InkPenStyle, points: [InkSample]) -> InkPageChange? {
+        guard let board, !points.isEmpty else { return nil }
+        guard ensureWritableLayer() else { return InkPageChange() }
+        let options = InkCommitOptions(
+            scribble: CanvasSettings.shared.scribbleToErase && style.tool != .tape && style.tool != .highlighter,
+            mirror: mirror, ruler: ruler
+        )
+        do {
+            let result = try board.commit(style: style, points: points, options: options)
+            noteEdited(result.change)
+            switch result.kind {
+            case "scribble":
+                toast = EditorToast(message: CanvasL10n.tr("Scribbled out"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
+                    self?.undo()
+                }
+            case "ruled" where result.lengthPt > 0:
+                toast = EditorToast(message: lengthLabel(points: Double(result.lengthPt)))
+            default:
+                break
+            }
+            return result.change
+        } catch {
+            report(error)
+            return InkPageChange()
+        }
+    }
+
+    /// A length on the ruler's scale, in the user's unit and digits (PEN-21).
+    func lengthLabel(points: Double) -> String {
+        let settings = CanvasSettings.shared
+        let value: Double
+        let unit: String
+        if settings.rulerImperial {
+            value = points / 72 * settings.rulerScale
+            unit = "in"
+        } else {
+            value = Units.toMM(points) / 10 * settings.rulerScale
+            unit = "cm"
+        }
+        let text = RulerLabels.digits(String(format: "%.1f", value), eastern: settings.easternDigits)
+        return "\(text) \(unit)"
+    }
+
+    func addShape(_ fit: InkShapeFit, style: InkPenStyle) -> InkPageChange {
+        guard let board, ensureWritableLayer() else { return InkPageChange() }
+        do {
+            let change = try board.addShape(style: style, fit: fit)
+            noteEdited(change)
+            return change
+        } catch {
+            report(error)
+            return InkPageChange()
+        }
+    }
+
+    // MARK: Selection (PAG-19, PEN-13)
+
+    var selectedObjects: [InkObject] {
+        canvasSelection.objects.compactMap { canvas?.pageView.object($0) }
+    }
+
+    var selectedStrokes: [InkStroke] {
+        canvasSelection.strokes.compactMap { canvas?.pageView.stroke($0) }
+    }
+
+    /// One selected object of a kind, for the lasso bar's object options.
+    func selectedObject(of kind: InkObjectKind) -> InkObject? {
+        let chosen = selectedObjects
+        guard canvasSelection.strokes.isEmpty, chosen.count == 1, chosen[0].kind == kind else { return nil }
+        return chosen[0]
+    }
+
+    func reselect(_ selection: InkSelection) {
+        canvas?.pageView.select(selection)
+    }
+
+    private func selectionAction(_ body: (CanvasPageBackend, InkSelection) throws -> InkPageChange, keep: Bool = true) {
+        guard let board, !canvasSelection.isEmpty else { return }
+        let chosen = canvasSelection
+        do {
+            let change = try body(board, chosen)
+            applyCanvasChange(change)
+            if keep {
+                // Replaced items keep their ids; select what is still there.
+                reselect(chosen)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func reorderSelection(_ op: String) {
+        selectionAction { try $0.reorder($1, op: op) }
+    }
+
+    func groupSelection() {
+        guard let board, canvasSelection.count > 1 else { return }
+        do {
+            _ = try board.group(canvasSelection)
+            markEdited()
+            refreshUndoState()
+            toast = EditorToast(message: CanvasL10n.tr("Grouped"))
+        } catch {
+            report(error)
+        }
+    }
+
+    func ungroupSelection() {
+        guard let board else { return }
+        let groups = Set(selectedStrokes.compactMap(\.group) + selectedObjects.compactMap(\.group))
+        let chosen = canvasSelection
+        do {
+            var change = InkPageChange()
+            for group in groups { change = change.merged(with: try board.ungroup(group)) }
+            applyCanvasChange(change)
+            reselect(chosen)
+        } catch {
+            report(error)
+        }
+    }
+
+    var selectionIsGrouped: Bool {
+        selectedStrokes.contains { $0.group != nil } || selectedObjects.contains { $0.group != nil }
+    }
+
+    var selectionIsLocked: Bool {
+        selectedObjects.contains(where: \.locked)
+    }
+
+    func setSelectionLocked(_ locked: Bool) {
+        selectionAction { try $0.setLocked($1, locked: locked) }
+    }
+
+    func recolorSelection(_ hex: String) {
+        selectionAction { try $0.setStyle($1, color: InkColor.normalized(hex), width: nil) }
+    }
+
+    func setSelectionWidth(_ points: Double) {
+        selectionAction { try $0.setStyle($1, color: nil, width: Float(points)) }
+    }
+
+    func moveSelection(toLayer id: String) {
+        selectionAction({ try $0.moveToLayer($1, layerID: id) }, keep: false)
+        clearSelection()
+        toast = EditorToast(message: CanvasL10n.format("Moved to %@", layers.first { $0.id == id }?.name ?? ""))
+    }
+
+    /// Moves the selection to another page in one undo step (PEN-13).
+    func moveSelection(toPage target: String) {
+        guard let notebookCanvas, let from = currentPage?.id, !canvasSelection.isEmpty else { return }
+        do {
+            try notebookCanvas.moveItems(from: from, selection: canvasSelection, to: target, by: .identity)
+            clearSelection()
+            reloadCurrentPageContent()
+            thumbnails.invalidate(target)
+            let number = (pages.firstIndex { $0.id == target } ?? 0) + 1
+            toast = EditorToast(message: CanvasL10n.format("Moved to page %lld", number), actionTitle: CanvasL10n.tr("Go")) { [weak self] in
+                self?.go(toPage: target)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func align(_ mode: AlignMode) {
+        selectionAction { try $0.align($1, how: mode.rawValue) }
+    }
+
+    func distribute(horizontally: Bool) {
+        selectionAction { try $0.distribute($1, axis: horizontally ? "horizontal" : "vertical") }
+    }
+
+    func straightenSelection() {
+        selectionAction { try $0.straighten($1) }
+    }
+
+    /// Reflows the handwriting to a width, in the language's direction (PEN-25).
+    func reflowSelection(width: CGFloat? = nil) {
+        let pageWidth = currentPage?.width ?? Units.a4.width
+        let target = Float(width ?? max(120, pageWidth - 2 * 70))
+        let rtl = CanvasSettings.shared.reflowRightToLeft ?? AppSettings.shared.isRightToLeft
+        selectionAction { try $0.reflow($1, width: target, rtl: rtl) }
+    }
+
+    func restyleSelection(amount: Double) {
+        selectionAction { try $0.restyle($1, amount: Float(amount)) }
+    }
+
+    func restorOriginalSelection() {
+        selectionAction { try $0.restoreOriginal($1) }
+    }
+
+    func restylePreview(amount: Double) -> [InkStroke] {
+        guard let board, !canvasSelection.isEmpty else { return [] }
+        return (try? board.restylePreview(canvasSelection, amount: Float(amount))) ?? []
+    }
+
+    func measureSelection() {
+        guard let board else { return }
+        do {
+            if let result = try board.measure(ids: canvasSelection.strokes, scale: Float(CanvasSettings.shared.rulerScale)) {
+                measurement = result
+                toast = EditorToast(message: RulerLabels.digits(result.label, eastern: CanvasSettings.shared.easternDigits))
+            } else {
+                toast = EditorToast(message: CanvasL10n.tr("Select a line, a shape or two lines to measure"))
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func copySelectionAsMermaid() {
+        guard let board else { return }
+        do {
+            UIPasteboard.general.string = try board.mermaid(canvasSelection)
+            toast = EditorToast(message: CanvasL10n.tr("Copied as Mermaid"))
+        } catch {
+            report(error)
+        }
+    }
+
+    func selectMirrorGroup() {
+        guard let board, let id = canvasSelection.strokes.first else { return }
+        if let group = try? board.mirrorGroup(id) { reselect(group) }
+    }
+
+    // MARK: Copy and paste (PEN-13)
+
+    func copySelection(cut: Bool = false) {
+        guard let board, !canvasSelection.isEmpty else { return }
+        do {
+            let fragment = try board.copy(canvasSelection)
+            var item: [String: Any] = [CanvasPasteboard.fragmentType: Data(fragment.utf8)]
+            if let svg = try? board.fragmentSVG(fragment) {
+                item[UTType.svg.identifier] = Data(svg.utf8)
+                if let image = SVGImage(svg) {
+                    let size = image.viewBox.size
+                    if size.width > 0, size.height > 0,
+                       let png = image.image(size: size, background: .clear, scale: 3).pngData() {
+                        item[UTType.png.identifier] = png
+                    }
+                }
+            }
+            UIPasteboard.general.setItems([item])
+            if cut {
+                deleteSelection()
+            } else {
+                toast = EditorToast(message: CanvasL10n.tr("Copied"))
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Pastes ink, an image or text at a page point (PAG-14).
+    func paste(at point: CGPoint? = nil) {
+        guard let board, !isReadOnly else { return }
+        let at = point ?? defaultInsertPoint
+        let pasteboard = UIPasteboard.general
+        do {
+            if let data = pasteboard.data(forPasteboardType: CanvasPasteboard.fragmentType),
+               let fragment = String(data: data, encoding: .utf8) {
+                let change = try board.paste(fragment, x: Float(at.x), y: Float(at.y))
+                applyCanvasChange(change)
+                reselect(InkSelection(strokes: change.added.map(\.id), objects: change.addedObjects.map(\.id)))
+            } else if let image = pasteboard.image, let data = image.pngData() {
+                insertImage(data: data, ext: "png", at: at)
+            } else if let text = pasteboard.string, !text.isEmpty {
+                addTextBox(at: at, width: 260, text: text, edit: false)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func duplicateSelection() {
+        guard let board, !canvasSelection.isEmpty, let box = selectionBounds else { return }
+        do {
+            let fragment = try board.copy(canvasSelection)
+            let change = try board.paste(fragment, x: Float(box.minX + 24), y: Float(box.minY + 24))
+            applyCanvasChange(change)
+            reselect(InkSelection(strokes: change.added.map(\.id), objects: change.addedObjects.map(\.id)))
+        } catch {
+            report(error)
+        }
+    }
+
+    /// The middle of the visible part of the page.
+    var defaultInsertPoint: CGPoint {
+        if viewport.width > 0 {
+            return CGPoint(x: viewport.midX - 60, y: viewport.midY - 40)
+        }
+        let size = currentPage?.size ?? Units.a4
+        return CGPoint(x: size.width / 2 - 60, y: size.height / 3)
+    }
+
+    // MARK: Erasing (PEN-11)
+
+    var eraserFilter: InkEraseFilter {
+        get { CanvasSettings.shared.eraserFilter }
+        set { CanvasSettings.shared.eraserFilter = newValue }
+    }
+
+    func countMatching(_ filter: InkEraseFilter) -> Int {
+        (try? board?.countMatching(filter)) ?? 0
+    }
+
+    func eraseAll(_ filter: InkEraseFilter) {
+        guard let board else { return }
+        clearSelection()
+        run { try board.eraseAll(filter) }
+        toast = EditorToast(message: CanvasL10n.tr("Erased"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
+            self?.undo()
+        }
+    }
+
+    // MARK: Objects (PAG-14 to PAG-18, LRN-01)
+
+    @discardableResult
+    func addObject(_ json: String, select: Bool = true) -> InkObject? {
+        guard let board, ensureWritableLayer() else { return nil }
+        do {
+            let object = try board.addObject(json: json)
+            applyCanvasChange(InkPageChange(addedObjects: [object]))
+            if select { reselect(InkSelection(objects: [object.id])) }
+            return object
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    func updateObject(_ id: String, _ fields: [String: Any]) {
+        guard let board else { return }
+        run { try board.updateObject(id, patch: InkObject.patch(fields)) }
+    }
+
+    static var defaultTextStyle: [String: Any] {
+        ["font": "system", "size": 14, "color": "#1A1A1AFF", "align": "start", "dir": "auto"]
+    }
+
+    /// A new text box; with `edit` it opens for typing (PAG-15).
+    func addTextBox(at point: CGPoint, width: CGFloat = 240, text: String = "", edit: Bool = true) {
+        let json = InkObject.json(type: "text", rect: CGRect(x: point.x, y: point.y, width: max(60, width), height: 0), extra: [
+            "h": -1, "md": text, "style": Self.defaultTextStyle,
+        ])
+        guard let object = addObject(json, select: !edit) else { return }
+        if edit {
+            newTextBoxID = object.id
+            beginEditing(object, cell: nil)
+        }
+    }
+
+    func addTable(rows: Int = 3, columns: Int = 3) {
+        let at = defaultInsertPoint
+        let rowIDs = (0..<rows).map { _ in "r" + UUID().uuidString.prefix(6).lowercased() }
+        let columnIDs = (0..<columns).map { _ in "c" + UUID().uuidString.prefix(6).lowercased() }
+        var order = 0
+        func next() -> String {
+            order += 1
+            return String(format: "a%04d", order)
+        }
+        let rowList: [[String: Any]] = rowIDs.enumerated().map { index, id in ["id": id, "order": next(), "h": 28, "header": index == 0] }
+        let columnList: [[String: Any]] = columnIDs.map { id in ["id": id, "order": next(), "w": 96] }
+        let json = InkObject.json(
+            type: "table", rect: CGRect(x: at.x, y: at.y, width: CGFloat(96 * columns), height: CGFloat(28 * rows)),
+            extra: ["rows": rowList, "cols": columnList, "cells": [String: Any](),
+                    "style": ["borders": "all", "dir": AppSettings.shared.isRightToLeft ? "rtl" : "ltr"] as [String: Any]]
+        )
+        addObject(json)
+    }
+
+    func addCheckbox(at point: CGPoint? = nil) {
+        let at = point ?? defaultInsertPoint
+        let json = InkObject.json(type: "checkbox", rect: CGRect(x: at.x, y: at.y, width: 18, height: 18), extra: [
+            "checked": false, "label": [String](),
+        ])
+        addObject(json, select: false)
+    }
+
+    func toggleCheckbox(_ object: InkObject) {
+        updateObject(object.id, ["checked": !(object.bool("checked") ?? false)])
+    }
+
+    /// A frame on a whiteboard (PAG-13).
+    func addFrame() {
+        let at = defaultInsertPoint
+        let json = InkObject.json(type: "frame", rect: CGRect(x: at.x - 200, y: at.y - 140, width: 480, height: 320), extra: [
+            "name": CanvasL10n.tr("Frame"),
+        ])
+        addObject(json)
+    }
+
+    // MARK: Images (PAG-17)
+
+    func insertImage(data: Data, ext: String, at point: CGPoint? = nil) {
+        guard let notebookCanvas else { return }
+        let settings = CanvasSettings.shared
+        guard let prepared = ImageImport.prepare(data, ext: ext, original: settings.imageOriginal, stripLocation: settings.stripLocation) else {
+            toast = EditorToast(message: CanvasL10n.tr("This image can't be read"))
+            return
+        }
+        do {
+            let src = try notebookCanvas.addAsset(prepared.data, ext: prepared.ext)
+            let pageWidth = (currentPage?.isWhiteboard ?? false) ? 600 : (currentPage?.width ?? Units.a4.width) - 140
+            let scale = min(1, pageWidth / max(prepared.size.width, 1))
+            let size = CGSize(width: prepared.size.width * scale, height: prepared.size.height * scale)
+            let at = point ?? CGPoint(x: defaultInsertPoint.x - size.width / 2 + 60, y: defaultInsertPoint.y)
+            let json = InkObject.json(type: "image", rect: CGRect(origin: at, size: size), extra: [
+                "src": src, "alt": "", "opacity": 1, "flipH": false, "flipV": false,
+                "locked": settings.lockImagesOnPlace,
+            ])
+            addObject(json)
+        } catch {
+            report(error)
+        }
+    }
+
+    func flipImage(_ object: InkObject, horizontal: Bool) {
+        let key = horizontal ? "flipH" : "flipV"
+        updateObject(object.id, [key: !(object.bool(key) ?? false)])
+    }
+
+    // MARK: Stickers (PAG-18)
+
+    func placeSticker(_ sticker: InkSticker, packID: String) {
+        guard let notebookCanvas else { return }
+        do {
+            let src = try notebookCanvas.placeSticker(packID: packID, stickerID: sticker.id)
+            let at = defaultInsertPoint
+            let json = InkObject.json(type: "sticker", rect: CGRect(x: at.x, y: at.y, width: 96, height: 96), extra: [
+                "src": src, "pack": packID, "sticker": sticker.id, "name": sticker.name,
+            ])
+            addObject(json)
+        } catch {
+            report(error)
+        }
+    }
+
+    func makeStickerFromSelection(name: String, packID: String) {
+        guard let libraryCanvas, let pageID = currentPage?.id, !canvasSelection.isEmpty else { return }
+        do {
+            _ = try libraryCanvas.stickerFromSelection(notebookID: notebookID, pageID: pageID, selection: canvasSelection, name: name, packID: packID)
+            toast = EditorToast(message: CanvasL10n.tr("Added to your stickers"))
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: Text editing
+
+    func beginEditing(_ object: InkObject, cell: String?) {
+        guard let board, let canvas else { return }
+        do {
+            let text = try board.objectText(object.id, cell: cell)
+            var frame = canvas.pageView.itemBounds(of: object)
+            if let cell {
+                let layout = TableLayout(object)
+                for r in layout.rows.indices {
+                    for c in layout.columns.indices where layout.cellKey(row: r, column: c) == cell {
+                        frame = layout.cellRect(row: r, column: c)
+                    }
+                }
+            }
+            frame.size.height = max(frame.height, 28)
+            canvas.beginTextEditing(object: object, cell: cell, text: text, frame: frame, rightToLeft: AppSettings.shared.isRightToLeft)
+        } catch {
+            report(error)
+        }
+    }
+
+    func textEdited(_ id: String, cell: String?, range: NSRange, text: String) {
+        guard let board else { return }
+        do {
+            try board.editObjectText(id, cell: cell, start: range.location, length: range.length, text: text)
+            refreshUndoState()
+            markEdited()
+        } catch {
+            report(error)
+        }
+    }
+
+    func textEditingEnded(_ id: String, cell: String?) {
+        guard let board else { return }
+        let wasNew = newTextBoxID == id
+        newTextBoxID = nil
+        do {
+            let text = try board.objectText(id, cell: cell)
+            if wasNew, cell == nil, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // An empty new box goes away again.
+                applyCanvasChange(try page?.delete(ids: [id]) ?? InkPageChange())
+                return
+            }
+            if let object = try board.objects().first(where: { $0.id == id }) {
+                applyCanvasChange(InkPageChange(addedObjects: [object]))
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    func tableAction(_ op: String, id: String, cell: String) {
+        guard let board, let object = canvas?.pageView.object(id) else { return }
+        let layout = TableLayout(object)
+        var row = 0
+        var column = 0
+        for r in layout.rows.indices {
+            for c in layout.columns.indices where layout.cellKey(row: r, column: c) == cell {
+                row = r
+                column = c
+            }
+        }
+        let index: Int
+        switch op {
+        case "insertRow": index = row + 1
+        case "insertCol": index = column + 1
+        case "deleteRow": index = row
+        default: index = column
+        }
+        canvas?.endTextEditing()
+        run { try board.tableEdit(id, op: op, index: index, to: 0) }
+    }
+
+    func copyTable(_ object: InkObject, markdown: Bool) {
+        guard let board else { return }
+        do {
+            UIPasteboard.general.string = markdown ? try board.tableMarkdown(object.id) : try board.tableTSV(object.id)
+            toast = EditorToast(message: CanvasL10n.tr("Copied"))
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: Connectors (PAG-21)
+
+    func connect(from start: CGPoint, to end: CGPoint) {
+        guard let board else { return }
+        func end(at point: CGPoint) -> InkConnectorEnd {
+            let hit = (try? board.hit(x: Float(point.x), y: Float(point.y), radius: 12)) ?? .empty
+            if let id = hit.objects.last ?? hit.strokes.last, let anchors = try? board.anchors(id), !anchors.isEmpty {
+                let nearest = anchors.min { hypot($0.point.x - point.x, $0.point.y - point.y) < hypot($1.point.x - point.x, $1.point.y - point.y) }!
+                return InkConnectorEnd(objectID: id, anchor: nearest.name, x: nearest.x, y: nearest.y)
+            }
+            return InkConnectorEnd(objectID: nil, anchor: "", x: Float(point.x), y: Float(point.y))
+        }
+        do {
+            let object = try board.connect(from: end(at: start), to: end(at: end), route: connectorRoute, heads: "end")
+            applyCanvasChange(InkPageChange(addedObjects: [object]))
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: Insert space (PEN-25)
+
+    func insertSpace(y: CGFloat, dy: CGFloat) {
+        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        do {
+            saveNow()
+            let touched = try notebookCanvas.insertSpace(pageID: pageID, y: Float(y), dy: Float(dy), pushToNext: CanvasSettings.shared.insertSpacePushes)
+            try reloadPages()
+            for id in touched { thumbnails.invalidate(id) }
+            reloadCurrentPageContent()
+            if touched.contains(where: { $0 != pageID }) {
+                toast = EditorToast(message: CanvasL10n.tr("What didn't fit moved to the next page"))
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: Links (PAG-12)
+
+    /// Follows an object's link. Pages of this notebook open here; other
+    /// targets go to the library.
+    func follow(link target: String) {
+        guard let libraryCanvas else { return }
+        do {
+            let resolved = try libraryCanvas.resolveInkLink(target, from: notebookPath)
+            switch resolved.kind {
+            case "web":
+                if let text = resolved.url, let url = URL(string: text) { UIApplication.shared.open(url) }
+            case "page" where resolved.path.isEmpty || resolved.path == notebookPath:
+                if let pageID = resolved.pageID { go(toPage: pageID) }
+            case "missing":
+                toast = EditorToast(message: CanvasL10n.tr("Target not found"))
+            default:
+                saveNow()
+                openRequest = CanvasOpenRequest(path: resolved.path, pageID: resolved.pageID)
+            }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Adds a link to the selection: on one object as its property, around ink as a link area.
+    func addLink(_ target: String) {
+        let chosen = selectedObjects
+        if canvasSelection.strokes.isEmpty, chosen.count == 1 {
+            updateObject(chosen[0].id, ["link": target])
+            reselect(canvasSelection)
+        } else if let box = selectionBounds {
+            addObject(InkObject.json(type: "link", rect: box.insetBy(dx: -4, dy: -4), extra: ["target": target, "link": target]), select: false)
+            clearSelection()
+        }
+        toast = EditorToast(message: CanvasL10n.tr("Link added"))
+    }
+
+    /// A target for a page of this notebook, in the PAG-12 form.
+    func linkTarget(forPage id: String) -> String {
+        "[[\(notebookPath)#\(id)]]"
+    }
+
+    func refreshBacklinks() {
+        guard let libraryCanvas, let pageID = currentPage?.id, !notebookPath.isEmpty else {
+            linkedFrom = []
+            return
+        }
+        linkedFrom = (try? libraryCanvas.pageBacklinks(notebookPath: notebookPath, pageID: pageID)) ?? []
+    }
+
+    // MARK: Outline (PAG-11)
+
+    func reloadOutline() {
+        outline = (try? notebookCanvas?.outline()) ?? []
+    }
+
+    func addOutlineItem(title: String, y: CGFloat? = nil) {
+        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        do {
+            let at = Float(y ?? max(0, viewport.minY))
+            _ = try notebookCanvas.addOutline(title: title, pageID: pageID, y: at, parent: "")
+            reloadOutline()
+            markEdited()
+        } catch {
+            report(error)
+        }
+    }
+
+    func updateOutlineItem(_ item: InkOutlineItem) {
+        do {
+            try notebookCanvas?.updateOutline(item)
+            reloadOutline()
+            markEdited()
+        } catch {
+            report(error)
+        }
+    }
+
+    func deleteOutlineItem(_ id: String) {
+        do {
+            try notebookCanvas?.deleteOutline(id)
+            reloadOutline()
+            markEdited()
+        } catch {
+            report(error)
+        }
+    }
+
+    func sortOutline() {
+        do {
+            try notebookCanvas?.sortOutlineByPage()
+            reloadOutline()
+        } catch {
+            report(error)
+        }
+    }
+
+    func open(_ item: InkOutlineItem) {
+        guard !item.pageDeleted else {
+            toast = EditorToast(message: CanvasL10n.tr("This page was deleted"))
+            return
+        }
+        go(toPage: item.pageID)
+        let y = CGFloat(item.y)
+        DispatchQueue.main.async { [weak self] in
+            self?.canvas?.show(pageRect: CGRect(x: 0, y: y, width: 10, height: 10), animated: true)
+        }
+    }
+
+    // MARK: Whiteboard (PAG-13)
+
+    func fitContent() {
+        guard let board, let box = try? board.contentBounds(), !box.isNull, !box.isEmpty else { return }
+        canvas?.show(pageRect: box, animated: true)
+    }
+
+    func centerWhiteboard(on point: CGPoint) {
+        canvas?.center(onPage: point, animated: true)
+    }
+
+    func addWhiteboardPage() {
+        guard let notebookCanvas else { return }
+        do {
+            saveNow()
+            let added = try notebookCanvas.addWhiteboardPage(at: currentIndex + 1)
+            try reloadPages()
+            go(toPage: added.id)
+        } catch {
+            report(error)
+        }
+    }
+
+    func minimapSVG() -> String? {
+        try? board?.minimapSVG()
+    }
+
+    // MARK: Tools (PEN-21 to PEN-29)
+
+    func toggleRuler(kind: String = "ruler") {
+        if let current = ruler, current.kind == kind {
+            ruler = nil
+        } else {
+            let center = viewport.width > 0 ? CGPoint(x: viewport.midX, y: viewport.midY) : CGPoint(x: 300, y: 400)
+            ruler = CanvasSettings.shared.rulerPose(notebookID).map { pose in
+                var pose = pose
+                pose.kind = kind
+                return pose
+            } ?? InkRulerPose(kind: kind, x: Float(center.x), y: Float(center.y), angleDeg: 0, scale: Float(CanvasSettings.shared.rulerScale))
+        }
+        canvas?.rulerChanged()
+    }
+
+    func moveRuler(_ pose: InkRulerPose) {
+        ruler = pose
+        CanvasSettings.shared.setRulerPose(pose, for: notebookID)
+        canvas?.rulerChanged()
+    }
+
+    func setMirror(_ kind: String?) {
+        if let kind {
+            let center: CGPoint
+            if let page = currentPage, !page.isWhiteboard {
+                center = CGPoint(x: page.width / 2, y: page.height / 2)
+            } else {
+                center = CGPoint(x: viewport.midX, y: viewport.midY)
+            }
+            mirror = InkMirror(kind: kind, x: Float(center.x), y: Float(center.y), angleDeg: 0)
+        } else {
+            mirror = nil
+        }
+        canvas?.mirrorChanged()
+    }
+
+    func setZoomWindow(_ on: Bool) {
+        showsZoomWindow = on
+        canvas?.setZoomWindow(on)
+        canvas?.zoomWindow?.onClose = { [weak self] in self?.setZoomWindow(false) }
+    }
+
+    // MARK: Planner (PAG-22)
+
+    func goToToday() {
+        guard let notebookCanvas else { return }
+        let today = PlannerDates.today()
+        for date in [PlannerDates.day(today), PlannerDates.week(today), PlannerDates.month(today), PlannerDates.year(today)] {
+            if let id = notebookCanvas.plannerPage(date: date) {
+                go(toPage: id)
+                return
+            }
+        }
+        toast = EditorToast(message: CanvasL10n.tr("This planner has no page for today"))
+    }
+
+    var isPlanner: Bool {
+        pages.contains { $0.plannerDate != nil }
+    }
+
+    func refreshEvents(for info: InkPageInfo) {
+        guard let art = templateArt, !art.slots.isEmpty, CanvasSettings.shared.showsAppointments(notebookID) else {
+            canvas?.pageView.setEvents([])
+            return
+        }
+        let calendars = CanvasSettings.shared.plannerCalendars(notebookID)
+        PlannerCalendar.shared.events(for: art.slots, calendars: calendars) { [weak self] chips in
+            guard self?.currentPage?.id == info.id else { return }
+            self?.canvas?.pageView.setEvents(chips)
+        }
+    }
+
+    /// "Put on page": the event as a text box, a copy the user owns (Q-PAG-13).
+    func putOnPage(_ event: PlannerEventChip) {
+        let text = event.time.isEmpty ? event.title : "\(event.time) \(event.title)"
+        addTextBox(at: CGPoint(x: event.rect.minX, y: event.rect.maxY + 2), width: max(120, event.rect.width), text: text, edit: false)
+    }
+
+    // MARK: Export (PEN-20)
+
+    func exportPDF(pageIDs: [String], layerIDs: [String], tape: Bool) -> URL? {
+        guard let notebookCanvas else { return nil }
+        flushSaves()
+        let name = title.replacingOccurrences(of: "/", with: "-")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).pdf")
+        do {
+            try? FileManager.default.removeItem(at: url)
+            try notebookCanvas.exportPDF(to: url.path, pageIDs: pageIDs, layerIDs: layerIDs, tape: tape)
+            return url
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    // MARK: Pencil (PEN-06)
+
+    func handleDoubleTap() {
+        switch CanvasSettings.shared.doubleTapAction {
+        case "eraser": selectTool(tool == .eraser ? .pen(lastPen) : .eraser)
+        case "previous": switchToPreviousTool()
+        case "palette": showsPenBox.toggle()
+        case "undo": undo()
+        case "nothing": break
+        default: systemDoubleTap()
+        }
+    }
+
+    func handleSqueeze() {
+        switch CanvasSettings.shared.squeezeAction {
+        case "eraser": selectTool(tool == .eraser ? .pen(lastPen) : .eraser)
+        case "previous": switchToPreviousTool()
+        case "laser": selectTool(tool == .laser ? .pen(lastPen) : .laser)
+        case "nothing": break
+        default:
+            if let point = canvas?.pageView.hoverPoint, let canvas {
+                squeezePoint = canvas.viewPoint(ofPage: point)
+            } else {
+                squeezePoint = nil
+            }
+            showsSqueezePalette = true
+        }
+    }
+}
+
+// MARK: - Canvas delegate, M4 part
+
+extension NotebookEditorModel {
+    var canvasReadOnly: Bool { isReadOnly }
+    var activePenStyle: InkPenStyle { activePenStyleValue }
+    var mirrorAxis: InkMirror? { mirror }
+    var rulerPose: InkRulerPose? { ruler }
+
+    func canvasCommit(style: InkPenStyle, points: [InkSample]) -> InkPageChange? {
+        commitStroke(style: style, points: points)
+    }
+
+    func canvasRecognizeShape(style: InkPenStyle, points: [InkSample]) -> InkShapeFit? {
+        libraryCanvas?.recognizeShape(style: style, points: points, always: false)
+    }
+
+    func canvasAdjustShape(_ fit: InkShapeFit, to point: CGPoint) -> InkShapeFit {
+        libraryCanvas?.adjustShape(fit, x: Float(point.x), y: Float(point.y)) ?? fit
+    }
+
+    func canvasPanelShape(in rect: CGRect) -> InkShapeFit? {
+        libraryCanvas?.panelShape(kind: shapeKind.rawValue, rect: rect)
+    }
+
+    func canvasAddShape(_ fit: InkShapeFit, style: InkPenStyle) -> InkPageChange {
+        addShape(fit, style: style)
+    }
+
+    func canvasSelect(polygon: [Float]) -> InkSelection? {
+        guard let board else { return nil }
+        let settings = CanvasSettings.shared
+        let picked = (try? board.select(polygon: polygon, mostly: settings.lassoMostly, kinds: settings.lassoKinds)) ?? .empty
+        noteLockedSkipped(picked)
+        return picked
+    }
+
+    func canvasSelect(rect: CGRect) -> InkSelection? {
+        guard let board else { return nil }
+        let settings = CanvasSettings.shared
+        let picked = (try? board.selectRect(rect, mostly: settings.lassoMostly, kinds: settings.lassoKinds)) ?? .empty
+        noteLockedSkipped(picked)
+        return picked
+    }
+
+    private func noteLockedSkipped(_ picked: InkSelection) {
+        if picked.lockedSkipped > 0 {
+            toast = EditorToast(message: CanvasL10n.format("%lld locked items left out", picked.lockedSkipped))
+        }
+    }
+
+    func canvasHit(at point: CGPoint, radius: CGFloat) -> InkSelection {
+        (try? board?.hit(x: Float(point.x), y: Float(point.y), radius: Float(radius))) ?? .empty
+    }
+
+    func canvasTransform(_ selection: InkSelection, by transform: CGAffineTransform) -> InkPageChange {
+        guard let board else { return canvasTransform(ids: selection.strokes, by: transform) }
+        do {
+            let change = try board.transformItems(selection, by: transform)
+            noteEdited(change)
+            return change
+        } catch {
+            report(error)
+            return InkPageChange()
+        }
+    }
+
+    func canvasSnap(_ selection: InkSelection, dx: CGFloat, dy: CGFloat) -> InkSnap? {
+        let settings = CanvasSettings.shared
+        return try? board?.snap(selection, dx: Float(dx), dy: Float(dy), grid: settings.snapToGrid, objects: settings.snapToObjects)
+    }
+
+    func canvasSelectionChanged(_ selection: InkSelection, bounds: CGRect?) {
+        canvasSelection = selection
+        selectionBounds = bounds
+        self.selection = selection.ids
+        measurement = nil
+    }
+
+    func canvasTap(at point: CGPoint, hit: InkSelection) -> Bool {
+        let objects = hit.objects.compactMap { canvas?.pageView.object($0) }
+        let followsLinks = isReadOnly || CanvasSettings.shared.penFollowsLinks
+        for object in objects.reversed() {
+            if object.kind == .checkbox, !isReadOnly {
+                toggleCheckbox(object)
+                return true
+            }
+            if followsLinks, let target = object.link ?? (object.kind == .link ? object.string("target") : nil) {
+                follow(link: target)
+                return true
+            }
+            if followsLinks, object.kind == .linkCard, let text = object.string("url"), let url = URL(string: text) {
+                UIApplication.shared.open(url)
+                return true
+            }
+        }
+        return false
+    }
+
+    func canvasTextTap(at point: CGPoint, hit: InkSelection, width: CGFloat?) {
+        guard hasCanvas, !isReadOnly else { return }
+        let objects = hit.objects.compactMap { canvas?.pageView.object($0) }
+        if let text = objects.last(where: { $0.kind == .text }) {
+            guard !text.locked else {
+                toast = EditorToast(message: CanvasL10n.tr("This text box is locked"))
+                return
+            }
+            beginEditing(text, cell: nil)
+        } else if let table = objects.last(where: { $0.kind == .table }) {
+            let layout = TableLayout(table)
+            if let cell = layout.cell(at: point), let key = layout.cellKey(row: cell.row, column: cell.column) {
+                beginEditing(table, cell: key)
+            }
+        } else {
+            addTextBox(at: point, width: width ?? 240)
+        }
+    }
+
+    func canvasInsertSpace(y: CGFloat, dy: CGFloat) {
+        insertSpace(y: y, dy: dy)
+    }
+
+    func canvasConnect(from: CGPoint, to: CGPoint) {
+        connect(from: from, to: to)
+    }
+
+    func canvasOpenPage(_ id: String) {
+        go(toPage: id)
+    }
+
+    func canvasMenu(_ action: CanvasMenuAction, at point: CGPoint) {
+        switch action {
+        case .cut: copySelection(cut: true)
+        case .copy: copySelection()
+        case .paste: paste(at: point)
+        case .delete: deleteSelection()
+        case .duplicate: duplicateSelection()
+        case .bringToFront: reorderSelection("front")
+        case .sendToBack: reorderSelection("back")
+        case .lock: setSelectionLocked(true)
+        case .unlock: setSelectionLocked(false)
+        }
+    }
+
+    func canvasSnapRulerAngle(_ degrees: CGFloat) -> CGFloat {
+        guard CanvasSettings.shared.snapAngles, let libraryCanvas else { return degrees }
+        return CGFloat(libraryCanvas.snapRulerAngle(Float(degrees)))
+    }
+
+    func canvasRulerMoved(_ pose: InkRulerPose) {
+        moveRuler(pose)
+    }
+
+    func canvasViewportChanged(_ rect: CGRect) {
+        viewport = rect
+    }
+
+    func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String) {
+        textEdited(id, cell: cell, range: range, text: text)
+    }
+
+    func canvasTextEditingEnded(_ id: String, cell: String?) {
+        textEditingEnded(id, cell: cell)
+    }
+
+    func canvasTableAction(_ op: String, id: String, cell: String) {
+        tableAction(op, id: id, cell: cell)
+    }
+
+    func canvasEventTapped(_ event: PlannerEventChip) {
+        pendingEvent = event
+    }
+}

@@ -178,6 +178,7 @@ impl Library {
         let mut files = Vec::new();
         match kind {
             ItemKind::Note | ItemKind::File | ItemKind::Text => files.push((rel.to_owned(), abs)),
+            ItemKind::InkBlock => files.push((rel.to_owned(), abs)),
             ItemKind::Notebook => {
                 for entry in fs::read_dir(&abs).into_iter().flatten().flatten() {
                     let name = entry.file_name().to_string_lossy().into_owned();
@@ -504,7 +505,7 @@ impl Library {
         renamed: &HashMap<String, ItemId>,
     ) -> bool {
         match kind {
-            ItemKind::Note | ItemKind::File | ItemKind::Text => {
+            ItemKind::Note | ItemKind::File | ItemKind::Text | ItemKind::InkBlock => {
                 let Some(old) = self.cache.file(&rec.path) else {
                     return false;
                 };
@@ -555,6 +556,14 @@ impl Library {
             ItemKind::Note | ItemKind::Text => {
                 if let Some(changed) = self.changed_file(rel, &abs) {
                     self.merge_note(id, rel, &abs, changed)?;
+                    report.documents.push(rel.to_owned());
+                }
+            }
+            ItemKind::InkBlock => {
+                if let Some(bytes) = self.changed_file(rel, &abs)
+                    && self.import_ink_block(&abs, &bytes).unwrap_or(false)
+                {
+                    self.record_files(rel, kind);
                     report.documents.push(rel.to_owned());
                 }
             }
@@ -1309,6 +1318,7 @@ impl Library {
                         .is_some(),
                 )
             }
+            ItemKind::InkBlock => self.write_ink_block(entry.notebook.as_deref(), target),
             ItemKind::File => {
                 let Some(blob) = &entry.blob else {
                     return Ok(false);

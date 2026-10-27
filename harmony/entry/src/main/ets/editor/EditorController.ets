@@ -13,6 +13,9 @@ import {
   StrokeStyle,
   StrokeView
 } from 'libinkstead_ohos.so';
+import { changeM4, PageChangeM4 } from '../canvas/CanvasApi';
+import { InkHost } from '../canvas/CanvasInput';
+import { CanvasSession } from '../canvas/CanvasSession';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -29,13 +32,15 @@ function describe(e: Error): string {
  * Every core call is caught, logged and reported through onError, so a failing call never takes
  * the editor down.
  */
-export class EditorController {
+export class EditorController implements InkHost {
   notebook: InkNotebook | undefined = undefined;
   pages: PageSummary[] = [];
   pageIndex: number = 0;
   page: InkPage | undefined = undefined;
   strokes: StrokeView[] = [];
   title: string = '';
+  /** M4: objects, layers, outline and the new editing calls of the open page. */
+  canvas: CanvasSession = new CanvasSession();
 
   /** Strokes changed; the canvas redraws its dry layer. */
   onStrokesChanged: () => void = () => {
@@ -56,6 +61,15 @@ export class EditorController {
   constructor(library: InkLibrary, cacheDir: string) {
     this.library = library;
     this.thumbDir = `${cacheDir}/thumbnails`;
+    this.canvas.onChange = (change: PageChangeM4) => this.canvasChanged(change);
+    this.canvas.onError = (what: string, e: Error) => this.fail(what, e);
+    this.canvas.onMeta = () => this.onStateChanged();
+    this.canvas.onPagesChanged = (ids: string[]) => this.pagesChanged(ids);
+  }
+
+  /** The library this notebook belongs to. */
+  get libraryHandle(): InkLibrary {
+    return this.library;
   }
 
   /** Opens the notebook on the page with `pageId` (from "Continue where you left off"), else the first. */
@@ -63,6 +77,7 @@ export class EditorController {
     try {
       this.notebook = this.library.openNotebook(notebookId);
       this.title = this.notebook.title();
+      this.canvas.attachBook(this.notebook);
       this.pages = this.notebook.pages();
       if (this.pages.length === 0) {
         this.notebook.addPage(0, 'lined');
@@ -108,10 +123,12 @@ export class EditorController {
       this.page = this.notebook.openPage(this.pages[target].id);
       this.pageIndex = target;
       this.strokes = this.page.strokes();
+      this.canvas.attachPage(this.page, this.pages[target]);
     } catch (e) {
       this.fail('open page', e as Error);
       this.page = undefined;
       this.strokes = [];
+      this.canvas.attachPage(undefined, undefined);
     }
     this.onStrokesChanged();
     this.onStateChanged();
@@ -331,7 +348,9 @@ export class EditorController {
     if (page !== undefined && typeof page.takeRemoteChange === 'function') {
       try {
         const change = page.takeRemoteChange();
-        if (change.added.length > 0 || change.removed.length > 0) {
+        const m4 = changeM4(change);
+        if (change.added.length > 0 || change.removed.length > 0 || m4.addedObjects.length > 0 ||
+          m4.removedObjects.length > 0) {
           this.merge(change);
           this.bumpThumb(currentId);
           this.onStrokesChanged();
@@ -375,6 +394,47 @@ export class EditorController {
     this.page = undefined;
     this.notebook = undefined;
     this.strokes = [];
+    this.canvas.detach();
+  }
+
+  /** Reloads the page list (after a lock, a whiteboard page or a planner change). */
+  refreshPages(): void {
+    const currentId = this.currentPageId();
+    try {
+      this.reloadPages();
+      this.pageIndex = this.indexOfPage(currentId, this.pageIndex);
+    } catch (e) {
+      this.fail('reload pages', e as Error);
+    }
+    this.onStateChanged();
+  }
+
+  /** The page before (-1) or after (1) the open one, or '' at either end. */
+  neighborPageId(direction: number): string {
+    const i = this.pageIndex + (direction < 0 ? -1 : 1);
+    return i >= 0 && i < this.pages.length ? this.pages[i].id : '';
+  }
+
+  /** Pages the notebook changed outside the page's undo (insert space, items moved across pages). */
+  private pagesChanged(ids: string[]): void {
+    const current = this.currentPageId();
+    this.refreshPages();
+    ids.forEach((id: string) => this.bumpThumb(id));
+    if (ids.indexOf(current) >= 0) {
+      // Saves first, then reads the page back with the moved items.
+      this.dirty = true;
+      this.openPageAt(this.pageIndex);
+    }
+  }
+
+  /** Opens the page with this id, if it is in the notebook. */
+  openPageById(pageId: string): boolean {
+    const index = this.pages.findIndex((p: PageSummary) => p.id === pageId);
+    if (index < 0) {
+      return false;
+    }
+    this.openPageAt(index);
+    return true;
   }
 
   // Thumbnails (PAG-08). The core writes an SVG preview on save; Image shows it from a cache file.
@@ -409,7 +469,9 @@ export class EditorController {
   // Internals
 
   private apply(change: PageChange): void {
-    if (change.added.length === 0 && change.removed.length === 0) {
+    const m4 = changeM4(change);
+    if (change.added.length === 0 && change.removed.length === 0 && m4.addedObjects.length === 0 &&
+      m4.removedObjects.length === 0) {
       this.onStateChanged();
       return;
     }
@@ -417,7 +479,23 @@ export class EditorController {
     this.edited();
   }
 
+  private canvasChanged(change: PageChangeM4): void {
+    if (change.added.length === 0 && change.removed.length === 0 && change.addedObjects.length === 0 &&
+      change.removedObjects.length === 0) {
+      this.onStrokesChanged();
+      this.onStateChanged();
+      return;
+    }
+    this.mergeStrokes(change);
+    this.edited();
+  }
+
   private merge(change: PageChange): void {
+    this.canvas.mergeObjects(changeM4(change));
+    this.mergeStrokes(change);
+  }
+
+  private mergeStrokes(change: PageChange): void {
     // Put replacements where the first removed stroke was, so a moved or split stroke keeps its
     // place in the drawing order.
     let at = this.strokes.length;

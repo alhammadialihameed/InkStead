@@ -74,6 +74,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.sync")
                 }
                 KnowledgeSettingsSection()
+                CanvasSettingsSection()
                 Section {
                     NavigationLink {
                         AboutView()

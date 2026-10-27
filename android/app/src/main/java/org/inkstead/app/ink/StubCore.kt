@@ -139,10 +139,10 @@ private class StubPendingJoin(
     override fun cancel() = cancelled.countDown()
 }
 
-private class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync, LibraryTransports by sync {
-    private val notebooks = LinkedHashMap<String, StubNotebook>()
+internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibraryHandle, LibrarySync by sync, LibraryTransports by sync {
+    internal val notebooks = LinkedHashMap<String, StubNotebook>()
     private var presets: List<PenPreset> = PenDefaults.presets
-    private val tree = StubTree()
+    internal val tree = StubTree()
     private val search = StubSearch(tree) { id -> notebooks[id]?.title }
 
     private fun itemOf(n: StubTree.Node): LibraryItem = tree.toItem(n) { id -> notebooks[id]?.title }
@@ -365,11 +365,11 @@ private class StubNote(private val library: StubLibrary, private val node: StubT
     }
 }
 
-private class StubNotebook(override val id: String, title: String) : InkNotebookHandle {
+internal class StubNotebook(override val id: String, title: String) : InkNotebookHandle {
     @Volatile
     override var title: String = title
 
-    private val pages = ArrayList<StubPage>()
+    internal val pages = ArrayList<StubPage>()
     private var modified = System.currentTimeMillis()
 
     init {
@@ -378,11 +378,11 @@ private class StubNotebook(override val id: String, title: String) : InkNotebook
 
     fun info() = NotebookInfo(id, title, modified)
 
-    private fun touch() {
+    internal fun touch() {
         modified = System.currentTimeMillis()
     }
 
-    private fun find(pageId: String) = pages.firstOrNull { it.id == pageId }
+    internal fun find(pageId: String) = pages.firstOrNull { it.id == pageId }
         ?: throw NoSuchElementException("No page $pageId")
 
     @Synchronized
@@ -447,30 +447,51 @@ private class StubNotebook(override val id: String, title: String) : InkNotebook
     fun indexOf(page: StubPage): Int = pages.indexOf(page)
 }
 
-private class StubStroke(val view: StrokeView, val points: List<InkPoint>)
+internal class StubStroke(val view: StrokeView, val points: List<InkPoint>)
 
-private class StubPage(val id: String, var template: String) : InkPageHandle {
+internal class StubPage(val id: String, var template: String) : InkPageHandle {
     var bookmarked = false
     var notebook: StubNotebook? = null
     private var modified = System.currentTimeMillis()
-    private val strokes = LinkedHashMap<String, StubStroke>()
+    internal val strokes = LinkedHashMap<String, StubStroke>()
+
+    /** M4: objects on the page, and the page size (whiteboards and ink blocks change it). */
+    internal val objects = LinkedHashMap<String, CanvasObject>()
+    internal var width = PenDefaults.A4_WIDTH
+    internal var height = PenDefaults.A4_HEIGHT
+    internal var kind = "paper"
+    internal var locked = false
+    internal var plannerDate: String? = null
 
     /** One undo step: what it removed and what it added. */
-    private class Step(val removed: List<StubStroke>, val added: List<StubStroke>)
+    internal class Step(
+        val removed: List<StubStroke>,
+        val added: List<StubStroke>,
+        val removedObjects: List<CanvasObject> = emptyList(),
+        val addedObjects: List<CanvasObject> = emptyList(),
+    )
 
     private val undoStack = ArrayDeque<Step>()
     private val redoStack = ArrayDeque<Step>()
 
     fun summary(index: Int) = PageSummary(
-        id, index, template, PenDefaults.A4_WIDTH, PenDefaults.A4_HEIGHT, bookmarked, modified,
+        id, index, template, width, height, bookmarked, modified, kind, locked, plannerDate,
     )
 
     @Synchronized
     fun copyStrokesFrom(other: StubPage) {
         for (s in other.snapshot()) {
-            val copy = makeStroke(s.view.style, s.points)
+            val copy = makeStroke(s.view.style, s.points, like = s.view, outlineOverride = s.view.outline)
             strokes[copy.view.id] = copy
         }
+        // Objects keep their content; only the id is new.
+        for (o in other.objects.values) {
+            val copy = StubCanvasObjects.withId(o, StubCore.newId("o"))
+            objects[copy.id] = copy
+        }
+        width = other.width
+        height = other.height
+        kind = other.kind
     }
 
     @Synchronized
@@ -511,11 +532,11 @@ private class StubPage(val id: String, var template: String) : InkPageHandle {
                 if (keep[i]) {
                     run += s.points[i]
                 } else {
-                    if (run.size >= 2) added += makeStroke(s.view.style, run)
+                    if (run.size >= 2) added += makeStroke(s.view.style, run, like = s.view)
                     run = ArrayList()
                 }
             }
-            if (run.size >= 2) added += makeStroke(s.view.style, run)
+            if (run.size >= 2) added += makeStroke(s.view.style, run, like = s.view)
         }
         return apply(Step(removed, added))
     }
@@ -542,7 +563,7 @@ private class StubPage(val id: String, var template: String) : InkPageHandle {
             val pts = s.points.map { it.copy(x = m.mapX(it.x, it.y), y = m.mapY(it.x, it.y)) }
             val scale = kotlin.math.sqrt(kotlin.math.abs(m.a * m.d - m.b * m.c))
             val style = s.view.style.copy(width = s.view.style.width * scale)
-            makeStroke(style, pts, id = s.view.id)
+            makeStroke(style, pts, id = s.view.id, like = s.view)
         }
         return apply(Step(targets, moved))
     }
@@ -554,14 +575,14 @@ private class StubPage(val id: String, var template: String) : InkPageHandle {
     override fun undo(): PageChange {
         val step = undoStack.removeLastOrNull() ?: return PageChange.None
         redoStack.addLast(step)
-        return replace(remove = step.added, add = step.removed)
+        return replace(remove = step.added, add = step.removed, removeObjects = step.addedObjects, addObjects = step.removedObjects)
     }
 
     @Synchronized
     override fun redo(): PageChange {
         val step = redoStack.removeLastOrNull() ?: return PageChange.None
         undoStack.addLast(step)
-        return replace(remove = step.removed, add = step.added)
+        return replace(remove = step.removed, add = step.added, removeObjects = step.removedObjects, addObjects = step.addedObjects)
     }
 
     @Synchronized
@@ -575,24 +596,74 @@ private class StubPage(val id: String, var template: String) : InkPageHandle {
 
     override fun save() = Unit
 
-    private fun apply(step: Step): PageChange {
-        if (step.removed.isEmpty() && step.added.isEmpty()) return PageChange.None
+    internal fun apply(step: Step): PageChange {
+        if (step.removed.isEmpty() && step.added.isEmpty() && step.removedObjects.isEmpty() && step.addedObjects.isEmpty()) return PageChange.None
         undoStack.addLast(step)
         redoStack.clear()
-        return replace(remove = step.removed, add = step.added)
+        return replace(remove = step.removed, add = step.added, removeObjects = step.removedObjects, addObjects = step.addedObjects)
     }
 
-    private fun replace(remove: List<StubStroke>, add: List<StubStroke>): PageChange {
+    private fun replace(
+        remove: List<StubStroke>,
+        add: List<StubStroke>,
+        removeObjects: List<CanvasObject> = emptyList(),
+        addObjects: List<CanvasObject> = emptyList(),
+    ): PageChange {
         remove.forEach { strokes.remove(it.view.id) }
         add.forEach { strokes[it.view.id] = it }
+        removeObjects.forEach { objects.remove(it.id) }
+        addObjects.forEach { objects[it.id] = it }
         modified = System.currentTimeMillis()
-        return PageChange(added = add.map { it.view }, removed = remove.map { it.view.id })
+        // An object that is replaced (an update) comes back in addedObjects only.
+        val readded = addObjects.mapTo(HashSet()) { it.id }
+        return PageChange(
+            added = add.map { it.view },
+            removed = remove.map { it.view.id },
+            addedObjects = addObjects,
+            removedObjects = removeObjects.map { it.id }.filterNot { it in readded },
+        )
     }
 
-    private fun makeStroke(style: StrokeStyle, points: List<InkPoint>, id: String = StubCore.newId("s")): StubStroke {
-        val outline = Geometry.simpleOutline(style, points)
+    /** Next fractional index for a new stroke or object: on top of everything (PAG-19). */
+    internal fun nextZ(): String {
+        zCounter++
+        return "z" + zCounter.toString(36).padStart(6, '0')
+    }
+
+    private var zCounter = 0L
+
+    /**
+     * A stroke from [points]. [like] carries over the M4 fields (layer, shape, fill, group) of the
+     * stroke it replaces; [meta] sets them for a new one.
+     */
+    internal fun makeStroke(
+        style: StrokeStyle,
+        points: List<InkPoint>,
+        id: String = StubCore.newId("s"),
+        like: StrokeView? = null,
+        outlineOverride: FloatArray? = null,
+    ): StubStroke {
+        val outline = outlineOverride ?: Geometry.simpleOutline(style, points)
         val bbox = Geometry.boundsOf(outline) ?: InkRect(points[0].x, points[0].y, 0f, 0f)
-        return StubStroke(StrokeView(id, style, bbox, outline, PenDefaults.opacity(style.tool)), points)
+        val view = StrokeView(
+            id, style, bbox, outline, PenDefaults.opacity(style.tool),
+            layer = like?.layer ?: "",
+            z = like?.z?.takeIf { it.isNotEmpty() } ?: nextZ(),
+            shape = like?.shape,
+            fillOutline = like?.fillOutline?.takeIf { it.isNotEmpty() }?.let { old -> moveFill(old, like.bbox, bbox) } ?: FloatArray(0),
+            fillColor = like?.fillColor,
+            pattern = like?.pattern,
+            mirrorOf = like?.mirrorOf,
+            group = like?.group,
+        )
+        return StubStroke(view, points)
+    }
+
+    /** Keeps a fill in step with its stroke after a move or scale (by bounding boxes). */
+    private fun moveFill(fill: FloatArray, from: InkRect, to: InkRect): FloatArray {
+        val sx = if (from.width > 0f) to.width / from.width else 1f
+        val sy = if (from.height > 0f) to.height / from.height else 1f
+        return FloatArray(fill.size) { i -> if (i % 2 == 0) to.x + (fill[i] - from.x) * sx else to.y + (fill[i] - from.y) * sy }
     }
 
     @Synchronized
