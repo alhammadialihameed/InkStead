@@ -1,23 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Editing an open page: adding strokes, the erasers (PEN-10), the lasso
-//! (PEN-13) and undo and redo (PEN-14).
+//! (PEN-13) and undo and redo (PEN-14), and since M4 objects, layers,
+//! shapes and the tidy tools (see the submodules).
 //!
 //! A [`PageEditor`] keeps every stroke of the page with its outline in
-//! memory, so the apps get ready-to-draw polygons and hit tests do not
-//! decode the CRDT. Every edit is one transaction in the page document and
-//! one undo step. A step remembers the strokes before and after, so undo
-//! and redo replay it as a diff ([`Page::apply_diff`]); only fields that
-//! changed are written, which keeps edits from other devices on the same
-//! strokes intact.
+//! memory, and every object as JSON with its view, so the apps get
+//! ready-to-draw polygons and hit tests do not decode the CRDT. A spatial
+//! index (R-tree) finds what lies near a point or a rectangle, so a
+//! whiteboard with hundreds of thousands of strokes stays fast.
+//!
+//! Every edit is one transaction in the page document and one undo step. A
+//! step remembers the strokes and objects before and after, so undo and
+//! redo replay it as a diff ([`Page::apply_diff`],
+//! [`Page::apply_object_diff`]); only fields that changed are written,
+//! which keeps edits from other devices on the same items intact.
+//!
+//! Strokes and objects share one z-order within a layer (PAG-19). Draw
+//! order is: layers by their `order`, then within a layer highlights first
+//! (PEN-07), then `z`, then id.
 
-use std::collections::HashMap;
+pub mod canvas;
+pub mod erase;
+pub mod fragment;
+pub mod objects;
+pub mod pen;
+pub mod select;
+pub mod tidy;
+
+use std::collections::{HashMap, HashSet};
+
+use rstar::RTree;
+use rstar::primitives::{GeomWithData, Rectangle};
 
 use crate::doc::page::Page;
 use crate::error::{Error, Result};
-use crate::ids::{LayerId, StrokeId};
+use crate::ids::{LayerId, PageId, StrokeId};
 use crate::ink::geometry::{self, Transform};
 use crate::ink::{InkPoint, Stroke, StrokeStyle, Tool, svg};
+use crate::objects::{self as obj, CanvasObject, ObjectJson, ObjectKind};
 use crate::util::{now_ms, write_if_changed};
 
 type P = (f64, f64);
@@ -42,35 +63,124 @@ pub struct StrokeView {
     /// Opacity on top of the color's alpha: the tool's opacity times the
     /// stroke's `opacity`.
     pub opacity: f64,
+    /// Layer id (M4).
+    pub layer: LayerId,
+    /// Order key within the layer, shared with objects (M4).
+    pub z: String,
+    /// The `shape` field as JSON, for shape handles (PEN-19).
+    pub shape: Option<String>,
+    /// The inside of a filled shape, to fill before `outline`.
+    pub fill_outline: Vec<f32>,
+    /// Fill color `#RRGGBBAA` of a filled shape.
+    pub fill_color: Option<String>,
+    /// Tape pattern (PEN-22).
+    pub pattern: Option<String>,
+    pub mirror_of: Option<String>,
+    pub group: Option<String>,
 }
 
 /// What the app has to redraw after an edit, an undo or a redo. Remove the
 /// `removed` ids first, then draw `added`: a changed stroke appears in both.
+/// The same holds for objects.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PageChange {
     pub added: Vec<StrokeView>,
     pub removed: Vec<StrokeId>,
+    pub added_objects: Vec<CanvasObject>,
+    pub removed_objects: Vec<String>,
 }
 
 impl PageChange {
     pub fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.removed.is_empty()
+        self.added.is_empty()
+            && self.removed.is_empty()
+            && self.added_objects.is_empty()
+            && self.removed_objects.is_empty()
+    }
+
+    /// Adds `later` to this change, as if both were one.
+    pub fn merge(&mut self, later: PageChange) {
+        for id in later.removed {
+            if let Some(i) = self.added.iter().position(|v| v.id == id) {
+                self.added.remove(i);
+            }
+            if !self.removed.contains(&id) {
+                self.removed.push(id);
+            }
+        }
+        for id in later.removed_objects {
+            if let Some(i) = self.added_objects.iter().position(|v| v.id == id) {
+                self.added_objects.remove(i);
+            }
+            if !self.removed_objects.contains(&id) {
+                self.removed_objects.push(id);
+            }
+        }
+        self.added.extend(later.added);
+        self.added_objects.extend(later.added_objects);
     }
 }
 
-struct Entry {
-    stroke: Stroke,
-    view: StrokeView,
+/// A selection: strokes and objects (PEN-13, PAG-19).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Selection {
+    pub strokes: Vec<StrokeId>,
+    pub objects: Vec<String>,
+    /// Locked objects inside the loop that were left out.
+    pub locked_skipped: u32,
+}
+
+impl Selection {
+    pub fn is_empty(&self) -> bool {
+        self.strokes.is_empty() && self.objects.is_empty()
+    }
+}
+
+/// How a layer looks on this page, pushed in by the notebook.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerState {
+    pub order: String,
+    /// Visible, and not hidden on this page.
+    pub visible: bool,
+    pub locked: bool,
+    pub deleted: bool,
+    pub opacity: f64,
+}
+
+impl LayerState {
+    /// Erasers, the lasso and new ink act on this layer.
+    pub fn editable(&self) -> bool {
+        self.visible && !self.locked && !self.deleted
+    }
+}
+
+pub(crate) struct Entry {
+    pub(crate) stroke: Stroke,
+    pub(crate) view: StrokeView,
     /// The sampled points after the transform, page coordinates.
-    centerline: Vec<P>,
+    pub(crate) centerline: Vec<P>,
     /// Half the base width after the transform, pt.
-    half_width: f64,
+    pub(crate) half_width: f64,
+}
+
+fn shape_json(stroke: &Stroke) -> Option<String> {
+    stroke
+        .shape()
+        .map(|m| serde_json::Value::Object(m.clone()).to_string())
 }
 
 impl Entry {
-    fn new(stroke: Stroke) -> Self {
-        let outline = geometry::outline(&stroke.style, &stroke.points, stroke.transform.as_ref());
-        let bbox = geometry::bbox_of(&outline).unwrap_or([0.0; 4]);
+    pub(crate) fn new(stroke: Stroke) -> Self {
+        let (outline, fill_outline) = match crate::shapes::render::stroke_geometry(&stroke) {
+            Some(g) => g,
+            None => (
+                geometry::outline(&stroke.style, &stroke.points, stroke.transform.as_ref()),
+                Vec::new(),
+            ),
+        };
+        let bbox = geometry::bbox_of(&outline)
+            .or_else(|| geometry::bbox_of(&fill_outline))
+            .unwrap_or([0.0; 4]);
         let xf = stroke.transform.unwrap_or(geometry::IDENTITY);
         let centerline = stroke
             .points
@@ -80,12 +190,25 @@ impl Entry {
         let half_width = stroke.style.width / 2.0 * geometry::scale_of(&xf);
         let opacity =
             geometry::tool_opacity(&stroke.style.tool) * stroke.style.opacity.unwrap_or(1.0);
+        let fill_color = if fill_outline.is_empty() {
+            None
+        } else {
+            stroke.fill().map(str::to_owned)
+        };
         let view = StrokeView {
             id: stroke.id.clone(),
             style: stroke.style.clone(),
             bbox,
             outline,
             opacity: opacity.clamp(0.0, 1.0),
+            layer: stroke.layer.clone(),
+            z: stroke.z.clone(),
+            shape: shape_json(&stroke),
+            fill_outline,
+            fill_color,
+            pattern: stroke.pattern().map(str::to_owned),
+            mirror_of: stroke.mirror_of().map(str::to_owned),
+            group: stroke.group().map(str::to_owned),
         };
         Entry {
             stroke,
@@ -96,25 +219,47 @@ impl Entry {
     }
 }
 
-struct Step {
-    before: Vec<Stroke>,
-    after: Vec<Stroke>,
-    bytes: usize,
+pub(crate) struct ObjEntry {
+    pub(crate) json: ObjectJson,
+    pub(crate) view: CanvasObject,
+}
+
+/// What the spatial index holds.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Key {
+    Stroke(StrokeId),
+    Object(String),
+}
+
+type Item = GeomWithData<Rectangle<[f64; 2]>, Key>;
+
+fn item(b: [f64; 4], key: Key) -> Item {
+    GeomWithData::new(Rectangle::from_corners([b[0], b[1]], [b[2], b[3]]), key)
+}
+
+/// A link between undo steps on two pages (a selection moved to another
+/// page is one step, PEN-13).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct StepLink {
+    pub page: PageId,
+    pub token: u64,
+}
+
+pub(crate) struct Step {
+    pub(crate) before: Vec<Stroke>,
+    pub(crate) after: Vec<Stroke>,
+    pub(crate) obj_before: Vec<ObjectJson>,
+    pub(crate) obj_after: Vec<ObjectJson>,
+    pub(crate) bytes: usize,
+    pub(crate) link: Option<StepLink>,
 }
 
 fn stroke_bytes(s: &Stroke) -> usize {
     s.points.len() * std::mem::size_of::<InkPoint>() + 256
 }
 
-/// Draw order: highlights first (PEN-07: always under the ink), then by
-/// layer, `z` and id.
-fn draw_order(a: &Stroke, b: &Stroke) -> std::cmp::Ordering {
-    let hl = |s: &Stroke| !matches!(s.style.tool, Tool::Highlighter);
-    hl(a)
-        .cmp(&hl(b))
-        .then_with(|| a.layer.cmp(&b.layer))
-        .then_with(|| a.z.cmp(&b.z))
-        .then_with(|| a.id.cmp(&b.id))
+fn object_bytes(o: &ObjectJson) -> usize {
+    serde_json::Value::Object(o.clone()).to_string().len() + 64
 }
 
 /// An open page being edited.
@@ -122,13 +267,27 @@ pub struct PageEditor {
     page: Page,
     template: String,
     rtl: bool,
-    entries: HashMap<StrokeId, Entry>,
+    pub(crate) entries: HashMap<StrokeId, Entry>,
+    pub(crate) objects: HashMap<String, ObjEntry>,
+    index: RTree<Item>,
+    layers: HashMap<LayerId, LayerState>,
+    active_layer: LayerId,
+    /// The page is locked (PAG-20): every edit is refused.
+    locked: bool,
     undo: Vec<Step>,
     redo: Vec<Step>,
     history_bytes: usize,
     /// Updates from other devices waiting for
     /// [`PageEditor::take_remote_change`].
     queued: Vec<Vec<u8>>,
+    /// Changes made to this page from another page's editor (an undo of a
+    /// move between pages), handed out with the remote changes.
+    external: PageChange,
+    /// Points of strokes before Restyle (PEN-27), while the page is open.
+    pub(crate) originals: HashMap<StrokeId, Vec<InkPoint>>,
+    /// The text last typed into (object, cell, time), so a run of typing
+    /// is one undo step.
+    pub(crate) last_typing: Option<(String, Option<String>, i64)>,
 }
 
 impl PageEditor {
@@ -140,10 +299,18 @@ impl PageEditor {
             template: template.to_owned(),
             rtl,
             entries: HashMap::new(),
+            objects: HashMap::new(),
+            index: RTree::new(),
+            layers: HashMap::new(),
+            active_layer: LayerId::main(),
+            locked: false,
             undo: Vec::new(),
             redo: Vec::new(),
             history_bytes: 0,
             queued: Vec::new(),
+            external: PageChange::default(),
+            originals: HashMap::new(),
+            last_typing: None,
         };
         editor.reload();
         editor
@@ -161,8 +328,74 @@ impl PageEditor {
         self.template = template.to_owned();
     }
 
-    /// Rebuilds the stroke cache from the document, for example after
-    /// updates from another device were applied. Undo history is kept.
+    pub fn is_rtl(&self) -> bool {
+        self.rtl
+    }
+
+    /// Sets the layer states of this page (order, visibility on this page,
+    /// lock). Layers not listed are editable and drawn by id.
+    pub fn set_layers(&mut self, layers: HashMap<LayerId, LayerState>) {
+        self.layers = layers;
+    }
+
+    pub fn layer_state(&self, id: &LayerId) -> LayerState {
+        self.layers.get(id).cloned().unwrap_or(LayerState {
+            order: id.to_string(),
+            visible: true,
+            locked: false,
+            deleted: false,
+            opacity: 1.0,
+        })
+    }
+
+    pub(crate) fn editable_layer(&self, id: &LayerId) -> bool {
+        self.layer_state(id).editable()
+    }
+
+    pub(crate) fn editable_layer_str(&self, id: &str) -> bool {
+        self.editable_layer(&LayerId::parse(id).unwrap_or_else(|_| LayerId::main()))
+    }
+
+    /// The layer new strokes and objects go into.
+    pub fn active_layer(&self) -> &LayerId {
+        &self.active_layer
+    }
+
+    pub fn set_active_layer(&mut self, id: LayerId) {
+        self.active_layer = id;
+    }
+
+    /// Locks or unlocks the page for editing (PAG-20).
+    pub fn set_locked(&mut self, locked: bool) {
+        self.locked = locked;
+    }
+
+    pub fn is_locked(&self) -> bool {
+        self.locked
+    }
+
+    pub(crate) fn check_unlocked(&self) -> Result<()> {
+        if self.locked {
+            Err(Error::InvalidArgument("the page is locked".into()))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Refuses new ink on a locked or hidden active layer.
+    pub(crate) fn check_active_layer(&self) -> Result<()> {
+        let state = self.layer_state(&self.active_layer);
+        if state.locked {
+            return Err(Error::InvalidArgument("the layer is locked".into()));
+        }
+        if state.deleted {
+            return Err(Error::InvalidArgument("the layer is deleted".into()));
+        }
+        Ok(())
+    }
+
+    /// Rebuilds the caches from the document, for example after updates
+    /// from another device were applied. Undo history is kept.
     pub fn reload(&mut self) {
         self.entries = self
             .page
@@ -170,11 +403,59 @@ impl PageEditor {
             .into_iter()
             .map(|s| (s.id.clone(), Entry::new(s)))
             .collect();
+        self.objects = self
+            .page
+            .objects()
+            .into_iter()
+            .filter_map(|o| {
+                let id = obj::id_of(&o)?.to_owned();
+                let view = obj::view(&o);
+                Some((id, ObjEntry { json: o, view }))
+            })
+            .collect();
+        let ids: Vec<String> = self
+            .objects
+            .iter()
+            .filter(|(_, o)| o.view.kind == ObjectKind::Connector)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &ids {
+            self.refresh_object_view(id);
+        }
+        let mut items: Vec<Item> = self
+            .entries
+            .values()
+            .map(|e| item(e.view.bbox, Key::Stroke(e.stroke.id.clone())))
+            .collect();
+        items.extend(
+            self.objects
+                .iter()
+                .map(|(id, o)| item(view_bbox(&o.view), Key::Object(id.clone()))),
+        );
+        self.index = RTree::bulk_load(items);
+    }
+
+    pub(crate) fn layer_order(&self, id: &LayerId) -> String {
+        self.layers
+            .get(id)
+            .map(|l| l.order.clone())
+            .unwrap_or_else(|| id.to_string())
+    }
+
+    /// Draw order of two strokes.
+    pub(crate) fn draw_cmp(&self, a: &Stroke, b: &Stroke) -> std::cmp::Ordering {
+        let hl = |s: &Stroke| !matches!(s.style.tool, Tool::Highlighter);
+        self.layer_order(&a.layer)
+            .cmp(&self.layer_order(&b.layer))
+            .then_with(|| a.layer.cmp(&b.layer))
+            .then_with(|| hl(a).cmp(&hl(b)))
+            .then_with(|| a.z.cmp(&b.z))
+            .then_with(|| a.id.cmp(&b.id))
     }
 
     fn sorted(&self) -> Vec<&Entry> {
         let mut list: Vec<&Entry> = self.entries.values().collect();
-        list.sort_by(|a, b| draw_order(&a.stroke, &b.stroke));
+        list.sort_by(|a, b| self.draw_cmp(&a.stroke, &b.stroke));
         list
     }
 
@@ -185,23 +466,35 @@ impl PageEditor {
     }
 
     pub fn has_remote_change(&self) -> bool {
-        !self.queued.is_empty()
+        !self.queued.is_empty() || !self.external.is_empty()
     }
 
     /// Applies the updates from other devices received since the last call
     /// and returns what to redraw. Undo history stays; steps that touch
     /// strokes changed meanwhile only change what is still there.
     pub fn take_remote_change(&mut self) -> Result<PageChange> {
+        let mut change = std::mem::take(&mut self.external);
         if self.queued.is_empty() {
-            return Ok(PageChange::default());
+            return Ok(change);
         }
         for update in std::mem::take(&mut self.queued) {
             self.page.apply_logged(&update)?;
         }
+        change.merge(self.diff_after_reload());
+        Ok(change)
+    }
+
+    /// Reloads from the document and returns what changed.
+    pub(crate) fn diff_after_reload(&mut self) -> PageChange {
         let before: HashMap<StrokeId, Stroke> = self
             .entries
             .iter()
             .map(|(id, e)| (id.clone(), e.stroke.clone()))
+            .collect();
+        let before_objects: HashMap<String, CanvasObject> = self
+            .objects
+            .iter()
+            .map(|(id, o)| (id.clone(), o.view.clone()))
             .collect();
         self.reload();
         let mut change = PageChange::default();
@@ -216,10 +509,25 @@ impl PageEditor {
             .values()
             .filter(|e| before.get(&e.stroke.id) != Some(&e.stroke))
             .collect();
-        added.sort_by(|a, b| draw_order(&a.stroke, &b.stroke));
+        added.sort_by(|a, b| self.draw_cmp(&a.stroke, &b.stroke));
         change.added = added.into_iter().map(|e| e.view.clone()).collect();
         change.removed.sort();
-        Ok(change)
+        for (id, old) in &before_objects {
+            match self.objects.get(id) {
+                Some(o) if &o.view == old => {}
+                _ => change.removed_objects.push(id.clone()),
+            }
+        }
+        let mut added_objects: Vec<CanvasObject> = self
+            .objects
+            .values()
+            .filter(|o| before_objects.get(&o.view.id) != Some(&o.view))
+            .map(|o| o.view.clone())
+            .collect();
+        added_objects.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
+        change.added_objects = added_objects;
+        change.removed_objects.sort();
+        change
     }
 
     /// Every stroke, in draw order.
@@ -231,8 +539,129 @@ impl PageEditor {
         self.entries.get(id).map(|e| &e.stroke)
     }
 
-    /// Adds a committed stroke on top of the main layer. One undo step.
-    pub fn add_stroke(&mut self, style: StrokeStyle, points: Vec<InkPoint>) -> Result<StrokeView> {
+    pub(crate) fn object_layer(&self, o: &CanvasObject) -> LayerId {
+        LayerId::parse(&o.layer).unwrap_or_else(|_| LayerId::main())
+    }
+
+    /// Every object, in draw order (layer, `z`, id).
+    pub fn objects(&self) -> Vec<CanvasObject> {
+        let mut list: Vec<&ObjEntry> = self.objects.values().collect();
+        list.sort_by(|a, b| {
+            self.layer_order(&self.object_layer(&a.view))
+                .cmp(&self.layer_order(&self.object_layer(&b.view)))
+                .then_with(|| a.view.z.cmp(&b.view.z))
+                .then_with(|| a.view.id.cmp(&b.view.id))
+        });
+        list.into_iter().map(|o| o.view.clone()).collect()
+    }
+
+    pub fn object(&self, id: &str) -> Option<&ObjectJson> {
+        self.objects.get(id).map(|o| &o.json)
+    }
+
+    /// Keys of the strokes and objects whose box comes within `margin` of
+    /// `bbox`.
+    pub(crate) fn keys_near(&self, bbox: [f64; 4], margin: f64) -> Vec<Key> {
+        let env = rstar::AABB::from_corners(
+            [bbox[0] - margin, bbox[1] - margin],
+            [bbox[2] + margin, bbox[3] + margin],
+        );
+        self.index
+            .locate_in_envelope_intersecting(env)
+            .map(|i| i.data.clone())
+            .collect()
+    }
+
+    /// Strokes whose box comes within `margin` of `bbox`, in draw order.
+    pub(crate) fn near(&self, bbox: [f64; 4], margin: f64) -> Vec<&Entry> {
+        let mut list: Vec<&Entry> = self
+            .keys_near(bbox, margin)
+            .into_iter()
+            .filter_map(|k| match k {
+                Key::Stroke(id) => self.entries.get(&id),
+                Key::Object(_) => None,
+            })
+            .collect();
+        list.sort_by(|a, b| self.draw_cmp(&a.stroke, &b.stroke));
+        list
+    }
+
+    /// Objects whose box comes within `margin` of `bbox`, by `z`.
+    pub(crate) fn objects_near(&self, bbox: [f64; 4], margin: f64) -> Vec<&ObjEntry> {
+        let mut list: Vec<&ObjEntry> = self
+            .keys_near(bbox, margin)
+            .into_iter()
+            .filter_map(|k| match k {
+                Key::Object(id) => self.objects.get(&id),
+                Key::Stroke(_) => None,
+            })
+            .collect();
+        list.sort_by(|a, b| {
+            a.view
+                .z
+                .cmp(&b.view.z)
+                .then_with(|| a.view.id.cmp(&b.view.id))
+        });
+        list
+    }
+
+    /// Strokes whose outline box meets `rect` (`[x0, y0, x1, y1]`), in draw
+    /// order.
+    pub fn strokes_in(&self, rect: [f64; 4]) -> Vec<StrokeView> {
+        self.near(rect, 0.0)
+            .into_iter()
+            .map(|e| e.view.clone())
+            .collect()
+    }
+
+    /// Objects whose box meets `rect`.
+    pub fn objects_in(&self, rect: [f64; 4]) -> Vec<CanvasObject> {
+        self.objects_near(rect, 0.0)
+            .into_iter()
+            .map(|o| o.view.clone())
+            .collect()
+    }
+
+    /// The `z` key for a new item on top of `layer`.
+    pub(crate) fn top_z(&self, layer: &LayerId) -> Result<String> {
+        let top_stroke = self
+            .entries
+            .values()
+            .filter(|e| &e.stroke.layer == layer && crate::order::is_valid_key(&e.stroke.z))
+            .map(|e| e.stroke.z.as_str())
+            .max();
+        let top_object = self
+            .objects
+            .values()
+            .filter(|o| o.view.layer == layer.as_str() && crate::order::is_valid_key(&o.view.z))
+            .map(|o| o.view.z.as_str())
+            .max();
+        let top = top_stroke.max(top_object);
+        crate::order::key_after(top).map_err(|e| Error::InvalidArgument(e.to_string()))
+    }
+
+    /// A new stroke on `layer` with order key `z`, not yet committed.
+    pub(crate) fn new_stroke(
+        &self,
+        layer: &LayerId,
+        z: String,
+        style: StrokeStyle,
+        points: Vec<InkPoint>,
+    ) -> Stroke {
+        Stroke {
+            id: StrokeId::generate(),
+            layer: layer.clone(),
+            z,
+            style,
+            created: now_ms(),
+            author: self.page.author(),
+            transform: None,
+            points,
+            extra: serde_json::Map::new(),
+        }
+    }
+
+    pub(crate) fn check_stroke_input(style: &StrokeStyle, points: &[InkPoint]) -> Result<()> {
         if points.is_empty() {
             return Err(Error::InvalidArgument(
                 "a stroke needs at least one point".into(),
@@ -243,58 +672,26 @@ impl PageEditor {
                 "stroke width must be positive".into(),
             ));
         }
-        let layer = LayerId::main();
-        let top = self
-            .entries
-            .values()
-            .filter(|e| e.stroke.layer == layer && crate::order::is_valid_key(&e.stroke.z))
-            .map(|e| e.stroke.z.as_str())
-            .max();
-        let z = crate::order::key_after(top).map_err(|e| Error::InvalidArgument(e.to_string()))?;
-        let stroke = Stroke {
-            id: StrokeId::generate(),
-            layer,
-            z,
-            style,
-            created: now_ms(),
-            author: self.page.author(),
-            transform: None,
-            points,
-            extra: serde_json::Map::new(),
-        };
+        Ok(())
+    }
+
+    /// Adds a committed stroke on top of the active layer. One undo step.
+    pub fn add_stroke(&mut self, style: StrokeStyle, points: Vec<InkPoint>) -> Result<StrokeView> {
+        Self::check_stroke_input(&style, &points)?;
+        self.check_unlocked()?;
+        self.check_active_layer()?;
+        let layer = self.active_layer.clone();
+        let z = self.top_z(&layer)?;
+        let stroke = self.new_stroke(&layer, z, style, points);
         let id = stroke.id.clone();
         self.commit(Vec::new(), vec![stroke]);
         Ok(self.entries[&id].view.clone())
     }
 
-    /// Strokes whose box comes within `margin` of `bbox`.
-    fn near(&self, bbox: [f64; 4], margin: f64) -> Vec<&Entry> {
-        self.sorted()
-            .into_iter()
-            .filter(|e| {
-                let b = e.view.bbox;
-                b[0] <= bbox[2] + margin
-                    && b[2] >= bbox[0] - margin
-                    && b[1] <= bbox[3] + margin
-                    && b[3] >= bbox[1] - margin
-            })
-            .collect()
-    }
-
     /// Whole-stroke eraser: removes every stroke the eraser path (with
     /// radius `radius`, pt) touches. One undo step.
     pub fn erase_strokes_at(&mut self, path: &[P], radius: f64) -> PageChange {
-        let Some(bbox) = points_bbox(path) else {
-            return PageChange::default();
-        };
-        let radius = radius.max(0.0);
-        let hit: Vec<Stroke> = self
-            .near(bbox, radius)
-            .into_iter()
-            .filter(|e| geometry::polylines_distance(&e.centerline, path) <= radius + e.half_width)
-            .map(|e| e.stroke.clone())
-            .collect();
-        self.commit(hit, Vec::new())
+        self.erase_strokes_filtered(path, radius, &erase::EraseFilter::default())
     }
 
     /// Precise eraser: cuts away the parts of strokes whose centerline
@@ -302,29 +699,7 @@ impl PageEditor {
     /// middle becomes two strokes with the same style and times, each with
     /// a `from` field holding the old id. One undo step.
     pub fn erase_partial(&mut self, path: &[P], radius: f64) -> PageChange {
-        let Some(bbox) = points_bbox(path) else {
-            return PageChange::default();
-        };
-        let radius = radius.max(0.0);
-        let mut before = Vec::new();
-        let mut after = Vec::new();
-        for e in self.near(bbox, radius) {
-            let Some(pieces) = cut(&e.stroke.points, &e.centerline, path, radius) else {
-                continue;
-            };
-            before.push(e.stroke.clone());
-            for points in pieces {
-                let mut piece = e.stroke.clone();
-                piece.id = StrokeId::generate();
-                piece.points = points;
-                piece.extra.insert(
-                    "from".to_owned(),
-                    serde_json::Value::String(e.stroke.id.to_string()),
-                );
-                after.push(piece);
-            }
-        }
-        self.commit(before, after)
+        self.erase_partial_filtered(path, radius, &erase::EraseFilter::default())
     }
 
     /// Ids of the strokes mostly inside the lasso polygon (page
@@ -338,6 +713,7 @@ impl PageEditor {
         }
         self.near(bbox, 0.0)
             .into_iter()
+            .filter(|e| self.editable_layer(&e.stroke.layer))
             .filter(|e| {
                 let n = e.centerline.len();
                 let inside = e
@@ -354,31 +730,40 @@ impl PageEditor {
     /// Applies `m` on top of each stroke's transform (lasso move, scale).
     /// Call it once per gesture: each call is one undo step.
     pub fn transform(&mut self, ids: &[StrokeId], m: &Transform) -> PageChange {
-        if *m == geometry::IDENTITY || !m.iter().all(|v| v.is_finite()) {
-            return PageChange::default();
-        }
-        let mut before = Vec::new();
-        let mut after = Vec::new();
-        for id in ids {
-            let Some(e) = self.entries.get(id) else {
-                continue;
-            };
-            let mut moved = e.stroke.clone();
-            let old = moved.transform.unwrap_or(geometry::IDENTITY);
-            moved.transform = Some(geometry::compose(m, &old));
-            before.push(e.stroke.clone());
-            after.push(moved);
-        }
-        self.commit(before, after)
+        let sel = Selection {
+            strokes: ids.to_vec(),
+            ..Selection::default()
+        };
+        self.transform_items(&sel, m)
     }
 
     /// Deletes strokes (lasso delete). One undo step.
     pub fn delete(&mut self, ids: &[StrokeId]) -> PageChange {
-        let before = ids
+        let sel = Selection {
+            strokes: ids.to_vec(),
+            ..Selection::default()
+        };
+        self.delete_items(&sel)
+    }
+
+    /// Deletes strokes and objects. Locked objects stay. One undo step.
+    pub fn delete_items(&mut self, sel: &Selection) -> PageChange {
+        if self.locked {
+            return PageChange::default();
+        }
+        let before = sel
+            .strokes
             .iter()
             .filter_map(|id| self.entries.get(id).map(|e| e.stroke.clone()))
             .collect();
-        self.commit(before, Vec::new())
+        let obj_before = sel
+            .objects
+            .iter()
+            .filter_map(|id| self.objects.get(id))
+            .filter(|o| !obj::is_locked(&o.json))
+            .map(|o| o.json.clone())
+            .collect();
+        self.commit_all(before, Vec::new(), obj_before, Vec::new())
     }
 
     pub fn can_undo(&self) -> bool {
@@ -390,36 +775,109 @@ impl PageEditor {
     }
 
     pub fn undo(&mut self) -> PageChange {
-        let Some(step) = self.undo.pop() else {
-            return PageChange::default();
-        };
-        let change = self.apply(&step.after, &step.before);
-        self.history_bytes -= step.bytes;
-        self.redo.push(step);
-        change
+        self.undo_step().0
     }
 
     pub fn redo(&mut self) -> PageChange {
-        let Some(step) = self.redo.pop() else {
-            return PageChange::default();
-        };
-        let change = self.apply(&step.before, &step.after);
-        self.history_bytes += step.bytes;
-        self.undo.push(step);
-        change
+        self.redo_step().0
     }
 
-    /// Applies an edit and records it as one undo step.
-    fn commit(&mut self, before: Vec<Stroke>, after: Vec<Stroke>) -> PageChange {
-        if before.is_empty() && after.is_empty() {
+    /// Undoes the last step; also returns its link to a step on another
+    /// page, which the caller undoes there.
+    pub(crate) fn undo_step(&mut self) -> (PageChange, Option<StepLink>) {
+        let Some(step) = self.undo.pop() else {
+            return (PageChange::default(), None);
+        };
+        let change = self.apply(&step.after, &step.before, &step.obj_after, &step.obj_before);
+        self.history_bytes -= step.bytes;
+        let link = step.link.clone();
+        self.redo.push(step);
+        (change, link)
+    }
+
+    pub(crate) fn redo_step(&mut self) -> (PageChange, Option<StepLink>) {
+        let Some(step) = self.redo.pop() else {
+            return (PageChange::default(), None);
+        };
+        let change = self.apply(&step.before, &step.after, &step.obj_before, &step.obj_after);
+        self.history_bytes += step.bytes;
+        let link = step.link.clone();
+        self.undo.push(step);
+        (change, link)
+    }
+
+    /// Undoes (or redoes) the step with `token` wherever it is in the
+    /// history: the other half of a move between pages. The change is
+    /// handed out with [`PageEditor::take_remote_change`].
+    pub(crate) fn replay_linked(&mut self, token: u64, undo: bool) {
+        let stack = if undo { &mut self.undo } else { &mut self.redo };
+        let Some(i) = stack
+            .iter()
+            .position(|s| s.link.as_ref().is_some_and(|l| l.token == token))
+        else {
+            return;
+        };
+        let step = stack.remove(i);
+        let change = if undo {
+            self.history_bytes -= step.bytes;
+            self.apply(&step.after, &step.before, &step.obj_after, &step.obj_before)
+        } else {
+            self.history_bytes += step.bytes;
+            self.apply(&step.before, &step.after, &step.obj_before, &step.obj_after)
+        };
+        if undo {
+            self.redo.push(step);
+        } else {
+            self.undo.push(step);
+        }
+        self.external.merge(change);
+    }
+
+    /// Applies a stroke edit and records it as one undo step.
+    pub(crate) fn commit(&mut self, before: Vec<Stroke>, after: Vec<Stroke>) -> PageChange {
+        self.commit_all(before, after, Vec::new(), Vec::new())
+    }
+
+    /// Applies an edit of strokes and objects and records it as one undo
+    /// step.
+    pub(crate) fn commit_all(
+        &mut self,
+        before: Vec<Stroke>,
+        after: Vec<Stroke>,
+        obj_before: Vec<ObjectJson>,
+        obj_after: Vec<ObjectJson>,
+    ) -> PageChange {
+        self.commit_linked(before, after, obj_before, obj_after, None)
+    }
+
+    pub(crate) fn commit_linked(
+        &mut self,
+        before: Vec<Stroke>,
+        after: Vec<Stroke>,
+        obj_before: Vec<ObjectJson>,
+        obj_after: Vec<ObjectJson>,
+        link: Option<StepLink>,
+    ) -> PageChange {
+        if before.is_empty() && after.is_empty() && obj_before.is_empty() && obj_after.is_empty() {
             return PageChange::default();
         }
-        let change = self.apply(&before, &after);
-        let bytes = before.iter().chain(&after).map(stroke_bytes).sum();
+        if self.locked {
+            return PageChange::default();
+        }
+        let change = self.apply(&before, &after, &obj_before, &obj_after);
+        let bytes = before.iter().chain(&after).map(stroke_bytes).sum::<usize>()
+            + obj_before
+                .iter()
+                .chain(&obj_after)
+                .map(object_bytes)
+                .sum::<usize>();
         self.undo.push(Step {
             before,
             after,
+            obj_before,
+            obj_after,
             bytes,
+            link,
         });
         self.history_bytes += bytes;
         self.redo.clear();
@@ -430,12 +888,36 @@ impl PageEditor {
         change
     }
 
-    fn apply(&mut self, from: &[Stroke], to: &[Stroke]) -> PageChange {
-        self.page.apply_diff(from, to);
+    fn index_remove(&mut self, key: Key) {
+        let bbox = match &key {
+            Key::Stroke(id) => self.entries.get(id).map(|e| e.view.bbox),
+            Key::Object(id) => self.objects.get(id).map(|o| view_bbox(&o.view)),
+        };
+        if let Some(b) = bbox {
+            self.index.remove(&item(b, key));
+        }
+    }
+
+    fn apply(
+        &mut self,
+        from: &[Stroke],
+        to: &[Stroke],
+        obj_from: &[ObjectJson],
+        obj_to: &[ObjectJson],
+    ) -> PageChange {
+        if !from.is_empty() || !to.is_empty() {
+            self.page.apply_diff(from, to);
+        }
+        if !obj_from.is_empty() || !obj_to.is_empty() {
+            self.page.apply_object_diff(obj_from, obj_to);
+        }
         let mut change = PageChange::default();
+        let mut touched: HashSet<String> = HashSet::new();
         for s in from {
+            self.index_remove(Key::Stroke(s.id.clone()));
             if self.entries.remove(&s.id).is_some() {
                 change.removed.push(s.id.clone());
+                touched.insert(s.id.to_string());
             }
         }
         // A step undone after another device erased the stroke: the
@@ -444,18 +926,178 @@ impl PageEditor {
             .iter()
             .filter(|s| from.iter().all(|f| f.id != s.id) || self.page.stroke(&s.id).is_some())
             .collect();
-        added.sort_by(|a, b| draw_order(a, b));
+        added.sort_by(|a, b| self.draw_cmp(a, b));
+        let added: Vec<Stroke> = added.into_iter().cloned().collect();
         for s in added {
-            let entry = Entry::new(s.clone());
+            let entry = Entry::new(s);
             change.added.push(entry.view.clone());
-            self.entries.insert(s.id.clone(), entry);
+            touched.insert(entry.stroke.id.to_string());
+            self.index
+                .insert(item(entry.view.bbox, Key::Stroke(entry.stroke.id.clone())));
+            self.entries.insert(entry.stroke.id.clone(), entry);
         }
+        let mut objects_out: HashSet<String> = HashSet::new();
+        for o in obj_from {
+            let Some(id) = obj::id_of(o) else { continue };
+            self.index_remove(Key::Object(id.to_owned()));
+            if self.objects.remove(id).is_some() {
+                change.removed_objects.push(id.to_owned());
+                touched.insert(id.to_owned());
+                objects_out.insert(id.to_owned());
+            }
+        }
+        let mut objects_in: HashSet<String> = HashSet::new();
+        for o in obj_to {
+            let Some(id) = obj::id_of(o) else { continue };
+            let in_both = obj_from.iter().any(|f| obj::id_of(f) == Some(id));
+            if in_both && !self.page.has_object(id) {
+                continue;
+            }
+            self.objects.insert(
+                id.to_owned(),
+                ObjEntry {
+                    json: o.clone(),
+                    view: obj::view(o),
+                },
+            );
+            touched.insert(id.to_owned());
+            objects_in.insert(id.to_owned());
+        }
+        // Connectors follow what they are attached to.
+        let connectors: Vec<String> = self
+            .objects
+            .iter()
+            .filter(|(id, o)| {
+                o.view.kind == ObjectKind::Connector
+                    && !objects_in.contains(*id)
+                    && crate::diagram::ends(&o.json)
+                        .iter()
+                        .any(|e| e.as_deref().is_some_and(|t| touched.contains(t)))
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &connectors {
+            self.index_remove(Key::Object(id.clone()));
+            if !change.removed_objects.contains(id) {
+                change.removed_objects.push(id.clone());
+            }
+        }
+        let mut refresh: Vec<String> = objects_in.into_iter().collect();
+        refresh.extend(connectors);
+        refresh.sort();
+        refresh.dedup();
+        // Connectors last, so their ends see the moved objects.
+        refresh.sort_by_key(|id| {
+            self.objects
+                .get(id)
+                .is_some_and(|o| o.view.kind == ObjectKind::Connector)
+        });
+        let mut added_objects = Vec::new();
+        for id in &refresh {
+            self.refresh_object_view(id);
+            if let Some(o) = self.objects.get(id) {
+                self.index
+                    .insert(item(view_bbox(&o.view), Key::Object(id.clone())));
+                added_objects.push(o.view.clone());
+            }
+        }
+        added_objects.sort_by(|a, b| a.z.cmp(&b.z).then_with(|| a.id.cmp(&b.id)));
+        change.added_objects = added_objects;
         change
     }
 
-    /// The SVG preview of the page as it is now.
+    /// Recomputes an object's view (connector routes depend on other
+    /// items). The index is updated by the caller.
+    pub(crate) fn refresh_object_view(&mut self, id: &str) {
+        let Some(o) = self.objects.get(id) else {
+            return;
+        };
+        let mut view = obj::view(&o.json);
+        if view.kind == ObjectKind::Connector {
+            let json = o.json.clone();
+            if let Some(route) =
+                crate::diagram::route(&json, &|target, anchor| self.anchor_point(target, anchor))
+            {
+                let mut full = json.clone();
+                full.insert(
+                    "line".into(),
+                    serde_json::Value::Array(
+                        route
+                            .centerline
+                            .iter()
+                            .flat_map(|p| [obj::num(p.0), obj::num(p.1)])
+                            .collect(),
+                    ),
+                );
+                view.json = serde_json::Value::Object(full).to_string();
+                if let Some(b) = geometry::bbox_of(&route.outline) {
+                    view.x = b[0];
+                    view.y = b[1];
+                    view.w = b[2] - b[0];
+                    view.h = b[3] - b[1];
+                }
+                view.path = route.outline;
+            }
+        }
+        if let Some(o) = self.objects.get_mut(id) {
+            o.view = view;
+        }
+    }
+
+    /// Where an anchor of a stroke or object is, page coordinates.
+    pub(crate) fn anchor_point(&self, target: &str, anchor: &str) -> Option<P> {
+        self.anchors_of(target)
+            .into_iter()
+            .find(|(name, _)| name == anchor)
+            .map(|(_, p)| p)
+    }
+
+    /// The anchors (side midpoints, corners, center) of a stroke or object.
+    pub fn anchors_of(&self, target: &str) -> Vec<(String, P)> {
+        if let Some(o) = self.objects.get(target) {
+            if o.view.kind == ObjectKind::Connector {
+                return Vec::new();
+            }
+            return crate::diagram::anchors(&obj::corners(&o.json));
+        }
+        if let Ok(id) = StrokeId::parse(target)
+            && let Some(e) = self.entries.get(&id)
+        {
+            return crate::diagram::anchors(&crate::shapes::render::stroke_corners(
+                &e.stroke,
+                e.view.bbox,
+            ));
+        }
+        Vec::new()
+    }
+
+    /// The strokes in draw order on visible layers, for previews and
+    /// export.
+    pub(crate) fn visible_strokes(&self) -> Vec<StrokeView> {
+        self.sorted()
+            .into_iter()
+            .filter(|e| {
+                let l = self.layer_state(&e.stroke.layer);
+                l.visible && !l.deleted
+            })
+            .map(|e| e.view.clone())
+            .collect()
+    }
+
+    pub(crate) fn visible_objects(&self) -> Vec<CanvasObject> {
+        self.objects()
+            .into_iter()
+            .filter(|o| {
+                let l = self.layer_state(&self.object_layer(o));
+                l.visible && !l.deleted
+            })
+            .collect()
+    }
+
+    /// The SVG preview of the page as it is now: visible layers only.
     pub fn svg(&self) -> String {
-        let views = self.strokes();
+        let views = self.visible_strokes();
+        let objects = self.visible_objects();
         let (width, height) = match (self.page.width(), self.page.height()) {
             (Some(w), Some(h)) => (w, h),
             (w, h) => {
@@ -464,13 +1106,57 @@ impl PageEditor {
                 for v in &views {
                     max = (max.0.max(v.bbox[2]), max.1.max(v.bbox[3]));
                 }
+                for o in &objects {
+                    max = (max.0.max(o.x + o.w), max.1.max(o.y + o.h.max(0.0)));
+                }
                 (
                     w.unwrap_or(max.0.max(595.28)),
                     h.unwrap_or(max.1.max(841.89)),
                 )
             }
         };
-        svg::page_svg(width, height, &self.template, self.rtl, &views)
+        let items = self.draw_order(&views, &objects);
+        svg::page_svg_items(width, height, &self.template, self.rtl, &items)
+    }
+
+    /// Strokes and objects in one draw order: layers by order, then
+    /// highlights, then `z` and id.
+    pub(crate) fn draw_order<'a>(
+        &self,
+        views: &'a [StrokeView],
+        objects: &'a [CanvasObject],
+    ) -> Vec<svg::Drawable<'a>> {
+        #[allow(clippy::type_complexity)]
+        let mut keyed: Vec<((String, String, bool, &'a str, &'a str), svg::Drawable<'a>)> =
+            Vec::with_capacity(views.len() + objects.len());
+        for v in views {
+            let hl = !matches!(v.style.tool, Tool::Highlighter);
+            keyed.push((
+                (
+                    self.layer_order(&v.layer),
+                    v.layer.to_string(),
+                    hl,
+                    v.z.as_str(),
+                    v.id.as_str(),
+                ),
+                svg::Drawable::Stroke(v),
+            ));
+        }
+        for o in objects {
+            let layer = self.object_layer(o);
+            keyed.push((
+                (
+                    self.layer_order(&layer),
+                    layer.to_string(),
+                    true,
+                    o.z.as_str(),
+                    o.id.as_str(),
+                ),
+                svg::Drawable::Object(o),
+            ));
+        }
+        keyed.sort_by(|a, b| a.0.cmp(&b.0));
+        keyed.into_iter().map(|(_, d)| d).collect()
     }
 
     /// Writes the page to the log, then the `.inkj` file and the SVG
@@ -487,12 +1173,23 @@ impl PageEditor {
     }
 }
 
+pub(crate) fn view_bbox(v: &CanvasObject) -> [f64; 4] {
+    let h = v.h.max(0.0);
+    if v.rot == 0.0 || v.kind == ObjectKind::Connector {
+        return [v.x, v.y, v.x + v.w, v.y + h];
+    }
+    // Rotated: a box around every turn of the object.
+    let c = (v.x + v.w / 2.0, v.y + h / 2.0);
+    let r = v.w.hypot(h) / 2.0;
+    [c.0 - r, c.1 - r, c.0 + r, c.1 + r]
+}
+
 /// The SVG preview path for a page file (`<page-id>.svg`).
 pub fn svg_path(inkj: &std::path::Path) -> std::path::PathBuf {
     inkj.with_extension("svg")
 }
 
-fn points_bbox(points: &[P]) -> Option<[f64; 4]> {
+pub(crate) fn points_bbox(points: &[P]) -> Option<[f64; 4]> {
     let (&first, rest) = points.split_first()?;
     let mut b = [first.0, first.1, first.0, first.1];
     for p in rest {
@@ -511,7 +1208,7 @@ fn lerp_i(a: i32, b: i32, t: f64) -> i32 {
 /// A point between two points of a stroke. Position, time and known
 /// pressure and altitude are interpolated; angles that wrap, and channels
 /// unknown on either side, take the nearer point's value.
-fn interpolate(a: &InkPoint, b: &InkPoint, t: f64) -> InkPoint {
+pub(crate) fn interpolate(a: &InkPoint, b: &InkPoint, t: f64) -> InkPoint {
     let near = if t < 0.5 { a } else { b };
     let both = |x: i32, y: i32| x >= 0 && y >= 0;
     InkPoint {
@@ -538,7 +1235,7 @@ fn interpolate(a: &InkPoint, b: &InkPoint, t: f64) -> InkPoint {
 /// `centerline` is `points` in page coordinates; cuts are found there, and
 /// the cut points are interpolated in the stroke's own coordinates with the
 /// same parameter (an affine transform keeps ratios along a segment).
-fn cut(
+pub(crate) fn cut(
     points: &[InkPoint],
     centerline: &[P],
     eraser: &[P],
@@ -629,11 +1326,11 @@ fn cut(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::ink::Color;
 
-    fn editor() -> (tempfile::TempDir, PageEditor) {
+    pub(crate) fn editor() -> (tempfile::TempDir, PageEditor) {
         let dir = tempfile::tempdir().unwrap();
         let lib = crate::Library::open(dir.path()).unwrap();
         let summary = lib.create_notebook("Test").unwrap();
@@ -644,11 +1341,11 @@ mod tests {
         (dir, PageEditor::new(page, "lined", false))
     }
 
-    fn pen() -> StrokeStyle {
+    pub(crate) fn pen() -> StrokeStyle {
         StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0)
     }
 
-    fn horizontal(y: f64) -> Vec<InkPoint> {
+    pub(crate) fn horizontal(y: f64) -> Vec<InkPoint> {
         (0..=100)
             .map(|i| InkPoint::new(f64::from(i), y, i as u32 * 4).with_pressure(0.5))
             .collect()
@@ -824,5 +1521,16 @@ mod tests {
                 .unwrap()
                 .contains(a.id.as_str())
         );
+    }
+
+    #[test]
+    fn locked_pages_refuse_edits() {
+        let (_dir, mut ed) = editor();
+        ed.set_locked(true);
+        assert!(ed.add_stroke(pen(), horizontal(10.0)).is_err());
+        ed.set_locked(false);
+        let a = ed.add_stroke(pen(), horizontal(10.0)).unwrap();
+        ed.set_locked(true);
+        assert!(ed.delete(&[a.id]).is_empty());
     }
 }

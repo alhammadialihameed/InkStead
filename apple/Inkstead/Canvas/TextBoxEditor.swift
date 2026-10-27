@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import UIKit
+
+/// Edits a text box or a table cell in place (PAG-15, PAG-16). A TextKit 2
+/// text view over the object, so Scribble works; every change goes to the core
+/// as a range edit, which merges per character with other devices (Q-PAG-5).
+final class TextBoxEditorView: UITextView, UITextViewDelegate {
+    var onEdit: ((NSRange, String) -> Void)?
+    var onEnd: (() -> Void)?
+    /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol.
+    var onTableAction: ((String) -> Void)?
+
+    private var lastText: String
+    private let isCell: Bool
+
+    init(object: InkObject, cell: String?, text: String, rightToLeft: Bool) {
+        lastText = text
+        isCell = cell != nil
+        super.init(frame: .zero, textContainer: nil)
+        delegate = self
+        let style = object.fields["style"] as? [String: Any] ?? [:]
+        let size = CGFloat((style["size"] as? NSNumber)?.doubleValue ?? (isCell ? 13 : 14))
+        font = TextBoxLayout.font(name: style["font"] as? String ?? "system", size: size)
+        textColor = UIColor(cgColor: CanvasRenderer.cgColor(style["color"] as? String ?? "#1A1A1AFF"))
+        self.text = text
+        isScrollEnabled = false
+        backgroundColor = UIColor.white.withAlphaComponent(0.94)
+        layer.borderColor = UIColor.systemTeal.cgColor
+        layer.borderWidth = 1
+        let padding = isCell ? 4 : TextBoxLayout.padding(object)
+        textContainerInset = UIEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)
+        textContainer.lineFragmentPadding = 0
+        let direction = style["dir"] as? String ?? "auto"
+        if direction == "rtl" || (direction == "auto" && rightToLeft) {
+            textAlignment = .right
+            semanticContentAttribute = .forceRightToLeft
+        } else if direction == "ltr" {
+            textAlignment = .left
+            semanticContentAttribute = .forceLeftToRight
+        } else {
+            textAlignment = .natural
+        }
+        autocorrectionType = .default
+        accessibilityIdentifier = "canvas.textEditor"
+        inputAccessoryView = makeAccessory()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: Editing
+
+    func textViewDidChange(_ textView: UITextView) {
+        let next = textView.text ?? ""
+        let (range, replacement) = TextEditDiff.diff(lastText, next)
+        lastText = next
+        if range.length > 0 || !replacement.isEmpty {
+            onEdit?(range, replacement)
+        }
+        grow()
+    }
+
+    func textViewDidEndEditing(_ textView: UITextView) {
+        onEnd?()
+    }
+
+    /// Text boxes grow with their content (PAG-15: `h` below zero).
+    private func grow() {
+        let fitting = sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude))
+        let height = max(fitting.height, 28)
+        if abs(height - frame.height) > 0.5 {
+            frame.size.height = height
+        }
+    }
+
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        if superview != nil { grow() }
+    }
+
+    // MARK: Formatting bar
+
+    private func makeAccessory() -> UIView {
+        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+        func item(_ symbol: String, _ label: String, _ action: @escaping () -> Void) -> UIBarButtonItem {
+            let button = UIBarButtonItem(image: UIImage(systemName: symbol), primaryAction: UIAction { _ in action() })
+            button.accessibilityLabel = label
+            return button
+        }
+        var items: [UIBarButtonItem] = []
+        if isCell {
+            items = [
+                item("text.insert", CanvasL10n.tr("Row below")) { [weak self] in self?.onTableAction?("insertRow") },
+                item("rectangle.split.3x1", CanvasL10n.tr("Column after")) { [weak self] in self?.onTableAction?("insertCol") },
+                item("minus.square", CanvasL10n.tr("Delete row")) { [weak self] in self?.onTableAction?("deleteRow") },
+                item("minus.rectangle", CanvasL10n.tr("Delete column")) { [weak self] in self?.onTableAction?("deleteCol") },
+            ]
+        } else {
+            items = [
+                item("textformat.size", CanvasL10n.tr("Heading")) { [weak self] in self?.format(.heading) },
+                item("bold", CanvasL10n.tr("Bold")) { [weak self] in self?.format(.bold) },
+                item("italic", CanvasL10n.tr("Italic")) { [weak self] in self?.format(.italic) },
+                item("highlighter", CanvasL10n.tr("Highlight")) { [weak self] in self?.format(.highlight) },
+                item("list.bullet", CanvasL10n.tr("Bulleted list")) { [weak self] in self?.format(.bullet) },
+                item("checklist", CanvasL10n.tr("Checklist")) { [weak self] in self?.format(.task) },
+            ]
+        }
+        items.append(UIBarButtonItem(systemItem: .flexibleSpace))
+        let done = UIBarButtonItem(title: CanvasL10n.tr("Done"), primaryAction: UIAction { [weak self] _ in
+            _ = self?.resignFirstResponder()
+        })
+        done.style = .done
+        items.append(done)
+        bar.items = items
+        return bar
+    }
+
+    /// Applies a Markdown formatting edit, the same as in notes (MD-03).
+    private func format(_ action: MarkdownFormatting.Action) {
+        let current = text ?? ""
+        let edit = MarkdownFormatting.edit(action, text: current, selection: selectedRange)
+        let next = (current as NSString).replacingCharacters(in: edit.range, with: edit.replacement)
+        text = next
+        lastText = next
+        selectedRange = edit.selection
+        onEdit?(edit.range, edit.replacement)
+        grow()
+    }
+}
+
+/// The smallest UTF-16 range edit that turns one text into another.
+enum TextEditDiff {
+    static func diff(_ old: String, _ new: String) -> (NSRange, String) {
+        let a = Array(old.utf16)
+        let b = Array(new.utf16)
+        var start = 0
+        while start < a.count, start < b.count, a[start] == b[start] { start += 1 }
+        var endA = a.count
+        var endB = b.count
+        while endA > start, endB > start, a[endA - 1] == b[endB - 1] {
+            endA -= 1
+            endB -= 1
+        }
+        // Keep surrogate pairs whole.
+        if start > 0, start < a.count, UTF16.isTrailSurrogate(a[start]) {
+            start -= 1
+        }
+        if endA < a.count, endA > start, UTF16.isTrailSurrogate(a[endA]) {
+            endA += 1
+            endB += 1
+        }
+        let replacement = String(decoding: b[start..<endB], as: UTF16.self)
+        return (NSRange(location: start, length: endA - start), replacement)
+    }
+}

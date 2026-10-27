@@ -131,6 +131,7 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         chevron = true,
                     )
                 }
+                org.inkstead.app.canvas.CanvasSettingsSection()
                 Group(title = stringResource(R.string.settings_about)) {
                     SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
                     HorizontalDivider(color = ink.outline)

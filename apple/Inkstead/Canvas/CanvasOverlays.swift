@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// Floating parts of the editor for the M4 tools: the whiteboard minimap, the
+// squeeze palette, the read mode bar and the planner's Today button.
+
+// MARK: - Minimap (PAG-13)
+
+/// The whole whiteboard small, with the visible part marked. Tap or drag to
+/// move there. It sits at the trailing bottom corner, so at the bottom left in
+/// a right-to-left layout.
+struct MinimapView: View {
+    let model: NotebookEditorModel
+
+    @State private var image: UIImage?
+    @State private var box: CGRect = .zero
+    @Environment(\.inkColors) private var colors
+
+    private let size = CGSize(width: 180, height: 120)
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                    .fill(colors.surfaceRaised)
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: size.width, height: size.height)
+                }
+                let view = viewportRect
+                Rectangle()
+                    .strokeBorder(colors.accent, lineWidth: 1.5)
+                    .frame(width: max(6, view.width), height: max(6, view.height))
+                    .offset(x: view.minX, y: view.minY)
+            }
+            .frame(width: size.width, height: size.height)
+            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onEnded { value in jump(to: value.location) })
+            .accessibilityElement()
+            .accessibilityLabel(CanvasL10n.tr("Minimap"))
+            .accessibilityIdentifier("canvas.minimap")
+
+            Button {
+                model.fitContent()
+            } label: {
+                Label { Text(canvas: "Fit content") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(colors.surfaceRaised))
+                    .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("canvas.fitContent")
+        }
+        .task(id: model.strokeCount) { refresh() }
+    }
+
+    /// The content box plus the viewport, mapped into the minimap.
+    private var world: CGRect {
+        let content = box.isEmpty ? model.viewport : box.union(model.viewport)
+        return content.isEmpty ? CGRect(x: -500, y: -500, width: 1000, height: 1000) : content.insetBy(dx: -content.width * 0.05, dy: -content.height * 0.05)
+    }
+
+    private var scale: CGFloat {
+        min(size.width / max(world.width, 1), size.height / max(world.height, 1))
+    }
+
+    private var viewportRect: CGRect {
+        let w = world
+        let s = scale
+        let inset = CGPoint(x: (size.width - w.width * s) / 2, y: (size.height - w.height * s) / 2)
+        let v = model.viewport
+        return CGRect(x: inset.x + (v.minX - w.minX) * s, y: inset.y + (v.minY - w.minY) * s, width: v.width * s, height: v.height * s)
+    }
+
+    private func jump(to point: CGPoint) {
+        let w = world
+        let s = scale
+        let inset = CGPoint(x: (size.width - w.width * s) / 2, y: (size.height - w.height * s) / 2)
+        let page = CGPoint(x: w.minX + (point.x - inset.x) / s, y: w.minY + (point.y - inset.y) / s)
+        model.centerWhiteboard(on: page)
+    }
+
+    private func refresh() {
+        box = (try? model.board?.contentBounds()) ?? .zero
+        if box.isNull { box = .zero }
+        guard let text = model.minimapSVG(), let svg = SVGImage(text) else {
+            image = nil
+            return
+        }
+        image = svg.image(size: size, background: .clear)
+        if box.isEmpty { box = svg.viewBox }
+    }
+}
+
+// MARK: - Squeeze palette (PEN-06)
+
+/// What a Pencil Pro squeeze opens next to the pen: tools and colors.
+struct SqueezePalette: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                ForEach(InkTool.allCases) { pen in
+                    tool(InkIcon.forTool(pen), pen.name, .pen(pen))
+                }
+                tool(.eraser, L10n.tr("Eraser"), .eraser)
+                tool(.lasso, L10n.tr("Lasso"), .lasso)
+                tool(.laser, CanvasL10n.tr("Laser"), .laser)
+            }
+            if let pen = model.tool.pen {
+                HStack(spacing: Tokens.Spacing.s1) {
+                    ForEach(InkPalette.quickColors(for: pen)) { entry in
+                        ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[pen]?.color ?? "") == entry.hex, size: 24) {
+                            model.setColor(entry.hex)
+                            model.showsSqueezePalette = false
+                        }
+                    }
+                }
+            }
+        }
+        .padding(Tokens.Spacing.s2)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.16), radius: 18, y: 8)
+        )
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
+        .accessibilityIdentifier("canvas.squeezePalette")
+    }
+
+    private func tool(_ icon: InkIcon, _ label: String, _ value: EditorTool) -> some View {
+        Button {
+            model.selectTool(value)
+            model.showsSqueezePalette = false
+        } label: {
+            InkIconView(icon: icon, size: 22)
+                .foregroundStyle(model.tool == value ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(model.tool == value ? colors.accentContainer : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Read mode (PAG-20)
+
+struct ReadModeBar: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: model.currentPage?.locked == true ? "lock.fill" : "book")
+            Text(verbatim: model.currentPage?.locked == true && !model.readMode ? CanvasL10n.tr("This page is locked") : CanvasL10n.tr("Read mode"))
+                .font(.subheadline.weight(.medium))
+            Button {
+                if model.readMode {
+                    model.setReadMode(false)
+                } else {
+                    model.togglePageLock()
+                }
+            } label: {
+                Text(verbatim: model.readMode ? CanvasL10n.tr("Edit") : CanvasL10n.tr("Unlock"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("readMode.edit")
+        }
+        .foregroundStyle(colors.onSurface)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .background(Capsule().fill(colors.surfaceRaised).shadow(color: .black.opacity(0.10), radius: 14, y: 6))
+        .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+    }
+}
+
+// MARK: - Planner (PAG-22)
+
+struct PlannerTodayButton: View {
+    let model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Button(action: model.goToToday) {
+            Label { Text(canvas: "Today") } icon: { Image(systemName: "calendar") }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(colors.surfaceRaised))
+                .overlay(Capsule().strokeBorder(colors.outline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("planner.today")
+    }
+}

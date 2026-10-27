@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { LengthMetrics } from '@kit.ArkUI';
-import { PenPreset, PenTool } from 'libinkstead_ohos.so';
+import { PenPreset } from 'libinkstead_ohos.so';
+import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { coreColor, rgbPart } from './InkGeometry';
 import {
+  ART_PENS,
+  CLASSIC_PENS,
   ERASER_RADII,
   HIGHLIGHTER_FACTOR,
+  isArtPen,
   isPenTool,
+  MORE_TOOLS,
   PANEL_COLORS,
   PEN_TOOLS,
   toolIcon,
@@ -24,7 +29,8 @@ import {
 /**
  * The floating pen tray, bottom centre (design/app-frame.md): ballpoint, fountain pen, pencil,
  * highlighter, eraser, lasso, then three quick colors. Tapping the active pen or eraser again opens
- * its settings.
+ * its settings. In notebooks (canvasTools) the tray also has the last used art pen, the ruler
+ * (flow 2) and the other tools.
  */
 @Component
 export struct ToolTray {
@@ -33,16 +39,44 @@ export struct ToolTray {
   /** Color of each pen, in PEN_TOOLS order, "#RRGGBBAA". */
   @Prop penColors: string[] = [];
   @Prop compact: boolean = false;
+  /** The M4 tools: art pen slot, ruler and the tools button. Off in the PDF reader. */
+  @Prop canvasTools: boolean = false;
+  @Prop artPen: string = 'calligraphy';
+  @Prop rulerOn: boolean = false;
   onPick: (tool: string) => void = () => {
   };
   onColor: (color: string) => void = () => {
   };
+  onRuler: () => void = () => {
+  };
+  onTools: () => void = () => {
+  };
 
   build() {
+    Scroll() {
+      this.trayRow()
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .constraintSize({ maxWidth: '100%' })
+    .borderRadius(Radius.full)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline })
+    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+    .id('toolTray')
+  }
+
+  @Builder
+  trayRow() {
     Row({ space: this.compact ? 0 : Spacing.s1 }) {
-      ForEach(TRAY_TOOLS, (tool: string) => {
+      ForEach(this.trayTools(), (tool: string) => {
         this.toolButton(tool)
       }, (tool: string) => tool)
+
+      if (this.canvasTools) {
+        this.toggleButton('ruler')
+        this.toggleButton('tools')
+      }
 
       Divider()
         .vertical(true)
@@ -56,11 +90,39 @@ export struct ToolTray {
     }
     .padding({ left: Spacing.s2, right: Spacing.s2 })
     .height(Size.toolButton + Spacing.s3)
-    .borderRadius(Radius.full)
-    .backgroundColor(this.c().surfaceRaised)
-    .border({ width: 1, color: this.c().outline })
-    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
-    .id('toolTray')
+  }
+
+  // Builder parameters do not update, so the on state is read from the component's own props.
+  @Builder
+  toggleButton(id: string) {
+    Column() {
+      InkIcon({ path: toolIcon(id), color: this.toggleOn(id) ? this.c().onAccentContainer : this.c().onSurface })
+    }
+    .justifyContent(FlexAlign.Center)
+    .width(this.compact ? Size.toolButton - 6 : Size.toolButton)
+    .height(Size.toolButton)
+    .borderRadius(Radius.m)
+    .backgroundColor(this.toggleOn(id) ? this.c().accentContainer : Color.Transparent)
+    .accessibilityText(toolLabel(id))
+    .id(`tool-${id}`)
+    .onClick(() => {
+      if (id === 'ruler') {
+        this.onRuler();
+      } else {
+        this.onTools();
+      }
+    })
+  }
+
+  private toggleOn(id: string): boolean {
+    return id === 'ruler' ? this.rulerOn : MORE_TOOLS.indexOf(this.tool) >= 0;
+  }
+
+  private trayTools(): string[] {
+    if (!this.canvasTools) {
+      return TRAY_TOOLS.filter((t: string) => t !== 'art');
+    }
+    return TRAY_TOOLS.map((t: string) => t === 'art' ? (isArtPen(this.tool) ? this.tool : this.artPen) : t);
   }
 
   @Builder
@@ -101,7 +163,7 @@ export struct ToolTray {
   }
 
   private colorOf(tool: string): string {
-    const i = PEN_TOOLS.indexOf(tool as PenTool);
+    const i = PEN_TOOLS.indexOf(tool);
     return i >= 0 && i < this.penColors.length ? this.penColors[i] : '#1A1A1AFF';
   }
 
@@ -124,7 +186,16 @@ export struct PenBox {
   @Prop presets: PenPreset[] = [];
   @Prop activePreset: string = '';
   @Prop panelWidth: number = 400;
+  /** The art pens, line style and the calligraphy nib (PEN-28). Off in the PDF reader. */
+  @Prop canvasTools: boolean = false;
+  @Prop nibAngle: number = 30;
+  @Prop ratio: number = 6;
+  @Prop lineStyle: string = 'solid';
   onPreset: (preset: PenPreset) => void = () => {
+  };
+  onNib: (angle: number, ratio: number) => void = () => {
+  };
+  onLineStyle: (style: LineStyle) => void = () => {
   };
   onTool: (tool: string) => void = () => {
   };
@@ -172,8 +243,8 @@ export struct PenBox {
       .scrollBar(BarState.Off)
       .width('100%')
 
-      Row({ space: Spacing.s2 }) {
-        ForEach(PEN_TOOLS, (t: string) => {
+      Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+        ForEach(this.canvasTools ? CLASSIC_PENS.concat(ART_PENS) : CLASSIC_PENS, (t: string) => {
           Text(toolLabel(t))
             .fontSize(TypeSize.subhead)
             .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
@@ -186,6 +257,27 @@ export struct PenBox {
         }, (t: string) => t)
       }
       .width('100%')
+
+      if (this.canvasTools && this.tool === 'calligraphy') {
+        this.sliderRow($r('app.string.pen_nib_angle'), true)
+        this.sliderRow($r('app.string.pen_nib_ratio'), false)
+      }
+      if (this.canvasTools && this.tool !== 'highlighter') {
+        Row({ space: Spacing.s2 }) {
+          ForEach(['solid', 'dashed', 'dotted'], (st: string) => {
+            Text(this.lineStyleLabel(st))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.lineStyle === st ? this.c().onAccentContainer : this.c().onSurface)
+              .padding({ left: Spacing.s3, right: Spacing.s3 })
+              .height(32)
+              .borderRadius(Radius.full)
+              .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
+              .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
+              .onClick(() => this.onLineStyle(st as LineStyle))
+          }, (st: string) => st)
+        }
+        .width('100%')
+      }
 
       Row({ space: Spacing.s2 }) {
         ForEach(WIDTHS_PT, (w: number, i: number) => {
@@ -260,6 +352,39 @@ export struct PenBox {
     .onClick(() => this.onWidth(this.tool === 'highlighter' ? w * HIGHLIGHTER_FACTOR : w))
   }
 
+  @Builder
+  sliderRow(label: Resource, angle: boolean) {
+    Row({ space: Spacing.s2 }) {
+      Text(label)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width(96)
+      Slider({ value: angle ? this.nibAngle : this.ratio, min: angle ? 0 : 1, max: angle ? 90 : 12,
+        step: angle ? 5 : 1 })
+        .layoutWeight(1)
+        .selectedColor(this.c().accent)
+        .onChange((v: number) => {
+          if (angle) {
+            this.onNib(v, this.ratio);
+          } else {
+            this.onNib(this.nibAngle, v);
+          }
+        })
+      Text(angle ? `${Math.round(this.nibAngle)}°` : `${Math.round(this.ratio)}:1`)
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurface)
+        .width(40)
+    }
+    .width('100%')
+  }
+
+  private lineStyleLabel(st: string): Resource {
+    if (st === 'dashed') {
+      return $r('app.string.line_dashed');
+    }
+    return st === 'dotted' ? $r('app.string.line_dotted') : $r('app.string.line_solid');
+  }
+
   private widthLabel(): string {
     const label = `${WIDTH_LABELS_MM[widthStep(this.tool, this.penWidth)]} mm`;
     return this.tool === 'highlighter' ? `${label} x ${HIGHLIGHTER_FACTOR}` : label;
@@ -276,7 +401,19 @@ export struct EraserPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop partial: boolean = false;
   @Prop radius: number = 8;
+  /** PEN-11 and PEN-12 in notebooks: the kind filter, scribble to erase, erase all of a kind. */
+  @Prop canvasTools: boolean = false;
+  @Prop filter: EraseFilter = { ink: false, highlights: false, shapes: false, tape: false };
+  @Prop scribble: boolean = true;
+  /** How many strokes "Erase all of this kind" would erase. */
+  @Prop matchCount: number = 0;
   onPartial: (partial: boolean) => void = () => {
+  };
+  onFilter: (kind: string) => void = () => {
+  };
+  onScribble: (on: boolean) => void = () => {
+  };
+  onEraseAll: () => void = () => {
   };
   onRadius: (radius: number) => void = () => {
   };
@@ -308,6 +445,38 @@ export struct EraserPanel {
           .onClick(() => this.onRadius(r))
         }, (r: number) => r.toString())
       }
+      if (this.canvasTools) {
+        Text($r('app.string.eraser_only'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s2), cross: LengthMetrics.vp(Spacing.s2) } }) {
+          this.kindChip('ink')
+          this.kindChip('highlights')
+          this.kindChip('shapes')
+          this.kindChip('tape')
+          this.kindChip('layer')
+        }
+        .width(280)
+        Row() {
+          Text($r('app.string.eraser_scribble'))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.scribble })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => this.onScribble(on))
+        }
+        .width(280)
+        Button($r('app.string.eraser_erase_all', this.matchCount))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().danger)
+          .backgroundColor(this.c().surface)
+          .border({ width: 1, color: this.c().outline })
+          .height(Size.hitTarget)
+          .enabled(this.matchCount > 0)
+          .id('eraseAll')
+          .onClick(() => this.onEraseAll())
+      }
     }
     .alignItems(HorizontalAlign.Start)
     .padding(Spacing.s4)
@@ -316,6 +485,50 @@ export struct EraserPanel {
     .border({ width: 1, color: this.c().outline })
     .shadow(ShadowStyle.OUTER_DEFAULT_MD)
     .id('eraserPanel')
+  }
+
+  @Builder
+  kindChip(kind: string) {
+    Text(this.kindLabel(kind))
+      .fontSize(TypeSize.subhead)
+      .fontColor(this.kindOn(kind) ? this.c().onAccentContainer : this.c().onSurface)
+      .padding({ left: Spacing.s3, right: Spacing.s3 })
+      .height(32)
+      .borderRadius(Radius.full)
+      .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
+      .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
+      .onClick(() => this.onFilter(kind))
+  }
+
+  private kindOn(kind: string): boolean {
+    const f = this.filter;
+    switch (kind) {
+      case 'ink':
+        return f.ink;
+      case 'highlights':
+        return f.highlights;
+      case 'shapes':
+        return f.shapes;
+      case 'tape':
+        return f.tape;
+      default:
+        return f.layer !== undefined && f.layer !== null && f.layer.length > 0;
+    }
+  }
+
+  private kindLabel(kind: string): Resource {
+    switch (kind) {
+      case 'ink':
+        return $r('app.string.kind_ink');
+      case 'highlights':
+        return $r('app.string.kind_highlights');
+      case 'shapes':
+        return $r('app.string.kind_shapes');
+      case 'tape':
+        return $r('app.string.kind_tape');
+      default:
+        return $r('app.string.kind_this_layer');
+    }
   }
 
   @Builder

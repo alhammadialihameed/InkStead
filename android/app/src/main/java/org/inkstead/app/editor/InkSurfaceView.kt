@@ -16,7 +16,15 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
+import android.view.HapticFeedbackConstants
+import org.inkstead.app.canvas.CanvasController
+import org.inkstead.app.canvas.CanvasGestures
+import org.inkstead.app.canvas.HoverPreview
+import org.inkstead.app.canvas.Overlay
+import org.inkstead.app.canvas.OverlayItem
+import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
+import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
@@ -101,7 +109,7 @@ class InkSurfaceView(
     private var builtVersion = -1
 
     // Pen state
-    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection }
+    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection, Canvas }
 
     private var mode = Mode.None
     private var penPointerId = NO_POINTER
@@ -128,6 +136,46 @@ class InkSurfaceView(
     private var startCx = 0f
     private var startCy = 0f
 
+    // M4 canvas: tools, layers, objects and guides. Null in the PDF reader.
+    private var canvasController: CanvasController? = null
+    private var gestures: CanvasGestures? = null
+    private var images: ImageCache? = null
+    private val canvasListener: (org.inkstead.app.canvas.CanvasState) -> Unit = { rebuildDry(force = true) }
+
+    /**
+     * A transform that the view does not change, for the zoom window (PEN-26): the page area
+     * under the window, magnified. Fingers do not scroll it.
+     */
+    var fixedTransform: (() -> ViewTransform)? = null
+        set(value) {
+            field = value
+            fittedFor = null
+            rebuildDry(force = true)
+        }
+
+    /**
+     * Fingers are left to the parent (a handwriting block in a scrolling note, MD-18): only the
+     * pen draws here.
+     */
+    var passFingers: Boolean = false
+
+    /** The pen got near the end of the zoom window, for auto-advance (PEN-26). */
+    var onPenNearEnd: ((Float) -> Unit)? = null
+
+    /** A short press of the side button while hovering (PEN-06). */
+    var onSideButtonClick: (() -> Unit)? = null
+
+    /** A tap that is not a stroke: links, planner tabs, checkboxes (PAG-12, PAG-22, LRN-01). */
+    var onTap: ((Float, Float) -> Boolean)? = null
+
+    /** Extra things the screen draws on the dry layer (the zoom window's frame). */
+    var extraGuides: (() -> Overlay)? = null
+
+    private var hover: Overlay? = null
+    private var sideButtonDownAt = 0L
+    private var rulerDrag = false
+    private var holdStartAt = 0L
+
     private val sceneListener: () -> Unit = { onSceneChanged() }
     private val stateListener: (EditorState) -> Unit = { onStateChanged() }
 
@@ -149,6 +197,25 @@ class InkSurfaceView(
         builtVersion = -1
         onSceneChanged()
     }
+
+    /** Connects the M4 canvas; null keeps the M1 tools (the PDF reader). */
+    fun bindCanvas(canvas: CanvasController?) {
+        if (canvasController === canvas) return
+        canvasController?.removeListener(canvasListener)
+        canvasController = canvas
+        gestures = canvas?.let { CanvasGestures(it).apply { accent = colors.accent } }
+        images?.shutdown()
+        images = canvas?.let { cc ->
+            ImageCache(
+                resolve = { src -> cc.editor.canvasNotebook?.assetPath(src) ?: src.takeIf { java.io.File(it).isFile } },
+                onLoaded = { post { rebuildDry(force = true) } },
+            )
+        }
+        canvas?.addListener(canvasListener)
+        rebuildDry(force = true)
+    }
+
+    val canvasGestures: CanvasGestures? get() = gestures
 
     /**
      * The page as it is on screen now (without the stroke being drawn), for covering the canvas
@@ -206,6 +273,10 @@ class InkSurfaceView(
         frontRenderer = null
         controller?.removeSceneListener(sceneListener)
         controller?.removeStateListener(stateListener)
+        canvasController?.removeListener(canvasListener)
+        images?.shutdown()
+        removeCallbacks(holdCheck)
+        removeCallbacks(laserFrame)
         super.onDetachedFromWindow()
     }
 
@@ -363,11 +434,21 @@ class InkSurfaceView(
         val page = scene.summary ?: return
         if (width == 0 || height == 0) return
         val fitKey = page.id to width
-        if (fittedFor != fitKey) {
+        val fixed = fixedTransform
+        if (fixed != null) {
+            transform = fixed()
+            fitScale = transform.scale
             fittedFor = fitKey
-            transform = ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+        } else if (fittedFor != fitKey) {
+            fittedFor = fitKey
+            transform = if (page.isWhiteboard) {
+                WhiteboardMath.fitContent(scene.contentBounds(), width.toFloat(), height.toFloat(), 48f * density, density)
+            } else {
+                ViewTransform.fitWidth(width.toFloat(), page.width, SIDE_MARGIN_DP * density, TOP_MARGIN_DP * density)
+            }
             fitScale = transform.scale
         }
+        gestures?.scale = transform.scale
         if (!force && builtVersion == scene.version && mode != Mode.Erase && mode != Mode.MoveSelection && mode != Mode.ScaleSelection) return
         builtVersion = scene.version
         val ordered = scene.renderOrder()
@@ -391,6 +472,7 @@ class InkSurfaceView(
             selection = c.state.selection?.bounds,
             density = density,
             backdrop = backdrop?.frame(transform, width, height),
+            canvas = canvasLayer(c),
         )
         if (reportedTransform != transform) {
             reportedTransform = transform
@@ -399,16 +481,85 @@ class InkSurfaceView(
         renderDry()
     }
 
+    private fun canvasLayer(c: EditorController): CanvasLayer? {
+        val cc = canvasController ?: return null
+        if (!cc.isAvailable) return null
+        val st = cc.state
+        val layers = c.scene.renderItems().map { li ->
+            LayerDraw(
+                opacity = li.layer?.opacity ?: 1f,
+                items = li.order.map { item -> if (item is StrokeView) pathCache[item] ?: SceneRenderer.renderStroke(item).also { pathCache[item] = it } else item as CanvasObject },
+            )
+        }
+        val guides = (gestures?.guides() ?: Overlay.Empty) + extraGuides?.invoke()
+        return CanvasLayer(
+            layers = layers,
+            openTape = st.openTape,
+            art = st.art,
+            events = st.events,
+            guides = guides,
+            preview = st.restylePreview.map { SceneRenderer.renderStroke(it) },
+            images = images,
+            whiteboard = c.state.currentPage.isWhiteboard,
+        )
+    }
+
     // Input
+
+    /** Hover (PEN-06): a dot the size of the pen tip, and the side button's click. */
+    override fun onHoverEvent(e: MotionEvent): Boolean {
+        val c = controller ?: return super.onHoverEvent(e)
+        if (!isPen(e.getToolType(0))) return super.onHoverEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                val cc = canvasController
+                val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
+                if (showTip && penPointerId == NO_POINTER) {
+                    val style = c.state.penStyle
+                    val r = HoverPreview.radiusPx(style.width, transform.scale) / density
+                    val dot = OverlayItem.Dot(pageX(e.x), pageY(e.y), maxOf(r, 1.5f), InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), ring = style.width * transform.scale < 6f)
+                    hover = Overlay(listOf(dot))
+                    renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
+                }
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> if (hover != null) {
+                hover = null
+                if (penPointerId == NO_POINTER) clearWet()
+            }
+        }
+        return true
+    }
+
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (isPen(e.getToolType(0))) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_BUTTON_PRESS -> if ((e.actionButton and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
+                    sideButtonDownAt = e.eventTime
+                    return true
+                }
+                MotionEvent.ACTION_BUTTON_RELEASE -> if ((e.actionButton and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
+                    val short = e.eventTime - sideButtonDownAt < SIDE_CLICK_MS
+                    if (short && penPointerId == NO_POINTER) onSideButtonClick?.invoke()
+                    return true
+                }
+            }
+        }
+        return super.onGenericMotionEvent(e)
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val c = controller ?: return false
+        if (passFingers && penPointerId == NO_POINTER && e.getToolType(e.actionIndex) == MotionEvent.TOOL_TYPE_FINGER) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
                 val type = e.getToolType(i)
-                if (isPen(type)) {
+                val reading = canvasController?.state?.readMode == true
+                if (isPen(type) && reading) {
+                    // Read mode (PAG-20): the pen scrolls and taps like a finger, and never writes.
+                    if (penPointerId == NO_POINTER) fingerDown(e, i)
+                } else if (isPen(type)) {
                     if (penPointerId == NO_POINTER) {
                         if (!settings.penSeen) {
                             settings.penSeen = true
@@ -424,6 +575,14 @@ class InkSurfaceView(
                     if (penPointerId != NO_POINTER && !penIsFinger) return true
                     if (SystemClock.uptimeMillis() - penUpAt < PEN_GRACE_MS) return true
                     val selection = c.state.selection
+                    val g = gestures
+                    if (g != null && penPointerId == NO_POINTER && (rulerDrag || (fingers.isEmpty() && g.rulerHit(pageX(e.getX(i)), pageY(e.getY(i)))))) {
+                        // Fingers on the ruler move and turn it (PEN-21).
+                        fingers[e.getPointerId(i)] = floatArrayOf(e.getX(i), e.getY(i))
+                        rulerDrag = true
+                        g.rulerDragStart(rulerFingers())
+                        return true
+                    }
                     when {
                         penPointerId != NO_POINTER -> {
                             // A second finger turns finger writing into a scroll or zoom.
@@ -445,6 +604,11 @@ class InkSurfaceView(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (rulerDrag) {
+                    for (k in 0 until e.pointerCount) fingers[e.getPointerId(k)]?.let { it[0] = e.getX(k); it[1] = e.getY(k) }
+                    gestures?.rulerDrag(rulerFingers())
+                    return true
+                }
                 if (penPointerId != NO_POINTER) {
                     val i = e.findPointerIndex(penPointerId)
                     if (i >= 0) penMove(c, e, i)
@@ -455,13 +619,22 @@ class InkSurfaceView(
                 val i = e.actionIndex
                 val id = e.getPointerId(i)
                 val canceled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (e.flags and MotionEvent.FLAG_CANCELED) != 0
-                if (id == penPointerId) {
+                if (rulerDrag && fingers.containsKey(id)) {
+                    fingers.remove(id)
+                    if (fingers.isEmpty()) {
+                        rulerDrag = false
+                        if (gestures?.rulerDragEnd() == true) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    } else {
+                        gestures?.rulerDragStart(rulerFingers())
+                    }
+                } else if (id == penPointerId) {
                     if (canceled && penIsFinger) abandonPen() else penUp(c, e, i)
                 } else if (fingers.containsKey(id)) {
                     if (canceled) endFingerGesture(cancelled = true) else fingerUp(c, e, id)
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
+                if (rulerDrag) { rulerDrag = false; gestures?.rulerDragEnd() }
                 // The stroke so far is kept as a normal stroke (PEN-01). Finger work is dropped.
                 if (penPointerId != NO_POINTER && !penIsFinger) penUp(c, e, e.findPointerIndex(penPointerId).coerceAtLeast(0)) else abandonPen()
                 endFingerGesture(cancelled = true)
@@ -469,6 +642,8 @@ class InkSurfaceView(
         }
         return true
     }
+
+    private fun rulerFingers(): List<Pair<Float, Float>> = fingers.values.map { pageX(it[0]) to pageY(it[1]) }
 
     private fun isPen(type: Int) = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
 
@@ -520,8 +695,15 @@ class InkSurfaceView(
 
     private fun effectiveTool(c: EditorController, e: MotionEvent, i: Int): EditorTool {
         if (e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER) return EditorTool.Eraser
-        // Holding the side button while writing erases (PEN-06).
-        if ((e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) return EditorTool.Eraser
+        // Holding the side button while writing erases, or what the setting says (PEN-06).
+        if ((e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
+            when (canvasController?.state?.prefs?.sideButtonHold ?: "eraser") {
+                "lasso" -> return EditorTool.Lasso
+                "highlighter" -> return EditorTool.Highlighter
+                "nothing" -> Unit
+                else -> return EditorTool.Eraser
+            }
+        }
         return c.state.tool
     }
 
@@ -539,8 +721,10 @@ class InkSurfaceView(
             tool == EditorTool.Eraser -> Mode.Erase
             tool == EditorTool.Lasso -> Mode.Lasso
             isFinger && settings.penSeen -> Mode.None
+            gestures?.handles(tool) == true -> Mode.Canvas
             else -> Mode.Ink
         }
+        hover = null
         when (mode) {
             Mode.MoveSelection -> {
                 dragStartX = pageX(sx); dragStartY = pageY(sy); dragMatrix = Affine.Identity
@@ -556,9 +740,55 @@ class InkSurfaceView(
                 eraseHidden = HashSet()
                 eraseTrail = null
                 addSample(e, i, -1)
+                if (mode == Mode.Ink) {
+                    gestures?.inkDown(pageX(sx), pageY(sy), e.eventTime)
+                    holdStartAt = e.eventTime
+                    removeCallbacks(holdCheck)
+                    postDelayed(holdCheck, HOLD_POLL_MS)
+                }
                 updateWet(c)
             }
+            Mode.Canvas -> {
+                if (selection != null) c.clearSelection()
+                removeCallbacks(laserFrame)
+                val g = gestures!!
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.down(tool, pageX(sx), pageY(sy), e.eventTime)))
+            }
             Mode.None -> Unit
+        }
+    }
+
+    /** While the pen rests, checks whether the stroke should become a shape (PEN-18). */
+    private val holdCheck: Runnable = object : Runnable {
+        override fun run() {
+            val c = controller ?: return
+            val g = gestures ?: return
+            if (mode != Mode.Ink || penPointerId == NO_POINTER) return
+            val pts = input.points
+            val style = canvasController?.penStyle(c.state.penStyle) ?: return
+            val shape = g.inkHold(pts, style, SystemClock.uptimeMillis())
+            if (shape != null) {
+                // A short tick when the shape snaps (PEN-06 haptics).
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = shape))
+            } else if (!g.holding) {
+                postDelayed(this, HOLD_POLL_MS)
+            }
+        }
+    }
+
+    /** Keeps the laser trail fading after pen-up (PEN-23). */
+    private val laserFrame: Runnable = object : Runnable {
+        override fun run() {
+            val g = gestures ?: return
+            if (mode == Mode.Canvas) return
+            val o = g.laserOverlay(SystemClock.uptimeMillis())
+            if (o.isEmpty) {
+                clearWet()
+            } else {
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = o))
+                postOnAnimation(this)
+            }
         }
     }
 
@@ -573,6 +803,13 @@ class InkSurfaceView(
                 dragMatrix = Affine.translate(pageX(e.getX(i)) - dragStartX, pageY(e.getY(i)) - dragStartY)
                 rebuildDry(force = true)
             }
+            Mode.Canvas -> {
+                val g = gestures ?: return
+                var o: Overlay = Overlay.Empty
+                for (h in 0 until e.historySize) o = g.move(pageX(e.getHistoricalX(i, h)), pageY(e.getHistoricalY(i, h)), e.getHistoricalEventTime(h))
+                o = g.move(pageX(e.getX(i)), pageY(e.getY(i)), e.eventTime)
+                renderWet(WetFrame(transform, colors = colors, density = density, overlay = o))
+            }
             Mode.ScaleSelection -> {
                 val d = hypot(pageX(e.getX(i)) - scaleAnchorX, pageY(e.getY(i)) - scaleAnchorY)
                 // Corner handles keep proportions (PEN-13).
@@ -585,6 +822,24 @@ class InkSurfaceView(
     }
 
     private fun penUp(c: EditorController, e: MotionEvent, i: Int) {
+        removeCallbacks(holdCheck)
+        if (mode == Mode.Canvas) {
+            val g = gestures
+            mode = Mode.None
+            penPointerId = NO_POINTER
+            penIsFinger = false
+            if (g != null) {
+                val left = try {
+                    g.up(pageX(e.getX(i)), pageY(e.getY(i)), e.eventTime)
+                } catch (ex: Exception) {
+                    Log.e(TAG, "Canvas edit failed", ex)
+                    Overlay.Empty
+                }
+                if (left.isEmpty) clearWet() else postOnAnimation(laserFrame)
+            }
+            penUpAt = SystemClock.uptimeMillis()
+            return
+        }
         if (mode == Mode.Ink || mode == Mode.Erase || mode == Mode.Lasso) {
             if (e.actionMasked != MotionEvent.ACTION_CANCEL) {
                 for (h in 0 until e.historySize) addSample(e, i, h)
@@ -604,13 +859,24 @@ class InkSurfaceView(
                     // The scene listener rebuilds the dry snapshot with the new stroke; the
                     // commit then draws it and clears the wet layer in one step, so nothing
                     // flickers.
-                    holdDryRender = true
-                    try {
-                        c.commitStroke(points)
-                    } finally {
-                        holdDryRender = false
+                    val cc = canvasController
+                    // A pen tap on a checkbox ticks it; on a link it follows it when the setting says so.
+                    val tapped = cc != null && points.isNotEmpty() && StrokeInput.length(points) * transform.scale < TAP_SLOP_DP * density &&
+                        onTap?.invoke(points.first().x, points.first().y) == true
+                    if (tapped) gestures?.inkCancel()
+                    val used = tapped || (cc != null && gestures?.inkUp(points, cc.penStyle(c.state.penStyle)) == true)
+                    if (used) {
+                        clearWet()
+                        rebuildDry(force = true)
+                    } else {
+                        holdDryRender = true
+                        try {
+                            c.commitStroke(points)
+                        } finally {
+                            holdDryRender = false
+                        }
+                        commitWet()
                     }
-                    commitWet()
                 }
                 Mode.Erase -> {
                     c.erase(points)
@@ -628,7 +894,7 @@ class InkSurfaceView(
                     dragMatrix = Affine.Identity
                     if (!m.isIdentity) c.transformSelection(m) else rebuildDry(force = true)
                 }
-                Mode.None -> Unit
+                Mode.None, Mode.Canvas -> Unit
             }
         } catch (ex: Exception) {
             // A failed core call must not take the stroke handling down with it.
@@ -642,6 +908,9 @@ class InkSurfaceView(
     /** Drops what the pointer did so far, without an edit. */
     private fun abandonPen() {
         if (penPointerId == NO_POINTER) return
+        removeCallbacks(holdCheck)
+        gestures?.inkCancel()
+        gestures?.cancel()
         mode = Mode.None
         penPointerId = NO_POINTER
         penIsFinger = false
@@ -663,7 +932,24 @@ class InkSurfaceView(
                 val style = c.state.penStyle
                 val argb = InkColor.toArgb(style.color)
                 val alpha = (((argb ushr 24) and 0xFF) * PenDefaults.opacity(style.tool)).toInt()
-                renderWet(WetFrame(transform, ink = SceneRenderer.pathOf(outline), inkArgb = (alpha shl 24) or (argb and 0xFFFFFF)))
+                val cc = canvasController
+                val overlay = if (cc != null) gestures?.inkMove(pts, outline, cc.penStyle(style), SystemClock.uptimeMillis()) else null
+                if (overlay == null || !overlay.hidesInk) {
+                    // The pen moved, so the hold starts again.
+                    removeCallbacks(holdCheck)
+                    postDelayed(holdCheck, HOLD_POLL_MS)
+                }
+                val last = pts.last()
+                if (fixedTransform != null) onPenNearEnd?.invoke(last.x)
+                renderWet(
+                    WetFrame(
+                        transform,
+                        ink = if (overlay?.hidesInk == true) null else SceneRenderer.pathOf(outline),
+                        inkArgb = (alpha shl 24) or (argb and 0xFFFFFF),
+                        density = density,
+                        overlay = overlay,
+                    ),
+                )
             }
             Mode.Erase -> {
                 val last = pts.last()
@@ -750,10 +1036,12 @@ class InkSurfaceView(
         val span = if (pts.size >= 2) pts.map { hypot(it[0] - cx, it[1] - cy) }.average().toFloat() else 0f
         if (!gestureMoved && hypot(cx - startCx, cy - startCy) > TAP_SLOP_DP * density) gestureMoved = true
         if (!gestureMoved && pts.size >= 2 && abs(span - lastSpan) > TAP_SLOP_DP * density) gestureMoved = true
-        if (!gestureMoved) return
+        if (!gestureMoved || fixedTransform != null) return
         var t = transform.pan(cx - lastCx, cy - lastCy)
         if (pts.size >= 2 && lastSpan > 0f && span > 0f) {
-            t = t.zoom(span / lastSpan, cx, cy, fitScale * MIN_ZOOM, fitScale * MAX_ZOOM)
+            val whiteboard = controller?.state?.currentPage?.isWhiteboard == true
+            val limits = if (whiteboard) WhiteboardMath.scaleLimits(density) else fitScale * MIN_ZOOM..fitScale * MAX_ZOOM
+            t = t.zoom(span / lastSpan, cx, cy, limits.start, limits.endInclusive)
         }
         lastCx = cx; lastCy = cy; lastSpan = span
         setTransform(t)
@@ -765,9 +1053,13 @@ class InkSurfaceView(
             val quick = SystemClock.uptimeMillis() - gestureStart <= TAP_TIMEOUT_MS
             if (quick && !gestureMoved) {
                 when (gestureMaxFingers) {
+                    1 -> onTap?.invoke(pageX(startCx), pageY(startCy))
                     2 -> c.undo()
                     3 -> c.redo()
                 }
+            } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
+                // A long press on a locked item unlocks it (PAG-19).
+                if (canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             }
             val dx = lastCx - startCx
             val dy = lastCy - startCy
@@ -788,10 +1080,28 @@ class InkSurfaceView(
 
     private fun setTransform(t: ViewTransform) {
         val page = controller?.scene?.summary ?: return
+        if (page.isWhiteboard) {
+            // A whiteboard has no edges to keep in view (PAG-13).
+            transform = t
+            rebuildDry(force = true)
+            return
+        }
         transform = t.clamp(
             width.toFloat(), height.toFloat(), page.width, page.height,
             side = SIDE_MARGIN_DP * density, top = TOP_MARGIN_DP * density, bottom = BOTTOM_MARGIN_DP * density,
         )
+        rebuildDry(force = true)
+    }
+
+    /** Shows a page point in the middle of the view, keeping the zoom (minimap, outline). */
+    fun centreOn(x: Float, y: Float) {
+        setTransform(ViewTransform(transform.scale, width / 2f - x * transform.scale, height / 2f - y * transform.scale))
+    }
+
+    /** Fits all content of a whiteboard on screen ("Fit content", PAG-13). */
+    fun fitContent() {
+        val c = controller ?: return
+        transform = WhiteboardMath.fitContent(c.scene.contentBounds(), width.toFloat(), height.toFloat(), 48f * density, density)
         rebuildDry(force = true)
     }
 
@@ -817,5 +1127,8 @@ class InkSurfaceView(
         const val BOTTOM_MARGIN_DP = 128f
         private const val MIN_ZOOM = 0.5f
         private const val MAX_ZOOM = 6f
+        private const val HOLD_POLL_MS = 60L
+        private const val SIDE_CLICK_MS = 350L
+        private const val LONG_PRESS_MS = 500L
     }
 }

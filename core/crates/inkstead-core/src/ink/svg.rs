@@ -7,6 +7,7 @@
 use std::fmt::Write;
 
 use crate::edit::StrokeView;
+use crate::objects::CanvasObject;
 use crate::template;
 
 fn num(v: f64) -> String {
@@ -27,6 +28,27 @@ pub fn page_svg(
     rtl: bool,
     strokes: &[StrokeView],
 ) -> String {
+    let items: Vec<Drawable> = strokes.iter().map(Drawable::Stroke).collect();
+    page_svg_items(width, height, template_name, rtl, &items)
+}
+
+/// One thing on a page, for the preview: strokes and objects share one
+/// draw order since M4 (PAG-19).
+pub enum Drawable<'a> {
+    Stroke(&'a StrokeView),
+    Object(&'a CanvasObject),
+}
+
+/// Renders a page with strokes and objects, in the given draw order. A
+/// page without objects and fills renders exactly as [`page_svg`] did in
+/// M1.
+pub fn page_svg_items(
+    width: f64,
+    height: f64,
+    template_name: &str,
+    rtl: bool,
+    items: &[Drawable],
+) -> String {
     let mut out = String::new();
     let (w, h) = (num(width), num(height));
     let _ = writeln!(
@@ -43,34 +65,347 @@ pub fn page_svg(
         out.push_str(&pattern);
         out.push('\n');
     }
-    for s in strokes {
-        if s.outline.len() < 6 {
-            continue;
+    for item in items {
+        match item {
+            Drawable::Stroke(s) => write_stroke(&mut out, s),
+            Drawable::Object(o) => write_object(&mut out, o),
         }
-        let color = s.style.color.as_str();
-        let rgb = &color[..7];
-        let alpha = u8::from_str_radix(&color[7..9], 16).map_or(1.0, |a| f64::from(a) / 255.0);
-        let opacity = alpha * s.opacity;
-        let mut d = String::with_capacity(s.outline.len() * 4);
-        for (i, p) in s.outline.chunks_exact(2).enumerate() {
-            let _ = write!(
-                d,
-                "{}{} {}",
-                if i == 0 { "M" } else { "L" },
-                num(f64::from(p[0])),
-                num(f64::from(p[1]))
-            );
-        }
-        d.push('Z');
-        let _ = write!(out, "<path data-id=\"{}\" fill=\"{rgb}\"", s.id);
-        if opacity < 1.0 {
-            let _ = write!(out, " fill-opacity=\"{}\"", num(opacity));
-        }
-        if matches!(s.style.tool, crate::Tool::Highlighter) {
-            out.push_str(" style=\"mix-blend-mode:multiply\"");
-        }
-        let _ = writeln!(out, " d=\"{d}\"/>");
     }
     out.push_str("</svg>\n");
     out
+}
+
+/// `#RRGGBB` and opacity of a `#RRGGBBAA` color.
+fn split_color(color: &str) -> (&str, f64) {
+    let rgb = color.get(..7).unwrap_or("#000000");
+    let alpha = color
+        .get(7..9)
+        .and_then(|a| u8::from_str_radix(a, 16).ok())
+        .map_or(1.0, |a| f64::from(a) / 255.0);
+    (rgb, alpha)
+}
+
+fn path_data(flat: &[f32]) -> String {
+    let mut d = String::with_capacity(flat.len() * 4);
+    for (i, p) in flat.chunks_exact(2).enumerate() {
+        let _ = write!(
+            d,
+            "{}{} {}",
+            if i == 0 { "M" } else { "L" },
+            num(f64::from(p[0])),
+            num(f64::from(p[1]))
+        );
+    }
+    d.push('Z');
+    d
+}
+
+fn write_stroke(out: &mut String, s: &StrokeView) {
+    if let Some(fill) = &s.fill_color
+        && s.fill_outline.len() >= 6
+    {
+        let (rgb, alpha) = split_color(fill);
+        let _ = write!(out, "<path data-id=\"{}\" fill=\"{rgb}\"", s.id);
+        if alpha < 1.0 {
+            let _ = write!(out, " fill-opacity=\"{}\"", num(alpha));
+        }
+        let _ = writeln!(out, " d=\"{}\"/>", path_data(&s.fill_outline));
+    }
+    if s.outline.len() < 6 {
+        return;
+    }
+    let (rgb, alpha) = split_color(s.style.color.as_str());
+    let opacity = alpha * s.opacity;
+    let d = path_data(&s.outline);
+    let _ = write!(out, "<path data-id=\"{}\" fill=\"{rgb}\"", s.id);
+    if opacity < 1.0 {
+        let _ = write!(out, " fill-opacity=\"{}\"", num(opacity));
+    }
+    if matches!(s.style.tool, crate::Tool::Highlighter) {
+        out.push_str(" style=\"mix-blend-mode:multiply\"");
+    }
+    let _ = writeln!(out, " d=\"{d}\"/>");
+}
+
+/// Escapes text for SVG content and attributes.
+pub(crate) fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            c if (c as u32) < 0x20 && c != '\n' && c != '\t' => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// True when the text starts with a right-to-left letter.
+pub(crate) fn starts_rtl(text: &str) -> bool {
+    text.chars()
+        .find(|c| c.is_alphabetic())
+        .is_some_and(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFEFC))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_lines(
+    out: &mut String,
+    x: f64,
+    y: f64,
+    w: f64,
+    size: f64,
+    color: &str,
+    text: &str,
+    dir: &str,
+) {
+    let rtl = match dir {
+        "rtl" => true,
+        "ltr" => false,
+        _ => starts_rtl(text),
+    };
+    let (rgb, alpha) = split_color(color);
+    let (ax, anchor) = if rtl { (x + w, "end") } else { (x, "start") };
+    let _ = write!(
+        out,
+        "<text x=\"{}\" y=\"{}\" font-size=\"{}\" fill=\"{rgb}\" text-anchor=\"{anchor}\"",
+        num(ax),
+        num(y + size),
+        num(size)
+    );
+    if alpha < 1.0 {
+        let _ = write!(out, " fill-opacity=\"{}\"", num(alpha));
+    }
+    if rtl {
+        out.push_str(" direction=\"rtl\"");
+    }
+    out.push('>');
+    for (i, line) in text.lines().enumerate() {
+        let dy = if i == 0 { 0.0 } else { size * 1.3 };
+        let _ = write!(
+            out,
+            "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
+            num(ax),
+            num(dy),
+            escape(line)
+        );
+    }
+    out.push_str("</text>");
+}
+
+fn write_object(out: &mut String, o: &CanvasObject) {
+    use crate::objects::ObjectKind;
+    let Ok(serde_json::Value::Object(m)) = serde_json::from_str::<serde_json::Value>(&o.json)
+    else {
+        return;
+    };
+    let style = m.get("style");
+    let sget = |k: &str| style.and_then(|s| s.get(k));
+    let color = sget("color")
+        .and_then(|v| v.as_str())
+        .unwrap_or("#1A1A1AFF")
+        .to_owned();
+    let size = sget("size").and_then(|v| v.as_f64()).unwrap_or(14.0);
+    let dir = sget("dir")
+        .and_then(|v| v.as_str())
+        .unwrap_or("auto")
+        .to_owned();
+    let h = if o.h < 0.0 {
+        crate::objects::rect_of(&m).3
+    } else {
+        o.h
+    };
+    let _ = write!(out, "<g data-id=\"{}\"", escape(&o.id));
+    if o.rot != 0.0 && o.kind != ObjectKind::Connector {
+        let _ = write!(
+            out,
+            " transform=\"rotate({} {} {})\"",
+            num(o.rot),
+            num(o.x + o.w / 2.0),
+            num(o.y + h / 2.0)
+        );
+    }
+    out.push('>');
+    match o.kind {
+        ObjectKind::Text => {
+            if let Some(bg) = sget("bg").and_then(|v| v.as_str()) {
+                let (rgb, a) = split_color(bg);
+                let _ = write!(
+                    out,
+                    "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{rgb}\" fill-opacity=\"{}\"/>",
+                    num(o.x),
+                    num(o.y),
+                    num(o.w),
+                    num(h),
+                    num(a)
+                );
+            }
+            let md = m.get("md").and_then(|v| v.as_str()).unwrap_or("");
+            let text = crate::objects::text::plain(md);
+            write_lines(
+                out,
+                o.x + 4.0,
+                o.y + 4.0,
+                o.w - 8.0,
+                size,
+                &color,
+                &text,
+                &dir,
+            );
+        }
+        ObjectKind::Table => {
+            let rows = crate::objects::table::row_ids(&m);
+            let cols = crate::objects::table::col_ids(&m);
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#808080\" stroke-width=\"0.75\"/>",
+                num(o.x),
+                num(o.y),
+                num(o.w),
+                num(h)
+            );
+            for r in &rows {
+                for c in &cols {
+                    let Some((cx, cy, cw, ch)) = crate::objects::table::cell_local_rect(&m, r, c)
+                    else {
+                        continue;
+                    };
+                    let _ = write!(
+                        out,
+                        "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#808080\" stroke-width=\"0.5\"/>",
+                        num(o.x + cx),
+                        num(o.y + cy),
+                        num(cw),
+                        num(ch)
+                    );
+                    let t = crate::objects::table::cell_text(
+                        &m,
+                        &crate::objects::table::cell_key(r, c),
+                    );
+                    if !t.is_empty() {
+                        let text = crate::objects::text::plain(&t);
+                        write_lines(
+                            out,
+                            o.x + cx + 3.0,
+                            o.y + cy + 2.0,
+                            cw - 6.0,
+                            size.min(12.0),
+                            &color,
+                            &text,
+                            &dir,
+                        );
+                    }
+                }
+            }
+        }
+        ObjectKind::Image | ObjectKind::Sticker => {
+            if let Some(src) = m.get("src").and_then(|v| v.as_str()) {
+                let _ = write!(
+                    out,
+                    "<image href=\"{}\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"xMidYMid meet\"/>",
+                    escape(src),
+                    num(o.x),
+                    num(o.y),
+                    num(o.w),
+                    num(h)
+                );
+            }
+        }
+        ObjectKind::Connector => {
+            if o.path.len() >= 6 {
+                let (rgb, a) = split_color(&color);
+                let _ = write!(out, "<path fill=\"{rgb}\"");
+                if a < 1.0 {
+                    let _ = write!(out, " fill-opacity=\"{}\"", num(a));
+                }
+                let _ = write!(out, " d=\"{}\"/>", path_data(&o.path));
+            }
+            if let Some(label) = m
+                .get("label")
+                .and_then(|v| v.as_str())
+                .filter(|l| !l.is_empty())
+            {
+                let line = crate::edit::select::route_points(&o.json);
+                if let Some(p) = line.get(line.len() / 2) {
+                    let _ = write!(
+                        out,
+                        "<text x=\"{}\" y=\"{}\" font-size=\"11\" text-anchor=\"middle\" fill=\"#1A1A1A\">{}</text>",
+                        num(p.0),
+                        num(p.1 - 4.0),
+                        escape(label)
+                    );
+                }
+            }
+        }
+        ObjectKind::Checkbox => {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"2\" fill=\"none\" stroke=\"#1A1A1A\" stroke-width=\"1\"/>",
+                num(o.x),
+                num(o.y),
+                num(o.w),
+                num(h)
+            );
+            if m.get("checked").and_then(|v| v.as_bool()).unwrap_or(false) {
+                let _ = write!(
+                    out,
+                    "<path d=\"M{} {}L{} {}L{} {}\" fill=\"none\" stroke=\"#1A1A1A\" stroke-width=\"1.5\"/>",
+                    num(o.x + o.w * 0.2),
+                    num(o.y + h * 0.55),
+                    num(o.x + o.w * 0.42),
+                    num(o.y + h * 0.78),
+                    num(o.x + o.w * 0.82),
+                    num(o.y + h * 0.25)
+                );
+            }
+        }
+        ObjectKind::Frame => {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#9A9A9A\" stroke-width=\"1\" stroke-dasharray=\"6 4\"/>",
+                num(o.x),
+                num(o.y),
+                num(o.w),
+                num(h)
+            );
+            if let Some(t) = m.get("title").and_then(|v| v.as_str()) {
+                write_lines(out, o.x, o.y - 18.0, o.w, 12.0, "#6B6B6BFF", t, &dir);
+            }
+        }
+        ObjectKind::Link | ObjectKind::LinkCard => {
+            let _ = write!(
+                out,
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"6\" fill=\"#F2F2F2\" stroke=\"#C8C8C8\" stroke-width=\"0.75\"/>",
+                num(o.x),
+                num(o.y),
+                num(o.w),
+                num(h)
+            );
+            let title = m
+                .get("title")
+                .or_else(|| m.get("link"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            write_lines(
+                out,
+                o.x + 6.0,
+                o.y + 4.0,
+                o.w - 12.0,
+                11.0,
+                "#1A1A1AFF",
+                title,
+                &dir,
+            );
+        }
+        ObjectKind::Unknown => {}
+    }
+    out.push_str("</g>\n");
+}
+
+/// A number as the preview writes it (1/100 pt, integers without a
+/// fraction).
+pub(crate) fn num_pub(v: f64) -> String {
+    num(v)
 }

@@ -1,0 +1,430 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.editor
+
+import android.Manifest
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import org.inkstead.app.R
+import org.inkstead.app.canvas.CanvasController
+import org.inkstead.app.canvas.CanvasImages
+import org.inkstead.app.canvas.CanvasPrefsStore
+import org.inkstead.app.canvas.CanvasState
+import org.inkstead.app.canvas.ExportChoice
+import org.inkstead.app.canvas.ExportPdfDialog
+import org.inkstead.app.canvas.ImageLayout
+import org.inkstead.app.canvas.NewTableDialog
+import org.inkstead.app.canvas.TextPrompt
+import org.inkstead.app.canvas.ZoomWindow
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.EraseFilter
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.planner.CalendarEvents
+import org.inkstead.app.planner.EventBox
+import org.inkstead.app.planner.PlannerEvents
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** The tools on the tray when the canvas is there; phones get fewer so the tray fits. */
+fun canvasTrayTools(compact: Boolean): List<EditorTool> =
+    if (compact) EditorTool.basic + EditorTool.Shapes
+    else EditorTool.basic + listOf(EditorTool.Shapes, EditorTool.Text, EditorTool.Tape, EditorTool.Laser)
+
+/** Dialogs and pickers the canvas opens; one at a time. */
+enum class CanvasDialog { None, Table, Link, Export, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
+
+/**
+ * Keeps the canvas state for the editor screen: the controller, its state as Compose state, the
+ * settings from this device, and the dialog that is open.
+ */
+class CanvasScreenState(val canvas: CanvasController) {
+    var state by mutableStateOf(canvas.state)
+    var dialog by mutableStateOf(CanvasDialog.None)
+    var transform by mutableStateOf(org.inkstead.app.ink.ViewTransform(1f, 0f, 0f))
+    var viewW by mutableStateOf(0f)
+    var viewH by mutableStateOf(0f)
+    var eraseAll by mutableStateOf<Pair<EraseFilter, Int>?>(null)
+    var event by mutableStateOf<EventBox?>(null)
+    var showCalendar by mutableStateOf(false)
+    var shapePanel by mutableStateOf(false)
+    var view: InkSurfaceView? = null
+
+    /** The middle of what is on screen, in page coordinates: where inserted things go. */
+    fun viewCentre(): Pair<Float, Float> =
+        if (viewW <= 0f) 200f to 200f else transform.toPageX(viewW / 2) to transform.toPageY(viewH / 2)
+
+    fun visibleRect(): InkRect = InkRect(transform.toPageX(0f), transform.toPageY(0f), viewW / transform.scale, viewH / transform.scale)
+}
+
+@Composable
+fun rememberCanvasScreen(controller: org.inkstead.app.ink.EditorController): CanvasScreenState? {
+    val context = LocalContext.current
+    val screen = remember(controller) {
+        if (controller.canvasPage == null) null else CanvasScreenState(CanvasController(controller, CanvasPrefsStore(context).load()))
+    }
+    if (screen != null) {
+        DisposableEffect(screen) {
+            val l: (CanvasState) -> Unit = { screen.state = it }
+            val p: (org.inkstead.app.canvas.CanvasPrefs) -> Unit = { screen.canvas.setPrefs(it) }
+            screen.canvas.addListener(l)
+            CanvasPrefsStore.addListener(p)
+            screen.canvas.refreshLayers()
+            if (screen.canvas.openInRead()) screen.canvas.setReadMode(true)
+            onDispose {
+                screen.canvas.removeListener(l)
+                CanvasPrefsStore.removeListener(p)
+            }
+        }
+    }
+    return screen
+}
+
+/** Read mode hides the system bars too (PAG-20). */
+@Composable
+fun ImmersiveWhile(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(on) {
+        val window = view.context.findActivity()?.window
+        val ctl = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (on) ctl?.hide(WindowInsetsCompat.Type.systemBars()) else ctl?.show(WindowInsetsCompat.Type.systemBars())
+        onDispose { ctl?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+private fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Taps on the page: calendar events, planner tabs, checkboxes, links and tape (in this order). */
+fun canvasTap(screen: CanvasScreenState, x: Float, y: Float, pen: Boolean): Boolean {
+    val canvas = screen.canvas
+    val st = canvas.state
+    st.events.lastOrNull { it.rect.contains(x, y) }?.let { screen.event = it; screen.dialog = CanvasDialog.Event; return true }
+    canvas.hotspotAt(x, y)?.let { return canvas.editor.goToPageId(it) }
+    val scene = canvas.editor.scene
+    scene.objects().lastOrNull { it.kind == ObjectKind.Checkbox && it.bounds.inset(-4f).contains(x, y) }?.let {
+        canvas.toggleCheckbox(it.id)
+        return true
+    }
+    if (!pen || st.prefs.followLinksWithPen || st.readMode) {
+        canvas.linkAt(x, y)?.let { canvas.followLink(it); return true }
+    }
+    if (!pen) {
+        scene.tapeAt(x, y)?.let { canvas.toggleTape(it.id); return true }
+    }
+    return false
+}
+
+/** Copies the selection to the system clipboard as an Inkstead fragment (PEN-13). */
+fun copyToClipboard(context: Context, text: String, label: String = "org.inkstead.inkj") {
+    val cm = context.getSystemService(ClipboardManager::class.java) ?: return
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+fun clipboardText(context: Context): String? {
+    val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
+    return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+}
+
+/** Loads calendar events for the planner page on screen when the user asked for them. */
+@Composable
+fun PlannerCalendarLayer(screen: CanvasScreenState, plannerDate: String?) {
+    val context = LocalContext.current
+    val canvas = screen.canvas
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        screen.showCalendar = granted
+    }
+    LaunchedEffect(plannerDate, screen.showCalendar, screen.state.art) {
+        val art = screen.state.art
+        if (!screen.showCalendar || plannerDate == null || art == null || art.slots.isEmpty()) {
+            canvas.setEvents(emptyList())
+            return@LaunchedEffect
+        }
+        if (!CalendarEvents.hasPermission(context)) {
+            permission.launch(Manifest.permission.READ_CALENDAR)
+            return@LaunchedEffect
+        }
+        val zone = ZoneId.systemDefault()
+        val range = PlannerEvents.range(plannerDate, zone) ?: return@LaunchedEffect
+        val events = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CalendarEvents.events(context, range.first, range.second) }
+        canvas.setEvents(PlannerEvents.place(events, art.slots, zone, timeline = plannerDate.length == 10))
+    }
+}
+
+/** The pickers for images (Photo Picker, camera, Files) and sticker packs. */
+class CanvasPickers(
+    val photos: () -> Unit,
+    val camera: () -> Unit,
+    val files: () -> Unit,
+    val stickerPack: () -> Unit,
+)
+
+@Composable
+fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): CanvasPickers {
+    val context = LocalContext.current
+    val canvas = screen.canvas
+    fun insert(uris: List<Uri>) {
+        val prefs = canvas.state.prefs
+        val prepared = uris.mapNotNull { CanvasImages.prepare(context, it, prefs.imageOriginal, prefs.stripLocation) }
+        if (prepared.size < uris.size) onError()
+        if (prepared.isEmpty()) return
+        val rects = ImageLayout.place(prepared.map { it.width to it.height }, screen.visibleRect(), canvas.editor.state.currentPage.width)
+        prepared.zip(rects).forEach { (img, r) -> canvas.addImage(img.bytes, img.ext, r) }
+    }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { insert(it) }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { insert(it) }
+    var cameraFile by remember { mutableStateOf<File?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = cameraFile
+        if (ok && f != null) insert(listOf(Uri.fromFile(f)))
+        f?.delete()
+        cameraFile = null
+    }
+    val pack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val tmp = File.createTempFile("pack", ".zip", context.cacheDir)
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            canvas.editor.canvasLibrary?.importPack(tmp.absolutePath)
+        }.onFailure { onError() }
+        tmp.delete()
+    }
+    return CanvasPickers(
+        photos = { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        camera = {
+            val f = CanvasImages.cameraFile(context)
+            cameraFile = f
+            camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+        },
+        files = { files.launch(arrayOf("image/*")) },
+        stickerPack = { pack.launch(arrayOf("application/zip")) },
+    )
+}
+
+/** The Insert menu (PAG-14 to PAG-18, LRN-01): text, table, images, stickers, checkbox, link. */
+@Composable
+fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Boolean, onDismiss: () -> Unit) {
+    val canvas = screen.canvas
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
+        item(R.string.cv_insert_text) { screen.viewCentre().let { (x, y) -> canvas.addTextBox(x - 120f, y) } }
+        item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
+        item(R.string.cv_insert_photos) { pickers.photos() }
+        item(R.string.cv_insert_camera) { pickers.camera() }
+        item(R.string.cv_insert_files) { pickers.files() }
+        item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
+        item(R.string.cv_insert_checkbox) { screen.viewCentre().let { (x, y) -> canvas.addCheckbox(x, y) } }
+        item(R.string.cv_insert_link) { screen.dialog = CanvasDialog.Link }
+        HorizontalDivider()
+        item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
+    }
+}
+
+/** The ruler, mirror and zoom window menu (PEN-21, PEN-26, PEN-29). */
+@Composable
+fun GuidesMenu(screen: CanvasScreenState, expanded: Boolean, onDismiss: () -> Unit) {
+    val canvas = screen.canvas
+    val page = canvas.editor.state.currentPage
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        @Composable fun item(label: Int, on: Boolean, action: () -> Unit) = DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            trailingIcon = if (on) ({ Text("✓") }) else null,
+            onClick = { onDismiss(); action() },
+        )
+        val (cx, cy) = screen.viewCentre()
+        val ruler = screen.state.ruler?.kind
+        item(R.string.cv_ruler, ruler == "ruler") { canvas.toggleRuler("ruler", cx, cy) }
+        item(R.string.cv_set_square, ruler == "setsquare") { canvas.toggleRuler("setsquare", cx, cy) }
+        item(R.string.cv_protractor, ruler == "protractor") { canvas.toggleRuler("protractor", cx + org.inkstead.app.canvas.RulerMath.RULER_LENGTH / 2, cy) }
+        HorizontalDivider()
+        val mirror = screen.state.mirror?.kind
+        item(R.string.cv_mirror_vertical, mirror == "vertical") { canvas.toggleMirror("vertical", page.width, page.height) }
+        item(R.string.cv_mirror_horizontal, mirror == "horizontal") { canvas.toggleMirror("horizontal", page.width, page.height) }
+        item(R.string.cv_mirror_both, mirror == "both") { canvas.toggleMirror("both", page.width, page.height) }
+        HorizontalDivider()
+        item(R.string.cv_zoom_window, screen.state.zoomWindow != null) {
+            if (screen.state.zoomWindow != null) canvas.setZoomWindow(null)
+            else canvas.setZoomWindow(
+                ZoomWindow.start(page.width, page.height, screen.viewW.coerceAtLeast(600f), 220f * (screen.view?.resources?.displayMetrics?.density ?: 2f), screen.transform.scale, canvas.state.prefs.zoomMagnification, rtl),
+            )
+        }
+    }
+}
+
+/** The dialogs of the canvas, by [CanvasScreenState.dialog]. */
+@Composable
+fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
+    val context = LocalContext.current
+    val canvas = screen.canvas
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    when (screen.dialog) {
+        CanvasDialog.Table -> NewTableDialog(rtl, onDismiss = { screen.dialog = CanvasDialog.None }) { rows, cols ->
+            screen.dialog = CanvasDialog.None
+            val (x, y) = screen.viewCentre()
+            canvas.addTable(x - cols * 48f, y - rows * 14f, rows, cols, rtl)
+        }
+        CanvasDialog.Link -> TextPrompt(
+            title = stringResource(R.string.cv_link_title),
+            initial = "",
+            hint = stringResource(R.string.cv_link_hint),
+            onDismiss = { screen.dialog = CanvasDialog.None },
+            onConfirm = { target ->
+                screen.dialog = CanvasDialog.None
+                if (canvas.editor.state.selection != null) canvas.linkSelection(target)
+                else screen.viewCentre().let { (x, y) -> canvas.addLink(InkRect(x - 80f, y - 10f, 160f, 20f), target, target) }
+            },
+        )
+        CanvasDialog.Export -> ExportPdfDialog(screen.state, onDismiss = { screen.dialog = CanvasDialog.None }) { choice: ExportChoice ->
+            screen.dialog = CanvasDialog.None
+            val dir = File(context.cacheDir, "export").apply { mkdirs() }
+            val name = canvas.editor.state.notebookTitle.ifBlank { "Notebook" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            val dest = File(dir, "$name.pdf")
+            val pages = if (choice.allPages) canvas.editor.state.pages.map { it.id } else listOf(canvas.editor.state.currentPage.id)
+            if (canvas.exportPdf(dest.absolutePath, pages, choice.layerIds, choice.tape)) {
+                runCatching {
+                    val uri = FileProvider.getUriForFile(context, context.packageName + ".files", dest)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(send, null))
+                }
+            } else {
+                onDone(context.getString(R.string.toast_edit_failed))
+            }
+        }
+        CanvasDialog.EraseAll -> {
+            val pending = screen.eraseAll
+            AlertDialog(
+                onDismissRequest = { screen.dialog = CanvasDialog.None },
+                title = { Text(stringResource(R.string.cv_erase_all_kind)) },
+                text = { Text(context.resources.getQuantityString(R.plurals.cv_erase_all_confirm, pending?.second ?: 0, pending?.second ?: 0)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        screen.dialog = CanvasDialog.None
+                        pending?.let { canvas.eraseAll(it.first) }
+                    }) { Text(stringResource(R.string.cv_erase)) }
+                },
+                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+        CanvasDialog.Event -> {
+            val e = screen.event
+            AlertDialog(
+                onDismissRequest = { screen.dialog = CanvasDialog.None },
+                title = { Text(e?.event?.title.orEmpty()) },
+                text = { Text(e?.label.orEmpty()) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        screen.dialog = CanvasDialog.None
+                        e?.let { canvas.putEventOnPage(it) }
+                    }) { Text(stringResource(R.string.cv_put_on_page)) }
+                },
+                dismissButton = { TextButton(onClick = { screen.dialog = CanvasDialog.None }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
+        else -> Unit
+    }
+}
+
+/** "Today" for planners (LRN-15): the page of today, or the nearest week or month page. */
+fun goToToday(canvas: CanvasController): Boolean = canvas.goToToday(LocalDate.now())
+
+/** The canvas buttons in the title bar (flow 2 toolbar): read mode, guides, insert, today. */
+@Composable
+fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
+    val canvas = screen.canvas
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf<String?>(null) }
+    val page = canvas.editor.state.currentPage
+    if (screen.state.backlinks.isNotEmpty() && !compact) {
+        Box {
+            TextButton(onClick = { menu = "backlinks" }) {
+                Text(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size))
+            }
+            DropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
+                screen.state.backlinks.forEach { ref ->
+                    DropdownMenuItem(text = { Text(ref.sourceTitle) }, onClick = { menu = null; canvas.followLink(ref.sourcePath) })
+                }
+            }
+        }
+    }
+    if (canvas.isPlanner) BarButton(R.drawable.ic_today, R.string.cv_today, tag = "plannerToday") { goToToday(canvas) }
+    if (page.isWhiteboard) BarButton(R.drawable.ic_cv_fit, R.string.cv_fit_content, tag = "fitContent") { screen.view?.fitContent() }
+    if (!compact) {
+        BarButton(R.drawable.ic_cv_read, R.string.cv_read_mode, tag = "readMode") { canvas.setReadMode(true) }
+        Box {
+            BarButton(R.drawable.ic_cv_ruler, R.string.cv_guides, pressed = screen.state.ruler != null || screen.state.mirror != null, tag = "guides") { menu = "guides" }
+            GuidesMenu(screen, menu == "guides") { menu = null }
+        }
+    }
+    Box {
+        BarButton(R.drawable.ic_plus, R.string.cv_insert, tag = "insert") { menu = "insert" }
+        val pickers = rememberCanvasPickers(screen) {}
+        InsertMenu(screen, pickers, menu == "insert") { menu = null }
+    }
+}
+
+/** The canvas entries of the title bar's More menu. */
+@Composable
+fun CanvasMoreItems(screen: CanvasScreenState, close: () -> Unit) {
+    val canvas = screen.canvas
+    val context = LocalContext.current
+    val editor = canvas.editor
+    var guides by remember { mutableStateOf(false) }
+    @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { close(); action() })
+    HorizontalDivider()
+    val clip = clipboardText(context)
+    if (clip != null && canvas.isFragment(clip)) item(R.string.cv_paste) { screen.viewCentre().let { (x, y) -> canvas.paste(clip, x, y) } }
+    item(R.string.cv_read_mode) { canvas.setReadMode(true) }
+    DropdownMenuItem(text = { Text(stringResource(R.string.cv_guides)) }, onClick = { guides = true })
+    GuidesMenu(screen, guides) { guides = false; close() }
+    item(R.string.cv_tool_measure) { editor.selectTool(EditorTool.Measure) }
+    item(R.string.cv_tool_space) { editor.selectTool(EditorTool.Space) }
+    item(R.string.cv_tool_text) { editor.selectTool(EditorTool.Text) }
+    item(R.string.cv_tool_tape) { editor.selectTool(EditorTool.Tape) }
+    item(R.string.cv_tool_laser) { editor.selectTool(EditorTool.Laser) }
+    HorizontalDivider()
+    item(if (canvas.pageLocked) R.string.cv_unlock_page else R.string.cv_lock_page) { canvas.setPageLocked(!canvas.pageLocked) }
+    item(if (canvas.openInRead()) R.string.cv_open_to_write else R.string.cv_open_in_read) { canvas.setOpenInRead(!canvas.openInRead()) }
+    if (editor.state.currentPage.plannerDate != null) {
+        item(if (screen.showCalendar) R.string.cv_hide_calendar else R.string.cv_show_calendar) { screen.showCalendar = !screen.showCalendar }
+    }
+    item(R.string.cv_export_pdf) { screen.dialog = CanvasDialog.Export }
+    if (org.inkstead.app.BuildConfig.DEBUG) item(R.string.cv_inkblock_scratch) { screen.dialog = CanvasDialog.InkBlockScratch }
+}

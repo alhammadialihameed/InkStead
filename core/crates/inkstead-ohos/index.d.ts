@@ -585,3 +585,350 @@ export class InkDocument {
   /** Like save, and always writes the reading position. */
   close(): void;
 }
+
+// --- M4 ---
+// Advanced pen and canvas. Interfaces below merge with the ones above (new fields and
+// methods). PenStyle.tool takes the wider PenToolM4; StrokeView.style.tool can now also
+// carry one of the four new pens.
+export type PenToolM4 = PenTool | 'calligraphy' | 'softpaint' | 'brush' | 'tape';
+export type LineStyle = 'solid' | 'dashed' | 'dotted';
+
+/**
+ * The full M4 pen. opacity 0..1; nibAngle (degrees) and ratio: calligraphy only;
+ * fill: '#RRGGBBAA' for closed shapes; heads: '' | 'none' | 'start' | 'end' | 'both',
+ * optionally with ':open', ':closed' or ':circle'; pattern: tape only, '' for none.
+ */
+export interface PenStyle {
+  tool: PenToolM4;
+  color: string;
+  width: number;
+  lineStyle: LineStyle;
+  opacity: number;
+  nibAngle: number;
+  ratio: number;
+  fill?: string | null;
+  heads: string;
+  pattern: string;
+}
+
+export interface StrokeView {
+  layer: string;
+  z: string;
+  shape?: string | null;
+  /** Fill polygon of a filled shape, drawn under outline; empty without fill. */
+  fillOutline: number[];
+  fillColor?: string | null;
+  pattern?: string | null;
+  mirrorOf?: string | null;
+  group?: string | null;
+}
+
+export interface PageChange {
+  addedObjects: CanvasObject[];
+  removedObjects: string[];
+}
+
+export interface PageSummary {
+  /** 'paper' | 'whiteboard' */
+  kind: string;
+  locked: boolean;
+  /** '2027', '2027-03', '2027-W11' or '2027-03-15' on planner pages. */
+  plannerDate?: string | null;
+}
+
+/** params: the shape JSON; outline: the centerline to stroke while adjusting. */
+export interface ShapeFit {
+  kind: string;
+  params: string;
+  outline: number[];
+}
+
+/** kind: 'vertical' | 'horizontal' | 'both' | 'radial:N'. */
+export interface MirrorAxis { kind: string; x: number; y: number; angleDeg: number; }
+/** kind: 'ruler' | 'setsquare' | 'protractor'. */
+export interface RulerPose { kind: string; x: number; y: number; angleDeg: number; scale: number; }
+export interface CommitOptions {
+  scribble: boolean;
+  mirror?: MirrorAxis | null;
+  ruler?: RulerPose | null;
+}
+/** kind: 'stroke' | 'scribble' | 'ruled' | 'check'. */
+export interface CommitResult { change: PageChange; kind: string; lengthPt: number; }
+/** kind: 'length' (cm) | 'angle' (degrees) | 'area' (cm²) | 'perimeter' (cm). */
+export interface Measurement { kind: string; value: number; label: string; }
+
+/** napi string enum, lowercase: LinkCard is 'linkcard'. */
+export type ObjectKind = 'text' | 'table' | 'image' | 'sticker' | 'link' | 'linkcard' | 'frame' |
+  'connector' | 'checkbox' | 'unknown';
+
+/** w or h below 0: the box grows with its content. path: routed line of a connector. */
+export interface CanvasObject {
+  id: string;
+  kind: ObjectKind;
+  layer: string;
+  z: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rot: number;
+  locked: boolean;
+  group?: string | null;
+  link?: string | null;
+  json: string;
+  path: number[];
+}
+
+export interface Anchor { name: string; x: number; y: number; }
+/** An empty anchor picks the anchor nearest to (x, y). */
+export interface ConnectorEnd { objectId?: string | null; anchor: string; x: number; y: number; }
+
+export interface SelectKinds {
+  ink: boolean;
+  highlights: boolean;
+  shapes: boolean;
+  tape: boolean;
+  images: boolean;
+  text: boolean;
+  stickers: boolean;
+}
+export interface Selection { strokes: string[]; objects: string[]; lockedSkipped: number; }
+/** guides: x0, y0, x1, y1 per guide line. */
+export interface SnapResult { dx: number; dy: number; guides: number[]; spacing?: number | null; }
+export interface EraseFilter {
+  ink: boolean;
+  highlights: boolean;
+  shapes: boolean;
+  tape: boolean;
+  color?: string | null;
+  layer?: string | null;
+}
+
+export interface LayerInfo {
+  id: string;
+  name: string;
+  order: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  hiddenOnPage: boolean;
+  deletedAtMs?: number | null;
+}
+
+/** parent: '' at the top level. */
+export interface OutlineItem {
+  id: string;
+  title: string;
+  pageId: string;
+  y: number;
+  parent: string;
+  order: string;
+  pageDeleted: boolean;
+}
+
+export interface InkPage {
+  commit(style: PenStyle, points: InkPoint[], opts: CommitOptions): CommitResult;
+  addShape(style: PenStyle, fit: ShapeFit): PageChange;
+  measure(ids: string[], scale: number): Measurement | null;
+  objects(): CanvasObject[];
+  objectsIn(rect: Rect): CanvasObject[];
+  strokesIn(rect: Rect): StrokeView[];
+  addObject(json: string): CanvasObject;
+  /** patch: JSON merge patch. */
+  updateObject(id: string, patch: string): PageChange;
+  /** cell: 'rowId,colId' for a table cell. */
+  objectText(id: string, cell: string | null): string;
+  /** start and len in UTF-16 units. */
+  editObjectText(id: string, cell: string | null, start: number, len: number, text: string): PageChange;
+  /** op: 'insertRow' | 'insertCol' | 'deleteRow' | 'deleteCol' | 'moveRow' | 'moveCol'. */
+  tableEdit(id: string, op: string, index: number, to: number): PageChange;
+  tableMarkdown(id: string): string;
+  tableTsv(id: string): string;
+  toggleCheckbox(id: string): PageChange;
+  anchors(id: string): Anchor[];
+  /** route: 'straight' | 'elbow' | 'curved'. */
+  connect(from: ConnectorEnd, to: ConnectorEnd, route: string, heads: string): CanvasObject;
+  mermaid(sel: Selection): string;
+  select(polygon: number[], mostly: boolean, kinds: SelectKinds): Selection;
+  selectRect(rect: Rect, mostly: boolean, kinds: SelectKinds): Selection;
+  hit(x: number, y: number, r: number): Selection;
+  mirrorGroup(id: string): Selection;
+  transformItems(sel: Selection, m: Affine): PageChange;
+  /** op: 'front' | 'back' | 'forward' | 'backward'. */
+  reorder(sel: Selection, op: string): PageChange;
+  group(sel: Selection): string;
+  ungroup(id: string): PageChange;
+  setLocked(sel: Selection, locked: boolean): PageChange;
+  setStyle(sel: Selection, color: string | null, width: number | null): PageChange;
+  moveToLayer(sel: Selection, layerId: string): PageChange;
+  setActiveLayer(layerId: string): void;
+  snap(sel: Selection, dx: number, dy: number, grid: boolean, objects: boolean): SnapResult;
+  /** how: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'. */
+  align(sel: Selection, how: string): PageChange;
+  /** axis: 'horizontal' | 'vertical'. */
+  distribute(sel: Selection, axis: string): PageChange;
+  straighten(sel: Selection): PageChange;
+  reflow(sel: Selection, width: number, rtl: boolean | null): PageChange;
+  restyle(sel: Selection, amount: number): PageChange;
+  restylePreview(sel: Selection, amount: number): StrokeView[];
+  restoreOriginal(sel: Selection): PageChange;
+  eraseStrokesFiltered(path: InkPoint[], radius: number, filter: EraseFilter): PageChange;
+  erasePartialFiltered(path: InkPoint[], radius: number, filter: EraseFilter): PageChange;
+  eraseAll(filter: EraseFilter): PageChange;
+  countMatching(filter: EraseFilter): number;
+  /** An .inkj fragment (clipboard type org.inkstead.inkj). */
+  copy(sel: Selection): string;
+  paste(fragment: string, x: number, y: number): PageChange;
+  contentBounds(): Rect;
+  minimapSvg(): string;
+}
+
+export interface InkNotebook {
+  layers(pageId: string): LayerInfo[];
+  addLayer(name: string, above: string | null): LayerInfo;
+  updateLayer(info: LayerInfo): void;
+  setLayerHiddenOn(id: string, pageId: string, hidden: boolean): void;
+  moveLayer(id: string, to: number): void;
+  duplicateLayer(id: string): LayerInfo;
+  deleteLayer(id: string): void;
+  restoreLayer(id: string): void;
+  mergeLayerDown(id: string): void;
+  moveItems(fromPage: string, sel: Selection, toPage: string, m: Affine): PageChange;
+  /** Returns the ids of the pages that changed. */
+  insertSpace(pageId: string, y: number, dy: number, pushToNext: boolean): string[];
+  setPageLocked(pageId: string, locked: boolean): void;
+  openInRead(): boolean;
+  setOpenInRead(read: boolean): void;
+  addWhiteboardPage(at: number): PageSummary;
+  outline(): OutlineItem[];
+  addOutline(title: string, pageId: string, y: number, parent: string): OutlineItem;
+  updateOutline(item: OutlineItem): void;
+  deleteOutline(id: string): void;
+  sortOutlineByPage(): void;
+  /** Stores bytes once; returns the src 'assets/<hash>.<ext>'. */
+  addAsset(bytes: Uint8Array, ext: string): string;
+  assetPath(src: string): string;
+  assetArt(src: string): TemplateArt | null;
+  /** Empty pageIds: every page; empty layerIds: the visible layers. */
+  exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void;
+  placeSticker(packId: string, stickerId: string): string;
+  plannerPage(date: string): string | null;
+  templateArt(pageId: string): TemplateArt | null;
+}
+
+export interface ArtPath {
+  /** x0, y0, x1, y1, ... in pt. */
+  outline: number[];
+  color: string;
+  fill: boolean;
+}
+
+export interface ArtText {
+  x: number;
+  y: number;
+  size: number;
+  text: string;
+  weight: number;
+  /** 'start' | 'center' | 'end' in the writing direction. */
+  align: string;
+  rtl: boolean;
+}
+
+export interface Hotspot {
+  rect: Rect;
+  pageId: string;
+}
+
+export interface DaySlot {
+  date: string;
+  rect: Rect;
+}
+
+export interface TemplateArt {
+  paths: ArtPath[];
+  texts: ArtText[];
+  hotspots: Hotspot[];
+  slots: DaySlot[];
+}
+
+export interface PlannerSpec {
+  title: string;
+  /** '2027', '2027-03' or '2027-03-15'. */
+  from: string;
+  to: string;
+  /** Any of 'year', 'month', 'week', 'day'. */
+  pages: string[];
+  /** 'monday' | 'sunday' | 'saturday'. */
+  weekStart: string;
+  /** 'en' | 'nl' | 'ar'. */
+  locale: string;
+  hijri: boolean;
+  /** 'classic' | 'warm' | 'mono'. */
+  style: string;
+  /** 'A4' | 'A5' | 'Letter'. */
+  paper: string;
+  /** 'rows' | 'columns'. */
+  weekLayout: string;
+}
+
+export interface LinkTarget {
+  /** 'page' | 'note' | 'document' | 'web' | 'missing'. */
+  kind: string;
+  path: string;
+  pageId?: string;
+  heading?: string;
+  /** Document page, from 0. */
+  page?: number;
+  url?: string;
+}
+
+export interface StickerPack {
+  id: string;
+  name: string;
+  builtin: boolean;
+  hidden: boolean;
+}
+
+export interface Sticker {
+  id: string;
+  name: string;
+  keywords: string[];
+  /** 'ink' | 'svg' | 'png'. */
+  kind: string;
+  path: string;
+}
+
+export interface InkBlockInfo {
+  svgPath: string;
+  inkjPath: string;
+  embed: string;
+  width: number;
+  height: number;
+}
+
+export interface InkLibrary {
+  resolveInkLink(target: string, fromPath: string): LinkTarget;
+  pageBacklinks(notebookPath: string, pageId: string): LinkRef[];
+  createWhiteboard(parent: string, title: string): LibraryItem;
+  createPlanner(parent: string, spec: PlannerSpec): LibraryItem;
+  stickerPacks(): StickerPack[];
+  stickers(packId: string, query: string, lang: string): Sticker[];
+  setPackHidden(packId: string, hidden: boolean): void;
+  exportPack(packId: string, dest: string): void;
+  importPack(zip: string): StickerPack;
+  stickerFromSelection(notebookId: string, pageId: string, sel: Selection, name: string, packId: string): Sticker;
+  stickerFromImage(png: Uint8Array, name: string, packId: string): Sticker;
+  stickerArt(packId: string, stickerId: string, size: number): TemplateArt;
+  /** background: 'blank' | 'lined' | 'dotted' | 'grid'. */
+  createInkBlock(notePath: string, width: number, height: number, background: string): InkBlockInfo;
+  /** Saving the page also rewrites the .svg. */
+  openInkBlock(inkjPath: string): InkPage;
+  setInkBlockSize(inkjPath: string, width: number, height: number): void;
+}
+
+export const recognizeShape: (style: PenStyle, points: InkPoint[], always: boolean) => ShapeFit | null;
+export const adjustShape: (fit: ShapeFit, x: number, y: number) => ShapeFit;
+export const panelShape: (kind: string, rect: Rect) => ShapeFit;
+export const snapRulerAngle: (deg: number) => number;
+export const fragmentSvg: (fragment: string) => string;
+// --- end M4 ---

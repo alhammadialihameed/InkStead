@@ -1,17 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
-import { InkLibrary, PageSummary, PenPreset, PenTool } from 'libinkstead_ohos.so';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import BuildProfile from 'BuildProfile';
+import { InkLibrary, LinkRef, PageSummary, PenPreset, PenTool, Rect } from 'libinkstead_ohos.so';
+import {
+  CanvasLibrary, canvasLibraryOf, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
+  OutlineItem, PageSummaryM4, Sticker, StickerPack
+} from '../canvas/CanvasApi';
+import { CanvasHandle } from '../canvas/CanvasHandle';
+import { CanvasIcons } from '../canvas/CanvasIcons';
+import { copyText, openWebUrl, pickPhoto, PickedImage, savePdf } from '../canvas/EditorKits';
+import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, newSticker, newTable, newTextWith, placeAt,
+  TABLE_COL_W, TABLE_ROW_H } from '../canvas/Inserts';
+import { LinkSheet, PdfExportSheet, StickerSheet, TablePicker } from '../canvas/InsertSheets';
+import { LayersPanel, OutlinePanel, SidebarTabs } from '../canvas/StructurePanels';
+import { TextBoxEditor } from '../canvas/TextBoxEditor';
+import { LaserPanel, MoreToolsPanel, ShapePanel, TapePanel } from '../canvas/ToolPanels';
+import { ToolSettings } from '../canvas/ToolSettings';
+import { defaultRuler } from '../canvas/ToolsMath';
+import { AppSettings } from '../common/AppSettings';
 import { Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { InkIcon } from '../components/InkIcon';
+import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { FontWeights, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
+import { InkBlockScratch } from '../inkblock/InkBlockScratch';
+import { PlannerCalendarSheet } from '../planner/PlannerCalendar';
+import { dayKey } from '../planner/PlannerModel';
 import { EditorController } from './EditorController';
 import { PageOverview, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
@@ -19,6 +42,7 @@ import {
   DEFAULT_PEN_COLORS,
   DEFAULT_PEN_WIDTHS,
   ERASER_RADII,
+  isArtPen,
   isPenTool,
   PEN_TOOLS,
   penIndex
@@ -26,10 +50,15 @@ import {
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 
 const PANEL_WIDTH = 280;
+const STICKER_SIZE_PT = 96;
+const CHECKBOX_SIZE_PT = 18;
+/** The pack that stickers made from a selection go into (PAG-18). */
+const MY_STICKERS = 'my-stickers';
 
 /**
- * The notebook editor (flow 2): title bar, page overview panel, the page and the floating pen
- * tray. All core work goes through EditorController.
+ * The notebook editor (flow 2): title bar, the sidebar with pages, outline and layers, the page and the
+ * floating pen tray with its panels. All core work goes through EditorController; the M4 canvas tools
+ * appear only when the core has them.
  */
 @Component
 export struct NotebookEditor {
@@ -38,12 +67,17 @@ export struct NotebookEditor {
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reloadPresets') settingsVersion: number = 0;
   @Prop notebookId: string = '';
-  /** Library path of the notebook, for sync positions and remote changes; '' when unknown. */
+  /** Library path of the notebook, for sync positions, links and remote changes; '' when unknown. */
   @Prop notebookPath: string = '';
   /** Page to open first ("Continue where you left off"), '' for the first page. */
   @Prop initialPageId: string = '';
   onClose: () => void = () => {
   };
+  /**
+   * Opens another library item from a link (PAG-12): a notebook at a page, a note or a document. Without it
+   * such links only say where they go.
+   */
+  onOpenPath: ((path: string, pageId: string) => void) | undefined = undefined;
 
   // Tools
   @State tool: string = 'ballpoint';
@@ -55,6 +89,16 @@ export struct NotebookEditor {
   @State activePreset: string = '';
   @State penBoxOpen: boolean = false;
   @State eraserOpen: boolean = false;
+  /** shapes, tape, laser or tools: the M4 panel above the tray. */
+  @State toolPanel: string = '';
+  @State artPen: string = 'calligraphy';
+  @State rulerOn: boolean = false;
+  @State nibAngle: number = 30;
+  @State nibRatio: number = 6;
+  @State lineStyle: string = 'solid';
+  @State eraseFilter: EraseFilter = { ink: false, highlights: false, shapes: false, tape: false };
+  @State scribble: boolean = true;
+  @State matchCount: number = 0;
 
   // Document
   @State title: string = '';
@@ -63,15 +107,46 @@ export struct NotebookEditor {
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
   @State loaded: boolean = false;
+  @State canvasTools: boolean = false;
+  @State readMode: boolean = false;
+  @State pageLocked: boolean = false;
+  @State isBoard: boolean = false;
+  @State plannerDate: string = '';
+  /** Bumped when settings, layers, the outline or the page lock changed. */
+  @State canvasRev: number = 0;
+  /** "Back to page N" after following a link inside the notebook, or -1. */
+  @State backIndex: number = -1;
 
   // Panels and sheets
   @State panelOpen: boolean = false;
+  @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
   @State paperAdding: boolean = true;
   @State paperTemplate: string = 'lined';
+  /** sticker, link, linkedFrom, pdf, table or calendar */
+  @State sheet: string = '';
+  @State sheetOpen: boolean = false;
+  @State backlinks: LinkRef[] = [];
+  /** layer, outline, outlineAdd or sticker: the name prompt that is open. */
+  @State prompt: string = '';
+  @State promptInitial: string = '';
+  @State scratchOpen: boolean = false;
+
+  // Text box editing
+  @State editingId: string = '';
+  @State editCell: string = '';
+  @State editX: number = 0;
+  @State editY: number = 0;
+  @State editW: number = 240;
+  @State viewW: number = 400;
+
   private paperPageId: string = '';
   private templates: string[] = builtinTemplates();
+  private settings: ToolSettings = new ToolSettings();
+  private handle: CanvasHandle = new CanvasHandle();
+  private promptLayer: LayerInfo | undefined = undefined;
+  private promptOutline: OutlineItem | undefined = undefined;
 
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
@@ -87,6 +162,7 @@ export struct NotebookEditor {
     this.controller = c;
     this.loaded = c.open(this.notebookId, this.initialPageId.length > 0 ? this.initialPageId : undefined);
     this.title = c.title;
+    this.canvasTools = c.canvas.available;
     this.syncState();
     this.reloadPresets();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
@@ -116,112 +192,171 @@ export struct NotebookEditor {
   }
 
   build() {
-    Column() {
-      this.titleBar()
-      Divider().color(this.c().outline)
+    Stack() {
+      Column() {
+        this.titleBar()
+        Divider().color(this.c().outline)
 
-      Row() {
-        if (this.usesPanel() && this.panelOpen) {
-          Column() {
-            this.overview(1)
-          }
-          .width(PANEL_WIDTH)
-          .height('100%')
-          Divider().vertical(true).color(this.c().outline)
-        }
-
-        Stack({ alignContent: Alignment.Bottom }) {
-          if (this.loaded) {
-            PageCanvas({
-              controller: this.controller,
-              tool: this.tool,
-              color: this.currentColor(),
-              penWidth: this.currentWidth(),
-              eraserPartial: this.eraserPartial,
-              eraserRadius: this.eraserRadius,
-              onToast: (message: ResourceStr) => this.toast(message),
-              onStateChanged: () => this.syncState(),
-              onPointerDown: () => this.closePanels()
-            })
-          } else {
-            Text($r('app.string.notebook_open_failed'))
-              .fontSize(TypeSize.body)
-              .fontColor(this.c().onSurfaceMuted)
-              .width('100%')
-              .height('100%')
-              .textAlign(TextAlign.Center)
+        Row() {
+          if (this.usesPanel() && this.panelOpen) {
+            Column() {
+              this.sidebar(1)
+            }
+            .width(PANEL_WIDTH)
+            .height('100%')
+            Divider().vertical(true).color(this.c().outline)
           }
 
-          Column({ space: Spacing.s3 }) {
-            if (this.penBoxOpen) {
-              PenBox({
-                panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
-                tool: this.penToolForBox(),
+          Stack({ alignContent: Alignment.Bottom }) {
+            if (this.loaded) {
+              PageCanvas({
+                controller: this.controller,
+                settings: this.settings,
+                handle: this.handle,
+                tool: this.tool,
                 color: this.currentColor(),
                 penWidth: this.currentWidth(),
-                presets: this.presets,
-                activePreset: this.activePreset,
-                onPreset: (p: PenPreset) => this.applyPreset(p),
-                onTool: (t: string) => {
-                  this.tool = t;
-                  this.activePreset = '';
+                eraserPartial: this.eraserPartial,
+                eraserRadius: this.eraserRadius,
+                revision: this.canvasRev,
+                editingId: this.editingId,
+                onToast: (message: ResourceStr) => this.toast(message),
+                onStateChanged: () => this.syncState(),
+                onPointerDown: () => this.closePanels(),
+                onOpenObject: (o: CanvasObject, view: Rect) => this.openObject(o, view),
+                onFollowLink: (target: string) => this.followLink(target),
+                onSelectionAction: (action: string) => this.selectionAction(action)
+              })
+            } else {
+              Text($r('app.string.notebook_open_failed'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurfaceMuted)
+                .width('100%')
+                .height('100%')
+                .textAlign(TextAlign.Center)
+            }
+
+            if (this.editingId.length > 0 && this.controller !== undefined) {
+              TextBoxEditor({
+                session: this.controller.canvas,
+                objectId: this.editingId,
+                cell: this.editCell,
+                boxX: this.editX,
+                boxY: this.editY,
+                boxW: this.editW,
+                viewW: this.viewW,
+                onDone: () => {
+                  this.editingId = '';
+                  this.editCell = '';
+                  this.canvasRev++;
                 },
-                onWidth: (w: number) => this.setWidth(w),
-                onColor: (color: string) => this.setColor(color),
-                onSavePreset: () => this.savePreset()
+                onCell: (cell: string) => {
+                  this.editCell = cell;
+                },
+                onToast: (message: ResourceStr) => this.toast(message)
               })
             }
-            if (this.eraserOpen) {
-              EraserPanel({
-                partial: this.eraserPartial,
-                radius: this.eraserRadius,
-                onPartial: (partial: boolean) => {
-                  this.eraserPartial = partial;
-                },
-                onRadius: (r: number) => {
-                  this.eraserRadius = r;
-                }
-              })
+
+            if (this.backIndex >= 0) {
+              Button($r('app.string.canvas_back_to_page', this.backIndex + 1))
+                .fontSize(TypeSize.callout)
+                .height(Size.hitTarget)
+                .backgroundColor(this.c().surfaceRaised)
+                .fontColor(this.c().accent)
+                .border({ width: 1, color: this.c().outline })
+                .position({ x: Spacing.s4, y: Spacing.s4 })
+                .id('backToPage')
+                .onClick(() => {
+                  const i = this.backIndex;
+                  this.backIndex = -1;
+                  this.controller?.openPageAt(i);
+                })
             }
-            ToolTray({
-              tool: this.tool,
-              penColors: this.penColors,
-              compact: this.breakpoint === Breakpoints.SM,
-              onPick: (t: string) => this.pickTool(t),
-              onColor: (color: string) => this.setColor(color)
-            })
+
+            if (!this.readMode) {
+              Column({ space: Spacing.s3 }) {
+                this.toolPanels()
+                ToolTray({
+                  tool: this.tool,
+                  penColors: this.penColors,
+                  compact: this.breakpoint === Breakpoints.SM,
+                  canvasTools: this.canvasTools,
+                  artPen: this.artPen,
+                  rulerOn: this.rulerOn,
+                  onPick: (t: string) => this.pickTool(t),
+                  onColor: (color: string) => this.setColor(color),
+                  onRuler: () => this.toggleRuler(),
+                  onTools: () => this.togglePanel('tools')
+                })
+              }
+              .alignItems(HorizontalAlign.Center)
+              .margin({ bottom: Spacing.s6, left: Spacing.s3, right: Spacing.s3 })
+            }
           }
-          .alignItems(HorizontalAlign.Center)
-          .margin({ bottom: Spacing.s6 })
+          .layoutWeight(1)
+          .height('100%')
+          .onAreaChange((oldArea: Area, newArea: Area) => {
+            this.viewW = newArea.width as number;
+          })
         }
         .layoutWeight(1)
-        .height('100%')
+        .width('100%')
+        .bindSheet($$this.overviewSheet, this.overviewSheetContent(), {
+          height: SheetSize.LARGE,
+          dragBar: true,
+          backgroundColor: this.c().surface,
+          onDisappear: () => {
+            this.overviewSheet = false;
+          }
+        })
       }
-      .layoutWeight(1)
       .width('100%')
-      .bindSheet($$this.overviewSheet, this.overviewSheetContent(), {
-        height: SheetSize.LARGE,
+      .height('100%')
+      .backgroundColor(this.c().surface)
+      .bindSheet($$this.paperSheet, this.paperSheetContent(), {
+        height: SheetSize.MEDIUM,
         dragBar: true,
-        backgroundColor: this.c().surface,
+        backgroundColor: this.c().surfaceRaised,
         onDisappear: () => {
-          this.overviewSheet = false;
+          this.paperSheet = false;
         }
       })
+
+      if (this.prompt.length > 0) {
+        NamePrompt({
+          heading: this.promptHeading(),
+          initial: this.promptInitial,
+          confirmLabel: this.prompt === 'outlineAdd' || this.prompt === 'sticker' ? $r('app.string.create') :
+            $r('app.string.rename'),
+          onDone: (name: string) => this.finishPrompt(name),
+          onCancel: () => {
+            this.prompt = '';
+          }
+        })
+      }
+
+      if (this.scratchOpen) {
+        InkBlockScratch({
+          onClose: () => {
+            this.scratchOpen = false;
+          }
+        })
+      }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.c().surface)
-    .bindSheet($$this.paperSheet, this.paperSheetContent(), {
+    .bindSheet($$this.sheetOpen, this.canvasSheet(), {
       height: SheetSize.MEDIUM,
       dragBar: true,
       backgroundColor: this.c().surfaceRaised,
       onDisappear: () => {
-        this.paperSheet = false;
+        this.sheetOpen = false;
+        this.sheet = '';
       }
     })
   }
 
-  // Title bar: back, pages, context line and title; undo, redo, bookmark, add page, more.
+  // Title bar: back, sidebar, context line and title; undo, redo, bookmark, insert, add page, more.
 
   @Builder
   titleBar() {
@@ -246,10 +381,28 @@ export struct NotebookEditor {
       .layoutWeight(1)
       .margin({ start: LengthMetrics.vp(Spacing.s2) })
 
+      if (this.canvasTools) {
+        this.barButton(CanvasIcons.read, $r('app.string.canvas_read_mode'), 'readMode', () => this.toggleReadMode())
+      }
+      if (this.plannerDate.length > 0) {
+        this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
+      }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
-      this.barButton(IconPaths.bookmark, $r('app.string.bookmark_page'), 'bookmark', () => this.toggleBookmark())
-      this.barButton(IconPaths.plus, $r('app.string.add_page'), 'addPage', () => this.openAddPage())
+      if (this.canvasTools && !this.readMode) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.canvas_insert'))
+        .bindMenu(this.insertMenu())
+        .id('editorInsert')
+      } else {
+        this.barButton(IconPaths.bookmark, $r('app.string.bookmark_page'), 'bookmark', () => this.toggleBookmark())
+        this.barButton(IconPaths.plus, $r('app.string.add_page'), 'addPage', () => this.openAddPage())
+      }
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.more, color: this.c().onSurface })
       }
@@ -287,6 +440,38 @@ export struct NotebookEditor {
     .onClick(action)
   }
 
+  /** Insert (flow 6): text, shapes, image, sticker, table, checkbox, frame and link. */
+  @Builder
+  insertMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.tool_text') })
+        .onClick(() => this.pickTool('text'))
+      MenuItem({ content: $r('app.string.tool_shapes') })
+        .onClick(() => {
+          this.pickTool('shape');
+          this.toolPanel = 'shapes';
+        })
+      MenuItem({ content: $r('app.string.canvas_insert_image') })
+        .onClick(() => this.insertImage())
+      MenuItem({ content: $r('app.string.insert_sticker') })
+        .onClick(() => this.openSheet('sticker'))
+      MenuItem({ content: $r('app.string.canvas_insert_table') })
+        .onClick(() => this.openSheet('table'))
+      MenuItem({ content: $r('app.string.canvas_insert_checkbox') })
+        .onClick(() => this.insertCheckbox())
+      if (this.isBoard) {
+        MenuItem({ content: $r('app.string.canvas_insert_frame') })
+          .onClick(() => this.insertFrame())
+      }
+      MenuItem({ content: $r('app.string.link_title') })
+        .onClick(() => this.openSheet('link'))
+      MenuItem({ content: $r('app.string.add_page') })
+        .onClick(() => this.openAddPage())
+      MenuItem({ content: $r('app.string.canvas_add_whiteboard_page') })
+        .onClick(() => this.addWhiteboardPage())
+    }
+  }
+
   @Builder
   moreMenu() {
     Menu() {
@@ -297,10 +482,46 @@ export struct NotebookEditor {
       MenuItem({ content: $r('app.string.delete_page') })
         .contentFontColor(this.c().danger)
         .onClick(() => this.controller?.deletePage(this.currentPageId()))
+      if (this.canvasTools) {
+        MenuItem({ content: $r('app.string.bookmark_page') })
+          .selected(this.isBookmarked())
+          .selectIcon(true)
+          .onClick(() => this.toggleBookmark())
+        MenuItem({ content: $r('app.string.canvas_lock_page') })
+          .selected(this.pageLocked)
+          .selectIcon(true)
+          .onClick(() => this.togglePageLock())
+        MenuItem({ content: $r('app.string.canvas_open_in_read_mode') })
+          .selected(this.opensInRead())
+          .selectIcon(true)
+          .onClick(() => this.controller?.canvas.setOpenInRead(!this.opensInRead()))
+        MenuItem({ content: $r('app.string.link_linked_from') })
+          .onClick(() => this.openSheet('linkedFrom'))
+        MenuItem({ content: $r('app.string.tape_show_all') })
+          .onClick(() => this.setAllTape(true))
+        MenuItem({ content: $r('app.string.tape_hide_all') })
+          .onClick(() => this.setAllTape(false))
+        if (this.isBoard) {
+          MenuItem({ content: $r('app.string.canvas_fit_content') })
+            .onClick(() => this.handle.fitContent())
+        }
+        if (this.plannerDate.length > 0) {
+          MenuItem({ content: $r('app.string.planner_calendar') })
+            .onClick(() => this.openSheet('calendar'))
+        }
+        MenuItem({ content: $r('app.string.export_pdf') })
+          .onClick(() => this.openSheet('pdf'))
+      }
       MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
         this.fingerItem($r('app.string.finger_auto'), 'auto')
         this.fingerItem($r('app.string.finger_always'), 'always')
         this.fingerItem($r('app.string.finger_never'), 'never')
+      }
+      if (BuildProfile.DEBUG) {
+        MenuItem({ content: $r('app.string.ink_block_test') })
+          .onClick(() => {
+            this.scratchOpen = true;
+          })
       }
     }
   }
@@ -311,6 +532,53 @@ export struct NotebookEditor {
       .selected(DeviceSettings.fingerDrawing() === mode)
       .selectIcon(true)
       .onClick(() => DeviceSettings.setFingerDrawing(mode))
+  }
+
+  // Sidebar: pages, outline and layers (PAG-11, PEN-20).
+
+  @Builder
+  sidebar(columns: number) {
+    Column() {
+      if (this.canvasTools) {
+        SidebarTabs({
+          selected: this.sideTab,
+          onSelect: (tab: string) => {
+            this.sideTab = tab;
+          }
+        })
+      }
+      if (!this.canvasTools || this.sideTab === 'pages') {
+        this.overview(columns)
+      } else if (this.sideTab === 'outline' && this.controller !== undefined) {
+        OutlinePanel({
+          session: this.controller.canvas,
+          revision: this.canvasRev,
+          onOpen: (item: OutlineItem) => {
+            this.controller?.openPageById(item.pageId);
+            if (!this.usesPanel()) {
+              this.overviewSheet = false;
+            }
+          },
+          onAdd: () => this.startPrompt('outlineAdd', ''),
+          onRename: (item: OutlineItem) => {
+            this.promptOutline = item;
+            this.startPrompt('outline', item.title);
+          }
+        })
+      } else if (this.controller !== undefined) {
+        LayersPanel({
+          session: this.controller.canvas,
+          revision: this.canvasRev,
+          onRename: (layer: LayerInfo) => {
+            this.promptLayer = layer;
+            this.startPrompt('layer', layer.name);
+          },
+          onChanged: () => this.canvasChanged()
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -338,7 +606,7 @@ export struct NotebookEditor {
   @Builder
   overviewSheetContent() {
     Column() {
-      this.overview(3)
+      this.sidebar(3)
     }
     .width('100%')
     .height('100%')
@@ -360,25 +628,229 @@ export struct NotebookEditor {
     })
   }
 
+  // Tool panels above the tray
+
+  @Builder
+  toolPanels() {
+    if (this.penBoxOpen) {
+      PenBox({
+        panelWidth: this.breakpoint === Breakpoints.SM ? 328 : 400,
+        tool: this.penToolForBox(),
+        color: this.currentColor(),
+        penWidth: this.currentWidth(),
+        presets: this.presets,
+        activePreset: this.activePreset,
+        canvasTools: this.canvasTools,
+        nibAngle: this.nibAngle,
+        ratio: this.nibRatio,
+        lineStyle: this.lineStyle,
+        onPreset: (p: PenPreset) => this.applyPreset(p),
+        onTool: (t: string) => {
+          this.tool = t;
+          this.activePreset = '';
+          if (isArtPen(t)) {
+            this.artPen = t;
+          }
+        },
+        onWidth: (w: number) => this.setWidth(w),
+        onColor: (color: string) => this.setColor(color),
+        onSavePreset: () => this.savePreset(),
+        onNib: (angle: number, ratio: number) => {
+          this.nibAngle = angle;
+          this.nibRatio = ratio;
+          this.settings.nibAngle = angle;
+          this.settings.ratio = ratio;
+        },
+        onLineStyle: (style: LineStyle) => {
+          this.lineStyle = style;
+          this.settings.lineStyle = style;
+        }
+      })
+    }
+    if (this.eraserOpen) {
+      EraserPanel({
+        partial: this.eraserPartial,
+        radius: this.eraserRadius,
+        canvasTools: this.canvasTools,
+        filter: this.eraseFilter,
+        scribble: this.scribble,
+        matchCount: this.matchCount,
+        onPartial: (partial: boolean) => {
+          this.eraserPartial = partial;
+        },
+        onRadius: (r: number) => {
+          this.eraserRadius = r;
+        },
+        onFilter: (kind: string) => this.toggleEraseKind(kind),
+        onScribble: (on: boolean) => {
+          this.scribble = on;
+          this.settings.scribble = on;
+        },
+        onEraseAll: () => this.eraseAll()
+      })
+    }
+    if (this.toolPanel.length > 0) {
+      Column() {
+        if (this.toolPanel === 'shapes') {
+          ShapePanel({ settings: this.settings, onChanged: () => this.canvasChanged() })
+        } else if (this.toolPanel === 'tape') {
+          TapePanel({
+            settings: this.settings,
+            onChanged: () => this.canvasChanged(),
+            onShowAll: (open: boolean) => this.setAllTape(open)
+          })
+        } else if (this.toolPanel === 'laser') {
+          LaserPanel({ settings: this.settings, onChanged: () => this.canvasChanged() })
+        } else {
+          MoreToolsPanel({
+            settings: this.settings,
+            tool: this.tool,
+            pageW: this.currentPageSize()[0],
+            pageH: this.currentPageSize()[1],
+            onPick: (t: string) => {
+              this.tool = t;
+              this.toolPanel = t === 'tape' || t === 'laser' ? t : '';
+            },
+            onRuler: (kind: string) => this.setRuler(kind),
+            onMirror: (axis: MirrorAxis | undefined) => {
+              this.settings.mirror = axis;
+              this.canvasChanged();
+            },
+            onChanged: () => this.canvasChanged()
+          })
+        }
+      }
+      .width(this.breakpoint === Breakpoints.SM ? 328 : 400)
+      .constraintSize({ maxHeight: 420 })
+      .padding(Spacing.s4)
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline })
+    }
+  }
+
+  // Sheets: stickers, links, PDF export, table size and the planner calendar.
+
+  @Builder
+  canvasSheet() {
+    Column() {
+      if (this.sheet === 'sticker') {
+        StickerSheet({
+          library: this.canvasLib(),
+          onPick: (pack: StickerPack, sticker: Sticker) => this.placeSticker(pack, sticker),
+          onClose: () => this.closeSheet()
+        })
+      } else if (this.sheet === 'link' || this.sheet === 'selectionLink' || this.sheet === 'linkedFrom') {
+        LinkSheet({
+          pages: this.pages,
+          currentPage: this.currentPageId(),
+          notebookPath: this.notebookPath,
+          backlinks: this.backlinks,
+          canLink: this.sheet !== 'linkedFrom',
+          onLink: (target: string) => this.addLink(target),
+          onOpenBacklink: (ref: LinkRef) => {
+            this.closeSheet();
+            this.openPath(ref.sourcePath, '');
+          },
+          onClose: () => this.closeSheet()
+        })
+      } else if (this.sheet === 'pdf' && this.controller !== undefined) {
+        PdfExportSheet({
+          layers: this.controller.canvas.layers,
+          pageCount: this.pages.length,
+          onExport: (allPages: boolean, layerIds: string[], tape: boolean) => this.exportPdf(allPages, layerIds, tape),
+          onClose: () => this.closeSheet()
+        })
+      } else if (this.sheet === 'table') {
+        TablePicker({ onPick: (rows: number, cols: number) => this.insertTable(rows, cols) })
+      } else if (this.sheet === 'calendar') {
+        PlannerCalendarSheet({
+          plannerDate: this.plannerDate,
+          onPut: (text: string) => this.putOnPage(text),
+          onClose: () => this.closeSheet()
+        })
+      }
+    }
+    .width('100%')
+  }
+
   // Tools
 
   private pickTool(t: string): void {
     if (t === this.tool && isPenTool(t)) {
       this.penBoxOpen = !this.penBoxOpen;
       this.eraserOpen = false;
+      this.toolPanel = '';
       return;
     }
     if (t === this.tool && t === 'eraser') {
       this.eraserOpen = !this.eraserOpen;
       this.penBoxOpen = false;
+      this.toolPanel = '';
+      this.countMatches();
+      return;
+    }
+    if (t === this.tool && (t === 'shape' || t === 'tape' || t === 'laser')) {
+      this.togglePanel(t === 'shape' ? 'shapes' : t);
       return;
     }
     this.tool = t;
+    if (isArtPen(t)) {
+      this.artPen = t;
+    }
+    this.penBoxOpen = false;
+    this.eraserOpen = false;
+    this.toolPanel = '';
+  }
+
+  private togglePanel(panel: string): void {
+    this.toolPanel = this.toolPanel === panel ? '' : panel;
     this.penBoxOpen = false;
     this.eraserOpen = false;
   }
 
-  /** Colors go to the active pen, or to the ballpoint when the eraser or lasso is active. */
+  private toggleRuler(): void {
+    this.setRuler(this.rulerOn ? '' : 'ruler');
+  }
+
+  private setRuler(kind: string): void {
+    this.settings.ruler = kind.length === 0 ? undefined : defaultRuler(kind, this.handle.visible());
+    this.rulerOn = kind.length > 0;
+    this.canvasChanged();
+  }
+
+  private toggleEraseKind(kind: string): void {
+    const f = this.eraseFilter;
+    const layer = this.controller?.canvas.activeLayer ?? '';
+    const hasLayer = f.layer !== undefined && f.layer !== null && f.layer.length > 0;
+    const next: EraseFilter = {
+      ink: kind === 'ink' ? !f.ink : f.ink,
+      highlights: kind === 'highlights' ? !f.highlights : f.highlights,
+      shapes: kind === 'shapes' ? !f.shapes : f.shapes,
+      tape: kind === 'tape' ? !f.tape : f.tape,
+      color: f.color,
+      layer: kind === 'layer' ? (hasLayer ? undefined : layer) : f.layer
+    };
+    this.eraseFilter = next;
+    this.settings.eraseFilter = next;
+    this.countMatches();
+  }
+
+  private countMatches(): void {
+    this.matchCount = this.controller?.canvas.countMatching(this.eraseFilter) ?? 0;
+  }
+
+  private eraseAll(): void {
+    this.controller?.canvas.eraseAll(this.eraseFilter);
+    this.countMatches();
+  }
+
+  private setAllTape(open: boolean): void {
+    this.handle.input?.tape.setAll(open);
+    this.handle.redraw();
+  }
+
+  /** Colors go to the active pen, or to the ballpoint when another tool is active. */
   private setColor(color: string): void {
     const pen = isPenTool(this.tool) ? this.tool : 'ballpoint';
     const colors = this.penColors.slice();
@@ -437,6 +909,366 @@ export struct NotebookEditor {
 
   private currentWidth(): number {
     return this.penWidths[penIndex(this.penToolForBox())];
+  }
+
+  // Inserts
+
+  private insertImage(): void {
+    pickPhoto(this.settings.optimizeImages).then((picked: PickedImage | undefined) => {
+      const c = this.controller;
+      if (picked === undefined || c === undefined) {
+        return;
+      }
+      const src = c.canvas.addAsset(picked.bytes, picked.ext);
+      if (src.length === 0) {
+        this.toast($r('app.string.toast_failed'));
+        return;
+      }
+      const size = imageSize(picked.width, picked.height, this.currentPageSize()[0]);
+      const at = this.placeFor(size[0], size[1]);
+      c.canvas.addObject(newImage(src, at[0], at[1], size[0], size[1], ''));
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'insert image: %{public}s', e.message);
+      this.toast($r('app.string.toast_failed'));
+    });
+  }
+
+  private placeSticker(pack: StickerPack, sticker: Sticker): void {
+    this.closeSheet();
+    const book = this.controller?.canvas.book;
+    if (book === undefined) {
+      return;
+    }
+    try {
+      const src = book.placeSticker(pack.id, sticker.id);
+      const at = this.placeFor(STICKER_SIZE_PT, STICKER_SIZE_PT);
+      this.controller?.canvas.addObject(newSticker(src, pack.id, sticker.id, at[0], at[1], STICKER_SIZE_PT));
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private insertTable(rows: number, cols: number): void {
+    this.closeSheet();
+    const at = this.placeFor(cols * TABLE_COL_W, rows * TABLE_ROW_H);
+    const rtl = AppSettings.isRtl();
+    const o = this.controller?.canvas.addObject(newTable(rows, cols, at[0], at[1], rtl));
+    if (o !== undefined) {
+      this.pickTool('text');
+    }
+  }
+
+  private insertCheckbox(): void {
+    const at = this.placeFor(CHECKBOX_SIZE_PT, CHECKBOX_SIZE_PT);
+    this.controller?.canvas.addObject(newCheckbox(at[0], at[1], CHECKBOX_SIZE_PT));
+  }
+
+  private insertFrame(): void {
+    const v = this.handle.visible();
+    const r: Rect = { x: v.x + v.width * 0.15, y: v.y + v.height * 0.15, width: v.width * 0.7,
+      height: v.height * 0.7 };
+    this.controller?.canvas.addObject(newFrame(r, this.text($r('app.string.canvas_frame_name'), 'Frame')));
+  }
+
+  /** "Put on page" from the planner calendar: the event as a text line in the visible area. */
+  private putOnPage(text: string): void {
+    this.closeSheet();
+    const at = this.placeFor(220, 24);
+    this.controller?.canvas.addObject(newTextWith(at[0], at[1], 220, text));
+  }
+
+  private placeFor(w: number, h: number): number[] {
+    const size = this.currentPageSize();
+    return placeAt(this.handle.visible(), size[0], size[1], w, h, this.isBoard);
+  }
+
+  private currentPageSize(): number[] {
+    const page = this.pages[this.pageIndex];
+    return page === undefined ? [595.28, 841.89] : [page.width, page.height];
+  }
+
+  private addWhiteboardPage(): void {
+    const c = this.controller;
+    const book = this.canvasBook();
+    if (c === undefined || book === undefined) {
+      return;
+    }
+    try {
+      const page = book.addWhiteboardPage(this.pageIndex + 1);
+      c.refreshPages();
+      c.openPageById(page.id);
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  // Links (PAG-12)
+
+  private addLink(target: string): void {
+    const sheet = this.sheet;
+    this.closeSheet();
+    const c = this.controller;
+    const input = this.handle.input;
+    if (c === undefined) {
+      return;
+    }
+    if (sheet === 'selectionLink' && input !== undefined && input.box !== undefined) {
+      c.canvas.addObject(newLinkArea(input.box, target));
+      return;
+    }
+    const at = this.placeFor(240, 64);
+    c.canvas.addObject(newLinkCard(target, target.replace(/^\[\[/, '').replace(/\]\]$/, ''), at[0], at[1]));
+  }
+
+  private followLink(target: string): void {
+    const t = target.trim();
+    const lib = this.canvasLib();
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) || lib === undefined) {
+      if (/^https?:\/\//i.test(t)) {
+        openWebUrl(getContext(this) as common.UIAbilityContext, t);
+      }
+      return;
+    }
+    try {
+      const link = lib.resolveInkLink(t, this.notebookPath);
+      switch (link.kind) {
+        case 'web':
+          openWebUrl(getContext(this) as common.UIAbilityContext, link.url ?? t);
+          break;
+        case 'page':
+          this.openPath(link.path, link.pageId ?? '');
+          break;
+        case 'note':
+        case 'document':
+          this.openPath(link.path, '');
+          break;
+        default:
+          this.toast($r('app.string.canvas_link_missing'));
+      }
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  /** A page of this notebook opens here with "Back to page N"; anything else goes to the host. */
+  private openPath(path: string, pageId: string): void {
+    const c = this.controller;
+    if (c !== undefined && (path === this.notebookPath || path.length === 0) && pageId.length > 0) {
+      const from = this.pageIndex;
+      if (c.openPageById(pageId)) {
+        this.backIndex = from;
+      }
+      return;
+    }
+    const open = this.onOpenPath;
+    if (open !== undefined) {
+      c?.saveNow();
+      open(path, pageId);
+    } else {
+      this.toast($r('app.string.canvas_link_elsewhere', path));
+    }
+  }
+
+  // Selection actions from the lasso menu
+
+  private selectionAction(action: string): void {
+    const c = this.controller;
+    const input = this.handle.input;
+    if (c === undefined || input === undefined) {
+      return;
+    }
+    switch (action) {
+      case 'sticker':
+        this.startPrompt('sticker', '');
+        break;
+      case 'link':
+        this.openSheet('selectionLink');
+        break;
+      case 'svg':
+        this.copied(copyText(c.canvas.fragmentSvg(c.canvas.copy(input.selection))));
+        break;
+      case 'mermaid':
+        this.copied(copyText(c.canvas.mermaid(input.selection)));
+        break;
+      default:
+        break;
+    }
+  }
+
+  private copied(ok: boolean): void {
+    this.toast(ok ? $r('app.string.canvas_toast_copied') : $r('app.string.toast_failed'));
+  }
+
+  // Text boxes
+
+  private openObject(o: CanvasObject, view: Rect): void {
+    this.editingId = o.id;
+    this.editCell = o.kind === 'table' ? '0:0' : '';
+    this.editX = view.x;
+    this.editY = view.y;
+    this.editW = Math.max(160, view.width);
+  }
+
+  // Sheets and prompts
+
+  private openSheet(sheet: string): void {
+    if (sheet === 'linkedFrom') {
+      const lib = this.canvasLib();
+      try {
+        this.backlinks = lib === undefined ? [] : lib.pageBacklinks(this.notebookPath, this.currentPageId());
+      } catch (e) {
+        this.backlinks = [];
+      }
+    }
+    this.sheet = sheet;
+    this.sheetOpen = true;
+  }
+
+  private closeSheet(): void {
+    this.sheetOpen = false;
+    this.sheet = '';
+  }
+
+  private startPrompt(mode: string, initial: string): void {
+    this.promptInitial = initial;
+    this.prompt = mode;
+  }
+
+  private promptHeading(): ResourceStr {
+    switch (this.prompt) {
+      case 'layer':
+        return $r('app.string.canvas_rename_layer');
+      case 'outlineAdd':
+        return $r('app.string.outline_add');
+      case 'sticker':
+        return $r('app.string.canvas_save_sticker');
+      default:
+        return $r('app.string.rename');
+    }
+  }
+
+  private finishPrompt(name: string): void {
+    const mode = this.prompt;
+    this.prompt = '';
+    const c = this.controller;
+    const title = name.trim();
+    if (c === undefined || title.length === 0) {
+      return;
+    }
+    if (mode === 'layer' && this.promptLayer !== undefined) {
+      const l = this.promptLayer;
+      const info: LayerInfo = {
+        id: l.id, name: title, order: l.order, visible: l.visible, locked: l.locked, opacity: l.opacity,
+        hiddenOnPage: l.hiddenOnPage, deletedAtMs: l.deletedAtMs
+      };
+      c.canvas.layerAction('rename layer', (b: CanvasNotebook) => b.updateLayer(info));
+      this.canvasChanged();
+    } else if (mode === 'outline' && this.promptOutline !== undefined) {
+      const o = this.promptOutline;
+      const item: OutlineItem = {
+        id: o.id, title: title, pageId: o.pageId, y: o.y, parent: o.parent, order: o.order, pageDeleted: o.pageDeleted
+      };
+      c.canvas.outlineAction('rename outline', (b: CanvasNotebook) => b.updateOutline(item));
+      this.canvasRev++;
+    } else if (mode === 'outlineAdd') {
+      const y = Math.max(0, this.handle.visible().y);
+      const pageId = this.currentPageId();
+      c.canvas.outlineAction('add outline', (b: CanvasNotebook) => {
+        b.addOutline(title, pageId, y, '');
+      });
+      this.canvasRev++;
+    } else if (mode === 'sticker') {
+      this.saveSticker(title);
+    }
+  }
+
+  private saveSticker(name: string): void {
+    const lib = this.canvasLib();
+    const input = this.handle.input;
+    if (lib === undefined || input === undefined) {
+      return;
+    }
+    try {
+      lib.stickerFromSelection(this.notebookId, this.currentPageId(), input.selection, name, MY_STICKERS);
+      this.toast($r('app.string.canvas_toast_sticker_saved'));
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private exportPdf(allPages: boolean, layerIds: string[], tape: boolean): void {
+    this.closeSheet();
+    const book = this.canvasBook();
+    if (book === undefined) {
+      return;
+    }
+    const pageIds = allPages ? this.pages.map((p: PageSummary) => p.id) : [this.currentPageId()];
+    this.controller?.saveNow();
+    savePdf(getContext(this) as common.UIAbilityContext, this.title.length > 0 ? this.title : 'Notebook',
+      (path: string) => book.exportPdf(path, pageIds, layerIds, tape)).then((saved: boolean) => {
+      if (saved) {
+        this.toast($r('app.string.canvas_toast_exported'));
+      }
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'export pdf: %{public}s', e.message);
+      this.toast($r('app.string.toast_failed'));
+    });
+  }
+
+  // Read mode, lock and planners
+
+  private toggleReadMode(): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    c.canvas.readMode = !c.canvas.readMode;
+    this.readMode = c.canvas.readMode;
+    this.closePanels();
+    this.toast(this.readMode ? $r('app.string.canvas_toast_read_on') : $r('app.string.canvas_toast_read_off'));
+    this.canvasChanged();
+  }
+
+  private togglePageLock(): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    c.canvas.setPageLocked(!c.canvas.pageLocked);
+    c.refreshPages();
+    this.canvasChanged();
+  }
+
+  private opensInRead(): boolean {
+    const book = this.canvasBook();
+    try {
+      return book !== undefined && book.openInRead();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** "Today" on a planner (PAG-22): the day page, else the month. */
+  private plannerToday(): void {
+    const book = this.canvasBook();
+    const c = this.controller;
+    if (book === undefined || c === undefined) {
+      return;
+    }
+    const today = new Date();
+    const keys = [dayKey(today), dayKey(today).substring(0, 7), `${today.getFullYear()}`];
+    try {
+      for (const k of keys) {
+        const id = book.plannerPage(k);
+        if (id !== undefined && id !== null && id.length > 0) {
+          c.openPageById(id);
+          return;
+        }
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'planner today: %{public}s', (e as Error).message);
+    }
+    this.toast($r('app.string.planner_no_today'));
   }
 
   // Pages
@@ -501,19 +1333,26 @@ export struct NotebookEditor {
     if (id === 'togglePages') {
       return this.panelOpen && this.usesPanel();
     }
+    if (id === 'readMode') {
+      return this.readMode;
+    }
     return id === 'bookmark' && this.isBookmarked();
   }
 
   private barEnabled(id: string): boolean {
     if (id === 'undo') {
-      return this.canUndo;
+      return this.canUndo && !this.readMode;
     }
-    return id === 'redo' ? this.canRedo : true;
+    if (id === 'redo') {
+      return this.canRedo && !this.readMode;
+    }
+    return true;
   }
 
   private closePanels(): void {
     this.penBoxOpen = false;
     this.eraserOpen = false;
+    this.toolPanel = '';
   }
 
   private undo(): void {
@@ -529,6 +1368,12 @@ export struct NotebookEditor {
     this.onClose();
   }
 
+  /** Settings, layers or the lock changed: redraw the page and refresh the panels. */
+  private canvasChanged(): void {
+    this.canvasRev++;
+    this.handle.redraw();
+  }
+
   private syncState(): void {
     const c = this.controller;
     if (c === undefined) {
@@ -538,15 +1383,39 @@ export struct NotebookEditor {
     this.pageIndex = c.pageIndex;
     this.canUndo = c.canUndo;
     this.canRedo = c.canRedo;
+    this.readMode = c.canvas.readMode;
+    this.pageLocked = c.canvas.pageLocked;
+    this.isBoard = c.canvas.pageKind === 'whiteboard';
     const page = c.currentPage;
+    const m4 = page as PageSummaryM4 | undefined;
+    this.plannerDate = m4 !== undefined && typeof m4.plannerDate === 'string' ? m4.plannerDate : '';
     if (page !== undefined && page.id !== this.reportedPage) {
       this.reportedPage = page.id;
       SyncCenter.setPosition(this.notebookPath, page.id);
+      if (this.backIndex === this.pageIndex) {
+        this.backIndex = -1;
+      }
     }
+  }
+
+  private canvasLib(): CanvasLibrary | undefined {
+    return canvasLibraryOf(this.library);
+  }
+
+  private canvasBook(): CanvasNotebook | undefined {
+    return this.controller?.canvas.book;
   }
 
   private usesPanel(): boolean {
     return this.breakpoint !== Breakpoints.SM;
+  }
+
+  private text(res: Resource, fallback: string): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(res.id);
+    } catch (e) {
+      return fallback;
+    }
   }
 
   private toast(message: ResourceStr): void {

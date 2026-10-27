@@ -28,6 +28,7 @@ import {
   PairingOffer,
   PairingRequest,
   PenPreset,
+  PenTool,
   Rect,
   SearchHit,
   SortOrder,
@@ -38,6 +39,46 @@ import {
   Transport,
   TrashEntry
 } from 'libinkstead_ohos.so';
+import {
+  Anchor,
+  CanvasLibrary,
+  CanvasNotebook,
+  CanvasObject,
+  CanvasPage,
+  CanvasTool,
+  CommitOptions,
+  CommitResult,
+  ConnectorEnd,
+  emptyChange,
+  emptySelection,
+  EraseFilter,
+  InkBlockInfo,
+  LayerInfo,
+  LinkTarget,
+  Measurement,
+  noFilter,
+  ObjectKind,
+  OutlineItem,
+  PageChangeM4,
+  PageSummaryM4,
+  PenStyle,
+  PlannerSpec,
+  SelectKinds,
+  Selection,
+  selectionSize,
+  ShapeFit,
+  SnapResult,
+  Sticker,
+  StickerPack,
+  StrokeViewM4,
+  TemplateArt
+} from '../canvas/CanvasApi';
+import { jArr, jBool, Json, jNum, jNums, jObj, jStr, parseJson, tableOf } from '../canvas/CanvasObjects';
+import { keyBetween } from '../canvas/OrderKey';
+import { rotationAbout } from '../canvas/SelectionMath';
+import { shapeOutline } from '../canvas/ShapeCatalog';
+import { fitClosed, outlinePoints } from '../canvas/StubShapes';
+import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 import { stubDocument } from './StubDocument';
@@ -150,32 +191,188 @@ function boundsOf(points: InkPoint[]): Rect {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+// M4: the stub fakes one layer per notebook to start with, objects with the PAG-19 base fields,
+// and shapes as strokes with a `shape` field. Notebooks from withSamples get one text box and one
+// shape on every page, so the canvas can be tried without the core.
+
+const MAIN_LAYER = 'l-main';
+
+function pointsCopy(points: InkPoint[]): InkPoint[] {
+  return points.map((p: InkPoint): InkPoint => {
+    return { x: p.x, y: p.y, pressure: p.pressure, altitude: p.altitude, azimuth: p.azimuth, tMs: p.tMs };
+  });
+}
+
+function movedPoints(points: InkPoint[], m: Affine): InkPoint[] {
+  return points.map((p: InkPoint): InkPoint => {
+    const q = applyAffine(m, p.x, p.y);
+    return { x: q[0], y: q[1], pressure: p.pressure, altitude: p.altitude, azimuth: p.azimuth, tMs: p.tMs };
+  });
+}
+
 class StubStroke {
   id: string;
   style: StrokeStyle;
   points: InkPoint[];
+  tool: CanvasTool;
+  layer: string = MAIN_LAYER;
+  z: string = 'a0';
+  shape: string | undefined = undefined;
+  closedShape: boolean = false;
+  fill: string | undefined = undefined;
+  pattern: string | undefined = undefined;
+  mirrorOf: string | undefined = undefined;
+  group: string | undefined = undefined;
+  /** Points before Restyle or straighten, until the notebook closes (PEN-27). */
+  original: InkPoint[] | undefined = undefined;
 
   constructor(id: string, style: StrokeStyle, points: InkPoint[]) {
     this.id = id;
     this.style = style;
     this.points = points;
+    this.tool = style.tool;
   }
 
-  view(): StrokeView {
+  /** A copy with a new id, points and style, keeping the M4 fields. */
+  derive(id: string, points: InkPoint[], style: StrokeStyle): StubStroke {
+    const s = new StubStroke(id, style, points);
+    s.tool = this.tool;
+    s.layer = this.layer;
+    s.z = this.z;
+    s.shape = this.shape;
+    s.closedShape = this.closedShape;
+    s.fill = this.fill;
+    s.pattern = this.pattern;
+    s.mirrorOf = this.mirrorOf;
+    s.group = this.group;
+    s.original = this.original;
+    return s;
+  }
+
+  isHighlight(): boolean {
+    return (this.tool as string) === 'highlighter';
+  }
+
+  isTape(): boolean {
+    return (this.tool as string) === 'tape';
+  }
+
+  view(): StrokeViewM4 {
+    const outlineStyle: StrokeStyle = this.shape !== undefined || this.isTape() ?
+      { tool: 'highlighter', color: this.style.color, width: this.style.width } : this.style;
+    const pts = this.closedShape && this.points.length > 2 ?
+      this.points.concat([this.points[0], this.points[1 % this.points.length]]) : this.points;
+    const fillOutline: number[] = [];
+    if (this.fill !== undefined) {
+      for (const p of this.points) {
+        fillOutline.push(p.x, p.y);
+      }
+    }
     return {
       id: this.id,
-      style: this.style,
+      style: { tool: this.tool as PenTool, color: this.style.color, width: this.style.width },
       bbox: boundsOf(this.points),
-      outline: stubOutline(this.style, this.points),
-      opacity: stubOpacity(this.style.tool)
+      outline: stubOutline(outlineStyle, pts),
+      opacity: this.isTape() ? 0.92 : stubOpacity(this.tool),
+      layer: this.layer,
+      z: this.z,
+      shape: this.shape ?? null,
+      fillOutline: fillOutline,
+      fillColor: this.fill ?? null,
+      pattern: this.pattern ?? null,
+      mirrorOf: this.mirrorOf ?? null,
+      group: this.group ?? null
     };
+  }
+
+  /** Length of the line in pt. */
+  length(): number {
+    let len = 0;
+    for (let i = 1; i < this.points.length; i++) {
+      len += Math.hypot(this.points[i].x - this.points[i - 1].x, this.points[i].y - this.points[i - 1].y);
+    }
+    return len;
   }
 }
 
-/** One undo step: strokes it removed and strokes it added. */
+/** An object (PAG-19): the whole JSON, with the base fields read from it. */
+class StubObject {
+  data: Json;
+
+  constructor(data: Json) {
+    this.data = data;
+  }
+
+  get id(): string {
+    return jStr(this.data, 'id', '');
+  }
+
+  get layer(): string {
+    return jStr(this.data, 'layer', MAIN_LAYER);
+  }
+
+  get locked(): boolean {
+    return jBool(this.data, 'locked', false);
+  }
+
+  get type(): string {
+    return jStr(this.data, 'type', 'unknown');
+  }
+
+  rect(): Rect {
+    const h = jNum(this.data, 'h', -1);
+    return { x: jNum(this.data, 'x', 0), y: jNum(this.data, 'y', 0), width: jNum(this.data, 'w', 0),
+      height: h < 0 ? 24 : h };
+  }
+
+  /** A copy with fields replaced (an RFC 7386 merge patch). */
+  patched(patch: Json): StubObject {
+    return new StubObject(mergePatch(this.data, patch));
+  }
+}
+
+function isPlainObject(v: Object | null | undefined): boolean {
+  return v !== undefined && v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** RFC 7386: null removes a field, objects merge, everything else replaces. */
+export function mergePatch(target: Json, patch: Json): Json {
+  const out: Json = {};
+  const patchKeys = Object.keys(patch);
+  for (const k of Object.keys(target)) {
+    if (patchKeys.indexOf(k) < 0) {
+      out[k] = target[k];
+      continue;
+    }
+    const pv = patch[k];
+    if (pv === null || pv === undefined) {
+      continue;
+    }
+    const tv = target[k];
+    out[k] = isPlainObject(pv) && isPlainObject(tv) ? mergePatch(tv as Json, pv as Json) : pv;
+  }
+  const targetKeys = Object.keys(target);
+  for (const k of patchKeys) {
+    const pv = patch[k];
+    if (targetKeys.indexOf(k) < 0 && pv !== null && pv !== undefined) {
+      const empty: Json = {};
+      out[k] = isPlainObject(pv) ? mergePatch(empty, pv as Json) : pv;
+    }
+  }
+  return out;
+}
+
+/** One undo step: strokes and objects it removed and added. */
 class StubEdit {
   removed: StubStroke[] = [];
   added: StubStroke[] = [];
+  removedObjects: StubObject[] = [];
+  addedObjects: StubObject[] = [];
+
+  isEmpty(): boolean {
+    return this.removed.length === 0 && this.added.length === 0 && this.removedObjects.length === 0 &&
+      this.addedObjects.length === 0;
+  }
 }
 
 class StubPageData {
@@ -184,31 +381,110 @@ class StubPageData {
   bookmarked: boolean = false;
   modifiedMs: number = Date.now();
   strokes: StubStroke[] = [];
+  objects: StubObject[] = [];
+  /** paper or whiteboard */
+  kind: string = 'paper';
+  locked: boolean = false;
+  plannerDate: string | undefined = undefined;
+  width: number = A4_WIDTH;
+  height: number = A4_HEIGHT;
 
   constructor(id: string, template: string) {
     this.id = id;
     this.template = template;
   }
+
+  /** The highest z on the page, '' when empty. */
+  topZ(): string {
+    let top = '';
+    for (const s of this.strokes) {
+      top = s.z > top ? s.z : top;
+    }
+    for (const o of this.objects) {
+      const z = jStr(o.data, 'z', '');
+      top = z > top ? z : top;
+    }
+    return top;
+  }
+
+  bottomZ(): string {
+    let bottom = '';
+    for (const s of this.strokes) {
+      bottom = bottom.length === 0 || s.z < bottom ? s.z : bottom;
+    }
+    for (const o of this.objects) {
+      const z = jStr(o.data, 'z', '');
+      bottom = bottom.length === 0 || (z.length > 0 && z < bottom) ? z : bottom;
+    }
+    return bottom;
+  }
 }
 
-function changeOf(edit: StubEdit, reverse: boolean): PageChange {
+function changeOf(edit: StubEdit, reverse: boolean, page: StubPage): PageChangeM4 {
   const removed = reverse ? edit.added : edit.removed;
   const added = reverse ? edit.removed : edit.added;
+  const removedObjects = reverse ? edit.addedObjects : edit.removedObjects;
+  const addedObjects = reverse ? edit.removedObjects : edit.addedObjects;
   return {
     added: added.map((s: StubStroke) => s.view()),
-    removed: removed.map((s: StubStroke) => s.id)
+    removed: removed.map((s: StubStroke) => s.id),
+    addedObjects: addedObjects.map((o: StubObject) => page.objectView(o)),
+    removedObjects: removedObjects.map((o: StubObject) => o.id)
   };
 }
 
-class StubPage implements InkPage {
+/** Anchor points of a rectangle: side midpoints and corners (PAG-21). */
+function rectAnchors(r: Rect): Anchor[] {
+  const x1 = r.x + r.width;
+  const y1 = r.y + r.height;
+  const mx = r.x + r.width / 2;
+  const my = r.y + r.height / 2;
+  return [
+    { name: 'top', x: mx, y: r.y }, { name: 'right', x: x1, y: my }, { name: 'bottom', x: mx, y: y1 },
+    { name: 'left', x: r.x, y: my }, { name: 'topLeft', x: r.x, y: r.y }, { name: 'topRight', x: x1, y: r.y },
+    { name: 'bottomRight', x: x1, y: y1 }, { name: 'bottomLeft', x: r.x, y: y1 }
+  ];
+}
+
+function routePath(ax: number, ay: number, bx: number, by: number, route: string): number[] {
+  if (route === 'straight') {
+    return [ax, ay, bx, by];
+  }
+  if (route === 'curved') {
+    const out: number[] = [];
+    const mx = (ax + bx) / 2;
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const u = 1 - t;
+      // Cubic with handles at the middle x, level with each end.
+      out.push(u * u * u * ax + 3 * u * u * t * mx + 3 * u * t * t * mx + t * t * t * bx,
+        u * u * u * ay + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * by);
+    }
+    return out;
+  }
+  const mx = (ax + bx) / 2;
+  return [ax, ay, mx, ay, mx, by, bx, by];
+}
+
+/** Simple color distance on "#RRGGBB": close colors count as the same (PEN-11, about ΔE 5). */
+function sameColor(a: string, b: string): boolean {
+  const ch = (s: string, i: number): number => parseInt(s.substring(i, i + 2), 16);
+  const x = a.startsWith('#') ? a.substring(1) : a;
+  const y = b.startsWith('#') ? b.substring(1) : b;
+  return Math.abs(ch(x, 0) - ch(y, 0)) + Math.abs(ch(x, 2) - ch(y, 2)) + Math.abs(ch(x, 4) - ch(y, 4)) <= 24;
+}
+
+class StubPage implements InkPage, CanvasPage {
   private data: StubPageData;
   private book: StubNotebook;
   private undoStack: StubEdit[] = [];
   private redoStack: StubEdit[] = [];
+  private activeLayer: string = MAIN_LAYER;
 
   constructor(book: StubNotebook, data: StubPageData) {
     this.book = book;
     this.data = data;
+    this.activeLayer = book.topLayerId();
   }
 
   summary(): PageSummary {
@@ -220,59 +496,25 @@ class StubPage implements InkPage {
   }
 
   addStroke(style: StrokeStyle, points: InkPoint[]): StrokeView {
-    const stroke = new StubStroke(newId('s'), style, points.slice());
+    const stroke = this.newStroke(style.tool, style, points.slice());
     const edit = new StubEdit();
     edit.added.push(stroke);
-    this.commit(edit);
+    this.commitEdit(edit);
     return stroke.view();
   }
 
   eraseStrokesAt(path: InkPoint[], radius: number): PageChange {
-    const edit = new StubEdit();
-    for (const s of this.data.strokes) {
-      if (this.touches(s, path, radius + s.style.width / 2)) {
-        edit.removed.push(s);
-      }
-    }
-    return this.commit(edit);
+    return this.eraseStrokesFiltered(path, radius, noFilter());
   }
 
   erasePartial(path: InkPoint[], radius: number): PageChange {
-    const edit = new StubEdit();
-    for (const s of this.data.strokes) {
-      const reach = radius + s.style.width / 2;
-      if (!this.touches(s, path, reach)) {
-        continue;
-      }
-      edit.removed.push(s);
-      let run: InkPoint[] = [];
-      for (const p of s.points) {
-        if (this.near(p, path, reach)) {
-          if (run.length > 1) {
-            edit.added.push(new StubStroke(newId('s'), s.style, run));
-          }
-          run = [];
-        } else {
-          run.push(p);
-        }
-      }
-      if (run.length > 1) {
-        edit.added.push(new StubStroke(newId('s'), s.style, run));
-      }
-    }
-    return this.commit(edit);
+    return this.erasePartialFiltered(path, radius, noFilter());
   }
 
   selectLasso(polygon: number[]): string[] {
     const ids: string[] = [];
     for (const s of this.data.strokes) {
-      let inside = 0;
-      for (const p of s.points) {
-        if (pointInPolygon(p.x, p.y, polygon)) {
-          inside++;
-        }
-      }
-      if (s.points.length > 0 && inside / s.points.length >= 0.7) {
+      if (this.editable(s.layer) && this.mostlyInside(s, polygon)) {
         ids.push(s.id);
       }
     }
@@ -280,28 +522,7 @@ class StubPage implements InkPage {
   }
 
   transform(ids: string[], m: Affine): PageChange {
-    const edit = new StubEdit();
-    for (const s of this.data.strokes) {
-      if (ids.indexOf(s.id) < 0) {
-        continue;
-      }
-      edit.removed.push(s);
-      const moved = s.points.map((p: InkPoint): InkPoint => {
-        const q = applyAffine(m, p.x, p.y);
-        return {
-          x: q[0],
-          y: q[1],
-          pressure: p.pressure,
-          altitude: p.altitude,
-          azimuth: p.azimuth,
-          tMs: p.tMs
-        };
-      });
-      const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
-      const style: StrokeStyle = { tool: s.style.tool, color: s.style.color, width: s.style.width * scale };
-      edit.added.push(new StubStroke(newId('s'), style, moved));
-    }
-    return this.commit(edit);
+    return this.transformItems({ strokes: ids, objects: [], lockedSkipped: 0 }, m);
   }
 
   delete(ids: string[]): PageChange {
@@ -311,27 +532,32 @@ class StubPage implements InkPage {
         edit.removed.push(s);
       }
     }
-    return this.commit(edit);
+    for (const o of this.data.objects) {
+      if (ids.indexOf(o.id) >= 0 && !o.locked) {
+        edit.removedObjects.push(o);
+      }
+    }
+    return this.commitEdit(edit);
   }
 
   undo(): PageChange {
     const edit = this.undoStack.pop();
     if (edit === undefined) {
-      return { added: [], removed: [] };
+      return emptyChange();
     }
     this.apply(edit, true);
     this.redoStack.push(edit);
-    return changeOf(edit, true);
+    return changeOf(edit, true, this);
   }
 
   redo(): PageChange {
     const edit = this.redoStack.pop();
     if (edit === undefined) {
-      return { added: [], removed: [] };
+      return emptyChange();
     }
     this.apply(edit, false);
     this.undoStack.push(edit);
-    return changeOf(edit, false);
+    return changeOf(edit, false, this);
   }
 
   canUndo(): boolean {
@@ -348,17 +574,1018 @@ class StubPage implements InkPage {
 
   /** The stub is a single device, so nothing ever arrives from elsewhere. */
   takeRemoteChange(): PageChange {
-    return { added: [], removed: [] };
+    return emptyChange();
   }
 
-  private commit(edit: StubEdit): PageChange {
-    if (edit.removed.length === 0 && edit.added.length === 0) {
-      return { added: [], removed: [] };
+  // M4: commit, shapes and measuring
+
+  commit(style: PenStyle, points: InkPoint[], opts: CommitOptions): CommitResult {
+    const edit = new StubEdit();
+    let kind = 'stroke';
+    let pts = pointsCopy(points);
+    const ruler = opts.ruler;
+    if (ruler !== undefined && ruler !== null && pts.length > 1) {
+      const ruled = alongRuler(pts, ruler);
+      if (ruled.length > 0) {
+        pts = ruled;
+        kind = 'ruled';
+      }
+    }
+    if (kind === 'stroke' && opts.scribble && (style.tool as string) !== 'highlighter' && this.isScribble(pts)) {
+      for (const s of this.data.strokes) {
+        if (this.editable(s.layer) && this.coveredBy(s, pts, Math.max(4, style.width * 2)) >= 0.3) {
+          edit.removed.push(s);
+        }
+      }
+      if (edit.removed.length > 0) {
+        const change = this.commitEdit(edit);
+        return { change: change, kind: 'scribble', lengthPt: 0 };
+      }
+    }
+    const stroke = this.newStroke(style.tool, this.strokeStyleOf(style), pts);
+    stroke.pattern = (style.tool as string) === 'tape' ? style.pattern : undefined;
+    if (kind === 'ruled') {
+      const n = pts.length - 1;
+      stroke.shape = `{"type":"line","points":[[${pts[0].x},${pts[0].y}],[${pts[n].x},${pts[n].y}]]}`;
+    }
+    edit.added.push(stroke);
+    const mirror = opts.mirror;
+    if (mirror !== undefined && mirror !== null) {
+      const group = newId('g');
+      stroke.group = group;
+      const copies: InkPoint[][] = [[], [], []];
+      for (const p of pts) {
+        const q = mirrorPoints(mirror, p.x, p.y);
+        for (let i = 0; i * 2 + 1 < q.length; i++) {
+          copies[i].push({ x: q[2 * i], y: q[2 * i + 1], pressure: p.pressure, altitude: p.altitude,
+            azimuth: p.azimuth, tMs: p.tMs });
+        }
+      }
+      for (const c of copies) {
+        if (c.length > 0) {
+          const twin = stroke.derive(newId('s'), c, stroke.style);
+          twin.mirrorOf = stroke.id;
+          twin.z = keyBetween(this.data.topZ() > stroke.z ? this.data.topZ() : stroke.z, '');
+          edit.added.push(twin);
+        }
+      }
+    }
+    const change = this.commitEdit(edit);
+    return { change: change, kind: kind, lengthPt: stroke.length() };
+  }
+
+  addShape(style: PenStyle, fit: ShapeFit): PageChangeM4 {
+    const closed = fitClosed(fit);
+    const stroke = this.newStroke(style.tool, this.strokeStyleOf(style), outlinePoints(fit.outline, false));
+    stroke.shape = fit.params;
+    stroke.closedShape = closed;
+    stroke.fill = closed && style.fill !== undefined && style.fill !== null ? style.fill : undefined;
+    const edit = new StubEdit();
+    edit.added.push(stroke);
+    return this.commitEdit(edit);
+  }
+
+  measure(ids: string[], scale: number): Measurement | null {
+    const picked = this.data.strokes.filter((s: StubStroke) => ids.indexOf(s.id) >= 0);
+    if (picked.length === 0) {
+      return null;
+    }
+    const s = picked[0];
+    const k = Math.max(1e-6, scale);
+    if (s.closedShape) {
+      let area = 0;
+      const p = s.points;
+      for (let i = 0; i < p.length; i++) {
+        const q = p[(i + 1) % p.length];
+        area += p[i].x * q.y - q.x * p[i].y;
+      }
+      const cm2 = Math.abs(area) / 2 / (CM_PT * CM_PT) * k * k;
+      return { kind: 'area', value: cm2, label: `${cm2.toFixed(1)} cm²` };
+    }
+    const cm = s.length() / CM_PT * k;
+    return { kind: 'length', value: cm, label: `${cm.toFixed(1)} cm` };
+  }
+
+  // M4: objects
+
+  objects(): CanvasObject[] {
+    return this.data.objects.map((o: StubObject) => this.objectView(o));
+  }
+
+  objectsIn(rect: Rect): CanvasObject[] {
+    return this.data.objects.filter((o: StubObject) => rectsMeet(o.rect(), rect))
+      .map((o: StubObject) => this.objectView(o));
+  }
+
+  strokesIn(rect: Rect): StrokeViewM4[] {
+    return this.data.strokes.filter((s: StubStroke) => rectsMeet(boundsOf(s.points), rect))
+      .map((s: StubStroke) => s.view());
+  }
+
+  addObject(json: string): CanvasObject {
+    const data = parseJson(json);
+    const fresh: Json = {};
+    fresh['id'] = newId('o');
+    fresh['layer'] = this.activeLayer;
+    fresh['z'] = keyBetween(this.data.topZ(), '');
+    fresh['rot'] = 0;
+    const o = new StubObject(mergePatch(mergePatch(fresh, data), this.idPatch(fresh)));
+    const edit = new StubEdit();
+    edit.addedObjects.push(o);
+    this.commitEdit(edit);
+    return this.objectView(o);
+  }
+
+  updateObject(id: string, patch: string): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || (o.locked && patch.indexOf('"locked"') < 0)) {
+      return emptyChange();
+    }
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    edit.addedObjects.push(o.patched(parseJson(patch)));
+    return this.commitEdit(edit);
+  }
+
+  objectText(id: string, cell: string | null | undefined): string {
+    const o = this.objectById(id);
+    if (o === undefined) {
+      return '';
+    }
+    if (cell !== undefined && cell !== null) {
+      return tableOf(o.data).cells.get(cell) ?? '';
+    }
+    return jStr(o.data, 'md', jStr(o.data, 'label', ''));
+  }
+
+  editObjectText(id: string, cell: string | null | undefined, start: number, len: number,
+    text: string): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || o.locked) {
+      return emptyChange();
+    }
+    const old = this.objectText(id, cell);
+    const s = Math.max(0, Math.min(old.length, start));
+    const next = old.substring(0, s) + text + old.substring(Math.min(old.length, s + len));
+    const patch: Json = {};
+    if (cell !== undefined && cell !== null) {
+      const cells: Json = {};
+      const value: Json = {};
+      value['md'] = next;
+      cells[cell] = value;
+      patch['cells'] = cells;
+    } else {
+      patch[o.type === 'connector' ? 'label' : 'md'] = next;
+    }
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    edit.addedObjects.push(o.patched(patch));
+    return this.commitEdit(edit);
+  }
+
+  toggleCheckbox(id: string): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || o.type !== 'checkbox' || o.locked) {
+      return emptyChange();
+    }
+    const patch: Json = {};
+    patch['checked'] = !jBool(o.data, 'checked', false);
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    edit.addedObjects.push(o.patched(patch));
+    return this.commitEdit(edit);
+  }
+
+  tableEdit(id: string, op: string, index: number, to: number): PageChangeM4 {
+    const o = this.objectById(id);
+    if (o === undefined || o.type !== 'table' || o.locked) {
+      return emptyChange();
+    }
+    const rows: Object[] = jArr(o.data, 'rows').slice();
+    const cols: Object[] = jArr(o.data, 'cols').slice();
+    const cells = jObj(o.data, 'cells');
+    const keep: Json = {};
+    const isRow = op.endsWith('Row');
+    const list = isRow ? rows : cols;
+    const at = Math.max(0, Math.min(list.length, index));
+    if (op.startsWith('insert')) {
+      const entry: Json = {};
+      entry['id'] = newId(isRow ? 'r' : 'c');
+      entry[isRow ? 'h' : 'w'] = isRow ? 28 : 120;
+      list.splice(at, 0, entry);
+    } else if (op.startsWith('delete')) {
+      if (list.length <= 1 || at >= list.length) {
+        return emptyChange();
+      }
+      const gone = jStr(list[at] as Json, 'id', '');
+      list.splice(at, 1);
+      for (const k of Object.keys(cells)) {
+        const parts = k.split(':');
+        if ((isRow ? parts[0] : parts[1]) !== gone) {
+          keep[k] = cells[k];
+        }
+      }
+    } else if (op.startsWith('move')) {
+      if (at >= list.length) {
+        return emptyChange();
+      }
+      const moved = list.splice(at, 1)[0];
+      list.splice(Math.max(0, Math.min(list.length, to)), 0, moved);
+    }
+    const next: Json = {};
+    for (const k of Object.keys(o.data)) {
+      next[k] = o.data[k];
+    }
+    next['rows'] = rows;
+    next['cols'] = cols;
+    next['cells'] = op.startsWith('delete') ? keep : cells;
+    const t = tableOf(next);
+    next['w'] = t.width();
+    next['h'] = t.height();
+    const edit = new StubEdit();
+    edit.removedObjects.push(o);
+    edit.addedObjects.push(new StubObject(next));
+    return this.commitEdit(edit);
+  }
+
+  tableMarkdown(id: string): string {
+    const o = this.objectById(id);
+    if (o === undefined) {
+      return '';
+    }
+    const t = tableOf(o.data);
+    const lines: string[] = [];
+    for (let r = 0; r < t.rows.length; r++) {
+      const cells: string[] = [];
+      for (let c = 0; c < t.cols.length; c++) {
+        cells.push(t.text(r, c).replace(/\|/g, '\\|').replace(/\n/g, ' '));
+      }
+      lines.push(`| ${cells.join(' | ')} |`);
+      if (r === 0) {
+        lines.push(`|${t.cols.map(() => ' --- ').join('|')}|`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  tableTsv(id: string): string {
+    const o = this.objectById(id);
+    if (o === undefined) {
+      return '';
+    }
+    const t = tableOf(o.data);
+    const lines: string[] = [];
+    for (let r = 0; r < t.rows.length; r++) {
+      const cells: string[] = [];
+      for (let c = 0; c < t.cols.length; c++) {
+        cells.push(t.text(r, c).replace(/[\t\n]/g, ' '));
+      }
+      lines.push(cells.join('\t'));
+    }
+    return lines.join('\n');
+  }
+
+  anchors(id: string): Anchor[] {
+    const o = this.objectById(id);
+    if (o !== undefined) {
+      return rectAnchors(o.rect());
+    }
+    const s = this.data.strokes.find((st: StubStroke) => st.id === id);
+    return s === undefined ? [] : rectAnchors(boundsOf(s.points));
+  }
+
+  connect(from: ConnectorEnd, to: ConnectorEnd, route: string, heads: string): CanvasObject {
+    const end = (e: ConnectorEnd): Json => {
+      const j: Json = {};
+      if (e.objectId !== undefined && e.objectId !== null && e.objectId.length > 0) {
+        j['object'] = e.objectId;
+        j['anchor'] = e.anchor;
+      } else {
+        j['point'] = [e.x, e.y];
+      }
+      return j;
+    };
+    const data: Json = {};
+    data['type'] = 'connector';
+    data['from'] = end(from);
+    data['to'] = end(to);
+    data['route'] = route;
+    data['radius'] = 6;
+    data['heads'] = heads;
+    data['waypoints'] = [] as Object[];
+    data['x'] = Math.min(from.x, to.x);
+    data['y'] = Math.min(from.y, to.y);
+    data['w'] = Math.abs(to.x - from.x);
+    data['h'] = Math.abs(to.y - from.y);
+    return this.addObject(JSON.stringify(data));
+  }
+
+  mermaid(sel: Selection): string {
+    const lines: string[] = ['flowchart LR'];
+    const names = new Map<string, string>();
+    const node = (id: string): string => {
+      const known = names.get(id);
+      if (known !== undefined) {
+        return known;
+      }
+      const name = `n${names.size + 1}`;
+      names.set(id, name);
+      const o = this.objectById(id);
+      const label = o === undefined ? name : jStr(o.data, 'md', name).split('\n')[0].replace(/"/g, '\'');
+      lines.push(`  ${name}["${label.length > 0 ? label : name}"]`);
+      return name;
+    };
+    for (const id of sel.objects) {
+      const o = this.objectById(id);
+      if (o === undefined || o.type !== 'connector') {
+        continue;
+      }
+      const a = jStr(jObj(o.data, 'from'), 'object', '');
+      const b = jStr(jObj(o.data, 'to'), 'object', '');
+      if (a.length > 0 && b.length > 0) {
+        const label = jStr(o.data, 'label', '');
+        const arrow = jStr(o.data, 'heads', 'end') === 'none' ? '---' : '-->';
+        lines.push(`  ${node(a)} ${arrow}${label.length > 0 ? `|${label}|` : ''} ${node(b)}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  // M4: selecting
+
+  select(polygon: number[], mostly: boolean, kinds: SelectKinds): Selection {
+    const sel = emptySelection();
+    for (const s of this.data.strokes) {
+      if (this.editable(s.layer) && this.kindAllowed(s, kinds) &&
+        (mostly ? this.mostlyInside(s, polygon) : this.anyInside(s, polygon))) {
+        sel.strokes.push(s.id);
+      }
+    }
+    for (const o of this.data.objects) {
+      if (!this.editable(o.layer) || !this.objectKindAllowed(o, kinds)) {
+        continue;
+      }
+      const r = o.rect();
+      if (pointInPolygon(r.x + r.width / 2, r.y + r.height / 2, polygon)) {
+        if (o.locked) {
+          sel.lockedSkipped++;
+        } else {
+          sel.objects.push(o.id);
+        }
+      }
+    }
+    return this.withGroups(sel);
+  }
+
+  selectRect(rect: Rect, mostly: boolean, kinds: SelectKinds): Selection {
+    const x1 = rect.x + rect.width;
+    const y1 = rect.y + rect.height;
+    return this.select([rect.x, rect.y, x1, rect.y, x1, y1, rect.x, y1], mostly, kinds);
+  }
+
+  hit(x: number, y: number, r: number): Selection {
+    const sel = emptySelection();
+    for (let i = this.data.objects.length - 1; i >= 0; i--) {
+      const o = this.data.objects[i];
+      const b = o.rect();
+      if (this.editable(o.layer) && x >= b.x - r && x <= b.x + b.width + r && y >= b.y - r && y <= b.y + b.height + r) {
+        if (o.locked) {
+          sel.lockedSkipped++;
+          return sel;
+        }
+        sel.objects.push(o.id);
+        return this.withGroups(sel);
+      }
+    }
+    for (let i = this.data.strokes.length - 1; i >= 0; i--) {
+      const s = this.data.strokes[i];
+      if (this.editable(s.layer) && this.touches(s, [{ x: x, y: y, pressure: 0, altitude: 0, azimuth: 0, tMs: 0 }],
+        r + s.style.width / 2)) {
+        sel.strokes.push(s.id);
+        return this.withGroups(sel);
+      }
+    }
+    return sel;
+  }
+
+  mirrorGroup(id: string): Selection {
+    const s = this.data.strokes.find((st: StubStroke) => st.id === id);
+    const sel = emptySelection();
+    if (s === undefined || s.group === undefined) {
+      if (s !== undefined) {
+        sel.strokes.push(s.id);
+      }
+      return sel;
+    }
+    sel.strokes = this.data.strokes.filter((st: StubStroke) => st.group === s.group).map((st: StubStroke) => st.id);
+    return sel;
+  }
+
+  // M4: arranging
+
+  transformItems(sel: Selection, m: Affine): PageChangeM4 {
+    const edit = new StubEdit();
+    const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) < 0 || !this.editable(s.layer)) {
+        continue;
+      }
+      edit.removed.push(s);
+      const style: StrokeStyle = { tool: s.style.tool, color: s.style.color, width: s.style.width * scale };
+      edit.added.push(s.derive(newId('s'), movedPoints(s.points, m), style));
+    }
+    const turn = Math.atan2(m.b, m.a) * 180 / Math.PI;
+    const flipped = m.a * m.d - m.b * m.c < 0;
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) < 0 || o.locked || !this.editable(o.layer)) {
+        continue;
+      }
+      const r = o.rect();
+      const c = applyAffine(m, r.x + r.width / 2, r.y + r.height / 2);
+      const patch: Json = {};
+      const w = jNum(o.data, 'w', 0) * scale;
+      const h = jNum(o.data, 'h', -1);
+      patch['w'] = w;
+      patch['h'] = h < 0 ? h : h * scale;
+      patch['x'] = c[0] - w / 2;
+      patch['y'] = c[1] - (h < 0 ? r.height : h * scale) / 2;
+      patch['rot'] = Math.round((jNum(o.data, 'rot', 0) + turn) * 100) / 100;
+      if (flipped) {
+        patch['flip'] = !jBool(o.data, 'flip', false);
+      }
+      edit.removedObjects.push(o);
+      edit.addedObjects.push(o.patched(patch));
+    }
+    return this.commitEdit(edit);
+  }
+
+  reorder(sel: Selection, op: string): PageChangeM4 {
+    const edit = new StubEdit();
+    let z = op === 'back' || op === 'backward' ? this.data.bottomZ() : this.data.topZ();
+    const toBack = op === 'back' || op === 'backward';
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) >= 0) {
+        z = toBack ? keyBetween('', z.length > 0 ? z : 'a0') : keyBetween(z, '');
+        const moved = s.derive(s.id, s.points, s.style);
+        moved.z = z;
+        edit.removed.push(s);
+        edit.added.push(moved);
+      }
+    }
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) >= 0 && !o.locked) {
+        z = toBack ? keyBetween('', z.length > 0 ? z : 'a0') : keyBetween(z, '');
+        const patch: Json = {};
+        patch['z'] = z;
+        edit.removedObjects.push(o);
+        edit.addedObjects.push(o.patched(patch));
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  group(sel: Selection): string {
+    const id = newId('g');
+    this.setGroup(sel, id);
+    return id;
+  }
+
+  ungroup(id: string): PageChangeM4 {
+    const sel = emptySelection();
+    sel.strokes = this.data.strokes.filter((s: StubStroke) => s.group === id).map((s: StubStroke) => s.id);
+    sel.objects = this.data.objects.filter((o: StubObject) => jStr(o.data, 'group', '') === id)
+      .map((o: StubObject) => o.id);
+    return this.setGroup(sel, '');
+  }
+
+  setLocked(sel: Selection, locked: boolean): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) >= 0 && o.locked !== locked) {
+        const patch: Json = {};
+        patch['locked'] = locked;
+        edit.removedObjects.push(o);
+        edit.addedObjects.push(o.patched(patch));
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  setStyle(sel: Selection, color: string | null | undefined, width: number | null | undefined): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) < 0) {
+        continue;
+      }
+      const style: StrokeStyle = {
+        tool: s.style.tool,
+        color: color !== undefined && color !== null ? color : s.style.color,
+        width: width !== undefined && width !== null ? width : s.style.width
+      };
+      edit.removed.push(s);
+      edit.added.push(s.derive(newId('s'), s.points, style));
+    }
+    if (color !== undefined && color !== null) {
+      for (const o of this.data.objects) {
+        if (sel.objects.indexOf(o.id) >= 0 && !o.locked) {
+          const style: Json = {};
+          style['color'] = color;
+          const patch: Json = {};
+          patch['style'] = style;
+          edit.removedObjects.push(o);
+          edit.addedObjects.push(o.patched(patch));
+        }
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  moveToLayer(sel: Selection, layerId: string): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) >= 0 && s.layer !== layerId) {
+        const moved = s.derive(s.id, s.points, s.style);
+        moved.layer = layerId;
+        edit.removed.push(s);
+        edit.added.push(moved);
+      }
+    }
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) >= 0 && o.layer !== layerId && !o.locked) {
+        const patch: Json = {};
+        patch['layer'] = layerId;
+        edit.removedObjects.push(o);
+        edit.addedObjects.push(o.patched(patch));
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  setActiveLayer(layerId: string): void {
+    this.activeLayer = layerId;
+  }
+
+  snap(sel: Selection, dx: number, dy: number, grid: boolean, objects: boolean): SnapResult {
+    // The stub snaps to a 5 mm grid only; the core also snaps to template lines and objects.
+    if (!grid) {
+      return { dx: dx, dy: dy, guides: [], spacing: null };
+    }
+    const box = this.selectionRect(sel);
+    if (box === undefined) {
+      return { dx: dx, dy: dy, guides: [], spacing: null };
+    }
+    const step = 5 * CM_PT / 10;
+    const nx = Math.round((box.x + dx) / step) * step;
+    const ny = Math.round((box.y + dy) / step) * step;
+    const sdx = Math.abs(nx - box.x - dx) <= 2 * CM_PT / 10 ? nx - box.x : dx;
+    const sdy = Math.abs(ny - box.y - dy) <= 2 * CM_PT / 10 ? ny - box.y : dy;
+    const guides: number[] = [];
+    if (sdx !== dx) {
+      guides.push(nx, 0, nx, this.data.height);
+    }
+    if (sdy !== dy) {
+      guides.push(0, ny, this.data.width, ny);
+    }
+    return { dx: sdx, dy: sdy, guides: guides, spacing: null };
+  }
+
+  align(sel: Selection, how: string): PageChangeM4 {
+    const box = this.selectionRect(sel);
+    if (box === undefined) {
+      return emptyChange();
+    }
+    const edit = new StubEdit();
+    this.forEachItem(sel, (r: Rect): Affine => {
+      let dx = 0;
+      let dy = 0;
+      if (how === 'left') {
+        dx = box.x - r.x;
+      } else if (how === 'right') {
+        dx = box.x + box.width - r.x - r.width;
+      } else if (how === 'center') {
+        dx = box.x + box.width / 2 - r.x - r.width / 2;
+      } else if (how === 'top') {
+        dy = box.y - r.y;
+      } else if (how === 'bottom') {
+        dy = box.y + box.height - r.y - r.height;
+      } else {
+        dy = box.y + box.height / 2 - r.y - r.height / 2;
+      }
+      return { a: 1, b: 0, c: 0, d: 1, tx: dx, ty: dy };
+    }, edit);
+    return this.commitEdit(edit);
+  }
+
+  distribute(sel: Selection, axis: string): PageChangeM4 {
+    const rects: Rect[] = [];
+    this.forEachItem(sel, (r: Rect): Affine => {
+      rects.push(r);
+      return { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+    }, new StubEdit());
+    if (rects.length < 3) {
+      return emptyChange();
+    }
+    const horizontal = axis === 'horizontal';
+    const sorted = rects.slice().sort((a: Rect, b: Rect) => horizontal ? a.x - b.x : a.y - b.y);
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    let total = 0;
+    for (const r of sorted) {
+      total += horizontal ? r.width : r.height;
+    }
+    const span = horizontal ? last.x + last.width - first.x : last.y + last.height - first.y;
+    const gap = (span - total) / (sorted.length - 1);
+    const targets = new Map<Rect, number>();
+    let at = horizontal ? first.x : first.y;
+    for (const r of sorted) {
+      targets.set(r, at);
+      at += (horizontal ? r.width : r.height) + gap;
+    }
+    const edit = new StubEdit();
+    let i = 0;
+    this.forEachItem(sel, (r: Rect): Affine => {
+      const own = rects[i];
+      i++;
+      const target = targets.get(own) ?? (horizontal ? r.x : r.y);
+      return horizontal ? { a: 1, b: 0, c: 0, d: 1, tx: target - r.x, ty: 0 } :
+        { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: target - r.y };
+    }, edit);
+    return this.commitEdit(edit);
+  }
+
+  // M4: Smart Ink and Restyle. The stub only levels each stroke and smooths it; the core does
+  // word segmentation, reflow and per-word Restyle.
+
+  straighten(sel: Selection): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.selectedStrokes(sel)) {
+      const n = s.points.length;
+      if (n < 2) {
+        continue;
+      }
+      const angle = Math.atan2(s.points[n - 1].y - s.points[0].y, s.points[n - 1].x - s.points[0].x);
+      if (Math.abs(angle) > Math.PI / 4) {
+        continue;
+      }
+      const b = boundsOf(s.points);
+      const turn = rotationAbout(-angle * 180 / Math.PI, b.x + b.width / 2, b.y + b.height / 2);
+      const moved = s.derive(newId('s'), movedPoints(s.points, turn), s.style);
+      moved.original = s.original ?? s.points;
+      edit.removed.push(s);
+      edit.added.push(moved);
+    }
+    return this.commitEdit(edit);
+  }
+
+  reflow(sel: Selection, width: number, rtl: boolean | null | undefined): PageChangeM4 {
+    const strokes = this.selectedStrokes(sel).sort((a: StubStroke, b: StubStroke) =>
+      boundsOf(a.points).x - boundsOf(b.points).x);
+    if (strokes.length === 0) {
+      return emptyChange();
+    }
+    const box = this.selectionRect(sel) as Rect;
+    const lineH = Math.max(...strokes.map((s: StubStroke) => boundsOf(s.points).height)) * 1.6;
+    const right = rtl === true;
+    let x = right ? box.x + width : box.x;
+    let y = box.y;
+    const edit = new StubEdit();
+    const ordered = right ? strokes.slice().reverse() : strokes;
+    for (const s of ordered) {
+      const b = boundsOf(s.points);
+      if (right ? x - b.width < box.x : x + b.width > box.x + width) {
+        x = right ? box.x + width : box.x;
+        y += lineH;
+      }
+      const tx = (right ? x - b.width : x) - b.x;
+      const ty = y - box.y;
+      const moved = s.derive(newId('s'), movedPoints(s.points, { a: 1, b: 0, c: 0, d: 1, tx: tx, ty: ty }), s.style);
+      edit.removed.push(s);
+      edit.added.push(moved);
+      x = right ? x - b.width - 6 : x + b.width + 6;
+    }
+    return this.commitEdit(edit);
+  }
+
+  restyle(sel: Selection, amount: number): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.selectedStrokes(sel)) {
+      const moved = s.derive(newId('s'), this.smoothed(s.points, amount), s.style);
+      moved.original = s.original ?? s.points;
+      edit.removed.push(s);
+      edit.added.push(moved);
+    }
+    return this.commitEdit(edit);
+  }
+
+  restoreOriginal(sel: Selection): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.selectedStrokes(sel)) {
+      const original = s.original;
+      if (original !== undefined) {
+        const back = s.derive(newId('s'), original, s.style);
+        back.original = undefined;
+        edit.removed.push(s);
+        edit.added.push(back);
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  restylePreview(sel: Selection, amount: number): StrokeViewM4[] {
+    return this.selectedStrokes(sel).map((s: StubStroke) =>
+      s.derive(s.id, this.smoothed(s.points, amount), s.style).view());
+  }
+
+  // M4: filtered erasing (PEN-11)
+
+  eraseStrokesFiltered(path: InkPoint[], radius: number, filter: EraseFilter): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (this.erasable(s, filter) && this.touches(s, path, radius + s.style.width / 2)) {
+        edit.removed.push(s);
+      }
+    }
+    if (noKindFilter(filter)) {
+      for (const o of this.data.objects) {
+        const r = o.rect();
+        if (!o.locked && this.editable(o.layer) && path.some((p: InkPoint) =>
+          p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height) && o.type === 'connector') {
+          edit.removedObjects.push(o);
+        }
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  erasePartialFiltered(path: InkPoint[], radius: number, filter: EraseFilter): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      const reach = radius + s.style.width / 2;
+      if (!this.erasable(s, filter) || !this.touches(s, path, reach)) {
+        continue;
+      }
+      edit.removed.push(s);
+      let run: InkPoint[] = [];
+      for (const p of s.points) {
+        if (this.near(p, path, reach)) {
+          if (run.length > 1) {
+            const piece = s.derive(newId('s'), run, s.style);
+            // Precise erasing on a filled shape leaves an open line (PEN-19).
+            piece.fill = undefined;
+            piece.closedShape = false;
+            piece.shape = undefined;
+            edit.added.push(piece);
+          }
+          run = [];
+        } else {
+          run.push(p);
+        }
+      }
+      if (run.length > 1) {
+        const piece = s.derive(newId('s'), run, s.style);
+        piece.fill = undefined;
+        piece.closedShape = false;
+        piece.shape = undefined;
+        edit.added.push(piece);
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  eraseAll(filter: EraseFilter): PageChangeM4 {
+    const edit = new StubEdit();
+    edit.removed = this.data.strokes.filter((s: StubStroke) => this.erasable(s, filter));
+    return this.commitEdit(edit);
+  }
+
+  countMatching(filter: EraseFilter): number {
+    return this.data.strokes.filter((s: StubStroke) => this.erasable(s, filter)).length;
+  }
+
+  // M4: clipboard
+
+  copy(sel: Selection): string {
+    const strokes = this.data.strokes.filter((s: StubStroke) => sel.strokes.indexOf(s.id) >= 0)
+      .map((s: StubStroke): Json => {
+        const j: Json = {};
+        j['tool'] = s.tool as string;
+        j['color'] = s.style.color;
+        j['width'] = s.style.width;
+        j['pts'] = s.points.map((p: InkPoint) => [p.x, p.y, p.pressure]);
+        if (s.shape !== undefined) {
+          j['shape'] = s.shape;
+        }
+        if (s.fill !== undefined) {
+          j['fill'] = s.fill;
+        }
+        return j;
+      });
+    const objects = this.data.objects.filter((o: StubObject) => sel.objects.indexOf(o.id) >= 0)
+      .map((o: StubObject) => o.data);
+    const frag: Json = {};
+    frag['format'] = 'org.inkstead.inkj';
+    frag['version'] = 1;
+    frag['strokes'] = strokes;
+    frag['objects'] = objects;
+    return JSON.stringify(frag);
+  }
+
+  paste(fragment: string, x: number, y: number): PageChangeM4 {
+    const frag = parseJson(fragment);
+    const strokes = jArr(frag, 'strokes');
+    const objects = jArr(frag, 'objects');
+    let minX = Infinity;
+    let minY = Infinity;
+    for (const so of strokes) {
+      for (const p of jArr(so as Json, 'pts')) {
+        const q = p as number[];
+        minX = Math.min(minX, q[0]);
+        minY = Math.min(minY, q[1]);
+      }
+    }
+    for (const oo of objects) {
+      minX = Math.min(minX, jNum(oo as Json, 'x', 0));
+      minY = Math.min(minY, jNum(oo as Json, 'y', 0));
+    }
+    if (!Number.isFinite(minX)) {
+      return emptyChange();
+    }
+    const dx = x - minX;
+    const dy = y - minY;
+    const edit = new StubEdit();
+    for (const so of strokes) {
+      const j = so as Json;
+      const pts: InkPoint[] = jArr(j, 'pts').map((p: Object): InkPoint => {
+        const q = p as number[];
+        return { x: q[0] + dx, y: q[1] + dy, pressure: q.length > 2 ? q[2] : 0.5, altitude: Math.PI / 2,
+          azimuth: 0, tMs: 0 };
+      });
+      const tool = jStr(j, 'tool', 'ballpoint');
+      const style: StrokeStyle = { tool: (PEN_TOOLS_STUB.indexOf(tool) >= 0 ? tool : 'ballpoint') as PenTool,
+        color: jStr(j, 'color', '#1A1A1AFF'), width: jNum(j, 'width', 2.2) };
+      const s = this.newStroke(tool as CanvasTool, style, pts);
+      const fill = jStr(j, 'fill', '');
+      s.fill = fill.length > 0 ? fill : undefined;
+      s.closedShape = fill.length > 0;
+      edit.added.push(s);
+    }
+    for (const oo of objects) {
+      const patch: Json = {};
+      patch['id'] = newId('o');
+      patch['layer'] = this.activeLayer;
+      patch['x'] = jNum(oo as Json, 'x', 0) + dx;
+      patch['y'] = jNum(oo as Json, 'y', 0) + dy;
+      patch['z'] = keyBetween(this.data.topZ(), '');
+      patch['locked'] = false;
+      edit.addedObjects.push(new StubObject(mergePatch(oo as Json, patch)));
+    }
+    return this.commitEdit(edit);
+  }
+
+  contentBounds(): Rect {
+    let r: Rect | undefined = undefined;
+    for (const s of this.data.strokes) {
+      r = unionOf(r, boundsOf(s.points));
+    }
+    for (const o of this.data.objects) {
+      r = unionOf(r, o.rect());
+    }
+    return r ?? { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  minimapSvg(): string {
+    const b = this.contentBounds();
+    const paths = this.data.strokes.map((s: StubStroke) => {
+      const d = s.points.filter((p: InkPoint, i: number) => i % 4 === 0 || i === s.points.length - 1)
+        .map((p: InkPoint, i: number) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(0)} ${p.y.toFixed(0)}`).join(' ');
+      return `<path d="${d}" fill="none" stroke="${s.style.color.substring(0, 7)}" stroke-width="${s.style.width}"/>`;
+    });
+    const rects = this.data.objects.map((o: StubObject) => {
+      const r = o.rect();
+      return `<rect x="${r.x.toFixed(0)}" y="${r.y.toFixed(0)}" width="${r.width.toFixed(0)}" ` +
+        `height="${r.height.toFixed(0)}" fill="#D3DCDC"/>`;
+    });
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.x} ${b.y} ${Math.max(1, b.width)} ` +
+      `${Math.max(1, b.height)}">${rects.join('')}${paths.join('')}</svg>`;
+  }
+
+  // Shared with the notebook (moveItems, insertSpace) and changeOf.
+
+  objectView(o: StubObject): CanvasObject {
+    const type = o.type;
+    const known = ['text', 'table', 'image', 'sticker', 'link', 'linkcard', 'frame', 'connector', 'checkbox'];
+    const kind: ObjectKind = known.indexOf(type) >= 0 ? type as ObjectKind : 'unknown';
+    const group = jStr(o.data, 'group', '');
+    const link = jStr(o.data, 'link', '');
+    return {
+      id: o.id,
+      kind: kind,
+      layer: o.layer,
+      z: jStr(o.data, 'z', ''),
+      x: jNum(o.data, 'x', 0),
+      y: jNum(o.data, 'y', 0),
+      w: jNum(o.data, 'w', 0),
+      h: jNum(o.data, 'h', -1),
+      rot: jNum(o.data, 'rot', 0),
+      locked: o.locked,
+      group: group.length > 0 ? group : null,
+      link: link.length > 0 ? link : null,
+      json: JSON.stringify(o.data),
+      path: kind === 'connector' ? this.connectorPath(o) : []
+    };
+  }
+
+  /** Takes items out of this page without an undo step (the notebook moves them). */
+  takeItems(sel: Selection): StubEdit {
+    const edit = new StubEdit();
+    edit.removed = this.data.strokes.filter((s: StubStroke) => sel.strokes.indexOf(s.id) >= 0 &&
+      this.editable(s.layer));
+    edit.removedObjects = this.data.objects.filter((o: StubObject) => sel.objects.indexOf(o.id) >= 0 &&
+      !o.locked && this.editable(o.layer));
+    this.apply(edit, false);
+    return edit;
+  }
+
+  /** Puts items taken from another page here, moved by m. */
+  putItems(taken: StubEdit, m: Affine): void {
+    const edit = new StubEdit();
+    for (const s of taken.removed) {
+      const moved = s.derive(s.id, movedPoints(s.points, m), s.style);
+      moved.z = keyBetween(this.data.topZ(), '');
+      edit.added.push(moved);
+    }
+    for (const o of taken.removedObjects) {
+      const r = o.rect();
+      const c = applyAffine(m, r.x, r.y);
+      const patch: Json = {};
+      patch['x'] = c[0];
+      patch['y'] = c[1];
+      patch['z'] = keyBetween(this.data.topZ(), '');
+      edit.addedObjects.push(o.patched(patch));
+    }
+    this.apply(edit, false);
+  }
+
+  /** Every item whose top is at or below y. */
+  itemsBelow(y: number): Selection {
+    const sel = emptySelection();
+    sel.strokes = this.data.strokes.filter((s: StubStroke) => boundsOf(s.points).y >= y)
+      .map((s: StubStroke) => s.id);
+    sel.objects = this.data.objects.filter((o: StubObject) => o.rect().y >= y && !o.locked)
+      .map((o: StubObject) => o.id);
+    return sel;
+  }
+
+  /** Items whose bottom ends past the page, after a shift. */
+  overflowing(): Selection {
+    const sel = emptySelection();
+    sel.strokes = this.data.strokes.filter((s: StubStroke) => {
+      const b = boundsOf(s.points);
+      return b.y + b.height > this.data.height;
+    }).map((s: StubStroke) => s.id);
+    sel.objects = this.data.objects.filter((o: StubObject) => {
+      const r = o.rect();
+      return r.y + r.height > this.data.height && !o.locked;
+    }).map((o: StubObject) => o.id);
+    return sel;
+  }
+
+  /** Seeds the sample text box and shape (withSamples notebooks). */
+  seed(): void {
+    const box: Json = {};
+    box['type'] = 'text';
+    box['id'] = newId('o');
+    box['layer'] = this.activeLayer;
+    box['z'] = 'a1';
+    box['x'] = 72;
+    box['y'] = 96;
+    box['w'] = 300;
+    box['h'] = -1;
+    box['rot'] = 0;
+    box['md'] = '## Text box\nTap with the text tool to edit. **Bold** and *italic* work.';
+    const style: Json = {};
+    style['font'] = 'system';
+    style['size'] = 14;
+    style['color'] = '#1A1A1AFF';
+    box['style'] = style;
+    this.data.objects.push(new StubObject(box));
+    const shape = this.newStroke('ballpoint', { tool: 'ballpoint', color: '#1F5FBFFF', width: 1.42 },
+      outlinePoints(shapeOutline('roundedRectangle', { x: 380, y: 92, width: 140, height: 72 }), false));
+    shape.z = 'a2';
+    shape.shape = '{"type":"roundedRectangle","x":380,"y":92,"w":140,"h":72,"rot":0}';
+    shape.closedShape = true;
+    shape.fill = '#D2EDF1FF';
+    this.data.strokes.push(shape);
+  }
+
+  private commitEdit(edit: StubEdit): PageChangeM4 {
+    if (edit.isEmpty()) {
+      return emptyChange();
     }
     this.apply(edit, false);
     this.undoStack.push(edit);
     this.redoStack = [];
-    return changeOf(edit, false);
+    return changeOf(edit, false, this);
   }
 
   private apply(edit: StubEdit, reverse: boolean): void {
@@ -374,10 +1601,270 @@ class StubPage implements InkPage {
     const kept = this.data.strokes.filter((s: StubStroke) => removed.indexOf(s) < 0);
     at = Math.min(at, kept.length);
     this.data.strokes = kept.slice(0, at).concat(added).concat(kept.slice(at));
+    const removedObjects = reverse ? edit.addedObjects : edit.removedObjects;
+    const addedObjects = reverse ? edit.removedObjects : edit.addedObjects;
+    let oat = this.data.objects.length;
+    if (removedObjects.length > 0) {
+      const first = this.data.objects.indexOf(removedObjects[0]);
+      if (first >= 0) {
+        oat = first;
+      }
+    }
+    const keptObjects = this.data.objects.filter((o: StubObject) => removedObjects.indexOf(o) < 0);
+    oat = Math.min(oat, keptObjects.length);
+    this.data.objects = keptObjects.slice(0, oat).concat(addedObjects).concat(keptObjects.slice(oat));
     this.data.modifiedMs = Date.now();
   }
 
+  private newStroke(tool: CanvasTool, style: StrokeStyle, points: InkPoint[]): StubStroke {
+    const stroke = new StubStroke(newId('s'), style, points);
+    stroke.tool = tool;
+    stroke.layer = this.activeLayer;
+    stroke.z = keyBetween(this.data.topZ(), '');
+    return stroke;
+  }
+
+  private strokeStyleOf(style: PenStyle): StrokeStyle {
+    const tool = style.tool as string;
+    return { tool: (PEN_TOOLS_STUB.indexOf(tool) >= 0 ? tool : 'ballpoint') as PenTool, color: style.color,
+      width: style.width };
+  }
+
+  private idPatch(fresh: Json): Json {
+    const p: Json = {};
+    p['id'] = fresh['id'];
+    p['layer'] = fresh['layer'];
+    p['z'] = fresh['z'];
+    return p;
+  }
+
+  private objectById(id: string): StubObject | undefined {
+    return this.data.objects.find((o: StubObject) => o.id === id);
+  }
+
+  private editable(layer: string): boolean {
+    return !this.data.locked && this.book.layerEditable(layer, this.data.id);
+  }
+
+  private kindAllowed(s: StubStroke, kinds: SelectKinds): boolean {
+    if (s.isTape()) {
+      return kinds.tape;
+    }
+    if (s.isHighlight()) {
+      return kinds.highlights;
+    }
+    return s.shape !== undefined ? kinds.shapes : kinds.ink;
+  }
+
+  private objectKindAllowed(o: StubObject, kinds: SelectKinds): boolean {
+    switch (o.type) {
+      case 'image':
+        return kinds.images;
+      case 'sticker':
+        return kinds.stickers;
+      case 'text':
+      case 'table':
+        return kinds.text;
+      default:
+        return kinds.shapes || kinds.text;
+    }
+  }
+
+  private erasable(s: StubStroke, f: EraseFilter): boolean {
+    if (!this.editable(s.layer)) {
+      return false;
+    }
+    if (!noKindFilter(f)) {
+      const ok = (f.tape && s.isTape()) || (f.highlights && s.isHighlight()) ||
+        (f.shapes && s.shape !== undefined && !s.isTape()) ||
+        (f.ink && s.shape === undefined && !s.isHighlight() && !s.isTape());
+      if (!ok) {
+        return false;
+      }
+    }
+    if (f.color !== undefined && f.color !== null && !sameColor(f.color, s.style.color)) {
+      return false;
+    }
+    return f.layer === undefined || f.layer === null || f.layer === s.layer;
+  }
+
+  private mostlyInside(s: StubStroke, polygon: number[]): boolean {
+    let inside = 0;
+    for (const p of s.points) {
+      if (pointInPolygon(p.x, p.y, polygon)) {
+        inside++;
+      }
+    }
+    return s.points.length > 0 && inside / s.points.length >= 0.7;
+  }
+
+  private anyInside(s: StubStroke, polygon: number[]): boolean {
+    return s.points.some((p: InkPoint) => pointInPolygon(p.x, p.y, polygon));
+  }
+
+  private withGroups(sel: Selection): Selection {
+    const groups = new Set<string>();
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) >= 0 && s.group !== undefined && s.mirrorOf === undefined) {
+        groups.add(s.group);
+      }
+    }
+    for (const o of this.data.objects) {
+      const g = jStr(o.data, 'group', '');
+      if (sel.objects.indexOf(o.id) >= 0 && g.length > 0) {
+        groups.add(g);
+      }
+    }
+    if (groups.size === 0) {
+      return sel;
+    }
+    for (const s of this.data.strokes) {
+      if (s.group !== undefined && groups.has(s.group) && sel.strokes.indexOf(s.id) < 0 && s.mirrorOf === undefined) {
+        sel.strokes.push(s.id);
+      }
+    }
+    for (const o of this.data.objects) {
+      if (groups.has(jStr(o.data, 'group', '')) && sel.objects.indexOf(o.id) < 0 && !o.locked) {
+        sel.objects.push(o.id);
+      }
+    }
+    return sel;
+  }
+
+  private setGroup(sel: Selection, id: string): PageChangeM4 {
+    const edit = new StubEdit();
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) >= 0) {
+        const moved = s.derive(s.id, s.points, s.style);
+        moved.group = id.length > 0 ? id : undefined;
+        edit.removed.push(s);
+        edit.added.push(moved);
+      }
+    }
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) >= 0) {
+        const patch: Json = {};
+        patch['group'] = id.length > 0 ? id : null;
+        edit.removedObjects.push(o);
+        edit.addedObjects.push(o.patched(patch));
+      }
+    }
+    return this.commitEdit(edit);
+  }
+
+  private selectedStrokes(sel: Selection): StubStroke[] {
+    return this.data.strokes.filter((s: StubStroke) => sel.strokes.indexOf(s.id) >= 0 && this.editable(s.layer));
+  }
+
+  private selectionRect(sel: Selection): Rect | undefined {
+    let r: Rect | undefined = undefined;
+    for (const s of this.data.strokes) {
+      if (sel.strokes.indexOf(s.id) >= 0) {
+        r = unionOf(r, boundsOf(s.points));
+      }
+    }
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) >= 0) {
+        r = unionOf(r, o.rect());
+      }
+    }
+    return r;
+  }
+
+  /** Moves every selected stroke and object by the affine `move` gives for its bounds. */
+  private forEachItem(sel: Selection, move: (r: Rect) => Affine, edit: StubEdit): void {
+    for (const s of this.selectedStrokes(sel)) {
+      const m = move(boundsOf(s.points));
+      if (m.tx !== 0 || m.ty !== 0) {
+        edit.removed.push(s);
+        edit.added.push(s.derive(newId('s'), movedPoints(s.points, m), s.style));
+      }
+    }
+    for (const o of this.data.objects) {
+      if (sel.objects.indexOf(o.id) < 0 || o.locked) {
+        continue;
+      }
+      const r = o.rect();
+      const m = move(r);
+      if (m.tx !== 0 || m.ty !== 0) {
+        const patch: Json = {};
+        patch['x'] = r.x + m.tx;
+        patch['y'] = r.y + m.ty;
+        edit.removedObjects.push(o);
+        edit.addedObjects.push(o.patched(patch));
+      }
+    }
+  }
+
+  private smoothed(points: InkPoint[], amount: number): InkPoint[] {
+    const k = Math.max(0, Math.min(1, amount));
+    return points.map((p: InkPoint, i: number): InkPoint => {
+      const a = points[Math.max(0, i - 1)];
+      const b = points[Math.min(points.length - 1, i + 1)];
+      const mx = (a.x + p.x + b.x) / 3;
+      const my = (a.y + p.y + b.y) / 3;
+      return { x: p.x + (mx - p.x) * k, y: p.y + (my - p.y) * k, pressure: p.pressure, altitude: p.altitude,
+        azimuth: p.azimuth, tMs: p.tMs };
+    });
+  }
+
+  private isScribble(pts: InkPoint[]): boolean {
+    if (pts.length < 8 || pts[pts.length - 1].tMs - pts[0].tMs > 800) {
+      return false;
+    }
+    let turns = 0;
+    let lastSign = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i].x - pts[i - 1].x;
+      if (Math.abs(dx) < 0.5) {
+        continue;
+      }
+      const sign = dx > 0 ? 1 : -1;
+      if (lastSign !== 0 && sign !== lastSign) {
+        turns++;
+      }
+      lastSign = sign;
+    }
+    const b = boundsOf(pts);
+    return turns >= 4 && b.height < Math.max(30, b.width * 1.5);
+  }
+
+  private coveredBy(s: StubStroke, path: InkPoint[], reach: number): number {
+    if (s.points.length === 0) {
+      return 0;
+    }
+    let hit = 0;
+    for (const p of s.points) {
+      if (this.near(p, path, reach)) {
+        hit++;
+      }
+    }
+    return hit / s.points.length;
+  }
+
+  private connectorPath(o: StubObject): number[] {
+    const end = (j: Json): number[] => {
+      const obj = jStr(j, 'object', '');
+      if (obj.length > 0) {
+        const anchor = jStr(j, 'anchor', 'right');
+        const found = this.anchors(obj).find((a: Anchor) => a.name === anchor);
+        if (found !== undefined) {
+          return [found.x, found.y];
+        }
+      }
+      const p = jNums(j, 'point');
+      return p.length === 2 ? p : [jNum(o.data, 'x', 0), jNum(o.data, 'y', 0)];
+    };
+    const a = end(jObj(o.data, 'from'));
+    const b = end(jObj(o.data, 'to'));
+    return routePath(a[0], a[1], b[0], b[1], jStr(o.data, 'route', 'elbow'));
+  }
+
   private touches(s: StubStroke, path: InkPoint[], reach: number): boolean {
+    if (path.length === 1 && s.points.length > 1) {
+      // A tap: distance to the stroke's segments, so long straight strokes (tape, shapes) hit too.
+      return this.near(path[0], s.points, reach);
+    }
     for (const p of s.points) {
       if (this.near(p, path, reach)) {
         return true;
@@ -399,15 +1886,76 @@ class StubPage implements InkPage {
   }
 }
 
-class StubNotebook implements InkNotebook {
+const PEN_TOOLS_STUB: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
+const CM_PT = 72 / 2.54;
+
+function noKindFilter(f: EraseFilter): boolean {
+  return !f.ink && !f.highlights && !f.shapes && !f.tape;
+}
+
+function rectsMeet(a: Rect, b: Rect): boolean {
+  return a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
+}
+
+function unionOf(a: Rect | undefined, b: Rect): Rect {
+  if (a === undefined) {
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
+  }
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x: x, y: y, width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y };
+}
+
+/** A notebook layer in the stub (PEN-20). */
+class StubLayer {
+  id: string;
+  name: string;
+  order: string;
+  visible: boolean = true;
+  locked: boolean = false;
+  opacity: number = 1;
+  hiddenOn: string[] = [];
+  deletedAtMs: number | undefined = undefined;
+
+  constructor(id: string, name: string, order: string) {
+    this.id = id;
+    this.name = name;
+    this.order = order;
+  }
+
+  info(pageId: string): LayerInfo {
+    return {
+      id: this.id,
+      name: this.name,
+      order: this.order,
+      visible: this.visible,
+      locked: this.locked,
+      opacity: this.opacity,
+      hiddenOnPage: this.hiddenOn.indexOf(pageId) >= 0,
+      deletedAtMs: this.deletedAtMs ?? null
+    };
+  }
+}
+
+class StubNotebook implements InkNotebook, CanvasNotebook {
   private notebookId: string;
   private notebookTitle: string;
   private list: StubPageData[] = [];
+  private layerList: StubLayer[] = [new StubLayer(MAIN_LAYER, 'Layer 1', 'a0')];
+  private outlineItems: OutlineItem[] = [];
+  private readMode: boolean = false;
+  private assets: Map<string, CoreBytes> = new Map();
+  /** Pages shown in this session, so moves between pages see the same data. */
+  private openPages: Map<string, StubPage> = new Map();
+  /** withSamples notebooks: each new page gets a text box and a shape. */
+  private seedPages: boolean;
 
-  constructor(id: string, title: string) {
+  constructor(id: string, title: string, seed: boolean = false) {
     this.notebookId = id;
     this.notebookTitle = title;
-    this.list.push(new StubPageData(newId('p'), 'lined'));
+    this.seedPages = seed;
+    this.list.push(this.newPage('lined'));
   }
 
   id(): string {
@@ -427,7 +1975,7 @@ class StubNotebook implements InkNotebook {
   }
 
   addPage(at: number, template: string): PageSummary {
-    const page = new StubPageData(newId('p'), template);
+    const page = this.newPage(template);
     const index = Math.max(0, Math.min(this.list.length, at));
     this.list.splice(index, 0, page);
     return this.summaryOf(page);
@@ -445,15 +1993,22 @@ class StubNotebook implements InkNotebook {
     const index = this.indexOf(pageId);
     const source = this.list[index];
     const copy = new StubPageData(newId('p'), source.template);
-    copy.strokes = source.strokes.map((s: StubStroke) => new StubStroke(newId('s'), s.style, s.points.slice()));
+    copy.kind = source.kind;
+    copy.strokes = source.strokes.map((s: StubStroke) => s.derive(newId('s'), s.points.slice(), s.style));
+    copy.objects = source.objects.map((o: StubObject) => {
+      const patch: Json = {};
+      patch['id'] = newId('o');
+      return o.patched(patch);
+    });
     this.list.splice(index + 1, 0, copy);
     return this.summaryOf(copy);
   }
 
   deletePage(pageId: string): void {
     this.list.splice(this.indexOf(pageId), 1);
+    this.openPages.delete(pageId);
     if (this.list.length === 0) {
-      this.list.push(new StubPageData(newId('p'), 'lined'));
+      this.list.push(this.newPage('lined'));
     }
   }
 
@@ -466,34 +2021,378 @@ class StubNotebook implements InkNotebook {
   }
 
   openPage(pageId: string): InkPage {
-    return new StubPage(this, this.list[this.indexOf(pageId)]);
+    return this.stubPage(pageId);
   }
 
   pageSvg(pageId: string): string {
     const page = this.list[this.indexOf(pageId)];
     const paths = page.strokes.map((s: StubStroke) => {
-      const o = stubOutline(s.style, s.points);
+      const o = s.view().outline;
       let d = '';
       for (let i = 0; i < o.length; i += 2) {
         d += `${i === 0 ? 'M' : 'L'}${o[i].toFixed(1)} ${o[i + 1].toFixed(1)} `;
       }
       const rgb = s.style.color.substring(0, 7);
-      return `<path d="${d}Z" fill="${rgb}" fill-opacity="${stubOpacity(s.style.tool)}"/>`;
+      return `<path d="${d}Z" fill="${rgb}" fill-opacity="${stubOpacity(s.tool)}"/>`;
     });
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${A4_WIDTH} ${A4_HEIGHT}">` +
-      `<rect width="${A4_WIDTH}" height="${A4_HEIGHT}" fill="#ffffff"/>${paths.join('')}</svg>`;
+    const boxes = page.objects.map((o: StubObject) => {
+      const r = o.rect();
+      return `<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.width.toFixed(1)}" ` +
+        `height="${r.height.toFixed(1)}" fill="#E9EEEE"/>`;
+    });
+    const w = page.kind === 'whiteboard' ? A4_WIDTH : page.width;
+    const h = page.kind === 'whiteboard' ? A4_HEIGHT : page.height;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">` +
+      `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`;
   }
 
-  summaryOf(page: StubPageData): PageSummary {
+  summaryOf(page: StubPageData): PageSummaryM4 {
+    const board = page.kind === 'whiteboard';
     return {
       id: page.id,
       index: this.list.indexOf(page),
       template: page.template,
-      width: A4_WIDTH,
-      height: A4_HEIGHT,
+      width: board ? 0 : page.width,
+      height: board ? 0 : page.height,
       bookmarked: page.bookmarked,
-      modifiedMs: page.modifiedMs
+      modifiedMs: page.modifiedMs,
+      kind: page.kind,
+      locked: page.locked,
+      plannerDate: page.plannerDate ?? null
     };
+  }
+
+  // M4: layers (PEN-20)
+
+  layers(pageId: string): LayerInfo[] {
+    return this.layerList.map((l: StubLayer) => l.info(pageId));
+  }
+
+  addLayer(name: string, above: string | null | undefined): LayerInfo {
+    const live = this.liveLayers();
+    let order = keyBetween(live.length > 0 ? live[0].order : '', '');
+    if (above !== undefined && above !== null) {
+      const at = live.findIndex((l: StubLayer) => l.id === above);
+      if (at >= 0) {
+        order = keyBetween(live[at].order, at > 0 ? live[at - 1].order : '');
+      }
+    }
+    const layer = new StubLayer(newId('l'), name, order);
+    this.layerList.push(layer);
+    return layer.info('');
+  }
+
+  updateLayer(info: LayerInfo): void {
+    const l = this.layerById(info.id);
+    if (l === undefined) {
+      return;
+    }
+    l.name = info.name;
+    l.visible = info.visible;
+    l.locked = info.locked;
+    l.opacity = Math.max(0, Math.min(1, info.opacity));
+  }
+
+  setLayerHiddenOn(id: string, pageId: string, hidden: boolean): void {
+    const l = this.layerById(id);
+    if (l === undefined) {
+      return;
+    }
+    l.hiddenOn = l.hiddenOn.filter((p: string) => p !== pageId);
+    if (hidden) {
+      l.hiddenOn.push(pageId);
+    }
+  }
+
+  moveLayer(id: string, to: number): void {
+    const live = this.liveLayers().filter((l: StubLayer) => l.id !== id);
+    const layer = this.layerById(id);
+    if (layer === undefined) {
+      return;
+    }
+    const at = Math.max(0, Math.min(live.length, to));
+    const upper = at > 0 ? live[at - 1].order : '';
+    const lower = at < live.length ? live[at].order : '';
+    layer.order = keyBetween(lower, upper);
+  }
+
+  duplicateLayer(id: string): LayerInfo {
+    const source = this.layerById(id);
+    if (source === undefined) {
+      throw new Error(`no layer ${id}`);
+    }
+    const copy = this.addLayer(`${source.name} 2`, id);
+    for (const page of this.list) {
+      for (const s of page.strokes.filter((st: StubStroke) => st.layer === id)) {
+        const twin = s.derive(newId('s'), s.points.slice(), s.style);
+        twin.layer = copy.id;
+        page.strokes.push(twin);
+      }
+      for (const o of page.objects.filter((ob: StubObject) => ob.layer === id)) {
+        const patch: Json = {};
+        patch['id'] = newId('o');
+        patch['layer'] = copy.id;
+        page.objects.push(o.patched(patch));
+      }
+    }
+    return copy;
+  }
+
+  deleteLayer(id: string): void {
+    const l = this.layerById(id);
+    if (l !== undefined && this.liveLayers().length > 1) {
+      l.deletedAtMs = Date.now();
+    }
+  }
+
+  restoreLayer(id: string): void {
+    const l = this.layerById(id);
+    if (l !== undefined) {
+      l.deletedAtMs = undefined;
+    }
+  }
+
+  mergeLayerDown(id: string): void {
+    const live = this.liveLayers();
+    const at = live.findIndex((l: StubLayer) => l.id === id);
+    if (at < 0 || at + 1 >= live.length) {
+      return;
+    }
+    const below = live[at + 1].id;
+    for (const page of this.list) {
+      page.strokes.forEach((s: StubStroke) => {
+        if (s.layer === id) {
+          s.layer = below;
+        }
+      });
+      page.objects = page.objects.map((o: StubObject) => {
+        if (o.layer !== id) {
+          return o;
+        }
+        const patch: Json = {};
+        patch['layer'] = below;
+        return o.patched(patch);
+      });
+    }
+    this.layerList = this.layerList.filter((l: StubLayer) => l.id !== id);
+  }
+
+  moveItems(fromPage: string, sel: Selection, toPage: string, m: Affine): PageChangeM4 {
+    const from = this.stubPage(fromPage);
+    const to = this.stubPage(toPage);
+    const taken = from.takeItems(sel);
+    to.putItems(taken, m);
+    return {
+      added: [],
+      removed: taken.removed.map((s: StubStroke) => s.id),
+      addedObjects: [],
+      removedObjects: taken.removedObjects.map((o: StubObject) => o.id)
+    };
+  }
+
+  insertSpace(pageId: string, y: number, dy: number, pushToNext: boolean): string[] {
+    const index = this.indexOf(pageId);
+    const page = this.stubPage(pageId);
+    const below = page.itemsBelow(y);
+    if (dy === 0 || selectionSize(below) === 0) {
+      return [];
+    }
+    const shift: Affine = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: dy };
+    page.putItems(page.takeItems(below), shift);
+    const changed: string[] = [pageId];
+    if (pushToNext && dy > 0) {
+      const over = page.overflowing();
+      if (selectionSize(over) > 0) {
+        if (index + 1 >= this.list.length) {
+          this.list.push(this.newPage(this.list[index].template));
+        }
+        const next = this.list[index + 1];
+        const height = this.list[index].height;
+        // What runs past the bottom lands at the top of the next page, below its margin.
+        this.stubPage(next.id).putItems(page.takeItems(over), { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: -height + 36 });
+        changed.push(next.id);
+      }
+    }
+    return changed;
+  }
+
+  setPageLocked(pageId: string, locked: boolean): void {
+    this.list[this.indexOf(pageId)].locked = locked;
+  }
+
+  openInRead(): boolean {
+    return this.readMode;
+  }
+
+  setOpenInRead(read: boolean): void {
+    this.readMode = read;
+  }
+
+  addWhiteboardPage(at: number): PageSummaryM4 {
+    const page = this.newPage('dots');
+    page.kind = 'whiteboard';
+    const index = Math.max(0, Math.min(this.list.length, at));
+    this.list.splice(index, 0, page);
+    return this.summaryOf(page);
+  }
+
+  // M4: outline (PAG-11)
+
+  outline(): OutlineItem[] {
+    const ids = this.list.map((p: StubPageData) => p.id);
+    return this.outlineItems.map((i: OutlineItem): OutlineItem => {
+      return { id: i.id, title: i.title, pageId: i.pageId, y: i.y, parent: i.parent, order: i.order,
+        pageDeleted: ids.indexOf(i.pageId) < 0 };
+    });
+  }
+
+  addOutline(title: string, pageId: string, y: number, parent: string): OutlineItem {
+    const siblings = this.outlineItems.filter((i: OutlineItem) => i.parent === parent)
+      .sort((a: OutlineItem, b: OutlineItem) => a.order < b.order ? -1 : 1);
+    const last = siblings.length > 0 ? siblings[siblings.length - 1].order : '';
+    const item: OutlineItem = { id: newId('t'), title: title, pageId: pageId, y: y, parent: parent,
+      order: keyBetween(last, ''), pageDeleted: false };
+    this.outlineItems.push(item);
+    return item;
+  }
+
+  updateOutline(item: OutlineItem): void {
+    this.outlineItems = this.outlineItems.map((i: OutlineItem) => i.id === item.id ? item : i);
+  }
+
+  deleteOutline(id: string): void {
+    const parent = this.outlineItems.find((i: OutlineItem) => i.id === id)?.parent ?? '';
+    this.outlineItems = this.outlineItems.filter((i: OutlineItem) => i.id !== id)
+      .map((i: OutlineItem): OutlineItem => {
+        return i.parent === id ? { id: i.id, title: i.title, pageId: i.pageId, y: i.y, parent: parent,
+          order: i.order, pageDeleted: i.pageDeleted } : i;
+      });
+  }
+
+  sortOutlineByPage(): void {
+    const index = (pageId: string): number => this.list.findIndex((p: StubPageData) => p.id === pageId);
+    const parents = new Set<string>(this.outlineItems.map((i: OutlineItem) => i.parent));
+    parents.forEach((parent: string) => {
+      const kids = this.outlineItems.filter((i: OutlineItem) => i.parent === parent)
+        .sort((a: OutlineItem, b: OutlineItem) => {
+          const d = index(a.pageId) - index(b.pageId);
+          return d !== 0 ? d : a.y - b.y;
+        });
+      let key = '';
+      for (const k of kids) {
+        key = keyBetween(key, '');
+        k.order = key;
+      }
+    });
+  }
+
+  // M4: assets, export, planners, stickers
+
+  addAsset(bytes: CoreBytes, ext: string): string {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    for (let i = 0; i < bytes.length; i++) {
+      h1 = Math.imul(h1 ^ bytes[i], 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ bytes[i], 2246822519) >>> 0;
+    }
+    const src = `assets/${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}.${ext}`;
+    this.assets.set(src, bytes);
+    return src;
+  }
+
+  assetPath(src: string): string {
+    // Nothing is on disk in the stub; images draw as a gray box.
+    return '';
+  }
+
+  exportPdf(dest: string, pageIds: string[], layerIds: string[], tape: boolean): void {
+    throw new Error('PDF export needs the Inkstead core.');
+  }
+
+  plannerPage(date: string): string | null | undefined {
+    const exact = this.list.find((p: StubPageData) => p.plannerDate === date);
+    if (exact !== undefined) {
+      return exact.id;
+    }
+    const month = this.list.find((p: StubPageData) => p.plannerDate === date.substring(0, 7));
+    return month?.id;
+  }
+
+  templateArt(pageId: string): TemplateArt | null | undefined {
+    const page = this.list[this.indexOf(pageId)];
+    const date = page.plannerDate;
+    if (date === undefined) {
+      return undefined;
+    }
+    return stubPlannerArt(date, page.width, (d: string): string => this.plannerPage(d) ?? '');
+  }
+
+  placeSticker(packId: string, stickerId: string): string {
+    return `assets/${packId}-${stickerId}.svg`;
+  }
+
+  // Shared with the pages and the library
+
+  layerEditable(layer: string, pageId: string): boolean {
+    const l = this.layerById(layer);
+    if (l === undefined) {
+      return true;
+    }
+    return !l.locked && l.visible && l.deletedAtMs === undefined && l.hiddenOn.indexOf(pageId) < 0;
+  }
+
+  topLayerId(): string {
+    const live = this.liveLayers();
+    return live.length > 0 ? live[0].id : MAIN_LAYER;
+  }
+
+  /** Marks the first page a whiteboard (createWhiteboard). */
+  makeWhiteboard(): void {
+    this.list[0].kind = 'whiteboard';
+    this.list[0].template = 'dots';
+  }
+
+  /** Planner pages for each date, replacing the first blank page (createPlanner). */
+  setPlannerPages(dates: string[], template: string): void {
+    this.list = dates.map((d: string) => {
+      const p = new StubPageData(newId('p'), template);
+      p.plannerDate = d;
+      p.locked = false;
+      return p;
+    });
+  }
+
+  /** The page size of an ink block (setInkBlockSize). */
+  setFirstPageSize(width: number, height: number): void {
+    this.list[0].width = width;
+    this.list[0].height = height;
+  }
+
+  private stubPage(pageId: string): StubPage {
+    const known = this.openPages.get(pageId);
+    if (known !== undefined) {
+      return known;
+    }
+    const page = new StubPage(this, this.list[this.indexOf(pageId)]);
+    this.openPages.set(pageId, page);
+    return page;
+  }
+
+  private newPage(template: string): StubPageData {
+    const data = new StubPageData(newId('p'), template);
+    if (this.seedPages) {
+      new StubPage(this, data).seed();
+    }
+    return data;
+  }
+
+  private liveLayers(): StubLayer[] {
+    return this.layerList.filter((l: StubLayer) => l.deletedAtMs === undefined)
+      .sort((a: StubLayer, b: StubLayer) => a.order > b.order ? -1 : 1);
+  }
+
+  private layerById(id: string): StubLayer | undefined {
+    return this.layerList.find((l: StubLayer) => l.id === id);
   }
 
   private indexOf(pageId: string): number {
@@ -503,6 +2402,54 @@ class StubNotebook implements InkNotebook {
     }
     return index;
   }
+}
+
+const STUB_MONTHS: string[] = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+  'September', 'October', 'November', 'December'];
+
+/** A simple computed planner page for the stub: a title, month or day cells and their links. */
+function stubPlannerArt(date: string, width: number, pageOf: (d: string) => string): TemplateArt {
+  const art: TemplateArt = { paths: [], texts: [], hotspots: [], slots: [] };
+  const year = date.substring(0, 4);
+  const margin = 48;
+  if (date.length === 4) {
+    art.texts.push({ x: margin, y: 72, size: 28, text: year, weight: 600, align: 'start', rtl: false });
+    const cw = (width - 2 * margin) / 3;
+    for (let m = 0; m < 12; m++) {
+      const x = margin + (m % 3) * cw;
+      const y = 110 + Math.floor(m / 3) * 170;
+      const key = `${year}-${(m + 1).toString().padStart(2, '0')}`;
+      art.paths.push({ outline: [x + 4, y, x + cw - 4, y, x + cw - 4, y + 156, x + 4, y + 156], color: '#D3DCDCFF',
+        fill: false });
+      art.texts.push({ x: x + 12, y: y + 24, size: 14, text: STUB_MONTHS[m], weight: 600, align: 'start', rtl: false });
+      const target = pageOf(key);
+      if (target.length > 0) {
+        art.hotspots.push({ rect: { x: x + 4, y: y, width: cw - 8, height: 156 }, pageId: target });
+      }
+    }
+    return art;
+  }
+  const month = parseInt(date.substring(5, 7), 10);
+  art.texts.push({ x: margin, y: 72, size: 28, text: `${STUB_MONTHS[Math.max(0, month - 1)]} ${year}`, weight: 600,
+    align: 'start', rtl: false });
+  const yearPage = pageOf(year);
+  if (yearPage.length > 0) {
+    art.hotspots.push({ rect: { x: width - margin - 80, y: 48, width: 80, height: 32 }, pageId: yearPage });
+    art.texts.push({ x: width - margin, y: 70, size: 13, text: year, weight: 500, align: 'end', rtl: false });
+  }
+  const days = new Date(parseInt(year, 10), month, 0).getDate();
+  const cw = (width - 2 * margin) / 7;
+  const first = (new Date(parseInt(year, 10), month - 1, 1).getDay() + 6) % 7;
+  for (let d = 1; d <= days; d++) {
+    const cell = first + d - 1;
+    const x = margin + (cell % 7) * cw;
+    const y = 110 + Math.floor(cell / 7) * 110;
+    art.paths.push({ outline: [x, y, x + cw, y, x + cw, y + 110, x, y + 110], color: '#D3DCDCFF', fill: false });
+    art.texts.push({ x: x + 6, y: y + 16, size: 11, text: `${d}`, weight: 500, align: 'start', rtl: false });
+    art.slots.push({ date: `${date.substring(0, 7)}-${d.toString().padStart(2, '0')}`,
+      rect: { x: x, y: y + 22, width: cw, height: 88 } });
+  }
+  return art;
 }
 
 /** A fresh ink page for a PDF page in the stub (M3). */
@@ -541,8 +2488,16 @@ export function stubConfirmCode(): string {
   return `${Math.floor(Math.random() * 1000000)}`.padStart(6, '0');
 }
 
-export class StubLibrary implements InkLibrary {
+export class StubLibrary implements InkLibrary, CanvasLibrary {
   private books: StubNotebook[] = [];
+  /** M4: notebooks from withSamples get a sample text box and shape on every page. */
+  private seedPages: boolean = false;
+  private packs: StickerPack[] = [
+    { id: 'school', name: 'School', builtin: true, hidden: false },
+    { id: 'planner', name: 'Planner', builtin: true, hidden: false },
+    { id: 'emoji', name: 'Emoji', builtin: true, hidden: false }
+  ];
+  private blocks: Map<string, StubNotebook> = new Map();
   private presets: PenPreset[] = defaultPresets();
   private tree: StubTree = new StubTree();
   // Sync: the stub fakes one device that is always online once sync is on.
@@ -574,6 +2529,7 @@ export class StubLibrary implements InkLibrary {
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
     const lib = new StubLibrary();
+    lib.seedPages = true;
     lib.createFolder('', 'Lab notes');
     lib.createNotebookIn('', 'Physics lectures');
     const shm = lib.createNote('', 'Simple harmonic motion');
@@ -651,7 +2607,7 @@ export class StubLibrary implements InkLibrary {
   }
 
   createNotebookIn(parent: string, title: string): LibraryItem {
-    const book = new StubNotebook(newId('n'), title);
+    const book = new StubNotebook(newId('n'), title, this.seedPages);
     this.books.push(book);
     const node = new StubNode(this.tree.newPath(parent, `${title.trim()}.ink`), 'notebook');
     node.notebookId = book.id();
@@ -1108,6 +3064,143 @@ export class StubLibrary implements InkLibrary {
     }
   }
 
+  // M4: links, whiteboards, stickers, planners and handwriting blocks
+
+  resolveInkLink(target: string, fromPath: string): LinkTarget {
+    const t = target.replace(/^\[\[/, '').replace(/\]\]$/, '').trim();
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) {
+      return { kind: 'web', path: '', url: t };
+    }
+    const hash = t.indexOf('#');
+    const file = hash >= 0 ? t.substring(0, hash) : t;
+    const fragment = hash >= 0 ? t.substring(hash + 1) : '';
+    const path = this.tree.resolveLink(file, fromPath);
+    if (path === undefined || path === null) {
+      return { kind: 'missing', path: file };
+    }
+    if (path.endsWith('.ink')) {
+      return { kind: 'page', path: path, pageId: fragment.startsWith('p-') ? fragment : null };
+    }
+    if (path.endsWith('.md')) {
+      return { kind: 'note', path: path, heading: fragment.length > 0 ? fragment : null };
+    }
+    const page = /^page=(\d+)$/.exec(fragment);
+    return { kind: 'document', path: path, page: page === null ? null : parseInt(page[1], 10) };
+  }
+
+  pageBacklinks(notebookPath: string, pageId: string): LinkRef[] {
+    return [];
+  }
+
+  createWhiteboard(parent: string, title: string): LibraryItem {
+    const item = this.createNotebookIn(parent, title);
+    this.books.find((b: StubNotebook) => b.id() === item.notebookId)?.makeWhiteboard();
+    return item;
+  }
+
+  stickerPacks(): StickerPack[] {
+    return this.packs.slice();
+  }
+
+  stickers(packId: string, query: string, lang: string): Sticker[] {
+    const q = query.trim().toLowerCase();
+    const all = STUB_STICKERS.filter((s: string[]) => packId.length === 0 || s[0] === packId);
+    return all.filter((s: string[]) => q.length === 0 || s[2].indexOf(q) >= 0 || s[3].indexOf(q) >= 0)
+      .map((s: string[]): Sticker => {
+        return { id: s[1], name: s[2], keywords: s[3].split(' '), kind: 'svg', path: '' };
+      });
+  }
+
+  setPackHidden(id: string, hidden: boolean): void {
+    this.packs = this.packs.map((p: StickerPack): StickerPack => {
+      return p.id === id ? { id: p.id, name: p.name, builtin: p.builtin, hidden: hidden } : p;
+    });
+  }
+
+  exportPack(id: string, dest: string): void {
+    throw new Error('Exporting sticker packs needs the Inkstead core.');
+  }
+
+  importPack(zip: string): StickerPack {
+    throw new Error('Importing sticker packs needs the Inkstead core.');
+  }
+
+  stickerFromSelection(notebookId: string, pageId: string, sel: Selection, name: string, packId: string): Sticker {
+    return this.customSticker(name, packId, 'inkj');
+  }
+
+  stickerFromImage(png: CoreBytes, name: string, packId: string): Sticker {
+    return this.customSticker(name, packId, 'png');
+  }
+
+  createPlanner(parent: string, spec: PlannerSpec): LibraryItem {
+    const item = this.createNotebookIn(parent, spec.title);
+    const book = this.books.find((b: StubNotebook) => b.id() === item.notebookId);
+    const dates: string[] = [];
+    const year = spec.from.substring(0, 4);
+    if (spec.pages.indexOf('year') >= 0) {
+      dates.push(year);
+    }
+    if (spec.pages.indexOf('month') >= 0) {
+      let y = parseInt(year, 10);
+      let m = parseInt(spec.from.substring(5, 7), 10);
+      const endY = parseInt(spec.to.substring(0, 4), 10);
+      const endM = parseInt(spec.to.substring(5, 7), 10);
+      while (y < endY || (y === endY && m <= endM)) {
+        dates.push(`${y}-${m.toString().padStart(2, '0')}`);
+        m++;
+        if (m > 12) {
+          m = 1;
+          y++;
+        }
+      }
+    }
+    book?.setPlannerPages(dates.length > 0 ? dates : [year], 'blank');
+    return item;
+  }
+
+  createInkBlock(notePath: string, width: number, height: number, background: string): InkBlockInfo {
+    const slash = notePath.lastIndexOf('/');
+    const folder = slash >= 0 ? notePath.substring(0, slash + 1) : '';
+    const stem = notePath.substring(slash + 1).replace(/\.md$/i, '');
+    const tag = Math.random().toString(36).substring(2, 8).padEnd(6, '0');
+    const base = `${folder}_ink/${stem}-${tag}`;
+    const book = new StubNotebook(newId('b'), stem);
+    book.setFirstPageSize(width, height);
+    book.setTemplate(book.pages()[0].id, background);
+    this.blocks.set(`${base}.inkj`, book);
+    return {
+      svgPath: `${base}.svg`,
+      inkjPath: `${base}.inkj`,
+      embed: `![[${stem}-${tag}.svg]]`,
+      width: width,
+      height: height
+    };
+  }
+
+  openInkBlock(inkjPath: string): InkPage {
+    let book = this.blocks.get(inkjPath);
+    if (book === undefined) {
+      book = new StubNotebook(newId('b'), 'Block');
+      book.setFirstPageSize(600, 300);
+      this.blocks.set(inkjPath, book);
+    }
+    return book.openPage(book.pages()[0].id);
+  }
+
+  setInkBlockSize(inkjPath: string, width: number, height: number): void {
+    this.blocks.get(inkjPath)?.setFirstPageSize(width, height);
+  }
+
+  private customSticker(name: string, packId: string, kind: string): Sticker {
+    const id = newId('k');
+    if (this.packs.find((p: StickerPack) => p.id === packId) === undefined) {
+      this.packs.push({ id: packId, name: packId, builtin: false, hidden: false });
+    }
+    STUB_STICKERS.push([packId, id, name.toLowerCase(), '']);
+    return { id: id, name: name, keywords: [], kind: kind, path: '' };
+  }
+
   private notify(kind: ChangeKind): void {
     const observer = this.observer;
     if (observer === null) {
@@ -1171,6 +3264,15 @@ export class StubJoinPending implements JoinPending {
     }
   }
 }
+
+/** The stub's stickers: pack, id, name and keywords. The core embeds the real packs. */
+const STUB_STICKERS: string[][] = [
+  ['school', 'star', 'star', 'gold favourite ster'], ['school', 'check', 'check mark', 'done tick vinkje'],
+  ['school', 'pencil', 'pencil', 'write potlood'], ['school', 'book', 'book', 'read boek'],
+  ['planner', 'pin', 'pin', 'important punaise'], ['planner', 'flag', 'flag', 'deadline vlag'],
+  ['planner', 'calendar', 'calendar', 'date kalender'], ['emoji', 'smile', 'smiling face', 'happy blij'],
+  ['emoji', 'heart', 'red heart', 'love hart'], ['emoji', 'thumbs', 'thumbs up', 'ok good duim']
+];
 
 /** The pen box of the flow 2 prototype. The core seeds the same set on first run. */
 export function defaultPresets(): PenPreset[] {
