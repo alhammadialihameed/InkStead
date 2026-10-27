@@ -365,10 +365,10 @@ export function readerThemeColors(theme: string): ThemeColorsPair {
   switch (theme) {
     case 'sepia':
       return new ThemeColorsPair('#faf4e8', READER_TEXT);
-    case 'dark':
-      return new ThemeColorsPair('#1f1f1f', '#e6e6e6');
     case 'black':
-      return new ThemeColorsPair('#000000', '#d9d9d9');
+      return new ThemeColorsPair('#000000', '#fefefe');
+    // Dark is the tinted page of dark-pages.md, like on iPad and Android.
+    case 'dark':
     case 'tinted': {
       const paint = pagePaint(dark, true, true);
       const text = rgbaToHex(inkDisplayColor(`${READER_TEXT}FF`, 1, 'ballpoint', paint, dark)).toLowerCase();
