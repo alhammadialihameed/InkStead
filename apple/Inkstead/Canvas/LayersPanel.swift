@@ -44,7 +44,7 @@ struct LayersPanel: View {
                         ForEach(deleted) { layer in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: layer.name)
+                                    Text(verbatim: layer.displayName)
                                     Text(verbatim: CanvasL10n.format("%lld days left", layer.daysLeft()))
                                         .font(.caption)
                                         .foregroundStyle(colors.onSurfaceMuted)
@@ -106,7 +106,7 @@ struct LayersPanel: View {
                     model.setActiveLayer(layer.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: layer.name)
+                        Text(verbatim: layer.displayName)
                             .font(.body.weight(active ? .semibold : .regular))
                             .foregroundStyle(active ? colors.accent : colors.onSurface)
                         if layer.hiddenOnPage {
@@ -186,5 +186,15 @@ struct LayersPanel: View {
         if let index = Array(shown.reversed()).firstIndex(where: { $0.id == id }) {
             model.moveLayer(id, to: index)
         }
+    }
+}
+
+extension InkLayer {
+    /// The name to show. The core names layers "Layer 1", "Layer 2" in English
+    /// (a new notebook's first layer); those show in the app's language. The
+    /// stored name stays as it is, so other devices keep their own.
+    var displayName: String {
+        guard name.hasPrefix("Layer "), let number = Int(name.dropFirst(6)) else { return name }
+        return CanvasL10n.format("Layer %lld", number)
     }
 }

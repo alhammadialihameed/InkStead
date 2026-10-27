@@ -458,7 +458,7 @@ private struct SelectionBar: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            Text(model.selection.count == 1 ? "1 stroke" : "\(model.selection.count) strokes")
+            Text(CanvasL10n.format("%lld strokes", model.selection.count))
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
                 .padding(.horizontal, Tokens.Spacing.s3)

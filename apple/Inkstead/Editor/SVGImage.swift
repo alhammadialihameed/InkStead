@@ -66,7 +66,10 @@ struct SVGImage {
     func image(size: CGSize, background: UIColor, scale: CGFloat = 2) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
-        format.opaque = true
+        // A clear background (sticker thumbnails) needs alpha; opaque turned it black.
+        var alpha: CGFloat = 1
+        background.getRed(nil, green: nil, blue: nil, alpha: &alpha)
+        format.opaque = alpha >= 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             background.setFill()
             context.fill(CGRect(origin: .zero, size: size))

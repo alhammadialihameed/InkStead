@@ -898,6 +898,8 @@ final class InkOverlayView: BlockOverlayView {
     private var reference: InkBlockReference?
     private var aspect: CGFloat = 0.4
     private var loadedSVG = ""
+    private var hostedRequest: InkBlockRequest?
+    private var hostedLibrary: LibraryBackend?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -935,7 +937,14 @@ final class InkOverlayView: BlockOverlayView {
                 controller.view.backgroundColor = .clear
                 addSubview(controller.view)
                 hosting = controller
+            } else if request != hostedRequest {
+                // The first configure of a reopened note can come before the
+                // text view has its width; keeping that request left the block
+                // a tiny box. Same view type, so the editor keeps its state.
+                hosting?.rootView = make(request, context.library)
             }
+            hostedRequest = request
+            hostedLibrary = context.library
             imageView.isHidden = true
             notice.isHidden = true
             isAccessibilityElement = false
@@ -978,6 +987,12 @@ final class InkOverlayView: BlockOverlayView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let noticeHeight: CGFloat = notice.isHidden ? 0 : 22
+        if var request = hostedRequest, let library = hostedLibrary, let make = InkBlockHost.makeEditor,
+           bounds.width > 1, abs(request.width - bounds.width) > 1 {
+            request.width = bounds.width
+            hostedRequest = request
+            hosting?.rootView = make(request, library)
+        }
         hosting?.view.frame = bounds
         imageView.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height - noticeHeight)
         notice.frame = CGRect(x: 0, y: bounds.height - noticeHeight, width: bounds.width, height: noticeHeight)

@@ -113,10 +113,13 @@ final class PlannerCalendar {
               let items = try? knowledge.agenda(from: from, to: to) else { return [:] }
         var byDay: [String: [DayEvent]] = [:]
         for item in items {
+            // calendar.txt lines carry their time in the title ("10:00 Dentist",
+            // "14-16 Study"); showing the start again doubled it.
+            let timed = item.title.first?.isNumber == true
             byDay[item.date, default: []].append(DayEvent(
                 id: "agenda-\(item.path)-\(item.line)-\(item.date)",
                 title: item.title,
-                time: item.start ?? "",
+                time: timed ? "" : item.start ?? "",
                 sortKey: item.start ?? "",
                 color: agendaColor
             ))
