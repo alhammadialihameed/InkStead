@@ -316,4 +316,15 @@
     <string name="cv_crop_width">Breedte</string>
     <string name="cv_crop_height">Hoogte</string>
     <string name="cv_crop_reset">Herstellen</string>
+    <!-- Round 6: link page picker and text box fonts (PAG-12, PAG-15). -->
+    <string name="cv_link_pages">Pagina’s in dit notitieboek</string>
+    <string name="cv_link_missing">Doel van de link niet gevonden</string>
+    <string name="cv_font">Lettertype</string>
+    <string name="cv_set_text_font">Lettertype voor nieuwe tekstvakken</string>
+    <string name="cv_font_system">Systeem</string>
+    <string name="cv_font_serif">Schreef</string>
+    <string name="cv_font_mono">Monospace</string>
+    <string name="cv_font_handwriting">Handschrift</string>
+    <string name="cv_font_naskh">Naskh</string>
+    <string name="cv_font_sans_arabic">Arabisch schreefloos</string>
 </resources>

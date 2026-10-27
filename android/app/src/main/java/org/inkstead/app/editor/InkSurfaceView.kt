@@ -171,6 +171,9 @@ class InkSurfaceView(
     /** A tap that is not a stroke: links, planner tabs, checkboxes (PAG-12, PAG-22, LRN-01). */
     var onTap: ((Float, Float) -> Boolean)? = null
 
+    /** A tap with the pen while writing; [onTap] when not set (the "follow links with the pen" setting, PAG-12). */
+    var onPenTap: ((Float, Float) -> Boolean)? = null
+
     /** Extra things the screen draws on the dry layer (the zoom window's frame). */
     var extraGuides: (() -> Overlay)? = null
 
@@ -609,11 +612,12 @@ class InkSurfaceView(
                             if (first >= 0) fingerDown(e, first)
                             fingerDown(e, i)
                         }
-                        fingers.isEmpty() && selection != null && (hitsSelection(selection.bounds, e.getX(i), e.getY(i)) || hitsRotateHandle(selection.bounds, e.getX(i), e.getY(i))) -> {
+                        // Read mode (PAG-20): a finger only scrolls and taps, it never writes or drags.
+                        !reading && fingers.isEmpty() && selection != null && (hitsSelection(selection.bounds, e.getX(i), e.getY(i)) || hitsRotateHandle(selection.bounds, e.getX(i), e.getY(i))) -> {
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
-                        fingers.isEmpty() && !settings.penSeen -> {
+                        !reading && fingers.isEmpty() && !settings.penSeen -> {
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
@@ -889,6 +893,7 @@ class InkSurfaceView(
         val finished = mode
         // The palm grace only follows a stylus; in finger writing it would drop quick strokes.
         if (!penIsFinger) penUpAt = SystemClock.uptimeMillis()
+        val wasFinger = penIsFinger
         mode = Mode.None
         penPointerId = NO_POINTER
         penIsFinger = false
@@ -901,7 +906,7 @@ class InkSurfaceView(
                     val cc = canvasController
                     // A pen tap on a checkbox ticks it; on a link it follows it when the setting says so.
                     val tapped = cc != null && points.isNotEmpty() && StrokeInput.length(points) * transform.scale < TAP_SLOP_DP * density &&
-                        onTap?.invoke(points.first().x, points.first().y) == true
+                        (if (wasFinger) onTap else onPenTap ?: onTap)?.invoke(points.first().x, points.first().y) == true
                     if (tapped) gestures?.inkCancel()
                     val used = tapped || (cc != null && gestures?.inkUp(points, cc.penStyle(c.state.penStyle)) == true)
                     if (used) {

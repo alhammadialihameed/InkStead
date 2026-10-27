@@ -316,4 +316,15 @@
     <string name="cv_crop_width">Width</string>
     <string name="cv_crop_height">Height</string>
     <string name="cv_crop_reset">Reset</string>
+    <!-- Round 6: link page picker and text box fonts (PAG-12, PAG-15). -->
+    <string name="cv_link_pages">Pages in this notebook</string>
+    <string name="cv_link_missing">Link target not found</string>
+    <string name="cv_font">Font</string>
+    <string name="cv_set_text_font">Font for new text boxes</string>
+    <string name="cv_font_system">System</string>
+    <string name="cv_font_serif">Serif</string>
+    <string name="cv_font_mono">Monospace</string>
+    <string name="cv_font_handwriting">Handwriting</string>
+    <string name="cv_font_naskh">Naskh</string>
+    <string name="cv_font_sans_arabic">Arabic sans</string>
 </resources>

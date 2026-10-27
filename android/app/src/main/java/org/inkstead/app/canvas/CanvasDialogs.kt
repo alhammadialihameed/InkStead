@@ -101,6 +101,9 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                 FormatButton("•", R.string.cv_bullets) { apply(TextEdits.setLinePrefix(value.text, value.selection.min, value.selection.max, "- ")) }
                 FormatButton("1.", R.string.cv_numbered) { apply(TextEdits.setLinePrefix(value.text, value.selection.min, value.selection.max, "1. ")) }
                 FormatButton("☐", R.string.cv_tasks) { apply(TextEdits.setLinePrefix(value.text, value.selection.min, value.selection.max, "- [ ] ")) }
+                if (o?.kind == ObjectKind.Text) {
+                    FontMenu(canvas, target.objectId)
+                }
                 if (o?.kind == ObjectKind.Table) {
                     TableActions(canvas, target)
                 }
@@ -402,3 +405,97 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
 }
 
 private const val MIN_CROP = 0.05f
+
+/**
+ * "Add link" (PAG-12): a page of this notebook picked from the list, or a typed target (a note,
+ * another notebook, a document page or a web address). [onConfirm] gets the link target.
+ */
+@Composable
+fun LinkPrompt(
+    pages: List<org.inkstead.app.ink.PageSummary>,
+    currentPageId: String,
+    notebookPath: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.cv_link_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.cv_link_hint)) },
+                    modifier = Modifier.fillMaxWidth().testTag("textPrompt"),
+                )
+                if (pages.size > 1) {
+                    Text(stringResource(R.string.cv_link_pages), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                    Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+                        pages.forEach { page ->
+                            val label = stringResource(R.string.cv_page_n, page.index + 1) + (page.plannerDate?.let { "  $it" } ?: "")
+                            TextButton(
+                                onClick = {
+                                    // The same form as a wikilink to a page (`[[Notebook.ink#p-...]]`), so it survives renames.
+                                    onConfirm(if (notebookPath.isNotEmpty()) "[[$notebookPath#${page.id}]]" else "#page=${page.id}")
+                                },
+                                enabled = page.id != currentPageId,
+                                modifier = Modifier.fillMaxWidth().testTag("linkPage-${page.index + 1}"),
+                            ) {
+                                Text(label, modifier = Modifier.fillMaxWidth(), color = if (page.id != currentPageId) ink.onSurface else ink.onSurfaceMuted)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(linkTargetOf(text)) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A typed link target: `www.example.org` becomes a web address, everything else stays as written. */
+fun linkTargetOf(typed: String): String {
+    val t = typed.trim()
+    return if (t.startsWith("www.", ignoreCase = true) && ' ' !in t) "https://$t" else t
+}
+
+/** The text box fonts (PAG-15) as stored in `style.font`, with their names; the same ids as on iPad. */
+val TextBoxFonts: List<Pair<String, Int>> = listOf(
+    "system" to R.string.cv_font_system,
+    "serif" to R.string.cv_font_serif,
+    "mono" to R.string.cv_font_mono,
+    "caveat" to R.string.cv_font_handwriting,
+    "naskh" to R.string.cv_font_naskh,
+    "sans-arabic" to R.string.cv_font_sans_arabic,
+)
+
+/** The font of the text box being edited (PAG-15). */
+@Composable
+private fun FontMenu(canvas: CanvasController, objectId: String) {
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    val style = canvas.editor.scene.objectOf(objectId)?.let { runCatching { org.inkstead.app.ink.Json.obj(it.json)["style"] as? Map<*, *> }.getOrNull() }
+    var current by remember(objectId) { mutableStateOf((style?.get("font") as? String).let { f -> if (f == "inkstead") "serif" else f ?: "system" }) }
+    val description = stringResource(R.string.cv_font)
+    Box {
+        TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = description }.testTag("textFont")) {
+            Text(stringResource(TextBoxFonts.firstOrNull { it.first == current }?.second ?: R.string.cv_font_system), color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            TextBoxFonts.forEach { (id, name) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(name)) },
+                    onClick = {
+                        menu = false
+                        current = id
+                        canvas.updateObject(objectId, "style" to linkedMapOf("font" to id))
+                    },
+                )
+            }
+        }
+    }
+}

@@ -92,7 +92,20 @@ class CanvasObject(
      */
     val pathIsOutline: Boolean = false,
 ) {
-    val bounds: InkRect get() = InkRect(x, y, maxOf(w, 0f), maxOf(h, 0f))
+    val bounds: InkRect get() = InkRect(x, y, maxOf(w, 0f), if (h < 0f && kind == ObjectKind.Text) grownTextHeight else maxOf(h, 0f))
+
+    /**
+     * The height of a text box that grows with its text, estimated as the core does
+     * (`objects::text_height`), so taps, links and long presses reach it.
+     */
+    private val grownTextHeight: Float by lazy {
+        val m = runCatching { Json.obj(json) }.getOrDefault(emptyMap())
+        val size = ((m["style"] as? Map<*, *>)?.get("size") as? Number)?.toFloat() ?: 14f
+        val width = maxOf((m["w"] as? Number)?.toFloat() ?: 200f, 20f)
+        val perLine = maxOf(width / (size * 0.5f), 1f)
+        val lines = ((m["md"] as? String).orEmpty()).split('\n').sumOf { l -> maxOf(kotlin.math.ceil(l.length / perLine).toDouble(), 1.0) }
+        maxOf(lines.toFloat(), 1f) * size * 1.4f + 8f
+    }
 
     /**
      * What the object covers on the page: [bounds] turned by [rot] degrees around its centre.

@@ -176,7 +176,7 @@ data class CanvasPrefs(
                 nibAngle = f("nibAngle", d.nibAngle).coerceIn(0f, 90f),
                 nibRatio = f("nibRatio", d.nibRatio).coerceIn(1f, 20f),
                 typingStartsTextBox = b("typingStartsTextBox", d.typingStartsTextBox),
-                textFont = s("textFont", d.textFont, listOf("system", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
+                textFont = s("textFont", d.textFont, listOf("system", "serif", "mono", "inkstead", "caveat", "naskh", "sans-arabic")),
                 textSize = f("textSize", d.textSize).coerceIn(8f, 96f),
                 textColor = s("textColor", d.textColor),
                 markdownShortcuts = b("markdownShortcuts", d.markdownShortcuts),

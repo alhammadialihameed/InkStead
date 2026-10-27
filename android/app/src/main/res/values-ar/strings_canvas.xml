@@ -332,4 +332,15 @@
     <string name="cv_crop_width">العرض</string>
     <string name="cv_crop_height">الارتفاع</string>
     <string name="cv_crop_reset">إعادة الضبط</string>
+    <!-- Round 6: link page picker and text box fonts (PAG-12, PAG-15). -->
+    <string name="cv_link_pages">صفحات هذا الدفتر</string>
+    <string name="cv_link_missing">لم يُعثر على هدف الرابط</string>
+    <string name="cv_font">الخط</string>
+    <string name="cv_set_text_font">خط مربعات النص الجديدة</string>
+    <string name="cv_font_system">النظام</string>
+    <string name="cv_font_serif">مذيّل</string>
+    <string name="cv_font_mono">ثابت العرض</string>
+    <string name="cv_font_handwriting">خط اليد</string>
+    <string name="cv_font_naskh">نسخ</string>
+    <string name="cv_font_sans_arabic">عربي غير مذيّل</string>
 </resources>

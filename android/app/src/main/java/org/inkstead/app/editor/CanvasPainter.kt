@@ -171,6 +171,27 @@ object CanvasPainter {
 
     private val paints = ThreadLocal.withInitial { Paints() }
 
+    /** Inkstead Text for "serif" text boxes; the editor screen sets it (loading it needs a Context). */
+    @Volatile
+    var serifTypeface: Typeface? = null
+
+    private val naskhTypeface: Typeface by lazy {
+        runCatching { Typeface.Builder(java.io.File("/system/fonts/NotoNaskhArabic-Regular.ttf")).setFallback("serif").build() }.getOrNull() ?: Typeface.SERIF
+    }
+
+    /**
+     * The typeface of a text box font (PAG-15): System, Serif (Inkstead Text), Monospace,
+     * Handwriting, Naskh or Sans for Arabic. Fonts the device lacks fall back to System, as on iPad.
+     */
+    fun typefaceOf(font: String?): Typeface = when (font) {
+        "serif", "inkstead", "inkstead-text" -> serifTypeface ?: Typeface.SERIF
+        "mono", "monospace" -> Typeface.MONOSPACE
+        "caveat", "handwriting" -> Typeface.create("casual", Typeface.NORMAL)
+        "naskh" -> naskhTypeface
+        "sans-arabic", "noto-sans-arabic" -> Typeface.SANS_SERIF
+        else -> Typeface.DEFAULT
+    }
+
     /** Text layouts per object version, so typing does not re-layout the whole page. */
     private val layouts = object : LinkedHashMap<String, StaticLayout>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StaticLayout>?) = size > 256
@@ -377,7 +398,7 @@ object CanvasPainter {
 
     private fun styleOf(m: Map<String, Any?>): Map<String, Any?> = m["style"] as? Map<String, Any?> ?: emptyMap()
 
-    private fun layoutFor(key: String, md: String, width: Float, size: Float, argb: Int, center: Boolean, bold: Boolean = false): StaticLayout {
+    private fun layoutFor(key: String, md: String, width: Float, size: Float, argb: Int, center: Boolean, bold: Boolean = false, font: String? = null): StaticLayout {
         synchronized(layouts) { layouts[key]?.let { return it } }
         val r = MdLite.render(md)
         val sb = SpannableStringBuilder(r.text)
@@ -400,7 +421,7 @@ object CanvasPainter {
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             color = argb
-            if (bold) typeface = Typeface.DEFAULT_BOLD
+            typeface = if (font != null) Typeface.create(typefaceOf(font), if (bold) Typeface.BOLD else Typeface.NORMAL) else if (bold) Typeface.DEFAULT_BOLD else typeface
         }
         // Direction follows the first strong character of each paragraph (Arabic boxes run right to left).
         val layout = StaticLayout.Builder.obtain(sb, 0, sb.length, tp, maxOf(1, width.toInt()))
@@ -419,7 +440,8 @@ object CanvasPainter {
         val size = style.num("size") ?: 14f
         val argb = style.str("color")?.let { InkColor.toArgb(it) } ?: 0xFF1A1A1A.toInt()
         val width = if (o.w > 0f) o.w else 240f
-        val layout = layoutFor("${o.id}|${md.hashCode()}|$width|$size|$argb", md, width, size, argb, style.str("align") == "center")
+        val font = style.str("font")
+        val layout = layoutFor("${o.id}|${md.hashCode()}|$width|$size|$argb|$font", md, width, size, argb, style.str("align") == "center", font = font)
         canvas.save()
         canvas.translate(o.x, o.y)
         layout.draw(canvas)
