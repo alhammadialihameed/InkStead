@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use crate::cache::Cache;
 use crate::crdt::log::CrdtLog;
 use crate::doc::notebook::{BOOK_FILE, Notebook};
 use crate::docann::markdown::{self, RenderContext};
@@ -212,9 +213,21 @@ enum Source {
 
 #[derive(Default)]
 struct MdState {
-    /// What we last wrote to (or read from) the Markdown file.
+    /// The Markdown file as the core last wrote or read it: the base that
+    /// an edit made elsewhere is compared with.
     last_text: Option<String>,
     last_position_ms: i64,
+}
+
+/// How the Markdown file on disk relates to what the core last wrote.
+enum Recorded {
+    /// It is that file.
+    Same,
+    /// It changed since; this is what the core wrote.
+    Base(String),
+    /// Nothing is remembered (written by an older build, or the cache was
+    /// rebuilt).
+    Unknown,
 }
 
 /// An open PDF or EPUB.
@@ -223,6 +236,8 @@ pub struct Document {
     item: ItemId,
     root: PathBuf,
     log: Arc<CrdtLog>,
+    /// Remembers the Markdown file the core wrote, across opens.
+    cache: Arc<Cache>,
     device: String,
     rel: Mutex<String>,
     source: Source,
@@ -364,6 +379,7 @@ impl Library {
             item: item.clone(),
             root: self.root().to_path_buf(),
             log: Arc::clone(self.log()),
+            cache: Arc::clone(&self.cache),
             device: self.device_id().to_string(),
             rel: Mutex::new(rel),
             source,
@@ -1429,8 +1445,13 @@ impl Document {
     }
 
     /// Writes `File.pdf.md` when there is anything worth keeping.
+    ///
+    /// Holds the Markdown state for the whole write, so a read-back on
+    /// another thread never compares the file with a base it did not come
+    /// from.
     fn write_markdown(&self, position: Option<(String, u32)>) -> Result<()> {
         let path = self.md_path();
+        let mut md = lock(&self.md);
         {
             let ann = lock(&self.ann);
             if ann.is_empty() && !path.exists() {
@@ -1446,8 +1467,13 @@ impl Document {
         let ctx = self.context(position);
         let text = markdown::render(&lock(&self.ann), &ctx, false);
         let text = format!("{}\n", text.trim_end());
-        write_lib_file(&self.log, &path, text.as_bytes())?;
-        let mut md = lock(&self.md);
+        if !write_lib_file(&self.log, &path, text.as_bytes())?
+            && !matches!(self.recorded(&text), Recorded::Same)
+        {
+            // Unchanged on disk, but not remembered (an older build wrote
+            // it): remember it now.
+            self.log.wrote_file(&path, text.as_bytes());
+        }
         md.last_text = Some(text);
         if wrote_position {
             md.last_position_ms = now_ms();
@@ -1455,25 +1481,60 @@ impl Document {
         Ok(())
     }
 
+    /// The library path of the Markdown file.
+    fn md_rel(&self) -> String {
+        format!("{}.md", self.path())
+    }
+
+    /// Compares `text` with the Markdown file the core last wrote (or
+    /// read), as remembered in the cache.
+    fn recorded(&self, text: &str) -> Recorded {
+        match self.cache.file(&self.md_rel()) {
+            None => Recorded::Unknown,
+            Some(r) if r.hash == *blake3::hash(text.as_bytes()).as_bytes() => Recorded::Same,
+            Some(r) => r.base.map_or(Recorded::Unknown, Recorded::Base),
+        }
+    }
+
     /// Takes in edits made to the Markdown file outside Inkstead.
+    ///
+    /// Only what was changed in the file since the core last wrote or read
+    /// it counts as an edit (a three-way merge against that base). A file
+    /// the core wrote itself, from a state that sync has moved past since,
+    /// changes nothing: an older note, a missing note or a missing unit in
+    /// it is not "the user removed it".
     fn read_markdown(&self) -> Result<()> {
         let path = self.md_path();
+        let mut md = lock(&self.md);
         let text = match fs::read_to_string(&path) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(e) => return Err(e).at(&path),
         };
-        if lock(&self.md).last_text.as_deref() == Some(text.as_str()) {
+        if md.last_text.as_deref() == Some(text.as_str()) {
             return Ok(());
         }
+        let base = match self.recorded(&text) {
+            Recorded::Same => {
+                md.last_text = Some(text);
+                return Ok(());
+            }
+            Recorded::Base(base) => Some(base),
+            Recorded::Unknown => md.last_text.clone(),
+        };
         let parsed = markdown::parse(&text, &self.chapters);
         if parsed.ours {
+            let base = base.map(|b| markdown::parse(&b, &self.chapters));
+            let ctx = self.context(None);
             let ann = lock(&self.ann);
             ann.init(self.kind.as_str(), now_ms());
-            markdown::apply(&ann, &parsed, now_ms());
+            let current = markdown::parse(&markdown::render(&ann, &ctx, false), &self.chapters);
+            markdown::apply(&ann, &parsed, base.as_ref(), &current, now_ms());
             ann.flush(&self.log)?;
         }
-        lock(&self.md).last_text = Some(text);
+        // This file is now the base: it is not read back a second time.
+        self.log.wrote_file(&path, text.as_bytes());
+        md.last_text = Some(text);
         Ok(())
     }
 

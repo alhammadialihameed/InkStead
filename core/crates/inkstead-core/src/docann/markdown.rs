@@ -735,45 +735,96 @@ pub struct Applied {
     pub deleted: Vec<String>,
 }
 
+/// Whether a value read from the file is an edit to take in.
+///
+/// With a base (the file as the core last wrote or read it) this is a
+/// three-way merge: the file must differ from the base, and the document
+/// must still hold the base's value. When the document moved on since
+/// (an edit in the app, an update from another device) the document wins:
+/// a file written from an older state never undoes a newer one.
+///
+/// Without a base nothing is known about who changed what, so only
+/// additions are taken: a value is filled in where the document has none.
+fn take(file: &str, base: Option<&str>, current: &str) -> bool {
+    let (file, current) = (file.trim(), current.trim());
+    if file == current {
+        return false;
+    }
+    match base.map(str::trim) {
+        Some(base) => file != base && current == base,
+        None => current.is_empty(),
+    }
+}
+
 /// Takes a user's edits to the Markdown mirror into the annotation
-/// document: notes, free text, section text and front matter properties.
-/// An annotation whose unit was removed from the file is deleted, unless
-/// it was created after the file was last written (it came from another
-/// device in the meantime).
-pub(crate) fn apply(doc: &AnnDoc, parsed: &Parsed, now: i64) -> Applied {
+/// document: notes, free text, section text and front matter properties,
+/// as far as they changed since `base` (see [`take`]). `current` is the
+/// document as it renders now, parsed. An annotation is deleted when its
+/// unit was in `base` and was removed from the file, and its note was not
+/// changed elsewhere since. Without a base nothing is deleted.
+pub(crate) fn apply(
+    doc: &AnnDoc,
+    parsed: &Parsed,
+    base: Option<&Parsed>,
+    current: &Parsed,
+    now: i64,
+) -> Applied {
     let mut applied = Applied::default();
     if !parsed.ours {
         return applied;
     }
-    if doc.meta_str("frontmatter").unwrap_or_default() != parsed.user_front_matter {
+    let base = base.filter(|b| b.ours);
+    if take(
+        &parsed.user_front_matter,
+        base.map(|b| b.user_front_matter.as_str()),
+        &current.user_front_matter,
+    ) {
         doc.set_meta_str(
             "frontmatter",
             (!parsed.user_front_matter.is_empty()).then_some(parsed.user_front_matter.as_str()),
         );
     }
-    let free = doc.free_text();
-    if free.trim() != parsed.free_text.trim() {
+    if take(
+        &parsed.free_text,
+        base.map(|b| b.free_text.as_str()),
+        &current.free_text,
+    ) {
         doc.set_free_text(&parsed.free_text);
     }
-    let current = doc.sections();
-    let keys: BTreeSet<&String> = current.keys().chain(parsed.sections.keys()).collect();
+    let keys: BTreeSet<&String> = current
+        .sections
+        .keys()
+        .chain(parsed.sections.keys())
+        .chain(base.into_iter().flat_map(|b| b.sections.keys()))
+        .collect();
     for key in keys {
-        let old = current.get(key).map_or("", String::as_str);
+        let old = current.sections.get(key).map_or("", String::as_str);
         let new = parsed.sections.get(key).map_or("", String::as_str);
-        if old.trim() != new.trim() {
+        let was = base.map(|b| b.sections.get(key).map_or("", String::as_str));
+        if take(new, was, old) {
             doc.set_section(key, new);
         }
     }
     let present: BTreeSet<&str> = parsed.anchors.iter().map(String::as_str).collect();
-    let written = parsed.modified_ms.unwrap_or(i64::MAX);
     for a in doc.annotations() {
+        let was = base.and_then(|b| b.notes.get(&a.id)).map(String::as_str);
+        let in_base = base.is_some_and(|b| b.anchors.contains(&a.id));
+        let now_note = current.notes.get(&a.id).unwrap_or(&a.note);
         match parsed.notes.get(&a.id) {
-            Some(note) if note.trim() != a.note.trim() => {
-                doc.update_annotation(&a.id, None, Some(note), now);
-                applied.notes_changed.push(a.id.clone());
+            Some(note) => {
+                // A unit that is not in the base was not written by this
+                // device: nothing is known about its note, so only fill
+                // one in.
+                let was = if in_base { was } else { None };
+                if take(note, was, now_note) {
+                    doc.update_annotation(&a.id, None, Some(note), now);
+                    applied.notes_changed.push(a.id.clone());
+                }
             }
-            Some(_) => {}
-            None if !present.contains(a.id.as_str()) && a.created_ms <= written => {
+            None if in_base
+                && !present.contains(a.id.as_str())
+                && was.is_some_and(|w| w.trim() == now_note.trim()) =>
+            {
                 doc.delete_annotation(&a.id);
                 applied.deleted.push(a.id.clone());
             }
@@ -881,7 +932,8 @@ mod tests {
             .replace("---\n\n", "tags:\n  - biology\n---\n\n");
         let parsed = parse(&edited, &[]);
         assert_eq!(parsed.user_front_matter, "tags:\n  - biology");
-        let applied = apply(&doc, &parsed, 5);
+        let base = parse(&md, &[]);
+        let applied = apply(&doc, &parsed, Some(&base), &base, 5);
         assert_eq!(applied.notes_changed, vec!["a1b2c3".to_owned()]);
         let a = doc.annotation("a1b2c3").unwrap();
         assert_eq!(
@@ -898,7 +950,8 @@ mod tests {
         let start = again.find("<!-- inkstead:anchor {\"id\":\"zz9\"").unwrap();
         let end = again[start..].find("^zz9\n").unwrap() + start + 5;
         let removed = format!("{}{}", &again[..start], &again[end..]);
-        let applied = apply(&doc, &parse(&removed, &[]), 6);
+        let base = parse(&again, &[]);
+        let applied = apply(&doc, &parse(&removed, &[]), Some(&base), &base, 6);
         assert_eq!(applied.deleted, vec!["zz9".to_owned()]);
         assert!(doc.annotation("zz9").is_none());
     }
@@ -917,7 +970,8 @@ mod tests {
             parsed.sections.get("page:12").map(String::as_str),
             Some("ملاحظة حرة")
         );
-        apply(&doc, &parsed, 7);
+        let base = parse(&md, &[]);
+        apply(&doc, &parsed, Some(&base), &base, 7);
         assert!(render(&doc, &ctx(), false).contains("## Page 12\n\nملاحظة حرة\n"));
     }
 

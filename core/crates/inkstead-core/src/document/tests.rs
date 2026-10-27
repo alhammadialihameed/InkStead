@@ -556,6 +556,9 @@ fn companions_follow_a_rename() {
     assert!(base.join("Cells.pdf.md").is_file());
     assert!(base.join("Cells.pdf.ink/book.json").is_file());
     assert!(!dir.path().join("text.pdf.md").exists());
+    // What the core wrote is remembered under the new name.
+    assert!(lib.cache.file("Biology/Cells.pdf.md").is_some());
+    assert!(lib.cache.file("text.pdf.md").is_none());
     let doc = lib.open_document("Biology/Cells.pdf").unwrap();
     assert_eq!(doc.bookmarks().len(), 1);
     doc.save().unwrap();
@@ -1031,4 +1034,394 @@ fn pdf_without_the_engine() {
         "{md}"
     );
     assert!(!md.contains("source-pages"));
+}
+
+/// Two devices with the same document: `a` imported it, `b` got it from
+/// sync.
+fn two_devices(
+    name: &str,
+) -> (
+    tempfile::TempDir,
+    Library,
+    tempfile::TempDir,
+    tempfile::TempDir,
+    Library,
+) {
+    let (a_dir, a) = library_with(&[name]);
+    let pdf_id = a.item_id(name).unwrap();
+    let bytes = std::fs::read(a_dir.path().join(name)).unwrap();
+    a.set_blob(
+        &pdf_id,
+        &crate::manifest::BlobRef {
+            id: "00ff".into(),
+            size: bytes.len() as u64,
+        },
+    )
+    .unwrap();
+    let b_dir = tempfile::tempdir().unwrap();
+    let b_data = tempfile::tempdir().unwrap();
+    let b = Library::open_with(
+        b_dir.path(),
+        crate::OpenOptions {
+            device_id: None,
+            app_data_dir: Some(b_data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    sync_docs(&a, &b, &[crate::manifest::MANIFEST_DOC.to_owned()]);
+    let blobs = b.data_dir().unwrap().join("blobs");
+    std::fs::create_dir_all(&blobs).unwrap();
+    std::fs::write(blobs.join("00ff"), &bytes).unwrap();
+    b.write_tree().unwrap();
+    assert!(b_dir.path().join(name).is_file());
+    (a_dir, a, b_dir, b_data, b)
+}
+
+/// Sends the full state of `docs` from `from` to `to`.
+fn sync_docs(from: &Library, to: &Library, docs: &[String]) {
+    let updates: Vec<(String, Vec<u8>)> = docs
+        .iter()
+        .filter_map(|d| {
+            crate::crdt::stored_state(from.log(), d)
+                .unwrap()
+                .map(|s| (d.clone(), s))
+        })
+        .collect();
+    to.apply_remote_batch(&updates).unwrap();
+}
+
+fn ann_docs(lib: &Library, name: &str) -> Vec<String> {
+    vec![ann_doc_id(&lib.item_id(name).unwrap())]
+}
+
+fn a_rect() -> DocRect {
+    DocRect {
+        x: 72.0,
+        y: 100.0,
+        width: 100.0,
+        height: 12.0,
+    }
+}
+
+/// The data loss seen on the iPad and the Android tablet: a note added on
+/// one device while the other has a `text.pdf.md` written before the note
+/// existed. The other device must not read its own older file back as
+/// "the user removed the note".
+#[test]
+fn a_note_survives_a_stale_markdown_file_elsewhere() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (_a_dir, a, b_dir, _b_data, b) = two_devices("text.pdf");
+    let docs = ann_docs(&a, "text.pdf");
+
+    // A adds a highlight without a note; it reaches B.
+    let a_doc = a.open_document("text.pdf").unwrap();
+    let h = a_doc
+        .add_highlight(
+            AnnKind::Highlight,
+            Some(0),
+            &[a_rect()],
+            None,
+            "The cell".into(),
+            "yellow",
+            String::new(),
+        )
+        .unwrap();
+    a_doc.save().unwrap();
+    sync_docs(&a, &b, &docs);
+
+    // B opens the PDF (writes its Markdown file) and closes it again.
+    {
+        let b_doc = b.open_document("text.pdf").unwrap();
+        assert_eq!(b_doc.highlights().len(), 1);
+        b_doc.close().unwrap();
+    }
+    assert!(!md_of(b_dir.path(), "text.pdf").contains("Belangrijk"));
+
+    // A adds the note ("Notitie bewaard").
+    a_doc.update_highlight(&h.id, "", "Belangrijk").unwrap();
+    a_doc.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    assert!(
+        md_of(b_dir.path(), "text.pdf").contains("Belangrijk"),
+        "B's file follows the note"
+    );
+
+    // B opens and closes again, and the devices exchange everything.
+    {
+        let b_doc = b.open_document("text.pdf").unwrap();
+        assert_eq!(b_doc.highlights()[0].note, "Belangrijk");
+        b_doc.save().unwrap();
+        b_doc.close().unwrap();
+    }
+    sync_docs(&b, &a, &docs);
+    sync_docs(&a, &b, &docs);
+    a_doc.close().unwrap();
+    drop(a_doc);
+    let a_doc = a.open_document("text.pdf").unwrap();
+    assert_eq!(a_doc.highlights()[0].note, "Belangrijk");
+    let b_doc = b.open_document("text.pdf").unwrap();
+    assert_eq!(b_doc.highlights()[0].note, "Belangrijk");
+}
+
+/// A highlight made on one device before the other device wrote its own
+/// (newer) Markdown file must not be deleted as "removed from the file"
+/// when it arrives.
+#[test]
+fn an_older_highlight_survives_a_newer_markdown_file_elsewhere() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (_a_dir, a, b_dir, _b_data, b) = two_devices("text.pdf");
+    let docs = ann_docs(&a, "text.pdf");
+    let a_doc = a.open_document("text.pdf").unwrap();
+    let old = a_doc
+        .add_highlight(
+            AnnKind::Highlight,
+            Some(0),
+            &[a_rect()],
+            None,
+            "Made offline".into(),
+            "yellow",
+            "From A".into(),
+        )
+        .unwrap();
+    a_doc.close().unwrap();
+    // B, not yet in sync, highlights something itself, in a later second
+    // (the file's `modified` has whole seconds).
+    let wait = 1005 - now_ms().rem_euclid(1000);
+    std::thread::sleep(std::time::Duration::from_millis(wait as u64));
+    {
+        let b_doc = b.open_document("text.pdf").unwrap();
+        b_doc
+            .add_highlight(
+                AnnKind::Underline,
+                Some(1),
+                &[a_rect()],
+                None,
+                "Made on B".into(),
+                "green",
+                String::new(),
+            )
+            .unwrap();
+        b_doc.close().unwrap();
+    }
+    sync_docs(&a, &b, &docs);
+    let md = md_of(b_dir.path(), "text.pdf");
+    assert!(md.contains("From A") && md.contains("Made on B"), "{md}");
+    sync_docs(&b, &a, &docs);
+    for lib in [&a, &b] {
+        let doc = lib.open_document("text.pdf").unwrap();
+        let hs = doc.highlights();
+        assert_eq!(hs.len(), 2, "{hs:?}");
+        assert!(hs.iter().any(|h| h.id == old.id && h.note == "From A"));
+    }
+}
+
+/// An edit made to the Markdown file while the document was closed still
+/// counts, next to a remote change to another annotation that arrives
+/// before the file is read: each side keeps its own change.
+#[test]
+fn file_edits_and_remote_edits_merge() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (_a_dir, a, b_dir, _b_data, b) = two_devices("text.pdf");
+    let docs = ann_docs(&a, "text.pdf");
+    let a_doc = a.open_document("text.pdf").unwrap();
+    let mut ids = Vec::new();
+    for (page, quote) in [(0, "First"), (1, "Second")] {
+        ids.push(
+            a_doc
+                .add_highlight(
+                    AnnKind::Highlight,
+                    Some(page),
+                    &[a_rect()],
+                    None,
+                    quote.into(),
+                    "yellow",
+                    format!("{quote} note"),
+                )
+                .unwrap()
+                .id,
+        );
+    }
+    a_doc.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    {
+        let b_doc = b.open_document("text.pdf").unwrap();
+        b_doc.close().unwrap();
+    }
+    // On B, in another app: the first note changes.
+    let path = b_dir.path().join("text.pdf.md");
+    let md = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, md.replace("First note", "First, edited in Obsidian")).unwrap();
+    // On A: the second note changes; it reaches B before B reads the file.
+    a_doc
+        .update_highlight(&ids[1], "", "Second, from A")
+        .unwrap();
+    sync_docs(&a, &b, &docs);
+    sync_docs(&b, &a, &docs);
+    for lib in [&a, &b] {
+        let doc = lib.open_document("text.pdf").unwrap();
+        let notes: Vec<String> = doc.highlights().into_iter().map(|h| h.note).collect();
+        assert_eq!(
+            notes,
+            vec!["First, edited in Obsidian", "Second, from A"],
+            "{}",
+            lib.root().display()
+        );
+    }
+    // Removing a unit in the file still deletes its annotation.
+    let md = std::fs::read_to_string(&path).unwrap();
+    let start = md
+        .find(&format!("<!-- inkstead:anchor {{\"id\":\"{}\"", ids[0]))
+        .unwrap();
+    let end = md[start..].find("## ").map_or(md.len(), |e| e + start);
+    std::fs::write(&path, format!("{}{}", &md[..start], &md[end..])).unwrap();
+    let doc = b.open_document("text.pdf").unwrap();
+    doc.save().unwrap();
+    let left: Vec<String> = doc.highlights().into_iter().map(|h| h.id).collect();
+    assert_eq!(left, vec![ids[1].clone()]);
+}
+
+/// When nothing is remembered about the file (written by an older build,
+/// or the cache was rebuilt) a read-back only fills in, never clears or
+/// deletes.
+#[test]
+fn without_a_base_the_file_only_adds() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let ids: Vec<String> = {
+        let doc = lib.open_document("text.pdf").unwrap();
+        let ids = ["Kept", ""]
+            .iter()
+            .enumerate()
+            .map(|(i, note)| {
+                doc.add_highlight(
+                    AnnKind::Highlight,
+                    Some(i as u32),
+                    &[a_rect()],
+                    None,
+                    format!("Quote {i}"),
+                    "yellow",
+                    (*note).into(),
+                )
+                .unwrap()
+                .id
+            })
+            .collect();
+        doc.close().unwrap();
+        ids
+    };
+    let path = dir.path().join("text.pdf.md");
+    let md = std::fs::read_to_string(&path).unwrap();
+    // A stale copy: the first note is gone, the second unit has a note.
+    let md = md.replace("\nKept\n", "\n").replace(
+        &format!("^{}\n", ids[1]),
+        &format!("^{}\n\nAdded\n", ids[1]),
+    );
+    std::fs::write(&path, md).unwrap();
+    lib.cache.remove_files_within("text.pdf.md").unwrap();
+    let doc = lib.open_document("text.pdf").unwrap();
+    let notes: Vec<String> = doc.highlights().into_iter().map(|h| h.note).collect();
+    assert_eq!(notes, vec!["Kept", "Added"]);
+}
+
+/// The same for an EPUB's `Book.epub.md`.
+#[test]
+fn an_epub_note_survives_a_stale_markdown_file_elsewhere() {
+    let (_a_dir, a, b_dir, _b_data, b) = two_devices("book.epub");
+    let docs = ann_docs(&a, "book.epub");
+    let locator = r#"{"href":"/OEBPS/text/ch2.xhtml","locations":{"progression":0.5},"text":{"highlight":"double layer","before":"Lipids form a ","after":"."}}"#;
+    let a_doc = a.open_document("book.epub").unwrap();
+    let h = a_doc
+        .add_highlight(
+            AnnKind::Highlight,
+            None,
+            &[],
+            Some(locator.into()),
+            String::new(),
+            "blue",
+            String::new(),
+        )
+        .unwrap();
+    a_doc.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    {
+        let b_doc = b.open_document("book.epub").unwrap();
+        b_doc.close().unwrap();
+    }
+    a_doc.update_highlight(&h.id, "", "Over lipiden").unwrap();
+    sync_docs(&a, &b, &docs);
+    assert!(md_of(b_dir.path(), "book.epub").contains("Over lipiden"));
+    {
+        let b_doc = b.open_document("book.epub").unwrap();
+        b_doc.close().unwrap();
+    }
+    sync_docs(&b, &a, &docs);
+    for lib in [&a, &b] {
+        let doc = lib.open_document("book.epub").unwrap();
+        assert_eq!(doc.highlights()[0].note, "Over lipiden");
+    }
+}
+
+/// Markdown notes have the same risk: a note file written on this device
+/// from an older state must never undo a newer edit from another device,
+/// and an edit made to the file outside Inkstead merges with one that
+/// arrives from sync.
+#[test]
+fn note_files_never_undo_remote_edits() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    let (_a_dir, a, b_dir, _b_data, b) = two_devices("text.pdf");
+    a.create_note("", "Plan").unwrap();
+    let id = a.item_id("Plan.md").unwrap();
+    let docs = vec![
+        crate::manifest::MANIFEST_DOC.to_owned(),
+        crate::doc::note::note_doc_id(&id),
+    ];
+    let a_note = a.open_note("Plan.md").unwrap();
+    a_note.set_text("# Plan\n\nOne\n\nTwo\n\nThree\n");
+    a_note.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    let path = b_dir.path().join("Plan.md");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "# Plan\n\nOne\n\nTwo\n\nThree\n"
+    );
+    // B opens and closes the note; then A edits, and it arrives.
+    {
+        let b_note = b.open_note("Plan.md").unwrap();
+        b_note.save().unwrap();
+    }
+    a_note.set_text("# Plan\n\nOne\n\nTwo\n\nThree, from A\n");
+    a_note.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("Three, from A")
+    );
+    // A scan for outside edits on B changes nothing.
+    {
+        let _guard = b.lock_tree();
+        b.reconcile_locked(true, &Default::default()).unwrap();
+    }
+    // Edited outside Inkstead on B while A edits another line.
+    let text = std::fs::read_to_string(&path).unwrap();
+    std::fs::write(&path, text.replace("One", "One, edited outside")).unwrap();
+    a_note.set_text("# Plan\n\nOne\n\nTwo, from A\n\nThree, from A\n");
+    a_note.save().unwrap();
+    sync_docs(&a, &b, &docs);
+    sync_docs(&b, &a, &docs);
+    let want = "# Plan\n\nOne, edited outside\n\nTwo, from A\n\nThree, from A\n";
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), want);
+    assert_eq!(b.open_note("Plan.md").unwrap().text(), want);
+    drop(a_note);
+    assert_eq!(a.open_note("Plan.md").unwrap().text(), want);
 }
