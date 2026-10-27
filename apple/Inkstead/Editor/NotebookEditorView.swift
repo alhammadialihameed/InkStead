@@ -133,7 +133,19 @@ struct NotebookEditorView: View {
         .onChange(of: store?.settingsRevision) { _, _ in
             model.reloadPresets()
         }
-        .statusBarHidden(false)
+        // Read mode hides the status bar too (PAG-20).
+        .statusBarHidden(model.readMode)
+        .modifier(CanvasEditorSheets(model: model))
+        .onAppear {
+            model.notebookPath = store?.presentedPath ?? ""
+            model.refreshBacklinks()
+        }
+        .onChange(of: model.openRequest) { _, request in
+            guard let request else { return }
+            model.openRequest = nil
+            model.flushSaves()
+            store?.open(path: request.path, from: model.title, pageID: request.pageID)
+        }
     }
 
     private var pageArea: some View {
@@ -141,10 +153,30 @@ struct NotebookEditorView: View {
             InkCanvas(model: model)
                 .ignoresSafeArea(edges: .bottom)
 
+            if model.currentPage?.isWhiteboard == true, CanvasSettings.shared.showMinimap, model.hasCanvas {
+                MinimapView(model: model)
+                    .padding(Tokens.Spacing.s4)
+                    .padding(.bottom, model.isReadOnly ? 0 : 104)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+            if model.isPlanner {
+                PlannerTodayButton(model: model)
+                    .padding(Tokens.Spacing.s3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            }
+            if model.showsSqueezePalette {
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture { model.showsSqueezePalette = false }
+                SqueezePalette(model: model)
+                    .position(model.squeezePoint ?? CGPoint(x: 200, y: 200))
+                    .transition(.scale.combined(with: .opacity))
+            }
+
             VStack(spacing: Tokens.Spacing.s3) {
                 if let toast = model.toast {
                     ToastView(toast: toast) {
-                        model.redo()
+                        if let perform = toast.perform { perform() } else { model.redo() }
                         model.toast = nil
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -155,11 +187,13 @@ struct NotebookEditorView: View {
                         }
                     }
                 }
-                if !model.selection.isEmpty {
-                    SelectionBar(model: model)
+                if !model.selection.isEmpty, !model.isReadOnly {
+                    LassoBar(model: model)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if isCompact {
+                if model.isReadOnly {
+                    ReadModeBar(model: model)
+                } else if isCompact {
                     PhoneToolBar(model: model)
                 } else {
                     ToolTray(model: model)
@@ -167,6 +201,7 @@ struct NotebookEditorView: View {
             }
             .padding(.bottom, Tokens.Spacing.s4)
             .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.selection.isEmpty)
+            .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.isReadOnly)
             .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.toast)
         }
     }
@@ -315,9 +350,15 @@ private struct EditorTitleBar: View {
         Menu {
             Button("Add page", systemImage: "plus", action: onAddPage)
                 .accessibilityIdentifier("editor.addPage")
+            if model.hasCanvas {
+                Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+            }
             if let page = model.currentPage {
                 Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
                 Button("Change paper", systemImage: "doc.richtext", action: onChangePaper)
+                if model.hasCanvas {
+                    CanvasPageMenu(model: model, page: page)
+                }
                 Divider()
                 Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
                     .accessibilityIdentifier("editor.deletePage")

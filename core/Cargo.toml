@@ -53,6 +53,9 @@ two-face = { version = "=0.5.2", default-features = false, features = ["syntect-
 resvg = { version = "=0.49.0", default-features = false, features = ["text", "system-fonts"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
 chrono-tz = { version = "=0.10.4", default-features = false, features = ["std"] }
+# M4: spatial index for whiteboards, hit tests and snapping (MIT or Apache-2.0).
+rstar = "=0.13.0"
+# M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [profile.release]

@@ -30,6 +30,7 @@ impl From<core::ItemKind> for ItemKind {
             core::ItemKind::File => ItemKind::File,
             // M6: text files (`.txt`, `.base`) show as files.
             core::ItemKind::Text => ItemKind::File,
+            core::ItemKind::InkBlock => ItemKind::File,
         }
     }
 }

@@ -1,35 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Affine, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
+import { image } from '@kit.ImageKit';
+import { InkPoint, PenTool, Rect, StrokeView } from 'libinkstead_ohos.so';
+import { CanvasObject, LayerInfo, RulerPose, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
+import { snapRulerAngle } from '../canvas/CanvasBridge';
+import { CanvasHandle } from '../canvas/CanvasHandle';
+import { CanvasInput, canvasClipboard, CanvasToast } from '../canvas/CanvasInput';
+import { drawOrder, objectRect } from '../canvas/CanvasObjects';
+import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
+import { handlesOf } from '../canvas/SelectionMath';
+import { liveLayers } from '../canvas/LayerModel';
+import { ToolSettings } from '../canvas/ToolSettings';
+import {
+  fingerAngle,
+  laserColor,
+  moveRuler,
+  RULER_LENGTH_PT,
+  rotateRuler,
+  rulerCorners,
+  rulerTicks,
+  shownAngle,
+  tapeBandColor,
+  tickLabel
+} from '../canvas/ToolsMath';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { EditorController } from './EditorController';
-import {
-  applyAffine,
-  insetRect,
-  predictTail,
-  rectContains,
-  scaleAbout,
-  tiltToAngles,
-  translation,
-  unionRect
-} from './InkGeometry';
+import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
+import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
-
-/** What the drawing pointer is doing. */
-enum PointerMode {
-  None,
-  Ink,
-  Erase,
-  Lasso,
-  Move,
-  Scale
-}
 
 interface ScreenPoint {
   x: number;
@@ -44,27 +48,42 @@ const TAP_MAX_MOVE_VP = 10;
 const DOUBLE_TAP_MS = 300;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 6;
+/** PAG-14: a whiteboard zooms from 5 % to 1000 % (pt to vp). */
+const BOARD_MIN_SCALE = 0.05;
+const BOARD_MAX_SCALE = 10;
 /** Space around the page at the fitted zoom. */
 const PAGE_MARGIN_VP = 16;
-const HANDLE_VP = 14;
+const HANDLE_VP = 7;
+const TAP_REACH_VP = 8;
+const ROTATE_GAP_VP = 28;
+/** How often the hold-to-snap and laser timers look. */
+const TICK_MS = 40;
 
 /**
- * One page of the notebook on two canvases: the dry layer (paper, template, committed strokes)
- * and the wet layer on top (the live stroke, eraser trail, lasso and selection). Only the wet
- * layer is redrawn while the pen moves. Pen (and mouse, and fingers while finger drawing is on)
- * use the current tool; fingers otherwise pan and zoom, and two- and three-finger taps undo and
- * redo.
+ * One page of the notebook on two canvases: the dry layer (paper, template, strokes and objects
+ * in drawing order) and the wet layer on top (the live stroke, shape previews, lasso, selection,
+ * ruler and laser). Only the wet layer is redrawn while the pen moves. CanvasInput decides what
+ * the pen does; this component turns touches into page points, handles fingers (pan, zoom, the
+ * ruler, undo taps) and draws.
  */
 @Component
 export struct PageCanvas {
   @StorageProp('inkstead.colorMode') @Watch('onColorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onColorMode') tintedPages: boolean = false;
   controller: EditorController | undefined = undefined;
+  /** The editor's tool settings; the same object, so changes show at once. */
+  settings: ToolSettings = new ToolSettings();
+  /** Filled in when the canvas appears, so the editor can reach the selection, tape and view. */
+  handle: CanvasHandle = new CanvasHandle();
   @Prop @Watch('onToolChange') tool: string = 'ballpoint';
   @Prop color: string = '#1A1A1AFF';
   @Prop penWidth: number = 2.2;
   @Prop eraserPartial: boolean = false;
   @Prop eraserRadius: number = 8;
+  /** Bumped by the editor when settings, layers or the page lock changed: redraw. */
+  @Prop @Watch('onRevision') revision: number = 0;
+  /** The id of the text box being edited (drawn by the editor overlay instead). */
+  @Prop @Watch('onRevision') editingId: string = '';
   onToast: (message: ResourceStr) => void = () => {
   };
   onStateChanged: () => void = () => {
@@ -72,13 +91,25 @@ export struct PageCanvas {
   /** Any touch on the page; the editor closes open tool panels. */
   onPointerDown: () => void = () => {
   };
+  /** Open the text editor for a text box or table, with its rectangle in view vp. */
+  onOpenObject: (o: CanvasObject, view: Rect) => void = () => {
+  };
+  onFollowLink: (target: string) => void = () => {
+  };
+  /** Lasso menu entries the editor handles: 'sticker' and 'link'. */
+  onSelectionAction: (action: string) => void = () => {
+  };
 
   @State private selectionCount: number = 0;
+  @State private pasteAt: number[] = [];
+  @State private layerList: LayerInfo[] = [];
 
   private dry: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private wet: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private dryReady: boolean = false;
   private wetReady: boolean = false;
+  private input: CanvasInput | undefined = undefined;
+  private unknownLabel: string = '';
 
   // View: page pt to canvas vp is (x * viewScale + ox, y * viewScale + oy).
   private viewW: number = 0;
@@ -91,25 +122,17 @@ export struct PageCanvas {
   private pageH: number = 841.89;
   private template: string = 'blank';
   private shownPageId: string = '';
+  private art: TemplateArt | undefined = undefined;
 
   private paths: Map<string, Path2D> = new Map();
-  private hidden: Set<string> = new Set();
+  private images: Map<string, image.PixelMap | null> = new Map();
 
   // Drawing pointer
-  private mode: PointerMode = PointerMode.None;
   private drawId: number = -1;
   private drawStartNs: number = 0;
-  private points: InkPoint[] = [];
-  private strokeStyle: StrokeStyle = { tool: 'ballpoint', color: '#1A1A1AFF', width: 2.2 };
-  private lassoPoly: number[] = [];
   private penDown: boolean = false;
   private penUpAt: number = 0;
-
-  // Selection (lasso)
-  private selection: string[] = [];
-  private selectionBox: Rect | undefined = undefined;
-  private dragStart: ScreenPoint = { x: 0, y: 0 };
-  private dragMatrix: Affine = translation(0, 0);
+  private tickTimer: number = -1;
 
   // Fingers
   private fingers: Map<number, ScreenPoint> = new Map();
@@ -124,10 +147,41 @@ export struct PageCanvas {
   private tapMoved: boolean = false;
   private lastTwoTapMs: number = 0;
   private twoTapTimer: number = -1;
+  /** Fingers on the ruler move and turn it instead of the page (PEN-21). */
+  private rulerGesture: boolean = false;
+  private rulerStartX: number = 0;
+  private rulerStartY: number = 0;
+  private rulerStartAngle: number = 0;
+  private rulerStartFingers: number = 0;
 
   aboutToAppear(): void {
+    this.unknownLabel = this.text($r('app.string.canvas_unknown_object'));
     const c = this.controller;
     if (c !== undefined) {
+      const input = new CanvasInput(c, this.settings);
+      input.onToast = (key: CanvasToast, arg: string) => this.showToast(key, arg);
+      input.onSelection = () => this.selectionChanged();
+      input.onOpenObject = (o: CanvasObject) => this.onOpenObject(o, this.viewRectOf(objectRect(o)));
+      input.onFollowLink = (target: string) => this.onFollowLink(target);
+      input.onRedrawDry = () => this.redrawDry();
+      input.onEmptyTap = (x: number, y: number) => {
+        this.pasteAt = canvasClipboard().length > 0 ? [x, y] : [];
+      };
+      input.neighborPage = (direction: number) => c.neighborPageId(direction);
+      input.onOpenPage = (pageId: string) => {
+        c.openPageById(pageId);
+      };
+      this.input = input;
+      this.handle.input = input;
+      this.handle.visible = () => this.visibleRect();
+      this.handle.redraw = () => {
+        this.layerList = liveLayers(c.canvas.layers);
+        this.redrawAll();
+      };
+      this.handle.fitContent = () => {
+        this.fitContent();
+        this.redrawAll();
+      };
       c.onStrokesChanged = () => this.onStrokesChanged();
       // The controller opened its first page before this canvas existed.
       this.onStrokesChanged();
@@ -138,6 +192,13 @@ export struct PageCanvas {
     if (this.twoTapTimer >= 0) {
       clearTimeout(this.twoTapTimer);
     }
+    this.stopTicks();
+    this.images.forEach((pm: image.PixelMap | null) => {
+      if (pm !== null) {
+        pm.release();
+      }
+    });
+    this.images.clear();
   }
 
   build() {
@@ -163,6 +224,22 @@ export struct PageCanvas {
       if (this.selectionCount > 0) {
         this.selectionBar()
       }
+      if (this.pasteAt.length === 2) {
+        Button($r('app.string.canvas_paste'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline })
+          .height(Size.hitTarget)
+          .position({ x: this.pasteAt[0] * this.viewScale + this.ox - 40,
+            y: this.pasteAt[1] * this.viewScale + this.oy - Size.hitTarget - 8 })
+          .id('canvasPaste')
+          .onClick(() => {
+            const at = this.pasteAt;
+            this.pasteAt = [];
+            this.input?.paste(at[0], at[1]);
+          })
+      }
     }
     .width('100%')
     .height('100%')
@@ -178,13 +255,28 @@ export struct PageCanvas {
     })
   }
 
+  // The lasso bar (flow 2, A1) with the menu (A2) and the inspector entries (A4).
+
   @Builder
   selectionBar() {
-    Row({ space: Spacing.s2 }) {
+    Row({ space: 0 }) {
       Text($r('app.string.selection_count', this.selectionCount))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
         .padding({ start: LengthMetrics.vp(Spacing.s3), end: LengthMetrics.vp(Spacing.s2) })
+      this.barAction($r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
+      this.barAction($r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
+      this.barAction($r('app.string.canvas_duplicate'), 'selectionDuplicate', () => this.input?.duplicateSelection())
+      Button($r('app.string.canvas_color'))
+        .fontSize(TypeSize.callout)
+        .fontWeight(FontWeights.callout)
+        .fontColor(this.c().onSurface)
+        .backgroundColor(Color.Transparent)
+        .height(Size.hitTarget)
+        .bindMenu(this.colorMenu())
+        .id('selectionColor')
+      this.barAction($r('app.string.canvas_straighten'), 'selectionStraighten',
+        () => this.input?.straightenSelection())
       Button($r('app.string.delete'))
         .fontSize(TypeSize.callout)
         .fontWeight(FontWeights.callout)
@@ -192,21 +284,135 @@ export struct PageCanvas {
         .backgroundColor(Color.Transparent)
         .height(Size.hitTarget)
         .id('selectionDelete')
-        .onClick(() => this.deleteSelection())
-      Button($r('app.string.done'))
+        .onClick(() => this.input?.deleteSelection())
+      Button($r('app.string.more'))
         .fontSize(TypeSize.callout)
         .fontWeight(FontWeights.callout)
         .fontColor(this.c().accent)
         .backgroundColor(Color.Transparent)
         .height(Size.hitTarget)
-        .id('selectionDone')
-        .onClick(() => this.clearSelection())
+        .bindMenu(this.selectionMenu())
+        .id('selectionMore')
     }
     .padding({ left: Spacing.s1, right: Spacing.s1 })
     .margin({ top: Spacing.s3 })
     .borderRadius(Radius.full)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline })
+    .shadow(ShadowStyle.OUTER_DEFAULT_SM)
+  }
+
+  @Builder
+  barAction(label: Resource, id: string, action: () => void) {
+    Button(label)
+      .fontSize(TypeSize.callout)
+      .fontWeight(FontWeights.callout)
+      .fontColor(this.c().onSurface)
+      .backgroundColor(Color.Transparent)
+      .height(Size.hitTarget)
+      .id(id)
+      .onClick(action)
+  }
+
+  @Builder
+  colorMenu() {
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach(PANEL_COLORS, (color: string) => {
+        Stack() {
+          Circle()
+            .width(Size.swatch)
+            .height(Size.swatch)
+            .fill(color)
+            .stroke(this.c().outline)
+            .strokeWidth(1)
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .onClick(() => this.input?.setSelectionColor(coreColor(color)))
+      }, (color: string) => color)
+    }
+    .width(Size.hitTarget * 4 + Spacing.s2 * 2)
+    .padding(Spacing.s2)
+  }
+
+  @Builder
+  selectionMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.canvas_insert_space_above') })
+        .onClick(() => this.input?.insertSpaceAbove(48))
+      MenuItem({ content: $r('app.string.canvas_save_sticker') })
+        .onClick(() => this.onSelectionAction('sticker'))
+      MenuItem({ content: $r('app.string.canvas_add_link') })
+        .onClick(() => this.onSelectionAction('link'))
+      MenuItem({ content: $r('app.string.canvas_arrange'), builder: (): void => this.arrangeMenu() })
+      MenuItem({ content: $r('app.string.canvas_align'), builder: (): void => this.alignMenu() })
+      MenuItem({ content: $r('app.string.canvas_move_to_layer'), builder: (): void => this.layerMenu() })
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.canvas_group') })
+          .onClick(() => this.input?.groupSelection())
+        MenuItem({ content: $r('app.string.canvas_ungroup') })
+          .onClick(() => this.input?.ungroupSelection())
+        MenuItem({ content: $r('app.string.canvas_lock') })
+          .onClick(() => this.input?.lockSelection(true))
+        MenuItem({ content: $r('app.string.canvas_unlock') })
+          .onClick(() => this.input?.lockSelection(false))
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.canvas_flip_h') })
+          .onClick(() => this.input?.flipSelection(true))
+        MenuItem({ content: $r('app.string.canvas_flip_v') })
+          .onClick(() => this.input?.flipSelection(false))
+        MenuItem({ content: $r('app.string.canvas_tidy') })
+          .onClick(() => this.input?.tidySelection(0.6))
+        MenuItem({ content: $r('app.string.canvas_restore_original') })
+          .onClick(() => this.input?.restoreSelection())
+      }
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.canvas_copy_svg') })
+          .onClick(() => this.onSelectionAction('svg'))
+        if (this.input !== undefined && this.input.selectionHasConnectors()) {
+          MenuItem({ content: $r('app.string.canvas_copy_mermaid') })
+            .onClick(() => this.onSelectionAction('mermaid'))
+        }
+      }
+    }
+  }
+
+  @Builder
+  arrangeMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.canvas_bring_front') }).onClick(() => this.input?.arrange('front'))
+      MenuItem({ content: $r('app.string.canvas_bring_forward') }).onClick(() => this.input?.arrange('forward'))
+      MenuItem({ content: $r('app.string.canvas_send_backward') }).onClick(() => this.input?.arrange('backward'))
+      MenuItem({ content: $r('app.string.canvas_send_back') }).onClick(() => this.input?.arrange('back'))
+    }
+  }
+
+  @Builder
+  alignMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.canvas_align_start') }).onClick(() => this.input?.align('left'))
+      MenuItem({ content: $r('app.string.canvas_align_center') }).onClick(() => this.input?.align('center'))
+      MenuItem({ content: $r('app.string.canvas_align_end') }).onClick(() => this.input?.align('right'))
+      MenuItem({ content: $r('app.string.canvas_align_top') }).onClick(() => this.input?.align('top'))
+      MenuItem({ content: $r('app.string.canvas_align_middle') }).onClick(() => this.input?.align('middle'))
+      MenuItem({ content: $r('app.string.canvas_align_bottom') }).onClick(() => this.input?.align('bottom'))
+      MenuItem({ content: $r('app.string.canvas_distribute_h') })
+        .onClick(() => this.input?.distribute('horizontal'))
+      MenuItem({ content: $r('app.string.canvas_distribute_v') })
+        .onClick(() => this.input?.distribute('vertical'))
+    }
+  }
+
+  @Builder
+  layerMenu() {
+    Menu() {
+      ForEach(this.layerList, (l: LayerInfo) => {
+        MenuItem({ content: l.name })
+          .enabled(!l.locked)
+          .onClick(() => this.input?.moveSelectionToLayer(l.id))
+      }, (l: LayerInfo) => l.id)
+    }
   }
 
   // Controller events
@@ -221,37 +427,111 @@ export struct PageCanvas {
     this.template = page.template;
     this.pageW = page.width > 0 ? page.width : 595.28;
     this.pageH = page.height > 0 ? page.height : 841.89;
+    const input = this.input;
+    if (input !== undefined) {
+      input.pageW = this.pageW;
+      input.pageH = this.pageH;
+    }
     if (page.id !== this.shownPageId) {
       this.shownPageId = page.id;
       this.paths.clear();
       this.cancelPointer();
-      this.clearSelection();
+      input?.clearSelection();
+      input?.tape.reset();
+      this.pasteAt = [];
+      this.loadArt(c, page.id);
       this.fitPage(true);
-    } else if (this.selection.length > 0) {
-      // Undo or redo may have removed the selected strokes.
-      const alive = c.strokesById(this.selection).map((s: StrokeView) => s.id);
-      if (alive.length !== this.selection.length) {
-        this.clearSelection();
+    } else {
+      // Undo or redo may have removed or replaced the selected items.
+      input?.refreshSelection();
+    }
+    this.layerList = liveLayers(c.canvas.layers);
+    this.redrawAll();
+  }
+
+  private loadArt(c: EditorController, pageId: string): void {
+    const book = c.canvas.book;
+    this.art = undefined;
+    if (book !== undefined) {
+      try {
+        const art = book.templateArt(pageId);
+        this.art = art === null ? undefined : art;
+      } catch (e) {
+        this.art = undefined;
       }
     }
-    this.redrawAll();
+    const input = this.input;
+    if (input !== undefined) {
+      input.hotspots = this.art === undefined ? [] : this.art.hotspots;
+    }
   }
 
   onColorMode(): void {
     this.redrawAll();
   }
 
+  onRevision(): void {
+    const c = this.controller;
+    if (c !== undefined) {
+      this.layerList = liveLayers(c.canvas.layers);
+    }
+    this.redrawAll();
+  }
+
   onToolChange(): void {
+    this.pasteAt = [];
     if (this.tool !== 'lasso') {
-      this.clearSelection();
+      this.input?.clearSelection();
+    }
+  }
+
+  private selectionChanged(): void {
+    const input = this.input;
+    this.selectionCount = input === undefined ? 0 : input.selection.strokes.length + input.selection.objects.length;
+    this.redrawWet();
+    this.onStateChanged();
+  }
+
+  private showToast(key: CanvasToast, arg: string): void {
+    switch (key) {
+      case 'layerBlocked':
+        this.onToast($r('app.string.canvas_toast_layer_blocked'));
+        break;
+      case 'pageLocked':
+        this.onToast($r('app.string.canvas_toast_page_locked'));
+        break;
+      case 'scribbled':
+        this.onToast($r('app.string.canvas_toast_scribbled'));
+        break;
+      case 'measured':
+        this.onToast(arg);
+        break;
+      case 'nothingToMeasure':
+        this.onToast($r('app.string.canvas_toast_nothing_to_measure'));
+        break;
+      case 'lockedSkipped':
+        this.onToast($r('app.string.canvas_toast_locked_skipped', Number(arg)));
+        break;
+      default:
+        break;
     }
   }
 
   // View
 
+  private isBoard(): boolean {
+    return this.controller !== undefined && this.controller.canvas.pageKind === 'whiteboard';
+  }
+
   /** Fit the page width to the view (PEN-05 "zoom back to page width"). */
   private fitPage(reset: boolean): void {
     if (this.viewW <= 0 || this.viewH <= 0) {
+      return;
+    }
+    if (this.isBoard()) {
+      if (reset) {
+        this.fitContent();
+      }
       return;
     }
     const fit = Math.max(0.05, (this.viewW - 2 * PAGE_MARGIN_VP) / this.pageW);
@@ -265,8 +545,28 @@ export struct PageCanvas {
     this.clampView();
   }
 
+  /** Whiteboard: fit everything on it, or 100 % at the origin when it is empty (PAG-14). */
+  private fitContent(): void {
+    const c = this.controller;
+    const b = c?.canvas.contentBounds();
+    this.fitScale = 1;
+    if (b === undefined || b.width <= 0 || b.height <= 0) {
+      this.viewScale = 1;
+      this.ox = PAGE_MARGIN_VP;
+      this.oy = PAGE_MARGIN_VP;
+      return;
+    }
+    const k = Math.min((this.viewW - 4 * PAGE_MARGIN_VP) / b.width, (this.viewH - 4 * PAGE_MARGIN_VP) / b.height);
+    this.viewScale = Math.max(BOARD_MIN_SCALE, Math.min(BOARD_MAX_SCALE, k));
+    this.ox = (this.viewW - b.width * this.viewScale) / 2 - b.x * this.viewScale;
+    this.oy = (this.viewH - b.height * this.viewScale) / 2 - b.y * this.viewScale;
+  }
+
   /** Keeps the page in view: centered when it is narrower than the view, never dragged off. */
   private clampView(): void {
+    if (this.isBoard()) {
+      return;
+    }
     const w = this.pageW * this.viewScale;
     const h = this.pageH * this.viewScale;
     if (w + 2 * PAGE_MARGIN_VP <= this.viewW) {
@@ -285,6 +585,17 @@ export struct PageCanvas {
     return { x: (x - this.ox) / this.viewScale, y: (y - this.oy) / this.viewScale };
   }
 
+  private viewRectOf(r: Rect): Rect {
+    return { x: r.x * this.viewScale + this.ox, y: r.y * this.viewScale + this.oy, width: r.width * this.viewScale,
+      height: r.height * this.viewScale };
+  }
+
+  /** The visible part of the page, in pt. */
+  private visibleRect(): Rect {
+    const a = this.toPage(0, 0);
+    return { x: a.x, y: a.y, width: this.viewW / this.viewScale, height: this.viewH / this.viewScale };
+  }
+
   // Drawing
 
   private redrawAll(): void {
@@ -292,47 +603,77 @@ export struct PageCanvas {
     this.redrawWet();
   }
 
+  private env(): RenderEnv {
+    const env = new RenderEnv(this.paint(), this.c());
+    env.scale = this.viewScale;
+    env.paths = this.paths;
+    const c = this.controller;
+    if (c !== undefined) {
+      env.layers = c.canvas.layers;
+    }
+    const input = this.input;
+    if (input !== undefined) {
+      env.hidden = input.hidden;
+      env.tape = input.tape;
+    }
+    env.editing = this.editingId;
+    env.drawImage = (ctx: CanvasRenderingContext2D, src: string, x: number, y: number, w: number, h: number,
+      crop: number[]): boolean => this.drawImage(ctx, src, x, y, w, h, crop);
+    env.unknownLabel = this.unknownLabel;
+    return env;
+  }
+
   private redrawDry(): void {
     if (!this.dryReady || this.viewW <= 0) {
       return;
     }
     const ctx = this.dry;
-    const colors = this.c();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.viewW, this.viewH);
-    if (this.controller?.currentPage === undefined) {
+    const c = this.controller;
+    if (c === undefined || c.currentPage === undefined) {
       return;
     }
-    // Paper with a hairline edge.
-    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
     const paint = this.paint();
-    ctx.fillStyle = paint.page;
-    ctx.fillRect(0, 0, this.pageW, this.pageH);
-    const hair = px2vp(1) / this.viewScale;
-    ctx.strokeStyle = paint.edge;
-    ctx.lineWidth = hair;
-    ctx.strokeRect(0, 0, this.pageW, this.pageH);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, this.pageW, this.pageH);
-    ctx.clip();
-    drawTemplate(ctx, this.template, this.pageW, this.pageH, paint.templateLine, hair);
-    const strokes = this.controller?.strokes ?? [];
-    const live = new Set<string>();
-    // Highlighters go under the ink.
-    for (const s of strokes) {
-      live.add(s.id);
-      if (s.style.tool === 'highlighter' && !this.hidden.has(s.id)) {
-        this.fillStroke(ctx, s);
-      }
+    const env = this.env();
+    const hair = env.hair();
+    const board = this.isBoard();
+    if (board) {
+      ctx.fillStyle = paint.page;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
     }
-    for (const s of strokes) {
-      if (s.style.tool !== 'highlighter' && !this.hidden.has(s.id)) {
-        this.fillStroke(ctx, s);
-      }
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    if (!board) {
+      // Paper with a hairline edge.
+      ctx.fillStyle = paint.page;
+      ctx.fillRect(0, 0, this.pageW, this.pageH);
+      ctx.strokeStyle = paint.edge;
+      ctx.lineWidth = hair;
+      ctx.strokeRect(0, 0, this.pageW, this.pageH);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, this.pageW, this.pageH);
+      ctx.clip();
+      drawTemplate(ctx, this.template, this.pageW, this.pageH, paint.templateLine, hair);
+    } else {
+      ctx.save();
+      const v = this.visibleRect();
+      drawTemplate(ctx, this.template === 'blank' ? 'dotted' : this.template, v.x + v.width, v.y + v.height,
+        paint.templateLine, hair);
     }
+    const art = this.art;
+    if (art !== undefined) {
+      drawTemplateArt(ctx, art, env, env.fontFamily);
+    }
+    const strokes = c.strokes.map((s: StrokeView) => s as StrokeViewM4);
+    drawItems(ctx, drawOrder(strokes, c.canvas.objects, c.canvas.layers), env);
     ctx.restore();
-    // Drop cached paths of strokes that are gone.
+    this.dropStalePaths(strokes);
+  }
+
+  private dropStalePaths(strokes: StrokeViewM4[]): void {
+    const live = new Set<string>();
+    strokes.forEach((s: StrokeViewM4) => live.add(s.id));
     const stale: string[] = [];
     this.paths.forEach((_: Path2D, id: string) => {
       if (!live.has(id)) {
@@ -342,26 +683,44 @@ export struct PageCanvas {
     stale.forEach((id: string) => this.paths.delete(id));
   }
 
-  private fillStroke(ctx: CanvasRenderingContext2D, s: StrokeView): void {
-    let path = this.paths.get(s.id);
-    if (path === undefined) {
-      path = this.outlinePath(s.outline);
-      this.paths.set(s.id, path);
+  /** Draws a decoded image, or starts decoding it and draws nothing yet. */
+  private drawImage(ctx: CanvasRenderingContext2D, src: string, x: number, y: number, w: number, h: number,
+    crop: number[]): boolean {
+    const pm = this.images.get(src);
+    if (pm === undefined) {
+      this.images.set(src, null);
+      this.decode(src);
+      return false;
     }
-    ctx.fillStyle = inkDisplayColor(s.style.color, s.opacity, s.style.tool, this.paint(), this.c());
-    ctx.fill(path);
+    if (pm === null) {
+      return false;
+    }
+    if (crop.length === 4) {
+      ctx.drawImage(pm, crop[0], crop[1], crop[2], crop[3], x, y, w, h);
+    } else {
+      ctx.drawImage(pm, x, y, w, h);
+    }
+    return true;
   }
 
-  private outlinePath(outline: number[]): Path2D {
-    const path = new Path2D();
-    if (outline.length >= 2) {
-      path.moveTo(outline[0], outline[1]);
-      for (let i = 2; i + 1 < outline.length; i += 2) {
-        path.lineTo(outline[i], outline[i + 1]);
-      }
-      path.closePath();
+  private decode(src: string): void {
+    const c = this.controller;
+    const path = c === undefined ? '' : c.canvas.assetPath(src);
+    if (path.length === 0) {
+      return;
     }
-    return path;
+    try {
+      const source = image.createImageSource(path);
+      source.createPixelMap().then((pm: image.PixelMap) => {
+        this.images.set(src, pm);
+        source.release();
+        this.redrawDry();
+      }).catch(() => {
+        source.release();
+      });
+    } catch (e) {
+      // The box shows the alt text instead.
+    }
   }
 
   private redrawWet(): void {
@@ -372,49 +731,107 @@ export struct PageCanvas {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.viewW, this.viewH);
     ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    const input = this.input;
+    if (input === undefined) {
+      return;
+    }
     const colors = this.c();
-    const hair = px2vp(1) / this.viewScale;
-    switch (this.mode) {
-      case PointerMode.Ink:
-        this.drawLiveStroke(ctx);
+    const hair = 1 / this.viewScale;
+    this.drawMirrorAxis(ctx, colors, hair);
+    switch (input.mode) {
+      case 'ink':
+      case 'panel':
+        this.drawLiveInk(ctx, input);
         break;
-      case PointerMode.Erase:
-        this.drawEraserTrail(ctx, colors);
+      case 'erase':
+        this.drawEraserTrail(ctx, input, colors, hair);
         break;
-      case PointerMode.Lasso:
-        this.drawLasso(ctx, colors, hair);
+      case 'lasso':
+        this.drawLasso(ctx, input, colors, hair);
         break;
-      case PointerMode.Move:
-      case PointerMode.Scale:
-        this.drawDragPreview(ctx);
+      case 'drag':
+        this.drawDragPreview(ctx, input);
+        break;
+      case 'connector':
+        this.drawConnectorPreview(ctx, input, colors, hair);
+        break;
+      case 'space':
+        this.drawSpacePreview(ctx, input, colors, hair);
         break;
       default:
         break;
     }
-    this.drawSelectionBox(ctx, colors, hair);
+    this.drawLaser(ctx, input);
+    this.drawSelectionBox(ctx, input, colors, hair);
+    this.drawRuler(ctx, colors, hair);
   }
 
-  private drawLiveStroke(ctx: CanvasRenderingContext2D): void {
-    if (this.points.length === 0) {
+  private drawLiveInk(ctx: CanvasRenderingContext2D, input: CanvasInput): void {
+    const style = input.style;
+    const fit = input.fit;
+    const paint = this.paint();
+    if (fit !== undefined) {
+      // The snapped shape replaces the ink while the pen stays down.
+      const fill = style.fill;
+      if (fill !== undefined && fill !== null && fit.outline.length >= 6) {
+        ctx.fillStyle = inkDisplayColor(fill, 1, 'fill', paint, this.c());
+        ctx.fill(outlinePath(fit.outline));
+      }
+      ctx.strokeStyle = inkDisplayColor(style.color, 1, style.tool, paint, this.c());
+      ctx.lineWidth = Math.max(style.width, 1 / this.viewScale);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fit.outline[0], fit.outline[1]);
+      for (let i = 2; i + 1 < fit.outline.length; i += 2) {
+        ctx.lineTo(fit.outline[i], fit.outline[i + 1]);
+      }
+      ctx.stroke();
       return;
     }
-    const tail = predictTail(this.points);
-    const pts = tail === undefined ? this.points : this.points.concat([tail]);
-    const outline = strokeOutline(this.strokeStyle, pts);
-    ctx.fillStyle = inkDisplayColor(this.strokeStyle.color, this.liveOpacity(this.strokeStyle.tool),
-      this.strokeStyle.tool, this.paint(), this.c());
-    ctx.fill(this.outlinePath(outline));
+    const pts = input.livePoints();
+    if (pts.length === 0) {
+      return;
+    }
+    if (style.tool === 'tape') {
+      const a = pts[0];
+      const b = pts[pts.length - 1];
+      ctx.strokeStyle = tapeBandColor(style.color);
+      ctx.lineWidth = style.width;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      if (pts.length > 2) {
+        for (const p of pts) {
+          ctx.lineTo(p.x, p.y);
+        }
+      } else {
+        ctx.lineTo(b.x + 0.01, b.y);
+      }
+      ctx.stroke();
+      return;
+    }
+    const all: InkPoint[][] = [pts].concat(input.mirroredPoints());
+    for (const list of all) {
+      const tail = list === pts ? predictTail(list) : undefined;
+      const withTail = tail === undefined ? list : list.concat([tail]);
+      const outline = strokeOutline({ tool: style.tool as PenTool, color: style.color, width: style.width }, withTail);
+      ctx.fillStyle = inkDisplayColor(style.color, this.liveOpacity(style.tool), style.tool, paint, this.c());
+      ctx.fill(outlinePath(outline));
+    }
   }
 
-  private liveOpacity(tool: PenTool): number {
+  private liveOpacity(tool: string): number {
     if (tool === 'highlighter') {
       return 0.35;
     }
     return tool === 'pencil' ? 0.9 : 1;
   }
 
-  private drawEraserTrail(ctx: CanvasRenderingContext2D, colors: ThemeColors): void {
-    const n = this.points.length;
+  private drawEraserTrail(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors,
+    hair: number): void {
+    const pts = input.points;
+    const n = pts.length;
     if (n === 0) {
       return;
     }
@@ -426,86 +843,265 @@ export struct PageCanvas {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      ctx.moveTo(this.points[0].x, this.points[0].y);
+      ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < n; i++) {
-        ctx.lineTo(this.points[i].x, this.points[i].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
       }
       if (n === 1) {
-        ctx.lineTo(this.points[0].x + 0.01, this.points[0].y);
+        ctx.lineTo(pts[0].x + 0.01, pts[0].y);
       }
       ctx.stroke();
     }
-    const last = this.points[n - 1];
+    const last = pts[n - 1];
     ctx.strokeStyle = colors.outlineStrong;
-    ctx.lineWidth = px2vp(1) / this.viewScale;
+    ctx.lineWidth = hair;
     ctx.beginPath();
     ctx.arc(last.x, last.y, r, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  private drawLasso(ctx: CanvasRenderingContext2D, colors: ThemeColors, hair: number): void {
-    if (this.lassoPoly.length < 4) {
-      return;
-    }
+  private drawLasso(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors, hair: number): void {
     ctx.strokeStyle = colors.lasso;
     ctx.lineWidth = hair * 1.5;
     ctx.setLineDash([6 * hair, 4 * hair]);
-    ctx.beginPath();
-    ctx.moveTo(this.lassoPoly[0], this.lassoPoly[1]);
-    for (let i = 2; i + 1 < this.lassoPoly.length; i += 2) {
-      ctx.lineTo(this.lassoPoly[i], this.lassoPoly[i + 1]);
+    const r = input.lassoRect;
+    if (r !== undefined) {
+      ctx.strokeRect(r.x, r.y, r.width, r.height);
+    } else if (input.lassoPoly.length >= 4) {
+      const poly = input.lassoPoly;
+      ctx.beginPath();
+      ctx.moveTo(poly[0], poly[1]);
+      for (let i = 2; i + 1 < poly.length; i += 2) {
+        ctx.lineTo(poly[i], poly[i + 1]);
+      }
+      ctx.closePath();
+      ctx.stroke();
     }
-    ctx.closePath();
-    ctx.stroke();
     ctx.setLineDash([]);
   }
 
-  private drawDragPreview(ctx: CanvasRenderingContext2D): void {
+  private drawDragPreview(ctx: CanvasRenderingContext2D, input: CanvasInput): void {
     const c = this.controller;
     if (c === undefined) {
       return;
     }
-    const m = this.dragMatrix;
+    const m = input.dragMatrix;
+    const env = this.env();
+    env.hidden = new Set<string>();
     ctx.save();
     ctx.transform(m.a, m.b, m.c, m.d, m.tx, m.ty);
-    for (const s of c.strokesById(this.selection)) {
-      this.fillStroke(ctx, s);
-    }
+    const strokes = c.strokesById(input.selection.strokes).map((s: StrokeView) => s as StrokeViewM4);
+    const objects = c.canvas.objects.filter((o: CanvasObject) => input.selection.objects.indexOf(o.id) >= 0);
+    drawItems(ctx, drawOrder(strokes, objects, c.canvas.layers), env);
     ctx.restore();
+    if (input.handle === 'rotate' && input.box !== undefined) {
+      const b = input.box;
+      this.label(ctx, `${Math.round(input.rotationDeg)}°`, b.x + b.width / 2, b.y - ROTATE_GAP_VP * 2 / this.viewScale);
+    }
   }
 
-  private drawSelectionBox(ctx: CanvasRenderingContext2D, colors: ThemeColors, hair: number): void {
-    const box = this.currentSelectionBox();
-    if (box === undefined) {
+  private drawSelectionBox(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors,
+    hair: number): void {
+    const box = input.box;
+    if (box === undefined || !input.hasSelection()) {
       return;
+    }
+    const m = input.dragMatrix;
+    // The corners go along with the drag, so a rotation shows as a turned box (A4).
+    const corners: number[] = [];
+    const pts: number[] = [box.x, box.y, box.x + box.width, box.y, box.x + box.width, box.y + box.height, box.x,
+      box.y + box.height];
+    for (let i = 0; i < pts.length; i += 2) {
+      const p = applyAffine(m, pts[i], pts[i + 1]);
+      corners.push(p[0], p[1]);
     }
     ctx.strokeStyle = colors.lasso;
     ctx.lineWidth = hair * 1.5;
     ctx.setLineDash([6 * hair, 4 * hair]);
-    ctx.strokeRect(box.x, box.y, box.width, box.height);
-    ctx.setLineDash([]);
-    // Scale handle, bottom right.
-    const r = HANDLE_VP / 2 / this.viewScale;
-    ctx.fillStyle = colors.surfaceRaised;
     ctx.beginPath();
-    ctx.arc(box.x + box.width, box.y + box.height, r, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(corners[0], corners[1]);
+    for (let i = 2; i < corners.length; i += 2) {
+      ctx.lineTo(corners[i], corners[i + 1]);
+    }
+    ctx.closePath();
     ctx.stroke();
+    ctx.setLineDash([]);
+    if (input.mode === 'drag') {
+      return;
+    }
+    const r = HANDLE_VP / this.viewScale;
+    ctx.fillStyle = colors.surfaceRaised;
+    for (const h of handlesOf(box, ROTATE_GAP_VP / this.viewScale)) {
+      if (h.id === 'rotate') {
+        ctx.beginPath();
+        ctx.moveTo(box.x + box.width / 2, box.y);
+        ctx.lineTo(h.x, h.y);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.id === 'rotate' ? r * 1.2 : r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
-  /** The selection box, moved along while it is dragged. */
-  private currentSelectionBox(): Rect | undefined {
-    const box = this.selectionBox;
-    if (box === undefined) {
-      return undefined;
+  private drawConnectorPreview(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors,
+    hair: number): void {
+    if (input.connectorTo.length < 2) {
+      return;
     }
-    if (this.mode !== PointerMode.Move && this.mode !== PointerMode.Scale) {
-      return box;
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = hair * 2;
+    ctx.setLineDash([5 * hair, 3 * hair]);
+    ctx.beginPath();
+    ctx.moveTo(Number(input.connectorFrom[1]), Number(input.connectorFrom[2]));
+    ctx.lineTo(input.connectorTo[0], input.connectorTo[1]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const hit = input.anchorAt(input.connectorTo[0], input.connectorTo[1]);
+    if (hit.length > 0) {
+      ctx.fillStyle = colors.accent;
+      ctx.beginPath();
+      ctx.arc(Number(hit[2]), Number(hit[3]), HANDLE_VP / this.viewScale, 0, Math.PI * 2);
+      ctx.fill();
     }
-    const p0 = applyAffine(this.dragMatrix, box.x, box.y);
-    const p1 = applyAffine(this.dragMatrix, box.x + box.width, box.y + box.height);
-    return { x: Math.min(p0[0], p1[0]), y: Math.min(p0[1], p1[1]), width: Math.abs(p1[0] - p0[0]),
-      height: Math.abs(p1[1] - p0[1]) };
+  }
+
+  private drawSpacePreview(ctx: CanvasRenderingContext2D, input: CanvasInput, colors: ThemeColors,
+    hair: number): void {
+    const y0 = input.spaceY0;
+    const y1 = input.spaceY1;
+    const left = this.isBoard() ? this.visibleRect().x : 0;
+    const width = this.isBoard() ? this.visibleRect().width : this.pageW;
+    ctx.fillStyle = y1 >= y0 ? 'rgba(0,104,122,0.10)' : 'rgba(186,26,26,0.10)';
+    ctx.fillRect(left, Math.min(y0, y1), width, Math.abs(y1 - y0));
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = hair * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(left, y0);
+    ctx.lineTo(left + width, y0);
+    ctx.stroke();
+    const mm = Math.round(Math.abs(y1 - y0) / (72 / 25.4));
+    this.label(ctx, `${y1 >= y0 ? '+' : '−'}${mm} mm`, left + width / 2, y1);
+  }
+
+  private drawLaser(ctx: CanvasRenderingContext2D, input: CanvasInput): void {
+    const trail = input.laser;
+    if (trail.points.length === 0) {
+      return;
+    }
+    const now = Date.now();
+    const dark = this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    const color = laserColor(this.settings.laserColor, dark);
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4 / this.viewScale;
+    for (let i = 1; i < trail.points.length; i++) {
+      const a = trail.points[i - 1];
+      const b = trail.points[i];
+      ctx.globalAlpha = trail.alpha(b, now);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    const last = trail.points[trail.points.length - 1];
+    ctx.globalAlpha = trail.alpha(last, now);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 6 / this.viewScale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  private drawMirrorAxis(ctx: CanvasRenderingContext2D, colors: ThemeColors, hair: number): void {
+    const axis = this.settings.mirror;
+    if (axis === undefined) {
+      return;
+    }
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = hair;
+    ctx.setLineDash([4 * hair, 4 * hair]);
+    const a = axis.angleDeg * Math.PI / 180;
+    const far = Math.max(this.pageW, this.pageH) * 2;
+    if (axis.kind === 'vertical' || axis.kind === 'both') {
+      ctx.beginPath();
+      ctx.moveTo(axis.x + Math.sin(a) * far, axis.y - Math.cos(a) * far);
+      ctx.lineTo(axis.x - Math.sin(a) * far, axis.y + Math.cos(a) * far);
+      ctx.stroke();
+    }
+    if (axis.kind === 'horizontal' || axis.kind === 'both') {
+      ctx.beginPath();
+      ctx.moveTo(axis.x - Math.cos(a) * far, axis.y - Math.sin(a) * far);
+      ctx.lineTo(axis.x + Math.cos(a) * far, axis.y + Math.sin(a) * far);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  /** The ruler, set square or protractor overlay with its ticks and angle (PEN-21). */
+  private drawRuler(ctx: CanvasRenderingContext2D, colors: ThemeColors, hair: number): void {
+    const pose = this.settings.ruler;
+    if (pose === undefined) {
+      return;
+    }
+    const corners = rulerCorners(pose);
+    ctx.fillStyle = 'rgba(200,214,216,0.55)';
+    ctx.strokeStyle = colors.outlineStrong;
+    ctx.lineWidth = hair;
+    ctx.beginPath();
+    ctx.moveTo(corners[0], corners[1]);
+    for (let i = 2; i < corners.length; i += 2) {
+      ctx.lineTo(corners[i], corners[i + 1]);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Ticks along the long (writing) edge.
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angleDeg * Math.PI / 180);
+    const half = RULER_LENGTH_PT / 2;
+    const edge = pose.kind === 'setsquare' ? RULER_LENGTH_PT / 4 : (corners.length >= 8 ? Math.hypot(
+      corners[6] - corners[0], corners[7] - corners[1]) / 2 : 0);
+    const ticks = rulerTicks(RULER_LENGTH_PT, this.settings.inches);
+    ctx.strokeStyle = colors.onSurface;
+    ctx.fillStyle = colors.onSurface;
+    ctx.font = `${8}px sans-serif`;
+    ctx.textAlign = 'center';
+    let cm = 0;
+    for (let i = 0; i + 1 < ticks.length; i += 2) {
+      const x = -half + ticks[i];
+      const size = ticks[i + 1];
+      const len = size === 2 ? 10 : (size === 1 ? 7 : 4);
+      ctx.beginPath();
+      ctx.moveTo(x, edge);
+      ctx.lineTo(x, edge - len);
+      ctx.stroke();
+      if (size === 2) {
+        ctx.fillText(tickLabel(cm, this.settings.inches, this.settings.rulerScale, this.settings.easternDigits), x,
+          edge - 13);
+        cm++;
+      }
+    }
+    ctx.textAlign = 'left';
+    ctx.restore();
+    this.label(ctx, `${shownAngle(pose.angleDeg)}°`, pose.x, pose.y);
+  }
+
+  /** A small pill with text, centered on a point. */
+  private label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+    const k = 1 / this.viewScale;
+    ctx.font = `${12 * k}px sans-serif`;
+    const w = ctx.measureText(text).width + 12 * k;
+    const h = 20 * k;
+    ctx.fillStyle = this.c().onSurface;
+    ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = this.c().surface;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y + 4 * k);
+    ctx.textAlign = 'left';
   }
 
   // Input
@@ -520,6 +1116,7 @@ export struct PageCanvas {
     switch (touch.type) {
       case TouchType.Down:
         this.onPointerDown();
+        this.pasteAt = [];
         if (isPen) {
           if (DeviceSettings.markPenSeen() && DeviceSettings.fingerDrawing() === 'auto') {
             this.onToast($r('app.string.toast_pen_found'));
@@ -549,9 +1146,10 @@ export struct PageCanvas {
       case TouchType.Cancel:
         // Treat a cancelled pen like a lifted one: what was written stays (PEN-01).
         if (touch.id === this.drawId) {
-          this.endDrawing(this.mode !== PointerMode.Ink);
+          this.endDrawing(true);
         }
         this.fingers.clear();
+        this.rulerGesture = false;
         break;
       default:
         break;
@@ -564,9 +1162,14 @@ export struct PageCanvas {
     if (this.penDown || now - this.penUpAt < PALM_GUARD_MS) {
       return;
     }
+    const p = this.toPage(touch.x, touch.y);
+    const input = this.input;
+    if (this.fingers.size === 0 && this.drawId < 0 && input !== undefined && input.onRuler(p.x, p.y)) {
+      this.rulerGesture = true;
+    }
     const drawsWithFinger = DeviceSettings.fingerDraws();
     // One finger draws when finger drawing is on, or moves a lasso selection it lands on.
-    if (this.fingers.size === 0 && this.drawId < 0 &&
+    if (!this.rulerGesture && this.fingers.size === 0 && this.drawId < 0 &&
       (drawsWithFinger || this.hitsSelection(touch.x, touch.y))) {
       this.startDrawing(event, touch, false);
       return;
@@ -599,6 +1202,14 @@ export struct PageCanvas {
     const pts = Array.from(this.fingers.values());
     this.gestureMid = this.midpoint(pts);
     this.gestureDist = pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    const pose = this.settings.ruler;
+    if (this.rulerGesture && pose !== undefined) {
+      this.rulerStartX = pose.x;
+      this.rulerStartY = pose.y;
+      this.rulerStartAngle = pts.length >= 2 ? fingerAngle(pts[0].x, pts[0].y, pts[1].x, pts[1].y) - pose.angleDeg :
+        0;
+      this.rulerStartFingers = pts.length;
+    }
   }
 
   private fingerMove(event: TouchEvent): void {
@@ -616,11 +1227,18 @@ export struct PageCanvas {
     }
     const pts = Array.from(this.fingers.values());
     const mid = this.midpoint(pts);
+    if (this.rulerGesture) {
+      this.moveRulerWith(pts, mid);
+      return;
+    }
     let k = 1;
     if (pts.length >= 2 && this.gestureDist > 0) {
       k = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / this.gestureDist;
     }
-    const newScale = Math.max(this.fitScale * MIN_ZOOM, Math.min(this.fitScale * MAX_ZOOM, this.gestureScale * k));
+    const board = this.isBoard();
+    const lo = board ? BOARD_MIN_SCALE : this.fitScale * MIN_ZOOM;
+    const hi = board ? BOARD_MAX_SCALE : this.fitScale * MAX_ZOOM;
+    const newScale = Math.max(lo, Math.min(hi, this.gestureScale * k));
     const real = newScale / this.gestureScale;
     // Zoom around the starting midpoint, then follow the midpoint (pan).
     this.ox = mid.x - (this.gestureMid.x - this.gestureOx) * real;
@@ -628,6 +1246,25 @@ export struct PageCanvas {
     this.viewScale = newScale;
     this.clampView();
     this.redrawAll();
+  }
+
+  /** One finger moves the ruler; two turn it, snapping to the common angles. */
+  private moveRulerWith(pts: ScreenPoint[], mid: ScreenPoint): void {
+    const pose = this.settings.ruler;
+    if (pose === undefined || pts.length !== this.rulerStartFingers) {
+      return;
+    }
+    const dx = (mid.x - this.gestureMid.x) / this.viewScale;
+    const dy = (mid.y - this.gestureMid.y) / this.viewScale;
+    const start: RulerPose = { kind: pose.kind, x: this.rulerStartX, y: this.rulerStartY, angleDeg: pose.angleDeg,
+      scale: pose.scale };
+    let next = moveRuler(start, dx, dy, this.visibleRect());
+    if (pts.length >= 2) {
+      const angle = fingerAngle(pts[0].x, pts[0].y, pts[1].x, pts[1].y) - this.rulerStartAngle;
+      next = rotateRuler(next, snapRulerAngle(angle));
+    }
+    this.settings.ruler = next;
+    this.redrawWet();
   }
 
   private fingerUp(event: TouchEvent, touch: TouchObject): void {
@@ -639,8 +1276,16 @@ export struct PageCanvas {
       this.beginGesture();
       return;
     }
+    if (this.rulerGesture) {
+      this.rulerGesture = false;
+      return;
+    }
     const quick = Date.now() - this.tapStartMs <= TAP_MAX_MS && !this.tapMoved;
-    if (quick && this.tapMaxFingers === 2) {
+    if (quick && this.tapMaxFingers === 1 && this.input !== undefined) {
+      const p = this.toPage(touch.x, touch.y);
+      this.input.tapReach = TAP_REACH_VP / this.viewScale;
+      this.input.fingerTap(p.x, p.y);
+    } else if (quick && this.tapMaxFingers === 2) {
       this.twoFingerTap();
     } else if (quick && this.tapMaxFingers === 3) {
       this.controller?.redo();
@@ -648,7 +1293,7 @@ export struct PageCanvas {
     }
   }
 
-  /** Two-finger tap undoes; a second one right after zooms back to page width instead. */
+  /** Two-finger tap undoes; a second one right after zooms back to page width (or fits a board). */
   private twoFingerTap(): void {
     const now = Date.now();
     if (this.twoTapTimer >= 0 && now - this.lastTwoTapMs <= DOUBLE_TAP_MS) {
@@ -673,6 +1318,7 @@ export struct PageCanvas {
   private abandonFingers(): void {
     this.fingers.clear();
     this.gestureStart.clear();
+    this.rulerGesture = false;
   }
 
   private midpoint(pts: ScreenPoint[]): ScreenPoint {
@@ -689,64 +1335,41 @@ export struct PageCanvas {
   }
 
   private startDrawing(event: TouchEvent, touch: TouchObject, isPen: boolean): void {
-    if (this.drawId >= 0) {
+    const input = this.input;
+    if (this.drawId >= 0 || input === undefined) {
       return;
     }
     this.drawId = touch.id;
     this.penDown = isPen;
     this.drawStartNs = event.timestamp;
-    this.points = [];
-    const p = this.toPage(touch.x, touch.y);
-    if (this.tool === 'lasso') {
-      this.startLasso(touch, p);
-    } else if (this.tool === 'eraser') {
-      this.mode = PointerMode.Erase;
-      this.points.push(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure));
-    } else {
-      this.mode = PointerMode.Ink;
-      this.strokeStyle = { tool: this.tool as PenTool, color: this.color, width: this.penWidth };
-      this.points.push(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure));
-    }
+    this.configureInput(input);
+    input.down(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure), Date.now());
+    this.startTicks();
     this.redrawWet();
   }
 
-  private startLasso(touch: TouchObject, p: ScreenPoint): void {
-    const box = this.selectionBox;
-    if (box !== undefined) {
-      const handle = HANDLE_VP / this.viewScale;
-      const hx = box.x + box.width;
-      const hy = box.y + box.height;
-      if (Math.hypot(p.x - hx, p.y - hy) <= handle) {
-        this.beginDrag(PointerMode.Scale, p);
-        return;
-      }
-      if (rectContains(box, p.x, p.y)) {
-        this.beginDrag(PointerMode.Move, p);
-        return;
-      }
-      this.clearSelection();
-    }
-    this.mode = PointerMode.Lasso;
-    this.lassoPoly = [p.x, p.y];
-  }
-
-  private beginDrag(mode: PointerMode, p: ScreenPoint): void {
-    this.mode = mode;
-    this.dragStart = p;
-    this.dragMatrix = translation(0, 0);
-    this.selection.forEach((id: string) => this.hidden.add(id));
-    this.redrawDry();
+  private configureInput(input: CanvasInput): void {
+    input.tool = this.tool;
+    input.color = this.color;
+    input.width = this.penWidth;
+    input.eraserPartial = this.eraserPartial;
+    input.eraserRadius = this.eraserRadius;
+    input.tapReach = TAP_REACH_VP / this.viewScale;
+    input.handleReach = HANDLE_VP * 2 / this.viewScale;
+    input.rotateGap = ROTATE_GAP_VP / this.viewScale;
   }
 
   private moveDrawing(event: TouchEvent): void {
-    if (this.drawId < 0) {
+    const input = this.input;
+    if (this.drawId < 0 || input === undefined) {
       return;
     }
     // Every sample counts (PEN-01): the batched historical points first, then the current one.
+    const now = Date.now();
     const history = event.getHistoricalPoints();
     for (const h of history) {
       if (h.touchObject.id === this.drawId) {
-        this.addSample(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force);
+        input.move(this.inkPoint(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force), now);
       }
     }
     let current: TouchObject | undefined = undefined;
@@ -759,168 +1382,84 @@ export struct PageCanvas {
       current = event.changedTouches[0];
     }
     if (current !== undefined) {
-      this.addSample(event, current.x, current.y, event.timestamp, event.pressure);
+      input.move(this.inkPoint(event, current.x, current.y, event.timestamp, event.pressure), now);
     }
     this.redrawWet();
   }
 
-  private addSample(event: TouchEvent, x: number, y: number, timestampNs: number, pressure: number): void {
-    const p = this.toPage(x, y);
-    switch (this.mode) {
-      case PointerMode.Ink:
-      case PointerMode.Erase: {
-        const last = this.points[this.points.length - 1];
-        if (last !== undefined && last.x === p.x && last.y === p.y) {
-          return; // exact duplicate
-        }
-        this.points.push(this.inkPoint(event, x, y, timestampNs, pressure));
-        if (this.mode === PointerMode.Erase && !this.eraserPartial) {
-          this.previewWholeErase(p);
-        }
-        break;
-      }
-      case PointerMode.Lasso:
-        this.lassoPoly.push(p.x, p.y);
-        break;
-      case PointerMode.Move:
-        this.dragMatrix = translation(p.x - this.dragStart.x, p.y - this.dragStart.y);
-        break;
-      case PointerMode.Scale: {
-        const box = this.selectionBox;
-        if (box !== undefined) {
-          const startSpan = (this.dragStart.x - box.x) + (this.dragStart.y - box.y);
-          const span = (p.x - box.x) + (p.y - box.y);
-          const k = startSpan > 0 ? Math.max(0.1, Math.min(10, span / startSpan)) : 1;
-          this.dragMatrix = scaleAbout(k, box.x, box.y);
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  }
-
-  /** Hides strokes the whole-stroke eraser has touched, until the core confirms on pen-up. */
-  private previewWholeErase(p: ScreenPoint): void {
-    const strokes = this.controller?.strokes ?? [];
-    let changed = false;
-    for (const s of strokes) {
-      if (this.hidden.has(s.id) || !rectContains(insetRect(s.bbox, this.eraserRadius + s.style.width), p.x, p.y)) {
-        continue;
-      }
-      const reach = this.eraserRadius + s.style.width / 2;
-      for (let i = 0; i + 1 < s.outline.length; i += 2) {
-        if (Math.hypot(s.outline[i] - p.x, s.outline[i + 1] - p.y) <= reach) {
-          this.hidden.add(s.id);
-          changed = true;
-          break;
-        }
-      }
-    }
-    if (changed) {
-      this.redrawDry();
-    }
-  }
-
-  private endDrawing(discard: boolean): void {
-    const c = this.controller;
-    const mode = this.mode;
-    if (c !== undefined && !discard) {
-      switch (mode) {
-        case PointerMode.Ink:
-          c.addStroke(this.strokeStyle, this.points);
-          break;
-        case PointerMode.Erase:
-          c.erase(this.points, this.eraserRadius, this.eraserPartial);
-          break;
-        case PointerMode.Lasso:
-          this.finishLasso(c);
-          break;
-        case PointerMode.Move:
-        case PointerMode.Scale:
-          this.finishDrag(c);
-          break;
-        default:
-          break;
+  private endDrawing(cancelled: boolean): void {
+    const input = this.input;
+    if (input !== undefined) {
+      if (cancelled) {
+        input.cancel();
+      } else {
+        input.up(Date.now());
       }
     }
     if (this.penDown) {
       this.penUpAt = Date.now();
     }
-    this.resetPointer();
-    this.hidden.clear();
+    this.drawId = -1;
+    this.penDown = false;
+    if (input === undefined || input.laser.points.length === 0) {
+      this.stopTicks();
+    }
     this.redrawAll();
     this.onStateChanged();
   }
 
-  private finishLasso(c: EditorController): void {
-    const ids = c.selectLasso(this.lassoPoly);
-    this.lassoPoly = [];
-    this.setSelection(ids);
-  }
-
-  private finishDrag(c: EditorController): void {
-    const m = this.dragMatrix;
-    const moved = Math.abs(m.tx) > 0.01 || Math.abs(m.ty) > 0.01 || Math.abs(m.a - 1) > 0.001;
-    if (!moved) {
+  /** Hold-to-snap and the laser's fade run on a short timer while needed. */
+  private startTicks(): void {
+    if (this.tickTimer >= 0) {
       return;
     }
-    // One drag is one undo step.
-    const ids = c.transform(this.selection, m);
-    this.setSelection(ids);
-  }
-
-  private setSelection(ids: string[]): void {
-    const c = this.controller;
-    this.selection = ids;
-    let box: Rect | undefined = undefined;
-    if (c !== undefined) {
-      for (const s of c.strokesById(ids)) {
-        box = unionRect(box, insetRect(s.bbox, s.style.width / 2 + 2));
+    this.tickTimer = setInterval(() => {
+      const input = this.input;
+      if (input === undefined) {
+        this.stopTicks();
+        return;
       }
+      const now = Date.now();
+      let redraw = input.tick(now);
+      if (input.laser.points.length > 0) {
+        input.laser.prune(now);
+        redraw = true;
+      }
+      if (redraw) {
+        this.redrawWet();
+      }
+      if (this.drawId < 0 && input.laser.points.length === 0) {
+        this.stopTicks();
+      }
+    }, TICK_MS);
+  }
+
+  private stopTicks(): void {
+    if (this.tickTimer >= 0) {
+      clearInterval(this.tickTimer);
+      this.tickTimer = -1;
     }
-    this.selectionBox = ids.length > 0 ? box : undefined;
-    this.selectionCount = ids.length;
-  }
-
-  private clearSelection(): void {
-    this.selection = [];
-    this.selectionBox = undefined;
-    this.selectionCount = 0;
-    this.redrawWet();
-  }
-
-  private deleteSelection(): void {
-    const ids = this.selection;
-    this.clearSelection();
-    this.controller?.deleteStrokes(ids);
-    this.onStateChanged();
   }
 
   private hitsSelection(x: number, y: number): boolean {
-    const box = this.selectionBox;
-    if (box === undefined || this.tool !== 'lasso') {
+    const input = this.input;
+    const box = input?.box;
+    if (input === undefined || box === undefined || this.tool !== 'lasso' || !input.hasSelection()) {
       return false;
     }
     const p = this.toPage(x, y);
-    return rectContains(insetRect(box, HANDLE_VP / this.viewScale), p.x, p.y);
+    const pad = (HANDLE_VP * 2 + ROTATE_GAP_VP) / this.viewScale;
+    return p.x >= box.x - pad && p.x <= box.x + box.width + pad && p.y >= box.y - pad &&
+      p.y <= box.y + box.height + pad;
   }
 
   private cancelPointer(): void {
-    this.resetPointer();
-    if (this.hidden.size > 0) {
-      this.hidden.clear();
-      this.redrawDry();
+    const input = this.input;
+    if (input !== undefined && input.mode !== 'none') {
+      input.cancel();
     }
-  }
-
-  private resetPointer(): void {
-    this.mode = PointerMode.None;
     this.drawId = -1;
     this.penDown = false;
-    this.points = [];
-    this.lassoPoly = [];
-    this.dragMatrix = translation(0, 0);
   }
 
   private inkPoint(event: TouchEvent, x: number, y: number, timestampNs: number, pressure: number): InkPoint {
@@ -936,6 +1475,14 @@ export struct PageCanvas {
       azimuth: angles[1],
       tMs: Math.max(0, Math.round((timestampNs - this.drawStartNs) / 1e6))
     };
+  }
+
+  private text(r: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id);
+    } catch (e) {
+      return '';
+    }
   }
 
   /** Page, template lines and edge; dark gray with Tinted pages in the dark theme (PAG-23). */

@@ -106,6 +106,11 @@ impl Library {
                 Ok(None) => {}
                 Err(_) => continue,
             }
+            // Handwriting blocks (M4): standalone pages outside notebooks.
+            if let Ok(Some(path)) = self.route_ink_block(&tree, doc, data) {
+                changed.push(path);
+                continue;
+            }
             if let Some(item) = doc.strip_prefix("md:") {
                 let Ok(id) = ItemId::parse(item) else {
                     continue;

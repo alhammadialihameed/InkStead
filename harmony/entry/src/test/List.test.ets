@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import breakpointsTest from './Breakpoints.test';
+import canvasTest from './Canvas.test';
+import canvasInputTest from './CanvasInput.test';
+import inkBlockTest from './InkBlock.test';
+import plannerTest from './Planner.test';
 import darkPagesTest from './DarkPages.test';
 import documentTest from './Document.test';
 import inkEditorTest from './InkEditor.test';
@@ -20,4 +24,8 @@ export default function testsuite() {
   lanTest();
   documentTest();
   knowledgeTest();
+  canvasTest();
+  canvasInputTest();
+  inkBlockTest();
+  plannerTest();
 }
