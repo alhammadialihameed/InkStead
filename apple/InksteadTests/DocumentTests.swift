@@ -128,6 +128,33 @@ final class DocumentTests: XCTestCase {
         XCTAssertEqual(reopened.margin(0), 0)
     }
 
+    /// A colour-only change keeps a note another device wrote since the
+    /// reader loaded the highlight, and a note-only change keeps its colour.
+    func testHighlightColourChangeKeepsRemoteNote() throws {
+        let (library, entry) = try stubPDF("Remote \(UUID().uuidString.prefix(8)).pdf")
+        let document = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)
+        let loaded = try document.addHighlight(
+            page: 0, rects: [CGRect(x: 1, y: 1, width: 50, height: 10)], cfi: nil,
+            quote: "q", color: HighlightPalette.defaultHex, note: "first"
+        )
+        // Another device changes the note; the reader still holds `loaded`.
+        try document.updateHighlight(id: loaded.id, color: loaded.color, note: "from the tablet")
+        XCTAssertEqual(document.currentHighlight(id: loaded.id)?.note, "from the tablet")
+
+        try document.updateHighlight(id: loaded.id, color: "#3B82F6", note: nil, fallback: loaded)
+        var now = try XCTUnwrap(document.currentHighlight(id: loaded.id))
+        XCTAssertEqual(now.note, "from the tablet")
+        XCTAssertEqual(now.color, "#3B82F6")
+
+        // And the other way: the colour changed elsewhere, the note here.
+        try document.updateHighlight(id: loaded.id, color: "#22C55E", note: now.note)
+        try document.updateHighlight(id: loaded.id, color: nil, note: "mine", fallback: loaded)
+        now = try XCTUnwrap(document.currentHighlight(id: loaded.id))
+        XCTAssertEqual(now.color, "#22C55E")
+        XCTAssertEqual(now.note, "mine")
+        XCTAssertNil(document.currentHighlight(id: "gone"))
+    }
+
     func testStubInkPagePerPDFPage() throws {
         let (library, entry) = try stubPDF("Ink \(UUID().uuidString.prefix(8)).pdf")
         let document = try XCTUnwrap((library as LibraryBackend).documents).openDocument(entry.path)

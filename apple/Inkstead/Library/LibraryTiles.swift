@@ -232,6 +232,8 @@ private struct FileArt: View {
 struct EntryRow: View {
     let entry: LibraryEntry
     var isDropTarget = false
+    /// Recent shows when the item was opened or edited, as "5 min ago" (item C2).
+    var date: Date?
 
     @Environment(\.inkColors) private var colors
 
@@ -249,7 +251,11 @@ struct EntryRow: View {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(entry.kind.title)
                     Text(verbatim: "·")
-                    Text(entry.modified, format: .dateTime.day().month().year())
+                    if let date {
+                        Text(date, format: .relative(presentation: .named))
+                    } else {
+                        Text(entry.modified, format: .dateTime.day().month().year())
+                    }
                     if entry.kind == .note || entry.kind == .file {
                         Text(verbatim: "·")
                         Text(Int64(entry.size), format: .byteCount(style: .file))
@@ -300,7 +306,8 @@ struct RecentTile: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
-                Text(entry.modified, format: .relative(presentation: .named))
+                // When it was opened or edited here, not the file's date (item C2).
+                Text(RecentActivity.date(for: entry), format: .relative(presentation: .named))
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }

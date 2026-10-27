@@ -255,6 +255,7 @@ final class MarkdownEditorModel {
 
     /// Saves one second after the last edit.
     private func scheduleSave() {
+        RecentActivity.edited(path)
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -284,6 +285,7 @@ final class MarkdownEditorModel {
         do {
             let entry = try library.rename(path, to: name)
             Self.moveStoredMode(from: path, to: entry.path)
+            RecentActivity.move(from: path, to: entry.path)
             try reopen(at: entry)
             return true
         } catch {

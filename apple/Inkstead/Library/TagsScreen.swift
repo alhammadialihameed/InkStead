@@ -109,7 +109,7 @@ struct TagItemsScreen: View {
     }
 }
 
-/// Recently opened items, newest first (ORG-13).
+/// Recently opened or edited items, newest first (ORG-13, item C2).
 struct RecentScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -126,7 +126,7 @@ struct RecentScreen: View {
                 }
             } else {
                 List(items) { entry in
-                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
+                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry, date: RecentActivity.date(for: entry)) }
                         .buttonStyle(.plain)
                         .listRowBackground(colors.surface)
                 }
@@ -139,7 +139,8 @@ struct RecentScreen: View {
         .navigationTitle(Text("Recent"))
         .task(id: store.revision) {
             guard let backend = store.backend else { return }
-            items = await Task.detached(priority: .userInitiated) { (try? backend.recent(limit: 50)) ?? [] }.value
+            let recents = await Task.detached(priority: .userInitiated) { (try? backend.recent(limit: 50)) ?? [] }.value
+            items = RecentActivity.ordered(recents)
             isLoaded = true
         }
     }

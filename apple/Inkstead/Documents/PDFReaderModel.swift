@@ -52,6 +52,8 @@ protocol PDFReaderDisplay: AnyObject {
     func reloadLayout()
     func clearTextSelection()
     func applyToolMode()
+    /// The page that takes most of the view, nil before the first layout.
+    func visiblePageIndex() -> Int?
 }
 
 /// The open PDF: the core document, PDFKit's document for display, ink pages,
@@ -71,6 +73,8 @@ final class PDFReaderModel {
     let allowsAnnotatedExport: Bool
 
     private(set) var currentPage = 0
+    /// Set by `closeNow`: page changes after it are not recorded.
+    @ObservationIgnored private(set) var isClosing = false
     var tool: ReaderTool = .select {
         didSet {
             guard tool != oldValue else { return }
@@ -206,7 +210,9 @@ final class PDFReaderModel {
     }
 
     func pageDidChange(to index: Int) {
-        guard index != currentPage, (0..<pageCount).contains(index) else { return }
+        // Once closing, the view may still scroll or resize while it animates
+        // away; that is not where the person stopped reading (item C1).
+        guard !isClosing, index != currentPage, (0..<pageCount).contains(index) else { return }
         currentPage = index
         UserDefaults.standard.set(index, forKey: Self.positionKey(path))
     }
@@ -364,7 +370,7 @@ final class PDFReaderModel {
 
     func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
         do {
-            try backend.updateHighlight(id: highlight.id, color: color ?? highlight.color, note: note ?? highlight.note)
+            try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights(pages: highlight.page.map { [$0] })
             if activeHighlight?.id == highlight.id {
                 activeHighlight = highlights.first { $0.id == highlight.id }
@@ -619,6 +625,7 @@ final class PDFReaderModel {
 
     /// Writes the `.md` and the ink a second after the last change.
     func scheduleSave() {
+        RecentActivity.edited(path)
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -642,6 +649,9 @@ final class PDFReaderModel {
 
     /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
     func closeNow() {
+        // The page on screen right now, before the close animation moves anything.
+        if let page = display?.visiblePageIndex() { pageDidChange(to: page) }
+        isClosing = true
         saveTask?.cancel()
         let pages = Array(inkPages.values)
         let backend = backend

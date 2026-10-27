@@ -20,6 +20,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     /// The width and fit scale the pages were last laid out for.
     private var laidOutWidth: CGFloat = 0
     private var laidOutFit: CGFloat = 0
+    /// Follows scrolling, so the reading position is the page that is mostly
+    /// on screen, also when PDFKit posts no page change (item C1).
+    private var scrollObservation: NSKeyValueObservation?
+    /// The spot in the middle of the view, kept while nothing resizes. A
+    /// sidebar sliding in resizes the view a dozen times and PDFKit rescales
+    /// after each correction, so a spot read during the animation drifted a
+    /// page further every time (item C1).
+    private var stableAnchor: (page: PDFPage, point: CGPoint)?
+    private var isResizing = false
+    private var resizeSettle: DispatchWorkItem?
 
     init(model: PDFReaderModel, startPage: Int) {
         self.model = model
@@ -93,9 +103,17 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     }
 
     override func layoutSubviews() {
+        let widthChanges = didStart && bounds.width > 0 && abs(bounds.width - laidOutWidth) > 0.5
+        if widthChanges, !isResizing {
+            // The spot from before the resize; read now it may already be off.
+            stableAnchor = stableAnchor ?? centerAnchor()
+            isResizing = true
+        }
+        let anchor = widthChanges ? stableAnchor : nil
         super.layoutSubviews()
-        if didStart, bounds.width > 0, abs(bounds.width - laidOutWidth) > 0.5 {
-            widthChanged()
+        if widthChanges {
+            widthChanged(keeping: anchor)
+            settleResize(on: anchor)
         }
         guard !didStart, bounds.width > 0 else { return }
         didStart = true
@@ -104,19 +122,37 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
         if startPage > 0 {
             go(toPage: startPage, rect: nil)
-            // PDFKit doesn't always post a page change for this first jump; the
-            // page label and the reading position would stay on page 1.
-            DispatchQueue.main.async { [weak self] in self?.pageChanged() }
         }
+        // PDFKit doesn't always post a page change for this first jump; the
+        // page label and the reading position would stay on page 1.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.stableAnchor = self.centerAnchor()
+            self.pageChanged()
+            self.scrollObservation = self.pdfView.firstSubview(of: UIScrollView.self)?
+                .observe(\.contentOffset, options: []) { [weak self] _, _ in
+                    MainActor.assumeIsolated { self?.scrolled() }
+                }
+        }
+    }
+
+    /// The page that takes most of the view and the middle of the part of
+    /// it on screen, in page space. Put back in the middle after a resize,
+    /// that page stays the one mostly on screen.
+    private func centerAnchor() -> (page: PDFPage, point: CGPoint)? {
+        guard pdfView.bounds.height > 0, let index = visiblePageIndex(), let page = model.pdf.page(at: index) else { return nil }
+        let shown = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page).intersection(pdfView.bounds)
+        guard !shown.isNull else { return nil }
+        return (page, pdfView.convert(CGPoint(x: pdfView.bounds.midX, y: shown.midY), to: page))
     }
 
     /// The sidebar opened or closed, or the window changed size. PDFKit
     /// keeps the old scale, so the pages would run under the sidebar: fit
     /// them to the new width again, or keep the person's zoom relative to it,
     /// on the same spot of the same page.
-    private func widthChanged() {
+    private func widthChanged(keeping anchor: (page: PDFPage, point: CGPoint)?) {
         pdfView.layoutIfNeeded()
-        let destination = pdfView.currentDestination
+        let destination = anchor == nil ? pdfView.currentDestination : nil
         let fit = pdfView.scaleFactorForSizeToFit
         guard fit > 0 else { return }
         pdfView.minScaleFactor = fit * 0.25
@@ -129,7 +165,49 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         }
         laidOutWidth = bounds.width
         laidOutFit = fit
-        if let destination { pdfView.go(to: destination) }
+        if let anchor {
+            pdfView.layoutIfNeeded()
+            restore(anchor)
+        } else if let destination {
+            pdfView.go(to: destination)
+        }
+    }
+
+    /// Once the size has held still for a moment, the anchored spot goes
+    /// back in the middle for good and the reading position follows.
+    private func settleResize(on anchor: (page: PDFPage, point: CGPoint)?) {
+        resizeSettle?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pdfView.layoutIfNeeded()
+            if let anchor { self.restore(anchor) }
+            self.isResizing = false
+            self.stableAnchor = self.centerAnchor()
+            self.pageChanged()
+        }
+        resizeSettle = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
+    /// The person scrolled or zoomed: a new spot to keep, a page to record.
+    private func scrolled() {
+        guard !isResizing else { return }
+        stableAnchor = centerAnchor()
+        pageChanged()
+    }
+
+    /// The anchored spot back in the middle of the view, by scrolling by
+    /// the distance it is off (a destination clamps to its page's top, which
+    /// put the next page in the middle when pages are shorter than the view).
+    private func restore(_ anchor: (page: PDFPage, point: CGPoint)) {
+        guard let scrollView = pdfView.firstSubview(of: UIScrollView.self) else { return }
+        let spot = pdfView.convert(anchor.point, from: anchor.page)
+        let delta = spot.y - pdfView.bounds.midY
+        let maxY = max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height,
+                       -scrollView.adjustedContentInset.top)
+        var offset = scrollView.contentOffset
+        offset.y = min(max(offset.y + delta, -scrollView.adjustedContentInset.top), maxY)
+        scrollView.setContentOffset(offset, animated: false)
     }
 
     func setColors(background: UIColor, paper: UIColor, line: UIColor) {
@@ -140,9 +218,24 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     // MARK: Notifications
 
+    /// The page shown is the one taking most of the view, not PDFKit's
+    /// `currentPage`, which flips at a point of its own (item C1).
     private func pageChanged() {
-        guard let page = pdfView.currentPage else { return }
-        model.pageDidChange(to: model.index(of: page))
+        // Mid-resize the pages are in flux; the resize records the page itself.
+        guard !isResizing else { return }
+        if let index = visiblePageIndex() {
+            model.pageDidChange(to: index)
+        } else if let page = pdfView.currentPage {
+            model.pageDidChange(to: model.index(of: page))
+        }
+    }
+
+    func visiblePageIndex() -> Int? {
+        guard pdfView.bounds.height > 0, pdfView.document != nil else { return nil }
+        let frames = pdfView.visiblePages.map { page in
+            (model.index(of: page), pdfView.convert(page.bounds(for: pdfView.displayBox), from: page))
+        }
+        return PDFVisiblePage.mostVisible(frames, in: pdfView.bounds)
     }
 
     private func selectionChanged() {
@@ -278,6 +371,22 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
         // Pages far off screen let go of their layers (DOC-14).
         overlays[ObjectIdentifier(page)] = nil
+    }
+}
+
+/// The page a reader is on: the one that takes most of the view (item C1).
+enum PDFVisiblePage {
+    /// `frames` are page indexes with their frames in view coordinates.
+    /// Ties go to the earlier page.
+    static func mostVisible(_ frames: [(Int, CGRect)], in visible: CGRect) -> Int? {
+        var best: (index: Int, area: CGFloat)?
+        for (index, frame) in frames.sorted(by: { $0.0 < $1.0 }) {
+            let shown = frame.intersection(visible)
+            guard !shown.isNull, shown.width > 0, shown.height > 0 else { continue }
+            let area = shown.width * shown.height
+            if best == nil || area > best!.area + 0.5 { best = (index, area) }
+        }
+        return best?.index
     }
 }
 

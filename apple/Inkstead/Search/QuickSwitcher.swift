@@ -108,7 +108,8 @@ struct QuickSwitcher: View {
             (try? backend.quickSwitch(text, limit: 50)) ?? []
         }.value
         guard !Task.isCancelled else { return }
-        items = found
+        // Without a query these are the recents: newest activity first (item C2).
+        items = text.isEmpty ? RecentActivity.ordered(found) : found
     }
 
     private func openFirst() {

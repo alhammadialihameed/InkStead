@@ -275,3 +275,20 @@ enum DocSnippet {
         snippet.replacingOccurrences(of: "\u{2}", with: "").replacingOccurrences(of: "\u{3}", with: "")
     }
 }
+
+extension DocumentBackend {
+    /// The highlight as the document has it now, with what other devices
+    /// changed since the reader loaded it; nil when it is gone.
+    func currentHighlight(id: String) -> DocHighlight? {
+        (try? highlights())?.first { $0.id == id }
+    }
+
+    /// Changes only the colour or only the note. The core replaces both, so
+    /// the other one is read fresh from the document right before: an
+    /// in-memory copy would put back a note (or colour) another device
+    /// changed meanwhile.
+    func updateHighlight(id: String, color: String?, note: String?, fallback: DocHighlight) throws {
+        let current = currentHighlight(id: id) ?? fallback
+        try updateHighlight(id: id, color: color ?? current.color, note: note ?? current.note)
+    }
+}

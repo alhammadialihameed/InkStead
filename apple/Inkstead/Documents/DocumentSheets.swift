@@ -11,13 +11,19 @@ struct HighlightEditorSheet: View {
     let highlight: DocHighlight
 
     @State private var note: String
+    /// The note as the sheet loaded it: only a note typed here is saved.
+    private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
     init(model: PDFReaderModel, highlight: DocHighlight) {
         self.model = model
         self.highlight = highlight
-        _note = State(initialValue: highlight.note)
+        // Fresh from the document: another device may have changed the note
+        // since the reader loaded its highlights.
+        let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
+        loadedNote = fresh
+        _note = State(initialValue: fresh)
     }
 
     private var current: DocHighlight {
@@ -87,7 +93,7 @@ struct HighlightEditorSheet: View {
     }
 
     private func save() {
-        if note != current.note {
+        if note != loadedNote {
             model.update(current, note: note)
             model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
         }
