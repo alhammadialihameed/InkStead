@@ -720,9 +720,13 @@ export struct PageCanvas {
         this.redrawDry();
       }).catch(() => {
         source.release();
+        // Not there (yet): a picture placed on another device arrives with sync, so the
+        // next draw looks again.
+        this.images.delete(src);
       });
     } catch (e) {
-      // The box shows the alt text instead.
+      // The box shows the alt text instead, until a later draw finds the file.
+      this.images.delete(src);
     }
   }
 

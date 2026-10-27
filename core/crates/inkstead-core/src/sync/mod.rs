@@ -46,6 +46,7 @@ use crate::error::{Error, Result};
 use crate::library::{
     ChangeKind, DEVICE_NAME_KEY, INKSTEAD_DIR, LIBRARY_FILE, Library, OpenOptions,
 };
+use crate::tree::ItemKind;
 use crate::util::{b64_encode, now_ms};
 
 /// The state shown in the sync status chip (SYN-12).
@@ -117,6 +118,16 @@ pub(crate) fn runtime() -> &'static tokio::runtime::Runtime {
             .build()
             .expect("the sync runtime starts")
     })
+}
+
+/// A notebook's assets as sync sees them (see [`Library::notebook_assets`]).
+pub(crate) struct NotebookAssets {
+    pub(crate) item: crate::ids::ItemId,
+    /// Library-relative path of the notebook folder.
+    pub(crate) path: String,
+    pub(crate) dir: PathBuf,
+    /// Blob references by `src` (`assets/<hash>.<ext>`).
+    pub(crate) refs: std::collections::BTreeMap<String, crate::manifest::BlobRef>,
 }
 
 /// The sync engine of a library, when sync is on.
@@ -599,6 +610,47 @@ impl Library {
                 .set_blob(id, Some(blob), crate::crdt::origin::LOCAL_UI);
         }
         if changed {
+            self.commit_manifest()?;
+        }
+        Ok(())
+    }
+
+    /// Every notebook that is not in the trash, with its folder and the
+    /// blob references of its assets (SYN-18 for PAG-17 and PAG-18).
+    pub(crate) fn notebook_assets(&self) -> Vec<NotebookAssets> {
+        let tree = self.tree();
+        let mut out = Vec::new();
+        for (id, path) in &tree.paths {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            if entry.kind != ItemKind::Notebook || entry.trashed_at.is_some() {
+                continue;
+            }
+            out.push(NotebookAssets {
+                item: id.clone(),
+                path: path.clone(),
+                dir: crate::paths::fs_path(self.root(), path),
+                refs: self.manifest.assets(id),
+            });
+        }
+        out
+    }
+
+    /// Sets the blob references of a notebook's assets, in one change.
+    pub(crate) fn set_asset_refs(
+        &self,
+        id: &crate::ids::ItemId,
+        refs: &[(String, crate::manifest::BlobRef)],
+    ) -> Result<()> {
+        if refs.is_empty() {
+            return Ok(());
+        }
+        let _guard = self.lock_tree();
+        if self
+            .manifest
+            .set_assets(id, refs, crate::crdt::origin::LOCAL_UI)
+        {
             self.commit_manifest()?;
         }
         Ok(())

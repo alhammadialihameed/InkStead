@@ -251,7 +251,24 @@ pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
         }
         out.insert(blob.id.clone(), blob.clone());
     }
+    for book in lib.notebook_assets() {
+        for (src, blob) in &book.refs {
+            if !asset_ref_ok(src, blob) || out.contains_key(&blob.id) {
+                continue;
+            }
+            if book.dir.join(src).is_file() || lib.blob_file(&blob.id).is_some() {
+                continue;
+            }
+            out.insert(blob.id.clone(), blob.clone());
+        }
+    }
     out.into_values().collect()
+}
+
+/// A notebook asset reference worth syncing: an asset name, a blob id and
+/// a size within the limit.
+fn asset_ref_ok(src: &str, blob: &BlobRef) -> bool {
+    crate::assets::is_asset_src(src) && valid_id(&blob.id) && blob.size <= MAX_BLOB
 }
 
 /// Blobs this device may be able to give: the manifest names them and the
@@ -272,6 +289,15 @@ pub(crate) fn local_refs(lib: &Library) -> Vec<BlobRef> {
         }
         if crate::paths::fs_path(lib.root(), path).is_file() || lib.blob_file(&blob.id).is_some() {
             out.insert(blob.id.clone(), blob.clone());
+        }
+    }
+    for book in lib.notebook_assets() {
+        for (src, blob) in &book.refs {
+            if asset_ref_ok(src, blob)
+                && (book.dir.join(src).is_file() || lib.blob_file(&blob.id).is_some())
+            {
+                out.insert(blob.id.clone(), blob.clone());
+            }
         }
     }
     out.into_values().collect()
@@ -299,6 +325,18 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
             && blob_id(keys, &bytes) == id
         {
             return Some(bytes);
+        }
+    }
+    for book in lib.notebook_assets() {
+        for (src, blob) in &book.refs {
+            if blob.id != id || !crate::assets::is_asset_src(src) {
+                continue;
+            }
+            if let Ok(bytes) = fs::read(book.dir.join(src))
+                && blob_id(keys, &bytes) == id
+            {
+                return Some(bytes);
+            }
         }
     }
     None
@@ -332,11 +370,47 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
             },
         ));
     }
-    if refs.is_empty() {
-        return Ok(false);
+    let mut changed = false;
+    if !refs.is_empty() {
+        lib.set_blobs(&refs)?;
+        changed = true;
     }
-    lib.set_blobs(&refs)?;
-    Ok(true)
+    // Notebook assets (images, sticker art) on disk without a reference.
+    for book in lib.notebook_assets() {
+        let dir = book.dir.join(crate::assets::DIR);
+        let Ok(files) = fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut new_refs = Vec::new();
+        for file in files.filter_map(|f| f.ok()) {
+            let Some(name) = file.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let src = format!("{}/{name}", crate::assets::DIR);
+            if !crate::assets::is_asset_src(&src) || book.refs.contains_key(&src) {
+                continue;
+            }
+            let Ok(meta) = file.metadata() else { continue };
+            if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_BLOB {
+                continue;
+            }
+            let Ok(bytes) = fs::read(file.path()) else {
+                continue;
+            };
+            new_refs.push((
+                src,
+                BlobRef {
+                    id: blob_id(keys, &bytes),
+                    size: bytes.len() as u64,
+                },
+            ));
+        }
+        if !new_refs.is_empty() {
+            lib.set_asset_refs(&book.item, &new_refs)?;
+            changed = true;
+        }
+    }
+    Ok(changed)
 }
 
 // Downloads in parts (LAN and cloud folders).
@@ -442,7 +516,42 @@ pub(crate) fn keep(lib: &Library, id: &str, plain: &[u8]) -> Result<()> {
 /// Writes files whose blobs arrived into the library, off the async
 /// threads.
 pub(crate) async fn arrived(lib: Arc<Library>) {
-    let _ = tokio::task::spawn_blocking(move || lib.write_tree()).await;
+    let _ = tokio::task::spawn_blocking(move || {
+        place_assets(&lib);
+        lib.write_tree()
+    })
+    .await;
+}
+
+/// Copies arrived notebook assets from the blobs folder into their
+/// notebooks, and tells the apps, which drew a gray box until now.
+pub(crate) fn place_assets(lib: &Library) {
+    for book in lib.notebook_assets() {
+        let mut placed = false;
+        for (src, blob) in &book.refs {
+            if !asset_ref_ok(src, blob) {
+                continue;
+            }
+            let dest = book.dir.join(src);
+            if dest.is_file() {
+                continue;
+            }
+            let Some(from) = lib.blob_file(&blob.id) else {
+                continue;
+            };
+            let Ok(bytes) = fs::read(&from) else { continue };
+            if let Some(dir) = dest.parent()
+                && fs::create_dir_all(dir).is_ok()
+                && write_atomic(&dest, &bytes).is_ok()
+            {
+                placed = true;
+            }
+        }
+        if placed {
+            trace::event("asset_placed", format_args!("notebook={}", book.path));
+            lib.notify(crate::library::ChangeKind::Document, Some(book.path.clone()));
+        }
+    }
 }
 
 // The pass every transport shares, and the server part of it.

@@ -699,6 +699,18 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
     assert_eq!(dones, 2, "{:?}", fake.names());
     assert_eq!(b.lib.blob_stats_for_test().2, 1);
     assert_eq!(a.lib.blob_stats_for_test().2, 1);
+    // A picture in a notebook travels through the folder too.
+    let summary = a.lib.create_notebook("Lab").unwrap();
+    let book = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap();
+    let photo: Vec<u8> = (0..40_000u32).map(|i| (i * 17 % 251) as u8).collect();
+    let asset = book.add_asset(&photo, "png").unwrap();
+    a.lib.sync_now();
+    wait_until("the notebook picture on B", 30_000, || {
+        fs::read(b.lib.root().join("Lab.ink").join(&asset)).ok().as_deref() == Some(photo.as_slice())
+    });
     if provider == CloudProvider::Dropbox {
         big_file_resumes(&a, &b, fake);
     }

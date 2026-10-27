@@ -122,6 +122,16 @@ class ImageCache(
         failed.clear()
     }
 
+    /**
+     * Forgets images that were not there, so the next draw looks again: a picture placed on
+     * another device shows as a gray box until sync brings its file. True when there were any.
+     */
+    fun retryMissing(): Boolean {
+        if (failed.isEmpty()) return false
+        failed.clear()
+        return true
+    }
+
     fun shutdown() = executor.shutdownNow()
 }
 

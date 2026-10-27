@@ -576,6 +576,7 @@ final class NotebookEditorModel {
 
     func pullRemoteChanges() {
         pullRemoteStrokes()
+        canvas?.redrawArrivedImages()
         title = notebook.title
         let before = Dictionary(pages.map { ($0.id, $0.modifiedMs) }, uniquingKeysWith: { a, _ in a })
         let currentID = currentPage?.id

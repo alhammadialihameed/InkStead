@@ -172,6 +172,8 @@ export struct NotebookEditor {
       if (concerns(path, this.notebookPath)) {
         this.controller?.pullRemote();
         this.title = this.controller?.title ?? this.title;
+        // A picture's file may have arrived: the page draws it instead of the gray box.
+        this.canvasRev++;
       }
     });
     // While sync is on, strokes from other devices also show without a document event (a missed

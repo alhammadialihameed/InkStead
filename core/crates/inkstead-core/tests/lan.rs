@@ -601,6 +601,27 @@ fn files_travel_over_the_lan_without_a_server() {
     });
 }
 
+/// A picture placed in a notebook reaches the other device over the LAN.
+#[test]
+fn notebook_assets_travel_over_the_lan() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    let b = join(&net, &a, "Galaxy Tab");
+    let summary = b.lib.create_notebook("Lab").unwrap();
+    let book = b
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap();
+    let photo: Vec<u8> = (0..50_000u32).map(|i| (i * 11 % 251) as u8).collect();
+    let src = book.add_asset(&photo, "png").unwrap();
+    b.lib.sync_now();
+    wait_until("the picture on A", 20_000, || {
+        fs::read(a.lib.root().join("Lab.ink").join(&src)).ok().as_deref() == Some(photo.as_slice())
+    });
+    let (_, lan, _, _) = a.lib.blob_stats_for_test();
+    assert_eq!(lan, 1);
+}
+
 /// A big file cut off halfway goes on from where it stopped.
 #[test]
 fn a_cut_off_file_resumes() {
