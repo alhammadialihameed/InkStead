@@ -32,6 +32,9 @@
     <string name="settings_language_hint">Geldt alleen voor Inkstead. Je notities veranderen niet.</string>
     <string name="language_system">Systeemtaal</string>
     <string name="settings_appearance">Weergave</string>
+    <string name="settings_dark_pages">Pagina’s in donker thema</string>
+    <string name="dark_pages_paper">Papier (pagina’s blijven wit)</string>
+    <string name="dark_pages_tinted">Getint (donkergrijze pagina’s)</string>
     <string name="settings_theme">Thema</string>
     <string name="theme_system">Zoals het systeem</string>
     <string name="theme_light">Licht</string>
@@ -517,7 +520,9 @@
     <string name="doc_scroll_mode">Scrollen</string>
     <string name="doc_saving_web_page">Webpagina wordt als PDF bewaard…</string>
     <string name="doc_web_page_failed">De webpagina kon niet worden bewaard.</string>
+    <string name="doc_theme_auto">Zoals de app</string>
     <string name="doc_theme_light">Licht</string>
+    <string name="doc_theme_black">Zwart</string>
     <string name="doc_theme_sepia">Sepia</string>
     <string name="doc_theme_dark">Donker</string>
     <string name="doc_tool_select">Tekst selecteren</string>

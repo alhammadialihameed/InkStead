@@ -9,6 +9,8 @@ import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,6 +85,12 @@ import org.inkstead.app.document.HighlightColor
 import org.inkstead.app.document.ReaderFont
 import org.inkstead.app.document.ReaderSettings
 import org.inkstead.app.document.ReaderTheme
+import org.inkstead.app.document.DarkPages
+import org.inkstead.app.document.EpubBidi
+import org.inkstead.app.document.EpubPage
+import org.inkstead.app.ui.LocalAppSettings
+import org.readium.r2.navigator.html.HtmlDecorationTemplates
+import org.readium.r2.navigator.preferences.Color as ReadiumColor
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.library.LibraryItem
@@ -210,8 +218,12 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val activity = context as? FragmentActivity
     val dark = ink.surface.luminance() < 0.5f
+    val darkPages = LocalAppSettings.current?.darkPages ?: DarkPages.Paper
     val prefs = remember { context.getSharedPreferences("inkstead-reader", Context.MODE_PRIVATE) }
-    var settings by remember(book.item.path) { mutableStateOf(ReaderSettings.decode(prefs.getString(book.item.path, null), dark)) }
+    var settings by remember(book.item.path) { mutableStateOf(ReaderSettings.decode(prefs.getString(book.item.path, null))) }
+    // The page follows the app theme and "Pages in dark theme" live, unless a theme was picked.
+    val page = EpubPage.resolve(settings.theme, dark, darkPages)
+    val tinted = page == EpubPage.Tinted
     var panel by rememberSaveable { mutableStateOf<EpubPanel?>(null) }
     var showType by remember { mutableStateOf(false) }
     var navigator by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
@@ -242,9 +254,13 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     }
 
     // The navigator follows the typography settings.
-    LaunchedEffect(navigator, settings) {
-        navigator?.submitPreferences(settings.toReadium())
-        prefs.edit().putString(book.item.path, settings.encode()).apply()
+    LaunchedEffect(navigator, settings, page) {
+        navigator?.submitPreferences(settings.toReadium(page))
+    }
+    // Stored only when the reader changes something, so an untouched book keeps following the app.
+    var touched by remember(book.item.path) { mutableStateOf(false) }
+    LaunchedEffect(settings, touched) {
+        if (touched) prefs.edit().putString(book.item.path, settings.encode()).apply()
     }
     // Highlights are Readium decorations, found again through their quote (DOC-09).
     LaunchedEffect(navigator, highlights) {
@@ -354,13 +370,16 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                                 factory = { ctx -> FragmentContainerView(ctx).apply { id = containerId } },
                                 modifier = Modifier.fillMaxSize().testTag("epubNavigator"),
                             )
-                            DisposableEffect(containerId) {
+                            // Highlight opacity is fixed when the navigator is made, so a change
+                            // between a tinted and a white page makes it again, at the same place.
+                            DisposableEffect(containerId, tinted) {
                                 val fm = activity.supportFragmentManager
                                 // A navigator Android restored after the process died is a dummy; drop it.
                                 fm.findFragmentByTag(EPUB_TAG)?.let { old -> fm.commitNow(allowStateLoss = true) { remove(old) } }
                                 val factory = EpubNavigatorFactory(book.publication).createFragmentFactory(
-                                    initialLocator = book.start,
-                                    initialPreferences = settings.toReadium(),
+                                    initialLocator = locator ?: book.start,
+                                    initialPreferences = settings.toReadium(page),
+                                    configuration = navigatorConfiguration(page),
                                     listener = object : EpubNavigatorFragment.Listener {
                                         override fun onExternalLinkActivated(url: AbsoluteUrl) {
                                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
@@ -393,7 +412,10 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
             }
         }
         if (showType) {
-            TypographySheet(settings, onDismiss = { showType = false }) { settings = it }
+            TypographySheet(settings, onDismiss = { showType = false }) {
+                touched = true
+                settings = it
+            }
         }
     }
 
@@ -424,17 +446,34 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
     }
 }
 
-private const val EPUB_TAG = "inkstead-epub"
+internal const val EPUB_TAG = "inkstead-epub"
+
+/**
+ * Highlights at the page's opacity, and the per-paragraph direction CSS ([EpubBidi]). Readium
+ * adds every template stylesheet to each chapter it loads, so the CSS rides along with the
+ * highlight template.
+ */
+private fun navigatorConfiguration(page: EpubPage): EpubNavigatorFragment.Configuration {
+    val alpha = EpubPage.highlightAlpha(page)
+    val templates = HtmlDecorationTemplates.defaultTemplates(alpha = alpha)
+    val highlight = templates[Decoration.Style.Highlight::class]
+    if (highlight != null) {
+        templates[Decoration.Style.Highlight::class] = highlight.copy(stylesheet = listOfNotNull(highlight.stylesheet, EpubBidi.css).joinToString("\n"))
+    }
+    return EpubNavigatorFragment.Configuration { decorationTemplates = templates }
+}
 
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
-private fun ReaderSettings.toReadium(): EpubPreferences = EpubPreferences(
+private fun ReaderSettings.toReadium(page: EpubPage): EpubPreferences = EpubPreferences(
     fontSize = fontScale.toDouble(),
-    theme = when (theme) {
-        ReaderTheme.Light -> Theme.LIGHT
-        ReaderTheme.Sepia -> Theme.SEPIA
-        ReaderTheme.Dark -> Theme.DARK
+    theme = when (page) {
+        EpubPage.Light -> Theme.LIGHT
+        EpubPage.Sepia -> Theme.SEPIA
+        EpubPage.Tinted, EpubPage.Black -> Theme.DARK
     },
+    backgroundColor = page.background?.let { ReadiumColor(it.toInt()) },
+    textColor = page.text?.let { ReadiumColor(it.toInt()) },
     fontFamily = when (font) {
         ReaderFont.Publisher -> null
         ReaderFont.Serif -> FontFamily.SERIF
@@ -549,7 +588,7 @@ private fun TypographySheet(settings: ReaderSettings, onDismiss: () -> Unit, onC
                 Text(stringResource(R.string.doc_percent, settings.fontPercent), modifier = Modifier.testTag("fontPercent"))
                 TextButton(onClick = { onChange(settings.withFontStep(1)) }) { Text("A+") }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 ReaderTheme.entries.forEach { t ->
                     FilterChip(
                         selected = settings.theme == t,
@@ -558,9 +597,11 @@ private fun TypographySheet(settings: ReaderSettings, onDismiss: () -> Unit, onC
                             Text(
                                 stringResource(
                                     when (t) {
+                                        ReaderTheme.Auto -> R.string.doc_theme_auto
                                         ReaderTheme.Light -> R.string.doc_theme_light
                                         ReaderTheme.Sepia -> R.string.doc_theme_sepia
                                         ReaderTheme.Dark -> R.string.doc_theme_dark
+                                        ReaderTheme.Black -> R.string.doc_theme_black
                                     },
                                 ),
                             )

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Sync with an inkstead-sync server (SYN-04) and the network monitor. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -72,6 +73,19 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <!-- No EmojiCompat at start-up (C8). Its initializer asks the Play services font
+             provider for an emoji font on every cold start: over a second of work beside the
+             first frames on a slow device, for emoji the system font (Android 10+) already has. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>

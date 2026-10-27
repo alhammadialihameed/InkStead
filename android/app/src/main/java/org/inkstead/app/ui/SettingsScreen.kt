@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.BuildConfig
 import org.inkstead.app.R
+import org.inkstead.app.document.DarkPages
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
@@ -120,6 +121,23 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                             selected = settings.theme == choice,
                             onClick = { settings.updateTheme(choice) },
                             tag = "theme-${choice.name}",
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.settings_dark_pages),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ink.onSurface,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                    )
+                    listOf(
+                        DarkPages.Paper to R.string.dark_pages_paper,
+                        DarkPages.Tinted to R.string.dark_pages_tinted,
+                    ).forEach { (choice, label) ->
+                        ChoiceRow(
+                            label = stringResource(label),
+                            selected = settings.darkPages == choice,
+                            onClick = { settings.updateDarkPages(choice) },
+                            tag = "darkPages-${choice.name}",
                         )
                     }
                 }

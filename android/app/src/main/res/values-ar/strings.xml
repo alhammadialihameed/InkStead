@@ -32,6 +32,9 @@
     <string name="settings_language_hint">يسري على Inkstead فقط، ولا تتغير ملاحظاتك.</string>
     <string name="language_system">لغة النظام</string>
     <string name="settings_appearance">المظهر</string>
+    <string name="settings_dark_pages">الصفحات في السمة الداكنة</string>
+    <string name="dark_pages_paper">ورق (تبقى الصفحات بيضاء)</string>
+    <string name="dark_pages_tinted">ملوّنة (صفحات رمادية داكنة)</string>
     <string name="settings_theme">السمة</string>
     <string name="theme_system">مطابقة النظام</string>
     <string name="theme_light">فاتح</string>
@@ -557,7 +560,9 @@
     <string name="doc_scroll_mode">تمرير</string>
     <string name="doc_saving_web_page">جارٍ حفظ صفحة الويب بصيغة PDF…</string>
     <string name="doc_web_page_failed">تعذر حفظ صفحة الويب.</string>
+    <string name="doc_theme_auto">مثل التطبيق</string>
     <string name="doc_theme_light">فاتح</string>
+    <string name="doc_theme_black">أسود</string>
     <string name="doc_theme_sepia">بني فاتح</string>
     <string name="doc_theme_dark">داكن</string>
     <string name="doc_tool_select">تحديد النص</string>

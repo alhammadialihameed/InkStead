@@ -42,7 +42,8 @@ object EpubProgress {
 data class ReaderSettings(
     /** 0.5 to 3.0 in steps of 0.1. */
     val fontScale: Float = 1f,
-    val theme: ReaderTheme = ReaderTheme.Light,
+    /** [ReaderTheme.Auto] until the reader picks one; then the pick always wins. */
+    val theme: ReaderTheme = ReaderTheme.Auto,
     val font: ReaderFont = ReaderFont.Publisher,
     /** 1.2 to 2.0. */
     val lineHeight: Float? = null,
@@ -56,7 +57,7 @@ data class ReaderSettings(
     val fontPercent: Int get() = (fontScale * 100).roundToInt()
 
     fun encode(): String = listOf(
-        "v1",
+        "v2",
         fontPercent.toString(),
         theme.name,
         font.name,
@@ -69,15 +70,16 @@ data class ReaderSettings(
         const val MAX_TENTHS = 30
         val lineHeights = listOf(1.2f, 1.5f, 2.0f)
 
-        /** The default follows the app theme (DOC-08 settings). */
-        fun default(dark: Boolean) = ReaderSettings(theme = if (dark) ReaderTheme.Dark else ReaderTheme.Light)
-
-        fun decode(value: String?, dark: Boolean): ReaderSettings {
-            val parts = value?.split(';') ?: return default(dark)
-            if (parts.size < 6 || parts[0] != "v1") return default(dark)
+        fun decode(value: String?): ReaderSettings {
+            val parts = value?.split(';') ?: return ReaderSettings()
+            if (parts.size < 6 || (parts[0] != "v1" && parts[0] != "v2")) return ReaderSettings()
+            val stored = ReaderTheme.entries.firstOrNull { it.name == parts[2] } ?: ReaderTheme.Auto
             return ReaderSettings(
                 fontScale = ((parts[1].toIntOrNull() ?: 100) / 10).coerceIn(MIN_TENTHS, MAX_TENTHS) / 10f,
-                theme = ReaderTheme.entries.firstOrNull { it.name == parts[2] } ?: if (dark) ReaderTheme.Dark else ReaderTheme.Light,
+                // Builds before v2 stored the default they derived from the app theme (Light or
+                // Dark) on every open, so those were never chosen: they follow the app again.
+                // Sepia was never a default, so it stays.
+                theme = if (parts[0] == "v1" && stored != ReaderTheme.Sepia) ReaderTheme.Auto else stored,
                 font = ReaderFont.entries.firstOrNull { it.name == parts[3] } ?: ReaderFont.Publisher,
                 lineHeight = parts[4].toIntOrNull()?.let { it / 100f }?.coerceIn(1.2f, 2f),
                 scroll = parts[5] == "1",
@@ -86,6 +88,67 @@ data class ReaderSettings(
     }
 }
 
-enum class ReaderTheme { Light, Sepia, Dark }
+/** The reader theme as picked. [Auto] ("Like the app") follows [EpubPage.resolve]. */
+enum class ReaderTheme { Auto, Light, Sepia, Dark, Black }
+
+/** "Pages in dark theme" (design/dark-pages.md): `ui.theme.darkPages`, `paper` or `tinted`. */
+enum class DarkPages(val stored: String) {
+    Paper("paper"),
+    Tinted("tinted"),
+    ;
+
+    companion object {
+        fun fromStored(value: String?): DarkPages = entries.firstOrNull { it.stored == value } ?: Paper
+    }
+}
+
+/**
+ * The page an EPUB is shown on, with the same values on every platform. [Tinted] is the dark
+ * page of design/dark-pages.md: `page-tinted` with text at `ink-display-cap` (rule 1 for black
+ * text), 11.6:1.
+ */
+enum class EpubPage(val background: Long?, val text: Long?) {
+    Light(null, null),
+    Sepia(null, null),
+    Tinted(0xFF25292A, 0xFFECECEC),
+    Black(0xFF000000, 0xFFFEFEFE),
+    ;
+
+    companion object {
+        /**
+         * A picked theme always wins; Dark is the tinted page. "Like the app" gives a white page
+         * in the light theme and, in the dark theme, a white page with Paper (the default) or the
+         * tinted page with Tinted (design/dark-pages.md).
+         */
+        fun resolve(theme: ReaderTheme, appDark: Boolean, darkPages: DarkPages): EpubPage = when (theme) {
+            ReaderTheme.Light -> Light
+            ReaderTheme.Sepia -> Sepia
+            ReaderTheme.Dark -> Tinted
+            ReaderTheme.Black -> Black
+            ReaderTheme.Auto -> if (appDark && darkPages == DarkPages.Tinted) Tinted else Light
+        }
+
+        /** Highlight opacity, no blend mode: 0.38, times 0.62 on the tinted page (rule 4). */
+        fun highlightAlpha(page: EpubPage): Double = if (page == Tinted) HIGHLIGHT_ALPHA * TINTED_DIM else HIGHLIGHT_ALPHA
+
+        const val HIGHLIGHT_ALPHA = 0.38
+        const val TINTED_DIM = 0.62
+    }
+}
 
 enum class ReaderFont { Publisher, Serif, Sans }
+
+/**
+ * Mixed-direction books (an English paragraph in an Arabic book): every block takes its base
+ * direction from its own first strong character, as `dir="auto"` would, so a full stop lands at
+ * the end of an English sentence. Only `unicode-bidi` changes; `direction` on the root stays as
+ * the book sets it, so the page progression of a right-to-left book is unchanged.
+ */
+object EpubBidi {
+    val blocks = listOf(
+        "p", "div", "li", "dd", "dt", "h1", "h2", "h3", "h4", "h5", "h6",
+        "blockquote", "figcaption", "caption", "td", "th", "pre", "address", "summary",
+    )
+
+    val css: String = blocks.joinToString(", ") + " { unicode-bidi: plaintext; }"
+}
