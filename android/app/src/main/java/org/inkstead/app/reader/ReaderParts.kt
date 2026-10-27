@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -57,6 +59,41 @@ internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, presse
         modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
     ) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
+    }
+}
+
+/** An action in a reader's overflow menu; [checked] shows a check for a tool that is on. */
+internal class OverflowItem(
+    val icon: Int,
+    val label: Int,
+    val enabled: Boolean = true,
+    val checked: Boolean = false,
+    val tag: String? = null,
+    val onClick: () -> Unit,
+)
+
+/** The "More" menu of a reader toolbar on compact width: the actions that do not fit. */
+@Composable
+internal fun ReaderOverflowMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<OverflowItem>) {
+    val ink = LocalInkColors.current
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("readerOverflowMenu")) {
+        for (item in items) {
+            DropdownMenuItem(
+                text = { Text(stringResource(item.label)) },
+                leadingIcon = { Icon(painterResource(item.icon), contentDescription = null) },
+                trailingIcon = if (item.checked) {
+                    { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent) }
+                } else {
+                    null
+                },
+                enabled = item.enabled,
+                onClick = {
+                    onDismiss()
+                    item.onClick()
+                },
+                modifier = if (item.tag != null) Modifier.testTag(item.tag) else Modifier,
+            )
+        }
     }
 }
 

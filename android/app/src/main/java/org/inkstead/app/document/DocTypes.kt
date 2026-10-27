@@ -173,4 +173,11 @@ interface DocumentSupport {
      * when printing fails.
      */
     fun importWebPage(library: InkLibraryHandle, url: String, html: String, parent: String): LibraryItem
+
+    /**
+     * After the app imported a PDF it made itself (a printed web page, DOC-12): records where it
+     * came from in `File.pdf.md`. Keys the core knows: `source-url`, `saved`, `author`,
+     * `published`, `source-original`, `conversion-method`; others are ignored.
+     */
+    fun setDocumentMeta(library: InkLibraryHandle, path: String, meta: Map<String, String>) = Unit
 }

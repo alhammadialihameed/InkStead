@@ -7,6 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.DocRect
 import org.inkstead.app.document.DocumentHandle
@@ -16,10 +25,12 @@ import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.OutlineEntry
 import org.inkstead.app.document.PageText
+import org.inkstead.app.document.SearchStages
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.library.LibraryItem
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
@@ -39,13 +50,33 @@ class PdfSession(
     /** Made off the main thread: reading every page size of a long PDF takes a moment. */
     val notebook: DocumentNotebook,
     startPage: Int,
+    /** The PDF in the library, for the page size cache; null for one that is not a file there. */
+    private val cacheItem: LibraryItem? = null,
 ) {
     private val main: Executor = context.mainExecutor
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "inkstead-document").apply { isDaemon = true } }
 
-    val pageCount: Int = notebook.pages().size
+    /** Search has a thread of its own, so a long search does not hold up page text and fields. */
+    private val searchExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "inkstead-search").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
+    }
+    private val searchDispatcher = searchExecutor.asCoroutineDispatcher()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var searchJob: Job? = null
+
+    private val appContext = context.applicationContext
+
+    /** Opens the ink page the reader turns to next before it is needed (DocumentNotebook.prefetchPage). */
+    private val prefetcher = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "inkstead-prefetch").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    }
+
+    @Volatile
+    private var closed = false
+
+    val pageCount: Int = notebook.pageCount
     val controller = EditorController(repository.core, repository.library, notebook, ExecutorSaveScheduler(), main)
-    val tiles = PdfTiles(context, doc)
+    val tiles = PdfTiles(context, doc, pageCount, notebook::knownSize)
 
     var tool by mutableStateOf(ReaderTool.Ink)
     var outline by mutableStateOf<List<OutlineEntry>>(emptyList())
@@ -85,7 +116,9 @@ class PdfSession(
     private val stateListener: (EditorState) -> Unit = { st ->
         editorState = st
         if (st.currentIndex != currentPage) {
+            val step = if (st.currentIndex < currentPage) -1 else 1
             currentPage = st.currentIndex
+            prefetch(st.currentIndex + step)
             loadPage(st.currentIndex)
             changed()
             // The reading position (DOC-01), so the PDF opens here next time and on other devices.
@@ -102,6 +135,38 @@ class PdfSession(
         run({ doc.outline() }) { outline = it }
         reloadHighlights()
         loadPage(currentPage)
+        prefetch(currentPage + 1)
+        if (!notebook.allSizesKnown) readAllSizes()
+    }
+
+    /** Opens [page]'s ink ahead of time, off the main thread. */
+    private fun prefetch(page: Int) {
+        if (page !in 0 until pageCount || closed) return
+        runCatching { prefetcher.execute { if (!closed) notebook.prefetchPage(page) } }
+    }
+
+    /**
+     * Reads every page size in the background after the first page is up, and keeps them for
+     * the next time this PDF opens (PageSizeCache).
+     */
+    private fun readAllSizes() {
+        val item = cacheItem
+        Thread({
+            try {
+                Thread.sleep(SIZES_DELAY_MS)
+            } catch (e: InterruptedException) {
+                return@Thread
+            }
+            val t = ReaderTrace.now()
+            notebook.fillAll { closed }
+            val sizes = notebook.sizesInOrder() ?: return@Thread
+            ReaderTrace.log("sizes read ms=${ReaderTrace.now() - t}")
+            if (item != null) PageSizeCache.write(appContext, item, sizes)
+        }, "inkstead-page-sizes").apply {
+            isDaemon = true
+            priority = Thread.MIN_PRIORITY
+            start()
+        }
     }
 
     /** Runs [work] on the document thread and hands its result to [done] on the main thread. */
@@ -128,7 +193,9 @@ class PdfSession(
     fun goToPage(page: Int) {
         val p = page.coerceIn(0, pageCount - 1)
         if (p == currentPage) return
+        val t = ReaderTrace.now()
         controller.goToPage(p)
+        ReaderTrace.log("goToPage $p main ms=${ReaderTrace.now() - t}")
     }
 
     private fun changed() {
@@ -157,20 +224,44 @@ class PdfSession(
         changed()
     }
 
+    /**
+     * Searches the document off the main thread, on a thread of its own, in stages
+     * ([SearchStages]): the first hits show as soon as the core finds them, more follow, and a
+     * new query (or an empty one) stops the search that is running (DOC-04).
+     */
     fun search(query: String) {
+        searchJob?.cancel()
         val q = query.trim()
+        hits = emptyList()
+        activeHit = null
         if (q.isEmpty()) {
-            hits = emptyList()
-            activeHit = null
+            searching = false
             changed()
             return
         }
         searching = true
-        run({ doc.search(q, SEARCH_LIMIT) }, failed = { searching = false }) {
-            searching = false
-            hits = it
-            activeHit = null
-            changed()
+        changed()
+        val started = ReaderTrace.now()
+        searchJob = scope.launch {
+            try {
+                for (limit in SearchStages.limits(SEARCH_LIMIT)) {
+                    val found = withContext(searchDispatcher) {
+                        ensureActive()
+                        runCatching { doc.search(q, limit) }.getOrDefault(emptyList())
+                    }
+                    ensureActive()
+                    if (found.size > hits.size) {
+                        if (hits.isEmpty()) ReaderTrace.log("search q=$q firstHit ms=${ReaderTrace.now() - started}")
+                        // Hits come in page order, so a stage's hits begin with the ones shown.
+                        hits = found
+                        changed()
+                    }
+                    if (SearchStages.isComplete(limit, found.size, SEARCH_LIMIT)) break
+                }
+                ReaderTrace.log("search q=$q hits=${hits.size} done ms=${ReaderTrace.now() - started}")
+            } finally {
+                if (searchJob === coroutineContext[Job]) searching = false
+            }
         }
     }
 
@@ -214,6 +305,10 @@ class PdfSession(
     }
 
     fun close() {
+        closed = true
+        prefetcher.shutdownNow()
+        scope.cancel()
+        searchExecutor.shutdownNow()
         controller.removeStateListener(stateListener)
         controller.close()
         tiles.close()
@@ -223,6 +318,9 @@ class PdfSession(
 
     companion object {
         const val SEARCH_LIMIT = 500
+
+        /** Reading all page sizes waits this long, so it does not slow down the first page. */
+        private const val SIZES_DELAY_MS = 1500L
 
         /** True when a checkbox or radio button is on. */
         fun isOn(field: FormField): Boolean = when (field.kind) {
