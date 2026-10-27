@@ -2167,29 +2167,6 @@
         }
       }
     },
-    "Connecting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connecting"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verbinden"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جارٍ الاتصال"
-          }
-        }
-      }
-    },
     "Connecting to %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2209,6 +2186,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ الاتصال بـ %@"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinden…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاتصال…"
           }
         }
       }
@@ -9489,29 +9489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تأتي المزامنة والاقتران وأجهزتك في إصدار لاحق."
-          }
-        }
-      }
-    },
-    "Synced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synced"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesynchroniseerd"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "متزامن"
           }
         }
       }

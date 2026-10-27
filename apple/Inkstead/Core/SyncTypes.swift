@@ -47,6 +47,16 @@ struct SyncInfo: Equatable {
         }
     }
 
+    /// While the first connection after launch is tried, "Offline" is not
+    /// news yet: it shows as Connecting (item C4). Other states stay.
+    func duringFirstConnect(_ active: Bool) -> SyncInfo {
+        guard active, phase == .offline else { return self }
+        var info = self
+        info.phase = .connecting
+        info.message = nil
+        return info
+    }
+
     /// The server's host name for display ("sync.example.nl").
     var serverHost: String? {
         guard let server else { return nil }
