@@ -11,6 +11,7 @@ struct HighlightEditorSheet: View {
     let highlight: DocHighlight
 
     @State private var note: String
+    @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
@@ -38,9 +39,18 @@ struct HighlightEditorSheet: View {
                         Text(verbatim: current.quote)
                             .font(.system(.body, design: .serif))
                             .foregroundStyle(colors.onSurface)
+                            .lineLimit(4)
                     } footer: {
                         Text("Page \((current.page ?? 0) + 1)")
                     }
+                }
+                // The note comes right after the quote, so it is on screen at
+                // the sheet's first (medium) height on iPhone and iPad.
+                Section("Note") {
+                    TextField("Add a note", text: $note, axis: .vertical)
+                        .lineLimit(3...10)
+                        .focused($noteFocused)
+                        .accessibilityIdentifier("pdf.highlight.note")
                 }
                 Section("Color") {
                     HStack(spacing: Tokens.Spacing.s3) {
@@ -58,11 +68,6 @@ struct HighlightEditorSheet: View {
                             .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
-                }
-                Section("Note") {
-                    TextField("Add a note", text: $note, axis: .vertical)
-                        .lineLimit(3...10)
-                        .accessibilityIdentifier("pdf.highlight.note")
                 }
                 Section {
                     if model.allowsCopying, !current.quote.isEmpty {
@@ -89,7 +94,7 @@ struct HighlightEditorSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .highlightSheetPresentation(noteFocused: noteFocused)
     }
 
     private func save() {
@@ -98,6 +103,32 @@ struct HighlightEditorSheet: View {
             model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
         }
         dismiss()
+    }
+}
+
+// MARK: - Highlight sheet height
+
+/// Detents of the highlight sheets (PDF and ePub): medium and large, and
+/// large as soon as the note gets focus, so the field and the keyboard both
+/// fit and the field is never below the fold.
+struct HighlightSheetPresentation: ViewModifier {
+    let noteFocused: Bool
+    @State private var detent: PresentationDetent = .medium
+
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents([.medium, .large], selection: $detent)
+            .presentationContentInteraction(.scrolls)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: noteFocused) { _, focused in
+                if focused { detent = .large }
+            }
+    }
+}
+
+extension View {
+    func highlightSheetPresentation(noteFocused: Bool) -> some View {
+        modifier(HighlightSheetPresentation(noteFocused: noteFocused))
     }
 }
 
