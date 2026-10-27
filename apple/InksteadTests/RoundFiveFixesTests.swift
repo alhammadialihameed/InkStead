@@ -61,7 +61,9 @@ final class RoundFiveFixesTests: XCTestCase {
     // MARK: Item 4
 
     func testTileAndRowLabelUseTheRecentTime() {
-        let now = Date()
+        // Whole seconds: with a fraction, now - (now - 60) can come out as 59.999 s
+        // and the label reads "59 seconds ago".
+        let now = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
         let notebook = entry("First notebook.ink", kind: .notebook, modified: now.addingTimeInterval(-52 * 60))
         RecentActivity.touch(notebook.path, at: now.addingTimeInterval(-60), defaults: defaults)
         let nl = Locale(identifier: "nl")
