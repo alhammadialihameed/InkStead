@@ -86,8 +86,32 @@ class CanvasObject(
     val link: String?,
     val json: String,
     val path: FloatArray = FloatArray(0),
+    /**
+     * True when [path] is a polygon to fill (the native core: a connector's line and arrowheads
+     * already styled), false when it is the centre line (the stub).
+     */
+    val pathIsOutline: Boolean = false,
 ) {
     val bounds: InkRect get() = InkRect(x, y, maxOf(w, 0f), maxOf(h, 0f))
+
+    /**
+     * What the object covers on the page: [bounds] turned by [rot] degrees around its centre.
+     * An image turned 90° is drawn wide although its box stays tall, so the selection and hit
+     * tests use this.
+     */
+    val visualBounds: InkRect
+        get() {
+            val b = bounds
+            if (rot % 360f == 0f) return b
+            val a = Math.toRadians(rot.toDouble())
+            val c = kotlin.math.abs(kotlin.math.cos(a)).toFloat()
+            val s = kotlin.math.abs(kotlin.math.sin(a)).toFloat()
+            val rw = b.width * c + b.height * s
+            val rh = b.width * s + b.height * c
+            val cx = b.x + b.width / 2
+            val cy = b.y + b.height / 2
+            return InkRect(cx - rw / 2, cy - rh / 2, rw, rh)
+        }
 
     override fun toString(): String = "CanvasObject($id, $kind, $x, $y, $w, $h)"
 }

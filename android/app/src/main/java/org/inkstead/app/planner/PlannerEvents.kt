@@ -162,13 +162,17 @@ object AgendaEvents {
 
 /** Defaults for the planner builder (PAG-22, LRN-15). */
 object PlannerDefaults {
-    /** First day of the week per region: Saturday in many Arab countries, Sunday in the US. */
+    /**
+     * First day of the week per region: Saturday in many Arab countries, Sunday in the US. The
+     * values are the core's (and iOS's) full day names; the short "sat" and "sun" were read as
+     * Monday, so every planner started its weeks on Monday.
+     */
     fun weekStart(locale: Locale): String {
         val first = WeekFields.of(locale).firstDayOfWeek
         return when (first) {
-            DayOfWeek.SUNDAY -> "sun"
-            DayOfWeek.SATURDAY -> "sat"
-            else -> "mon"
+            DayOfWeek.SUNDAY -> "sunday"
+            DayOfWeek.SATURDAY -> "saturday"
+            else -> "monday"
         }
     }
 

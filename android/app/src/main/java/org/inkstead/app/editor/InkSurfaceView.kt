@@ -212,6 +212,7 @@ class InkSurfaceView(
             ImageCache(
                 resolve = { src -> cc.editor.canvasNotebook?.assetPath(src) ?: src.takeIf { java.io.File(it).isFile } },
                 onLoaded = { post { rebuildDry(force = true) } },
+                vectorArt = { src -> cc.editor.canvasNotebook?.assetArt(src) },
             )
         }
         canvas?.addListener(canvasListener)
@@ -725,6 +726,9 @@ class InkSurfaceView(
     private fun penDown(c: EditorController, e: MotionEvent, i: Int, type: Int, isFinger: Boolean) {
         penPointerId = e.getPointerId(i)
         penIsFinger = isFinger
+        // Inside a scrolling note (a handwriting block) the scroll took the stroke over after
+        // the touch slop, so only its first few points were drawn. The pen keeps this view.
+        parent?.requestDisallowInterceptTouchEvent(true)
         input.clear()
         val sx = e.getX(i)
         val sy = e.getY(i)

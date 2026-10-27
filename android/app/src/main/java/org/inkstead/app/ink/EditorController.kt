@@ -447,7 +447,7 @@ class EditorController(
 
     /** Selects the topmost unlocked object at a point, for a finger long press (PAG-19). */
     fun selectObjectAt(x: Float, y: Float): Boolean {
-        val o = scene.objects().lastOrNull { !it.locked && it.bounds.contains(x, y) } ?: return false
+        val o = scene.objects().lastOrNull { !it.locked && it.visualBounds.contains(x, y) } ?: return false
         return select(CanvasSelection(emptyList(), listOf(o.id)))
     }
 

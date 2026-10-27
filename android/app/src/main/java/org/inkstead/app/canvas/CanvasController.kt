@@ -36,6 +36,12 @@ import org.inkstead.app.planner.EventBox
 /** Short messages the canvas shows after an action (a snackbar on Android). */
 enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled, ShapesConverted, NoShape }
 
+/** A new sticker's side in pt, as on iOS. */
+const val STICKER_SIZE = 96f
+
+/** The core refuses a layer past this many live ones (PEN-20). */
+const val MAX_LAYERS = 64
+
 /** The text box or table cell being typed in. */
 data class TextTarget(val objectId: String, val cell: String? = null)
 
@@ -95,7 +101,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
             CommitOptions(scribble = state.prefs.scribbleToErase, mirror = state.mirror, ruler = state.ruler)
         }
         editor.penStyleFor = { penStyle(it) }
-        editor.addStateListener(object : (org.inkstead.app.ink.EditorState) -> Unit {
+        val pageWatch = object : (org.inkstead.app.ink.EditorState) -> Unit {
             private var lastPage = ""
             override fun invoke(s: org.inkstead.app.ink.EditorState) {
                 val id = s.pages.getOrNull(s.currentIndex)?.id ?: return
@@ -104,7 +110,11 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
                     pageShown()
                 }
             }
-        })
+        }
+        editor.addStateListener(pageWatch)
+        // The editor can have its page open already; without this the first page of a planner
+        // showed no template art until another page was opened.
+        pageWatch(editor.state)
     }
 
     fun addListener(l: (CanvasState) -> Unit) { listeners += l }
@@ -201,10 +211,14 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         update { it.copy(activeLayer = id) }
     }
 
+    /** False at [MAX_LAYERS] live layers; Add, Duplicate and Restore are off then. */
+    val canAddLayer: Boolean get() = liveLayers.size < MAX_LAYERS
+
     fun addLayer(name: String) {
         val nb = notebook ?: return
+        if (!canAddLayer) return
         val above = if (state.prefs.newLayerAbove) state.activeLayer.ifEmpty { null } else null
-        val info = nb.addLayer(name, above)
+        val info = runCatching { nb.addLayer(name, above) }.getOrNull() ?: return
         refreshLayers()
         setActiveLayer(info.id)
         layersChanged()
@@ -252,7 +266,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     fun duplicateLayer(id: String) {
-        notebook?.duplicateLayer(id)
+        if (!canAddLayer) return
+        runCatching { notebook?.duplicateLayer(id) }
         layersChanged()
     }
 
@@ -265,7 +280,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     fun restoreLayer(id: String) {
-        notebook?.restoreLayer(id)
+        if (!canAddLayer) return
+        runCatching { notebook?.restoreLayer(id) }
         layersChanged()
     }
 
@@ -327,7 +343,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     /** Unlocks the locked item under a long press (PAG-19: locked items are skipped by the lasso). */
     fun unlockAt(x: Float, y: Float): Boolean {
-        val o = editor.scene.objects().lastOrNull { it.locked && it.bounds.contains(x, y) } ?: return false
+        val o = editor.scene.objects().lastOrNull { it.locked && it.visualBounds.contains(x, y) } ?: return false
         apply(guarded { page?.setLocked(CanvasSelection(emptyList(), listOf(o.id)), false) })
         notify(CanvasNotice.Unlocked)
         return true
@@ -612,11 +628,19 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         )
     }
 
-    fun placeSticker(packId: String, stickerId: String, x: Float, y: Float): CanvasObject? {
+    fun placeSticker(packId: String, stickerId: String, x: Float, y: Float, size: Float = STICKER_SIZE): CanvasObject? {
         val nb = notebook ?: return null
-        val json = runCatching { nb.placeSticker(packId, stickerId) }.getOrNull() ?: return null
-        val placed = Json.mergePatch(Json.obj(json), mapOf("x" to x, "y" to y))
-        return add(Json.write(placed as Map<*, *>))
+        // The core stores the sticker's file and returns its asset src; the object is ours to
+        // make (as on iOS). Reading the src as JSON made an empty text box instead.
+        val src = runCatching { nb.placeSticker(packId, stickerId) }.getOrNull() ?: return null
+        return add(
+            Json.write(
+                linkedMapOf(
+                    "type" to "sticker", "x" to x, "y" to y, "w" to size, "h" to size, "rot" to 0,
+                    "src" to src, "pack" to packId, "sticker" to stickerId,
+                ),
+            ),
+        )
     }
 
     /** A link object around a rectangle of the page (PAG-12). */
@@ -751,7 +775,7 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     /** The link under a tap: a link object, or any object with a link. */
     fun linkAt(x: Float, y: Float): String? =
-        editor.scene.objects().lastOrNull { it.bounds.contains(x, y) && (it.link != null || it.kind == ObjectKind.Link) }?.let { o ->
+        editor.scene.objects().lastOrNull { it.visualBounds.contains(x, y) && (it.link != null || it.kind == ObjectKind.Link) }?.let { o ->
             o.link ?: (Json.obj(o.json)["target"] as? String)
         }
 

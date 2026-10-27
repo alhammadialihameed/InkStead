@@ -355,7 +355,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                                         onPick = { pack, sticker ->
                                             cv.dialog = CanvasDialog.None
                                             val (x, y) = cv.viewCentre()
-                                            guarded { cv.canvas.placeSticker(pack.id, sticker.id, x - 40f, y - 40f) }
+                                            guarded { cv.canvas.placeSticker(pack.id, sticker.id, x - org.inkstead.app.canvas.STICKER_SIZE / 2, y - org.inkstead.app.canvas.STICKER_SIZE / 2) }
                                         },
                                         onImportPack = pickers.stickerPack,
                                         onClose = { cv.dialog = CanvasDialog.None },

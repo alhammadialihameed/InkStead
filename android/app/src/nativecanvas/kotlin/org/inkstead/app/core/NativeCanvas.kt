@@ -318,6 +318,8 @@ private class NativeCanvasNotebook(private val nb: InkNotebook) : CanvasNotebook
 
     override fun placeSticker(packId: String, stickerId: String): String = nb.placeSticker(packId, stickerId)
 
+    override fun assetArt(src: String): TemplateArt? = nb.assetArt(src)?.toApp()
+
     override fun plannerPage(date: String): String? = nb.plannerPage(date)
 
     override fun templateArt(pageId: String): TemplateArt? = nb.templateArt(pageId)?.toApp()
@@ -461,6 +463,7 @@ private fun FfiCanvasObject.toApp() = CanvasObject(
     link = link,
     json = json,
     path = path.toFloatArray(),
+    pathIsOutline = true,
 )
 
 private fun FfiAnchor.toApp() = Anchor(name = name, x = x, y = y)

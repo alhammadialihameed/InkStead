@@ -167,7 +167,11 @@ interface CanvasNotebook {
     /** The file of an asset source, to load it from disk. */
     fun assetPath(src: String): String
     fun exportPdf(dest: String, pageIds: List<String>, layerIds: List<String>, tape: Boolean)
+    /** Stores a sticker's file as an asset and returns its `src` (not an object). */
     fun placeSticker(packId: String, stickerId: String): String
+
+    /** Vector art of an `.inkj` or SVG asset in its own size; null for pictures. */
+    fun assetArt(src: String): TemplateArt? = null
     fun plannerPage(date: String): String?
     fun templateArt(pageId: String): TemplateArt?
 }

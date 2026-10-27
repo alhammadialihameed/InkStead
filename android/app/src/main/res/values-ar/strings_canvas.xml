@@ -5,6 +5,7 @@
     <string name="cv_add_column">إضافة عمود</string>
     <string name="cv_add_heading">إضافة عنوان هنا</string>
     <string name="cv_add_layer">إضافة طبقة</string>
+    <string name="cv_layers_full">يمكن أن يحتوي الدفتر على %d طبقة كحد أقصى.</string>
     <string name="cv_add_link">إضافة رابط</string>
     <string name="cv_add_row">إضافة صف</string>
     <string name="cv_align_bottom">محاذاة للأسفل</string>
