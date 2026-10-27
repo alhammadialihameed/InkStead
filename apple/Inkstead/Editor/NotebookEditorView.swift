@@ -314,11 +314,13 @@ private struct EditorTitleBar: View {
     private var moreMenu: some View {
         Menu {
             Button("Add page", systemImage: "plus", action: onAddPage)
+                .accessibilityIdentifier("editor.addPage")
             if let page = model.currentPage {
                 Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }
                 Button("Change paper", systemImage: "doc.richtext", action: onChangePaper)
                 Divider()
                 Button("Delete page", systemImage: "trash", role: .destructive) { model.deletePage(page.id) }
+                    .accessibilityIdentifier("editor.deletePage")
             }
         } label: {
             InkIconView(icon: .more, size: 20)

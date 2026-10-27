@@ -29,11 +29,24 @@ struct StubSyncState {
     var lanEnabled = LanPreference.isEnabled
     var clouds: Set<CloudService> = []
     var cloudAuth: [String: CloudService] = [:]
+    /// Tests: how long a status read takes, as the core's can while sync
+    /// holds its database, and how many reads ran on the main thread.
+    var statusDelay: TimeInterval = 0
+    var statusReadsOnMainThread = 0
+    /// Tests: a position another device left, for "Continue where you left off".
+    var otherDevicePosition: HandoffInfo?
+    /// Front matter the app recorded for PDFs it made (setDocumentMeta).
+    var documentMeta: [String: [String: String]] = [:]
 }
 
 extension StubLibraryBackend {
     func syncStatus() -> SyncInfo {
-        locked {
+        let delay = locked { () -> TimeInterval in
+            if Thread.isMainThread { syncState.statusReadsOnMainThread += 1 }
+            return syncState.statusDelay
+        }
+        if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+        return locked {
             let state = syncState
             guard state.enabled else { return .off }
             let phase: SyncPhase = state.online && !state.paused ? .online : .offline
@@ -212,9 +225,9 @@ extension StubLibraryBackend {
         locked { syncState.position = (path, pageID) }
     }
 
-    /// One device: never anything to continue from elsewhere.
+    /// One device: nothing to continue from elsewhere, unless a test set one.
     func handoff() -> HandoffInfo? {
-        nil
+        locked { syncState.otherDevicePosition }
     }
 
     /// Groups of four Crockford base32 characters, like the core's codes.

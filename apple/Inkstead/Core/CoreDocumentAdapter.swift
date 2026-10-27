@@ -80,6 +80,10 @@ extension CoreLibraryBackend: DocumentLibrary {
     func epubCover(_ path: String) -> Data? {
         try? library.documentThumbnail(path: path, maxPx: 480)
     }
+
+    func setDocumentMeta(_ path: String, _ meta: [DocumentMeta.Field]) throws {
+        try library.setDocumentMeta(path: path, keys: meta.map(\.key), values: meta.map(\.value))
+    }
 }
 
 // MARK: - Document

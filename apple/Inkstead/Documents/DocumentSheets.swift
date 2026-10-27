@@ -279,22 +279,34 @@ struct PDFExportSheet: View {
                         Text("The original PDF is never changed.")
                     }
                 }
-                Section {
-                    Button {
-                        run(share: false)
-                    } label: {
-                        Label("Export", systemImage: "square.and.arrow.down")
-                    }
-                    .disabled(working || refused || !saveNext)
-                    .accessibilityIdentifier("export.save")
+            }
+            // Pinned below the options, so Export and Share are in reach at
+            // the medium detent too instead of below the fold.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: Tokens.Spacing.s3) {
                     Button {
                         run(share: true)
                     } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
                     .disabled(working || refused)
                     .accessibilityIdentifier("export.share")
+                    Button {
+                        run(share: false)
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.down")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(working || refused || !saveNext)
+                    .accessibilityIdentifier("export.save")
                 }
+                .controlSize(.large)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s3)
+                .background(.bar)
             }
             .navigationTitle("Export as PDF")
             .navigationBarTitleDisplayMode(.inline)

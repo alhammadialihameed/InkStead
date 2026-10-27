@@ -702,12 +702,32 @@ final class MarginPDFPage: PDFPage {
     }
 
     static func unregister(_ document: PDFDocument) {
+        let pages = (0..<document.pageCount).compactMap { document.page(at: $0) }.map(ObjectIdentifier.init)
         lock.lock()
         tables[ObjectIdentifier(document)] = nil
+        for page in pages { widenings[page] = nil }
         lock.unlock()
     }
 
-    var originalCrop: CGRect { super.bounds(for: .cropBox) }
+    /// Per page: its own boxes before a margin was added, and the margin
+    /// its boxes were last widened by. Static, because PDFKit makes these
+    /// pages without running Swift's initializers for stored properties.
+    private struct Widening {
+        var boxes: [Int: CGRect] = [:]
+        var margin: CGFloat = 0
+    }
+    nonisolated(unsafe) private static var widenings: [ObjectIdentifier: Widening] = [:]
+
+    var originalCrop: CGRect { original(.cropBox) }
+
+    private func original(_ box: PDFDisplayBox) -> CGRect {
+        Self.lock.lock()
+        let saved = Self.widenings[ObjectIdentifier(self)]?.boxes[box.rawValue]
+        Self.lock.unlock()
+        return saved ?? super.bounds(for: box)
+    }
+
+    private var isRotated: Bool { ((rotation % 360) + 360) % 360 != 0 }
 
     private var margin: CGFloat {
         guard let document else { return 0 }
@@ -722,11 +742,10 @@ final class MarginPDFPage: PDFPage {
         return table.width(index)
     }
 
-    override func bounds(for box: PDFDisplayBox) -> CGRect {
-        let base = super.bounds(for: box)
-        let m = margin
-        guard m > 0 else { return base }
-        var r = base
+    /// `rect` grown by `m` on the side that shows on the right.
+    static func widened(_ rect: CGRect, by m: CGFloat, rotation: Int) -> CGRect {
+        guard m > 0 else { return rect }
+        var r = rect
         switch ((rotation % 360) + 360) % 360 {
         case 90: r.size.height += m
         case 180: r.origin.x -= m; r.size.width += m
@@ -736,32 +755,86 @@ final class MarginPDFPage: PDFPage {
         return r
     }
 
+    override func bounds(for box: PDFDisplayBox) -> CGRect {
+        // A rotated page's boxes are widened in place (see applyMargin);
+        // PDFKit lays rotated pages out from those, not from this method.
+        if isRotated { return super.bounds(for: box) }
+        return Self.widened(super.bounds(for: box), by: margin, rotation: rotation)
+    }
+
+    /// For rotated pages PDFKit sizes the page from its own boxes and
+    /// ignores `bounds(for:)` (item 10: the page did not get wider, and the
+    /// margin was painted across the top). So the boxes themselves are
+    /// widened, in memory only; the file never changes.
+    func applyMargin() {
+        guard isRotated else { return }
+        let m = margin
+        let id = ObjectIdentifier(self)
+        Self.lock.lock()
+        let applied = Self.widenings[id]?.margin ?? 0
+        Self.lock.unlock()
+        guard m != applied else { return }
+        for box in [PDFDisplayBox.mediaBox, .cropBox] {
+            let base = original(box)
+            Self.lock.lock()
+            Self.widenings[id, default: Widening()].boxes[box.rawValue] = base
+            Self.lock.unlock()
+            super.setBounds(Self.widened(base, by: m, rotation: rotation), for: box)
+        }
+        Self.lock.lock()
+        Self.widenings[id, default: Widening()].margin = m
+        Self.lock.unlock()
+    }
+
+    /// Widens the boxes of the document's rotated pages for their margins.
+    static func applyMargins(in document: PDFDocument) {
+        for index in 0..<document.pageCount {
+            (document.page(at: index) as? MarginPDFPage)?.applyMargin()
+        }
+    }
+
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         super.draw(with: box, to: context)
         let m = margin
         guard m > 0 else { return }
         let space = PageSpace(crop: originalCrop, rotation: rotation)
-        let size = space.visibleSize
-        // Draw in visible coordinates (y down) mapped into page space.
-        let o = space.toPage(CGPoint.zero), x1 = space.toPage(CGPoint(x: 1, y: 0)), y1 = space.toPage(CGPoint(x: 0, y: 1))
-        let toPage = CGAffineTransform(a: x1.x - o.x, b: x1.y - o.y, c: y1.x - o.x, d: y1.y - o.y, tx: o.x, ty: o.y)
         context.saveGState()
-        context.concatenate(toPage)
+        context.concatenate(Self.visibleToContext(space: space))
+        Self.drawMargin(width: m, pageSize: space.visibleSize, in: context)
+        context.restoreGState()
+    }
+
+    /// Maps visible coordinates (y down, origin at the visible top left of
+    /// the page) into the space PDFKit hands to `draw(with:to:)` after the
+    /// page itself is drawn. For an unrotated page that is page space; for a
+    /// rotated page PDFKit has already turned the context, so it is the
+    /// visible page with y up (item 10: drawing in page space there put the
+    /// margin across the top, with its lines turned by 90°).
+    static func visibleToContext(space: PageSpace) -> CGAffineTransform {
+        if space.rotation == 0 {
+            let o = space.toPage(CGPoint.zero), x1 = space.toPage(CGPoint(x: 1, y: 0)), y1 = space.toPage(CGPoint(x: 0, y: 1))
+            return CGAffineTransform(a: x1.x - o.x, b: x1.y - o.y, c: y1.x - o.x, d: y1.y - o.y, tx: o.x, ty: o.y)
+        }
+        // Flip y within the visible page height.
+        return CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: space.visibleSize.height)
+    }
+
+    /// The paper of the margin right of the page and the page edge, in
+    /// visible coordinates (y down): horizontal lines, as on screen.
+    static func drawMargin(width m: CGFloat, pageSize size: CGSize, in context: CGContext) {
         let area = CGRect(x: size.width, y: 0, width: m, height: size.height)
-        context.setFillColor(Self.paperColor.cgColor)
+        context.saveGState()
+        context.setFillColor(paperColor.cgColor)
         context.fill(area)
         context.translateBy(x: area.minX, y: 0)
-        PaperTemplate.draw("lined", in: context, size: area.size, line: Self.lineColor.cgColor)
+        PaperTemplate.draw("lined", in: context, size: area.size, line: lineColor.cgColor)
         context.restoreGState()
         // The page edge.
-        context.saveGState()
-        context.concatenate(toPage)
-        context.setStrokeColor(Self.lineColor.cgColor)
+        context.setStrokeColor(lineColor.cgColor)
         context.setLineWidth(0.75)
         context.move(to: CGPoint(x: size.width, y: 0))
         context.addLine(to: CGPoint(x: size.width, y: size.height))
         context.strokePath()
-        context.restoreGState()
     }
 }
 

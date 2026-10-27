@@ -123,6 +123,81 @@ protocol DocumentLibrary: AnyObject {
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry
     /// A library tile: an EPUB's cover image (PNG or JPEG), nil when there is none.
     func epubCover(_ path: String) -> Data?
+    /// Records where a PDF the app made itself came from, in `File.pdf.md`
+    /// (`source-url`, `saved`, `author`, `published`, `source-original`,
+    /// `conversion-method`; item 12).
+    func setDocumentMeta(_ path: String, _ meta: [DocumentMeta.Field]) throws
+}
+
+/// What the app records about a PDF it made itself (item 12).
+enum DocumentMeta {
+    struct Field: Equatable {
+        let key: String
+        let value: String
+    }
+
+    /// "2026-10-27T10:00:00Z": UTC, whole seconds.
+    static func timestamp(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        return formatter.string(from: date)
+    }
+
+    /// A full-page web save: its address, when, and author and date when the page names them.
+    static func webSave(url: URL, saved: Date, page: WebPageMeta = WebPageMeta()) -> [Field] {
+        var fields = [Field(key: "source-url", value: url.absoluteString), Field(key: "saved", value: timestamp(saved))]
+        if let author = page.author { fields.append(Field(key: "author", value: author)) }
+        if let published = page.published { fields.append(Field(key: "published", value: published)) }
+        return fields
+    }
+
+    /// An Office file the system laid out and printed.
+    static func officeConversion(original: String) -> [Field] {
+        [Field(key: "source-original", value: original), Field(key: "conversion-method", value: "webkit-print")]
+    }
+}
+
+/// Author and publication date a web page states in its `<meta>` tags.
+struct WebPageMeta: Equatable {
+    var author: String?
+    var published: String?
+
+    init(author: String? = nil, published: String? = nil) {
+        self.author = author
+        self.published = published
+    }
+
+    init(html: String) {
+        author = Self.content(of: ["author", "article:author", "dc.creator", "parsely-author"], in: html)
+        published = Self.content(of: ["article:published_time", "datePublished", "dc.date", "date", "pubdate"], in: html)
+    }
+
+    /// The `content` of the first `<meta name=… | property=… | itemprop=…>` with one of `names`.
+    static func content(of names: [String], in html: String) -> String? {
+        let tags = html.matches(of: /<meta\b[^>]*>/.ignoresCase())
+        for name in names {
+            for tag in tags {
+                let text = String(tag.output)
+                guard let key = attribute(["name", "property", "itemprop"], in: text), key.lowercased() == name.lowercased(),
+                      let value = attribute(["content"], in: text)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !value.isEmpty, !value.hasPrefix("http") else { continue }
+                return value
+            }
+        }
+        return nil
+    }
+
+    private static func attribute(_ names: [String], in tag: String) -> String? {
+        for name in names {
+            let pattern = try! Regex("\\b\(name)\\s*=\\s*(\"([^\"]*)\"|'([^']*)')").ignoresCase()
+            if let match = tag.firstMatch(of: pattern) {
+                let value = match.output[2].substring ?? match.output[3].substring
+                if let value { return String(value) }
+            }
+        }
+        return nil
+    }
 }
 
 /// An open PDF or EPUB. Every method may be called from a background thread.

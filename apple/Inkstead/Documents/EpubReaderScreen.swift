@@ -174,17 +174,25 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     func saveNow() {
         lastSave = Date()
-        if let position { try? backend.setEpubPosition(position) }
+        // Off the main thread: the core may be busy syncing, and a tap
+        // right after closing must not wait for it (item 14c).
+        let position = position
         let backend = backend
-        Task.detached(priority: .utility) { try? backend.save() }
+        Task.detached(priority: .utility) {
+            if let position { try? backend.setEpubPosition(position) }
+            try? backend.save()
+        }
     }
 
     /// Like `saveNow`, and puts the reading position in `Book.epub.md`; when the reader closes.
     func closeNow() {
         lastSave = Date()
-        if let position { try? backend.setEpubPosition(position) }
+        let position = position
         let backend = backend
-        Task.detached(priority: .utility) { try? backend.close() }
+        Task.detached(priority: .utility) {
+            if let position { try? backend.setEpubPosition(position) }
+            try? backend.close()
+        }
     }
 
     func pullRemoteChanges() {

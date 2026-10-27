@@ -11,6 +11,14 @@ final class DrawingUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// The iPad tests turn the simulator to landscape; put it back.
+    override func tearDown() {
+        MainActor.assumeIsolated {
+            XCUIDevice.shared.orientation = .portrait
+        }
+        super.tearDown()
+    }
+
     @MainActor
     func testDrawUndoRedo() throws {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
@@ -79,8 +87,13 @@ final class DrawingUITests: XCTestCase {
         XCTAssertTrue(pageNumber.waitForExistence(timeout: 10))
         let countBefore = pageCount(pageNumber.label)
 
-        app.buttons["editor.more"].firstMatch.tap()
-        app.buttons["Add page"].firstMatch.tap()
+        // "More" is a menu: XCUITest sees it as a pop-up button, not a button.
+        let more = app.descendants(matching: .any).matching(identifier: "editor.more").firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "More menu not found")
+        more.tap()
+        let addPage = app.buttons["editor.addPage"].firstMatch
+        XCTAssertTrue(addPage.waitForExistence(timeout: 5), "Add page not in the menu")
+        addPage.tap()
         let grid = app.buttons["template.grid"].firstMatch
         XCTAssertTrue(grid.waitForExistence(timeout: 5), "paper picker not shown")
         grid.tap()
@@ -89,6 +102,17 @@ final class DrawingUITests: XCTestCase {
         let expected = NSPredicate { _, _ in self.pageCount(pageNumber.label) == countBefore + 1 }
         let added = XCTNSPredicateExpectation(predicate: expected, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 5), .completed, "page was not added")
+
+        // Leave the notebook as it was: delete the page the test added.
+        more.tap()
+        let delete = app.buttons["editor.deletePage"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "Delete page not in the menu")
+        delete.tap()
+        let removed = NSPredicate { _, _ in self.pageCount(pageNumber.label) == countBefore }
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: removed, object: nil)], timeout: 5),
+            .completed, "the added page was not deleted again"
+        )
     }
 
     /// "Page 2 of 3" -> 3
