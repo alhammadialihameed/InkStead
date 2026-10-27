@@ -41,7 +41,7 @@ struct PagePanel: View {
             switch tab {
             case .pages: pagesGrid
             case .bookmarks: bookmarksList
-            case .outline: OutlinePanel(model: model)
+            case .outline: CanvasOutlinePanel(model: model)
             case .layers: LayersPanel(model: model)
             }
 

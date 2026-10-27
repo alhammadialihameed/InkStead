@@ -467,7 +467,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     // MARK: Ruler
 
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer === rulerPan || gestureRecognizer === rulerRotate else { return true }
         guard delegate?.rulerPose != nil else { return false }
         let point = pageView.pagePoint(fromView: gestureRecognizer.location(in: pageView))
