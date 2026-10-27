@@ -82,6 +82,10 @@ enum MarkdownSpanKind: String, Hashable, CaseIterable {
     case taskOpen, taskDone, link, wikilink, embed, tag, url, frontMatter, rule, table, math, comment
     /// Markers that fade in live preview: `#`, `**`, `[[`, `]]`, backticks, `>`.
     case syntax
+    /// M6: a callout's `[!type]` line, a `$$` block, a Mermaid fence, a code
+    /// fence's language, a fenced div line, a column break, a slide break
+    /// (`---` between slides), speaker notes and a task field (`📅 2026-10-30`).
+    case callout, mathBlock, mermaid, codeLang, div, columnBreak, slideBreak, speakerNote, taskField
 }
 
 /// A styled range of Markdown source, in UTF-16 offsets.

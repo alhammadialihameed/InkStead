@@ -135,6 +135,7 @@ fun ColumnScope.Sidebar(
         SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
         SidebarItem(SidebarDestination.Study, place, onPlace)
         SidebarItem(SidebarDestination.Tasks, place, onPlace)
+        org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
     }
     HorizontalDivider(color = LocalInkColors.current.outline)

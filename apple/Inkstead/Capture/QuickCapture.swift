@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import AppIntents
+import UIKit
+
+// Quick capture in the app (ORG-14): the Shortcuts and Siri phrases for the
+// "Quick note" intent (shared with the widget extension, see
+// InksteadWidgets/Shared/CaptureShared.swift), and the scene setup that
+// gives an external display its own window for presentations (LRN-12).
+
+struct InksteadShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: QuickNoteIntent(),
+            phrases: [
+                "Quick note in \(.applicationName)",
+                "New \(.applicationName) note",
+            ],
+            shortTitle: LocalizedStringResource("Quick note", table: "Knowledge"),
+            systemImageName: "square.and.pencil"
+        )
+    }
+}
+
+/// The app delegate: an external display gets the presentation scene; every
+/// other scene is SwiftUI's own.
+final class InksteadAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if session.role == .windowExternalDisplayNonInteractive {
+            let configuration = UISceneConfiguration(name: "External display", sessionRole: session.role)
+            configuration.delegateClass = ExternalDisplaySceneDelegate.self
+            return configuration
+        }
+        return UISceneConfiguration(name: nil, sessionRole: session.role)
+    }
+}

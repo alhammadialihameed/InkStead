@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import java.util.Locale
+
+/*
+ * Note templates (MD-11): pick one, answer its prompts, then a new note from it or the text
+ * inserted at the cursor. The core expands the variables; prompts come back as questions and
+ * the expansion runs again with the answers.
+ */
+
+/** The templates in the templates folder, with the first lines as a preview. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, onPick: (LibraryItem) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var templates by remember { mutableStateOf<List<Pair<LibraryItem, String>>?>(null) }
+    LaunchedEffect(repository) {
+        templates = runCatching {
+            repository.know { templates() }.map { item ->
+                item to runCatching { repository.io { openNote(item.path).text() } }.getOrDefault("")
+                    .lineSequence().filter { it.isNotBlank() && it.trim() != "---" }.take(3).joinToString(" · ")
+            }
+        }.getOrDefault(emptyList())
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = ink.surfaceRaised) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("templatePicker")) {
+            Text(
+                stringResource(R.string.kb_choose_template),
+                style = MaterialTheme.typography.titleMedium,
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            )
+            val list = templates
+            when {
+                list == null -> Unit
+                list.isEmpty() -> KbEmpty(
+                    stringResource(R.string.kb_no_templates),
+                    stringResource(R.string.kb_no_templates_body, KnowledgeSettings.forApp(context)[KnowledgeSettings.TEMPLATES_FOLDER]),
+                    Modifier.heightIn(max = 260.dp),
+                )
+                else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
+                    items(list, key = { it.first.path }) { (item, preview) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { onPick(item) }
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                .testTag("template-${item.name}"),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                                if (preview.isNotEmpty()) {
+                                    Text(preview, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Expands [templatePath], asking its prompts one by one ({{prompt:…}} and {{select:…}}), and
+ * hands the finished result to [onResult]. Null on cancel.
+ */
+@Composable
+fun TemplateRunner(
+    repository: InkRepository,
+    templatePath: String,
+    title: String,
+    folder: String,
+    onResult: (TemplateResult?, Map<String, String>) -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var answers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var prompt by remember { mutableStateOf<TemplatePrompt?>(null) }
+    LaunchedEffect(answers) {
+        val ctx = TemplateContext(
+            title = title,
+            folder = folder,
+            nowMs = System.currentTimeMillis(),
+            lang = Locale.getDefault().language,
+            clipboard = runCatching { clipboard.getText()?.text }.getOrNull().orEmpty(),
+            answers = answers,
+        )
+        val result = runCatching { repository.know { expandTemplate(templatePath, ctx) } }.getOrNull()
+        when {
+            result == null -> {
+                Toast.makeText(context, R.string.kb_template_failed, Toast.LENGTH_SHORT).show()
+                onResult(null, answers)
+            }
+            result.prompts.isNotEmpty() -> prompt = result.prompts.first()
+            else -> {
+                result.warning?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                onResult(result, answers)
+            }
+        }
+    }
+    prompt?.let { p ->
+        PromptDialog(
+            prompt = p,
+            onDismiss = {
+                prompt = null
+                onResult(null, answers)
+            },
+            onAnswer = { answer ->
+                prompt = null
+                answers = answers + (p.key to answer)
+            },
+        )
+    }
+}
+
+@Composable
+private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    var text by remember(prompt.key) { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(prompt.question.ifBlank { stringResource(R.string.kb_template_question) }) },
+        text = {
+            if (prompt.options.isNotEmpty()) {
+                Column {
+                    prompt.options.forEach { option ->
+                        Text(
+                            option,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = ink.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { onAnswer(option) }
+                                .heightIn(min = 44.dp)
+                                .padding(vertical = Spacing.s2),
+                        )
+                    }
+                }
+            } else {
+                OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("templateAnswer"))
+            }
+        },
+        confirmButton = {
+            if (prompt.options.isEmpty()) TextButton(onClick = { onAnswer(text) }, modifier = Modifier.testTag("templateAnswerDone")) { Text(stringResource(R.string.done)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * "New note from template": pick a template, name the note, answer the prompts; [onCreated]
+ * gets the new note.
+ */
+@Composable
+fun NewFromTemplateFlow(repository: InkRepository, folder: String, onDismiss: () -> Unit, onCreated: (LibraryItem) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var template by remember { mutableStateOf<LibraryItem?>(null) }
+    var title by remember { mutableStateOf<String?>(null) }
+    val t = template
+    when {
+        t == null -> TemplatePickerSheet(repository, onDismiss = onDismiss, onPick = { template = it })
+        title == null -> TextPromptDialog(
+            title = stringResource(R.string.kb_new_from_template),
+            label = stringResource(R.string.kb_title),
+            initial = t.name,
+            confirm = stringResource(R.string.create),
+            onDismiss = onDismiss,
+            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: t.name },
+        )
+        else -> {
+            val name = title!!
+            TemplateRunner(repository, t.path, name, folder) { result, answers ->
+                if (result == null) {
+                    onDismiss()
+                    return@TemplateRunner
+                }
+                val ctx = TemplateContext(name, folder, System.currentTimeMillis(), Locale.getDefault().language, answers = answers)
+                scope.launch {
+                    val created = runCatching { repository.know { createNoteFromTemplate(folder, name, t.path, ctx) } }.getOrNull()
+                    if (created == null) {
+                        Toast.makeText(context, R.string.kb_template_failed, Toast.LENGTH_SHORT).show()
+                        onDismiss()
+                    } else {
+                        repository.changed()
+                        onCreated(created)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Insert template" in the editor: the expanded text goes to [onInsert], for the editor to place. */
+@Composable
+fun InsertTemplateFlow(repository: InkRepository, notePath: String, noteTitle: String, onDismiss: () -> Unit, onInsert: (TemplateResult) -> Unit) {
+    var template by remember { mutableStateOf<LibraryItem?>(null) }
+    val t = template
+    if (t == null) {
+        TemplatePickerSheet(repository, onDismiss = onDismiss, onPick = { template = it })
+    } else {
+        TemplateRunner(repository, t.path, noteTitle, LibraryPaths.parentOf(notePath)) { result, _ ->
+            if (result == null) onDismiss() else onInsert(result)
+        }
+    }
+}

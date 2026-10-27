@@ -104,6 +104,54 @@ impl Library {
         Ok(id)
     }
 
+    /// [`Library::register_new`] with an id chosen by the caller (M6: daily
+    /// notes and their folders get ids derived from their path, so two
+    /// devices that create the same one offline make the same item). An
+    /// entry that is already in the manifest is kept as it is.
+    pub(crate) fn register_new_with_id(
+        &self,
+        rel: &str,
+        kind: ItemKind,
+        id: &ItemId,
+    ) -> Result<()> {
+        if self.manifest.entry(id).is_none() {
+            let parent_rel = paths::parent(rel);
+            let parent = if parent_rel.is_empty() {
+                None
+            } else {
+                self.id_locked(parent_rel)
+            };
+            let mut entry = Entry::new(
+                kind,
+                paths::name(rel),
+                parent,
+                self.device_id().as_str(),
+                self.hlc.now(),
+            );
+            entry.id = id.clone();
+            self.manifest.add(&[entry], origin::LOCAL_UI);
+            self.commit_manifest()?;
+        }
+        self.record_live(id, rel, kind)?;
+        self.record_files(rel, kind);
+        Ok(())
+    }
+
+    /// M6: turns a `file` item at a `.txt` or `.base` path into a text
+    /// document: the manifest kind changes, the blob is dropped and the
+    /// file's text goes into the document.
+    pub(crate) fn convert_to_text(&self, id: &ItemId, rel: &str) -> Result<()> {
+        if self.manifest.set_kind(id, ItemKind::Text, origin::IMPORT) {
+            self.manifest.set_blob(id, None, origin::IMPORT);
+            self.commit_manifest()?;
+        }
+        self.record_live(id, rel, ItemKind::Text)?;
+        let fresh = !self.log().has_doc(&note_doc_id(id))?;
+        self.adopt_note_file(id, rel, fresh)?;
+        self.record_files(rel, ItemKind::Text);
+        Ok(())
+    }
+
     fn record_live(&self, id: &ItemId, rel: &str, kind: ItemKind) -> Result<()> {
         self.cache.set_item(&ItemRecord {
             item: id.to_string(),
@@ -118,7 +166,7 @@ impl Library {
         let abs = paths::fs_path(self.root(), rel);
         let mut files = Vec::new();
         match kind {
-            ItemKind::Note | ItemKind::File => files.push((rel.to_owned(), abs)),
+            ItemKind::Note | ItemKind::File | ItemKind::Text => files.push((rel.to_owned(), abs)),
             ItemKind::Notebook => {
                 for entry in fs::read_dir(&abs).into_iter().flatten().flatten() {
                     let name = entry.file_name().to_string_lossy().into_owned();
@@ -185,6 +233,9 @@ impl Library {
                 .map(|(r, _)| r.clone())
                 .unwrap_or_default();
             self.record_live(&e.id, rel, e.kind)?;
+            if e.kind == ItemKind::Text {
+                self.adopt_note_file(&e.id, rel, true)?;
+            }
             if e.kind == ItemKind::Note {
                 // History kept under the M2 document id comes along.
                 let legacy = format!("md:{rel}");
@@ -260,6 +311,13 @@ impl Library {
             let lower = rel.to_lowercase();
             if let Some(id) = live_by_path.get(&lower).cloned() {
                 let rec = &records[&id];
+                if rec.kind == ItemKind::File.as_str() && *kind == ItemKind::Text {
+                    // M6: a text file recorded before M6 becomes a text
+                    // document, keeping its item.
+                    self.convert_to_text(&id, rel)?;
+                    seen.insert(id.clone());
+                    continue;
+                }
                 if rec.kind == kind.as_str() {
                     seen.insert(id.clone());
                     if rec.path != *rel {
@@ -282,7 +340,7 @@ impl Library {
             {
                 seen.insert(id.clone());
                 self.record_live(&id, rel, *kind)?;
-                if *kind == ItemKind::Note && self.cache.file(rel).is_none() {
+                if kind.is_text_doc() && self.cache.file(rel).is_none() {
                     let fresh = !self.log().has_doc(&note_doc_id(&id))?;
                     self.adopt_note_file(&id, rel, fresh)?;
                 }
@@ -379,7 +437,7 @@ impl Library {
                 .map(|(r, _)| r.clone())
                 .unwrap_or_default();
             self.record_live(&e.id, &rel, e.kind)?;
-            if e.kind == ItemKind::Note {
+            if e.kind.is_text_doc() {
                 self.adopt_note_file(&e.id, &rel, true)?;
             }
             self.record_files(&rel, e.kind);
@@ -435,7 +493,7 @@ impl Library {
         renamed: &HashMap<String, ItemId>,
     ) -> bool {
         match kind {
-            ItemKind::Note | ItemKind::File => {
+            ItemKind::Note | ItemKind::File | ItemKind::Text => {
                 let Some(old) = self.cache.file(&rec.path) else {
                     return false;
                 };
@@ -483,7 +541,7 @@ impl Library {
         let abs = paths::fs_path(self.root(), rel);
         match kind {
             ItemKind::Folder => {}
-            ItemKind::Note => {
+            ItemKind::Note | ItemKind::Text => {
                 if let Some(changed) = self.changed_file(rel, &abs) {
                     self.merge_note(id, rel, &abs, changed)?;
                     report.documents.push(rel.to_owned());
@@ -658,7 +716,7 @@ impl Library {
                 continue;
             };
             match entry.kind {
-                ItemKind::Note => out.push(note_doc_id(&item)),
+                ItemKind::Note | ItemKind::Text => out.push(note_doc_id(&item)),
                 ItemKind::Notebook => {
                     if let Some(nb) = entry
                         .notebook
@@ -1031,7 +1089,7 @@ impl Library {
             };
             let abs = paths::fs_path(self.root(), p);
             match entry.kind {
-                ItemKind::Note if abs.is_file() => {
+                ItemKind::Note | ItemKind::Text if abs.is_file() => {
                     let note = Note::open(
                         Arc::clone(self.log()),
                         note_doc_id(id),
@@ -1207,7 +1265,7 @@ impl Library {
                 }
                 Ok(true)
             }
-            ItemKind::Note => {
+            ItemKind::Note | ItemKind::Text => {
                 let doc = note_doc_id(&entry.id);
                 if !self.log().has_doc(&doc)? {
                     return Ok(false);

@@ -20,8 +20,11 @@ use std::sync::{Arc, Mutex, Weak};
 
 mod document;
 mod ink;
+mod knowledge;
 mod library;
+mod slides;
 mod sync;
+mod tasks;
 mod transport;
 
 pub use document::*;

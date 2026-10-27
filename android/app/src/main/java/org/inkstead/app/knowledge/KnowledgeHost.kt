@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.slides.SlidesScreen
+import org.inkstead.app.tasks.CalendarTxtScreen
+import org.inkstead.app.tasks.ReminderPermissionHost
+import org.inkstead.app.tasks.Reminders
+import org.inkstead.app.tasks.TasksScreen
+import org.inkstead.app.tasks.TodoTxtScreen
+import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.ui.Place
+
+/*
+ * The M6 part of the app frame: the routes, the screens for M6 places and files, the sidebar
+ * entries, app links and reminder scheduling. The frame calls each with one added line.
+ */
+
+/** What the M6 screens may ask of the frame. Set by [KnowledgeAppEffects]. */
+object KnowledgeNav {
+    var openPath: (String, Int?) -> Unit = { _, _ -> }
+    var openDoc: (OpenDoc) -> Unit = {}
+    var go: (Place) -> Unit = {}
+}
+
+/** An app link waiting for the frame (from a notification, the widget, the tile or a shortcut). */
+object PendingLink {
+    var uri by mutableStateOf<String?>(null)
+
+    fun take(intent: Intent?) {
+        val data = intent?.dataString ?: return
+        if (data.startsWith("inkstead://")) uri = data
+    }
+}
+
+/**
+ * Hands `inkstead://` links to the app: notifications, the widget, the tile and app shortcuts
+ * start this, it passes the link on and brings the main activity to the front.
+ */
+class KnowledgeLinkActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        PendingLink.take(intent)
+        val main = Intent().setClassName(this, "org.inkstead.app.MainActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        runCatching { startActivity(main) }
+        finish()
+    }
+}
+
+/** The M6 screen for a library item, or null when it opens as before. */
+fun knowledgeDocFor(context: Context, item: LibraryItem): OpenDoc.Knowledge? {
+    if (item.kind != ItemKind.File) return null
+    val settings = KnowledgeSettings.forApp(context)
+    return KnowledgeRoutes.docFor(item.path, settings[KnowledgeSettings.TODO_PATH], settings[KnowledgeSettings.CALENDAR_PATH])
+}
+
+/**
+ * The frame's M6 duties: binds [KnowledgeNav], follows app links, opens today's daily note at
+ * launch when that is on, schedules reminders, and asks for the reminder permissions.
+ */
+@Composable
+fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> Unit, openDoc: (OpenDoc) -> Unit, go: (Place) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    SideEffect {
+        KnowledgeNav.openPath = openPath
+        KnowledgeNav.openDoc = openDoc
+        KnowledgeNav.go = go
+    }
+    val settings = remember { KnowledgeSettings.forApp(context) }
+    LaunchedEffect(repository) {
+        runCatching { settings.loadFrom(repository) }
+        settings.syncWriter = { key, value -> repository.setSetting(key, value) }
+        Reminders.reschedule(context)
+    }
+    var launched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(repository) {
+        if (launched) return@LaunchedEffect
+        launched = true
+        if (settings.bool(KnowledgeSettings.DAILY_ON_LAUNCH) && PendingLink.uri == null) {
+            runCatching { repository.know { dailyNote("") } }.onSuccess { openPath(it.path, null) }
+        }
+    }
+    val link = PendingLink.uri
+    LaunchedEffect(link) {
+        val uri = link ?: return@LaunchedEffect
+        PendingLink.uri = null
+        scope.launch {
+            when (val l = KnowledgeRoutes.parseLink(uri)) {
+                is KnowledgeRoutes.Link.Go -> go(l.place)
+                is KnowledgeRoutes.Link.Open -> openPath(l.path, l.line)
+                KnowledgeRoutes.Link.Daily -> runCatching { repository.know { dailyNote("") } }.onSuccess {
+                    repository.changed()
+                    openPath(it.path, null)
+                }
+                is KnowledgeRoutes.Link.Capture -> runCatching { repository.know { quickCapture(l.kind, l.via) } }.onSuccess {
+                    repository.changed()
+                    openPath(it.path, null)
+                }
+                null -> Unit
+            }
+        }
+    }
+    ReminderPermissionHost()
+    KnowledgeNewFlowHost(repository, openPath)
+}
+
+/** A database view, todo.txt, calendar.txt or a slide show, full screen. */
+@Composable
+fun KnowledgeDocHost(repository: InkRepository, doc: OpenDoc.Knowledge, onClose: () -> Unit, onOpenPath: (String, Int?) -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    when (doc.kind) {
+        KnowledgeRoutes.BASE -> BaseScreen(repository, doc.path, onBack = onClose, onOpen = { onOpenPath(it, null) })
+        KnowledgeRoutes.TODO -> TodoTxtScreen(repository, doc.path, onBack = onClose, onOpenPath = onOpenPath)
+        KnowledgeRoutes.CALENDAR -> CalendarTxtScreen(repository, doc.path, onBack = onClose)
+        KnowledgeRoutes.SLIDES -> SlidesScreen(repository, doc.path, onClose = onClose)
+        else -> onClose()
+    }
+}
+
+/** The content of an M6 place in the sidebar. */
+@Composable
+fun KnowledgePlaceContent(repository: InkRepository, place: Place, onOpenPath: (String, Int?) -> Unit) {
+    val context = LocalContext.current
+    val settings = remember { KnowledgeSettings.forApp(context) }
+    when {
+        place == Place.Tasks -> TasksScreen(repository, onOpenPath)
+        place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> TodayScreen(repository, onOpenPath)
+        place is Place.Knowledge && place.view == KnowledgeRoutes.TODO ->
+            TodoTxtScreen(repository, settings[KnowledgeSettings.TODO_PATH], onBack = null, onOpenPath = onOpenPath)
+        place is Place.Knowledge && place.view == KnowledgeRoutes.CALENDAR ->
+            CalendarTxtScreen(repository, settings[KnowledgeSettings.CALENDAR_PATH], onBack = null)
+        else -> TodayScreen(repository, onOpenPath)
+    }
+}
+
+@Composable
+fun knowledgePlaceTitle(place: Place.Knowledge): String = when (place.view) {
+    KnowledgeRoutes.TODO -> "todo.txt"
+    KnowledgeRoutes.CALENDAR -> "calendar.txt"
+    else -> stringResource(R.string.kb_today)
+}
+
+/** Sidebar entries: Today, todo.txt and calendar.txt (Tasks is already there). */
+@Composable
+fun KnowledgeSidebarEntries(place: Place, onPlace: (Place) -> Unit) {
+    listOf(
+        Triple(KnowledgeRoutes.TODAY, stringResource(R.string.kb_today), R.drawable.ic_today),
+        Triple(KnowledgeRoutes.TODO, "todo.txt", R.drawable.ic_kb_checklist),
+        Triple(KnowledgeRoutes.CALENDAR, "calendar.txt", R.drawable.ic_kb_calendar),
+    ).forEach { (view, label, icon) ->
+        KbDrawerRow(label, icon, selected = place == Place.Knowledge(view), tag = "sidebar-$view") { onPlace(Place.Knowledge(view)) }
+    }
+}
+
+@Composable
+private fun KbDrawerRow(label: String, icon: Int, selected: Boolean, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    NavigationDrawerItem(
+        label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        icon = { Icon(painterResource(icon), contentDescription = null) },
+        selected = selected,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = ink.accentContainer,
+            selectedTextColor = ink.onAccentContainer,
+            selectedIconColor = ink.onAccentContainer,
+            unselectedContainerColor = ink.surface,
+            unselectedTextColor = ink.onSurface,
+            unselectedIconColor = ink.onSurface,
+        ),
+        modifier = Modifier.heightIn(min = InkTokens.Size.hitTarget).testTag(tag),
+    )
+}
+
+/** The phone's Today and Tasks tabs. */
+@Composable
+fun KnowledgePhoneTab(repository: InkRepository, today: Boolean) {
+    if (today) {
+        TodayScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
+    } else {
+        TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
+    }
+}

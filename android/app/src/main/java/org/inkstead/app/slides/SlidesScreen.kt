@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.slides
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Presentation
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
+import android.view.WindowManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.READING_FONT_CSS
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.knowledge.KbChip
+import org.inkstead.app.knowledge.KbIconButton
+import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.knowledge.SlideDeck
+import org.inkstead.app.knowledge.know
+import org.inkstead.app.knowledge.knowledge
+import org.inkstead.app.markdown.KATEX_CSS
+import org.inkstead.app.markdown.ReadingRender
+import kotlin.math.abs
+
+/** The deck of a note, with formulas and diagrams drawn from the render cache. */
+internal suspend fun loadDeck(context: Context, repository: InkRepository, path: String, text: String?): SlideDeck? {
+    val body = text ?: runCatching { repository.io { openNote(path).text() } }.getOrNull() ?: return null
+    val deck = runCatching { repository.know { slides(path, body) } }.getOrNull() ?: return null
+    val settings = KnowledgeSettings.forApp(context)
+    val library = runCatching { repository.knowledge }.getOrNull()
+    val macros = runCatching { repository.know { katexMacros() } }.getOrDefault("{}")
+    val theme = SlideHtml.theme(deck.theme)
+    val mermaid = org.json.JSONObject().put("background", theme.background).put("primaryTextColor", theme.text)
+        .put("textColor", theme.text).put("lineColor", theme.muted).put("fontFamily", "sans-serif").toString()
+    val slides = deck.slides.map { s ->
+        val filled = runCatching {
+            ReadingRender.fill(context, s.html, library, macros, mermaid, settings.bool(KnowledgeSettings.RENDER_MATH), settings.bool(KnowledgeSettings.RENDER_DIAGRAMS))
+        }.getOrNull()
+        if (filled != null) s.copy(html = filled) else s
+    }
+    return deck.copy(slides = slides)
+}
+
+/** A slide in a WebView with JavaScript and the network off; files only for the fonts. */
+@SuppressLint("SetJavaScriptEnabled")
+internal fun slideWebView(context: Context): WebView = WebView(context).apply {
+    settings.javaScriptEnabled = false
+    settings.allowFileAccess = true
+    settings.allowContentAccess = false
+    settings.blockNetworkLoads = true
+    isVerticalScrollBarEnabled = false
+    isHorizontalScrollBarEnabled = false
+    webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+    }
+}
+
+internal fun WebView.showSlide(deck: SlideDeck, index: Int) {
+    val html = SlideHtml.page(deck, index, READING_FONT_CSS, if (deck.slides.getOrNull(index)?.html?.contains("class=\"math") == true) KATEX_CSS else null)
+    if (tag != html) {
+        tag = html
+        loadDataWithBaseURL("file:///android_asset/", html, "text/html", "utf-8", null)
+    }
+}
+
+@Composable
+private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { slideWebView(it) },
+        update = { it.showSlide(deck, index) },
+        modifier = modifier.aspectRatio(SlideHtml.ratio(deck.aspect)),
+    )
+}
+
+/** The slide on an external display (MD-20): only the slide, full screen. */
+class SlidePresentation(context: Context, display: Display) : Presentation(context, display) {
+    private var web: WebView? = null
+    private var pending: Pair<SlideDeck, Int>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val view = slideWebView(context)
+        view.setBackgroundColor(android.graphics.Color.BLACK)
+        setContentView(view)
+        web = view
+        pending?.let { (d, i) -> view.showSlide(d, i) }
+    }
+
+    fun show(deck: SlideDeck, index: Int) {
+        pending = deck to index
+        web?.showSlide(deck, index)
+    }
+}
+
+/** A stroke of temporary ink and when it was finished. */
+private class InkStroke(val points: List<Offset>, val endedAt: Long)
+
+/**
+ * Presenting (MD-20, LRN-11, LRN-12): the slides full screen. Tap or swipe to move (mirrored in
+ * Arabic), arrow keys, Page Up and Page Down from clickers. With an external display the slide
+ * goes there and this screen becomes the presenter view: next slide, notes and a timer. Notes
+ * hide while the screen is being recorded (Android 15 and later). The pen draws temporary ink
+ * that fades.
+ */
+@Composable
+fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val settings = remember { KnowledgeSettings.forApp(context) }
+    var deck by remember(path) { mutableStateOf<SlideDeck?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var index by remember { mutableIntStateOf(0) }
+    var chrome by remember { mutableStateOf(true) }
+    var penOn by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(true) }
+    var recorded by remember { mutableStateOf(false) }
+    val strokes = remember { mutableStateListOf<InkStroke>() }
+    var current by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val started = remember { System.currentTimeMillis() }
+    val focus = remember { FocusRequester() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val fade = settings.int(KnowledgeSettings.SLIDES_INK_FADE).coerceAtLeast(1) * 1000L
+
+    LaunchedEffect(path) {
+        val d = loadDeck(context, repository, path, null)
+        if (d == null || d.slides.isEmpty()) failed = true else deck = d
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // The clock for the timer and the ink fade.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(250)
+            now = System.currentTimeMillis()
+            strokes.removeAll { now - it.endedAt > fade }
+        }
+    }
+    LaunchedEffect(index) { strokes.clear() }
+
+    // External display: a Presentation on the first presentation display.
+    val presentation = remember { mutableStateOf<SlidePresentation?>(null) }
+    val external = settings[KnowledgeSettings.PRESENT_ON_EXTERNAL] != "never"
+    DisposableEffect(external) {
+        val displays = context.getSystemService(DisplayManager::class.java)
+        fun attach() {
+            if (!external || presentation.value != null) return
+            val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull() ?: return
+            val p = runCatching { SlidePresentation(context, display).also { it.show() } }.getOrNull()
+            presentation.value = p
+        }
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = attach()
+            override fun onDisplayRemoved(displayId: Int) {
+                val p = presentation.value ?: return
+                if (p.display.displayId == displayId) {
+                    runCatching { p.dismiss() }
+                    presentation.value = null
+                }
+            }
+            override fun onDisplayChanged(displayId: Int) = Unit
+        }
+        attach()
+        displays?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+        onDispose {
+            displays?.unregisterDisplayListener(listener)
+            presentation.value?.let { runCatching { it.dismiss() } }
+            presentation.value = null
+        }
+    }
+    LaunchedEffect(deck, index, presentation.value) {
+        val d = deck ?: return@LaunchedEffect
+        presentation.value?.show(d, index)
+    }
+    // Screen recording (Android 15 and later): the notes stay private.
+    DisposableEffect(Unit) {
+        val activity = context as? Activity
+        var remove: (() -> Unit)? = null
+        if (activity != null && Build.VERSION.SDK_INT >= 35) {
+            runCatching {
+                val wm = activity.getSystemService(WindowManager::class.java)
+                val callback = java.util.function.Consumer<Int> { state -> recorded = state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE }
+                val state = wm.addScreenRecordingCallback(context.mainExecutor, callback)
+                recorded = state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE
+                remove = { wm.removeScreenRecordingCallback(callback) }
+            }
+        }
+        // Keep the screen on while presenting.
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            remove?.invoke()
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    val d = deck
+    val count = d?.slides?.size ?: 0
+    fun go(step: Int) {
+        if (count == 0) return
+        index = (index + step).coerceIn(0, count - 1)
+    }
+    // In a right-to-left deck, "next" is to the left.
+    val deckRtl = d?.rtl ?: rtl
+
+    BackHandler(onBack = onClose)
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionRight -> { go(if (deckRtl) -1 else 1); true }
+                    Key.DirectionLeft -> { go(if (deckRtl) 1 else -1); true }
+                    Key.PageDown, Key.Spacebar, Key.DirectionDown, Key.Enter -> { go(1); true }
+                    Key.PageUp, Key.DirectionUp, Key.Backspace -> { go(-1); true }
+                    Key.MoveHome -> { index = 0; true }
+                    Key.MoveEnd -> { index = (count - 1).coerceAtLeast(0); true }
+                    Key.Escape -> { onClose(); true }
+                    else -> false
+                }
+            }
+            .testTag("slides"),
+    ) {
+        when {
+            failed -> Column(Modifier.align(Alignment.Center).padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.kb_no_slides), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.kb_no_slides_body), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium)
+                KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
+            }
+            d == null -> Unit
+            presentation.value != null -> PresenterView(
+                deck = d,
+                index = index,
+                elapsedMs = now - started,
+                notesVisible = showNotes && !recorded,
+                recorded = recorded,
+                onStep = ::go,
+                onClose = onClose,
+            )
+            else -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .then(if (maxWidth / maxHeight > SlideHtml.ratio(d.aspect)) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
+                        .aspectRatio(SlideHtml.ratio(d.aspect))
+                        .semantics {
+                            contentDescription = context.getString(R.string.kb_slide_of, index + 1, count)
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                ) {
+                    SlideBox(d, index, Modifier.fillMaxSize())
+                    // Taps, swipes and the pen, over the slide.
+                    Canvas(
+                        Modifier
+                            .fillMaxSize()
+                            .pointerInput(penOn, deckRtl, count) {
+                                if (penOn) {
+                                    detectDragGestures(
+                                        onDragStart = { current = listOf(it) },
+                                        onDrag = { change, _ -> current = current + change.position },
+                                        onDragEnd = {
+                                            strokes += InkStroke(current, System.currentTimeMillis())
+                                            current = emptyList()
+                                        },
+                                    )
+                                } else {
+                                    var total = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { total = 0f },
+                                        onHorizontalDrag = { _, amount -> total += amount },
+                                        onDragEnd = {
+                                            if (abs(total) > 60f) {
+                                                val forward = if (deckRtl) total > 0 else total < 0
+                                                go(if (forward) 1 else -1)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                            .pointerInput(penOn, deckRtl, count) {
+                                if (!penOn) {
+                                    detectTapGestures { pos ->
+                                        val third = size.width / 3f
+                                        when {
+                                            pos.x > 2 * third -> go(if (deckRtl) -1 else 1)
+                                            pos.x < third -> go(if (deckRtl) 1 else -1)
+                                            else -> chrome = !chrome
+                                        }
+                                    }
+                                }
+                            },
+                    ) {
+                        val penColor = Color(0xFFE5484D)
+                        fun draw(points: List<Offset>, alpha: Float) {
+                            if (points.size < 2) return
+                            val p = Path().apply {
+                                moveTo(points[0].x, points[0].y)
+                                points.drop(1).forEach { lineTo(it.x, it.y) }
+                            }
+                            drawPath(p, penColor.copy(alpha = alpha), style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                        strokes.forEach { s -> draw(s.points, (1f - (now - s.endedAt).toFloat() / fade).coerceIn(0f, 1f)) }
+                        draw(current, 1f)
+                    }
+                }
+                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                        modifier = Modifier
+                            .safeDrawingPadding()
+                            .padding(Spacing.s3)
+                            .background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(InkTokens.Radius.full))
+                            .padding(horizontal = Spacing.s2),
+                    ) {
+                        KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tint = Color.White, tag = "slidesClose", onClick = onClose)
+                        KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous), tint = Color.White) { go(if (rtl == deckRtl) -1 else 1) }
+                        Text("${index + 1} / $count", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("slideCounter"))
+                        KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next), tint = Color.White) { go(if (rtl == deckRtl) 1 else -1) }
+                        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_slides_pen), pressed = penOn, tint = Color.White, tag = "slidesPen") { penOn = !penOn }
+                        KbIconButton(R.drawable.ic_kb_export, stringResource(R.string.kb_export_slides), tint = Color.White) {
+                            scope.launch { SlidesPdf.export(context, repository, path, null) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** On the device while the slide shows on the external display: next slide, notes, timer. */
+@Composable
+private fun PresenterView(
+    deck: SlideDeck,
+    index: Int,
+    elapsedMs: Long,
+    notesVisible: Boolean,
+    recorded: Boolean,
+    onStep: (Int) -> Unit,
+    onClose: () -> Unit,
+) {
+    val count = deck.slides.size
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF111215))
+            .safeDrawingPadding()
+            .padding(Spacing.s4)
+            .testTag("presenterView"),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            val minutes = elapsedMs / 60_000
+            val seconds = (elapsedMs / 1000) % 60
+            Text("%d:%02d".format(minutes, seconds), color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("presenterTimer"))
+            Text("${index + 1} / $count", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous), tint = Color.White) { onStep(-1) }
+            KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next), tint = Color.White) { onStep(1) }
+            KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tint = Color.White, onClick = onClose)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = Modifier.weight(1f)) {
+            Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Text(stringResource(R.string.kb_current_slide), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                SlideBox(deck, index, Modifier.fillMaxWidth())
+                if (index + 1 < count) {
+                    Text(stringResource(R.string.kb_next_slide), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                    SlideBox(deck, index + 1, Modifier.width(260.dp))
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.kb_speaker_notes), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge)
+                val notes = deck.slides.getOrNull(index)?.notes.orEmpty()
+                Text(
+                    when {
+                        recorded -> stringResource(R.string.kb_notes_hidden_recording)
+                        !notesVisible -> ""
+                        notes.isBlank() -> stringResource(R.string.kb_no_notes)
+                        else -> notes
+                    },
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
+                    modifier = Modifier.padding(top = Spacing.s2).testTag("speakerNotes"),
+                )
+            }
+        }
+    }
+}
+
+/** Slides as a PDF, one slide a page (MD-20), shared from the app cache. */
+object SlidesPdf {
+    suspend fun export(context: Context, repository: InkRepository, path: String, text: String?) {
+        val deck = loadDeck(context, repository, path, text)
+        if (deck == null || deck.slides.isEmpty()) {
+            Toast.makeText(context, R.string.kb_no_slides, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val name = path.substringAfterLast('/').removeSuffix(".md") + ".pdf"
+        val out = org.inkstead.app.markdown.exportFile(context, name)
+        val ok = withContext(Dispatchers.Main) { SlidesPrinter.print(context, deck, out) }
+        if (!ok) {
+            Toast.makeText(context, R.string.kb_export_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        org.inkstead.app.markdown.shareFile(context, out, "application/pdf")
+    }
+}
+

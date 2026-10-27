@@ -55,6 +55,9 @@ enum class MdSpanKind {
     Heading, Bold, Italic, Strike, Highlight, InlineCode, CodeBlock, Quote, ListMarker,
     TaskOpen, TaskDone, Link, Wikilink, Embed, Tag, Url, FrontMatter, Rule, Table, Math, Comment,
 
+    /** M6: callout header, `$$` block, Mermaid and code fence info, fenced div, column and slide breaks. */
+    Callout, MathBlock, Mermaid, CodeLang, Div, ColumnBreak, SlideBreak, SpeakerNote, TaskField,
+
     /** Markers that fade in live preview: `#`, `**`, `[[`, `]]`, backticks, `>` and so on. */
     Syntax,
 }

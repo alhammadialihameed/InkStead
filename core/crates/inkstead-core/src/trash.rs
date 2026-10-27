@@ -108,6 +108,8 @@ impl Library {
                 ItemKind::Folder
             } else if name.ends_with(".md") {
                 ItemKind::Note
+            } else if crate::tree::is_text_name(&name) {
+                ItemKind::Text
             } else {
                 ItemKind::File
             });

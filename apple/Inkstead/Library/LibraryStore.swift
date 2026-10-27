@@ -13,6 +13,8 @@ enum PresentedItem: Identifiable, Hashable {
     case file(URL)
     /// A PDF or ePub, in the document reader.
     case document(path: String)
+    /// M6: a .base, todo.txt or calendar.txt file.
+    case knowledge(path: String)
 
     var id: String {
         switch self {
@@ -20,6 +22,7 @@ enum PresentedItem: Identifiable, Hashable {
         case .notebook(let item): "notebook:\(item.id)"
         case .file(let url): "file:\(url.path(percentEncoded: false))"
         case .document(let path): "document:\(path)"
+        case .knowledge(let path): "knowledge:\(path)"
         }
     }
 }
@@ -251,6 +254,11 @@ final class LibraryStore {
             guard let item = entry.notebookItem else { return }
             presented = .notebook(item)
         case .file:
+            // M6: database views, todo.txt and calendar.txt open in their own screens.
+            if KnowledgeFile.handles(entry.path) {
+                presented = .knowledge(path: entry.path)
+                break
+            }
             if DocumentKind(fileName: entry.path) != nil {
                 presented = .document(path: entry.path)
                 break

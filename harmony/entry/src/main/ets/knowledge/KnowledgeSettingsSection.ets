@@ -1,0 +1,283 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { InkLibrary } from 'libinkstead_ohos.so';
+import { appLibrary } from '../core/CoreBridge';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { ReminderScheduler } from '../tasks/ReminderScheduler';
+import {
+  KnowledgeDefaults,
+  KnowledgeKeys,
+  setSettingBool,
+  setSettingNumber,
+  setSettingString,
+  settingBool,
+  settingNumber,
+  settingString
+} from './KnowledgeSettings';
+
+/** One row of the section: a switch, a text field, a number field or a two-way choice. */
+class SettingRow {
+  key: string;
+  label: Resource;
+  kind: string;
+  fallback: string;
+  choiceA: string = '';
+  choiceB: string = '';
+  labelA: Resource;
+  labelB: Resource;
+
+  constructor(key: string, label: Resource, kind: string, fallback: string) {
+    this.key = key;
+    this.label = label;
+    this.kind = kind;
+    this.fallback = fallback;
+    this.labelA = label;
+    this.labelB = label;
+  }
+
+  static choice(key: string, label: Resource, a: string, labelA: Resource, b: string, labelB: Resource): SettingRow {
+    const row = new SettingRow(key, label, 'choice', a);
+    row.choiceA = a;
+    row.choiceB = b;
+    row.labelA = labelA;
+    row.labelB = labelB;
+    return row;
+  }
+}
+
+class SettingGroup {
+  title: Resource;
+  rows: SettingRow[];
+
+  constructor(title: Resource, rows: SettingRow[]) {
+    this.title = title;
+    this.rows = rows;
+  }
+}
+
+function groups(): SettingGroup[] {
+  return [
+    new SettingGroup($r('app.string.kn_set_templates'), [
+      new SettingRow(KnowledgeKeys.TEMPLATES_FOLDER, $r('app.string.kn_set_folder'), 'text',
+        KnowledgeDefaults.TEMPLATES_FOLDER),
+      new SettingRow(KnowledgeKeys.TEMPLATES_DATE, $r('app.string.kn_set_date_format'), 'text',
+        KnowledgeDefaults.DATE_FORMAT),
+      new SettingRow(KnowledgeKeys.TEMPLATES_TIME, $r('app.string.kn_set_time_format'), 'text',
+        KnowledgeDefaults.TIME_FORMAT),
+      new SettingRow(KnowledgeKeys.TEMPLATES_DIGITS, $r('app.string.kn_set_arabic_digits'), 'toggle', 'false')
+    ]),
+    new SettingGroup($r('app.string.kn_set_daily'), [
+      new SettingRow(KnowledgeKeys.DAILY_FOLDER, $r('app.string.kn_set_folder'), 'text', KnowledgeDefaults.DAILY_FOLDER),
+      new SettingRow(KnowledgeKeys.DAILY_FORMAT, $r('app.string.kn_set_name_format'), 'text',
+        KnowledgeDefaults.DAILY_FORMAT),
+      new SettingRow(KnowledgeKeys.DAILY_TEMPLATE, $r('app.string.kn_set_template'), 'text', ''),
+      new SettingRow(KnowledgeKeys.DAILY_ON_LAUNCH, $r('app.string.kn_set_open_on_launch'), 'toggle', 'false'),
+      new SettingRow(KnowledgeKeys.DAILY_INK_BLOCK, $r('app.string.kn_set_ink_block_top'), 'toggle', 'false')
+    ]),
+    new SettingGroup($r('app.string.kn_set_tasks'), [
+      SettingRow.choice(KnowledgeKeys.TASKS_SYNTAX, $r('app.string.kn_set_task_syntax'),
+        'emoji', $r('app.string.kn_set_syntax_emoji'), 'dataview', $r('app.string.kn_set_syntax_dataview')),
+      new SettingRow(KnowledgeKeys.TASKS_REMINDER_TIME, $r('app.string.kn_set_reminder_time'), 'text',
+        KnowledgeDefaults.REMINDER_TIME),
+      new SettingRow(KnowledgeKeys.TASKS_NATURAL, $r('app.string.kn_set_natural_dates'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.CHECKLIST_MOVE, $r('app.string.kn_set_move_checked'), 'toggle', 'true')
+    ]),
+    new SettingGroup($r('app.string.kn_todo'), [
+      new SettingRow(KnowledgeKeys.TODO_PATH, $r('app.string.kn_set_file'), 'text', KnowledgeDefaults.TODO_PATH),
+      new SettingRow(KnowledgeKeys.TODO_DONE_PATH, $r('app.string.kn_set_done_file'), 'text',
+        KnowledgeDefaults.DONE_PATH),
+      new SettingRow(KnowledgeKeys.TODO_CREATED, $r('app.string.kn_set_creation_date'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.TODO_HIDE_FUTURE, $r('app.string.kn_set_hide_future'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.TODO_DUE_REMINDER, $r('app.string.kn_set_remind_due'), 'toggle', 'false')
+    ]),
+    new SettingGroup($r('app.string.kn_calendar'), [
+      new SettingRow(KnowledgeKeys.CALENDAR_PATH, $r('app.string.kn_set_file'), 'text',
+        KnowledgeDefaults.CALENDAR_PATH),
+      new SettingRow(KnowledgeKeys.CALENDAR_REMINDERS, $r('app.string.kn_set_calendar_reminders'), 'toggle', 'false'),
+      new SettingRow(KnowledgeKeys.CALENDAR_LEAD, $r('app.string.kn_set_lead_minutes'), 'number', '15'),
+      new SettingRow(KnowledgeKeys.CALENDAR_HIJRI, $r('app.string.kn_set_hijri'), 'toggle', 'false')
+    ]),
+    new SettingGroup($r('app.string.kn_set_markdown_blocks'), [
+      new SettingRow(KnowledgeKeys.MD_RENDER_BLOCKS, $r('app.string.kn_set_live_blocks'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.MD_RENDER_MATH, $r('app.string.kn_set_render_math'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.MD_RENDER_DIAGRAMS, $r('app.string.kn_set_render_diagrams'), 'toggle', 'true'),
+      new SettingRow(KnowledgeKeys.MD_LINE_NUMBERS, $r('app.string.kn_set_line_numbers'), 'toggle', 'false'),
+      new SettingRow(KnowledgeKeys.MD_STACK_COLUMNS, $r('app.string.kn_set_stack_columns'), 'toggle', 'false')
+    ]),
+    new SettingGroup($r('app.string.kn_set_slides'), [
+      new SettingRow(KnowledgeKeys.SLIDES_FADE, $r('app.string.kn_set_ink_fade'), 'number', '3')
+    ]),
+    new SettingGroup($r('app.string.kn_set_capture'), [
+      new SettingRow(KnowledgeKeys.CAPTURE_FOLDER, $r('app.string.kn_set_folder'), 'text',
+        KnowledgeDefaults.CAPTURE_FOLDER)
+    ])
+  ];
+}
+
+/**
+ * M6 settings: templates, daily notes, tasks, todo.txt, calendar.txt, rich blocks, slides and quick
+ * capture. They are synced library settings (the keys of the brief), so every device follows.
+ */
+@Component
+export struct KnowledgeSettingsSection {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** Bumped after each change so the rows read their values again. */
+  @State epoch: number = 0;
+  @State notificationsOff: boolean = false;
+  private all: SettingGroup[] = groups();
+
+  aboutToAppear(): void {
+    ReminderScheduler.notificationsAllowed(this.ability(), false).then((allowed: boolean) => {
+      this.notificationsOff = !allowed;
+    }).catch(() => {
+      this.notificationsOff = false;
+    });
+  }
+
+  build() {
+    Column() {
+      ForEach(this.all, (group: SettingGroup) => {
+        Text(group.title)
+          .fontSize(TypeSize.footnote)
+          .fontWeight(FontWeights.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+        Column() {
+          ForEach(group.rows, (row: SettingRow, i: number) => {
+            if (i > 0) {
+              Divider().color(this.c().outline)
+            }
+            this.settingRow(row, this.epoch)
+          }, (row: SettingRow) => row.key)
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+      }, (group: SettingGroup, i: number) => `${i}`)
+      if (this.notificationsOff) {
+        Text($r('app.string.kn_notifications_off'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3 })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  settingRow(row: SettingRow, epoch: number) {
+    if (row.kind === 'toggle') {
+      Row() {
+        Text(row.label)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        Toggle({ type: ToggleType.Switch, isOn: this.boolOf(row, epoch) })
+          .selectedColor(this.c().accent)
+          .onChange((on: boolean) => this.setBool(row, on))
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+    } else if (row.kind === 'choice') {
+      Row({ space: Spacing.s2 }) {
+        Text(row.label)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        this.chip(row, row.choiceA, epoch)
+        this.chip(row, row.choiceB, epoch)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+    } else {
+      Row({ space: Spacing.s3 }) {
+        Text(row.label)
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        TextInput({ text: this.textOf(row, epoch) })
+          .type(row.kind === 'number' ? InputType.Number : InputType.Normal)
+          .fontSize(TypeSize.subhead)
+          .backgroundColor(this.c().surfaceSunken)
+          .borderRadius(Radius.m)
+          .width(row.kind === 'number' ? 80 : 180)
+          .height(Size.hitTarget - 8)
+          .onSubmit(() => {
+            this.epoch++;
+          })
+          .onChange((v: string) => this.setText(row, v))
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+    }
+  }
+
+  @Builder
+  chip(row: SettingRow, value: string, epoch: number) {
+    Text(value === row.choiceA ? row.labelA : row.labelB)
+      .fontSize(TypeSize.subhead)
+      .fontColor(this.textOf(row, epoch) === value ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(this.textOf(row, epoch) === value ? this.c().accentContainer : this.c().surfaceSunken)
+      .borderRadius(Radius.full)
+      .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
+      .onClick(() => {
+        this.setText(row, value);
+        this.epoch++;
+      })
+  }
+
+  private ability(): common.UIAbilityContext {
+    return getContext(this) as common.UIAbilityContext;
+  }
+
+  private lib(): InkLibrary {
+    return appLibrary(getContext(this));
+  }
+
+  private boolOf(row: SettingRow, epoch: number): boolean {
+    return epoch >= 0 && settingBool(this.lib(), row.key, row.fallback === 'true');
+  }
+
+  private textOf(row: SettingRow, epoch: number): string {
+    if (epoch < 0) {
+      return '';
+    }
+    if (row.kind === 'number') {
+      return `${settingNumber(this.lib(), row.key, Number(row.fallback))}`;
+    }
+    return settingString(this.lib(), row.key, row.fallback);
+  }
+
+  private setBool(row: SettingRow, on: boolean): void {
+    setSettingBool(this.lib(), row.key, on);
+    this.epoch++;
+    if (row.key === KnowledgeKeys.TODO_DUE_REMINDER || row.key === KnowledgeKeys.CALENDAR_REMINDERS) {
+      ReminderScheduler.sync(this.ability());
+    }
+  }
+
+  private setText(row: SettingRow, value: string): void {
+    if (row.kind === 'number') {
+      const n = Number(value);
+      if (!isNaN(n) && value.trim().length > 0) {
+        setSettingNumber(this.lib(), row.key, n);
+      }
+      return;
+    }
+    const v = value.trim();
+    if (v.length === 0 && row.fallback.length > 0) {
+      return;
+    }
+    setSettingString(this.lib(), row.key, v);
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

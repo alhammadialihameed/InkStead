@@ -68,6 +68,9 @@ private struct LibraryChrome: ViewModifier {
                             }
                             .libraryToast(store)
                         }
+                    case .knowledge(let path):
+                        KnowledgeFileScreen(path: path) { store.closePresented() }
+                            .libraryToast(store)
                     case .file:
                         EmptyView()
                     }
@@ -88,6 +91,7 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .pairingRequestPrompt(store)
+            .knowledgeChrome(store)
             .alert(
                 Text("Something went wrong"),
                 isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })

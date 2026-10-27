@@ -585,3 +585,312 @@ export class InkDocument {
   /** Like save, and always writes the reading position. */
   close(): void;
 }
+
+// --- M6 ---
+// Knowledge base and productivity. Text offsets are UTF-16 code units; dates are 'YYYY-MM-DD',
+// reminders 'YYYY-MM-DD HH:MM[ Zone]'. napi lowercases the enum names as a whole word, so
+// MdBlockKind.InkBlock arrives as 'inkblock'. The InkLibrary methods below merge into the class.
+
+/** More values of MdSpan.kind. */
+export type MdSpanKindM6 =
+  | 'callout' | 'mathblock' | 'mermaid' | 'codelang' | 'div' | 'columnbreak' | 'slidebreak'
+  | 'speakernote' | 'taskfield';
+
+export type MdBlockKind =
+  | 'math' | 'mermaid' | 'code' | 'callout' | 'columns' | 'div' | 'base' | 'dataview' | 'inkblock';
+
+export interface MdColumn {
+  start: number;
+  end: number;
+  /** Share of the width, 0 to 1. */
+  width: number;
+}
+
+export interface MdBlock {
+  start: number;
+  end: number;
+  contentStart: number;
+  contentEnd: number;
+  kind: MdBlockKind;
+  /** The fence's language, the callout's type, the div's classes or the embedded file. */
+  info: string;
+  title: string;
+  /** -1 folded, 0 not foldable, 1 foldable and open. */
+  fold: number;
+  color?: string | null;
+  /** From 1. */
+  depth: number;
+  columns: MdColumn[];
+}
+
+export interface CodeSpan {
+  start: number;
+  end: number;
+  /** '#RRGGBB'. */
+  color: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+export interface CalloutType {
+  name: string;
+  aliases: string[];
+  /** A Lucide icon name. */
+  icon: string;
+  color: string;
+}
+
+export interface TemplatePrompt {
+  /** The answer goes under this key in TemplateContext.answers. */
+  key: string;
+  question: string;
+  /** Empty for free text. */
+  options: string[];
+}
+
+export interface TemplateContext {
+  title: string;
+  folder: string;
+  /** 0 for now. */
+  nowMs: number;
+  lang: string;
+  clipboard: string;
+  answers: Record<string, string>;
+}
+
+export interface TemplateResult {
+  text: string;
+  cursor?: number | null;
+  /** Ask these, then call again with the answers. */
+  prompts: TemplatePrompt[];
+  warning?: string | null;
+}
+
+export interface BaseView {
+  name: string;
+  /** 'table' | 'kanban' | 'list' | 'cards'. */
+  kind: string;
+  groupBy?: string | null;
+}
+
+export interface BaseRow {
+  path: string;
+  cells: string[];
+  group: string;
+  cover?: string | null;
+}
+
+export interface BaseResult {
+  views: BaseView[];
+  columns: string[];
+  titles: string[];
+  rows: BaseRow[];
+  groups: string[];
+  /** Set when the base uses something unsupported; then there are no rows. */
+  unsupported?: string | null;
+  readOnly: boolean;
+}
+
+export interface InkBlockRef {
+  start: number;
+  end: number;
+  svgPath: string;
+  inkjPath: string;
+  editable: boolean;
+}
+
+export interface TaskItem {
+  /** Stable while the task's text and file stay. */
+  id: string;
+  path: string;
+  /** 'markdown' | 'todotxt' | 'notebook' (read only). */
+  source: string;
+  line: number;
+  pageId?: string | null;
+  text: string;
+  done: boolean;
+  due?: string | null;
+  scheduled?: string | null;
+  start?: string | null;
+  doneDate?: string | null;
+  recurrence?: string | null;
+  reminder?: string | null;
+  /** 0 none, 1 highest to 5 lowest. */
+  priority: number;
+  tags: string[];
+  projects: string[];
+  contexts: string[];
+}
+
+export interface TaskFilter {
+  folders: string[];
+  tags: string[];
+  projects: string[];
+  contexts: string[];
+  priorities: number[];
+  includeDone: boolean;
+  query: string;
+}
+
+export interface TaskFields {
+  due?: string | null;
+  scheduled?: string | null;
+  start?: string | null;
+  recurrence?: string | null;
+  reminder?: string | null;
+  priority: number;
+}
+
+export interface NaturalDate {
+  /** Replace start..end with the fields. */
+  start: number;
+  end: number;
+  date: string;
+  /** 'HH:MM'. */
+  time?: string | null;
+  recurrence?: string | null;
+}
+
+export interface Reminder {
+  /** The same task and time give the same id. */
+  id: string;
+  taskId: string;
+  title: string;
+  body: string;
+  path: string;
+  line: number;
+  fireAtMs: number;
+}
+
+export interface TxtSpan {
+  start: number;
+  end: number;
+  /** priority|project|context|keyvalue|date|due|overdue|done|time|place|tag|today|weekend|past|week */
+  kind: string;
+  level: number;
+}
+
+export interface CalendarItem {
+  text: string;
+  start?: string | null;
+  end?: string | null;
+  place?: string | null;
+  projects: string[];
+  tags: string[];
+}
+
+export interface CalendarDay {
+  date: string;
+  /** 'w43'. */
+  week: string;
+  /** 'Sun'. */
+  weekday: string;
+  line: number;
+  items: CalendarItem[];
+  /** With calendar.hijri on: '1448-05-14' (Umm al-Qura). */
+  hijri?: string | null;
+}
+
+export interface AgendaItem {
+  date: string;
+  start?: string | null;
+  end?: string | null;
+  title: string;
+  source: string;
+  path: string;
+  line: number;
+}
+
+export interface Slide {
+  start: number;
+  end: number;
+  /** The slide's reading view, an HTML fragment. */
+  html: string;
+  notes: string;
+}
+
+export interface SlideDeck {
+  /** '16:9', '4:3', ... */
+  aspect: string;
+  theme: string;
+  rtl: boolean;
+  slides: Slide[];
+}
+
+/** Built-in callout types only; InkLibrary.markdownBlocks adds the library's own. */
+export const markdownBlocks: (text: string) => MdBlock[];
+/** Lines firstLine..lastLine (from 0; lastLine below firstLine: to the end). Unknown languages: no spans. */
+export const highlightCode: (lang: string, code: string, dark: boolean, firstLine: number,
+  lastLine: number) => CodeSpan[];
+export const codeLanguages: () => string[];
+/** Empty when the SVG cannot be read. */
+export const svgToPng: (svg: string, scale: number) => Uint8Array;
+/** Moment format ('dddd D MMMM YYYY') in 'en', 'nl', 'ar' or 'ar-arab'. */
+export const formatDate: (pattern: string, ms: number, lang: string) => string;
+/** "tomorrow at 5pm", "morgen om 9 uur", "every Monday" (English, Dutch, Arabic). */
+export const parseNaturalDate: (text: string, lang: string, nowMs: number) => NaturalDate | null;
+export const todoSpans: (text: string, today: string) => TxtSpan[];
+export const calendarSpans: (text: string, today: string) => TxtSpan[];
+
+export interface InkLibrary {
+  markdownBlocks(text: string): MdBlock[];
+  /** Rendered KaTeX or Mermaid output (app-private storage). */
+  renderCacheGet(key: string): string | null;
+  renderCachePut(key: string, value: string): void;
+  /** kind: 'inline' | 'display' | 'mermaid'; theme counts for Mermaid. Same keys as data-key. */
+  renderKey(kind: string, source: string, theme: string): string;
+  /** markdownHtml with Mermaid for a theme ('light', 'dark', 'contrast'). */
+  markdownHtmlThemed(text: string, notePath: string, theme: string): string;
+  calloutTypes(): CalloutType[];
+  /** A JSON array of {name, aliases, icon, color}. */
+  setCustomCallouts(json: string): void;
+  /** A JSON object. */
+  katexMacros(): string;
+  setKatexMacros(json: string): void;
+  templates(): LibraryItem[];
+  expandTemplate(templatePath: string, ctx: TemplateContext): TemplateResult;
+  /** templatePath '' uses the folder's default. */
+  createNoteFromTemplate(parent: string, title: string, templatePath: string,
+    ctx: TemplateContext): LibraryItem;
+  /** The note's whole new text; apply it with the editor. */
+  insertTemplate(notePath: string, at: number, templatePath: string,
+    ctx: TemplateContext): TemplateResult;
+  /** '' clears it. */
+  setFolderTemplate(folder: string, templatePath: string): void;
+  /** date '' is today. */
+  dailyNote(date: string): LibraryItem;
+  /** month 'YYYY-MM'. */
+  dailyNoteDates(month: string): string[];
+  adjacentDaily(path: string, step: number): LibraryItem | null;
+  /** source: 'x.base' or 'note.md#<block index>'; view '' is the first; limit 0 for all. */
+  baseQuery(source: string, view: string, offset: number, limit: number): BaseResult;
+  /** value '' removes it; a JSON array gives a list. */
+  setNoteProperty(path: string, key: string, value: string): void;
+  createNoteInGroup(source: string, view: string, group: string, title: string): LibraryItem;
+  /** scope '' is the whole library. */
+  newBase(parent: string, name: string, scope: string): LibraryItem;
+  /** kind 'note' | 'notebook'; via 'widget' | 'shortcut' | 'tile' | 'lockscreen'. */
+  quickCapture(kind: string, via: string): LibraryItem;
+  inkBlockRefs(notePath: string, text: string): InkBlockRef[];
+  tasks(filter: TaskFilter): TaskItem[];
+  /** Returns the next task of a recurring one. */
+  setTaskDone(id: string, done: boolean): TaskItem | null;
+  setTaskFields(id: string, fields: TaskFields): void;
+  /** "Later": the new reminder time goes into the file. */
+  snoozeTask(id: string, untilMs: number): void;
+  reminders(fromMs: number, limit: number): Reminder[];
+  todoAdd(path: string, text: string): void;
+  todoComplete(path: string, line: number): void;
+  /** donePath '' is done.txt next to it. Returns how many moved. */
+  todoArchive(path: string, donePath: string): number;
+  calendarDays(path: string, from: string, to: string): CalendarDay[];
+  calendarAdd(path: string, date: string, text: string): void;
+  calendarGenerateYear(path: string, year: number): void;
+  calendarSortMerge(path: string): void;
+  agenda(from: string, to: string): AgendaItem[];
+  newChecklist(parent: string, title: string): LibraryItem;
+  /** Ticked items move to the bottom. */
+  checklistToggle(path: string, line: number): void;
+  slides(notePath: string, text: string): SlideDeck;
+}
+// --- end M6 ---

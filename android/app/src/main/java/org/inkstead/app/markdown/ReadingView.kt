@@ -84,7 +84,8 @@ table { border-collapse: collapse; display: block; overflow-x: auto; }
 td, th { border: 1px solid ${ink.outline.css()}; padding: 4px 8px; }
 hr { border: 0; border-top: 1px solid ${ink.outline.css()}; }
 ul.contains-task-list, ul:has(> li > input[type=checkbox]) { list-style: none; padding-inline-start: 4px; }
-</style></head>
+${ReadingRender.css(ink, dark)}
+</style>${if (ReadingRender.usesMath(body)) "\n<link rel=\"stylesheet\" href=\"$KATEX_CSS\">" else ""}</head>
 <body>
 $body
 </body></html>

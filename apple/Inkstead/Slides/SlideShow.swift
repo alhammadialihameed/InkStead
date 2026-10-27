@@ -1,0 +1,606 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Observation
+import PencilKit
+import SwiftUI
+import UIKit
+import WebKit
+
+// Slides from a Markdown note (MD-20, LRN-12): `---` between slides,
+// "Note:" for speaker notes. One presentation runs at a time through
+// `PresentationHost`. With an external display the audience sees the slide
+// there and the iPad shows the presenter view (current, next, notes,
+// timer). Ink drawn on a slide fades after a few seconds (LRN-11). Arrow
+// keys, space and Page Up/Down come from keyboards and presentation clickers.
+
+/// The running presentation, shared by the device's view and the external display.
+@MainActor
+@Observable
+final class PresentationHost {
+    static let shared = PresentationHost()
+
+    var deck: SlideDeckInfo?
+    var index = 0
+    var blackout = false
+    /// The fading ink, in the presenter slide's coordinates.
+    var ink = PKDrawing()
+    var inkCanvasSize = CGSize(width: 1, height: 1)
+    /// An external display scene is connected.
+    var externalConnected = false
+    var colors: Tokens.Color = Tokens.light
+
+    var current: SlideEntry? {
+        guard let deck, deck.slides.indices.contains(index) else { return nil }
+        return deck.slides[index]
+    }
+
+    var next: SlideEntry? {
+        guard let deck, deck.slides.indices.contains(index + 1) else { return nil }
+        return deck.slides[index + 1]
+    }
+
+    func go(_ step: Int) {
+        guard let deck else { return }
+        let target = min(max(0, index + step), deck.slides.count - 1)
+        guard target != index else { return }
+        index = target
+        ink = PKDrawing()
+        blackout = false
+    }
+
+    func end() {
+        deck = nil
+        index = 0
+        ink = PKDrawing()
+        blackout = false
+    }
+}
+
+// MARK: - Slide page
+
+enum SlidePage {
+    /// One slide as a page; sizes are in `vw`, so the slide scales with its view.
+    static func document(_ slide: SlideEntry, deck: SlideDeckInfo, colors: Tokens.Color) -> String {
+        var background = ReadingPage.hex(colors.surface)
+        var text = ReadingPage.hex(colors.onSurface)
+        var accent = ReadingPage.hex(colors.accent)
+        switch deck.theme {
+        case "dark": (background, text, accent) = ("#16161a", "#f2f2f4", "#8ab4ff")
+        case "contrast": (background, text, accent) = ("#000000", "#ffffff", "#ffd60a")
+        default: break
+        }
+        let ratio = 100 / deck.aspectRatio
+        return """
+        <!doctype html>
+        <html dir="\(deck.rtl ? "rtl" : "ltr")">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline' file:;">
+        <link rel="stylesheet" href="katex/katex.min.css">
+        <style>
+        \(ReadingPage.css(colors))
+        \(ReadingRender.css(colors))
+        html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: \(background); color: \(text); }
+        body { display: flex; align-items: center; justify-content: center; }
+        article { box-sizing: border-box; width: 100vw; height: \(String(format: "%.3f", ratio))vw; max-width: none;
+                  padding: 5vw 6vw; display: flex; flex-direction: column; justify-content: center;
+                  font-size: 2.6vw; line-height: 1.45; overflow: hidden; }
+        h1 { font-size: 5vw; line-height: 1.15; } h2 { font-size: 4vw; line-height: 1.2; } h3 { font-size: 3.2vw; line-height: 1.25; }
+        a { color: \(accent); }
+        img, svg { max-height: 40vw; }
+        pre, code { font-size: 1.9vw; }
+        </style>
+        </head>
+        <body><article>\(slide.html)</article></body>
+        </html>
+        """
+    }
+}
+
+/// A slide in a web view with JavaScript off.
+struct SlideWebView: UIViewRepresentable {
+    let html: String
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.dataDetectorTypes = []
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        view.scrollView.isScrollEnabled = false
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard context.coordinator.loaded != html else { return }
+        context.coordinator.loaded = html
+        let folder = URL.cachesDirectory.appendingPathComponent("Reading", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        ReadingPage.copyFonts(to: folder)
+        _ = ReadingRender.copyKatex(to: folder)
+        let url = context.coordinator.file ?? folder.appendingPathComponent("slide-" + UUID().uuidString + ".html")
+        context.coordinator.file = url
+        if (try? Data(html.utf8).write(to: url, options: .atomic)) != nil {
+            view.loadFileURL(url, allowingReadAccessTo: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
+        } else {
+            view.loadHTMLString(html, baseURL: nil)
+        }
+    }
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        if let file = coordinator.file { try? FileManager.default.removeItem(at: file) }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var loaded = ""
+        var file: URL?
+    }
+}
+
+/// The audience's view of the current slide, with the presenter's ink.
+struct AudienceSlideView: View {
+    let host: PresentationHost
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black
+                if let deck = host.deck, let slide = host.current, !host.blackout {
+                    let size = fit(deck.aspectRatio, in: geometry.size)
+                    ZStack {
+                        SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors))
+                        if !host.ink.strokes.isEmpty {
+                            let scale = size.width / max(1, host.inkCanvasSize.width)
+                            Image(uiImage: host.ink.image(from: CGRect(origin: .zero, size: host.inkCanvasSize), scale: scale * 2))
+                                .resizable()
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .frame(width: size.width, height: size.height)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func fit(_ ratio: CGFloat, in size: CGSize) -> CGSize {
+        size.width / size.height > ratio
+            ? CGSize(width: size.height * ratio, height: size.height)
+            : CGSize(width: size.width, height: size.width / ratio)
+    }
+}
+
+// MARK: - The presentation screen
+
+struct SlideShowView: View {
+    let library: LibraryBackend
+    let notePath: String
+    let text: String
+    let onClose: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @State private var host = PresentationHost.shared
+    @State private var failure: String?
+    @State private var started = Date()
+    @State private var captured = false
+    @State private var exporting: URL?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        Group {
+            if host.deck != nil {
+                if host.externalConnected && !captured {
+                    presenter
+                } else {
+                    // Mirrored or recorded (sceneCaptureState): the slide only, never the notes.
+                    stage(showsControls: !captured)
+                }
+            } else if let failure {
+                ContentUnavailableView {
+                    Label { Text(k: "This note can't be shown as slides") } icon: { Image(systemName: "play.rectangle") }
+                } description: {
+                    Text(verbatim: failure)
+                } actions: {
+                    Button(action: close) { Text(k: "Close") }
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .background(Color.black)
+        .background(SceneCaptureReader(captured: $captured))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.rightArrow, .downArrow, .space, .pageDown, .return]) { _ in host.go(1); return .handled }
+        .onKeyPress(keys: [.leftArrow, .upArrow, .pageUp, .delete]) { _ in host.go(-1); return .handled }
+        .onKeyPress(keys: [.escape]) { _ in close(); return .handled }
+        .onKeyPress(characters: CharacterSet(charactersIn: "bB.")) { _ in host.blackout.toggle(); return .handled }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .task {
+            focused = true
+            host.colors = colors
+            do {
+                guard let knowledge = library.knowledge else { return }
+                let deck = try knowledge.slides(notePath: notePath, text: text)
+                guard !deck.slides.isEmpty else { failure = KL.tr("There are no slides in this note."); return }
+                host.deck = deck
+                host.index = 0
+                started = Date()
+                await prerender(deck)
+            } catch {
+                failure = error.userMessage
+            }
+        }
+        .sheet(item: Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url })) { item in
+            ShareSheet(items: [item.url])
+        }
+        .onDisappear { host.end() }
+    }
+
+    private func close() {
+        host.end()
+        onClose()
+    }
+
+    /// Formulas and diagrams in the slides go into the render cache first,
+    /// then the deck is built again so every slide shows them.
+    private func prerender(_ deck: SlideDeckInfo) async {
+        let pending = ReadingRender.pending(in: deck.slides.map(\.html).joined())
+        guard await ReadingRender.fill(pending, library: library), let knowledge = library.knowledge,
+              let fresh = try? knowledge.slides(notePath: notePath, text: text) else { return }
+        let index = host.index
+        host.deck = fresh
+        host.index = min(index, fresh.slides.count - 1)
+    }
+
+    // MARK: Stage
+
+    private func stage(showsControls: Bool) -> some View {
+        GeometryReader { geometry in
+            ZStack {
+                AudienceSlideView(host: host)
+                if showsControls {
+                    SlideInkCanvas(host: host, size: slideSize(in: geometry.size))
+                        .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
+                    HStack(spacing: 0) {
+                        Color.clear.contentShape(Rectangle()).onTapGesture { host.go(-1) }
+                            .accessibilityLabel(Text(k: "Previous slide"))
+                        Color.clear.contentShape(Rectangle()).onTapGesture { host.go(1) }
+                            .accessibilityLabel(Text(k: "Next slide"))
+                    }
+                    .allowsHitTesting(true)
+                    .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
+                        let forward = value.translation.width < 0
+                        host.go((forward != (host.deck?.rtl ?? false)) ? 1 : -1)
+                    })
+                    VStack {
+                        HStack {
+                            Button(action: close) { Image(systemName: "xmark") }
+                                .accessibilityLabel(Text(k: "End presentation"))
+                            Spacer()
+                            Text(verbatim: counter).monospacedDigit()
+                            Spacer()
+                            Button(action: exportPDF) { Image(systemName: "square.and.arrow.up") }
+                                .accessibilityLabel(Text(k: "Export as PDF"))
+                        }
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding()
+                        Spacer()
+                    }
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private func slideSize(in size: CGSize) -> CGSize {
+        let ratio = host.deck?.aspectRatio ?? 16 / 9
+        return size.width / size.height > ratio
+            ? CGSize(width: size.height * ratio, height: size.height)
+            : CGSize(width: size.width, height: size.width / ratio)
+    }
+
+    private var counter: String {
+        "\(host.index + 1) / \(host.deck?.slides.count ?? 0)"
+    }
+
+    // MARK: Presenter view
+
+    private var presenter: some View {
+        GeometryReader { geometry in
+            HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                    if let deck = host.deck, let slide = host.current {
+                        let width = geometry.size.width * 0.6
+                        ZStack {
+                            SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors))
+                            SlideInkCanvas(host: host, size: CGSize(width: width, height: width / deck.aspectRatio))
+                        }
+                        .frame(width: width, height: width / deck.aspectRatio)
+                        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                    }
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        Button { host.go(-1) } label: { Image(systemName: "chevron.backward").frame(width: 56, height: 44) }
+                            .accessibilityLabel(Text(k: "Previous slide"))
+                        Button { host.go(1) } label: { Image(systemName: "chevron.forward").frame(width: 56, height: 44) }
+                            .accessibilityLabel(Text(k: "Next slide"))
+                        Button { host.blackout.toggle() } label: {
+                            KLabel(host.blackout ? "Show slide" : "Black screen", systemImage: "rectangle.fill")
+                        }
+                        Spacer()
+                        Text(verbatim: counter).monospacedDigit()
+                        TimelineView(.periodic(from: started, by: 1)) { context in
+                            Text(verbatim: Duration.seconds(context.date.timeIntervalSince(started).rounded())
+                                .formatted(.time(pattern: .minuteSecond)))
+                                .monospacedDigit()
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .font(.headline)
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                    Text(k: "Next").font(.caption).foregroundStyle(.white.opacity(0.6))
+                    if let deck = host.deck, let next = host.next {
+                        SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
+                            .aspectRatio(deck.aspectRatio, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s))
+                    } else {
+                        Text(k: "Last slide").foregroundStyle(.white.opacity(0.6))
+                    }
+                    Text(k: "Speaker notes").font(.caption).foregroundStyle(.white.opacity(0.6))
+                    ScrollView {
+                        Text(verbatim: host.current?.notes ?? "")
+                            .font(.reading(.title3))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    HStack {
+                        Spacer()
+                        Button(action: exportPDF) { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
+                        Button(role: .destructive, action: close) { KLabel("End", systemImage: "xmark") }
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(Tokens.Spacing.s6)
+            .foregroundStyle(.white)
+        }
+    }
+
+    private func exportPDF() {
+        guard let deck = host.deck else { return }
+        Task {
+            exporting = await SlideExport.pdf(deck, colors: host.colors, name: LibraryPath.stem(notePath))
+        }
+    }
+}
+
+private struct ExportItem: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+// MARK: - Fading ink
+
+/// A canvas over the slide: the pencil draws, the strokes fade after
+/// `slides.inkSeconds`, and a double tap on the pencil goes to the next slide.
+struct SlideInkCanvas: UIViewRepresentable {
+    let host: PresentationHost
+    let size: CGSize
+
+    func makeCoordinator() -> Coordinator { Coordinator(host: host) }
+
+    func makeUIView(context: Context) -> PKCanvasView {
+        let canvas = PKCanvasView()
+        canvas.backgroundColor = .clear
+        canvas.isOpaque = false
+        canvas.drawingPolicy = .pencilOnly
+        canvas.tool = PKInkingTool(.marker, color: .systemRed, width: 6)
+        canvas.delegate = context.coordinator
+        canvas.isScrollEnabled = false
+        let pencil = UIPencilInteraction()
+        pencil.delegate = context.coordinator
+        canvas.addInteraction(pencil)
+        context.coordinator.canvas = canvas
+        return canvas
+    }
+
+    func updateUIView(_ canvas: PKCanvasView, context: Context) {
+        host.inkCanvasSize = size
+        if host.ink.strokes.isEmpty, !canvas.drawing.strokes.isEmpty {
+            canvas.drawing = PKDrawing()
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, PKCanvasViewDelegate, UIPencilInteractionDelegate {
+        let host: PresentationHost
+        weak var canvas: PKCanvasView?
+        private var fade: Task<Void, Never>?
+
+        init(host: PresentationHost) { self.host = host }
+
+        func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+            host.ink = canvasView.drawing
+            fade?.cancel()
+            guard !canvasView.drawing.strokes.isEmpty else { return }
+            let seconds = Double(max(1, KnowledgeSettings.shared.slideInkSeconds))
+            fade = Task { [weak self, weak canvasView] in
+                try? await Task.sleep(for: .seconds(seconds))
+                guard !Task.isCancelled, let canvasView else { return }
+                UIView.animate(withDuration: Tokens.Motion.long) {
+                    canvasView.alpha = 0
+                } completion: { _ in
+                    canvasView.drawing = PKDrawing()
+                    canvasView.alpha = 1
+                    self?.host.ink = PKDrawing()
+                }
+            }
+        }
+
+        func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+            guard KnowledgeSettings.shared.pencilDoubleTapNext else { return }
+            host.go(1)
+        }
+    }
+}
+
+/// Reads the scene's capture state (AirPlay mirroring, screen recording).
+struct SceneCaptureReader: UIViewRepresentable {
+    @Binding var captured: Bool
+
+    func makeUIView(context: Context) -> CaptureView {
+        let view = CaptureView()
+        view.onChange = { value in
+            DispatchQueue.main.async { if captured != value { captured = value } }
+        }
+        return view
+    }
+
+    func updateUIView(_ view: CaptureView, context: Context) {}
+
+    final class CaptureView: UIView {
+        var onChange: (Bool) -> Void = { _ in }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            registerForTraitChanges([UITraitSceneCaptureState.self]) { (view: CaptureView, _: UITraitCollection) in
+                view.report()
+            }
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            report()
+        }
+
+        func report() {
+            onChange(traitCollection.sceneCaptureState == .active)
+        }
+    }
+}
+
+// MARK: - External display
+
+/// The scene for an external display: the audience view of the running presentation.
+final class ExternalDisplaySceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        MainActor.assumeIsolated {
+            let host = PresentationHost.shared
+            host.externalConnected = KnowledgeSettings.shared.presentOnExternal != "never"
+            window.rootViewController = UIHostingController(rootView: ExternalDisplayRoot(host: host))
+        }
+        window.isHidden = false
+        self.window = window
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        MainActor.assumeIsolated { PresentationHost.shared.externalConnected = false }
+        window = nil
+    }
+}
+
+/// Black until a presentation runs, then the slide.
+private struct ExternalDisplayRoot: View {
+    let host: PresentationHost
+
+    var body: some View {
+        if host.deck != nil {
+            AudienceSlideView(host: host)
+        } else {
+            Color.black.ignoresSafeArea()
+        }
+    }
+}
+
+// MARK: - PDF export
+
+@MainActor
+enum SlideExport {
+    /// All slides as one PDF, one page each, through WebKit's print formatter.
+    static func pdf(_ deck: SlideDeckInfo, colors: Tokens.Color, name: String) async -> URL? {
+        let pageWidth: CGFloat = 960
+        let pageHeight = pageWidth / deck.aspectRatio
+        let pages = deck.slides.map { slide in
+            "<section class=\"slide\">\(slide.html)</section>"
+        }.joined()
+        var html = SlidePage.document(SlideEntry(start: 0, end: 0, html: pages, notes: ""), deck: deck, colors: colors)
+        html = html.replacingOccurrences(of: "</style>", with: """
+        html, body { height: auto; overflow: visible; display: block; }
+        article { width: auto; height: auto; padding: 0; display: block; font-size: 25px; }
+        h1 { font-size: 48px; } h2 { font-size: 38px; } h3 { font-size: 31px; } pre, code { font-size: 18px; }
+        .slide { box-sizing: border-box; width: \(Int(pageWidth))px; height: \(Int(pageHeight))px; padding: 48px 58px;
+                 display: flex; flex-direction: column; justify-content: center; overflow: hidden; page-break-after: always; }
+        </style>
+        """)
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight))
+        let loader = PDFLoadWaiter()
+        view.navigationDelegate = loader
+        let folder = URL.cachesDirectory.appendingPathComponent("Reading", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        ReadingPage.copyFonts(to: folder)
+        _ = ReadingRender.copyKatex(to: folder)
+        let file = folder.appendingPathComponent("export-" + UUID().uuidString + ".html")
+        guard (try? Data(html.utf8).write(to: file)) != nil else { return nil }
+        defer { try? FileManager.default.removeItem(at: file) }
+        await loader.load(file, in: view)
+
+        let renderer = UIPrintPageRenderer()
+        renderer.addPrintFormatter(view.viewPrintFormatter(), startingAtPageAt: 0)
+        let page = CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight)
+        renderer.setValue(NSValue(cgRect: page), forKey: "paperRect")
+        renderer.setValue(NSValue(cgRect: page), forKey: "printableRect")
+        let data = NSMutableData()
+        UIGraphicsBeginPDFContextToData(data, page, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
+        for index in 0..<renderer.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            renderer.drawPage(at: index, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent((name.isEmpty ? "Slides" : name) + ".pdf")
+        do {
+            try (data as Data).write(to: out, options: .atomic)
+            return out
+        } catch {
+            return nil
+        }
+    }
+}
+
+@MainActor
+private final class PDFLoadWaiter: NSObject, WKNavigationDelegate {
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func load(_ file: URL, in view: WKWebView) async {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            view.loadFileURL(file, allowingReadAccessTo: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))
+        }
+    }
+
+    private func finish() {
+        continuation?.resume()
+        continuation = nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish() }
+}

@@ -472,3 +472,28 @@ The core's own writes are recorded as it makes them, so they never look like out
 | `mat_files` | path → size, modification time, BLAKE3 hash, and for notes the text last written (`base` of the three-way merge) |
 | `outbox` | local updates not yet confirmed by the sync server: document id, update, time, message id |
 
+
+## Text files, daily notes and quick capture (M6)
+
+### Text items
+
+`.txt` and `.base` files are text items: kind `text` in the manifest. Like a note, a text item's content is a document (`md:<item id>`), so edits from two devices merge line by line instead of one file replacing the other, and the file on disk is written from the document. Inkstead edits them for todo.txt, calendar.txt, Bases views and checklists ([tasks-format.md](tasks-format.md)); other `.txt` files open in the plain text editor. In the tree they show as files.
+
+A `.txt` or `.base` file that an older version recorded as kind `file` becomes a text item the next time the folder is read or the file is opened: the entry keeps its id, its `blob` key goes, and the file's content becomes the document's first state. Versions before M6 do not know the kind `text` and leave such entries out of their tree.
+
+### Daily notes
+
+A daily note is `<daily.folder>/<date in daily.format>.md` (defaults `Daily notes` and `YYYY-MM-DD`; the format may hold folders, as in `YYYY/MM-MMMM/YYYY-MM-DD dddd`). Its first text comes from `daily.template`. Two devices that open the same day while offline both create the note, so creation is made to merge:
+
+- The item id is `i-` and a ULID made of the first 16 bytes of `BLAKE3("inkstead derived item id\0" + library id + "\0" + path)`. Missing folders on the way get ids the same way.
+- The first content is one Yrs update with client id 0, built only from the date (the template is expanded without the clock time, clipboard or questions). Both devices make the same update, so the text appears once.
+
+`daily.dayStart` (hours, default 0) moves the start of the day for "today", for people who write after midnight. `daily.lang` sets the language of month and day names.
+
+### Quick capture
+
+Quick capture makes a note or notebook in `quickCapture.folder` (default `Inbox`, made again when it was deleted) named with `quickCapture.nameFormat` (default `YYYY-MM-DD HH.mm`). The manifest entry gets the key `capturedVia`, the way it was made: `widget`, `shortcut`, `tile` or `lockscreen`.
+
+### Rendered formulas and diagrams
+
+KaTeX and Mermaid output is cached in `<app_data_dir>/libraries/<library id>/render/` (one file per key), never in the library. The key is a BLAKE3 hash of the renderer version, the kind, the source and either the KaTeX macros (formulas) or the theme (diagrams). Custom callout types and KaTeX macros live in the synced settings document (`markdown.callouts`, `markdown.katexMacros`), with read-only copies in `.inkstead/callouts.json` and `.inkstead/katex-macros.json` for other tools.
