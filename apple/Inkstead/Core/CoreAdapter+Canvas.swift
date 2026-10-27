@@ -247,11 +247,11 @@ extension CoreLibraryBackend: CanvasLibraryBackend {
     }
 
     func setPackHidden(_ id: String, hidden: Bool) throws {
-        try library.setPackHidden(id: id, hidden: hidden)
+        try library.setPackHidden(packId: id, hidden: hidden)
     }
 
     func exportPack(_ id: String, to destination: String) throws {
-        try library.exportPack(id: id, dest: destination)
+        try library.exportPack(packId: id, dest: destination)
     }
 
     func importPack(zip: String) throws -> InkStickerPack {
@@ -599,7 +599,7 @@ extension CorePageBackend: CanvasPageBackend {
     }
 
     func fragmentSVG(_ fragment: String) throws -> String {
-        try page.fragmentSvg(fragment: fragment)
+        try InksteadCore.fragmentSvg(fragment: fragment)
     }
 
     func contentBounds() throws -> CGRect {

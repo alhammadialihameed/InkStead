@@ -903,7 +903,7 @@ extension NotebookEditorModel {
 
     func connect(from start: CGPoint, to end: CGPoint) {
         guard let board else { return }
-        func end(at point: CGPoint) -> InkConnectorEnd {
+        func connectorEnd(at point: CGPoint) -> InkConnectorEnd {
             let hit = (try? board.hit(x: Float(point.x), y: Float(point.y), radius: 12)) ?? .empty
             if let id = hit.objects.last ?? hit.strokes.last, let anchors = try? board.anchors(id), !anchors.isEmpty {
                 let nearest = anchors.min { hypot($0.point.x - point.x, $0.point.y - point.y) < hypot($1.point.x - point.x, $1.point.y - point.y) }!
@@ -912,7 +912,7 @@ extension NotebookEditorModel {
             return InkConnectorEnd(objectID: nil, anchor: "", x: Float(point.x), y: Float(point.y))
         }
         do {
-            let object = try board.connect(from: end(at: start), to: end(at: end), route: connectorRoute, heads: "end")
+            let object = try board.connect(from: connectorEnd(at: start), to: connectorEnd(at: end), route: connectorRoute, heads: "end")
             applyCanvasChange(InkPageChange(addedObjects: [object]))
         } catch {
             report(error)
