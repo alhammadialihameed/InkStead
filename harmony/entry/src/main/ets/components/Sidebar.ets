@@ -2,7 +2,7 @@
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { LibraryItem } from 'libinkstead_ohos.so';
-import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_TOP } from '../common/Destinations';
+import { NavItem, SIDEBAR_AFTER_TAGS, SIDEBAR_KNOWLEDGE, SIDEBAR_TOP } from '../common/Destinations';
 import { edges, isolate } from '../common/Format';
 import { TagNode, tagTree } from '../common/TextUtil';
 import { errorText } from '../core/CoreBridge';
@@ -100,6 +100,9 @@ export struct Sidebar {
           }, (t: TagNode) => `${t.tag}|${t.count}`)
 
           ForEach(SIDEBAR_AFTER_TAGS, (item: NavItem) => {
+            this.navRow(item)
+          }, (item: NavItem) => item.id)
+          ForEach(SIDEBAR_KNOWLEDGE, (item: NavItem) => {
             this.navRow(item)
           }, (item: NavItem) => item.id)
         }

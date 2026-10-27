@@ -14,8 +14,13 @@ struct MarkdownTextView: UIViewRepresentable {
     let mode: MarkdownMode
     let colors: Tokens.Color
     let onOpenLink: (MarkdownLinkTarget) -> Void
+    /// Opens a database view block full screen (MD-19).
+    var onOpenBase: (String) -> Void = { _ in }
+    /// Opens a library path from an overlay (a diagram link, a database row).
+    var onOpenPath: (String) -> Void = { _ in }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> Coordinator {
         Coordinator(model: model)
@@ -41,7 +46,21 @@ struct MarkdownTextView: UIViewRepresentable {
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
 
-        context.coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink)
+        // Rich blocks (M6): callout and div backgrounds come from a custom
+        // layout fragment; formulas, diagrams, code and columns are overlays.
+        view.textLayoutManager?.delegate = context.coordinator.layoutDelegate
+        context.coordinator.overlayHost.textView = view
+        context.coordinator.overlayHost.delegate = context.coordinator
+        view.overlayHost = context.coordinator.overlayHost
+
+        // A pencil press on an empty line starts a handwriting block (MD-18).
+        let pencil = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePencil(_:)))
+        pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        pencil.minimumPressDuration = 0.35
+        pencil.delegate = context.coordinator
+        view.addGestureRecognizer(pencil)
+
+        context.coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
         context.coordinator.restyle()
         return view
     }
@@ -49,7 +68,7 @@ struct MarkdownTextView: UIViewRepresentable {
     func updateUIView(_ view: MarkdownUITextView, context: Context) {
         let coordinator = context.coordinator
         let styleChanged = coordinator.mode != mode || coordinator.themeKey != themeKey
-        coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink)
+        coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
         coordinator.themeKey = themeKey
         if coordinator.syncFromModel() || styleChanged {
             coordinator.restyle()
@@ -62,15 +81,15 @@ struct MarkdownTextView: UIViewRepresentable {
     }
 
     private var theme: MarkdownTheme {
-        MarkdownTheme(colors: colors, scale: scale)
+        MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
     }
 
     private var themeKey: String {
-        "\(UIColor(colors.onSurface).description)|\(scale)"
+        "\(UIColor(colors.onSurface).description)|\(scale)|\(colorScheme == .dark)"
     }
 
     @MainActor
-    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate, MarkdownCommands {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate, MarkdownCommands, BlockOverlayHostDelegate {
         let model: MarkdownEditorModel
         weak var textView: MarkdownUITextView?
         var mode: MarkdownMode = .live
@@ -81,21 +100,65 @@ struct MarkdownTextView: UIViewRepresentable {
         private var cursorLine: NSRange?
         private var cursorLineAtTouch: NSRange?
         private var isSyncing = false
+        let layoutDelegate = RichLayoutDelegate()
+        let overlayHost = BlockOverlayHost()
+        private var onOpenBase: (String) -> Void = { _ in }
+        private var onOpenPath: (String) -> Void = { _ in }
+        private var activeBlock: Int?
+        private var hiddenRanges: [NSRange] = []
+        /// Blocks shown as source after "Edit source", by key.
+        private var sourceOnly: Set<String> = []
+        private var catalog = CalloutCatalog.builtIn
+        private var catalogLoaded = false
 
         init(model: MarkdownEditorModel) {
             self.model = model
         }
 
-        func configure(mode: MarkdownMode, theme: MarkdownTheme, onOpenLink: @escaping (MarkdownLinkTarget) -> Void) {
+        func configure(mode: MarkdownMode, theme: MarkdownTheme, onOpenLink: @escaping (MarkdownLinkTarget) -> Void,
+                       onOpenBase: @escaping (String) -> Void = { _ in }, onOpenPath: @escaping (String) -> Void = { _ in }) {
             self.mode = mode
             self.theme = theme
             self.onOpenLink = onOpenLink
+            self.onOpenBase = onOpenBase
+            self.onOpenPath = onOpenPath
+        }
+
+        private var blockInput: RichBlockInput {
+            if !catalogLoaded {
+                catalogLoaded = true
+                if let styles = model.library.knowledge?.calloutTypes(), !styles.isEmpty {
+                    catalog = CalloutCatalog(styles)
+                }
+            }
+            return RichBlockInput(
+                blocks: model.blocks, keys: model.blockKeys, activeIndex: activeBlock,
+                reserved: overlayHost.reserved, foldOverrides: model.foldOverrides, catalog: catalog,
+                dark: theme.isDark, settings: RichBlockSettings.current, checked: model.checkedGroup,
+                sourceOnly: sourceOnly
+            )
+        }
+
+        private var overlayContext: BlockOverlayContext {
+            let settings = KnowledgeSettings.shared
+            return BlockOverlayContext(
+                theme: theme, dark: theme.isDark, library: model.library, notePath: model.path,
+                lineNumbers: settings.codeLineNumbers, wrap: settings.codeWrap, tabWidth: settings.tabWidth,
+                stackColumns: settings.stackColumns
+            )
         }
 
         func restyle() {
             guard let textView else { return }
             cursorLine = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
-            MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine, theme: theme)
+            activeBlock = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
+            if model.blocks.count != model.blockKeys.count { model.restyle() }
+            let input = blockInput
+            hiddenRanges = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
+                                                theme: theme, blocks: input)
+            overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
+                               text: textView.textStorage.string as NSString, context: overlayContext,
+                               settings: input.settings, sourceOnly: sourceOnly, checked: input.checked)
             textView.typingAttributes = [
                 .font: theme.bodyFont(mode),
                 .foregroundColor: theme.text,
@@ -184,11 +247,83 @@ struct MarkdownTextView: UIViewRepresentable {
             model.selection = textView.selectedRange
             model.updateLinkQuery()
             guard mode == .live else { return }
+            // Moving into or out of a block switches it between source and its rendering.
+            let active = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
+            if active != activeBlock {
+                if let previous = activeBlock, previous < model.blockKeys.count { sourceOnly.remove(model.blockKeys[previous]) }
+                restyle()
+                return
+            }
             let line = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
             if line != cursorLine {
                 cursorLine = line
-                MarkdownStyler.fadeSyntax(textView.textStorage, spans: model.spans, mode: mode, cursorLine: line, theme: theme)
+                MarkdownStyler.fadeSyntax(textView.textStorage, spans: model.spans, mode: mode, cursorLine: line, theme: theme,
+                                          hidden: hiddenRanges)
             }
+        }
+
+        // MARK: BlockOverlayHostDelegate
+
+        func overlayHeightsChanged() {
+            restyle()
+        }
+
+        func overlayActivate(at offset: Int) {
+            guard let textView else { return }
+            let length = (textView.text as NSString).length
+            textView.becomeFirstResponder()
+            textView.selectedRange = NSRange(location: min(max(0, offset), length), length: 0)
+        }
+
+        func overlayReplace(range: NSRange, with text: String) {
+            model.replaceQuietly(range: range, with: text)
+            let offset = textView?.contentOffset
+            syncFromModel()
+            restyle()
+            if let offset { textView?.setContentOffset(offset, animated: false) }
+        }
+
+        func overlayToggleFold(blockStart: Int) {
+            guard let block = model.blocks.first(where: { $0.start == blockStart }) else { return }
+            let folded = model.foldOverrides[blockStart].map { !$0 } ?? (block.fold < 0)
+            model.foldOverrides[blockStart] = folded
+            restyle()
+        }
+
+        func overlayToggleChecked() {
+            model.checkedCollapsed.toggle()
+            KnowledgeSettings.shared.set("tasks.checklistCollapsed", model.checkedCollapsed)
+            restyle()
+        }
+
+        func overlayOpenPath(_ path: String) {
+            textView?.resignFirstResponder()
+            onOpenPath(path)
+        }
+
+        func overlayOpenBase(source: String) {
+            textView?.resignFirstResponder()
+            onOpenBase(source)
+        }
+
+        /// Shows a rendered block's source until the cursor leaves it ("Edit source").
+        func showSource(key: String, at offset: Int) {
+            sourceOnly.insert(key)
+            overlayActivate(at: offset)
+            restyle()
+        }
+
+        @objc func handlePencil(_ recognizer: UILongPressGestureRecognizer) {
+            guard recognizer.state == .began, mode == .live, InkBlockHost.canCreate, let textView else { return }
+            let point = recognizer.location(in: textView)
+            guard !overlayHost.contains(point), let position = textView.closestPosition(to: point) else { return }
+            let offset = textView.offset(from: textView.beginningOfDocument, to: position)
+            let ns = textView.text as NSString
+            let line = MarkdownText.lineRange(in: ns, at: offset)
+            guard ns.substring(with: line).trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            model.selection = NSRange(location: line.location, length: 0)
+            model.insertInkBlock()
+            syncAfterOwnEdit()
         }
 
         private func syncAfterOwnEdit() {
@@ -213,9 +348,18 @@ struct MarkdownTextView: UIViewRepresentable {
         @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
             guard mode == .live, let textView, recognizer.state == .ended else { return }
             let point = recognizer.location(in: textView)
+            // Overlays handle their own taps.
+            guard !overlayHost.contains(point) else { return }
             guard let position = textView.closestPosition(to: point) else { return }
             let offset = textView.offset(from: textView.beginningOfDocument, to: position)
             let ns = textView.text as NSString
+            // A tap on a checkbox checks or unchecks the task (LRN-01).
+            if let box = model.spans.last(where: { ($0.kind == .taskOpen || $0.kind == .taskDone) && $0.start <= offset && offset <= $0.end }) {
+                let line = MarkdownText.lineNumber(in: ns, at: box.start)
+                model.toggleTask(line: line)
+                syncAfterOwnEdit()
+                return
+            }
             if let touched = cursorLineAtTouch, NSLocationInRange(offset, NSRange(location: touched.location, length: touched.length + 1)) {
                 return
             }
@@ -293,6 +437,13 @@ protocol MarkdownCommands: AnyObject {
 /// shortcuts (UI-18).
 final class MarkdownUITextView: UITextView {
     weak var commands: MarkdownCommands?
+    /// The rich block overlays (M6), kept on their lines while scrolling.
+    var overlayHost: BlockOverlayHost?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        overlayHost?.layout()
+    }
 
     /// UIKit's own undo stack is off; the core keeps the history (MD-01 step 9).
     override var undoManager: UndoManager? { nil }

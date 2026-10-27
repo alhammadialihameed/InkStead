@@ -281,6 +281,8 @@ struct FolderScreen: View {
                 Button { newFolder() } label: { Label("Folder", systemImage: "folder.badge.plus") }
                     .accessibilityIdentifier("new.folder")
                 Divider()
+                KnowledgeNewMenuItems(parent: path)
+                Divider()
                 Button { importing = true } label: { Label("Import", systemImage: "square.and.arrow.down") }
                 Button { savingWebPage = true } label: { Label("Web page as PDF", systemImage: "globe") }
                     .accessibilityIdentifier("new.webPage")

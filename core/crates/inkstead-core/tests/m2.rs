@@ -430,7 +430,8 @@ fn trash_restore_purge() {
     // A taken name gets " (2)".
     lib.create_folder("", "Old").unwrap();
     assert_eq!(lib.restore_trash(&folder.id).unwrap().path, "Old (2)");
-    assert_eq!(lib.item("Old (2)/file.txt").unwrap().kind, ItemKind::File);
+    // M6: `.txt` files are text items in the core (still `File` through the FFI).
+    assert_eq!(lib.item("Old (2)/file.txt").unwrap().kind, ItemKind::Text);
 
     // Delete one, purge by age, empty.
     lib.delete_trash(&nb.id).unwrap();

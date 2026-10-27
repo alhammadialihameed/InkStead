@@ -14,6 +14,12 @@
     <!-- LAN sync (SYN-09): NsdManager finds the other devices; the multicast lock lets mDNS
          answers in while browsing. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- M6: task reminders (exact alarms, kept after a restart) and slides that hide speaker
+         notes while the screen is recorded (LRN-11). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
     <application
         android:name=".InksteadApplication"
@@ -31,6 +37,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- M6: app shortcuts for quick capture and today's note (ORG-14). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts_knowledge" />
             <!-- A link shared from a browser is saved as a PDF in Web/ (DOC-12). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -64,6 +74,71 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- M6: inkstead:// links from notifications, the widget and shortcuts (MD-12, MD-22). -->
+        <activity
+            android:name=".knowledge.KnowledgeLinkActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="inkstead" />
+            </intent-filter>
+        </activity>
+        <!-- M6: quick capture, also the notes role for the stylus and the lock screen (ORG-14). -->
+        <activity
+            android:name=".capture.QuickCaptureActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:taskAffinity="org.inkstead.app.capture"
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Inkstead">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".widget.CaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_kb_pen"
+            android:label="@string/kb_capture_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".widget.CaptureWidgetReceiver"
+            android:exported="true"
+            android:label="@string/kb_quick_capture">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/capture_widget_info" />
+        </receiver>
+        <!-- M6: task reminders, scheduled again after a restart, an update or a clock change. -->
+        <receiver
+            android:name=".tasks.ReminderReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".tasks.ReminderClockReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Lets AppCompat keep the in-app language below Android 13 (UI-08). -->
         <service

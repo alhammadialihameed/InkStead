@@ -156,7 +156,326 @@ fn section(text: &str, anchor: &str) -> Option<String> {
 
 /// Renders the note `note_path` with text `text` for the reading view.
 pub fn to_html(text: &str, note_path: &str, ctx: &HtmlContext<'_>) -> String {
-    render(text, note_path, ctx, &mut vec![note_path.to_owned()])
+    to_html_with(text, note_path, ctx, &Rich::default())
+}
+
+/// [`to_html`] with the render cache, KaTeX macros, theme and custom
+/// callout types (M6).
+pub fn to_html_with(text: &str, note_path: &str, ctx: &HtmlContext<'_>, rich: &Rich<'_>) -> String {
+    let mut out = render(text, note_path, ctx, &mut vec![note_path.to_owned()], rich);
+    if rich.used_code_css.get() {
+        out.push_str("<style class=\"code-theme\">");
+        out.push_str(&super::highlight::code_css());
+        out.push_str("</style>\n");
+    }
+    out
+}
+
+/// What rich blocks need from the library (M6). The default renders every
+/// formula and diagram as source, waiting for the render service.
+/// Reads the render cache by key.
+pub type CacheReader<'a> = &'a dyn Fn(&str) -> Option<String>;
+
+#[derive(Default)]
+pub struct Rich<'a> {
+    /// Reads the render cache by key.
+    pub cached: Option<CacheReader<'a>>,
+    /// The library's KaTeX macros as JSON, part of the math keys.
+    pub macros: String,
+    /// `light`, `dark` or `contrast`, part of the Mermaid keys.
+    pub theme: String,
+    pub callouts: Vec<super::callouts::CalloutType>,
+    used_code_css: std::cell::Cell<bool>,
+}
+
+impl<'a> Rich<'a> {
+    /// What a library passes: its cache reader, macros, theme and custom
+    /// callouts.
+    pub fn new(
+        cached: Option<CacheReader<'a>>,
+        macros: String,
+        theme: String,
+        callouts: Vec<super::callouts::CalloutType>,
+    ) -> Self {
+        Rich {
+            cached,
+            macros,
+            theme,
+            callouts,
+            used_code_css: std::cell::Cell::new(false),
+        }
+    }
+
+    fn theme(&self) -> &str {
+        if self.theme.is_empty() {
+            "light"
+        } else {
+            &self.theme
+        }
+    }
+
+    fn get(&self, key: &str) -> Option<String> {
+        self.cached.and_then(|f| f(key))
+    }
+}
+
+/// `<span class="math">` for a formula: the cached KaTeX output, or the
+/// source until the render service fills the cache. `data-key` is the
+/// cache key, `data-tex` the source.
+fn math_html(tex: &str, display: bool, rich: &Rich<'_>) -> String {
+    use crate::render::{RenderKind, render_key};
+    let kind = if display {
+        RenderKind::DisplayMath
+    } else {
+        RenderKind::InlineMath
+    };
+    let key = render_key(kind, tex, &rich.macros, "");
+    let class = if display {
+        "math math-display"
+    } else {
+        "math math-inline"
+    };
+    match rich.get(&key) {
+        Some(done) => format!(
+            "<span class=\"{class} rendered\" data-key=\"{key}\" data-tex=\"{}\" dir=\"ltr\">{done}</span>",
+            escape(tex)
+        ),
+        None => format!(
+            "<span class=\"{class}\" data-key=\"{key}\" data-tex=\"{}\" dir=\"ltr\">{}</span>",
+            escape(tex),
+            escape(tex)
+        ),
+    }
+}
+
+/// A Mermaid diagram: the cached SVG, or the source.
+fn mermaid_html(source: &str, rich: &Rich<'_>) -> String {
+    use crate::render::{RenderKind, render_key};
+    let theme = rich.theme();
+    let key = render_key(RenderKind::Mermaid, source, "", theme);
+    match rich.get(&key) {
+        Some(svg) => format!(
+            "<div class=\"mermaid rendered\" data-key=\"{key}\" data-theme=\"{}\" dir=\"ltr\">{svg}</div>\n",
+            escape(theme)
+        ),
+        None => format!(
+            "<div class=\"mermaid\" data-key=\"{key}\" data-theme=\"{}\" dir=\"ltr\"><pre class=\"mermaid-source\">{}</pre></div>\n",
+            escape(theme),
+            escape(source)
+        ),
+    }
+}
+
+/// The HTML of a fenced code block by its language.
+fn code_block_html(
+    info: &str,
+    literal: &str,
+    note_path: &str,
+    base_index: &mut usize,
+    rich: &Rich<'_>,
+) -> String {
+    use super::blocks::{MdBlockKind, fence_kind, info_lang};
+    let lang = info_lang(info);
+    match fence_kind(lang) {
+        MdBlockKind::Math => format!(
+            "<p class=\"math-block\">{}</p>\n",
+            math_html(literal, true, rich)
+        ),
+        MdBlockKind::Mermaid => mermaid_html(literal, rich),
+        MdBlockKind::Base => {
+            let source = format!("{note_path}#{}", *base_index);
+            *base_index += 1;
+            format!(
+                "<div class=\"base-view\" data-source=\"{}\"><pre class=\"base-source\">{}</pre></div>\n",
+                escape(&source),
+                escape(literal)
+            )
+        }
+        MdBlockKind::Dataview => format!(
+            "<div class=\"dataview\" data-hint=\"dataview\"><pre class=\"code\" dir=\"ltr\"><code>{}</code></pre></div>\n",
+            escape(literal)
+        ),
+        _ => {
+            let (html, highlighted) = super::highlight::code_html(lang, literal);
+            if highlighted {
+                rich.used_code_css.set(true);
+            }
+            html
+        }
+    }
+}
+
+/// Renders a node and what is below it with comrak.
+fn node_html<'a>(node: &'a AstNode<'a>) -> String {
+    let mut out = String::new();
+    let _ = comrak::format_html(node, &options(), &mut out);
+    out
+}
+
+/// A callout as HTML: `<details>` when it folds (open with `+`), a `<div>`
+/// otherwise. The type is the canonical one (`summary` gives `abstract`);
+/// `data-icon` and `--callout-color` come from the type or the metadata.
+fn callout_html<'a>(
+    node: &'a AstNode<'a>,
+    nc: &comrak::nodes::NodeCallout,
+    written: &str,
+    rich: &Rich<'_>,
+) -> String {
+    use comrak::nodes::CalloutFold;
+    let resolved = super::callouts::resolve(written, nc.metadata.as_deref(), &rich.callouts);
+    let mut title = String::new();
+    let mut content = String::new();
+    for (i, child) in node.children().enumerate() {
+        if i == 0 && matches!(child.data().value, NodeValue::CalloutTitle) {
+            for part in child.children() {
+                title.push_str(&node_html(part));
+            }
+            let t = title.trim();
+            let t = t
+                .strip_prefix("<p>")
+                .and_then(|x| x.strip_suffix("</p>"))
+                .unwrap_or(t);
+            title = t.trim().to_owned();
+        } else {
+            content.push_str(&node_html(child));
+        }
+    }
+    if title.is_empty() {
+        title = escape(&resolved.default_title);
+    }
+    let fold = match nc.fold {
+        CalloutFold::None => "none",
+        CalloutFold::Expanded => "expanded",
+        CalloutFold::Collapsed => "collapsed",
+    };
+    let mut attrs = format!(
+        "class=\"callout\" data-callout=\"{}\" data-callout-fold=\"{fold}\" data-icon=\"{}\" style=\"--callout-color: {}\"",
+        escape(if resolved.known {
+            &resolved.name
+        } else {
+            "note"
+        }),
+        escape(&resolved.icon),
+        escape(&resolved.color)
+    );
+    if !resolved.known {
+        attrs.push_str(&format!(
+            " data-callout-type=\"{}\"",
+            escape(&resolved.name)
+        ));
+    }
+    if let Some(meta) = &nc.metadata {
+        attrs.push_str(&format!(" data-callout-metadata=\"{}\"", escape(meta)));
+    }
+    let title_html = format!(
+        "<span class=\"callout-icon\" aria-hidden=\"true\"></span><span class=\"callout-title-inner\">{title}</span>"
+    );
+    match nc.fold {
+        CalloutFold::None => format!(
+            "<div {attrs}><div class=\"callout-title\">{title_html}</div><div class=\"callout-content\">\n{content}</div></div>\n"
+        ),
+        CalloutFold::Expanded => format!(
+            "<details {attrs} open><summary class=\"callout-title\">{title_html}</summary><div class=\"callout-content\">\n{content}</div></details>\n"
+        ),
+        CalloutFold::Collapsed => format!(
+            "<details {attrs}><summary class=\"callout-title\">{title_html}</summary><div class=\"callout-content\">\n{content}</div></details>\n"
+        ),
+    }
+}
+
+/// The note with Pandoc divs (MD-17): columns become `div.columns` with
+/// `div.column` children and their widths, other divs keep their classes.
+/// Text between divs is rendered as usual.
+fn render_divs(
+    text: &str,
+    divs: &[super::divs::Div],
+    note_path: &str,
+    ctx: &HtmlContext<'_>,
+    stack: &mut Vec<String>,
+    rich: &Rich<'_>,
+) -> String {
+    let mut out = String::new();
+    let mut pos = 0;
+    for div in divs {
+        if div.range.start > pos {
+            out.push_str(&render_plain(
+                &text[pos..div.range.start],
+                note_path,
+                ctx,
+                stack,
+                rich,
+            ));
+        }
+        let mut attrs = String::new();
+        if !div.id.is_empty() {
+            attrs.push_str(&format!(" id=\"{}\"", escape(&div.id)));
+        }
+        attrs.push_str(&format!(" class=\"{}\"", escape(&div.classes.join(" "))));
+        for (k, v) in &div.attrs {
+            if k == "width"
+                || k == "style"
+                || !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            {
+                continue;
+            }
+            attrs.push_str(&format!(
+                " data-{}=\"{}\"",
+                escape(k.trim_start_matches("data-")),
+                escape(v)
+            ));
+        }
+        if let Some(w) = div.attr("width").and_then(super::divs::parse_width) {
+            attrs.push_str(&format!(" style=\"width:{}%;\"", fmt_percent(w)));
+        }
+        out.push_str(&format!("<div{attrs}>\n"));
+        if div.is_columns() {
+            let widths = div.column_widths();
+            let mut inner = div.content.start;
+            for (col, w) in div.columns().iter().zip(widths) {
+                if col.range.start > inner {
+                    let between = &text[inner..col.range.start];
+                    if !between.trim().is_empty() {
+                        out.push_str(&render_plain(between, note_path, ctx, stack, rich));
+                    }
+                }
+                out.push_str(&format!(
+                    "<div class=\"column\" style=\"width:{}%;\">\n",
+                    fmt_percent(w)
+                ));
+                let body = &text[col.content.clone()];
+                out.push_str(&render(body, note_path, ctx, stack, rich));
+                out.push_str("</div>\n");
+                inner = col.range.end;
+            }
+            if div.content.end > inner {
+                let rest = &text[inner..div.content.end];
+                if !rest.trim().is_empty() {
+                    out.push_str(&render_plain(rest, note_path, ctx, stack, rich));
+                }
+            }
+        } else {
+            out.push_str(&render(
+                &text[div.content.clone()],
+                note_path,
+                ctx,
+                stack,
+                rich,
+            ));
+        }
+        out.push_str("</div>\n");
+        pos = div.range.end;
+    }
+    if pos < text.len() {
+        out.push_str(&render_plain(&text[pos..], note_path, ctx, stack, rich));
+    }
+    out
+}
+
+/// `0.4` as `40`, `1/3` as `33.33`.
+fn fmt_percent(w: f32) -> String {
+    let p = (w * 10000.0).round() / 100.0;
+    let s = format!("{p:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// `^id` with an id of ASCII letters, digits and `-`.
@@ -218,10 +537,32 @@ fn hide_block_ids<'a>(arena: &'a Arena<'a>, root: &'a AstNode<'a>) {
     }
 }
 
-fn render(text: &str, note_path: &str, ctx: &HtmlContext<'_>, stack: &mut Vec<String>) -> String {
+fn render(
+    text: &str,
+    note_path: &str,
+    ctx: &HtmlContext<'_>,
+    stack: &mut Vec<String>,
+    rich: &Rich<'_>,
+) -> String {
+    let divs = super::divs::parse(text);
+    if divs.is_empty() {
+        render_plain(text, note_path, ctx, stack, rich)
+    } else {
+        render_divs(text, &divs, note_path, ctx, stack, rich)
+    }
+}
+
+fn render_plain(
+    text: &str,
+    note_path: &str,
+    ctx: &HtmlContext<'_>,
+    stack: &mut Vec<String>,
+    rich: &Rich<'_>,
+) -> String {
     let arena = Arena::new();
     let root = parse(&arena, text);
     hide_block_ids(&arena, root);
+    let mut base_index = 0usize;
     let nodes: Vec<_> = root.descendants().collect();
     for node in nodes {
         let value = node.data().value.clone();
@@ -229,7 +570,7 @@ fn render(text: &str, note_path: &str, ctx: &HtmlContext<'_>, stack: &mut Vec<St
             NodeValue::FrontMatter(_) => node.detach(),
             NodeValue::WikiLink(w) => {
                 let label = text_of(node);
-                let html = wikilink_html(&w.url, w.embed, &label, note_path, ctx, stack);
+                let html = wikilink_html(&w.url, w.embed, &label, note_path, ctx, stack, rich);
                 for child in node.children().collect::<Vec<_>>() {
                     child.detach();
                 }
@@ -296,8 +637,35 @@ fn render(text: &str, note_path: &str, ctx: &HtmlContext<'_>, stack: &mut Vec<St
                 }
                 node.detach();
             }
+            NodeValue::Math(m) => {
+                node.data_mut().value = NodeValue::Raw(math_html(&m.literal, m.display_math, rich));
+            }
+            NodeValue::CodeBlock(cb) if cb.fenced => {
+                let html = code_block_html(&cb.info, &cb.literal, note_path, &mut base_index, rich);
+                node.data_mut().value = NodeValue::Raw(html);
+            }
             _ => {}
         }
+    }
+    // Callouts last, inner ones first, so their content is final.
+    let lines = super::Lines::new(text);
+    let callouts: Vec<_> = root
+        .descendants()
+        .filter(|n| matches!(n.data().value, NodeValue::Callout(_)))
+        .collect();
+    for node in callouts.into_iter().rev() {
+        let NodeValue::Callout(nc) = node.data().value.clone() else {
+            continue;
+        };
+        let first = lines.line_text(lines.line_of(lines.range(node.data().sourcepos).start));
+        let after = first.trim_start_matches(['>', ' ']);
+        let written =
+            super::callouts::parse_header(after).map_or_else(|| nc.callout_type.clone(), |h| h.0);
+        let html = callout_html(node, &nc, &written, rich);
+        for child in node.children().collect::<Vec<_>>() {
+            child.detach();
+        }
+        node.data_mut().value = NodeValue::Raw(html);
     }
     let mut out = String::new();
     let _ = comrak::format_html(root, &options(), &mut out);
@@ -324,6 +692,7 @@ fn wikilink_html(
     note_path: &str,
     ctx: &HtmlContext<'_>,
     stack: &mut Vec<String>,
+    rich: &Rich<'_>,
 ) -> String {
     let (target, anchor) = match url.find('#') {
         Some(i) => (url[..i].trim(), Some(url[i + 1..].trim())),
@@ -398,7 +767,7 @@ fn wikilink_html(
         None => body,
     };
     stack.push(path.clone());
-    let inner = render(&body, &path, ctx, stack);
+    let inner = render(&body, &path, ctx, stack, rich);
     stack.pop();
     format!(
         "<div class=\"embed-note\" data-path=\"{}\"><div class=\"embed-title\">{}</div>{}</div>",

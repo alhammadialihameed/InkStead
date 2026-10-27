@@ -73,6 +73,7 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.sync")
                 }
+                KnowledgeSettingsSection()
                 Section {
                     NavigationLink {
                         AboutView()

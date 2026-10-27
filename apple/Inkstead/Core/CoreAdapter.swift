@@ -352,6 +352,16 @@ extension MarkdownSpanKind {
         case .math: self = .math
         case .comment: self = .comment
         case .syntax: self = .syntax
+        // M6
+        case .callout: self = .callout
+        case .mathBlock: self = .mathBlock
+        case .mermaid: self = .mermaid
+        case .codeLang: self = .codeLang
+        case .div: self = .div
+        case .columnBreak: self = .columnBreak
+        case .slideBreak: self = .slideBreak
+        case .speakerNote: self = .speakerNote
+        case .taskField: self = .taskField
         }
     }
 }

@@ -18,6 +18,8 @@ struct SectionScreen: View {
             TagsScreen()
         case .trash:
             TrashScreen()
+        case .tasks:
+            KnowledgePlaceScreen(place: KnowledgePlace.tasks)
         default:
             PlaceholderScreen(section: section)
         }
@@ -36,6 +38,8 @@ struct SidebarDetail: View {
             FolderScreen(path: path)
         case .tag(let tag):
             TagItemsScreen(tag: tag)
+        case .knowledge(let place):
+            KnowledgePlaceScreen(place: place)
         }
     }
 }

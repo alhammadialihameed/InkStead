@@ -543,6 +543,8 @@ private fun FfiMdSpanKind.toApp(): MdSpanKind = when (this) {
     FfiMdSpanKind.MATH -> MdSpanKind.Math
     FfiMdSpanKind.COMMENT -> MdSpanKind.Comment
     FfiMdSpanKind.SYNTAX -> MdSpanKind.Syntax
+    // M6 kinds (CALLOUT, MATH_BLOCK and so on), by name, so this compiles with and without them.
+    else -> MdSpanKind.entries.firstOrNull { it.name.equals(name.replace("_", ""), ignoreCase = true) } ?: MdSpanKind.Syntax
 }
 
 private fun FfiSyncState.toApp(): SyncState = when (this) {

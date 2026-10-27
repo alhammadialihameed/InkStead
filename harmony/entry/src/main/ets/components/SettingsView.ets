@@ -14,6 +14,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
+import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -134,6 +135,8 @@ export struct SettingsView {
           .width('100%')
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
+
+          KnowledgeSettingsSection()
 
           Column() {
             Row() {

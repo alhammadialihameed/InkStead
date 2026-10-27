@@ -9,6 +9,8 @@ import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
+import { IntentRouter } from '../capture/IntentRouter';
+import { ReminderScheduler } from '../tasks/ReminderScheduler';
 
 const DOMAIN = 0x0000;
 const TAG = 'Inkstead';
@@ -21,11 +23,14 @@ export default class EntryAbility extends UIAbility {
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);
     CloudAuth.handleUri(this.context, want.uri);
+    // M6: quick capture, shortcuts, inkstead:// links and reminder actions.
+    IntentRouter.handle(want);
   }
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
   onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     CloudAuth.handleUri(this.context, want.uri);
+    IntentRouter.handle(want);
   }
 
   /** The editors watch this key and save; then sync pauses. */
@@ -41,6 +46,8 @@ export default class EntryAbility extends UIAbility {
   onForeground(): void {
     SyncCenter.onForeground();
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
+    // M6: tasks may have changed on another device; keep the next 25 reminders in step.
+    ReminderScheduler.sync(this.context);
   }
 
   onConfigurationUpdate(config: Configuration): void {

@@ -100,6 +100,12 @@ fun styleMarkdown(
             MdSpanKind.FrontMatter -> SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
             MdSpanKind.Rule, MdSpanKind.Comment -> SpanStyle(color = colors.muted)
             MdSpanKind.Table -> SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            MdSpanKind.MathBlock, MdSpanKind.Mermaid -> code
+            MdSpanKind.Callout -> SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
+            MdSpanKind.CodeLang, MdSpanKind.Div, MdSpanKind.ColumnBreak, MdSpanKind.SlideBreak ->
+                SpanStyle(color = colors.muted, fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code)
+            MdSpanKind.SpeakerNote -> SpanStyle(color = colors.muted, fontStyle = FontStyle.Italic)
+            MdSpanKind.TaskField -> SpanStyle(color = colors.accent)
             MdSpanKind.Syntax -> {
                 val active = start <= activeEnd && end >= activeStart
                 if (live && !active) {

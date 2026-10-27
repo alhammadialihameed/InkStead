@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  The render service: a hidden web view loads this page from the app bundle
+  and turns formulas (KaTeX) and diagrams (Mermaid) into HTML and SVG for the
+  render cache. Nothing is loaded from the network: the policy below allows
+  only files next to this page, and render.js blocks fetch, XHR, WebSocket,
+  beacons and workers on top of that.
+
+  Each app serves this folder from an origin of its own rather than file://,
+  so 'self' means exactly these files: inkstead-render://app/ (a
+  WKURLSchemeHandler on iOS), https://appassets.androidplatform.net/assets/
+  render-service/ (WebViewAssetLoader on Android) and
+  https://render.inkstead.invalid/ (ArkWeb request interception on HarmonyOS).
+  The apps call KaTeX and Mermaid through injected scripts, which the policy
+  does not restrict.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkstead render service</title>
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; }
+  /* Mermaid measures text, so the stage must be laid out, just not seen. */
+  #stage { position: absolute; left: -10000px; top: 0; width: 1200px; }
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"></div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/contrib/mhchem.min.js"></script>
+<script src="vendor/mermaid/mermaid.min.js"></script>
+<script src="render.js"></script>
+</body>
+</html>
