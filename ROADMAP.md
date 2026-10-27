@@ -40,13 +40,15 @@ Comes early because everything after it has to fit the sync model.
 - [x] `inkstead-sync` server (Rust, WebSocket, Docker)
 - [x] End-to-end encryption per library
 - [x] Device pairing with a QR code
-- [x] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second)
+- [ ] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second). Works on
+  iPad and Android; the 1 second target still needs measuring on devices, and HarmonyOS hasn't run on one yet.
 - [x] Offline editing with automatic merge
 - [x] Direct sync on the same Wi-Fi network
 - [ ] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8). Built and
   tested against a fake server; waits for OAuth client ids to be tested with real accounts.
 - [x] Settings, pen presets and "continue where you left off"
-- [x] Test: edit the same note on an iPad and an Android tablet at the same time
+- [ ] Test: edit the same note on an iPad and an Android tablet at the same time. Covered by core tests and by
+  edits in turn on both devices; the simultaneous test on devices is still to do.
 
 ## M3: PDF and EPUB
 
@@ -56,7 +58,7 @@ Comes early because everything after it has to fit the sync model.
 - [x] Annotations stored as Markdown next to the file
 - [x] Excerpt pen: clip part of a PDF into a note with a link back to the source
 - [x] Fill in PDF forms (text fields, checkboxes, radio buttons)
-- [x] Import Office files and web pages as PDF
+- [ ] Import Office files and web pages as PDF. Web pages work on all three apps; Office files only on iPad so far.
 
 ## M4: Advanced pen and canvas
 
