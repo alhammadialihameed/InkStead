@@ -11,6 +11,8 @@ struct InksteadApp: App {
         Perf.startHangWatch()
         // M6: notification actions and the background refresh for reminders (LRN-02).
         ReminderScheduler.shared.install()
+        // M4: handwriting blocks in Markdown notes (MD-18).
+        InkBlockSetup.register()
     }
 
     var body: some Scene {

@@ -560,17 +560,22 @@ final class NotebookEditorModel {
 
     /// Takes what other devices changed: strokes on the open page, and the
     /// page list (pages added, moved, deleted, new previews).
+    /// Applies what other devices changed on the open page, if anything
+    /// arrived. Cheap when nothing did, so the editor also calls it on a timer
+    /// while sync is on, in case a document event was missed.
+    func pullRemoteStrokes() {
+        guard let page else { return }
+        let change = page.takeRemoteChange()
+        guard !change.isEmpty else { return }
+        if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
+        canvas?.apply(change)
+        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+        refreshUndoState()
+        if let id = currentPage?.id { thumbnails.invalidate(id) }
+    }
+
     func pullRemoteChanges() {
-        if let page {
-            let change = page.takeRemoteChange()
-            if !change.isEmpty {
-                if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
-                canvas?.apply(change)
-                strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
-                refreshUndoState()
-                if let id = currentPage?.id { thumbnails.invalidate(id) }
-            }
-        }
+        pullRemoteStrokes()
         title = notebook.title
         let before = Dictionary(pages.map { ($0.id, $0.modifiedMs) }, uniquingKeysWith: { a, _ in a })
         let currentID = currentPage?.id

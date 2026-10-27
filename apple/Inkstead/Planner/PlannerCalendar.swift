@@ -3,9 +3,10 @@
 import EventKit
 import UIKit
 
-/// The system calendar as a read-only layer on planner pages (PAG-22, Q-PAG-13).
-/// Events are drawn in the day slots of the template and never stored; "Put on
-/// page" makes a text box the user owns.
+/// The system calendar as a read-only layer on planner pages (PAG-22, Q-PAG-13),
+/// together with the library's own agenda: dated tasks and calendar notes
+/// (`agenda()`). Events are drawn in the day slots of the template and never
+/// stored; "Put on page" makes a text box the user owns.
 final class PlannerCalendar {
     static let shared = PlannerCalendar()
 
@@ -42,49 +43,90 @@ final class PlannerCalendar {
             .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
-    /// Events for the day slots of a page, laid out as chips inside each slot.
-    /// `calendars` empty means all of them. Calls back on the main thread.
-    func events(for slots: [InkDaySlot], calendars ids: [String], done: @escaping ([PlannerEventChip]) -> Void) {
-        guard isAuthorized, !slots.isEmpty else {
+    /// The color of agenda items from the library, apart from the calendars' own.
+    static let agendaColor = UIColor.systemTeal.cgColor
+
+    /// One event of a day, before it is laid out.
+    private struct DayEvent {
+        var id: String
+        var title: String
+        var time: String
+        /// Sorts all-day items first, then by start.
+        var sortKey: String
+        var color: CGColor
+    }
+
+    /// Events for the day slots of a page, laid out as chips inside each slot:
+    /// the system calendar's when `system` is on and access was given
+    /// (`calendars` empty means all of them), and the library's agenda when
+    /// `knowledge` is given. Calls back on the main thread.
+    func events(
+        for slots: [InkDaySlot], calendars ids: [String], system: Bool, knowledge: KnowledgeBackend?,
+        done: @escaping ([PlannerEventChip]) -> Void
+    ) {
+        let useSystem = system && isAuthorized
+        guard !slots.isEmpty, useSystem || knowledge != nil else {
             done([])
             return
         }
         queue.async { [store] in
-            let chosen = store.calendars(for: .event).filter { ids.isEmpty || ids.contains($0.calendarIdentifier) }
-            guard !chosen.isEmpty else {
-                DispatchQueue.main.async { done([]) }
-                return
-            }
+            let chosen = useSystem ? store.calendars(for: .event).filter { ids.isEmpty || ids.contains($0.calendarIdentifier) } : []
             let calendar = Calendar.current
             let time = DateFormatter()
             time.locale = AppSettings.shared.locale
             time.setLocalizedDateFormatFromTemplate("jmm")
+            let agenda = Self.agenda(knowledge, dates: slots.map(\.date))
             var chips: [PlannerEventChip] = []
             for slot in slots {
-                guard let start = Self.localDay(slot.date, calendar: calendar),
-                      let end = calendar.date(byAdding: .day, value: 1, to: start) else { continue }
-                let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
-                let events = store.events(matching: predicate).sorted { a, b in
-                    if a.isAllDay != b.isAllDay { return a.isAllDay }
-                    return a.startDate < b.startDate
+                var events: [DayEvent] = agenda[slot.date] ?? []
+                if !chosen.isEmpty, let start = Self.localDay(slot.date, calendar: calendar),
+                   let end = calendar.date(byAdding: .day, value: 1, to: start) {
+                    let predicate = store.predicateForEvents(withStart: start, end: end, calendars: chosen)
+                    events += store.events(matching: predicate).map { event in
+                        let hhmm = Self.hhmm(event.startDate, calendar: calendar)
+                        return DayEvent(
+                            id: "\(event.eventIdentifier ?? UUID().uuidString)-\(slot.date)",
+                            title: event.title ?? "",
+                            time: event.isAllDay ? "" : time.string(from: event.startDate),
+                            sortKey: event.isAllDay ? "" : hhmm,
+                            color: event.calendar.cgColor ?? UIColor.systemBlue.cgColor
+                        )
+                    }
                 }
+                events.sort { $0.sortKey < $1.sortKey }
                 let height: CGFloat = 11
                 let top = slot.rect.minY + min(16, slot.rect.height * 0.2)
                 let fits = max(0, Int((slot.rect.maxY - top) / (height + 1)))
                 for (index, event) in events.prefix(fits).enumerated() {
                     let rect = CGRect(x: slot.rect.minX + 3, y: top + CGFloat(index) * (height + 1),
                                       width: max(10, slot.rect.width - 6), height: height)
-                    chips.append(PlannerEventChip(
-                        id: "\(event.eventIdentifier ?? UUID().uuidString)-\(slot.date)",
-                        title: event.title ?? "",
-                        time: event.isAllDay ? "" : time.string(from: event.startDate),
-                        rect: rect,
-                        color: event.calendar.cgColor ?? UIColor.systemBlue.cgColor
-                    ))
+                    chips.append(PlannerEventChip(id: event.id, title: event.title, time: event.time, rect: rect, color: event.color))
                 }
             }
             DispatchQueue.main.async { done(chips) }
         }
+    }
+
+    /// The library's agenda for these days, by `YYYY-MM-DD`.
+    private static func agenda(_ knowledge: KnowledgeBackend?, dates: [String]) -> [String: [DayEvent]] {
+        guard let knowledge, let from = dates.min(), let to = dates.max(),
+              let items = try? knowledge.agenda(from: from, to: to) else { return [:] }
+        var byDay: [String: [DayEvent]] = [:]
+        for item in items {
+            byDay[item.date, default: []].append(DayEvent(
+                id: "agenda-\(item.path)-\(item.line)-\(item.date)",
+                title: item.title,
+                time: item.start ?? "",
+                sortKey: item.start ?? "",
+                color: agendaColor
+            ))
+        }
+        return byDay
+    }
+
+    private static func hhmm(_ date: Date, calendar: Calendar) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// The start of a `YYYY-MM-DD` day in the device's time zone.
