@@ -179,6 +179,15 @@ class InkRepository(
     suspend fun <T> io(block: InkLibraryHandle.() -> T): T = withContext(Dispatchers.IO) { library.block() }
 
     /**
+     * Reads the sync status again, for screens that show "last synced" while open: contact over
+     * the same Wi-Fi updates it without always announcing a status change. Call on the main thread.
+     */
+    suspend fun reloadStatus() {
+        val status = runCatching { io { syncStatus() } }.getOrNull() ?: return
+        if (status != syncStatus) syncStatus = status
+    }
+
+    /**
      * Purges the trash (30 days, ORG-05), attaches the index and brings it up to date. Called
      * when the app opens and again when it comes back to the foreground.
      */

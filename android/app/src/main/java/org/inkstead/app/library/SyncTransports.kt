@@ -151,6 +151,25 @@ object TransportText {
         return t == SERVICE_TYPE || t == "$SERVICE_TYPE.local"
     }
 
+    /**
+     * The LAN peers worth showing under "Same Wi-Fi": devices of the library that are on this
+     * network now. The core's `lan_peers()` lists every other device in the roster, with
+     * [LanPeer.connected] true only for those with an open LAN session, so a device that is
+     * elsewhere, or an old pairing that never comes back, must not show as "found". Peers are
+     * also kept to the library's roster ([roster], from `devices()`) without this device, each
+     * once, with the roster's name. When the roster could not be read ([roster] null), only
+     * the connected check applies.
+     */
+    fun peersNearby(peers: List<LanPeer>, roster: List<DeviceInfo>?): List<LanPeer> {
+        val nearby = peers.filter { it.connected }.distinctBy { it.deviceId }
+        if (roster == null) return nearby
+        val members = roster.filterNot { it.thisDevice }.associateBy { it.id }
+        return nearby.mapNotNull { peer ->
+            val device = members[peer.deviceId] ?: return@mapNotNull null
+            if (device.name.isNotBlank() && device.name != peer.name) peer.copy(name = device.name) else peer
+        }
+    }
+
     /** A DNS-SD TXT record as strings. Keys without a value become "". Invalid UTF-8 is replaced. */
     fun txtStrings(attributes: Map<String, ByteArray?>): Map<String, String> =
         attributes.entries.associate { (k, v) -> k to (v?.toString(Charsets.UTF_8) ?: "") }
