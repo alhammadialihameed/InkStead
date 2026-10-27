@@ -61,6 +61,17 @@ impl Library {
         }
         let updates = group(updates);
         let _guard = self.lock_tree();
+        // What each note knew before, to find lines typed at the same place
+        // on two devices (MD-12).
+        let mut known: HashMap<String, yrs::StateVector> = HashMap::new();
+        for (doc, _) in &updates {
+            if doc.starts_with("md:") {
+                known.insert(
+                    doc.clone(),
+                    crate::crdt::stored_state_vector(self.log(), doc)?,
+                );
+            }
+        }
         for (doc, data) in &updates {
             self.log().append(RecordKind::Update, doc, data)?;
         }
@@ -119,7 +130,7 @@ impl Library {
                 if written.contains(path) {
                     continue;
                 }
-                if self.remote_note(doc, &id, path, data)? {
+                if self.remote_note(doc, &id, path, data, known.get(doc))? {
                     changed.push(path.to_owned());
                 }
             } else if let Some(nb) = doc.strip_prefix("book:") {
@@ -155,7 +166,14 @@ impl Library {
     }
 
     /// A note changed on another device. True when its file was written.
-    fn remote_note(&self, doc: &str, id: &ItemId, path: &str, data: &[u8]) -> Result<bool> {
+    fn remote_note(
+        &self,
+        doc: &str,
+        id: &ItemId,
+        path: &str,
+        data: &[u8],
+        known: Option<&yrs::StateVector>,
+    ) -> Result<bool> {
         if let Some(note) = self
             .open_notes()
             .into_iter()
@@ -181,6 +199,9 @@ impl Library {
             paths::fs_path(self.root(), path),
             self.save_hook(),
         )?;
+        if let Some(known) = known {
+            note.separate_joined_lines(data, known);
+        }
         note.save()?;
         Ok(true)
     }

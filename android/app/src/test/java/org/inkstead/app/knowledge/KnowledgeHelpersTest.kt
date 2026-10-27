@@ -107,4 +107,45 @@ class KnowledgeHelpersTest {
         assertEquals(daily.path, k.dailyNote("2026-10-25").path)
         assertEquals(listOf("2026-10-25"), k.dailyNoteDates("2026-10"))
     }
+    @Test
+    fun folderDefaultTemplateNearestFolderCounts() {
+        var json = FolderTemplates.with("{}", "/Work/", "Templates/Meeting.md")
+        json = FolderTemplates.with(json, "", "Templates/Plain.md")
+        assertEquals("Templates/Meeting.md", FolderTemplates.lookup(json, "Work"))
+        assertEquals("Templates/Meeting.md", FolderTemplates.lookup(json, "Work/2026/Q4"))
+        assertEquals("Templates/Plain.md", FolderTemplates.lookup(json, "Home"))
+        json = FolderTemplates.with(json, "", null)
+        assertNull(FolderTemplates.lookup(json, "Home"))
+        assertNull(FolderTemplates.lookup("not json", "Work"))
+        assertNull(FolderTemplates.lookup(null, "Work"))
+
+        val settings = KnowledgeSettings.inMemory()
+        val written = HashMap<String, String>()
+        settings.syncWriter = { key, value -> written[key] = value }
+        settings.setFolderTemplate("Work", "Templates/Meeting.md")
+        assertEquals("Templates/Meeting.md", settings.folderTemplate("Work/Sub"))
+        // Synced as a JSON object, as the core and the other apps read it.
+        assertEquals("Templates/Meeting.md", org.json.JSONObject(written.getValue(KnowledgeSettings.FOLDER_TEMPLATES)).getString("Work"))
+        settings.setFolderTemplate("Work", null)
+        assertNull(settings.folderTemplate("Work"))
+    }
+
+    @Test
+    fun stubNewNoteStartsFromFolderDefault() {
+        val lib = StubCore().openLibrary("/stub", null)
+        val k = StubKnowledgeLibrary(lib)
+        lib.createFolder("", "Templates")
+        lib.createFolder("", "Work")
+        val template = lib.createNote("Templates", "Meeting")
+        lib.openNote(template.path).apply {
+            setText("# {{title}} in {{folder}}\n\n## Agenda\n")
+            save()
+        }
+        lib.setSetting(KnowledgeSettings.FOLDER_TEMPLATES, FolderTemplates.with(null, "Work", template.path))
+        val ctx = TemplateContext("x", "", at.toInstant().toEpochMilli(), "en")
+        val note = k.createNoteFromTemplate("Work", "Standup", "", ctx)
+        assertEquals("# Standup in Work\n\n## Agenda\n", lib.openNote(note.path).text())
+        val plain = k.createNoteFromTemplate("", "Loose", "", ctx)
+        assertEquals("# Loose\n", lib.openNote(plain.path).text())
+    }
 }

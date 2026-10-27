@@ -3,7 +3,10 @@
 package org.inkstead.app.knowledge
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,7 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
@@ -56,12 +64,18 @@ import java.util.Locale
  * the expansion runs again with the answers.
  */
 
-/** The templates in the templates folder, with the first lines as a preview. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The templates in the templates folder, with the first lines as a preview. With a [folder], a
+ * long press makes a template that folder's default (MD-11 step 7), as the context menu on iPad.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, onPick: (LibraryItem) -> Unit) {
+fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, folder: String? = null, onPick: (LibraryItem) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val settings = remember { KnowledgeSettings.forApp(context) }
+    val folderDefault = folder?.let { settings.folderTemplate(it) }
+    var menuFor by remember { mutableStateOf<String?>(null) }
     var templates by remember { mutableStateOf<List<Pair<LibraryItem, String>>?>(null) }
     LaunchedEffect(repository) {
         templates = runCatching {
@@ -80,6 +94,14 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, onPick
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
             )
             val list = templates
+            if (folder != null && !list.isNullOrEmpty()) {
+                Text(
+                    stringResource(R.string.kb_template_folder_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s2),
+                )
+            }
             when {
                 list == null -> Unit
                 list.isEmpty() -> KbEmpty(
@@ -89,22 +111,55 @@ fun TemplatePickerSheet(repository: InkRepository, onDismiss: () -> Unit, onPick
                 )
                 else -> LazyColumn(Modifier.heightIn(max = 480.dp)) {
                     items(list, key = { it.first.path }) { (item, preview) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) { onPick(item) }
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
-                                .testTag("template-${item.name}"),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
-                                if (preview.isNotEmpty()) {
-                                    Text(preview, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val isDefault = item.path == folderDefault
+                        val useLabel = stringResource(if (isDefault) R.string.kb_template_stop_for_folder else R.string.kb_template_use_for_folder)
+                        fun toggleDefault() {
+                            menuFor = null
+                            if (folder != null) settings.setFolderTemplate(folder, if (isDefault) null else item.path)
+                        }
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        role = Role.Button,
+                                        onLongClick = if (folder != null) ({ menuFor = item.path }) else null,
+                                        onClick = { onPick(item) },
+                                    )
+                                    .then(
+                                        if (folder != null) {
+                                            Modifier.semantics { customActions = listOf(CustomAccessibilityAction(useLabel) { toggleDefault(); true }) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                                    .testTag("template-${item.name}"),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_kb_template), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.name, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                                    if (preview.isNotEmpty()) {
+                                        Text(preview, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    if (isDefault) {
+                                        Text(stringResource(R.string.kb_template_folder_default), style = MaterialTheme.typography.bodySmall, color = ink.accent)
+                                    }
                                 }
+                                if (isDefault) {
+                                    Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            DropdownMenu(expanded = menuFor == item.path, onDismissRequest = { menuFor = null }) {
+                                DropdownMenuItem(
+                                    text = { Text(useLabel) },
+                                    leadingIcon = { Icon(painterResource(R.drawable.ic_pin), contentDescription = null) },
+                                    onClick = { toggleDefault() },
+                                    modifier = Modifier.testTag("templateFolderDefault"),
+                                )
                             }
                         }
                         HorizontalDivider(color = ink.outline.copy(alpha = 0.6f))
@@ -204,35 +259,43 @@ private fun PromptDialog(prompt: TemplatePrompt, onDismiss: () -> Unit, onAnswer
 
 /**
  * "New note from template": pick a template, name the note, answer the prompts; [onCreated]
- * gets the new note.
+ * gets the new note. A new note in a folder with a default template comes in with [template]
+ * and [noteTitle] already set, so only the template's prompts are asked (MD-11 step 7).
  */
 @Composable
-fun NewFromTemplateFlow(repository: InkRepository, folder: String, onDismiss: () -> Unit, onCreated: (LibraryItem) -> Unit) {
+fun NewFromTemplateFlow(
+    repository: InkRepository,
+    folder: String,
+    onDismiss: () -> Unit,
+    template: String? = null,
+    noteTitle: String? = null,
+    onCreated: (LibraryItem) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var template by remember { mutableStateOf<LibraryItem?>(null) }
-    var title by remember { mutableStateOf<String?>(null) }
-    val t = template
+    var picked by remember { mutableStateOf(template) }
+    var title by remember { mutableStateOf(noteTitle) }
+    val t = picked
     when {
-        t == null -> TemplatePickerSheet(repository, onDismiss = onDismiss, onPick = { template = it })
+        t == null -> TemplatePickerSheet(repository, onDismiss = onDismiss, folder = folder, onPick = { picked = it.path })
         title == null -> TextPromptDialog(
             title = stringResource(R.string.kb_new_from_template),
             label = stringResource(R.string.kb_title),
-            initial = t.name,
+            initial = LibraryPaths.stem(t),
             confirm = stringResource(R.string.create),
             onDismiss = onDismiss,
-            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: t.name },
+            onConfirm = { name -> title = LibraryPaths.cleanName(name) ?: LibraryPaths.stem(t) },
         )
         else -> {
             val name = title!!
-            TemplateRunner(repository, t.path, name, folder) { result, answers ->
+            TemplateRunner(repository, t, name, folder) { result, answers ->
                 if (result == null) {
                     onDismiss()
                     return@TemplateRunner
                 }
                 val ctx = TemplateContext(name, folder, System.currentTimeMillis(), Locale.getDefault().language, answers = answers)
                 scope.launch {
-                    val created = runCatching { repository.know { createNoteFromTemplate(folder, name, t.path, ctx) } }.getOrNull()
+                    val created = runCatching { repository.know { createNoteFromTemplate(folder, name, t, ctx) } }.getOrNull()
                     if (created == null) {
                         Toast.makeText(context, R.string.kb_template_failed, Toast.LENGTH_SHORT).show()
                         onDismiss()
@@ -252,7 +315,7 @@ fun InsertTemplateFlow(repository: InkRepository, notePath: String, noteTitle: S
     var template by remember { mutableStateOf<LibraryItem?>(null) }
     val t = template
     if (t == null) {
-        TemplatePickerSheet(repository, onDismiss = onDismiss, onPick = { template = it })
+        TemplatePickerSheet(repository, onDismiss = onDismiss, folder = LibraryPaths.parentOf(notePath), onPick = { template = it })
     } else {
         TemplateRunner(repository, t.path, noteTitle, LibraryPaths.parentOf(notePath)) { result, _ ->
             if (result == null) onDismiss() else onInsert(result)

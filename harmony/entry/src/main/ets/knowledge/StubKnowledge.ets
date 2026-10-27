@@ -56,6 +56,7 @@ import {
   KnowledgeDefaults,
   KnowledgeKeys,
   settingBool,
+  folderTemplateIn,
   settingJson,
   settingString,
   setSettingJson
@@ -324,7 +325,17 @@ export class StubKnowledge {
   }
 
   createNoteFromTemplate(parent: string, title: string, templatePath: string, ctx: TemplateContext): LibraryItem {
-    const result = this.expandTemplate(templatePath, ctx);
+    // '' is the folder's default, as in the core; with none the note starts with its title.
+    const chosen = templatePath.length > 0 ? templatePath :
+      folderTemplateIn(settingJson(this.lib, 'templates.folderDefaults'), parent);
+    if (chosen.length === 0) {
+      const plain = this.lib.createNote(parent, title);
+      const n = this.lib.openNote(plain.path);
+      n.setText(`# ${title.trim()}\n`);
+      n.save();
+      return this.lib.item(plain.path);
+    }
+    const result = this.expandTemplate(chosen, ctx);
     const item = this.lib.createNote(parent, title);
     const note = this.lib.openNote(item.path);
     note.setText(result.text);

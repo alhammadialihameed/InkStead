@@ -199,6 +199,7 @@ private fun NoteEditor(
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
+    var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     var view by remember(session) { mutableStateOf(settings.noteView(path)) }
     var lastEditView by remember(session) { mutableStateOf(if (view == NoteView.Reading) NoteView.Live else view) }
     var canUndo by remember(session) { mutableStateOf(session.canUndo) }
@@ -509,6 +510,16 @@ private fun NoteEditor(
                         val styled = remember(value.text, spans, view, selection, colors) {
                             styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection)
                         }
+                        // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
+                        val formulas = rememberInlineFormulas(
+                            text = value.text,
+                            spans = spans,
+                            selection = selection,
+                            enabled = view == NoteView.Live && blockEnv.settings.bool(KnowledgeSettings.RENDER_MATH),
+                            color = ink.onSurface,
+                            macros = blockEnv.macros,
+                            library = blockEnv.library,
+                        )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -526,6 +537,7 @@ private fun NoteEditor(
                                         value = value,
                                         onValueChange = ::onValueChange,
                                         styled = styled,
+                                        formulas = formulas,
                                         blocks = blocks,
                                         env = blockEnv,
                                         textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
@@ -542,9 +554,10 @@ private fun NoteEditor(
                                 onValueChange = ::onValueChange,
                                 textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
                                 cursorBrush = SolidColor(ink.accent),
-                                visualTransformation = MarkdownTransformation(styled),
+                                visualTransformation = MarkdownTransformation(styled, formulas),
+                                onTextLayout = { textLayout = it },
                                 decorationBox = { inner ->
-                                    Box {
+                                    Box(Modifier.inlineFormulas(formulas) { textLayout }) {
                                         if (value.text.isEmpty()) {
                                             Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }

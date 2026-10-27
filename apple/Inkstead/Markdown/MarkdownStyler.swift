@@ -93,6 +93,23 @@ struct MarkdownTheme {
     }
 }
 
+/// What the styler needs to draw inline formulas as pictures in live view (MD-13).
+struct InlineMathInput {
+    /// The `markdown.renderMath` setting.
+    var enabled: Bool
+    /// The size of each rendered formula, by its TeX; missing ones get an estimate.
+    var sizes: [String: CGSize] = [:]
+    /// Formulas KaTeX could not render; their source stays visible.
+    var failed: Set<String> = []
+}
+
+/// An inline formula hidden in the text, with its picture drawn on top.
+struct InlineMathPlacement: Equatable {
+    /// The whole `$...$` span.
+    var range: NSRange
+    var formula: String
+}
+
 /// Applies the core's spans to the text view's storage. Source mode shows
 /// every marker; live mode fades the markers (`syntax` spans) on every line
 /// except the one with the cursor, like Obsidian's live preview.
@@ -103,9 +120,18 @@ enum MarkdownStyler {
     @discardableResult
     static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?,
                       theme: MarkdownTheme, blocks: RichBlockInput? = nil) -> [NSRange] {
+        style(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, blocks: blocks, inlineMath: nil).hidden
+    }
+
+    /// Styles the whole text; with `inlineMath`, inline formulas off the
+    /// cursor line are hidden behind room for their picture (MD-13) and
+    /// returned as placements for `InlineMathHost`.
+    static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?,
+                      theme: MarkdownTheme, blocks: RichBlockInput?,
+                      inlineMath: InlineMathInput?) -> (hidden: [NSRange], inlineMath: [InlineMathPlacement]) {
         let text = storage.string as NSString
         let whole = NSRange(location: 0, length: text.length)
-        guard whole.length > 0 else { return [] }
+        guard whole.length > 0 else { return ([], []) }
 
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -137,8 +163,44 @@ enum MarkdownStyler {
         if let blocks {
             hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme)
         }
+        var placements: [InlineMathPlacement] = []
+        if mode == .live, let inlineMath, inlineMath.enabled {
+            for span in spans where span.kind == .math {
+                let range = clamp(span.range, to: whole)
+                guard range.length > 2, !isOnCursorLine(range, cursorLine),
+                      !hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }),
+                      let formula = inlineFormula(text.substring(with: range)),
+                      !inlineMath.failed.contains(formula) else { continue }
+                let width = inlineMath.sizes[formula]?.width
+                    ?? ceil((formula as NSString).size(withAttributes: [.font: theme.bodyFont(.live)]).width)
+                // The source stays in the text, one to one: it is hidden and
+                // its first character makes room for the picture.
+                storage.addAttributes([.font: inlineHiddenFont, .foregroundColor: UIColor.clear], range: range)
+                storage.removeAttribute(.backgroundColor, range: range)
+                storage.removeAttribute(.underlineStyle, range: range)
+                storage.addAttribute(.kern, value: width, range: NSRange(location: range.location, length: 1))
+                hidden.append(range)
+                placements.append(InlineMathPlacement(range: range, formula: formula))
+            }
+        }
         fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
-        return hidden
+        return (hidden, placements)
+    }
+
+    private static let inlineHiddenFont = UIFont.systemFont(ofSize: 0.1)
+
+    /// The TeX of an inline `$...$` span; nil for `$$...$$` or an empty formula.
+    static func inlineFormula(_ source: String) -> String? {
+        guard source.count >= 3, source.hasPrefix("$"), source.hasSuffix("$"), !source.hasPrefix("$$") else { return nil }
+        let inner = source.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
+        return inner.isEmpty ? nil : inner
+    }
+
+    /// True when `range` touches the cursor's line, where live view shows the source.
+    static func isOnCursorLine(_ range: NSRange, _ cursorLine: NSRange?) -> Bool {
+        guard let line = cursorLine else { return false }
+        return NSIntersectionRange(line, range).length > 0
+            || NSLocationInRange(range.location, NSRange(location: line.location, length: line.length + 1))
     }
 
     /// Updates only the marker colors, for a cursor move in live mode.
@@ -151,7 +213,7 @@ enum MarkdownStyler {
             guard range.length > 0 else { continue }
             // Markers under an overlay or inside a folded callout stay clear.
             if hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }) { continue }
-            let onCursorLine = cursorLine.map { NSIntersectionRange($0, range).length > 0 || NSLocationInRange(range.location, NSRange(location: $0.location, length: $0.length + 1)) } ?? false
+            let onCursorLine = isOnCursorLine(range, cursorLine)
             let color = mode == .live && !onCursorLine ? theme.faded : theme.muted
             storage.addAttribute(.foregroundColor, value: color, range: range)
         }

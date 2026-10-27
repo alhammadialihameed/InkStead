@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -31,8 +32,25 @@ object KnowledgeNewFlow {
     const val TEMPLATE = "template"
     const val BASE = "base"
 
+    /** A new note in a folder with a default template (MD-11 step 7); [title] is its name. */
+    const val FOLDER_DEFAULT = "folderDefault"
+
     /** What to make, and in which folder. */
     var request by mutableStateOf<Pair<String, String>?>(null)
+
+    /** The new note's name for [FOLDER_DEFAULT]. */
+    var title: String? = null
+
+    /**
+     * Starts a new note named [title] in [folder] from the folder's default template, when it
+     * has one. False when it has none: the caller makes a plain note.
+     */
+    fun newNoteFromDefault(settings: KnowledgeSettings, folder: String, title: String): Boolean {
+        if (settings.folderTemplate(folder) == null) return false
+        this.title = title
+        request = FOLDER_DEFAULT to folder
+        return true
+    }
 }
 
 @Composable
@@ -83,6 +101,18 @@ internal fun KnowledgeNewFlowHost(repository: InkRepository, openPath: (String, 
             done()
             repository.changed()
             openPath(item.path, null)
+        }
+        KnowledgeNewFlow.FOLDER_DEFAULT -> {
+            val template = remember(folder) { KnowledgeSettings.forApp(context).folderTemplate(folder) }
+            if (template == null) {
+                done()
+            } else {
+                NewFromTemplateFlow(repository, folder, onDismiss = done, template = template, noteTitle = KnowledgeNewFlow.title) { item ->
+                    done()
+                    repository.changed()
+                    openPath(item.path, null)
+                }
+            }
         }
         KnowledgeNewFlow.BASE -> NewBaseDialog(folder, onDismiss = done) { name, scopeValue -> make { newBase(folder, name, scopeValue) } }
         else -> done()

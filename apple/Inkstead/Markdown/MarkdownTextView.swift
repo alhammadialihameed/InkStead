@@ -52,6 +52,9 @@ struct MarkdownTextView: UIViewRepresentable {
         context.coordinator.overlayHost.textView = view
         context.coordinator.overlayHost.delegate = context.coordinator
         view.overlayHost = context.coordinator.overlayHost
+        context.coordinator.inlineMathHost.textView = view
+        context.coordinator.inlineMathHost.onSizesChanged = { [weak coordinator = context.coordinator] in coordinator?.restyle() }
+        view.inlineMathHost = context.coordinator.inlineMathHost
 
         // A pencil press on an empty line starts a handwriting block (MD-18).
         let pencil = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePencil(_:)))
@@ -102,6 +105,8 @@ struct MarkdownTextView: UIViewRepresentable {
         private var isSyncing = false
         let layoutDelegate = RichLayoutDelegate()
         let overlayHost = BlockOverlayHost()
+        /// Inline formulas drawn as pictures in live view (MD-13).
+        let inlineMathHost = InlineMathHost()
         private var onOpenBase: (String) -> Void = { _ in }
         private var onOpenPath: (String) -> Void = { _ in }
         private var activeBlock: Int?
@@ -154,8 +159,11 @@ struct MarkdownTextView: UIViewRepresentable {
             activeBlock = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
             if model.blocks.count != model.blockKeys.count { model.restyle() }
             let input = blockInput
-            hiddenRanges = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
-                                                theme: theme, blocks: input)
+            let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
+            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode, cursorLine: cursorLine,
+                                              theme: theme, blocks: input, inlineMath: inlineMath)
+            hiddenRanges = styled.hidden
+            inlineMathHost.update(styled.inlineMath, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
                                settings: input.settings, sourceOnly: sourceOnly, checked: input.checked)
@@ -256,6 +264,13 @@ struct MarkdownTextView: UIViewRepresentable {
             }
             let line = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
             if line != cursorLine {
+                // An inline formula shows its source on the cursor's line and its picture elsewhere (MD-13).
+                if model.spans.contains(where: {
+                    $0.kind == .math && (MarkdownStyler.isOnCursorLine($0.range, line) || MarkdownStyler.isOnCursorLine($0.range, cursorLine))
+                }) {
+                    restyle()
+                    return
+                }
                 cursorLine = line
                 MarkdownStyler.fadeSyntax(textView.textStorage, spans: model.spans, mode: mode, cursorLine: line, theme: theme,
                                           hidden: hiddenRanges)
@@ -443,10 +458,12 @@ final class MarkdownUITextView: UITextView {
     weak var commands: MarkdownCommands?
     /// The rich block overlays (M6), kept on their lines while scrolling.
     var overlayHost: BlockOverlayHost?
+    var inlineMathHost: InlineMathHost?
 
     override func layoutSubviews() {
         super.layoutSubviews()
         overlayHost?.layout()
+        inlineMathHost?.layout()
     }
 
     /// UIKit's own undo stack is off; the core keeps the history (MD-01 step 9).

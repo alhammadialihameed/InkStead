@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Handoff, LibraryItem } from 'libinkstead_ohos.so';
+import { AppSettings } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
@@ -24,6 +25,8 @@ import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
 import { IntentOutcome, runIntent } from '../capture/IntentRouter';
 import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
+import { Knowledge } from '../knowledge/KnowledgeCore';
+import { langOf } from '../knowledge/Dates';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -476,7 +479,9 @@ struct Index {
 
   private createAndOpenNote(title: string): void {
     try {
-      const item = LibraryApi.of(getContext(this)).createNote(this.folderPath, title);
+      // A folder with a default template starts its notes from it (MD-11 step 7).
+      const item = Knowledge.of(getContext(this)).createNoteWithFolderDefault(this.folderPath, title,
+        langOf(AppSettings.languageTag())) ?? LibraryApi.of(getContext(this)).createNote(this.folderPath, title);
       bumpLibrary();
       this.openItem(item, -1);
     } catch (e) {

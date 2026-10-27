@@ -34,7 +34,7 @@ Rules use the Tasks plugin's words: `every day`, `every 3 days`, `every week`, `
 
 ### Natural dates
 
-While typing, the apps can offer to turn phrases into fields: "tomorrow at 5pm", "next Tuesday", "in 3 days", "every Monday" (English), "morgen om 9 uur", "volgende week", "elke week" (Dutch), "غداً الساعة 5", "بعد 3 أيام", "كل يوم" (Arabic). The phrase is replaced only when the user accepts.
+While typing, the apps can offer to turn phrases into fields: "tomorrow at 5pm", "next Tuesday", "in 3 days", "every Monday" (English), "morgen om 9 uur", "volgende week", "elke week" (Dutch), "غداً الساعة 5", "بعد 3 أيام", "كل يوم" (Arabic). The phrase is replaced only when the user accepts. A time can be `17:00`, `5pm`, `9.30`, `9 uur`, `9u` or `9u30`. A bare hour from 1 to 6 without minutes, am/pm or a part of the day ("'s ochtends", "صباحاً") means the afternoon: "om 5 uur" and "الساعة 5" are 17:00.
 
 ## todo.txt
 

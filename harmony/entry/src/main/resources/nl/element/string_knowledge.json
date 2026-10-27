@@ -735,6 +735,22 @@
     {
       "name": "kn_year_generated",
       "value": "De dagen van %d zijn toegevoegd"
+    },
+    {
+      "name": "kn_template_folder_default",
+      "value": "Standaard voor deze map"
+    },
+    {
+      "name": "kn_template_use_for_folder",
+      "value": "Gebruiken voor nieuwe notities in deze map"
+    },
+    {
+      "name": "kn_template_stop_for_folder",
+      "value": "Niet meer gebruiken voor nieuwe notities hier"
+    },
+    {
+      "name": "kn_template_folder_hint",
+      "value": "Houd een sjabloon ingedrukt om het voor elke nieuwe notitie in deze map te gebruiken."
     }
   ]
 }

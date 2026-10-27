@@ -45,6 +45,12 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
 
     fun set(key: String, value: Boolean) = set(key, value.toString())
 
+    /** The default template of [folder] or the nearest folder above (MD-11 step 7); null if none. */
+    fun folderTemplate(folder: String): String? = FolderTemplates.lookup(get(FOLDER_TEMPLATES), folder)
+
+    /** Sets, or with null clears, the default template of exactly [folder]. */
+    fun setFolderTemplate(folder: String, template: String?) = set(FOLDER_TEMPLATES, FolderTemplates.with(get(FOLDER_TEMPLATES), folder, template))
+
     /** Takes in the synced values (read through [read], key to JSON); unset keys are seeded from here. */
     fun applySynced(read: (String) -> String?) {
         for (key in DEFAULTS.keys) {
@@ -68,6 +74,7 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
     private fun toJson(key: String, value: String): String = when {
         value == "true" || value == "false" -> value
         key in NUMBERS && value.toIntOrNull() != null -> value
+        key in OBJECTS -> value.ifBlank { "{}" }
         else -> JSONObject.quote(value)
     }
 
@@ -92,6 +99,8 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
         const val TEMPLATES_FOLDER = "templates.folder"
         const val TEMPLATES_DATE_FORMAT = "templates.dateFormat"
         const val TEMPLATES_TIME_FORMAT = "templates.timeFormat"
+        /** Folder path to template path, as a JSON object (MD-11 step 7). */
+        const val FOLDER_TEMPLATES = "templates.folderDefaults"
         const val DAILY_FOLDER = "daily.folder"
         const val DAILY_FORMAT = "daily.format"
         const val DAILY_TEMPLATE = "daily.template"
@@ -142,6 +151,9 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
 
         private val NUMBERS = setOf(CODE_TAB_WIDTH, CALENDAR_LEAD, SLIDES_INK_FADE)
 
+        /** Settings kept as a JSON object, not as a string. */
+        private val OBJECTS = setOf(FOLDER_TEMPLATES)
+
         val DEFAULTS: Map<String, String> = linkedMapOf(
             RENDER_MATH to "true",
             RENDER_DIAGRAMS to "true",
@@ -153,6 +165,7 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
             TEMPLATES_FOLDER to "Templates",
             TEMPLATES_DATE_FORMAT to "YYYY-MM-DD",
             TEMPLATES_TIME_FORMAT to "HH:mm",
+            FOLDER_TEMPLATES to "{}",
             DAILY_FOLDER to "Daily notes",
             DAILY_FORMAT to "YYYY-MM-DD",
             DAILY_TEMPLATE to "",
@@ -204,6 +217,30 @@ class KnowledgeSettings(private val prefs: SharedPreferences?) {
 
         /** For previews and UI tests: nothing is stored. */
         fun inMemory() = KnowledgeSettings(null)
+    }
+}
+
+/**
+ * The `templates.folderDefaults` map (folder path to template path) as the core reads it: the
+ * folder itself or the nearest folder above with a template counts, up to the library root ("").
+ */
+object FolderTemplates {
+    fun lookup(json: String?, folder: String): String? {
+        val map = runCatching { JSONObject(json?.ifBlank { null } ?: return null) }.getOrNull() ?: return null
+        var path = folder.trim('/')
+        while (true) {
+            map.optString(path).takeIf { it.isNotEmpty() }?.let { return it }
+            if (path.isEmpty()) return null
+            path = path.substringBeforeLast('/', missingDelimiterValue = "")
+        }
+    }
+
+    /** [json] with exactly [folder] set to [template], or removed when it is null or empty. */
+    fun with(json: String?, folder: String, template: String?): String {
+        val map = runCatching { JSONObject(json?.ifBlank { null } ?: "{}") }.getOrNull() ?: JSONObject()
+        val key = folder.trim('/')
+        if (template.isNullOrEmpty()) map.remove(key) else map.put(key, template)
+        return map.toString()
     }
 }
 
