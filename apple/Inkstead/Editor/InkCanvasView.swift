@@ -279,6 +279,10 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         pageView.apply(change)
     }
 
+    func redrawArrivedImages() {
+        pageView.redrawArrivedImages()
+    }
+
     func clearSelection() {
         pageView.clearSelection(notify: true)
     }
@@ -560,6 +564,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 /// locations are page coordinates whatever the zoom (shifted by `origin` on a
 /// whiteboard, whose page points can be negative).
 final class InkPageView: UIView, UIEditMenuInteractionDelegate {
+    /// Picture files that were there at the last full draw.
+    private var drawnAssets: Set<String> = []
     weak var canvas: InkCanvasView?
 
     private var delegate: InkCanvasDelegate? { canvas?.delegate }
@@ -890,6 +896,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         updateAccessibility()
     }
 
+    /// Redraws the page when a picture that was missing is now there: a
+    /// picture placed on another device shows as a gray box until sync
+    /// brings its file (SYN-18).
+    func redrawArrivedImages() {
+        let arrived = objects.values.contains { object in
+            guard let src = object.string("src"), src.hasPrefix("assets/") else { return false }
+            let path = renderContext.assetPath(src)
+            return !drawnAssets.contains(path) && FileManager.default.fileExists(atPath: path)
+        }
+        if arrived { renderAll() }
+    }
+
     private var currentTopZ: String {
         var top = ""
         for stroke in strokes.values where stroke.z > top { top = stroke.z }
@@ -1027,6 +1045,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if let art { CanvasRenderer.drawArt(art, in: ctx) }
         let groups = CanvasRenderer.groups(strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs)
         CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
+        drawnAssets = Set(objects.values.compactMap { object in
+            object.string("src").map { renderContext.assetPath($0) }.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
+        })
         drawLockBadges(in: ctx)
         dryContext = ctx
         commitDryImage()

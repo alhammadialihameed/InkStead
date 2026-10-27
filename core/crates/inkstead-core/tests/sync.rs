@@ -493,6 +493,50 @@ fn files_travel_as_blobs() {
     settle(&[&a, &b]);
 }
 
+/// Pictures and sticker art in a notebook (`Name.ink/assets/`) travel as
+/// blobs too, and one picture in two notebooks is fetched once.
+#[test]
+fn notebook_assets_travel_as_blobs() {
+    let server = start_server();
+    let a = first_device(&server);
+    let summary = a.lib.create_notebook("Pictures").unwrap();
+    let book = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap();
+    let photo: Vec<u8> = (0..90_000u32).map(|i| (i * 13 % 251) as u8).collect();
+    let before = book.add_asset(&photo, "jpg").unwrap();
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    wait_until("the asset from before pairing on B", 20_000, || {
+        fs::read(b.root().join("Pictures.ink").join(&before)).ok().as_deref() == Some(photo.as_slice())
+    });
+
+    // One added later arrives too, and the same bytes in a second notebook
+    // need no second download.
+    let art = b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec();
+    let later = book.add_asset(&art, "svg").unwrap();
+    let other = a.lib.create_notebook("Copies").unwrap();
+    let copies = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&other.id).unwrap())
+        .unwrap();
+    assert_eq!(copies.add_asset(&photo, "jpg").unwrap(), before);
+    a.lib.sync_now();
+    wait_until("the later asset and the copy on B", 20_000, || {
+        fs::read(b.root().join("Pictures.ink").join(&later)).ok().as_deref() == Some(art.as_slice())
+            && fs::read(b.root().join("Copies.ink").join(&before)).ok().as_deref()
+                == Some(photo.as_slice())
+    });
+    let (server_fetches, _, _, _) = b.lib.blob_stats_for_test();
+    assert_eq!(server_fetches, 2, "the photo is fetched once");
+    settle(&[&a, &b]);
+}
+
 #[test]
 fn handoff_names_a_position_from_before_sync() {
     let server = start_server();

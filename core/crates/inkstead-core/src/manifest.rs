@@ -37,6 +37,9 @@ use crate::util::safe_file_stem;
 /// Document id of the manifest.
 pub const MANIFEST_DOC: &str = "manifest";
 
+/// Prefix of the entry fields that hold a notebook asset's blob reference.
+const ASSET_PREFIX: &str = "asset:";
+
 /// A file's content on the sync server (SYN-18).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlobRef {
@@ -323,6 +326,42 @@ impl Manifest {
             }
             None => {
                 m.remove(txn, "blob");
+            }
+        })
+    }
+
+    /// The blob references of a notebook's assets, by `src`
+    /// (`assets/<hash>.<ext>`). Each asset is its own field of the entry,
+    /// `asset:<src>`, so devices adding different assets never overwrite
+    /// each other's.
+    pub(crate) fn assets(&self, id: &ItemId) -> BTreeMap<String, BlobRef> {
+        let txn = self.state.doc.transact();
+        let mut out = BTreeMap::new();
+        let Some(Out::YMap(m)) = self.entries.get(&txn, id.as_str()) else {
+            return out;
+        };
+        for (key, value) in m.iter(&txn) {
+            let Some(src) = key.strip_prefix(ASSET_PREFIX) else {
+                continue;
+            };
+            if let Out::Any(Any::Map(map)) = value
+                && let Some(Any::String(blob)) = map.get("id")
+            {
+                let size = match map.get("size") {
+                    Some(Any::Number(n)) => n.as_f64().unwrap_or(0.0) as u64,
+                    _ => 0,
+                };
+                out.insert(src.to_owned(), BlobRef { id: blob.to_string(), size });
+            }
+        }
+        out
+    }
+
+    /// Sets the blob references of assets of the notebook item `id`.
+    pub(crate) fn set_assets(&self, id: &ItemId, refs: &[(String, BlobRef)], origin_name: &str) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            for (src, blob) in refs {
+                m.insert(txn, format!("{ASSET_PREFIX}{src}"), blob_any(blob));
             }
         })
     }

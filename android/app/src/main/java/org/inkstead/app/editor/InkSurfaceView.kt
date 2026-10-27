@@ -436,7 +436,9 @@ class InkSurfaceView(
     // Scene
 
     private fun onSceneChanged() {
-        rebuildDry(force = false)
+        // Remote changes come through here, also the arrival of a picture's file.
+        val retry = images?.retryMissing() == true
+        rebuildDry(force = retry)
     }
 
     private fun onStateChanged() {
