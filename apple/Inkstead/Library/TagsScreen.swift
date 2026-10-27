@@ -126,7 +126,7 @@ struct RecentScreen: View {
                 }
             } else {
                 List(items) { entry in
-                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry, date: RecentActivity.date(for: entry)) }
+                    Button { store.open(entry, from: L10n.tr("Recent")) } label: { EntryRow(entry: entry) }
                         .buttonStyle(.plain)
                         .listRowBackground(colors.surface)
                 }

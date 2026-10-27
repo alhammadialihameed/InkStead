@@ -51,7 +51,8 @@ extension EntryKind {
     }
 }
 
-/// "12 items", the modified date, or the size, under a tile's name.
+/// "12 items", when it was last opened or edited, or the size, under a
+/// tile's name.
 struct EntryMeta: View {
     let entry: LibraryEntry
 
@@ -62,8 +63,35 @@ struct EntryMeta: View {
         case .file:
             Text(Int64(entry.size), format: .byteCount(style: .file))
         case .note, .notebook:
-            Text(entry.modified, format: .relative(presentation: .named))
+            ActivityText(entry: entry)
         }
+    }
+}
+
+/// When an item was last opened or edited here, as "now" or "3 minutes ago":
+/// the same time and wording as the Recent strip (`RecentActivity.date(for:)`),
+/// so a tile, a row and the strip never disagree. The time is read again
+/// whenever an item is opened or edited and every half minute, so the label
+/// does not keep its first rendering.
+struct ActivityText: View {
+    let entry: LibraryEntry
+
+    @Environment(\.locale) private var locale
+    @State private var activityRevision = 0
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            // Read in here so a tick or a change of activity relabels it.
+            let _ = activityRevision
+            Text(verbatim: Self.label(for: entry, now: context.date, locale: locale))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
+            activityRevision += 1
+        }
+    }
+
+    static func label(for entry: LibraryEntry, now: Date, locale: Locale, defaults: UserDefaults = .standard) -> String {
+        RecentTile.relative(RecentActivity.date(for: entry, defaults: defaults), to: now, locale: locale)
     }
 }
 
@@ -228,12 +256,11 @@ private struct FileArt: View {
     }
 }
 
-/// One row of the list view: icon, name, kind, date and size.
+/// One row of the list view: icon, name, kind, when it was last opened or
+/// edited ("5 minutes ago", like the Recent strip) and size.
 struct EntryRow: View {
     let entry: LibraryEntry
     var isDropTarget = false
-    /// Recent shows when the item was opened or edited, as "5 min ago" (item C2).
-    var date: Date?
 
     @Environment(\.inkColors) private var colors
 
@@ -251,11 +278,7 @@ struct EntryRow: View {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(entry.kind.title)
                     Text(verbatim: "·")
-                    if let date {
-                        Text(date, format: .relative(presentation: .named))
-                    } else {
-                        Text(entry.modified, format: .dateTime.day().month().year())
-                    }
+                    ActivityText(entry: entry)
                     if entry.kind == .note || entry.kind == .file {
                         Text(verbatim: "·")
                         Text(Int64(entry.size), format: .byteCount(style: .file))
@@ -286,11 +309,8 @@ struct EntryRow: View {
 /// The small tile of the Recent strip on the library home.
 struct RecentTile: View {
     let entry: LibraryEntry
-    /// When it was opened or edited here, not the file's date (item C2).
-    let activity: Date
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
@@ -309,14 +329,11 @@ struct RecentTile: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
-                // Relabelled every half minute, so "1 minute ago" doesn't stay.
-                // The string is made from the timeline's date: a Text with a date
-                // format keeps its first rendering.
-                TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(verbatim: Self.relative(activity, to: context.date, locale: locale))
-                        .font(.footnote)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                }
+                // When it was opened or edited here, not the file's date (item
+                // C2); the same label as the tiles and rows.
+                ActivityText(entry: entry)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
             }
             Spacer(minLength: 0)
         }
