@@ -8,9 +8,12 @@
 //! from it, and every change is kept in a per-device log under
 //! `.inkstead/crdt/`.
 
+pub mod bases;
 pub mod book;
 pub mod cache;
+pub mod capture;
 pub mod crdt;
+pub mod daily;
 pub mod doc;
 pub mod docann;
 pub mod document;
@@ -33,9 +36,13 @@ pub mod pdf;
 pub mod penbox;
 mod relink;
 mod remote;
+pub mod render;
 pub mod resolve;
+pub mod slides;
 pub mod sync;
+pub mod tasks;
 pub mod template;
+pub mod templates;
 pub mod text;
 pub mod trash;
 pub mod tree;

@@ -38,8 +38,11 @@ struct MarkdownTheme {
     var danger: UIColor
     /// Font size multiplier from Dynamic Type.
     var scale: CGFloat
+    /// Dark appearance, for rendered formulas, diagrams and code colors.
+    var isDark: Bool
 
-    init(colors: Tokens.Color, scale: CGFloat = 1) {
+    init(colors: Tokens.Color, scale: CGFloat = 1, dark: Bool = false) {
+        isDark = dark
         text = UIColor(colors.onSurface)
         muted = UIColor(colors.onSurfaceMuted)
         faded = UIColor(colors.onSurfaceMuted).withAlphaComponent(0.22)
@@ -94,10 +97,15 @@ struct MarkdownTheme {
 /// every marker; live mode fades the markers (`syntax` spans) on every line
 /// except the one with the cursor, like Obsidian's live preview.
 enum MarkdownStyler {
-    static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?, theme: MarkdownTheme) {
+    /// Styles the whole text. With `blocks`, the rich blocks of M6 get their
+    /// decorations too; the returned ranges are hidden under overlay views or
+    /// a folded callout and stay hidden on cursor moves.
+    @discardableResult
+    static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?,
+                      theme: MarkdownTheme, blocks: RichBlockInput? = nil) -> [NSRange] {
         let text = storage.string as NSString
         let whole = NSRange(location: 0, length: text.length)
-        guard whole.length > 0 else { return }
+        guard whole.length > 0 else { return [] }
 
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -125,16 +133,24 @@ enum MarkdownStyler {
             guard range.length > 0 else { continue }
             apply(span, range: range, storage: storage, mode: mode, theme: theme)
         }
-        fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true)
+        var hidden: [NSRange] = []
+        if let blocks {
+            hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme)
+        }
+        fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
+        return hidden
     }
 
     /// Updates only the marker colors, for a cursor move in live mode.
-    static func fadeSyntax(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?, theme: MarkdownTheme, inEditing: Bool = false) {
+    static func fadeSyntax(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?, theme: MarkdownTheme,
+                           inEditing: Bool = false, hidden: [NSRange] = []) {
         let whole = NSRange(location: 0, length: storage.length)
         if !inEditing { storage.beginEditing() }
         for span in spans where span.kind == .syntax {
             let range = clamp(span.range, to: whole)
             guard range.length > 0 else { continue }
+            // Markers under an overlay or inside a folded callout stay clear.
+            if hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }) { continue }
             let onCursorLine = cursorLine.map { NSIntersectionRange($0, range).length > 0 || NSLocationInRange(range.location, NSRange(location: $0.location, length: $0.length + 1)) } ?? false
             let color = mode == .live && !onCursorLine ? theme.faded : theme.muted
             storage.addAttribute(.foregroundColor, value: color, range: range)
@@ -193,6 +209,23 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
         case .syntax:
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        // M6: blocks are styled by RichBlockStyler; the spans give the markers their color.
+        case .mathBlock:
+            storage.addAttribute(.font, value: theme.mono(Tokens.TypeSize.code), range: range)
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+        case .mermaid, .codeLang:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        case .callout, .div, .columnBreak:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+        case .slideBreak:
+            storage.addAttribute(.foregroundColor, value: theme.accent, range: range)
+            storage.addAttribute(.font, value: theme.mono(Tokens.TypeSize.code, weight: .semibold), range: range)
+        case .speakerNote:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+            addTrait(.traitItalic, storage: storage, range: range)
+        case .taskField:
+            storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
+            storage.addAttribute(.font, value: theme.serif(Tokens.TypeSize.caption, weight: .regular), range: range)
         }
     }
 

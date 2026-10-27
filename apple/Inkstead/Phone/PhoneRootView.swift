@@ -40,7 +40,22 @@ struct PhoneRootView: View {
             }
             Tab("Tasks", systemImage: LibrarySection.tasks.systemImage, value: PhoneTab.tasks) {
                 NavigationStack {
-                    PlaceholderScreen(section: .tasks)
+                    KnowledgePlaceScreen(place: KnowledgePlace.tasks)
+                        .toolbar {
+                            // M6: todo.txt and calendar.txt from the Tasks tab.
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Menu {
+                                    NavigationLink { KnowledgePlaceScreen(place: KnowledgePlace.todo) } label: {
+                                        KLabel("todo.txt", systemImage: "text.badge.checkmark")
+                                    }
+                                    NavigationLink { KnowledgePlaceScreen(place: KnowledgePlace.calendar) } label: {
+                                        KLabel("calendar.txt", systemImage: "calendar")
+                                    }
+                                } label: {
+                                    Image(systemName: "ellipsis.circle")
+                                }
+                            }
+                        }
                 }
                 .libraryToast(store)
             }
@@ -53,6 +68,8 @@ struct PhoneRootView: View {
             }
         }
         .libraryChrome(store)
+        // M6: `inkstead://tasks` shows the Tasks tab.
+        .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil
@@ -103,11 +120,8 @@ struct TodayView: View {
                 Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
-                ContentUnavailableView {
-                    Label("Nothing for today yet", systemImage: "sun.max")
-                } description: {
-                    Text("Recent notes, cards due and today's tasks show up here.")
-                }
+                // M6: today's note, quick capture, tasks and agenda.
+                TodayKnowledgeView(embedded: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Tokens.Spacing.s4)

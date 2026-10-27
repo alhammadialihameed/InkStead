@@ -51,6 +51,11 @@ struct TabletRootView: View {
             selection = folder.isEmpty ? .section(.allNotes) : .folder(folder)
             compactColumn = .detail
         }
+        // M6: `inkstead://tasks` shows the Tasks place.
+        .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in
+            selection = .section(.tasks)
+            compactColumn = .detail
+        }
         .sheet(item: $settingsSheet) { sheet in
             SettingsView(page: sheet.page)
                 .environment(store)

@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
+import { image } from '@kit.ImageKit';
+import { resourceManager } from '@kit.LocalizationKit';
 import { KeyboardAvoidMode, LengthMetrics, promptAction } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, MdSpan, NoteProperty } from 'libinkstead_ohos.so';
+import {
+  CalloutType,
+  LibraryItem,
+  MdSpan,
+  NaturalDate,
+  NoteProperty,
+  TaskFields,
+  TemplateResult
+} from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, firstStrongIsRtl, folderOf, isolate } from '../common/Format';
@@ -39,12 +49,84 @@ import {
 import { NoteInfo } from './NoteInfo';
 import { NoteSession } from './NoteSession';
 import { parseReadingLink, ReadingLink, readingDocument } from './ReadingPage';
+import { pasteboard } from '@kit.BasicServicesKit';
+import { util } from '@kit.ArkTS';
+import { setStubCodeTheme } from '../core/StubMarkdown';
+import { KIcons } from '../knowledge/KnowledgeIcons';
+import { Knowledge, parseNaturalDate } from '../knowledge/KnowledgeCore';
+import { KnowledgeKeys, settingBool, settingString } from '../knowledge/KnowledgeSettings';
+import { TemplatePicker } from '../knowledge/TemplatePicker';
+import { isoOfMs, langOf, shortDateLabel } from '../knowledge/Dates';
+import { diffText, isChecklist, lineBounds, lineOfOffset, TextChange, toggleChecklistLine } from '../knowledge/TextEdits';
+import { PresentationView } from '../slides/PresentationView';
+import { TaskDatePicker } from '../tasks/TaskDatePicker';
+import { formatFields, parseTaskLine, ParsedTask, rewriteTaskLine, toggleTaskLine } from '../tasks/TaskLine';
+import { blockSource, OffsetMap } from './BlockModel';
+import { blockPicture } from './BlockPictures';
+import { BUILTIN_CALLOUTS, calloutSnippet } from './Callouts';
+import { InkBlockHost, InkBlockRequest } from './InkBlockHost';
+import { LiveBlocks, PictureJob } from './LiveBlocks';
+import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
+import { RenderHost } from './RenderHost';
+import { RenderedPicture, RenderService } from './RenderService';
 
 const RESTYLE_DELAY_MS = 150;
 const INFO_WIDTH = 320;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
 const HIDDEN_COLOR = '#00000000';
+const REFOLD_DELAY_MS = 60;
+
+let katexCssCache: string | undefined = undefined;
+
+/**
+ * KaTeX's stylesheet for the reading view, read once from the packaged vendor copy with its font
+ * URLs pointed at the rawfile folder; '' when the render assets are not packaged.
+ */
+function katexCss(): string {
+  if (katexCssCache !== undefined) {
+    return katexCssCache;
+  }
+  let css = '';
+  try {
+    const mgr: resourceManager.ResourceManager = getContext().resourceManager;
+    const bytes = mgr.getRawFileContentSync('render/vendor/katex/katex.min.css');
+    const out = util.TextDecoder.create('utf-8').decodeToString(bytes);
+    css = out.replace(/url\((['"]?)fonts\//g, 'url($1resource://rawfile/render/vendor/katex/fonts/');
+  } catch (e) {
+    css = '';
+  }
+  katexCssCache = css;
+  return css;
+}
+
+@Builder
+function noInkEditor(req: InkBlockRequest) {
+  Column() {
+  }
+}
+
+const NO_INK_EDITOR: WrappedBuilder<[InkBlockRequest]> = wrapBuilder(noInkEditor);
+
+/** An entry of the Insert menu (MD-13 to MD-17). */
+class InsertAction {
+  id: string;
+  label: Resource;
+
+  constructor(id: string, label: Resource) {
+    this.id = id;
+    this.label = label;
+  }
+}
+
+const INSERT_ACTIONS: InsertAction[] = [
+  new InsertAction('math', $r('app.string.kn_insert_math')),
+  new InsertAction('mermaid', $r('app.string.kn_insert_diagram')),
+  new InsertAction('codeblock', $r('app.string.kn_insert_code')),
+  new InsertAction('columns', $r('app.string.kn_insert_columns')),
+  new InsertAction('template', $r('app.string.kn_insert_template')),
+  new InsertAction('date', $r('app.string.kn_insert_today'))
+];
 
 /** A button of the formatting bar. */
 class FormatAction {
@@ -114,6 +196,16 @@ export struct MarkdownEditor {
   @State pickerQuery: string = '';
   @State pickerOpen: boolean = false;
   @State renaming: boolean = false;
+  // M6: rich blocks, templates, tasks, slides and handwriting blocks.
+  @State caretInCode: boolean = false;
+  @State caretTask: boolean = false;
+  @State dateHint: string = '';
+  @State templateSheet: boolean = false;
+  @State dateSheet: boolean = false;
+  @State dateFields: TaskFields = { priority: 0 };
+  @State presenting: boolean = false;
+  @State inkSheet: boolean = false;
+  @State inkRequest: InkBlockRequest = new InkBlockRequest('', '', '', 0);
 
   private session: NoteSession = new NoteSession();
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
@@ -128,6 +220,15 @@ export struct MarkdownEditor {
   /** Caret to restore when the editor is rebuilt after a view change, or -1. */
   private resumeCaret: number = -1;
   private remoteListener: number = -1;
+  private live: LiveBlocks = new LiveBlocks();
+  private renderListener: number = -1;
+  private refoldTimer: number = -1;
+  private snapshotting: boolean = false;
+  private pictureJobs: PictureJob[] = [];
+  private readingTimer: number = -1;
+  private pendingDate: NaturalDate | undefined = undefined;
+  private pendingDateLine: number = -1;
+  private inkWrapped: WrappedBuilder<[InkBlockRequest]> = NO_INK_EDITOR;
 
   aboutToAppear(): void {
     try {
@@ -137,11 +238,16 @@ export struct MarkdownEditor {
     }
     this.load();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
+    this.renderListener = RenderService.shared().addListener((key: string) => this.onRendered(key));
   }
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    RenderService.shared().removeListener(this.renderListener);
+    RenderService.shared().clearQueue();
     clearTimeout(this.restyleTimer);
+    clearTimeout(this.refoldTimer);
+    clearTimeout(this.readingTimer);
     this.session.close();
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
@@ -161,6 +267,8 @@ export struct MarkdownEditor {
   }
 
   onLook(): void {
+    this.live.reset();
+    this.live.dark = this.isDark();
     this.refresh(false);
   }
 
@@ -172,6 +280,8 @@ export struct MarkdownEditor {
     this.mode = AppSettings.viewFor(this.notePath);
     this.pickerOpen = false;
     this.resumeCaret = -1;
+    this.live.attach(Knowledge.of(getContext(this)), this.session.path);
+    this.live.dark = this.isDark();
     LibraryApi.of(getContext(this)).markOpened(this.notePath);
     SyncCenter.setPosition(this.session.path, undefined);
     this.refresh(true);
@@ -179,6 +289,9 @@ export struct MarkdownEditor {
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
+      // The hidden render page of formulas and diagrams (Q-MD-3), behind everything.
+      RenderHost({ dark: this.isDark() })
+        .position({ x: 0, y: 0 })
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
@@ -231,6 +344,38 @@ export struct MarkdownEditor {
           this.infoSheet = false;
         }
       })
+      .bindSheet($$this.templateSheet, this.templateSheetContent(), {
+        height: SheetSize.MEDIUM,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.kn_insert_template') },
+        onDisappear: () => {
+          this.templateSheet = false;
+        }
+      })
+      .bindSheet($$this.dateSheet, this.dateSheetContent(), {
+        height: SheetSize.LARGE,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.dateSheet = false;
+        }
+      })
+      .bindSheet($$this.inkSheet, this.inkSheetContent(), {
+        height: SheetSize.LARGE,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.inkSheet = false;
+        }
+      })
+
+      if (this.presenting) {
+        PresentationView({
+          notePath: this.session.path,
+          noteText: this.session.text,
+          onClose: () => {
+            this.presenting = false;
+          }
+        })
+      }
 
       if (this.renaming) {
         NamePrompt({
@@ -320,6 +465,11 @@ export struct MarkdownEditor {
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.more'))
       .bindMenu(this.moreMenu())
+      .keyboardShortcut('t', [ModifierKey.CTRL], () => {
+        if (this.mode !== 'reading') {
+          this.templateSheet = true;
+        }
+      })
       .id('noteMore')
     }
     .width('100%')
@@ -362,6 +512,19 @@ export struct MarkdownEditor {
   @Builder
   moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.kn_insert_template') })
+        .enabled(this.mode !== 'reading')
+        .onClick(() => {
+          this.templateSheet = true;
+        })
+      MenuItem({ content: $r('app.string.kn_present') })
+        .onClick(() => this.present())
+      if (this.isDaily()) {
+        MenuItem({ content: $r('app.string.kn_previous_daily') })
+          .onClick(() => this.openAdjacentDaily(-1))
+        MenuItem({ content: $r('app.string.kn_next_daily') })
+          .onClick(() => this.openAdjacentDaily(1))
+      }
       MenuItem({ content: $r('app.string.rename') })
         .onClick(() => {
           this.renaming = true;
@@ -428,7 +591,8 @@ export struct MarkdownEditor {
         this.richReady = true;
         this.applyStyledText(this.resumeCaret >= 0 ? this.resumeCaret : this.initialCaret());
       })
-      .onSelectionChange((range: RichEditorRange) => this.onCaretMoved(range.start ?? 0))
+      .onSelectionChange((range: RichEditorRange) => this.onCaretMoved(this.live.map.toText(range.start ?? 0)))
+      .onAreaChange((oldArea: Area, newArea: Area) => this.onEditorWidth(Number(newArea.width)))
       .id('noteEditor')
   }
 
@@ -479,6 +643,7 @@ export struct MarkdownEditor {
             .onClick(() => this.format(a.id))
             .id(`fmt-${a.id}`)
         }, (a: FormatAction) => a.id)
+        this.knowledgeButtons()
       }
       .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
     }
@@ -489,6 +654,118 @@ export struct MarkdownEditor {
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: { top: 1 }, color: this.c().outline })
     .id('formatBar')
+  }
+
+  /** Insert menu, callouts, and the buttons that depend on where the caret is. */
+  @Builder
+  knowledgeButtons() {
+    if (this.dateHint.length > 0) {
+      Button(this.dateHint, { type: ButtonType.Capsule, stateEffect: true })
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onAccentContainer)
+        .backgroundColor(this.c().accentContainer)
+        .height(Size.hitTarget - Spacing.s2)
+        .accessibilityText($r('app.string.kn_use_date', this.dateHint))
+        .onClick(() => this.acceptDateHint())
+        .id('fmt-datehint')
+    }
+    if (this.caretTask) {
+      this.iconButton(KIcons.calendar, $r('app.string.kn_task_dates'), 'fmt-taskdate', () => this.openDateSheet())
+    }
+    if (this.caretInCode) {
+      this.iconButton(KIcons.copy, $r('app.string.kn_copy_code'), 'fmt-copycode', () => this.copyCode())
+    }
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({ path: KIcons.info, color: this.c().onSurface, iconSize: 20 })
+    }
+    .backgroundColor(Color.Transparent)
+    .borderRadius(Radius.m)
+    .height(Size.hitTarget)
+    .width(Size.hitTarget)
+    .accessibilityText($r('app.string.kn_insert_callout'))
+    .bindMenu(this.calloutMenu())
+    .id('fmt-callout')
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 20 })
+    }
+    .backgroundColor(Color.Transparent)
+    .borderRadius(Radius.m)
+    .height(Size.hitTarget)
+    .width(Size.hitTarget)
+    .accessibilityText($r('app.string.kn_insert'))
+    .bindMenu(this.insertMenu())
+    .id('fmt-insert')
+  }
+
+  @Builder
+  iconButton(icon: string, label: Resource, id: string, action: () => void) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 20 })
+    }
+    .backgroundColor(Color.Transparent)
+    .borderRadius(Radius.m)
+    .height(Size.hitTarget)
+    .width(Size.hitTarget)
+    .accessibilityText(label)
+    .onClick(action)
+    .id(id)
+  }
+
+  @Builder
+  calloutMenu() {
+    Menu() {
+      ForEach(BUILTIN_CALLOUTS, (t: CalloutType) => {
+        MenuItem({ content: t.name.charAt(0).toUpperCase() + t.name.substring(1) })
+          .onClick(() => this.insertCallout(t.name))
+      }, (t: CalloutType) => t.name)
+    }
+  }
+
+  @Builder
+  insertMenu() {
+    Menu() {
+      ForEach(INSERT_ACTIONS, (a: InsertAction) => {
+        MenuItem({ content: a.label })
+          .onClick(() => this.insertBlock(a.id))
+      }, (a: InsertAction) => a.id)
+      if (InkBlockHost.canCreate()) {
+        MenuItem({ content: $r('app.string.kn_insert_ink') })
+          .onClick(() => this.insertBlock('ink'))
+      }
+    }
+  }
+
+  @Builder
+  templateSheetContent() {
+    TemplatePicker({
+      mode: 'insert',
+      notePath: this.session.path,
+      noteTitle: this.title,
+      onInserted: (result: TemplateResult) => this.insertTemplateResult(result),
+      onCancel: () => {
+        this.templateSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  dateSheetContent() {
+    TaskDatePicker({
+      fields: this.dateFields,
+      onDone: (fields: TaskFields) => this.applyTaskFields(fields),
+      onCancel: () => {
+        this.dateSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  inkSheetContent() {
+    Column() {
+      this.inkWrapped.builder(this.inkRequest)
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -565,7 +842,7 @@ export struct MarkdownEditor {
     if (this.mode === 'reading') {
       this.loadReading();
     } else if (this.richReady) {
-      const caret = fromLoad ? this.initialCaret() : this.rich.getCaretOffset();
+      const caret = fromLoad ? this.initialCaret() : this.caretText();
       this.applyStyledText(caret);
     }
   }
@@ -620,12 +897,128 @@ export struct MarkdownEditor {
     this.pushParagraphStyles(text, styles);
     this.applying = true;
     try {
-      this.rich.setStyledString(new MutableStyledString(text, styles));
-      this.rich.setCaretOffset(c);
+      const ms = new MutableStyledString(text, styles);
+      for (const st of this.live.codeStyles(text, this.isDark(), 0)) {
+        ms.setStyle(st);
+      }
+      if (this.mode === 'live') {
+        this.live.plan(text, this.spans, c);
+        this.live.applyFolds(ms);
+      } else {
+        this.live.map = new OffsetMap([]);
+      }
+      this.rich.setStyledString(ms);
+      this.rich.setCaretOffset(this.live.map.toDisplay(c));
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'setStyledString failed: %{public}s', errorText(e));
     }
     this.applying = false;
+    this.updateCaretState(c);
+    if (this.mode === 'live') {
+      this.requestPictures();
+    }
+  }
+
+  // Rich blocks in the live view (MD-13 to MD-19)
+
+  private isDark(): boolean {
+    return this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+  }
+
+  /** The caret as an offset in the note's text (the editor may show blocks as pictures). */
+  private caretText(): number {
+    return this.live.map.toText(this.rich.getCaretOffset());
+  }
+
+  private selectionText(): number[] {
+    const caret = this.rich.getCaretOffset();
+    const sel = this.rich.getSelection();
+    return [this.live.map.toText(sel.start ?? caret), this.live.map.toText(sel.end ?? caret)];
+  }
+
+  private onEditorWidth(width: number): void {
+    const w = Math.max(200, Math.min(READABLE_WIDTH, width) - Spacing.s6 * 2);
+    if (Math.abs(w - this.live.width) < 8) {
+      return;
+    }
+    this.live.width = w;
+    this.live.reset();
+    if (this.richReady && this.mode === 'live') {
+      this.applyStyledText(this.caretText());
+    }
+  }
+
+  /** Starts drawing the pictures still missing; formulas and diagrams come back through onRendered. */
+  private requestPictures(): void {
+    const jobs = this.live.requestMissing(this.session.text, this.spans, this.c());
+    for (const j of jobs) {
+      this.pictureJobs.push(j);
+    }
+    this.snapshotNext();
+  }
+
+  private snapshotNext(): void {
+    if (this.snapshotting || this.pictureJobs.length === 0) {
+      return;
+    }
+    const job = this.pictureJobs.shift() as PictureJob;
+    this.snapshotting = true;
+    const ui = this.getUIContext();
+    try {
+      ui.getComponentSnapshot().createFromBuilder(() => {
+        blockPicture(job.data)
+      }, 50, job.data.kind === 'inkblock').then((pixels: image.PixelMap) => {
+        const info = pixels.getImageInfoSync();
+        this.live.store(job.key, new RenderedPicture(pixels, ui.px2vp(info.size.width), ui.px2vp(info.size.height)));
+        this.snapshotting = false;
+        this.scheduleRefold();
+        this.snapshotNext();
+      }).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'block picture failed: %{public}s', e.message);
+        this.live.failed(job.key);
+        this.snapshotting = false;
+        this.snapshotNext();
+      });
+    } catch (e) {
+      this.live.failed(job.key);
+      this.snapshotting = false;
+    }
+  }
+
+  private onRendered(key: string): void {
+    if (this.mode === 'reading') {
+      clearTimeout(this.readingTimer);
+      this.readingTimer = setTimeout(() => this.loadReading(), 250);
+      return;
+    }
+    if (this.mode === 'live') {
+      this.scheduleRefold();
+    }
+  }
+
+  /** Shows newly drawn pictures, unless the person is typing (the restyle after typing will). */
+  private scheduleRefold(): void {
+    clearTimeout(this.refoldTimer);
+    this.refoldTimer = setTimeout(() => {
+      if (this.richReady && this.mode === 'live' && !this.applying) {
+        const caret = this.caretText();
+        if (this.live.signature(this.session.text, this.spans, caret) !== this.live.currentSignature()) {
+          this.applyStyledText(caret);
+        }
+      }
+    }, REFOLD_DELAY_MS);
+  }
+
+  /** Which caret-dependent buttons the format bar shows. */
+  private updateCaretState(caret: number): void {
+    const text = this.session.text;
+    this.caretInCode = this.live.codeAt(text, caret) !== undefined;
+    const b = lineBounds(text, caret);
+    this.caretTask = parseTaskLine(text.substring(b[0], b[1])) !== undefined;
+    if (this.pendingDate !== undefined && lineOfOffset(text, caret) !== this.pendingDateLine) {
+      this.pendingDate = undefined;
+      this.dateHint = '';
+    }
   }
 
   private fontStyle(start: number, end: number, style: RunStyle): StyleOptions {
@@ -714,8 +1107,21 @@ export struct MarkdownEditor {
     if (!this.webReady) {
       return;
     }
-    const body = markdownHtml(this.session.text, this.session.path);
-    const html = readingDocument(body, this.c(), AppSettings.languageTag(), this.layoutRtl);
+    setStubCodeTheme(this.isDark());
+    const theme = this.isDark() ? 'dark' : 'light';
+    const service = RenderService.shared();
+    const raw = markdownHtml(this.session.text, this.session.path);
+    const body = fillRendered(raw, theme, (key: string) => {
+      const r = service.output(key);
+      return r === undefined ? '' : r.output;
+    });
+    const colors = this.c();
+    const mt = mermaidTheme(colors.surface, colors.onSurface, colors.outline, colors.accentContainer,
+      colors.surfaceSunken);
+    for (const job of collectJobs(body, theme)) {
+      service.request(job.kind, job.source, job.display, this.isDark(), '{}', mt, 0, false);
+    }
+    const html = readingDocument(body, this.c(), AppSettings.languageTag(), this.layoutRtl, katexCss());
     const root = libraryRootPath();
     const folder = folderOf(this.session.path);
     const base = root.length > 0 ? `file://${root}/${folder.length > 0 ? folder + '/' : ''}` : '';
@@ -745,10 +1151,10 @@ export struct MarkdownEditor {
       this.refresh(false);
       return;
     }
-    const caret = this.rich.getCaretOffset();
-    const sel = this.rich.getSelection();
-    const selStart = sel.start ?? caret;
-    const selEnd = sel.end ?? caret;
+    const caret = this.caretText();
+    const sel = this.selectionText();
+    const selStart = sel[0];
+    const selEnd = sel[1];
     const text = this.session.text;
     this.spans = markdownSpans(text);
     this.props = noteProperties(text);
@@ -758,7 +1164,8 @@ export struct MarkdownEditor {
     this.applyStyledText(shiftCaret(caret, edits));
     if (selStart !== selEnd) {
       try {
-        this.rich.setSelection(shiftCaret(selStart, edits), shiftCaret(selEnd, edits));
+        this.rich.setSelection(this.live.map.toDisplay(shiftCaret(selStart, edits)),
+          this.live.map.toDisplay(shiftCaret(selEnd, edits)));
       } catch (e) {
         // The caret is already in place; losing the selection is acceptable.
       }
@@ -769,9 +1176,13 @@ export struct MarkdownEditor {
     if (this.applying) {
       return true;
     }
-    const start = value.range.start ?? 0;
-    const end = value.range.end ?? start;
-    this.session.replace(Math.min(start, end), Math.abs(end - start), value.replacementString.getString());
+    const ds = value.range.start ?? 0;
+    const de = value.range.end ?? ds;
+    const start = this.live.map.toText(Math.min(ds, de));
+    const end = this.live.map.toText(Math.max(ds, de));
+    const insert = value.replacementString.getString();
+    this.session.replace(start, end - start, insert);
+    this.live.shift(start, end - start, insert.length);
     this.canUndo = this.session.canUndo();
     this.canRedo = this.session.canRedo();
     return true;
@@ -781,8 +1192,9 @@ export struct MarkdownEditor {
     if (this.applying) {
       return;
     }
-    const caret = after.end ?? this.rich.getCaretOffset();
+    const caret = this.live.map.toText(after.end ?? this.rich.getCaretOffset());
     this.updateLinkQuery(caret);
+    this.suggestDate(caret);
     clearTimeout(this.restyleTimer);
     this.restyleTimer = setTimeout(() => this.restyleAfterTyping(), RESTYLE_DELAY_MS);
   }
@@ -793,20 +1205,34 @@ export struct MarkdownEditor {
     }
     // The editor is what the person sees; if the note drifted (input method quirks), follow it.
     const shown = this.rich.getStyledString().getString();
-    if (shown !== this.session.text) {
-      this.session.setText(shown);
+    const rebuilt = this.live.map.isEmpty() ? shown : this.live.map.textFrom(shown, this.session.text);
+    if (rebuilt !== undefined && rebuilt !== this.session.text) {
+      this.session.setText(rebuilt);
     }
     this.refresh(false);
   }
 
   private onCaretMoved(caret: number): void {
-    if (this.applying || this.mode !== 'live') {
+    if (this.applying) {
+      return;
+    }
+    this.updateCaretState(caret);
+    if (this.mode !== 'live') {
+      return;
+    }
+    const ink = this.live.inkBlockAt(caret);
+    if (ink !== undefined && InkBlockHost.editor !== null && !this.inkSheet) {
+      // MD-18: a tap on a handwriting block opens it for drawing instead of showing its embed line.
+      this.inkWrapped = InkBlockHost.editor as WrappedBuilder<[InkBlockRequest]>;
+      this.inkRequest = new InkBlockRequest(this.session.path, ink.svgPath, ink.inkjPath, this.live.width);
+      this.inkSheet = true;
       return;
     }
     const next = activeRangeAt(this.session.text, caret, this.spans);
-    if (next.start !== this.active.start || next.end !== this.active.end) {
+    const refold = this.live.signature(this.session.text, this.spans, caret) !== this.live.currentSignature();
+    if (refold || next.start !== this.active.start || next.end !== this.active.end) {
       clearTimeout(this.restyleTimer);
-      this.restyleTimer = setTimeout(() => this.applyStyledText(this.rich.getCaretOffset()), 30);
+      this.restyleTimer = setTimeout(() => this.applyStyledText(this.caretText()), 30);
     }
   }
 
@@ -822,7 +1248,7 @@ export struct MarkdownEditor {
   }
 
   private undoRedo(back: boolean): void {
-    const caret = this.richReady ? this.rich.getCaretOffset() : 0;
+    const caret = this.richReady ? this.caretText() : 0;
     if (back ? this.session.undo() : this.session.redo()) {
       this.spans = markdownSpans(this.session.text);
       this.refresh(false);
@@ -835,10 +1261,10 @@ export struct MarkdownEditor {
       return;
     }
     const text = this.session.text;
-    const sel = this.rich.getSelection();
-    const caret = this.rich.getCaretOffset();
-    const s = sel.start ?? caret;
-    const e = sel.end ?? caret;
+    const sel = this.selectionText();
+    const caret = this.caretText();
+    const s = sel[0];
+    const e = sel[1];
     switch (id) {
       case 'h1':
         this.applyEdit(togglePrefix(text, caret, '# '));
@@ -866,7 +1292,7 @@ export struct MarkdownEditor {
         break;
       case 'wikilink':
         this.applyEdit(wrapSelection(text, s, e, '[[', ']]'));
-        this.updateLinkQuery(this.rich.getCaretOffset());
+        this.updateLinkQuery(this.caretText());
         break;
       case 'link':
         this.applyEdit(wrapSelection(text, s, e, '[', '](https://)'));
@@ -925,7 +1351,7 @@ export struct MarkdownEditor {
     switch (kind) {
       case 'taskopen':
       case 'taskdone':
-        this.applyEdit(new LineEdit(start + 1, 1, kind === 'taskopen' ? 'x' : ' ', this.rich.getCaretOffset()));
+        this.toggleTask(start, kind === 'taskopen');
         break;
       case 'wikilink':
       case 'embed':
@@ -1022,6 +1448,222 @@ export struct MarkdownEditor {
     }
   }
 
+  // M6 actions: blocks, templates, tasks, slides
+
+  private insertAtLine(snippet: string, caretInSnippet: number): void {
+    const text = this.session.text;
+    const caret = this.caretText();
+    const b = lineBounds(text, caret);
+    const lineEmpty = text.substring(b[0], b[1]).trim().length === 0;
+    const at = lineEmpty ? b[0] : b[1];
+    const lead = lineEmpty ? '' : '\n';
+    const insert = `${lead}${snippet}`;
+    this.applyEdit(new LineEdit(at, lineEmpty ? b[1] - b[0] : 0, insert, at + lead.length + caretInSnippet));
+  }
+
+  private insertCallout(type: string): void {
+    const snippet = calloutSnippet(type, '');
+    this.insertAtLine(snippet, snippet.length);
+  }
+
+  private insertBlock(id: string): void {
+    switch (id) {
+      case 'math':
+        this.insertAtLine('$$\n\n$$', 3);
+        break;
+      case 'mermaid':
+        this.insertAtLine('```mermaid\ngraph TD\n  A --> B\n```', 19);
+        break;
+      case 'codeblock':
+        this.insertAtLine('```\n\n```', 3);
+        break;
+      case 'columns':
+        this.insertAtLine(':::: columns\n::: column\n\n:::\n::: column\n\n:::\n::::', 24);
+        break;
+      case 'template':
+        this.templateSheet = true;
+        break;
+      case 'date': {
+        const today = isoOfMs(Date.now());
+        const caret = this.caretText();
+        this.applyEdit(new LineEdit(caret, 0, today, caret + today.length));
+        break;
+      }
+      case 'ink':
+        this.insertInkBlock();
+        break;
+      default:
+        break;
+    }
+  }
+
+  private insertInkBlock(): void {
+    const create = InkBlockHost.create;
+    if (create === null) {
+      return;
+    }
+    this.session.saveNow();
+    try {
+      const embed = create(this.session.path);
+      this.insertAtLine(embed, embed.length);
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'ink block failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private insertTemplateResult(result: TemplateResult): void {
+    this.templateSheet = false;
+    if (result.warning !== undefined && result.warning !== null && result.warning.length > 0) {
+      this.toast(result.warning);
+    }
+    const caret = this.caretText();
+    const cur = result.cursor;
+    const inside = cur === undefined || cur === null ? result.text.length : cur;
+    this.applyEdit(new LineEdit(caret, 0, result.text, caret + inside));
+  }
+
+  /** MD-12: a note in the daily notes folder, or named like a date. */
+  private isDaily(): boolean {
+    const folder = settingString(appLibrary(getContext(this)), KnowledgeKeys.DAILY_FOLDER, 'Daily notes');
+    return (folder.length > 0 && this.session.path.startsWith(`${folder}/`)) || /^\d{4}-\d{2}-\d{2}/.test(this.title);
+  }
+
+  private openAdjacentDaily(step: number): void {
+    const item = Knowledge.of(getContext(this)).adjacentDaily(this.session.path, step);
+    if (item === undefined) {
+      this.toast(step < 0 ? $r('app.string.kn_no_earlier_daily') : $r('app.string.kn_no_later_daily'));
+      return;
+    }
+    this.openPath(item.path);
+  }
+
+  private present(): void {
+    this.session.saveNow();
+    this.presenting = true;
+  }
+
+  private copyCode(): void {
+    const text = this.session.text;
+    const b = this.live.codeAt(text, this.caretText());
+    if (b === undefined) {
+      return;
+    }
+    try {
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, blockSource(text, b));
+      pasteboard.getSystemPasteboard().setData(data).then(() => {
+        this.toast($r('app.string.kn_copied'));
+      }).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'copy failed: %{public}s', e.message);
+      });
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private dataviewTasks(): boolean {
+    return settingString(appLibrary(getContext(this)), KnowledgeKeys.TASKS_SYNTAX, 'tasks') === 'dataview';
+  }
+
+  /** LRN-01/02: a checklist moves checked items down; a task with fields gets ✅ and its next repeat. */
+  private toggleTask(start: number, check: boolean): void {
+    const text = this.session.text;
+    const caret = this.caretText();
+    const lineNo = lineOfOffset(text, start);
+    let next = text;
+    const lib = appLibrary(getContext(this));
+    if (isChecklist(text)) {
+      next = toggleChecklistLine(text, lineNo, settingBool(lib, KnowledgeKeys.CHECKLIST_MOVE, true));
+    } else {
+      const b = lineBounds(text, start);
+      const line = text.substring(b[0], b[1]);
+      const parsed: ParsedTask | undefined = parseTaskLine(line);
+      const hasFields = parsed !== undefined && formatFields(parsed.fields, '', false).length > 0;
+      if (hasFields) {
+        const lines = toggleTaskLine(line, isoOfMs(Date.now()), this.dataviewTasks());
+        next = text.substring(0, b[0]) + lines.join('\n') + text.substring(b[1]);
+      } else {
+        next = text.substring(0, start + 1) + (check ? 'x' : ' ') + text.substring(start + 2);
+      }
+    }
+    if (next === text) {
+      return;
+    }
+    const change: TextChange = diffText(text, next);
+    this.applyEdit(new LineEdit(change.start, change.removed, change.insert, Math.min(caret, next.length)));
+  }
+
+  private openDateSheet(): void {
+    const text = this.session.text;
+    const b = lineBounds(text, this.caretText());
+    const t = parseTaskLine(text.substring(b[0], b[1]));
+    if (t === undefined) {
+      return;
+    }
+    this.dateFields = t.fields;
+    this.dateSheet = true;
+  }
+
+  private applyTaskFields(fields: TaskFields): void {
+    this.dateSheet = false;
+    const text = this.session.text;
+    const caret = this.caretText();
+    const b = lineBounds(text, caret);
+    const line = text.substring(b[0], b[1]);
+    const next = rewriteTaskLine(line, fields, this.dataviewTasks());
+    if (next !== line) {
+      this.applyEdit(new LineEdit(b[0], b[1] - b[0], next, b[0] + next.length));
+    }
+  }
+
+  /** LRN-02 step 3: a date typed in words on a task line becomes a suggestion chip. */
+  private suggestDate(caret: number): void {
+    const text = this.session.text;
+    const b = lineBounds(text, caret);
+    const line = text.substring(b[0], b[1]);
+    const t = parseTaskLine(line);
+    if (t === undefined || !settingBool(appLibrary(getContext(this)), KnowledgeKeys.TASKS_NATURAL, true)) {
+      this.pendingDate = undefined;
+      this.dateHint = '';
+      return;
+    }
+    const lang = langOf(AppSettings.languageTag());
+    const found = parseNaturalDate(line.substring(0, caret - b[0]), lang, Date.now());
+    if (found === undefined || found.end !== caret - b[0]) {
+      this.pendingDate = undefined;
+      this.dateHint = '';
+      return;
+    }
+    this.pendingDate = {
+      start: found.start + b[0],
+      end: found.end + b[0],
+      date: found.date,
+      time: found.time,
+      recurrence: found.recurrence
+    };
+    this.pendingDateLine = lineOfOffset(text, caret);
+    const time = found.time !== undefined && found.time !== null ? ` ${found.time}` : '';
+    this.dateHint = `${shortDateLabel(found.date, lang)}${time}`;
+  }
+
+  private acceptDateHint(): void {
+    const d = this.pendingDate;
+    this.pendingDate = undefined;
+    this.dateHint = '';
+    if (d === undefined) {
+      return;
+    }
+    const time = d.time !== undefined && d.time !== null ? d.time : '';
+    const fields: TaskFields = {
+      due: d.date,
+      recurrence: d.recurrence,
+      reminder: time.length > 0 ? `${d.date} ${time}` : null,
+      priority: 0
+    };
+    const insert = formatFields(fields, '', this.dataviewTasks());
+    this.applyEdit(new LineEdit(d.start, d.end - d.start, insert, d.start + insert.length));
+  }
+
   // Other actions
 
   private setMode(mode: NoteView): void {
@@ -1030,7 +1672,7 @@ export struct MarkdownEditor {
     }
     this.session.saveNow();
     if (this.richReady) {
-      this.resumeCaret = this.rich.getCaretOffset();
+      this.resumeCaret = this.caretText();
     }
     this.richReady = false;
     this.webReady = false;
@@ -1066,7 +1708,7 @@ export struct MarkdownEditor {
       return;
     }
     if (this.richReady) {
-      this.rich.setCaretOffset(offset);
+      this.rich.setCaretOffset(this.live.map.toDisplay(offset));
     }
   }
 

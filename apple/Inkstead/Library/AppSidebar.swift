@@ -7,6 +7,8 @@ enum SidebarSelection: Hashable {
     case section(LibrarySection)
     case folder(String)
     case tag(String)
+    /// M6: Today, a saved task view, todo.txt or calendar.txt (see KnowledgePlace).
+    case knowledge(String)
 }
 
 /// The one app sidebar from design/app-frame.md: search field, Recent, Pinned,
@@ -35,6 +37,7 @@ struct AppSidebar: View {
                     foldersGroup
                     tagsGroup
                     group(LibrarySection.toolGroup)
+                    KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
                 }
                 .padding(.top, Tokens.Spacing.s2)
             }

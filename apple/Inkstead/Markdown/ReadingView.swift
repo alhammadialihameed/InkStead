@@ -85,6 +85,7 @@ struct ReadingView: UIViewRepresentable {
             let folder = URL.cachesDirectory.appendingPathComponent("Reading", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             ReadingPage.copyFonts(to: folder)
+            _ = ReadingRender.copyKatex(to: folder)
             let url = file ?? folder.appendingPathComponent(UUID().uuidString + ".html")
             file = url
             do {
@@ -143,8 +144,9 @@ enum ReadingPage {
         <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline';">
-        <style>\(css(colors))</style>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src file: data:; font-src file:; style-src 'unsafe-inline' file:;">
+        <link rel="stylesheet" href="katex/katex.min.css">
+        <style>\(css(colors))\(ReadingRender.css(colors))</style>
         </head>
         <body><article>\(body)</article></body>
         </html>

@@ -2,6 +2,8 @@
 
 import { LineHeight, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { readingFontCss } from '../design/ReadingFontCss';
+import { calloutIcon } from '../knowledge/KnowledgeIcons';
+import { BUILTIN_CALLOUTS } from './Callouts';
 
 /** '#AARRGGBB' (ArkUI order) to a CSS color. */
 export function cssColor(token: string): string {
@@ -21,7 +23,8 @@ export function cssColor(token: string): string {
  * takes its own direction from its first strong character (UI-08); code and math stay left to
  * right. No scripts run (JavaScript is off in the Web component too).
  */
-export function readingDocument(body: string, colors: ThemeColors, lang: string, rtl: boolean): string {
+export function readingDocument(body: string, colors: ThemeColors, lang: string, rtl: boolean,
+  extraCss: string = ''): string {
   const css = `${readingFontCss()}
 html, body { margin: 0; padding: 0; background: ${cssColor(colors.surface)}; }
 body { color: ${cssColor(colors.onSurface)}; font-family: "Inkstead Text", serif;
@@ -54,6 +57,8 @@ li.task, li:has(> input[type=checkbox]) { list-style: none; }
 input[type=checkbox] { accent-color: ${cssColor(colors.accent)}; margin-inline-end: 6px; }
 .embed, .internal-embed { display: block; border: 1px solid ${cssColor(colors.outline)}; border-radius: ${Radius.m}px;
   padding: ${Spacing.s3}px; margin: 1em 0; }
+${richBlocksCss(colors)}
+${extraCss}
 `;
   return `<!doctype html><html lang="${lang}" dir="${rtl ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head>` +
@@ -103,4 +108,72 @@ export function parseReadingLink(url: string): ReadingLink | undefined {
     return new ReadingLink('external', url);
   }
   return undefined;
+}
+
+function iconMask(path: string): string {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' ` +
+    `stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${path}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/**
+ * Callouts, columns, highlighted code, formulas and diagrams (MD-13 to MD-17), for the classes
+ * BlocksHtml and the core write. Code and formulas stay left to right in every language; columns
+ * follow the page direction; the callout icon sits at the start (the right in Arabic).
+ */
+export function richBlocksCss(colors: ThemeColors): string {
+  const icons: string[] = [];
+  const seen = new Set<string>();
+  for (const c of BUILTIN_CALLOUTS) {
+    if (!seen.has(c.icon)) {
+      seen.add(c.icon);
+      const mask = iconMask(calloutIcon(c.icon));
+      icons.push(`.callout-icon[data-icon="${c.icon}"] { -webkit-mask-image: ${mask}; mask-image: ${mask}; }`);
+    }
+  }
+  return `
+.callout { --callout-color: #027AFF; margin: 1em 0; border-radius: ${Radius.m}px; overflow: hidden;
+  border-inline-start: 3px solid var(--callout-color);
+  background: color-mix(in srgb, var(--callout-color) 10%, ${cssColor(colors.surface)}); }
+.callout-title { display: flex; align-items: center; gap: 8px; padding: ${Spacing.s2}px ${Spacing.s3}px;
+  font-weight: 600; color: var(--callout-color); cursor: default; list-style: none; unicode-bidi: plaintext; }
+summary.callout-title { cursor: pointer; }
+summary.callout-title::-webkit-details-marker { display: none; }
+summary.callout-title::after { content: ''; margin-inline-start: auto; width: 8px; height: 8px;
+  border-inline-end: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg);
+  transition: transform 120ms; }
+[dir="rtl"] summary.callout-title::after { transform: rotate(45deg); }
+details[open] > summary.callout-title::after { transform: rotate(45deg); }
+.callout-icon { flex: none; width: 18px; height: 18px; background: var(--callout-color);
+  -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+${icons.join('\n')}
+.callout-content { padding: 0 ${Spacing.s3}px ${Spacing.s2}px; }
+.callout-content > :first-child { margin-top: 0; }
+.callout-content > :last-child { margin-bottom: 0; }
+.columns { display: flex; gap: ${Spacing.s4}px; margin: 1em 0; }
+.column { min-width: 0; }
+.column > :first-child { margin-top: 0; }
+@media (max-width: 480px) { .columns { flex-direction: column; } }
+.fenced-div { margin: 1em 0; }
+pre.code { position: relative; direction: ltr; text-align: left; }
+pre.code code { display: block; white-space: pre; }
+pre.code.numbered code { counter-reset: line; }
+pre.code.numbered .line::before { counter-increment: line; content: counter(line); display: inline-block;
+  width: 2.5em; margin-inline-end: 1em; text-align: right; color: ${cssColor(colors.onSurfaceMuted)};
+  opacity: 0.7; user-select: none; -webkit-user-select: none; }
+pre.code[data-lang]::before { content: attr(data-lang); position: absolute; top: 4px; right: 8px;
+  font-size: ${TypeSize.caption}px; color: ${cssColor(colors.onSurfaceMuted)}; }
+pre.code.wrap code { white-space: pre-wrap; }
+.math:not([data-rendered]) { color: ${cssColor(colors.onSurfaceMuted)}; }
+div.math { display: block; text-align: center; margin: 1em 0; overflow-x: auto; }
+div.math:not([data-rendered]) { white-space: pre-wrap; text-align: left; }
+.math .katex { font-size: 1.1em; }
+.katex-error { color: ${cssColor(colors.danger)}; }
+.mermaid { margin: 1em 0; text-align: center; direction: ltr; overflow-x: auto; }
+.mermaid:not([data-rendered]) { white-space: pre-wrap; text-align: left; font-family: ui-monospace, monospace;
+  font-size: ${TypeSize.code}px; background: ${cssColor(colors.surfaceSunken)}; border-radius: ${Radius.m}px;
+  padding: ${Spacing.s3}px; }
+.mermaid svg { max-width: 100%; height: auto; }
+.base-block { border: 1px dashed ${cssColor(colors.outline)}; border-radius: ${Radius.m}px; padding: ${Spacing.s2}px; }
+`;
 }

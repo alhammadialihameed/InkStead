@@ -28,6 +28,10 @@ pub enum ItemKind {
     Note,
     /// Any other file.
     File,
+    /// M6: a plain text file kept as a text document like a note
+    /// (`todo.txt`, `calendar.txt`, other `.txt` and `.base` files). The
+    /// apps see it as a `File` and open it with `openNote`.
+    Text,
 }
 
 impl ItemKind {
@@ -37,6 +41,7 @@ impl ItemKind {
             ItemKind::Notebook => "notebook",
             ItemKind::Note => "note",
             ItemKind::File => "file",
+            ItemKind::Text => "text",
         }
     }
 
@@ -46,6 +51,7 @@ impl ItemKind {
             "notebook" => Some(ItemKind::Notebook),
             "note" => Some(ItemKind::Note),
             "file" => Some(ItemKind::File),
+            "text" => Some(ItemKind::Text),
             _ => None,
         }
     }
@@ -190,6 +196,8 @@ pub(crate) fn classify(
         }
     } else if name.ends_with(".md") {
         ItemKind::Note
+    } else if is_text_name(name) && looks_like_text(&dir.join(name)) {
+        ItemKind::Text
     } else {
         ItemKind::File
     })
@@ -283,7 +291,7 @@ impl Library {
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
             }
-            ItemKind::File => {}
+            ItemKind::File | ItemKind::Text => {}
         }
         Ok(item)
     }
@@ -437,7 +445,7 @@ impl Library {
             }
             ItemKind::Notebook => format!("{}.{NOTEBOOK_EXTENSION}", safe_file_stem(&new_name)),
             ItemKind::Folder => safe_file_stem(&new_name),
-            ItemKind::File => {
+            ItemKind::File | ItemKind::Text => {
                 let old = paths::name(&item.path);
                 let mut name = safe_file_stem(&new_name);
                 if let (_, Some(ext)) = paths::split_ext(old)
@@ -623,6 +631,41 @@ impl Library {
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
+    }
+}
+
+/// M6: file names kept as text documents (see [`ItemKind::Text`]).
+pub(crate) fn is_text_name(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    lower.ends_with(".txt") || lower.ends_with(".base")
+}
+
+/// M6: a `.txt` that holds binary data (not UTF-8, or with NUL bytes) stays
+/// a plain file. Only the start is read.
+pub(crate) fn looks_like_text(path: &Path) -> bool {
+    use std::io::Read;
+    let mut buf = Vec::with_capacity(64 * 1024);
+    let Ok(file) = fs::File::open(path) else {
+        return true;
+    };
+    if file.take(64 * 1024).read_to_end(&mut buf).is_err() {
+        return true;
+    }
+    if buf.contains(&0) {
+        return false;
+    }
+    match std::str::from_utf8(&buf) {
+        Ok(_) => true,
+        // Cut in the middle of a character at the end of the window.
+        Err(e) => e.error_len().is_none() && buf.len() == 64 * 1024,
+    }
+}
+
+impl ItemKind {
+    /// M6: true for the kinds whose content is a text document
+    /// (`md:<item id>`): notes and text files.
+    pub fn is_text_doc(&self) -> bool {
+        matches!(self, ItemKind::Note | ItemKind::Text)
     }
 }
 

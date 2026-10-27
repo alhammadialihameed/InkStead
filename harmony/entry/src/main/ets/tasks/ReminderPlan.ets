@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Reminder } from 'libinkstead_ohos.so';
+
+// Keeping the system's reminders in step with the library (LRN-02, reminders table in 06):
+// HarmonyOS allows 30 valid reminders per app; tasks get the next 25 and 5 stay free for the
+// study timer. The core hands over the list with stable ids; this works out what to cancel and
+// what to publish, and keeps the per-device state (scheduled ids, missed, snoozed) as JSON in
+// app-private preferences. Pure code, unit tested.
+
+export const HARMONY_REMINDER_LIMIT: number = 25;
+
+/** A reminder this device has published to the system. */
+export class Scheduled {
+  stableId: string = '';
+  /** The id reminderAgentManager returned. */
+  systemId: number = -1;
+  fireAtMs: number = 0;
+  taskId: string = '';
+}
+
+export class ReminderDiff {
+  cancel: Scheduled[] = [];
+  add: Reminder[] = [];
+  keep: Scheduled[] = [];
+}
+
+/** The next `limit` reminders after `nowMs`, by time. */
+export function upcoming(all: Reminder[], nowMs: number, limit: number): Reminder[] {
+  return all.filter((r: Reminder) => r.fireAtMs > nowMs)
+    .sort((a: Reminder, b: Reminder) => a.fireAtMs !== b.fireAtMs ? a.fireAtMs - b.fireAtMs : (a.id < b.id ? -1 : 1))
+    .slice(0, limit);
+}
+
+/** What to change so that the system has exactly `desired` (never the same reminder twice). */
+export function planReminders(desired: Reminder[], scheduled: Scheduled[]): ReminderDiff {
+  const diff = new ReminderDiff();
+  const wanted = new Set<string>(desired.map((r: Reminder) => r.id));
+  const have = new Set<string>();
+  for (const s of scheduled) {
+    if (wanted.has(s.stableId) && !have.has(s.stableId)) {
+      diff.keep.push(s);
+      have.add(s.stableId);
+    } else {
+      diff.cancel.push(s);
+    }
+  }
+  for (const r of desired) {
+    if (!have.has(r.id)) {
+      diff.add.push(r);
+    }
+  }
+  return diff;
+}
+
+/** Per-device reminder state (not synced; ARCHITECTURE keeps it out of the library). */
+export class ReminderState {
+  scheduled: Scheduled[] = [];
+  /** Stable ids handled with Done or Later, so they are not counted as missed. */
+  handled: string[] = [];
+  /** When the app last looked, to find reminders that fired while the device was off. */
+  lastCheckMs: number = 0;
+}
+
+export function encodeState(s: ReminderState): string {
+  return JSON.stringify(s);
+}
+
+export function decodeState(json: string): ReminderState {
+  const s = new ReminderState();
+  if (json.trim().length === 0) {
+    return s;
+  }
+  try {
+    const o = JSON.parse(json) as ReminderState;
+    if (Array.isArray(o.scheduled)) {
+      for (const x of o.scheduled) {
+        const sc = new Scheduled();
+        sc.stableId = typeof x.stableId === 'string' ? x.stableId : '';
+        sc.systemId = typeof x.systemId === 'number' ? x.systemId : -1;
+        sc.fireAtMs = typeof x.fireAtMs === 'number' ? x.fireAtMs : 0;
+        sc.taskId = typeof x.taskId === 'string' ? x.taskId : '';
+        if (sc.stableId.length > 0) {
+          s.scheduled.push(sc);
+        }
+      }
+    }
+    s.handled = Array.isArray(o.handled) ? o.handled.filter((h: string) => typeof h === 'string').slice(-500) : [];
+    s.lastCheckMs = typeof o.lastCheckMs === 'number' ? o.lastCheckMs : 0;
+  } catch (e) {
+    return new ReminderState();
+  }
+  return s;
+}
+
+/**
+ * Reminders that were due between the last check and now and were not handled: the device was
+ * off or the app was not running (LRN-02 edge case: one summary notification).
+ */
+export function missedSince(all: Reminder[], state: ReminderState, nowMs: number): Reminder[] {
+  if (state.lastCheckMs <= 0) {
+    return [];
+  }
+  const handled = new Set<string>(state.handled);
+  return all.filter((r: Reminder) => r.fireAtMs > state.lastCheckMs && r.fireAtMs <= nowMs && !handled.has(r.id));
+}
+
+/** Records a reminder as handled (Done or Later), keeping the list short. */
+export function markHandled(state: ReminderState, id: string): void {
+  if (state.handled.indexOf(id) < 0) {
+    state.handled.push(id);
+  }
+  if (state.handled.length > 500) {
+    state.handled = state.handled.slice(state.handled.length - 500);
+  }
+  state.scheduled = state.scheduled.filter((s: Scheduled) => s.stableId !== id);
+}

@@ -37,6 +37,25 @@ pub enum MdSpanKind {
     /// Markup characters (`#`, `**`, `[[`, `]]`, backticks, `>`, a link's
     /// `](url)`, ...) that live preview fades when the cursor is elsewhere.
     Syntax,
+    /// M6: a callout (`> [!type]`), in addition to its `Quote`.
+    Callout,
+    /// M6: display math (`$$ ... $$` or a `math` fence).
+    MathBlock,
+    /// M6: a `mermaid` fence.
+    Mermaid,
+    /// M6: the language name of a code fence.
+    CodeLang,
+    /// M6: a fenced div (`:::`), level = nesting depth.
+    Div,
+    /// M6: the opening fence of a column after the first.
+    ColumnBreak,
+    /// M6: a `---` line, which splits slides.
+    SlideBreak,
+    /// M6: speaker notes (`Note:` to the end of the slide,
+    /// `<aside class="notes">`, or an HTML comment).
+    SpeakerNote,
+    /// M6: a task field (`📅 2026-10-25`, `[due:: ...]`, `(@... )`).
+    TaskField,
 }
 
 /// One style range, in UTF-16 code units, `end` exclusive.
@@ -108,6 +127,7 @@ pub fn spans(text: &str) -> Vec<MdSpan> {
     for node in root.descendants() {
         visit(&mut out, node);
     }
+    super::richspans::add(text, root, &out.lines, &mut out.spans);
     let map = Utf16Map::new(text);
     let mut spans: Vec<MdSpan> = out
         .spans

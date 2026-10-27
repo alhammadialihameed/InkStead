@@ -30,6 +30,8 @@ impl From<core::ItemKind> for ItemKind {
             core::ItemKind::Notebook => ItemKind::Notebook,
             core::ItemKind::Note => ItemKind::Note,
             core::ItemKind::File => ItemKind::File,
+            // M6: text files (`.txt`, `.base`) show as files.
+            core::ItemKind::Text => ItemKind::File,
         }
     }
 }
@@ -217,6 +219,24 @@ pub enum MdSpanKind {
     /// Markup characters to fade in live preview: `#`, `**`, `[[`, `]]`,
     /// backticks, `>`, a link's `](url)`, ...
     Syntax,
+    /// M6: a callout, in addition to its `Quote`.
+    Callout,
+    /// M6: display math.
+    MathBlock,
+    /// M6: a `mermaid` fence.
+    Mermaid,
+    /// M6: a code fence's language name.
+    CodeLang,
+    /// M6: a fenced div (`:::`); level is the depth.
+    Div,
+    /// M6: the opening fence of a column after the first.
+    ColumnBreak,
+    /// M6: a `---` line between slides.
+    SlideBreak,
+    /// M6: speaker notes.
+    SpeakerNote,
+    /// M6: a task field (`📅 2026-10-25`, `[due:: ...]`, `(@...)`).
+    TaskField,
 }
 
 impl From<core::MdSpanKind> for MdSpanKind {
@@ -245,6 +265,15 @@ impl From<core::MdSpanKind> for MdSpanKind {
             K::Math => MdSpanKind::Math,
             K::Comment => MdSpanKind::Comment,
             K::Syntax => MdSpanKind::Syntax,
+            K::Callout => MdSpanKind::Callout,
+            K::MathBlock => MdSpanKind::MathBlock,
+            K::Mermaid => MdSpanKind::Mermaid,
+            K::CodeLang => MdSpanKind::CodeLang,
+            K::Div => MdSpanKind::Div,
+            K::ColumnBreak => MdSpanKind::ColumnBreak,
+            K::SlideBreak => MdSpanKind::SlideBreak,
+            K::SpeakerNote => MdSpanKind::SpeakerNote,
+            K::TaskField => MdSpanKind::TaskField,
         }
     }
 }

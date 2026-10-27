@@ -6,6 +6,10 @@ import { LibraryView } from './LibraryView';
 import { PlaceholderView } from './Overlays';
 import { RecentView, TagsView, TrashView } from './Places';
 import { SearchView } from './SearchView';
+import { TodayView } from '../knowledge/TodayView';
+import { CalendarView } from '../tasks/CalendarView';
+import { TasksView } from '../tasks/TasksView';
+import { TodoView } from '../tasks/TodoView';
 
 /** The content of the selected place: a folder, Recent, Tags, Trash, Search or a placeholder. */
 @Component
@@ -31,6 +35,14 @@ export struct PlaceContent {
         TrashView()
       } else if (this.place === 'search') {
         SearchView({ onOpenHit: this.onOpenHit })
+      } else if (this.place === 'today') {
+        TodayView({ onOpenItem: this.onOpenItem, onOpenHit: this.onOpenHit })
+      } else if (this.place === 'tasks') {
+        TasksView({ onOpenHit: this.onOpenHit })
+      } else if (this.place === 'todo') {
+        TodoView()
+      } else if (this.place === 'calendar') {
+        CalendarView()
       } else {
         PlaceholderView()
       }
