@@ -10,6 +10,7 @@ struct TabletRootView: View {
     @State private var selection: SidebarSelection = .section(.allNotes)
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @State private var settingsSheet: SettingsSheet?
+    @State private var showsAddDevice = false
 
     /// The sidebar width from design/app-frame.md.
     private let sidebarWidth: CGFloat = Tokens.Size.sidebarWidth
@@ -23,7 +24,11 @@ struct TabletRootView: View {
                     compactColumn = .detail
                 },
                 onSettings: { settingsSheet = SettingsSheet(page: nil) },
-                onSyncSettings: { settingsSheet = SettingsSheet(page: .sync) }
+                onSyncSettings: {
+                    Perf.begin("open sync settings")
+                    settingsSheet = SettingsSheet(page: .sync)
+                },
+                onAddDevice: { showsAddDevice = true }
             )
             .navigationSplitViewColumnWidth(sidebarWidth)
         } detail: {
@@ -32,6 +37,12 @@ struct TabletRootView: View {
             }
             .id(selection)
         }
+        // UIKit's split view keeps the side and direction it was made with.
+        // Switching between Arabic and a left-to-right language rebuilds it,
+        // so the sidebar moves to the other side instead of being drawn
+        // mirrored and partly off screen (with the sync card's icons
+        // squeezed out). The selection and the sheets live outside and stay.
+        .id(AppSettings.shared.isRightToLeft)
         .libraryToast(store)
         .libraryChrome(store)
         .onChange(of: store.folderRequest) { _, folder in
@@ -45,6 +56,11 @@ struct TabletRootView: View {
                 .environment(store)
                 .inkThemed()
                 .pairingRequestPrompt(store, isCovering: true)
+        }
+        .sheet(isPresented: $showsAddDevice) {
+            AddDeviceView()
+                .environment(store)
+                .inkThemed()
         }
     }
 }

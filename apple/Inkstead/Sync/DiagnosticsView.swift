@@ -91,7 +91,8 @@ struct DiagnosticsView: View {
     private func runTest() async {
         guard let backend = store.backend else { return }
         test = .running
-        backend.syncNow()
+        _ = backend
+        store.syncNow()
         for _ in 0..<40 {
             try? await Task.sleep(for: .milliseconds(250))
             store.refreshSyncStatus()

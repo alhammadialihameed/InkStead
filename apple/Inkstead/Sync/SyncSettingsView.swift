@@ -29,9 +29,16 @@ struct SyncSettingsView: View {
         }
         .navigationTitle(Text("Sync and devices"))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: info) { await loadDevices() }
+        .onAppear { DispatchQueue.main.async { Perf.end("open sync settings") } }
+        .task(id: info) {
+            // Also every 30 s, for "last seen" over the same Wi-Fi (item 3).
+            while !Task.isCancelled {
+                await loadDevices()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
         .refreshable {
-            store.backend?.syncNow()
+            store.syncNow()
             await loadDevices()
         }
         .sheet(isPresented: $showsAddDevice) {
@@ -151,7 +158,7 @@ struct SyncSettingsView: View {
             .padding(.vertical, Tokens.Spacing.s1)
             .accessibilityElement(children: .combine)
             Button {
-                store.backend?.syncNow()
+                store.syncNow()
             } label: {
                 Label("Sync now", systemImage: "arrow.clockwise")
             }
@@ -224,7 +231,7 @@ struct SyncSettingsView: View {
             devices = []
             return
         }
-        let list = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
+        let list = await Task.detached(priority: .utility) { Perf.measure("devices") { (try? backend.devices()) ?? [] } }.value
         devices = list.sorted { a, b in
             if a.isThisDevice != b.isThisDevice { return a.isThisDevice }
             return a.lastSeenMs > b.lastSeenMs

@@ -167,50 +167,142 @@ extension LibraryStore {
         }
     }
 
+    /// The core's calls for the status, devices and positions can wait on
+    /// its database while sync applies a large batch, for many seconds with
+    /// a LAN peer sending its changes. None of them runs on the main thread:
+    /// they run here, in order, and the answers are published on the main
+    /// actor.
+    static let coreQueue = DispatchQueue(label: "org.inkstead.sync.core", qos: .userInitiated)
+
+    /// Runs `body` on `coreQueue` and returns its result.
+    nonisolated static func onCoreQueue<T: Sendable>(_ body: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            coreQueue.async { continuation.resume(returning: body()) }
+        }
+    }
+
+    /// Reads the status in the background and publishes it. Events that
+    /// arrive while a read is running cause one more read afterwards, not
+    /// one per event. Returns at once.
     func refreshSyncStatus() {
+        guard backend != nil else {
+            syncInfo = .off
+            pairingRequest = nil
+            return
+        }
+        Task { await updateSyncStatus() }
+    }
+
+    /// Reads the status in the background and returns once it is published.
+    func updateSyncStatus() async {
         guard let backend else {
             syncInfo = .off
             pairingRequest = nil
             return
         }
-        let info = backend.syncStatus()
-        if info != syncInfo { syncInfo = info }
-        let request = backend.pairingRequest()
-        if request != pairingRequest { pairingRequest = request }
+        if isReadingSyncStatus {
+            syncStatusIsStale = true
+            return
+        }
+        isReadingSyncStatus = true
+        let box = UncheckedSendable(backend)
+        let (info, request) = await Self.onCoreQueue {
+            let backend = box.value
+            let info = Perf.measure("syncStatus") { backend.syncStatus() }
+            let request = Perf.measure("pairingRequest") { backend.pairingRequest() }
+            return UncheckedSendable((info, request))
+        }.value
+        isReadingSyncStatus = false
+        // The library may have been closed or replaced meanwhile.
+        if self.backend === backend {
+            let turnedOn = info.isEnabled && !syncInfo.isEnabled
+            if info != syncInfo { syncInfo = info }
+            // The position read before the status was known was dropped.
+            if turnedOn { refreshHandoff() }
+            if request != pairingRequest { pairingRequest = request }
+            if !info.isEnabled, handoff != nil { handoff = nil }
+        }
+        if syncStatusIsStale {
+            syncStatusIsStale = false
+            await updateSyncStatus()
+        }
     }
 
     /// Adds the device waiting in Add a device, or turns it away. Only an
     /// added device gets the keys.
     func answerPairing(accept: Bool) async throws {
         guard let backend else { return }
-        defer { refreshSyncStatus() }
-        try await Task.detached(priority: .userInitiated) { try backend.answerPairing(accept: accept) }.value
+        do {
+            try await Task.detached(priority: .userInitiated) { try backend.answerPairing(accept: accept) }.value
+        } catch {
+            await updateSyncStatus()
+            throw error
+        }
+        await updateSyncStatus()
     }
 
     // MARK: Lifecycle
 
     /// The app went to the background: save, then let the core rest.
     func pauseSync() {
-        backend?.pauseSync()
+        guard let backend else { return }
+        // Writing pending files can take a while; finish it in the background.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "org.inkstead.pause")
+        let box = UncheckedSendable(backend)
+        Self.coreQueue.async {
+            Perf.measure("pauseSync") { box.value.pauseSync() }
+            DispatchQueue.main.async { UIApplication.shared.endBackgroundTask(task) }
+        }
     }
 
     /// The app is back: the core reconnects and rescans the folder.
     func resumeSync() {
         guard let backend else { return }
-        backend.resumeSync()
+        let box = UncheckedSendable(backend)
+        Self.coreQueue.async {
+            Perf.measure("resumeSync") { box.value.resumeSync() }
+        }
         refreshSyncStatus()
         refreshHandoff()
     }
 
+    /// Reconnects at once, without waiting on the core on the main thread.
+    func syncNow() {
+        guard let backend else { return }
+        let box = UncheckedSendable(backend)
+        Self.coreQueue.async { Perf.measure("syncNow") { box.value.syncNow() } }
+    }
+
     // MARK: Continue where you left off
 
+    /// Reads another device's position in the background. With sync off
+    /// there is no banner: positions from before are not offered.
     func refreshHandoff() {
-        guard let backend, let next = backend.handoff() else {
+        handoffGeneration += 1
+        let generation = handoffGeneration
+        guard let backend else {
+            handoff = nil
+            return
+        }
+        let box = UncheckedSendable(backend)
+        Task {
+            let next = await Self.onCoreQueue {
+                UncheckedSendable(Perf.measure("handoff") { box.value.handoff() })
+            }.value
+            guard generation == handoffGeneration, self.backend === backend else { return }
+            applyHandoff(next)
+        }
+    }
+
+    /// Shows `next` in the banner when it is fresh, not dismissed and not
+    /// already open here; with sync off nothing shows.
+    func applyHandoff(_ next: HandoffInfo?, now: Date = Date()) {
+        guard let next, syncInfo.isEnabled else {
             handoff = nil
             return
         }
         let dismissed = UserDefaults.standard.object(forKey: Self.handoffDismissedKey) as? Int64 ?? 0
-        let fresh = Date().timeIntervalSince(next.at) < Self.handoffWindow
+        let fresh = now.timeIntervalSince(next.at) < Self.handoffWindow
         let alreadyOpen = presented != nil && presentedPath == next.path
         handoff = fresh && next.atMs > dismissed && !alreadyOpen ? next : nil
     }
@@ -234,12 +326,17 @@ extension LibraryStore {
     /// The notebook editor turned to another page.
     func notePosition(pageID: String?) {
         guard let backend, let path = presentedPath else { return }
-        backend.setPosition(path: path, pageID: pageID)
+        let box = UncheckedSendable(backend)
+        Self.coreQueue.async {
+            Perf.measure("setPosition") { box.value.setPosition(path: path, pageID: pageID) }
+        }
     }
 
     /// A note opened by following a link inside the editor.
     func notePosition(path: String) {
-        backend?.setPosition(path: path, pageID: nil)
+        guard let backend else { return }
+        let box = UncheckedSendable(backend)
+        Self.coreQueue.async { box.value.setPosition(path: path, pageID: nil) }
     }
 
     // MARK: Turning sync on and off
@@ -255,7 +352,7 @@ extension LibraryStore {
                 _ = try backend.enableSync(serverURL: serverURL, deviceName: deviceName, platform: platform)
                 return try backend.recoveryCode()
             }.value
-            refreshSyncStatus()
+            await updateSyncStatus()
             AppSettings.shared.attach(backend)
             return code
         } catch {
@@ -264,13 +361,26 @@ extension LibraryStore {
         }
     }
 
+    /// Turns sync off on this device. Positions other devices left are
+    /// forgotten with it: "Continue where you left off" goes away.
     func disableSync() {
         guard let backend else { return }
-        do {
-            try backend.disableSync()
-        } catch {
-            errorMessage = error.userMessage
+        handoff = nil
+        handoffGeneration += 1
+        let box = UncheckedSendable(backend)
+        Task {
+            let failure = await Self.onCoreQueue { () -> UncheckedSendable<Error>? in
+                do {
+                    try box.value.disableSync()
+                    return nil
+                } catch {
+                    return UncheckedSendable(error)
+                }
+            }
+            if let failure { errorMessage = failure.value.userMessage }
+            await updateSyncStatus()
+            handoff = nil
         }
-        refreshSyncStatus()
     }
 }
+

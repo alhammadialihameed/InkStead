@@ -18,6 +18,8 @@ struct AppSidebar: View {
     let onSettings: () -> Void
     /// Opens Settings at Sync and devices.
     var onSyncSettings: () -> Void = {}
+    /// Opens Add a device.
+    var onAddDevice: () -> Void = {}
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -38,7 +40,7 @@ struct AppSidebar: View {
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings)
+            SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings, onAddDevice: onAddDevice)
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.bottom, Tokens.Spacing.s4)

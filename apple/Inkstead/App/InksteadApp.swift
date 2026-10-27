@@ -4,6 +4,10 @@ import SwiftUI
 
 @main
 struct InksteadApp: App {
+    init() {
+        Perf.startHangWatch()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
