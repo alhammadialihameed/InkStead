@@ -1,0 +1,52 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "capture_note",
+      "label": "$string:kn_shortcut_note",
+      "icon": "$media:startIcon",
+      "wants": [
+        {
+          "bundleName": "org.inkstead.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "capture": "note",
+            "via": "shortcut"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "capture_notebook",
+      "label": "$string:kn_shortcut_write",
+      "icon": "$media:startIcon",
+      "wants": [
+        {
+          "bundleName": "org.inkstead.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "capture": "notebook",
+            "via": "shortcut"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "today",
+      "label": "$string:kn_shortcut_today",
+      "icon": "$media:startIcon",
+      "wants": [
+        {
+          "bundleName": "org.inkstead.app",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "capture": "daily",
+            "via": "shortcut"
+          }
+        }
+      ]
+    }
+  ]
+}

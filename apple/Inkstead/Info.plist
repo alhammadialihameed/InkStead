@@ -22,6 +22,27 @@
 	<array>
 		<string>_inkstead._tcp</string>
 	</array>
+	<!-- M6: links from the widgets and Shortcuts (inkstead://capture, inkstead://daily, inkstead://tasks). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>org.inkstead.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>inkstead</string>
+			</array>
+		</dict>
+	</array>
+	<!-- M6: tops up the scheduled task reminders (LRN-02). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>org.inkstead.app.reminders</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<!-- Own cloud sync (SYN-29). Filled from build settings, empty by default; see README. -->
 	<key>InksteadGoogleClientID</key>
 	<string>$(INKSTEAD_GOOGLE_CLIENT_ID)</string>

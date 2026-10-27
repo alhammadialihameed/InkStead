@@ -28,6 +28,8 @@ impl From<core::ItemKind> for ItemKind {
             core::ItemKind::Notebook => ItemKind::Notebook,
             core::ItemKind::Note => ItemKind::Note,
             core::ItemKind::File => ItemKind::File,
+            // M6: text files (`.txt`, `.base`) show as files.
+            core::ItemKind::Text => ItemKind::File,
         }
     }
 }
@@ -201,6 +203,16 @@ pub enum MdSpanKind {
     Math,
     Comment,
     Syntax,
+    // M6
+    Callout,
+    MathBlock,
+    Mermaid,
+    CodeLang,
+    Div,
+    ColumnBreak,
+    SlideBreak,
+    SpeakerNote,
+    TaskField,
 }
 
 impl From<core::MdSpanKind> for MdSpanKind {
@@ -229,6 +241,15 @@ impl From<core::MdSpanKind> for MdSpanKind {
             K::Math => MdSpanKind::Math,
             K::Comment => MdSpanKind::Comment,
             K::Syntax => MdSpanKind::Syntax,
+            K::Callout => MdSpanKind::Callout,
+            K::MathBlock => MdSpanKind::MathBlock,
+            K::Mermaid => MdSpanKind::Mermaid,
+            K::CodeLang => MdSpanKind::CodeLang,
+            K::Div => MdSpanKind::Div,
+            K::ColumnBreak => MdSpanKind::ColumnBreak,
+            K::SlideBreak => MdSpanKind::SlideBreak,
+            K::SpeakerNote => MdSpanKind::SpeakerNote,
+            K::TaskField => MdSpanKind::TaskField,
         }
     }
 }

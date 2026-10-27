@@ -78,6 +78,24 @@ fn load(text: &str) -> Option<yaml_rust2::yaml::Hash> {
     }
 }
 
+/// M6: a whole YAML document as JSON (a `.base` file). `None` when it is
+/// not valid YAML.
+pub fn yaml_json(text: &str) -> Option<Value> {
+    let docs = YamlLoader::load_from_str(text).ok()?;
+    Some(docs.first().map_or(Value::Null, to_json))
+}
+
+/// M6: the front matter as a JSON map (empty without one).
+pub fn front_matter_json(text: &str) -> Map<String, Value> {
+    load(text)
+        .map(|map| {
+            map.iter()
+                .map(|(k, v)| (scalar_text(k), to_json(v)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The note's properties in file order. Invalid YAML, or front matter that
 /// is not a map, gives no properties.
 pub fn properties(text: &str) -> Vec<Property> {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Handoff, LibraryItem } from 'libinkstead_ohos.so';
@@ -21,6 +22,8 @@ import { DocumentView } from '../document/DocumentView';
 import { HandoffBar } from '../sync/HandoffBar';
 import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
+import { IntentOutcome, runIntent } from '../capture/IntentRouter';
+import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -57,6 +60,10 @@ struct Index {
   /** The PDF or EPUB open in its reader (M3). */
   @State openDocument: string = '';
   @State openDocumentPage: number = -1;
+  /** M6: a .base, todo.txt or calendar.txt opened from the library. */
+  @State openKnowledge: string = '';
+  /** M6: quick capture, a shortcut or a reminder button, set by the ability (capture/IntentRouter). */
+  @StorageLink('inkstead.intent') @Watch('onIntent') intent: string = '';
   /** Notes to go back to after following links. */
   private noteHistory: string[] = [];
 
@@ -64,6 +71,44 @@ struct Index {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     this.scheduleReindex();
+    if (this.intent.length > 0) {
+      this.onIntent();
+    } else {
+      const daily = dailyOnLaunch(getContext(this));
+      if (daily !== undefined) {
+        this.openItem(daily, -1);
+      }
+    }
+  }
+
+  /** Carries out the intent the ability left in AppStorage, then shows its note or place. */
+  onIntent(): void {
+    const raw = this.intent;
+    if (raw.length === 0) {
+      return;
+    }
+    this.intent = '';
+    const out: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, raw);
+    this.showSettings = false;
+    this.showSync = false;
+    this.showSwitcher = false;
+    if (out.item === undefined && out.place.length === 0) {
+      return;
+    }
+    this.closeEditors();
+    if (out.item !== undefined) {
+      this.openItem(out.item, -1);
+    } else {
+      this.place = out.place;
+    }
+  }
+
+  private closeEditors(): void {
+    this.noteHistory = [];
+    this.openNote = '';
+    this.openNotebook = '';
+    this.openDocument = '';
+    this.openKnowledge = '';
   }
 
   onForeground(): void {
@@ -91,6 +136,10 @@ struct Index {
     }
     if (this.openNote.length > 0) {
       this.closeNote();
+      return true;
+    }
+    if (this.openKnowledge.length > 0) {
+      this.openKnowledge = '';
       return true;
     }
     if (this.showSync) {
@@ -131,7 +180,8 @@ struct Index {
         this.content()
       }
 
-      if (this.openNotebook.length === 0 && this.openNote.length === 0 && this.openDocument.length === 0) {
+      if (this.openNotebook.length === 0 && this.openNote.length === 0 && this.openDocument.length === 0 &&
+        this.openKnowledge.length === 0) {
         Column() {
           HandoffBar({
             openPath: '',
@@ -240,6 +290,14 @@ struct Index {
           this.openNote = path;
         }
       })
+    } else if (this.openKnowledge.length > 0) {
+      KnowledgeItemView({
+        path: this.openKnowledge,
+        onClose: () => {
+          this.openKnowledge = '';
+        },
+        onOpenNote: (path: string) => this.openPath(path, -1)
+      })
     } else if (this.showSync) {
       SyncSettingsView({
         page: $syncPage,
@@ -325,6 +383,15 @@ struct Index {
     const api = LibraryApi.of(getContext(this));
     if (!isDocPath(item.path)) {
       this.openDocument = '';
+    }
+    if (knowledgeKindOf(item.path).length > 0 && item.kind !== 'folder') {
+      this.openNote = '';
+      this.openNotebook = '';
+      this.openKnowledge = item.path;
+      return;
+    }
+    if (item.kind === 'folder') {
+      this.openKnowledge = '';
     }
     switch (item.kind) {
       case 'folder':

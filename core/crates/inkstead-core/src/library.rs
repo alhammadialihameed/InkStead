@@ -722,7 +722,7 @@ impl Library {
     /// the library it follows along (see [`Note::relative_path`]).
     pub fn open_note(&self, path: &str) -> Result<Arc<Note>> {
         let rel = paths::normalize(path)?;
-        if !rel.ends_with(".md") {
+        if !rel.ends_with(".md") && !crate::tree::is_text_name(paths::name(&rel)) {
             return Err(Error::InvalidArgument(format!(
                 "{path:?} is not a note path"
             )));
@@ -736,9 +736,24 @@ impl Library {
             return Err(Error::NotFound(format!("note {rel}")));
         }
         drop(notes);
+        if !rel.ends_with(".md") && !crate::tree::looks_like_text(&abs) {
+            return Err(Error::InvalidArgument(format!(
+                "{path:?} holds binary data, not text"
+            )));
+        }
         let id = self
             .item_id(&rel)
             .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
+        // M6: a text file from before M6 becomes a text document.
+        if !rel.ends_with(".md")
+            && self
+                .tree()
+                .entry(&id)
+                .is_some_and(|e| e.kind == crate::tree::ItemKind::File)
+        {
+            let _guard = self.lock_tree();
+            self.convert_to_text(&id, &rel)?;
+        }
         let mut notes = lock(&self.notes);
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
             return Ok(note);

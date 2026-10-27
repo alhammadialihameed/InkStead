@@ -40,6 +40,29 @@ val hasDocumentBindings: Boolean = hasCoreBindings && providers
         }
     } == true
 
+/**
+ * True when the bindings also carry the M6 knowledge API (rich blocks, templates, bases, tasks,
+ * slides, quick capture). NativeKnowledge then compiles; without it, KnowledgeBridge uses the stub.
+ */
+val hasKnowledgeBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("markdownBlocks", "highlightCode", "expandTemplate", "baseQuery", "calendarDays", "slides", "quickCapture").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * The render service for math and diagrams (tools/render-service: render.html, render.js and the
+ * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
+ * under render-service/. Nothing is fetched at run time.
+ */
+val renderAssets = layout.buildDirectory.dir("generated/renderAssets")
+val copyRenderAssets = tasks.register<Sync>("copyRenderAssets") {
+    from(rootProject.layout.projectDirectory.dir("../tools/render-service"))
+    into(renderAssets.map { it.dir("render-service") })
+}
+
 android {
     // Placeholder until the store accounts exist. Keep it here and nowhere else.
     namespace = "org.inkstead.app"
@@ -89,6 +112,10 @@ android {
             if (hasCoreBindings) kotlin.directories += "src/native/kotlin"
             // NativeDocuments adapts the M3 document API (DocumentBridge loads it by name).
             if (hasDocumentBindings) kotlin.directories += "src/nativedoc/kotlin"
+            // NativeKnowledge adapts the M6 API (KnowledgeBridge loads it by name).
+            if (hasKnowledgeBindings) kotlin.directories += "src/nativeknowledge/kotlin"
+            // The render service (see copyRenderAssets).
+            assets.directories += renderAssets.get().asFile.path
         }
     }
 }
@@ -129,10 +156,20 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // M6: checklists, the quick capture widget, reminders.
+    implementation(libs.reorderable)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.webkit)
+
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
+
+// M6: the render service is in the assets before anything is merged.
+tasks.named("preBuild") { dependsOn(copyRenderAssets) }

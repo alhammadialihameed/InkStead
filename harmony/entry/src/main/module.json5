@@ -23,6 +23,10 @@
       // LAN sync (SYN-09) finds the other devices with @ohos.net.mdns on the Wi-Fi network.
       {
         "name": "ohos.permission.GET_WIFI_INFO"
+      },
+      // M6: task reminders through reminderAgentManager (LRN-02). Granted at install.
+      {
+        "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
       }
     ],
     "abilities": [
@@ -35,6 +39,13 @@
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        // M6: home screen shortcuts for quick capture and today's note (ORG-14).
+        "metadata": [
+          {
+            "name": "ohos.ability.shortcuts",
+            "resource": "$profile:shortcuts_config"
+          }
+        ],
         "skills": [
           {
             "entities": [
@@ -58,6 +69,34 @@
                 "scheme": "org.inkstead.app"
               }
             ]
+          },
+          // M6: inkstead://capture?kind=note|notebook, inkstead://daily and inkstead://tasks (ORG-14).
+          {
+            "actions": [
+              "ohos.want.action.viewData"
+            ],
+            "uris": [
+              {
+                "scheme": "inkstead"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    // M6: the quick capture service card (ORG-14, Q-ORG-6).
+    "extensionAbilities": [
+      {
+        "name": "CaptureFormAbility",
+        "srcEntry": "./ets/widget/CaptureFormAbility.ets",
+        "label": "$string:kn_card_label",
+        "description": "$string:kn_card_description",
+        "type": "form",
+        "exported": true,
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
           }
         ]
       }

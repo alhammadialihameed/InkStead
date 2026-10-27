@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- App shortcuts: quick capture and today's daily note (ORG-14, MD-12). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="capture_write"
+        android:enabled="true"
+        android:icon="@drawable/ic_kb_pen"
+        android:shortcutShortLabel="@string/kb_capture_write"
+        android:shortcutLongLabel="@string/kb_shortcut_write">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.inkstead.app"
+            android:targetClass="org.inkstead.app.capture.QuickCaptureActivity"
+            android:data="inkstead://capture?kind=notebook&amp;via=shortcut" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="capture_type"
+        android:enabled="true"
+        android:icon="@drawable/ic_kb_keyboard"
+        android:shortcutShortLabel="@string/kb_capture_type"
+        android:shortcutLongLabel="@string/kb_shortcut_type">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.inkstead.app"
+            android:targetClass="org.inkstead.app.capture.QuickCaptureActivity"
+            android:data="inkstead://capture?kind=note&amp;via=shortcut" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="today"
+        android:enabled="true"
+        android:icon="@drawable/ic_today"
+        android:shortcutShortLabel="@string/kb_today"
+        android:shortcutLongLabel="@string/kb_today">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="org.inkstead.app"
+            android:targetClass="org.inkstead.app.knowledge.KnowledgeLinkActivity"
+            android:data="inkstead://daily" />
+    </shortcut>
+</shortcuts>

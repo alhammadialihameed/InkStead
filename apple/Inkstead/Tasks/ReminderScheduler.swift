@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import BackgroundTasks
+import Foundation
+import Observation
+import UserNotifications
+
+/// Task reminders as local notifications (LRN-02, Q-LRN-4). iOS keeps at
+/// most 64 pending, so the next 60 are scheduled and the list is topped up
+/// when the app opens, after every task change and from a background
+/// refresh. "Done" and "Later" act from the notification itself.
+@MainActor
+@Observable
+final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = ReminderScheduler()
+
+    static let category = "inkstead.task"
+    static let doneAction = "inkstead.task.done"
+    static let laterAction = "inkstead.task.later"
+    static let refreshTask = "org.inkstead.app.reminders"
+    private static let prefix = "task-"
+    private static let limit = 60
+
+    /// Reminders that rang while the app wasn't looked at and are still open.
+    var missed: [ReminderEntry] = []
+    struct OpenRequest: Equatable {
+        var path: String
+        var line: Int
+    }
+
+    /// A reminder tapped in Notification Center: path and line to open.
+    var openRequest: OpenRequest?
+
+    /// The open library, for background refreshes and notification actions.
+    @ObservationIgnored var libraryProvider: () -> LibraryBackend? = { nil }
+    private var center: UNUserNotificationCenter { .current() }
+
+    // MARK: Setup
+
+    /// Called from the app's init: the delegate, the action buttons and the refresh task.
+    func install() {
+        center.delegate = self
+        let done = UNNotificationAction(identifier: Self.doneAction, title: KL.tr("Done"), options: [])
+        let later = UNNotificationAction(identifier: Self.laterAction, title: KL.tr("Later"), options: [])
+        let category = UNNotificationCategory(identifier: Self.category, actions: [done, later], intentIdentifiers: [],
+                                              options: [.customDismissAction])
+        center.setNotificationCategories([category])
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTask, using: nil) { task in
+            guard let refresh = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
+            Task { @MainActor in
+                ReminderScheduler.shared.handle(refresh)
+            }
+        }
+    }
+
+    /// Asks once, the first time a task gets a reminder.
+    func requestPermission() async -> Bool {
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        case .denied: return false
+        default:
+            var options: UNAuthorizationOptions = [.alert, .sound, .badge]
+            if KnowledgeSettings.shared.timeSensitive { options.insert(.timeSensitive) }
+            return (try? await center.requestAuthorization(options: options)) ?? false
+        }
+    }
+
+    // MARK: Scheduling
+
+    /// Replaces the pending task notifications with the next 60.
+    func reschedule(library: LibraryBackend?) async {
+        guard let library, let knowledge = library.knowledge else { return }
+        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.prefix) }
+        let settings = KnowledgeSettings.shared
+        guard settings.remindersOnThisDevice else {
+            center.removePendingNotificationRequests(withIdentifiers: pending)
+            return
+        }
+        let now = Date().epochMs
+        let reminders = await Task.detached { (try? knowledge.reminders(fromMs: now, limit: Self.limit)) ?? [] }.value
+        var requests = reminders.map(request(for:))
+        requests += calendarRequests(knowledge, budget: Self.limit - requests.count)
+        requests += summaryRequests(knowledge)
+        let wanted = Set(requests.map(\.identifier))
+        if !requests.isEmpty, !(await requestPermission()) { return }
+        center.removePendingNotificationRequests(withIdentifiers: pending.filter { !wanted.contains($0) })
+        let existing = Set(pending)
+        for request in requests.prefix(Self.limit + 4) where !existing.contains(request.identifier) {
+            try? await center.add(request)
+        }
+        scheduleRefresh()
+    }
+
+    private func request(for reminder: ReminderEntry) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = reminder.title
+        content.body = reminder.body
+        content.sound = .default
+        content.categoryIdentifier = Self.category
+        content.threadIdentifier = reminder.path
+        content.userInfo = ["taskID": reminder.taskID, "path": reminder.path, "line": reminder.line]
+        if KnowledgeSettings.shared.timeSensitive { content.interruptionLevel = .timeSensitive }
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.fireAt)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        return UNNotificationRequest(identifier: Self.prefix + reminder.id, content: content, trigger: trigger)
+    }
+
+    /// calendar.txt entries with a time, `leadMinutes` before they start (LRN-14).
+    private func calendarRequests(_ knowledge: KnowledgeBackend, budget: Int) -> [UNNotificationRequest] {
+        let settings = KnowledgeSettings.shared
+        guard settings.calendarReminders, budget > 0 else { return [] }
+        let today = DayString.today
+        let days = (try? knowledge.calendarDays(settings.calendarPath, from: today, to: DayString.adding(days: 14, to: today))) ?? []
+        var result: [UNNotificationRequest] = []
+        for day in days {
+            for (index, item) in day.items.enumerated() {
+                guard let start = item.start, let at = DayString.reminderDate(day.date + " " + start) else { continue }
+                let fire = at.addingTimeInterval(-Double(settings.calendarLeadMinutes) * 60)
+                guard fire > Date() else { continue }
+                let content = UNMutableNotificationContent()
+                content.title = item.text
+                content.body = TaskDates.time(day.date + " " + start) + (item.place.map { " · " + $0 } ?? "")
+                content.sound = .default
+                content.userInfo = ["path": settings.calendarPath, "line": day.line]
+                let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
+                result.append(UNNotificationRequest(identifier: Self.prefix + "cal-\(day.date)-\(index)-\(start)", content: content,
+                                                    trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+                if result.count >= budget { return result }
+            }
+        }
+        return result
+    }
+
+    /// "Remind me each morning" on saved task views: a summary at 9:00.
+    private func summaryRequests(_ knowledge: KnowledgeBackend) -> [UNNotificationRequest] {
+        KnowledgeSettings.shared.savedTaskViews.filter(\.morningSummary).prefix(4).map { view in
+            let tasks = (try? knowledge.tasks(view.filter)) ?? []
+            let today = DayString.today
+            let due = tasks.filter { !$0.done && (TasksModel.day($0).map { $0 <= today } ?? false) }.count
+            let content = UNMutableNotificationContent()
+            content.title = view.name
+            content.body = KL.tr("\(due) tasks for today")
+            content.userInfo = ["savedView": view.id]
+            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
+            return UNNotificationRequest(identifier: Self.prefix + "summary-" + view.id, content: content, trigger: trigger)
+        }
+    }
+
+    // MARK: Background refresh
+
+    func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
+        request.earliestBeginDate = Date().addingTimeInterval(6 * 3600)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private func handle(_ task: BGAppRefreshTask) {
+        let work = Task { @MainActor in
+            await reschedule(library: libraryProvider())
+            task.setTaskCompleted(success: true)
+        }
+        task.expirationHandler = { work.cancel() }
+    }
+
+    // MARK: Missed reminders
+
+    private let lastSeenKey = "knowledge.reminders.lastSeen"
+
+    /// Reminders between the last time the app was open and now, still not done.
+    func checkMissed(library: LibraryBackend?) async {
+        guard let knowledge = library?.knowledge else { return }
+        let now = Date().epochMs
+        let last = Int64(UserDefaults.standard.double(forKey: lastSeenKey))
+        UserDefaults.standard.set(Double(now), forKey: lastSeenKey)
+        guard last > 0, now - last > 60_000 else { return }
+        let found = await Task.detached { (try? knowledge.reminders(fromMs: last, limit: 200)) ?? [] }.value
+        missed = found.filter { $0.fireAtMs < now }
+    }
+
+    // MARK: UNUserNotificationCenterDelegate
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+        async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        let taskID = info["taskID"] as? String
+        let path = info["path"] as? String
+        let line = info["line"] as? Int ?? 0
+        let action = response.actionIdentifier
+        await MainActor.run {
+            ReminderScheduler.shared.respond(action: action, taskID: taskID, path: path, line: line)
+        }
+    }
+
+    private func respond(action: String, taskID: String?, path: String?, line: Int) {
+        let library = libraryProvider()
+        switch action {
+        case Self.doneAction:
+            if let taskID { _ = try? library?.knowledge?.setTaskDone(taskID, done: true) }
+            Task { await reschedule(library: library) }
+        case Self.laterAction:
+            // Later from the notification: one hour. The app offers more choices.
+            if let taskID {
+                try? library?.knowledge?.snoozeTask(taskID, untilMs: Date().addingTimeInterval(3600).epochMs)
+            }
+            Task { await reschedule(library: library) }
+        case UNNotificationDefaultActionIdentifier:
+            if let path { openRequest = OpenRequest(path: path, line: line) }
+        default:
+            break
+        }
+    }
+}

@@ -1,0 +1,732 @@
+{
+  "string": [
+    {
+      "name": "kn_add",
+      "value": "Add"
+    },
+    {
+      "name": "kn_all_tasks",
+      "value": "All tasks"
+    },
+    {
+      "name": "kn_archive_done",
+      "value": "Move done tasks to done.txt"
+    },
+    {
+      "name": "kn_archived",
+      "value": "%d tasks moved to done.txt"
+    },
+    {
+      "name": "kn_back",
+      "value": "Back"
+    },
+    {
+      "name": "kn_back_to_today",
+      "value": "Back to today"
+    },
+    {
+      "name": "kn_base_layout",
+      "value": "Layout"
+    },
+    {
+      "name": "kn_base_name",
+      "value": "Name"
+    },
+    {
+      "name": "kn_base_scope",
+      "value": "Notes from"
+    },
+    {
+      "name": "kn_base_unsupported",
+      "value": "This view type isn't supported yet. The file is left as it is."
+    },
+    {
+      "name": "kn_by_context",
+      "value": "Context"
+    },
+    {
+      "name": "kn_by_due",
+      "value": "Due date"
+    },
+    {
+      "name": "kn_by_file",
+      "value": "File"
+    },
+    {
+      "name": "kn_by_priority",
+      "value": "Priority"
+    },
+    {
+      "name": "kn_by_project",
+      "value": "Project"
+    },
+    {
+      "name": "kn_calendar",
+      "value": "calendar.txt"
+    },
+    {
+      "name": "kn_calendar_hint",
+      "value": "Add to this day, like 14:00 Dentist"
+    },
+    {
+      "name": "kn_calendar_unsorted",
+      "value": "Some days are out of order or listed twice."
+    },
+    {
+      "name": "kn_card_description",
+      "value": "Write, type or open today's note in one tap"
+    },
+    {
+      "name": "kn_card_label",
+      "value": "Quick capture"
+    },
+    {
+      "name": "kn_card_title",
+      "value": "Inkstead"
+    },
+    {
+      "name": "kn_card_today",
+      "value": "Today"
+    },
+    {
+      "name": "kn_card_type",
+      "value": "Type"
+    },
+    {
+      "name": "kn_card_write",
+      "value": "Write"
+    },
+    {
+      "name": "kn_clear_filters",
+      "value": "Clear filters"
+    },
+    {
+      "name": "kn_close",
+      "value": "Close"
+    },
+    {
+      "name": "kn_completed",
+      "value": "Completed"
+    },
+    {
+      "name": "kn_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "kn_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "kn_copy_code",
+      "value": "Copy code"
+    },
+    {
+      "name": "kn_create",
+      "value": "Create"
+    },
+    {
+      "name": "kn_create_daily",
+      "value": "Create daily note"
+    },
+    {
+      "name": "kn_daily_note",
+      "value": "Daily note"
+    },
+    {
+      "name": "kn_delete_view",
+      "value": "Delete view"
+    },
+    {
+      "name": "kn_dismiss",
+      "value": "Dismiss"
+    },
+    {
+      "name": "kn_done",
+      "value": "Done"
+    },
+    {
+      "name": "kn_due",
+      "value": "Due"
+    },
+    {
+      "name": "kn_edit_dates",
+      "value": "Change dates"
+    },
+    {
+      "name": "kn_export_pdf",
+      "value": "Export as PDF"
+    },
+    {
+      "name": "kn_filters",
+      "value": "Filters"
+    },
+    {
+      "name": "kn_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "kn_generate_year",
+      "value": "Add a year"
+    },
+    {
+      "name": "kn_generate_year_n",
+      "value": "Add the days of %d"
+    },
+    {
+      "name": "kn_group_by",
+      "value": "Group by"
+    },
+    {
+      "name": "kn_group_later",
+      "value": "Later"
+    },
+    {
+      "name": "kn_group_next7",
+      "value": "Next 7 days"
+    },
+    {
+      "name": "kn_group_nodate",
+      "value": "No date"
+    },
+    {
+      "name": "kn_group_overdue",
+      "value": "Overdue"
+    },
+    {
+      "name": "kn_group_today",
+      "value": "Today"
+    },
+    {
+      "name": "kn_hide_future",
+      "value": "Hide tasks that start later"
+    },
+    {
+      "name": "kn_insert",
+      "value": "Insert"
+    },
+    {
+      "name": "kn_insert_callout",
+      "value": "Callout"
+    },
+    {
+      "name": "kn_insert_code",
+      "value": "Code block"
+    },
+    {
+      "name": "kn_insert_columns",
+      "value": "Columns"
+    },
+    {
+      "name": "kn_insert_diagram",
+      "value": "Diagram"
+    },
+    {
+      "name": "kn_insert_ink",
+      "value": "Ink drawing"
+    },
+    {
+      "name": "kn_insert_math",
+      "value": "Formula"
+    },
+    {
+      "name": "kn_insert_template",
+      "value": "Insert template"
+    },
+    {
+      "name": "kn_insert_today",
+      "value": "Today's date"
+    },
+    {
+      "name": "kn_later",
+      "value": "Later"
+    },
+    {
+      "name": "kn_layout_board",
+      "value": "Board"
+    },
+    {
+      "name": "kn_layout_table",
+      "value": "Table"
+    },
+    {
+      "name": "kn_list",
+      "value": "List"
+    },
+    {
+      "name": "kn_missed_reminders",
+      "value": "%d reminders went off while the app was closed"
+    },
+    {
+      "name": "kn_month",
+      "value": "Month"
+    },
+    {
+      "name": "kn_month_calendar",
+      "value": "Month"
+    },
+    {
+      "name": "kn_new_base",
+      "value": "New database view"
+    },
+    {
+      "name": "kn_new_base_hint",
+      "value": "A table or board over your notes"
+    },
+    {
+      "name": "kn_new_card",
+      "value": "New card"
+    },
+    {
+      "name": "kn_new_checklist",
+      "value": "New checklist"
+    },
+    {
+      "name": "kn_new_checklist_hint",
+      "value": "A note with tasks to tick off"
+    },
+    {
+      "name": "kn_new_from_template",
+      "value": "New note from template"
+    },
+    {
+      "name": "kn_new_from_template_hint",
+      "value": "Start from one of your templates"
+    },
+    {
+      "name": "kn_new_note_title",
+      "value": "Title of the new note"
+    },
+    {
+      "name": "kn_new_task_hint",
+      "value": "New task, like Call Sam tomorrow"
+    },
+    {
+      "name": "kn_next_daily",
+      "value": "Next daily note"
+    },
+    {
+      "name": "kn_next_day",
+      "value": "Next day"
+    },
+    {
+      "name": "kn_next_month",
+      "value": "Next month"
+    },
+    {
+      "name": "kn_next_slide",
+      "value": "Next slide"
+    },
+    {
+      "name": "kn_no_date",
+      "value": "No date"
+    },
+    {
+      "name": "kn_no_earlier_daily",
+      "value": "No earlier daily note"
+    },
+    {
+      "name": "kn_no_later_daily",
+      "value": "No later daily note"
+    },
+    {
+      "name": "kn_no_tasks",
+      "value": "No tasks yet. Add one above, or tick a box in any note."
+    },
+    {
+      "name": "kn_no_tasks_view",
+      "value": "Nothing matches this view."
+    },
+    {
+      "name": "kn_no_templates",
+      "value": "No templates in %s yet. Put a note there to use it as a template."
+    },
+    {
+      "name": "kn_none",
+      "value": "None"
+    },
+    {
+      "name": "kn_notebook_read_only",
+      "value": "Tasks in notebooks are changed in the notebook itself."
+    },
+    {
+      "name": "kn_notes_hidden",
+      "value": "Notes are hidden while the screen is shared."
+    },
+    {
+      "name": "kn_nothing_planned",
+      "value": "Nothing planned"
+    },
+    {
+      "name": "kn_notifications_off",
+      "value": "Notifications are off, so reminders won't show."
+    },
+    {
+      "name": "kn_open_daily",
+      "value": "Open daily note"
+    },
+    {
+      "name": "kn_open_source",
+      "value": "Open note"
+    },
+    {
+      "name": "kn_pdf_saved",
+      "value": "Saved as %s"
+    },
+    {
+      "name": "kn_planned",
+      "value": "Planned"
+    },
+    {
+      "name": "kn_present",
+      "value": "Present"
+    },
+    {
+      "name": "kn_presenter_view",
+      "value": "Presenter view"
+    },
+    {
+      "name": "kn_previous_daily",
+      "value": "Previous daily note"
+    },
+    {
+      "name": "kn_previous_day",
+      "value": "Previous day"
+    },
+    {
+      "name": "kn_previous_month",
+      "value": "Previous month"
+    },
+    {
+      "name": "kn_previous_slide",
+      "value": "Previous slide"
+    },
+    {
+      "name": "kn_priority",
+      "value": "Priority"
+    },
+    {
+      "name": "kn_priority_high",
+      "value": "High"
+    },
+    {
+      "name": "kn_priority_low",
+      "value": "Low"
+    },
+    {
+      "name": "kn_priority_medium",
+      "value": "Medium"
+    },
+    {
+      "name": "kn_priority_none",
+      "value": "None"
+    },
+    {
+      "name": "kn_quick_evening",
+      "value": "This evening"
+    },
+    {
+      "name": "kn_quick_in10",
+      "value": "In 10 minutes"
+    },
+    {
+      "name": "kn_quick_nextweek",
+      "value": "Next week"
+    },
+    {
+      "name": "kn_quick_tomorrow",
+      "value": "Tomorrow"
+    },
+    {
+      "name": "kn_reminder",
+      "value": "Reminder"
+    },
+    {
+      "name": "kn_repeat",
+      "value": "Repeat"
+    },
+    {
+      "name": "kn_repeat_custom",
+      "value": "Other, like every 2 weeks"
+    },
+    {
+      "name": "kn_repeat_daily",
+      "value": "Daily"
+    },
+    {
+      "name": "kn_repeat_monthly",
+      "value": "Monthly"
+    },
+    {
+      "name": "kn_repeat_never",
+      "value": "Never"
+    },
+    {
+      "name": "kn_repeat_weekly",
+      "value": "Weekly"
+    },
+    {
+      "name": "kn_repeat_yearly",
+      "value": "Yearly"
+    },
+    {
+      "name": "kn_save",
+      "value": "Save"
+    },
+    {
+      "name": "kn_save_view",
+      "value": "Save as view"
+    },
+    {
+      "name": "kn_scope_all",
+      "value": "Whole library"
+    },
+    {
+      "name": "kn_scope_folder",
+      "value": "This folder"
+    },
+    {
+      "name": "kn_search_templates",
+      "value": "Search templates"
+    },
+    {
+      "name": "kn_set_arabic_digits",
+      "value": "Arabic-Indic digits in dates"
+    },
+    {
+      "name": "kn_set_calendar_reminders",
+      "value": "Remind me of timed entries"
+    },
+    {
+      "name": "kn_set_capture",
+      "value": "Quick capture"
+    },
+    {
+      "name": "kn_set_creation_date",
+      "value": "Add the creation date"
+    },
+    {
+      "name": "kn_set_daily",
+      "value": "Daily notes"
+    },
+    {
+      "name": "kn_set_date_format",
+      "value": "Date format"
+    },
+    {
+      "name": "kn_set_done_file",
+      "value": "Done file"
+    },
+    {
+      "name": "kn_set_file",
+      "value": "File"
+    },
+    {
+      "name": "kn_set_folder",
+      "value": "Folder"
+    },
+    {
+      "name": "kn_set_hide_future",
+      "value": "Hide tasks that start later"
+    },
+    {
+      "name": "kn_set_hijri",
+      "value": "Show Hijri dates"
+    },
+    {
+      "name": "kn_set_ink_block_top",
+      "value": "Start with a drawing area"
+    },
+    {
+      "name": "kn_set_ink_fade",
+      "value": "Temporary ink fades after (seconds)"
+    },
+    {
+      "name": "kn_set_lead_minutes",
+      "value": "Minutes before"
+    },
+    {
+      "name": "kn_set_line_numbers",
+      "value": "Line numbers in code"
+    },
+    {
+      "name": "kn_set_live_blocks",
+      "value": "Show blocks as they will look"
+    },
+    {
+      "name": "kn_set_markdown_blocks",
+      "value": "Callouts, code, formulas and diagrams"
+    },
+    {
+      "name": "kn_set_move_checked",
+      "value": "Move ticked items to the end"
+    },
+    {
+      "name": "kn_set_name_format",
+      "value": "Name format"
+    },
+    {
+      "name": "kn_set_natural_dates",
+      "value": "Understand dates as you type them"
+    },
+    {
+      "name": "kn_set_open_on_launch",
+      "value": "Open today's note on launch"
+    },
+    {
+      "name": "kn_set_remind_due",
+      "value": "Remind me on the due date"
+    },
+    {
+      "name": "kn_set_reminder_time",
+      "value": "Default reminder time"
+    },
+    {
+      "name": "kn_set_render_diagrams",
+      "value": "Draw Mermaid diagrams"
+    },
+    {
+      "name": "kn_set_render_math",
+      "value": "Typeset formulas"
+    },
+    {
+      "name": "kn_set_slides",
+      "value": "Slides"
+    },
+    {
+      "name": "kn_set_stack_columns",
+      "value": "Stack columns on narrow screens"
+    },
+    {
+      "name": "kn_set_syntax_dataview",
+      "value": "Dataview ([due:: 2026-10-27])"
+    },
+    {
+      "name": "kn_set_syntax_emoji",
+      "value": "Tasks plugin (📅 2026-10-27)"
+    },
+    {
+      "name": "kn_set_task_syntax",
+      "value": "Write task dates as"
+    },
+    {
+      "name": "kn_set_tasks",
+      "value": "Tasks"
+    },
+    {
+      "name": "kn_set_template",
+      "value": "Template"
+    },
+    {
+      "name": "kn_set_templates",
+      "value": "Templates"
+    },
+    {
+      "name": "kn_set_time_format",
+      "value": "Time format"
+    },
+    {
+      "name": "kn_shortcut_note",
+      "value": "New note"
+    },
+    {
+      "name": "kn_shortcut_today",
+      "value": "Today's note"
+    },
+    {
+      "name": "kn_shortcut_write",
+      "value": "Write by hand"
+    },
+    {
+      "name": "kn_show_done",
+      "value": "Show finished tasks"
+    },
+    {
+      "name": "kn_sort_merge",
+      "value": "Sort and merge"
+    },
+    {
+      "name": "kn_sort_priority",
+      "value": "Sort by priority"
+    },
+    {
+      "name": "kn_source_markdown",
+      "value": "Notes"
+    },
+    {
+      "name": "kn_source_notebooks",
+      "value": "Notebooks"
+    },
+    {
+      "name": "kn_source_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_sources",
+      "value": "Where"
+    },
+    {
+      "name": "kn_speaker_notes",
+      "value": "Speaker notes"
+    },
+    {
+      "name": "kn_tag",
+      "value": "Tag"
+    },
+    {
+      "name": "kn_tags",
+      "value": "Tags"
+    },
+    {
+      "name": "kn_task_dates",
+      "value": "Task date"
+    },
+    {
+      "name": "kn_tasks_due",
+      "value": "Tasks due"
+    },
+    {
+      "name": "kn_temporary_ink",
+      "value": "Temporary ink"
+    },
+    {
+      "name": "kn_text",
+      "value": "Text"
+    },
+    {
+      "name": "kn_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_todo_empty",
+      "value": "Nothing to do here. Add a task below."
+    },
+    {
+      "name": "kn_todo_hint",
+      "value": "(A) Task +project @context due:2026-11-01"
+    },
+    {
+      "name": "kn_turn_on",
+      "value": "Turn on"
+    },
+    {
+      "name": "kn_untitled",
+      "value": "Untitled"
+    },
+    {
+      "name": "kn_use_date",
+      "value": "Use %s"
+    },
+    {
+      "name": "kn_view_name",
+      "value": "View name"
+    },
+    {
+      "name": "kn_week",
+      "value": "Week"
+    },
+    {
+      "name": "kn_year_generated",
+      "value": "The days of %d were added"
+    }
+  ]
+}
