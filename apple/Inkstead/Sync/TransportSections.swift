@@ -74,10 +74,16 @@ struct LanSyncSection: View {
             return
         }
         let list = await Task.detached(priority: .utility) { Perf.measure("lanPeers") { backend.lanPeers() } }.value
-        peers = list.sorted { a, b in
-            if a.connected != b.connected { return a.connected }
-            return a.name.localizedStandardCompare(b.name) == .orderedAscending
-        }
+        // The core lists every other device in the library; only the connected ones are on
+        // this network now. The rest, old pairings included, are not "nearby".
+        peers = LanDevice.nearby(list)
+    }
+}
+
+extension LanDevice {
+    /// The devices with an open LAN session, by name.
+    static func nearby(_ list: [LanDevice]) -> [LanDevice] {
+        list.filter(\.connected).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
 

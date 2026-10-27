@@ -143,4 +143,16 @@ final class TransportTests: XCTestCase {
         let library = StubLibraryBackend()
         XCTAssertThrowsError(try library.cloudAuthStart(.googleDrive, clientID: "", redirectURI: "x:/y"))
     }
+
+    // MARK: Same Wi-Fi list
+
+    func testOnlyConnectedDevicesAreNearby() {
+        let list = [
+            LanDevice(id: "a", name: "iPhone 16", connected: true),
+            LanDevice(id: "b", name: "Android Tablet", connected: false),
+            LanDevice(id: "c", name: "Android Tablet M3", connected: true),
+        ]
+        XCTAssertEqual(LanDevice.nearby(list).map(\.name), ["Android Tablet M3", "iPhone 16"])
+        XCTAssertTrue(LanDevice.nearby([LanDevice(id: "b", name: "Old", connected: false)]).isEmpty)
+    }
 }
