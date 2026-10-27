@@ -36,6 +36,13 @@ export const PHONE_TABS: NavItem[] = [
 /** Sidebar, below the folder tree and the Tags row with its tag tree. */
 export const SIDEBAR_AFTER_TAGS: NavItem[] = SIDEBAR_BOTTOM.filter((item: NavItem) => item.id !== 'tags');
 
+/** M6: Today, todo.txt and calendar.txt, shown below the other places. Tasks is already listed. */
+export const SIDEBAR_KNOWLEDGE: NavItem[] = [
+  { id: 'today', label: $r('app.string.today'), icon: IconPaths.today },
+  { id: 'todo', label: $r('app.string.kn_todo'), icon: IconPaths.check },
+  { id: 'calendar', label: $r('app.string.kn_calendar'), icon: IconPaths.today }
+];
+
 /** Places the phone's Notes tab can show through its menu. */
 export const PHONE_NOTES_MENU: NavItem[] = [
   { id: 'recent', label: $r('app.string.recent'), icon: IconPaths.recent },
@@ -71,6 +78,10 @@ export function titleFor(id: string): Resource {
       return $r('app.string.today');
     case 'voice':
       return $r('app.string.voice');
+    case 'todo':
+      return $r('app.string.kn_todo');
+    case 'calendar':
+      return $r('app.string.kn_calendar');
     default: // 'allNotes', 'notes'
       return $r('app.string.all_notes');
   }

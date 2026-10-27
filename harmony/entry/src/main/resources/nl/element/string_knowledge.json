@@ -1,0 +1,732 @@
+{
+  "string": [
+    {
+      "name": "kn_add",
+      "value": "Toevoegen"
+    },
+    {
+      "name": "kn_all_tasks",
+      "value": "Alle taken"
+    },
+    {
+      "name": "kn_archive_done",
+      "value": "Afgeronde taken naar done.txt"
+    },
+    {
+      "name": "kn_archived",
+      "value": "%d taken naar done.txt verplaatst"
+    },
+    {
+      "name": "kn_back",
+      "value": "Terug"
+    },
+    {
+      "name": "kn_back_to_today",
+      "value": "Terug naar vandaag"
+    },
+    {
+      "name": "kn_base_layout",
+      "value": "Weergave"
+    },
+    {
+      "name": "kn_base_name",
+      "value": "Naam"
+    },
+    {
+      "name": "kn_base_scope",
+      "value": "Notities uit"
+    },
+    {
+      "name": "kn_base_unsupported",
+      "value": "Dit soort weergave wordt nog niet ondersteund. Het bestand blijft zoals het is."
+    },
+    {
+      "name": "kn_by_context",
+      "value": "Context"
+    },
+    {
+      "name": "kn_by_due",
+      "value": "Vervaldatum"
+    },
+    {
+      "name": "kn_by_file",
+      "value": "Bestand"
+    },
+    {
+      "name": "kn_by_priority",
+      "value": "Prioriteit"
+    },
+    {
+      "name": "kn_by_project",
+      "value": "Project"
+    },
+    {
+      "name": "kn_calendar",
+      "value": "calendar.txt"
+    },
+    {
+      "name": "kn_calendar_hint",
+      "value": "Toevoegen aan deze dag, zoals 14:00 Tandarts"
+    },
+    {
+      "name": "kn_calendar_unsorted",
+      "value": "Sommige dagen staan niet op volgorde of staan er twee keer."
+    },
+    {
+      "name": "kn_card_description",
+      "value": "Schrijf, typ of open de notitie van vandaag met één tik"
+    },
+    {
+      "name": "kn_card_label",
+      "value": "Snel vastleggen"
+    },
+    {
+      "name": "kn_card_title",
+      "value": "Inkstead"
+    },
+    {
+      "name": "kn_card_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "kn_card_type",
+      "value": "Typen"
+    },
+    {
+      "name": "kn_card_write",
+      "value": "Schrijven"
+    },
+    {
+      "name": "kn_clear_filters",
+      "value": "Filters wissen"
+    },
+    {
+      "name": "kn_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "kn_completed",
+      "value": "Afgerond"
+    },
+    {
+      "name": "kn_continue",
+      "value": "Doorgaan"
+    },
+    {
+      "name": "kn_copied",
+      "value": "Gekopieerd"
+    },
+    {
+      "name": "kn_copy_code",
+      "value": "Code kopiëren"
+    },
+    {
+      "name": "kn_create",
+      "value": "Maken"
+    },
+    {
+      "name": "kn_create_daily",
+      "value": "Dagnotitie maken"
+    },
+    {
+      "name": "kn_daily_note",
+      "value": "Dagnotitie"
+    },
+    {
+      "name": "kn_delete_view",
+      "value": "Weergave verwijderen"
+    },
+    {
+      "name": "kn_dismiss",
+      "value": "Sluiten"
+    },
+    {
+      "name": "kn_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "kn_due",
+      "value": "Vervalt"
+    },
+    {
+      "name": "kn_edit_dates",
+      "value": "Datums wijzigen"
+    },
+    {
+      "name": "kn_export_pdf",
+      "value": "Exporteren als pdf"
+    },
+    {
+      "name": "kn_filters",
+      "value": "Filters"
+    },
+    {
+      "name": "kn_folder",
+      "value": "Map"
+    },
+    {
+      "name": "kn_generate_year",
+      "value": "Een jaar toevoegen"
+    },
+    {
+      "name": "kn_generate_year_n",
+      "value": "De dagen van %d toevoegen"
+    },
+    {
+      "name": "kn_group_by",
+      "value": "Groeperen op"
+    },
+    {
+      "name": "kn_group_later",
+      "value": "Later"
+    },
+    {
+      "name": "kn_group_next7",
+      "value": "Komende 7 dagen"
+    },
+    {
+      "name": "kn_group_nodate",
+      "value": "Geen datum"
+    },
+    {
+      "name": "kn_group_overdue",
+      "value": "Te laat"
+    },
+    {
+      "name": "kn_group_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "kn_hide_future",
+      "value": "Taken verbergen die later beginnen"
+    },
+    {
+      "name": "kn_insert",
+      "value": "Invoegen"
+    },
+    {
+      "name": "kn_insert_callout",
+      "value": "Callout"
+    },
+    {
+      "name": "kn_insert_code",
+      "value": "Codeblok"
+    },
+    {
+      "name": "kn_insert_columns",
+      "value": "Kolommen"
+    },
+    {
+      "name": "kn_insert_diagram",
+      "value": "Diagram"
+    },
+    {
+      "name": "kn_insert_ink",
+      "value": "Inktvlak"
+    },
+    {
+      "name": "kn_insert_math",
+      "value": "Formule"
+    },
+    {
+      "name": "kn_insert_template",
+      "value": "Sjabloon invoegen"
+    },
+    {
+      "name": "kn_insert_today",
+      "value": "Datum van vandaag"
+    },
+    {
+      "name": "kn_later",
+      "value": "Later"
+    },
+    {
+      "name": "kn_layout_board",
+      "value": "Bord"
+    },
+    {
+      "name": "kn_layout_table",
+      "value": "Tabel"
+    },
+    {
+      "name": "kn_list",
+      "value": "Lijst"
+    },
+    {
+      "name": "kn_missed_reminders",
+      "value": "%d herinneringen gingen af terwijl de app dicht was"
+    },
+    {
+      "name": "kn_month",
+      "value": "Maand"
+    },
+    {
+      "name": "kn_month_calendar",
+      "value": "Maand"
+    },
+    {
+      "name": "kn_new_base",
+      "value": "Nieuwe databaseweergave"
+    },
+    {
+      "name": "kn_new_base_hint",
+      "value": "Een tabel of bord van je notities"
+    },
+    {
+      "name": "kn_new_card",
+      "value": "Nieuwe kaart"
+    },
+    {
+      "name": "kn_new_checklist",
+      "value": "Nieuwe checklist"
+    },
+    {
+      "name": "kn_new_checklist_hint",
+      "value": "Een notitie met taken om af te vinken"
+    },
+    {
+      "name": "kn_new_from_template",
+      "value": "Nieuwe notitie uit sjabloon"
+    },
+    {
+      "name": "kn_new_from_template_hint",
+      "value": "Begin met een van je sjablonen"
+    },
+    {
+      "name": "kn_new_note_title",
+      "value": "Titel van de nieuwe notitie"
+    },
+    {
+      "name": "kn_new_task_hint",
+      "value": "Nieuwe taak, zoals Sam bellen morgen"
+    },
+    {
+      "name": "kn_next_daily",
+      "value": "Volgende dagnotitie"
+    },
+    {
+      "name": "kn_next_day",
+      "value": "Volgende dag"
+    },
+    {
+      "name": "kn_next_month",
+      "value": "Volgende maand"
+    },
+    {
+      "name": "kn_next_slide",
+      "value": "Volgende dia"
+    },
+    {
+      "name": "kn_no_date",
+      "value": "Geen datum"
+    },
+    {
+      "name": "kn_no_earlier_daily",
+      "value": "Geen eerdere dagnotitie"
+    },
+    {
+      "name": "kn_no_later_daily",
+      "value": "Geen latere dagnotitie"
+    },
+    {
+      "name": "kn_no_tasks",
+      "value": "Nog geen taken. Voeg er hierboven een toe, of vink iets aan in een notitie."
+    },
+    {
+      "name": "kn_no_tasks_view",
+      "value": "Niets past bij deze weergave."
+    },
+    {
+      "name": "kn_no_templates",
+      "value": "Nog geen sjablonen in %s. Zet er een notitie in om die als sjabloon te gebruiken."
+    },
+    {
+      "name": "kn_none",
+      "value": "Geen"
+    },
+    {
+      "name": "kn_notebook_read_only",
+      "value": "Taken in notitieboeken pas je aan in het notitieboek zelf."
+    },
+    {
+      "name": "kn_notes_hidden",
+      "value": "Notities zijn verborgen zolang het scherm wordt gedeeld."
+    },
+    {
+      "name": "kn_nothing_planned",
+      "value": "Niets gepland"
+    },
+    {
+      "name": "kn_notifications_off",
+      "value": "Meldingen staan uit, dus herinneringen verschijnen niet."
+    },
+    {
+      "name": "kn_open_daily",
+      "value": "Dagnotitie openen"
+    },
+    {
+      "name": "kn_open_source",
+      "value": "Notitie openen"
+    },
+    {
+      "name": "kn_pdf_saved",
+      "value": "Bewaard als %s"
+    },
+    {
+      "name": "kn_planned",
+      "value": "Gepland"
+    },
+    {
+      "name": "kn_present",
+      "value": "Presenteren"
+    },
+    {
+      "name": "kn_presenter_view",
+      "value": "Presentatorweergave"
+    },
+    {
+      "name": "kn_previous_daily",
+      "value": "Vorige dagnotitie"
+    },
+    {
+      "name": "kn_previous_day",
+      "value": "Vorige dag"
+    },
+    {
+      "name": "kn_previous_month",
+      "value": "Vorige maand"
+    },
+    {
+      "name": "kn_previous_slide",
+      "value": "Vorige dia"
+    },
+    {
+      "name": "kn_priority",
+      "value": "Prioriteit"
+    },
+    {
+      "name": "kn_priority_high",
+      "value": "Hoog"
+    },
+    {
+      "name": "kn_priority_low",
+      "value": "Laag"
+    },
+    {
+      "name": "kn_priority_medium",
+      "value": "Gemiddeld"
+    },
+    {
+      "name": "kn_priority_none",
+      "value": "Geen"
+    },
+    {
+      "name": "kn_quick_evening",
+      "value": "Vanavond"
+    },
+    {
+      "name": "kn_quick_in10",
+      "value": "Over 10 minuten"
+    },
+    {
+      "name": "kn_quick_nextweek",
+      "value": "Volgende week"
+    },
+    {
+      "name": "kn_quick_tomorrow",
+      "value": "Morgen"
+    },
+    {
+      "name": "kn_reminder",
+      "value": "Herinnering"
+    },
+    {
+      "name": "kn_repeat",
+      "value": "Herhalen"
+    },
+    {
+      "name": "kn_repeat_custom",
+      "value": "Anders, zoals elke 2 weken"
+    },
+    {
+      "name": "kn_repeat_daily",
+      "value": "Dagelijks"
+    },
+    {
+      "name": "kn_repeat_monthly",
+      "value": "Maandelijks"
+    },
+    {
+      "name": "kn_repeat_never",
+      "value": "Nooit"
+    },
+    {
+      "name": "kn_repeat_weekly",
+      "value": "Wekelijks"
+    },
+    {
+      "name": "kn_repeat_yearly",
+      "value": "Jaarlijks"
+    },
+    {
+      "name": "kn_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "kn_save_view",
+      "value": "Bewaren als weergave"
+    },
+    {
+      "name": "kn_scope_all",
+      "value": "Hele bibliotheek"
+    },
+    {
+      "name": "kn_scope_folder",
+      "value": "Deze map"
+    },
+    {
+      "name": "kn_search_templates",
+      "value": "Sjablonen zoeken"
+    },
+    {
+      "name": "kn_set_arabic_digits",
+      "value": "Arabisch-Indische cijfers in datums"
+    },
+    {
+      "name": "kn_set_calendar_reminders",
+      "value": "Herinner me aan items met een tijd"
+    },
+    {
+      "name": "kn_set_capture",
+      "value": "Snel vastleggen"
+    },
+    {
+      "name": "kn_set_creation_date",
+      "value": "Aanmaakdatum toevoegen"
+    },
+    {
+      "name": "kn_set_daily",
+      "value": "Dagnotities"
+    },
+    {
+      "name": "kn_set_date_format",
+      "value": "Datumnotatie"
+    },
+    {
+      "name": "kn_set_done_file",
+      "value": "Bestand voor afgeronde taken"
+    },
+    {
+      "name": "kn_set_file",
+      "value": "Bestand"
+    },
+    {
+      "name": "kn_set_folder",
+      "value": "Map"
+    },
+    {
+      "name": "kn_set_hide_future",
+      "value": "Taken verbergen die later beginnen"
+    },
+    {
+      "name": "kn_set_hijri",
+      "value": "Hidjra-datums tonen"
+    },
+    {
+      "name": "kn_set_ink_block_top",
+      "value": "Beginnen met een tekenvlak"
+    },
+    {
+      "name": "kn_set_ink_fade",
+      "value": "Tijdelijke inkt verdwijnt na (seconden)"
+    },
+    {
+      "name": "kn_set_lead_minutes",
+      "value": "Minuten van tevoren"
+    },
+    {
+      "name": "kn_set_line_numbers",
+      "value": "Regelnummers in code"
+    },
+    {
+      "name": "kn_set_live_blocks",
+      "value": "Blokken tonen zoals ze eruitzien"
+    },
+    {
+      "name": "kn_set_markdown_blocks",
+      "value": "Callouts, code, formules en diagrammen"
+    },
+    {
+      "name": "kn_set_move_checked",
+      "value": "Afgevinkte items naar onderen"
+    },
+    {
+      "name": "kn_set_name_format",
+      "value": "Naamnotatie"
+    },
+    {
+      "name": "kn_set_natural_dates",
+      "value": "Datums herkennen terwijl je typt"
+    },
+    {
+      "name": "kn_set_open_on_launch",
+      "value": "Notitie van vandaag openen bij starten"
+    },
+    {
+      "name": "kn_set_remind_due",
+      "value": "Herinner me op de vervaldatum"
+    },
+    {
+      "name": "kn_set_reminder_time",
+      "value": "Standaardtijd voor herinneringen"
+    },
+    {
+      "name": "kn_set_render_diagrams",
+      "value": "Mermaid-diagrammen tekenen"
+    },
+    {
+      "name": "kn_set_render_math",
+      "value": "Formules zetten"
+    },
+    {
+      "name": "kn_set_slides",
+      "value": "Dia's"
+    },
+    {
+      "name": "kn_set_stack_columns",
+      "value": "Kolommen stapelen op smalle schermen"
+    },
+    {
+      "name": "kn_set_syntax_dataview",
+      "value": "Dataview ([due:: 2026-10-27])"
+    },
+    {
+      "name": "kn_set_syntax_emoji",
+      "value": "Tasks-plug-in (📅 2026-10-27)"
+    },
+    {
+      "name": "kn_set_task_syntax",
+      "value": "Taakdatums schrijven als"
+    },
+    {
+      "name": "kn_set_tasks",
+      "value": "Taken"
+    },
+    {
+      "name": "kn_set_template",
+      "value": "Sjabloon"
+    },
+    {
+      "name": "kn_set_templates",
+      "value": "Sjablonen"
+    },
+    {
+      "name": "kn_set_time_format",
+      "value": "Tijdnotatie"
+    },
+    {
+      "name": "kn_shortcut_note",
+      "value": "Nieuwe notitie"
+    },
+    {
+      "name": "kn_shortcut_today",
+      "value": "Notitie van vandaag"
+    },
+    {
+      "name": "kn_shortcut_write",
+      "value": "Met de hand schrijven"
+    },
+    {
+      "name": "kn_show_done",
+      "value": "Afgeronde taken tonen"
+    },
+    {
+      "name": "kn_sort_merge",
+      "value": "Sorteren en samenvoegen"
+    },
+    {
+      "name": "kn_sort_priority",
+      "value": "Sorteren op prioriteit"
+    },
+    {
+      "name": "kn_source_markdown",
+      "value": "Notities"
+    },
+    {
+      "name": "kn_source_notebooks",
+      "value": "Notitieboeken"
+    },
+    {
+      "name": "kn_source_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_sources",
+      "value": "Waar"
+    },
+    {
+      "name": "kn_speaker_notes",
+      "value": "Sprekersnotities"
+    },
+    {
+      "name": "kn_tag",
+      "value": "Tag"
+    },
+    {
+      "name": "kn_tags",
+      "value": "Tags"
+    },
+    {
+      "name": "kn_task_dates",
+      "value": "Taakdatum"
+    },
+    {
+      "name": "kn_tasks_due",
+      "value": "Taken die vervallen"
+    },
+    {
+      "name": "kn_temporary_ink",
+      "value": "Tijdelijke inkt"
+    },
+    {
+      "name": "kn_text",
+      "value": "Tekst"
+    },
+    {
+      "name": "kn_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_todo_empty",
+      "value": "Niets te doen. Voeg hieronder een taak toe."
+    },
+    {
+      "name": "kn_todo_hint",
+      "value": "(A) Taak +project @context due:2026-11-01"
+    },
+    {
+      "name": "kn_turn_on",
+      "value": "Aanzetten"
+    },
+    {
+      "name": "kn_untitled",
+      "value": "Naamloos"
+    },
+    {
+      "name": "kn_use_date",
+      "value": "%s gebruiken"
+    },
+    {
+      "name": "kn_view_name",
+      "value": "Naam van de weergave"
+    },
+    {
+      "name": "kn_week",
+      "value": "Week"
+    },
+    {
+      "name": "kn_year_generated",
+      "value": "De dagen van %d zijn toegevoegd"
+    }
+  ]
+}

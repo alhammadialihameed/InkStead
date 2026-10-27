@@ -2,6 +2,7 @@
 
 import Foundation
 import Observation
+import UIKit
 
 /// State of one open Markdown note: its text in step with the core's note
 /// (every edit goes to `NoteBackend.replace`, one undo step each), the spans
@@ -19,6 +20,16 @@ final class MarkdownEditorModel {
     private(set) var mode: MarkdownMode
     private(set) var canUndo = false
     private(set) var canRedo = false
+    /// Rich blocks for the live view (M6), with their stable overlay keys.
+    private(set) var blocks: [MarkdownBlock] = []
+    private(set) var blockKeys: [String] = []
+    /// Callouts folded or unfolded in this editor only (MD-16 step 3).
+    var foldOverrides: [Int: Bool] = [:]
+    /// `type: checklist` in the front matter (LRN-01).
+    private(set) var isChecklist = false
+    var checkedCollapsed = false
+    /// A date phrase typed on a task line, offered as fields (LRN-02 step 3).
+    private(set) var dateSuggestion: TaskDateSuggestion?
 
     /// The selection in the text view, in UTF-16 offsets.
     var selection = NSRange(location: 0, length: 0)
@@ -65,6 +76,7 @@ final class MarkdownEditorModel {
         title = note.title.isEmpty ? LibraryPath.stem(path) : note.title
         text = note.text()
         mode = MarkdownEditorModel.storedMode(for: path)
+        checkedCollapsed = KnowledgeSettings.shared.checkedCollapsed
         restyle()
         refreshUndo()
         if let heading, let headingLine = self.line(ofHeading: heading),
@@ -110,6 +122,7 @@ final class MarkdownEditorModel {
         }
         text = newText
         afterChange()
+        updateDateSuggestion()
     }
 
     /// Applies an edit made by the app (formatting bar, list continuation,
@@ -244,6 +257,148 @@ final class MarkdownEditorModel {
     func restyle() {
         spans = library.markdownSpans(text)
         properties = library.noteProperties(text)
+        var found = KnowledgeCore.markdownBlocks(text)
+        if text.contains(".svg"), let refs = library.knowledge?.inkBlockRefs(notePath: path, text: text) {
+            found = RichBlockMerge.merge(found, inkBlocks: refs)
+        }
+        blocks = found
+        blockKeys = RichBlockStyler.keys(found)
+        isChecklist = properties.contains { $0.key == "type" && $0.value.lowercased() == "checklist" }
+    }
+
+    /// The checked items at the bottom of a checklist note, for the "Checked (n)" group.
+    var checkedGroup: CheckedGroup? {
+        guard isChecklist, KnowledgeSettings.shared.moveCheckedToBottom,
+              let group = ChecklistEditing.checkedGroup(in: text) else { return nil }
+        return CheckedGroup(range: group.range, count: group.count, collapsed: checkedCollapsed)
+    }
+
+    /// Replaces text without moving the cursor of the main text view: an
+    /// edit made in a column editor (MD-17).
+    func replaceQuietly(range: NSRange, with replacement: String) {
+        let ns = text as NSString
+        guard range.location >= 0, NSMaxRange(range) <= ns.length else { return }
+        guard ns.substring(with: range) != replacement else { return }
+        do {
+            try note.replace(start: range.location, length: range.length, with: replacement)
+            text = ns.replacingCharacters(in: range, with: replacement)
+            scrollsToPendingSelection = false
+            externalRevision += 1
+            afterChange()
+        } catch {
+            errorMessage = error.userMessage
+        }
+    }
+
+    // MARK: Tasks and checklists (LRN-01, LRN-02)
+
+    /// Checks or unchecks the task on `line`; in a checklist the item moves
+    /// to the bottom, with its subitems.
+    func toggleTask(line: Int) {
+        let moves = isChecklist && KnowledgeSettings.shared.moveCheckedToBottom
+        guard let edit = ChecklistEditing.toggle(text: text, line: line, moveChecked: moves, today: DayString.today,
+                                                 syntax: KnowledgeSettings.shared.taskSyntax) else { return }
+        let length = (text as NSString).length - edit.range.length + (edit.replacement as NSString).length
+        let caret = NSRange(location: min(selection.location, length), length: 0)
+        apply(MarkdownFormatting.Edit(range: edit.range, replacement: edit.replacement, selection: caret))
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    /// The task line the cursor is on, if any.
+    var currentTaskLine: (range: NSRange, task: TaskLine)? {
+        let ns = text as NSString
+        let line = MarkdownText.lineRange(in: ns, at: selection.location)
+        guard let task = TaskLine(ns.substring(with: line)) else { return nil }
+        return (line, task)
+    }
+
+    /// Writes date, reminder, recurrence and priority after the task on the cursor's line.
+    func setFieldsOnCurrentTask(_ fields: TaskFieldValues) {
+        guard let current = currentTaskLine else { return }
+        var task = current.task
+        task.fields = fields
+        let written = task.write(syntax: KnowledgeSettings.shared.taskSyntax)
+        let caret = NSRange(location: current.range.location + (written as NSString).length, length: 0)
+        apply(MarkdownFormatting.Edit(range: current.range, replacement: written, selection: caret))
+    }
+
+    private func updateDateSuggestion() {
+        guard KnowledgeSettings.shared.naturalLanguage, selection.length == 0, let current = currentTaskLine,
+              !current.task.text.isEmpty else {
+            dateSuggestion = nil
+            return
+        }
+        let line = (text as NSString).substring(with: current.range)
+        guard let found = KnowledgeCore.parseNaturalDate(line, lang: KL.lang, nowMs: Date().epochMs),
+              found.start >= current.task.prefixLength else {
+            dateSuggestion = nil
+            return
+        }
+        dateSuggestion = TaskDateSuggestion(lineRange: current.range, match: found)
+    }
+
+    func dismissDateSuggestion() {
+        dateSuggestion = nil
+    }
+
+    /// Turns the typed phrase into task fields: "tomorrow 9:00" becomes
+    /// `📅 2026-10-28 (@2026-10-28 09:00)`.
+    func acceptDateSuggestion() {
+        guard let suggestion = dateSuggestion else { return }
+        dateSuggestion = nil
+        let ns = text as NSString
+        guard NSMaxRange(suggestion.lineRange) <= ns.length else { return }
+        let line = ns.substring(with: suggestion.lineRange) as NSString
+        let phrase = NSIntersectionRange(suggestion.match.range, NSRange(location: 0, length: line.length))
+        let without = line.replacingCharacters(in: phrase, with: "").replacingOccurrences(of: "  ", with: " ")
+        guard var task = TaskLine(without) else { return }
+        task.text = task.text.trimmingCharacters(in: .whitespaces)
+        task.fields.due = suggestion.match.date
+        if let time = suggestion.match.time { task.fields.reminder = suggestion.match.date + " " + time }
+        if let recurrence = suggestion.match.recurrence { task.fields.recurrence = recurrence }
+        let written = task.write(syntax: KnowledgeSettings.shared.taskSyntax)
+        apply(MarkdownFormatting.Edit(
+            range: suggestion.lineRange, replacement: written,
+            selection: NSRange(location: suggestion.lineRange.location + (written as NSString).length, length: 0)
+        ))
+    }
+
+    // MARK: Inserting blocks and templates
+
+    /// Inserts text on its own lines at the cursor and puts the cursor at `caret` inside it.
+    func insertBlock(_ snippet: String, caret: Int) {
+        let ns = text as NSString
+        let at = min(selection.location, ns.length)
+        let line = MarkdownText.lineRange(in: ns, at: at)
+        var prefix = ""
+        var insertAt = at
+        if !ns.substring(with: line).trimmingCharacters(in: .whitespaces).isEmpty {
+            insertAt = NSMaxRange(line)
+            prefix = "\n"
+        }
+        apply(MarkdownFormatting.Edit(
+            range: NSRange(location: insertAt, length: 0), replacement: prefix + snippet,
+            selection: NSRange(location: insertAt + (prefix as NSString).length + caret, length: 0)
+        ))
+    }
+
+    /// Inserts an expanded template at the cursor; front matter keys the
+    /// note doesn't have yet go into its own front matter (MD-11 step 2).
+    func insertTemplateText(_ result: NoteTemplateResult) {
+        let merged = TemplateMerge.merge(template: result.text, into: text, at: selection.location, cursor: result.cursor)
+        apply(MarkdownFormatting.Edit(range: merged.range, replacement: merged.replacement, selection: merged.selection))
+    }
+
+    /// Inserts a handwriting block's embed line (MD-18) through the canvas hook.
+    func insertInkBlock() {
+        guard let create = InkBlockHost.create else { return }
+        saveNow()
+        do {
+            let embed = try create(path)
+            insertBlock(embed + "\n", caret: (embed as NSString).length + 1)
+        } catch {
+            errorMessage = error.userMessage
+        }
     }
 
     private func refreshUndo() {

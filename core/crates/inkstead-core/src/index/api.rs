@@ -275,6 +275,17 @@ impl IndexSlot {
             return;
         };
         let name = paths::name(rel);
+        if !rel.ends_with(".md") {
+            // M6: a text file (`.txt`, `.base`) saved through a note.
+            let content = Content {
+                name: name.to_owned(),
+                title: name.to_owned(),
+                created: created_ms(&meta),
+                ..Content::default()
+            };
+            let _ = index.upsert(rel, ItemKind::Text, meta.len(), mtime_ms(&meta), &content);
+            return;
+        }
         let stem = name.strip_suffix(".md").unwrap_or(name);
         let content = Content::note(stem, text, created_ms(&meta));
         let _ = index.upsert(rel, ItemKind::Note, meta.len(), mtime_ms(&meta), &content);
@@ -784,7 +795,26 @@ impl Library {
     /// The reading view of a note's text (see [`markdown::html`]).
     /// `note_path` is the note's item path, for resolving its links.
     pub fn markdown_html(&self, text: &str, note_path: &str) -> Result<String> {
+        self.markdown_html_themed(text, note_path, "")
+    }
+
+    /// [`Library::markdown_html`] for a diagram theme (`light`, `dark`,
+    /// `contrast`; `""` for the `markdown.diagramTheme` setting). Formulas
+    /// and diagrams come from the render cache (M6).
+    pub fn markdown_html_themed(&self, text: &str, note_path: &str, theme: &str) -> Result<String> {
         let note_path = paths::normalize(note_path)?;
+        let cached = |key: &str| self.render_cache_get(key);
+        let theme = if theme.is_empty() {
+            crate::templates::setting_str(self, "markdown.diagramTheme").unwrap_or_default()
+        } else {
+            theme.to_owned()
+        };
+        let rich = html::Rich::new(
+            Some(&cached),
+            self.katex_macros(),
+            theme,
+            self.custom_callouts(),
+        );
         let root = self.root().to_path_buf();
         let read = |p: &str| -> Option<String> {
             match self.open_note_if_live(p) {
@@ -798,7 +828,7 @@ impl Library {
                 resolver: index.resolver()?,
                 read_note: &read,
             };
-            Ok(html::to_html(text, &note_path, &ctx))
+            Ok(html::to_html_with(text, &note_path, &ctx, &rich))
         })
     }
 }

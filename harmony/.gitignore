@@ -20,3 +20,6 @@
 
 # Local test runs (hvigor test)
 /entry/.test/
+
+# Copied by scripts/copy-render-assets.sh (render service and pinned KaTeX/Mermaid)
+/entry/src/main/resources/rawfile/render/

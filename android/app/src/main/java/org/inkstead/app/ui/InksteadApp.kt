@@ -247,6 +247,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 
     fun open(item: LibraryItem, line: Int? = null) {
         org.inkstead.app.reader.ReaderTrace.opened()
+        org.inkstead.app.knowledge.knowledgeDocFor(context, item)?.let { docCode = it.encode(); return }
         when (item.kind) {
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
@@ -328,6 +329,9 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         }
     }
 
+    // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
+    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = ::go)
+
     // Back closes the editor, then Settings, then walks up the folders to All notes.
     BackHandler(enabled = doc == null && !showSettings && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
@@ -383,6 +387,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
                     },
                 ),
             )
+            return
+        }
+        is OpenDoc.Knowledge -> {
+            org.inkstead.app.knowledge.KnowledgeDocHost(repository, d, onClose = { docCode = null }, onOpenPath = { p, l -> openPath(p, l) })
             return
         }
         null -> Unit
@@ -527,7 +535,8 @@ private fun PlaceContent(
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
         Place.Pinned -> EmptyState(stringResource(R.string.empty_pinned))
-        Place.VoiceNotes, Place.Study, Place.Tasks -> PlaceholderScreen()
+        Place.VoiceNotes, Place.Study -> PlaceholderScreen()
+        Place.Tasks, is Place.Knowledge -> org.inkstead.app.knowledge.KnowledgePlaceContent(repository, place) { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) }
     }
 }
 
@@ -543,6 +552,7 @@ private fun placeTitle(place: Place): String = when (place) {
     Place.Study -> stringResource(R.string.study)
     Place.Tasks -> stringResource(R.string.tasks)
     Place.Trash -> stringResource(R.string.trash)
+    is Place.Knowledge -> org.inkstead.app.knowledge.knowledgePlaceTitle(place)
 }
 
 /**
@@ -675,7 +685,11 @@ private fun PhoneFrame(
             containerColor = ink.surface,
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
-                if (selected == PhoneTab.Notes) content() else PlaceholderScreen()
+                when (selected) {
+                    PhoneTab.Notes -> content()
+                    PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
+                    else -> PlaceholderScreen()
+                }
             }
         }
     }

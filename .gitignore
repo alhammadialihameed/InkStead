@@ -61,3 +61,6 @@ __pycache__/
 .vscode/
 *.swp
 *~
+
+# Render service engines, fetched by tools/fetch-render-assets.sh (M6)
+/tools/render-service/vendor/

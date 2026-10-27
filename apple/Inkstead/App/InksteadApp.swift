@@ -4,8 +4,13 @@ import SwiftUI
 
 @main
 struct InksteadApp: App {
+    // M6: the external display scene for presentations (LRN-12).
+    @UIApplicationDelegateAdaptor(InksteadAppDelegate.self) private var appDelegate
+
     init() {
         Perf.startHangWatch()
+        // M6: notification actions and the background refresh for reminders (LRN-02).
+        ReminderScheduler.shared.install()
     }
 
     var body: some Scene {

@@ -9,10 +9,18 @@
 //! - [`html`]: the reading view.
 //! - [`props`]: YAML front matter.
 //! - [`links`]: links and tags, for the index and for link updates.
+//! - [`blocks`], [`callouts`], [`divs`], [`highlight`]: rich blocks (M6).
 
+pub mod blocks;
+pub mod callouts;
+pub mod divs;
+pub mod highlight;
 pub mod html;
+pub mod inkblocks;
 pub mod links;
+pub mod patch;
 pub mod props;
+pub(crate) mod richspans;
 pub mod spans;
 
 use comrak::nodes::{LineColumn, Sourcepos};

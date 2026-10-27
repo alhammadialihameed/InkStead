@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.ui.Place
+
+/**
+ * Where M6 items open. The library lists `.base`, `todo.txt` and `calendar.txt` as files; they
+ * open in their own screens, chosen by name, not in the Markdown editor.
+ */
+object KnowledgeRoutes {
+    const val BASE = "base"
+    const val TODO = "todo"
+    const val CALENDAR = "calendar"
+    const val SLIDES = "slides"
+    const val TODAY = "today"
+
+    /** The screen for a library file, or null when it is not an M6 file. */
+    fun docFor(path: String, todoPath: String = "todo.txt", calendarPath: String = "calendar.txt"): OpenDoc.Knowledge? {
+        val name = path.substringAfterLast('/').lowercase()
+        return when {
+            name.endsWith(".base") -> OpenDoc.Knowledge(BASE, path)
+            path.equals(todoPath, ignoreCase = true) || name == "todo.txt" || name == "done.txt" -> OpenDoc.Knowledge(TODO, path)
+            path.equals(calendarPath, ignoreCase = true) || name == "calendar.txt" -> OpenDoc.Knowledge(CALENDAR, path)
+            else -> null
+        }
+    }
+
+    /**
+     * An app link: `inkstead://daily`, `inkstead://tasks`, `inkstead://todo`, `inkstead://calendar`,
+     * `inkstead://capture?kind=note|notebook&via=widget|tile|shortcut` and `inkstead://open?path=…&line=…`.
+     */
+    sealed interface Link {
+        data class Go(val place: Place) : Link
+        data class Open(val path: String, val line: Int?) : Link
+        data object Daily : Link
+        data class Capture(val kind: String, val via: String = "link") : Link
+    }
+
+    fun parseLink(uri: String): Link? {
+        if (!uri.startsWith("inkstead://")) return null
+        val rest = uri.removePrefix("inkstead://")
+        val host = rest.substringBefore('?').trimEnd('/')
+        val query = rest.substringAfter('?', "").split('&').filter { '=' in it }.associate {
+            it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8")
+        }
+        return when (host) {
+            "daily", "today" -> Link.Daily
+            "tasks" -> Link.Go(Place.Tasks)
+            "todo" -> Link.Go(Place.Knowledge(TODO))
+            "calendar" -> Link.Go(Place.Knowledge(CALENDAR))
+            "capture" -> Link.Capture(
+                query["kind"]?.takeIf { it == "notebook" || it == "note" } ?: "note",
+                query["via"]?.takeIf { it in CAPTURE_VIA } ?: "link",
+            )
+            "open" -> query["path"]?.takeIf { it.isNotEmpty() }?.let { Link.Open(it, query["line"]?.toIntOrNull()) }
+            else -> null
+        }
+    }
+
+    /** Where a quick capture came from, kept in the manifest as `capturedVia`. */
+    val CAPTURE_VIA = setOf("widget", "tile", "shortcut", "link", "notes-role")
+
+    fun captureLink(kind: String, via: String): String = "inkstead://capture?kind=$kind&via=$via"
+
+    fun openLink(path: String, line: Int? = null): String =
+        "inkstead://open?path=" + java.net.URLEncoder.encode(path, "UTF-8").replace("+", "%20") + (line?.let { "&line=$it" } ?: "")
+}

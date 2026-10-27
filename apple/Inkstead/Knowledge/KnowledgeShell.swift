@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+import WidgetKit
+
+// How M6 hooks into the app shell: places in the sidebar and tabs (Today,
+// Tasks, todo.txt, calendar.txt, saved task views), the files the library
+// opens with M6 screens (.base, todo.txt, calendar.txt), the "New" menu
+// items, and one modifier that wires settings, reminders, deep links,
+// quick capture and the widget data to the open library.
+
+// MARK: - Places
+
+/// An M6 place in the sidebar: "today", "tasks", "todo", "calendar" or "view:<id>".
+enum KnowledgePlace {
+    static let today = "today"
+    static let tasks = "tasks"
+    static let todo = "todo"
+    static let calendar = "calendar"
+
+    static func savedView(_ id: String) -> String { "view:" + id }
+}
+
+/// The screen for a place.
+struct KnowledgePlaceScreen: View {
+    let place: String
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Group {
+            if let backend = store.backend {
+                switch place {
+                case KnowledgePlace.today:
+                    TodayKnowledgeView()
+                case KnowledgePlace.todo:
+                    TodoTxtScreen(library: backend, path: KnowledgeSettings.shared.todoPath)
+                case KnowledgePlace.calendar:
+                    CalendarTxtScreen(library: backend, path: KnowledgeSettings.shared.calendarPath)
+                default:
+                    let view = place.hasPrefix("view:")
+                        ? KnowledgeSettings.shared.savedTaskViews.first { "view:" + $0.id == place } : nil
+                    TasksScreen(library: backend, savedView: view) { path, line in open(path, line: line) }
+                        .id(place)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(colors.surface)
+        // The screens have their own title rows; the phone keeps its bar for Back.
+        .toolbar(UIDevice.current.userInterfaceIdiom == .pad ? .hidden : .automatic, for: .navigationBar)
+    }
+
+    private func open(_ path: String, line: Int) {
+        store.open(path: path, line: path.lowercased().hasSuffix(".md") ? line : nil)
+    }
+}
+
+/// The M6 rows of the iPad sidebar, under Tasks.
+struct KnowledgeSidebarBlock: View {
+    let selection: SidebarSelection
+    let onSelect: (SidebarSelection) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "sun.max")
+            row(KnowledgePlace.tasks, title: KL.tr("All tasks"), icon: "checklist")
+            ForEach(KnowledgeSettings.shared.savedTaskViews.filter(\.showInSidebar)) { view in
+                row(KnowledgePlace.savedView(view.id), title: view.name, icon: view.icon, indent: true)
+            }
+            row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark")
+            row(KnowledgePlace.calendar, title: KL.tr("calendar.txt"), icon: "calendar")
+        }
+    }
+
+    private func row(_ place: String, title: String, icon: String, indent: Bool = false) -> some View {
+        let isSelected = selection == .knowledge(place)
+        return Button { onSelect(.knowledge(place)) } label: {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Image(systemName: icon).frame(width: 24)
+                Text(verbatim: title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+            .padding(.horizontal, Tokens.Spacing.s3)
+            .padding(.leading, indent ? Tokens.Spacing.s4 : 0)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                .fill(isSelected ? colors.surfaceRaised : Color.clear))
+            .contentShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("sidebar.knowledge.\(place)")
+    }
+}
+
+// MARK: - Today
+
+/// Today: the daily note, quick capture and today's tasks and agenda.
+struct TodayKnowledgeView: View {
+    /// Inside the phone's Today screen, which has its own scroll view and date.
+    var embedded = false
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var tasks: [TaskEntry] = []
+    @State private var agenda: [AgendaEntry] = []
+
+    var body: some View {
+        if embedded {
+            content.task(id: store.revision) { await load() }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                    Text(Date.now, format: .dateTime.weekday(.wide).month(.wide).day())
+                        .font(.reading(.title, weight: .semibold))
+                        .foregroundStyle(colors.onSurface)
+                    content
+                }
+                .frame(maxWidth: 720, alignment: .leading)
+                .padding(Tokens.Spacing.s6)
+                .frame(maxWidth: .infinity)
+            }
+            .background(colors.surface)
+            .navigationTitle(Text(k: "Today"))
+            .task(id: store.revision) { await load() }
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Button { KnowledgeActions.shared.request = .daily } label: {
+                        KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
+                        KLabel("Type", systemImage: "keyboard")
+                    }
+                    .buttonStyle(.bordered)
+                    Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
+                        KLabel("Write", systemImage: "pencil.tip")
+                    }
+                    .buttonStyle(.bordered)
+                }
+                if !agenda.isEmpty {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        Text(k: "Agenda").font(.headline)
+                        ForEach(Array(agenda.enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(verbatim: item.start ?? "").font(.system(.footnote, design: .monospaced))
+                                    .foregroundStyle(colors.accent).frame(width: 52, alignment: .leading)
+                                Text(verbatim: item.title)
+                            }
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    Text(k: "Tasks for today").font(.headline)
+                    if tasks.isEmpty {
+                        Text(k: "Nothing due today.").foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    ForEach(tasks) { task in
+                        TaskRow(task: task, onToggle: { toggle(task) }, onDate: { store.open(path: task.path) })
+                    }
+                }
+        }
+    }
+
+    private func load() async {
+        guard let knowledge = store.backend?.knowledge else { return }
+        let today = DayString.today
+        let found = await Task.detached { () -> ([TaskEntry], [AgendaEntry]) in
+            let tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { task in
+                !task.done && (TasksModel.day(task).map { $0 <= today } ?? false)
+            }
+            return (tasks, (try? knowledge.agenda(from: today, to: today)) ?? [])
+        }.value
+        tasks = found.0
+        agenda = found.1
+    }
+
+    private func toggle(_ task: TaskEntry) {
+        _ = try? store.backend?.knowledge?.setTaskDone(task.id, done: !task.done)
+        Task { await load() }
+    }
+}
+
+// MARK: - Files
+
+enum KnowledgeFile {
+    /// The library opens these with an M6 screen instead of Quick Look.
+    static func handles(_ path: String) -> Bool {
+        let name = LibraryPath.lastComponent(path).lowercased()
+        if name.hasSuffix(".base") { return true }
+        let settings = KnowledgeSettings.shared
+        return name == "todo.txt" || name == "done.txt" || name == "calendar.txt"
+            || path == settings.todoPath || path == settings.donePath || path == settings.calendarPath
+    }
+}
+
+/// A .base, todo.txt or calendar.txt opened from the library, full screen.
+struct KnowledgeFileScreen: View {
+    let path: String
+    let onClose: () -> Void
+
+    @Environment(LibraryStore.self) private var store
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let backend = store.backend {
+                    let name = LibraryPath.lastComponent(path).lowercased()
+                    if name.hasSuffix(".base") {
+                        BaseScreen(library: backend, source: path) { note in
+                            onClose()
+                            store.open(path: note)
+                        }
+                    } else if name == "calendar.txt" || path == KnowledgeSettings.shared.calendarPath {
+                        CalendarTxtScreen(library: backend, path: path)
+                    } else {
+                        TodoTxtScreen(library: backend, path: path)
+                    }
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: onClose) { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel(Text(k: "Back"))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Actions from anywhere
+
+/// What the shell should do next: open today's note, capture, or a dialog
+/// that needs the library (new note from a template, new database view).
+@MainActor
+@Observable
+final class KnowledgeActions {
+    static let shared = KnowledgeActions()
+
+    enum Request: Equatable {
+        case daily
+        case capture(kind: String, via: String)
+        case newFromTemplate(parent: String)
+        case newBase(parent: String)
+        case newChecklist(parent: String)
+        case tasks
+    }
+
+    var request: Request?
+    /// Bumped by `inkstead://tasks`; the shells show the Tasks place.
+    var tasksRevision = 0
+
+    /// `inkstead://capture?kind=note&via=widget`, `inkstead://daily`, `inkstead://tasks`.
+    func handle(_ url: URL) -> Bool {
+        guard url.scheme == "inkstead" else { return false }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        switch url.host() {
+        case "capture":
+            let kind = value("kind") ?? KnowledgeSettings.shared.captureKind
+            request = .capture(kind: kind == "notebook" || kind == "write" ? "notebook" : "note", via: value("via") ?? "link")
+        case "daily":
+            request = .daily
+        case "tasks":
+            request = .tasks
+        default:
+            return false
+        }
+        return true
+    }
+}
+
+/// The New menu items for M6, in the library's New menu.
+struct KnowledgeNewMenuItems: View {
+    let parent: String
+
+    var body: some View {
+        Button { KnowledgeActions.shared.request = .newChecklist(parent: parent) } label: {
+            KLabel("New checklist", systemImage: "checklist")
+        }
+        .accessibilityIdentifier("new.checklist")
+        Button { KnowledgeActions.shared.request = .newFromTemplate(parent: parent) } label: {
+            KLabel("New note from template", systemImage: "doc.on.doc")
+        }
+        .accessibilityIdentifier("new.fromTemplate")
+        Button { KnowledgeActions.shared.request = .newBase(parent: parent) } label: {
+            KLabel("New database view", systemImage: "tablecells")
+        }
+        .accessibilityIdentifier("new.base")
+    }
+}
+
+// MARK: - The modifier
+
+private struct KnowledgeChrome: ViewModifier {
+    @Bindable var store: LibraryStore
+
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var actions = KnowledgeActions.shared
+    @State private var reminders = ReminderScheduler.shared
+    @State private var templateParent: String?
+    @State private var baseParent: String?
+    @State private var baseName = ""
+    @State private var openedDailyOnLaunch = false
+
+    func body(content: Content) -> some View {
+        content
+            .onOpenURL { url in _ = actions.handle(url) }
+            .onAppear {
+                let current = store
+                ReminderScheduler.shared.libraryProvider = { [weak current] in current?.backend }
+                ToastCenter.handler = { [weak current] message in current?.show(message) }
+            }
+            .task(id: store.isLoaded) {
+                guard store.isLoaded, let backend = store.backend else { return }
+                KnowledgeSettings.shared.attach(backend)
+                await reminders.checkMissed(library: backend)
+                await reminders.reschedule(library: backend)
+                if !openedDailyOnLaunch, KnowledgeSettings.shared.openDailyOnLaunch, store.presented == nil {
+                    openedDailyOnLaunch = true
+                    actions.request = .daily
+                }
+                if let request = actions.request { perform(request) }
+            }
+            .task(id: store.revision) {
+                // Widgets and reminders follow the library, a moment after the last change.
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, let backend = store.backend else { return }
+                await WidgetSnapshot.write(library: backend)
+                await reminders.reschedule(library: backend)
+            }
+            .onChange(of: store.settingsRevision) { _, _ in KnowledgeSettings.shared.pull() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    if let pending = CaptureShared.takeRequest() {
+                        actions.request = .capture(kind: pending.kind, via: pending.via)
+                    }
+                    Task { await reminders.checkMissed(library: store.backend) }
+                }
+            }
+            .onChange(of: actions.request) { _, request in
+                guard let request, store.isLoaded else { return }
+                perform(request)
+            }
+            .onChange(of: reminders.openRequest) { _, request in
+                guard let request else { return }
+                reminders.openRequest = nil
+                store.open(path: request.path, line: request.path.lowercased().hasSuffix(".md") ? request.line : nil)
+            }
+            .sheet(item: Binding(get: { templateParent.map(ParentItem.init) }, set: { templateParent = $0?.parent })) { item in
+                TemplatePickerSheet(library: store.backend ?? StubLibraryBackend.shared, title: KL.tr("Untitled"), folder: item.parent) { choice in
+                    createFromTemplate(choice, in: item.parent)
+                }
+                .environment(store)
+                .inkThemed()
+            }
+            .alert(Text(k: "New database view"), isPresented: Binding(get: { baseParent != nil }, set: { if !$0 { baseParent = nil } })) {
+                TextField(text: $baseName) { Text(k: "Name") }
+                Button(role: .cancel) { baseName = "" } label: { Text(k: "Cancel") }
+                Button {
+                    createBase()
+                } label: { Text(k: "Create") }
+            } message: {
+                Text(k: "Shows the notes in this folder as a table. Change the filters and views in the file.")
+            }
+            .sheet(isPresented: Binding(get: { !reminders.missed.isEmpty }, set: { if !$0 { reminders.missed = [] } })) {
+                MissedRemindersSheet(reminders: reminders.missed) { reminder in
+                    reminders.missed = []
+                    store.open(path: reminder.path, line: reminder.path.lowercased().hasSuffix(".md") ? reminder.line : nil)
+                }
+                .inkThemed()
+            }
+    }
+
+    private func perform(_ request: KnowledgeActions.Request) {
+        actions.request = nil
+        guard let knowledge = store.backend?.knowledge else { return }
+        do {
+            switch request {
+            case .daily:
+                let entry = try knowledge.dailyNote(date: "")
+                store.changed()
+                store.open(entry, from: KL.tr("Today"))
+            case .capture(let kind, let via):
+                let entry = try knowledge.quickCapture(kind: kind, via: via)
+                store.changed()
+                store.open(entry, from: KL.tr("Quick note"))
+            case .newFromTemplate(let parent):
+                templateParent = parent
+            case .newBase(let parent):
+                baseName = KL.tr("Database")
+                baseParent = parent
+            case .newChecklist(let parent):
+                let entry = try knowledge.newChecklist(in: parent, title: KL.tr("Checklist"))
+                store.changed()
+                store.open(entry)
+            case .tasks:
+                actions.tasksRevision += 1
+            }
+        } catch {
+            store.errorMessage = error.userMessage
+        }
+    }
+
+    private func createFromTemplate(_ choice: TemplateChoice, in parent: String) {
+        guard let knowledge = store.backend?.knowledge else { return }
+        do {
+            let title = choice.context.answers["title"] ?? KL.tr("Untitled")
+            let entry = try knowledge.createNoteFromTemplate(in: parent, title: title, templatePath: choice.path, context: choice.context)
+            store.changed()
+            // The picker sheet slides away first; then the editor can cover the screen.
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                store.open(entry)
+            }
+        } catch {
+            store.errorMessage = error.userMessage
+        }
+    }
+
+    private func createBase() {
+        guard let parent = baseParent, let knowledge = store.backend?.knowledge else { return }
+        let name = baseName.trimmingCharacters(in: .whitespaces)
+        baseParent = nil
+        baseName = ""
+        do {
+            let entry = try knowledge.newBase(in: parent, name: name.isEmpty ? KL.tr("Database") : name, scope: parent)
+            store.changed()
+            store.open(entry)
+        } catch {
+            store.errorMessage = error.userMessage
+        }
+    }
+}
+
+private struct ParentItem: Identifiable {
+    let parent: String
+    var id: String { parent }
+}
+
+extension View {
+    /// The M6 wiring around a shell; next to `libraryChrome`.
+    func knowledgeChrome(_ store: LibraryStore) -> some View {
+        modifier(KnowledgeChrome(store: store))
+    }
+}
+
+/// Reminders that rang while the app was closed and are still open.
+private struct MissedRemindersSheet: View {
+    let reminders: [ReminderEntry]
+    let onOpen: (ReminderEntry) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(reminders) { reminder in
+                Button { onOpen(reminder) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: reminder.title)
+                        Text(verbatim: reminder.fireAt.formatted(date: .abbreviated, time: .shortened) + " · " + reminder.body)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle(Text(k: "Missed reminders"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { Text(k: "Done") } }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+// MARK: - Widget data
+
+/// Writes what the Today widget shows into the shared app group (ORG-14).
+@MainActor
+enum WidgetSnapshot {
+    static func write(library: LibraryBackend) async {
+        guard let knowledge = library.knowledge else { return }
+        let today = DayString.today
+        let snapshot = await Task.detached { () -> CaptureShared.TodaySnapshot in
+            let open = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { !$0.done }
+            let due = open.filter { task in (task.due ?? task.scheduled ?? task.start).map { $0 <= today } ?? false }
+            let agenda = (try? knowledge.agenda(from: today, to: today)) ?? []
+            var items = agenda.prefix(4).map { CaptureShared.TodayItem(text: $0.title, time: $0.start, isEvent: true) }
+            items += due.prefix(8).map { task in
+                CaptureShared.TodayItem(text: task.text, time: task.reminder.map { String($0.dropFirst(11).prefix(5)) }, isEvent: false)
+            }
+            return CaptureShared.TodaySnapshot(date: today, items: items, openCount: due.count)
+        }.value
+        guard snapshot != CaptureShared.readToday() else { return }
+        CaptureShared.writeToday(snapshot)
+        WidgetCenter.shared.reloadTimelines(ofKind: CaptureShared.todayKind)
+    }
+}

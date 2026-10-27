@@ -4,6 +4,7 @@ import breakpointsTest from './Breakpoints.test';
 import darkPagesTest from './DarkPages.test';
 import documentTest from './Document.test';
 import inkEditorTest from './InkEditor.test';
+import knowledgeTest from './Knowledge.test';
 import lanTest from './Lan.test';
 import libraryTest from './Library.test';
 import markdownTest from './Markdown.test';
@@ -18,4 +19,5 @@ export default function testsuite() {
   syncTest();
   lanTest();
   documentTest();
+  knowledgeTest();
 }

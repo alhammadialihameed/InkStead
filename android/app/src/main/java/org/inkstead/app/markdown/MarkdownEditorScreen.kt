@@ -102,6 +102,25 @@ import org.inkstead.app.ui.PlaceholderScreen
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.iconFor
 import org.inkstead.app.ui.isolate
+import androidx.compose.runtime.CompositionLocalProvider
+import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.knowledge.knowledge
+import org.inkstead.app.tasks.TaskLine
+import org.inkstead.app.tasks.TaskFieldsSheet
+import org.inkstead.app.tasks.Reminders
+import org.inkstead.app.tasks.currentLine
+import org.inkstead.app.tasks.replaceLine
+import org.inkstead.app.tasks.naturalDateIn
+import org.inkstead.app.tasks.applyNaturalDate
+import org.inkstead.app.knowledge.KnowledgeNav
+import org.inkstead.app.knowledge.KnowledgeRoutes
+import org.inkstead.app.knowledge.DailyNoteHeader
+import org.inkstead.app.knowledge.dailyDateOf
+import org.inkstead.app.knowledge.InsertTemplateFlow
+import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.tasks.ChecklistView
+import org.inkstead.app.tasks.isChecklist
+import org.inkstead.app.slides.SlidesPdf
 
 /** Where the editor sends the user. */
 class NoteNavigation(
@@ -184,6 +203,24 @@ private fun NoteEditor(
     var infoOpen by remember { mutableStateOf(false) }
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
+    val noteBlocks = rememberNoteBlocks(value.text)
+    val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
+    var checklistAsText by remember(session) { mutableStateOf(false) }
+    var insertingTemplate by remember { mutableStateOf(false) }
+    val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
+    val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
+    val taskSyntaxDataview = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "dataview"
+    var taskSheet by remember { mutableStateOf(false) }
+    val cursorLine = remember(value.text, value.selection.start) { currentLine(value.text, value.selection.start) }
+    val taskLine = remember(cursorLine.second) { if (view == NoteView.Reading) null else TaskLine.parse(cursorLine.second) }
+    val natural = remember(cursorLine, taskLine) {
+        if (taskLine == null || !knowledgeSettings.bool(KnowledgeSettings.TASKS_NATURAL_LANGUAGE)) {
+            null
+        } else {
+            naturalDateIn(cursorLine.first, cursorLine.second)
+        }
+    }
+    val blockEnv = rememberBlockEnv(repository, path, dark, value.text) { navigation.onOpenPath(it, null) }
     val focus = remember { FocusRequester() }
     val title = session.title
 
@@ -200,6 +237,15 @@ private fun NoteEditor(
         val text = value.text
         val body = withContext(Dispatchers.Default) { runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("") }
         page = readingPage(body, ink, dark)
+        // Formulas and diagrams the cache does not have yet: draw them once, then show them.
+        val kb = KnowledgeSettings.forApp(context)
+        val filled = runCatching {
+            ReadingRender.fill(
+                context, body, runCatching { repository.knowledge }.getOrNull(), blockEnv.macros, ReadingRender.mermaidTheme(ink),
+                kb.bool(KnowledgeSettings.RENDER_MATH), kb.bool(KnowledgeSettings.RENDER_DIAGRAMS),
+            )
+        }.getOrNull()
+        if (filled != null) page = readingPage(filled, ink, dark)
     }
     val query = if (view != NoteView.Reading && value.selection.collapsed) {
         MarkdownEditing.wikilinkQuery(value.text, value.selection.start)
@@ -396,15 +442,25 @@ private fun NoteEditor(
                 onUndo = ::undo,
                 onRedo = ::redo,
                 onView = ::setView,
+                extra = {
+                    NoteMoreMenu(
+                        onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
+                        onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
+                        onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
+                    )
+                },
             )
             HorizontalDivider(color = ink.outline)
+            dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
                 if (wide && outlineOpen) {
                     OutlinePanel(headings, ::jump, Modifier.width(280.dp).fillMaxHeight())
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (view == NoteView.Reading) {
+                    if (checklist && view == NoteView.Live && !checklistAsText) {
+                        ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
+                    } else if (view == NoteView.Reading) {
                         if (properties.isNotEmpty()) {
                             PropertiesBlock(properties, Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3).widthIn(max = 720.dp))
                         }
@@ -440,7 +496,25 @@ private fun NoteEditor(
                                 .fillMaxWidth()
                                 .verticalScroll(rememberScrollState()),
                         ) {
-                            BasicTextField(
+                            val blocks = noteBlocks.forText(value.text)
+                            if (view == NoteView.Live && blocks.isNotEmpty()) {
+                                CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
+                                    LiveBlocksField(
+                                        value = value,
+                                        onValueChange = ::onValueChange,
+                                        styled = styled,
+                                        blocks = blocks,
+                                        env = blockEnv,
+                                        textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
+                                        cursorBrush = SolidColor(ink.accent),
+                                        focus = focus,
+                                        modifier = Modifier
+                                            .widthIn(max = 720.dp)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
+                                    )
+                                }
+                            } else BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
                                 textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
@@ -485,6 +559,15 @@ private fun NoteEditor(
                             onOpenLink = ::openTarget,
                             onTag = navigation.onTag,
                             modifier = Modifier.imePadding(),
+                            extra = {
+                                natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
+                                RichFormatButtons(
+                                    env = blockEnv,
+                                    notePath = path,
+                                    onAction = { action -> apply(action(current())) },
+                                    onTaskDate = if (taskLine != null) ({ taskSheet = true }) else null,
+                                )
+                            },
                         )
                     }
                 }
@@ -501,6 +584,29 @@ private fun NoteEditor(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+
+        if (insertingTemplate) {
+            InsertTemplateFlow(repository, path, title, onDismiss = { insertingTemplate = false }) { result ->
+                insertingTemplate = false
+                val edit = current()
+                val at = edit.selMin
+                val text = edit.text.substring(0, at) + result.text + edit.text.substring(edit.selMax)
+                apply(TextEdit(text, at + (result.cursor ?: result.text.length).coerceIn(0, result.text.length)))
+            }
+        }
+        if (taskSheet && taskLine != null) {
+            TaskFieldsSheet(
+                taskText = taskLine.text,
+                initial = taskLine.fields,
+                defaultReminderTime = knowledgeSettings[KnowledgeSettings.TASKS_REMINDER_TIME],
+                onDismiss = { taskSheet = false },
+                onDone = { fields ->
+                    taskSheet = false
+                    apply(replaceLine(current(), cursorLine.first, TaskLine.write(taskLine, fields, taskSyntaxDataview)))
+                    if (fields.reminder != null) Reminders.onReminderAdded(context, repository)
+                },
+            )
+        }
 
         if (!wide && outlineOpen) {
             ModalBottomSheet(onDismissRequest = { outlineOpen = false }, containerColor = ink.surfaceRaised) {
@@ -569,6 +675,7 @@ private fun NoteTitleBar(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onView: (NoteView) -> Unit,
+    extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -632,6 +739,7 @@ private fun NoteTitleBar(
             }
         }
         BarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, onClick = onInfo, tag = "toggleInfo")
+        extra()
     }
 }
 
@@ -708,6 +816,7 @@ private fun FormattingBar(
     onOpenLink: (String) -> Unit,
     onTag: (String) -> Unit,
     modifier: Modifier = Modifier,
+    extra: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     Surface(color = ink.surfaceRaised, modifier = modifier.fillMaxWidth().testTag("formattingBar")) {
@@ -738,6 +847,7 @@ private fun FormattingBar(
                 FormatButton("•", R.string.format_bullets) { onAction { MarkdownEditing.toggleLinePrefix(it, "- ") } }
                 FormatButton("1.", R.string.format_numbers) { onAction { MarkdownEditing.toggleLinePrefix(it, "1. ") } }
                 FormatButton("❝", R.string.format_quote) { onAction { MarkdownEditing.toggleLinePrefix(it, "> ") } }
+                extra()
             }
         }
     }
