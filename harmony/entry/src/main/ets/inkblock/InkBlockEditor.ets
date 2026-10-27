@@ -36,7 +36,7 @@ export struct InkBlockEditor {
   svgPath: string = '';
   inkjPath: string = '';
   /** Width of the block in the note, in vp. */
-  width: number = 600;
+  blockWidth: number = 600;
 
   @State private heightVp: number = 200;
   @State private tool: string = 'ballpoint';
@@ -49,7 +49,7 @@ export struct InkBlockEditor {
   private settings: ToolSettings = new ToolSettings();
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private ready: boolean = false;
-  private scale: number = 1;
+  private pxScale: number = 1;
   private drawId: number = -1;
   private drawStartNs: number = 0;
   private resizeStartH: number = 0;
@@ -122,16 +122,16 @@ export struct InkBlockEditor {
             this.resizeStartH = this.model.height;
           })
           .onActionUpdate((e: GestureEvent) => {
-            this.model.resize(this.resizeStartH + e.offsetY / this.scale);
+            this.model.resize(this.resizeStartH + e.offsetY / this.pxScale);
           }))
         .id('inkBlockResize')
       }
     }
-    .width(this.width)
+    .width(this.blockWidth)
     .onAreaChange((oldArea: Area, newArea: Area) => {
       const w = newArea.width as number;
       if (w > 0) {
-        this.scale = w / Math.max(1, this.model.width);
+        this.pxScale = w / Math.max(1, this.model.width);
         this.layout();
       }
     })
@@ -210,9 +210,9 @@ export struct InkBlockEditor {
         input.color = this.color;
         input.width = this.tool === 'highlighter' ? DEFAULT_PEN_WIDTHS[3] : DEFAULT_PEN_WIDTHS[0];
         input.eraserRadius = 8;
-        input.tapReach = 8 / this.scale;
-        input.handleReach = 14 / this.scale;
-        input.rotateGap = 28 / this.scale;
+        input.tapReach = 8 / this.pxScale;
+        input.handleReach = 14 / this.pxScale;
+        input.rotateGap = 28 / this.pxScale;
         input.pageW = this.model.width;
         input.pageH = this.model.height;
         input.down(this.point(e, t.x, t.y, e.timestamp, e.pressure), Date.now());
@@ -253,8 +253,8 @@ export struct InkBlockEditor {
     const pen = e.sourceTool === SourceTool.Pen;
     const angles = pen ? tiltToAngles(e.tiltX ?? 0, e.tiltY ?? 0) : [Math.PI / 2, 0];
     return {
-      x: x / this.scale,
-      y: y / this.scale,
+      x: x / this.pxScale,
+      y: y / this.pxScale,
       pressure: pen ? Math.max(0, Math.min(1, pressure)) : -1,
       altitude: angles[0],
       azimuth: angles[1],
@@ -265,7 +265,7 @@ export struct InkBlockEditor {
   // Drawing
 
   private layout(): void {
-    this.heightVp = Math.max(40, this.model.height * this.scale);
+    this.heightVp = Math.max(40, this.model.height * this.pxScale);
     this.redraw();
   }
 
@@ -274,16 +274,16 @@ export struct InkBlockEditor {
       return;
     }
     const ctx = this.ctx;
-    const w = this.model.width * this.scale;
-    const h = this.model.height * this.scale;
+    const w = this.model.width * this.pxScale;
+    const h = this.model.height * this.pxScale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w + 2, h + 2);
     const paint = this.paint();
     ctx.fillStyle = paint.page;
     ctx.fillRect(0, 0, w, h);
-    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    ctx.setTransform(this.pxScale, 0, 0, this.pxScale, 0, 0);
     const env = new RenderEnv(paint, this.c());
-    env.scale = this.scale;
+    env.scale = this.pxScale;
     env.paths = this.paths;
     env.layers = this.model.canvas.layers;
     const input = this.input;
@@ -308,7 +308,7 @@ export struct InkBlockEditor {
     }
     if (input !== undefined && input.mode === 'lasso' && input.lassoPoly.length >= 4) {
       ctx.strokeStyle = this.c().lasso;
-      ctx.lineWidth = 1 / this.scale;
+      ctx.lineWidth = 1 / this.pxScale;
       ctx.beginPath();
       ctx.moveTo(input.lassoPoly[0], input.lassoPoly[1]);
       for (let i = 2; i + 1 < input.lassoPoly.length; i += 2) {

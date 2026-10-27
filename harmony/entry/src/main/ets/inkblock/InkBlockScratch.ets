@@ -25,7 +25,7 @@ export struct InkBlockScratch {
   onClose: () => void = () => {
   };
   @State private blocks: InkBlockInfo[] = [];
-  @State private width: number = 600;
+  @State private areaWidth: number = 600;
   private library: InkLibrary | undefined = undefined;
 
   aboutToAppear(): void {
@@ -68,7 +68,7 @@ export struct InkBlockScratch {
                 notePath: SCRATCH_NOTE,
                 svgPath: b.svgPath,
                 inkjPath: b.inkjPath,
-                width: this.width
+                blockWidth: this.areaWidth
               })
               Text(b.embed)
                 .fontSize(TypeSize.caption)
@@ -89,7 +89,7 @@ export struct InkBlockScratch {
       .layoutWeight(1)
       .width('100%')
       .onAreaChange((oldArea: Area, newArea: Area) => {
-        this.width = Math.max(200, (newArea.width as number) - 2 * Spacing.s4);
+        this.areaWidth = Math.max(200, (newArea.width as number) - 2 * Spacing.s4);
       })
     }
     .width('100%')
