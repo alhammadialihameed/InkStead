@@ -12340,6 +12340,23 @@
           }
         }
       }
+    },
+    "Opened or edited today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandaag geopend of bewerkt"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُتحت أو عُدّلت اليوم"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

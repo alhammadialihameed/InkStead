@@ -66,7 +66,6 @@ struct FolderScreen: View {
     @State private var recents: [LibraryEntry] = []
     /// When each recent item was opened or edited here, read with the list
     /// so a tile is redrawn when its time changes.
-    @State private var recentDates: [String: Date] = [:]
     /// Bumped when this device opens or edits an item, to reload Recent.
     @State private var recentActivity = 0
     @State private var options = FolderViewOptions()
@@ -206,7 +205,7 @@ struct FolderScreen: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: Tokens.Spacing.s4) {
                             ForEach(recents) { entry in
-                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry, activity: recentDates[entry.path] ?? entry.modified) }
+                                Button { store.open(entry, from: title) } label: { RecentTile(entry: entry) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -355,7 +354,6 @@ struct FolderScreen: View {
         }.value
         items = result.0
         recents = result.1
-        recentDates = Dictionary(result.1.map { ($0.path, RecentActivity.date(for: $0)) }, uniquingKeysWith: { a, _ in a })
         isLoaded = true
     }
 }
