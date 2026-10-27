@@ -24,6 +24,7 @@ import { appLibrary, errorText, isNativeLibrary, libraryRootPath } from '../core
 import { bytesOf, coreBytes, openInkDocument } from '../core/DocumentBridge';
 import {
   closeDocument,
+  freshHighlight,
   normField,
   normHighlight,
   normHit,
@@ -33,6 +34,7 @@ import {
   normSize,
   readingPageOf,
   recordReadingPage,
+  saveHighlightEdit,
   toCorePage
 } from './DocModel';
 import { PkOverlay } from './PdfKitDuck';
@@ -666,6 +668,25 @@ export class PdfSession {
     } catch (e) {
       this.fail('updateHighlight', e);
     }
+  }
+
+  /**
+   * Saves an edit from the highlight popup: only the fields changed there are written, the rest
+   * stay as the document has them now (a note changed on another device is not put back).
+   */
+  saveHighlightEdit(shown: Highlight, color: string, note: string): void {
+    try {
+      saveHighlightEdit(this.doc, shown, color, note);
+      this.reloadHighlights();
+      this.saveSoon();
+    } catch (e) {
+      this.fail('updateHighlight', e);
+    }
+  }
+
+  /** [h] as the document has it now, for opening the popup with the current note. */
+  freshHighlight(h: Highlight): Highlight {
+    return freshHighlight(this.doc, h);
   }
 
   deleteHighlight(id: string): void {
