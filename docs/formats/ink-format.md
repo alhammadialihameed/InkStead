@@ -87,7 +87,7 @@ A stroke is a committed line of ink (after pen-up). Nothing is stored while the 
 | `id` | string | no | Stroke id, unique across devices: `s-` followed by a ULID (time plus randomness). When missing, the reader assigns a new id. |
 | `layer` | string | no | Layer id, defined in `book.json`. Missing reads as `"l-main"`. |
 | `z` | string | no | Order within the layer, a fractional index key (see [Order keys](#order-keys)). Missing or invalid: the reader assigns a key after the highest one seen earlier in the file. |
-| `tool` | string | yes | Pen type: `ballpoint`, `fountain`, `pencil`, `highlighter`. Other values are kept and written back unchanged. |
+| `tool` | string | yes | Pen type: `ballpoint`, `fountain`, `pencil`, `highlighter`, and since M4 `calligraphy`, `softpaint`, `brush`, `tape`. Other values are kept and written back unchanged. |
 | `brush` | object | no | Pen parameters, see below. Missing reads as `{ "formula": 1, "smoothing": 0, "taper": false }`. |
 | `color` | string | yes | sRGB color `#RRGGBBAA`. Readers also accept `#RRGGBB` (alpha `FF`) and lowercase hex; writers always write eight uppercase hex digits. |
 | `colorP3` | array of 4 numbers | no | Display P3 color `[r, g, b, a]`, each 0 to 1, for wide-gamut colors. `color` is the sRGB fallback. Written only when set. |
@@ -111,7 +111,7 @@ A stroke is a committed line of ink (after pen-up). Nothing is stored while the 
 | `smoothing` | integer | no | Smoothing strength, 0 to 100. Missing reads as `0`. |
 | `taper` | boolean | no | Tapered start and end. Missing reads as `false`. |
 
-Unknown `brush` fields are kept.
+Unknown `brush` fields are kept. The calligraphy pen adds `nibAngle` (degrees, missing reads as 30) and `ratio` (thick to thin, at least 1, missing reads as 6).
 
 New strokes made by the core get `formula` 1, the pen's default `smoothing` (ballpoint 25, fountain 30, pencil 15, highlighter 40) and `taper` true for the fountain pen.
 
@@ -149,9 +149,76 @@ Writers (the core) always write `"encoding": "delta"` and the layout `["x", "y",
 
 `z` is a fractional index: a string that sorts with plain byte comparison, so a stroke can be placed between two others without renumbering anything. The keys use the base-62 digits `0-9A-Za-z`; the first key is `a0`, keys appended after it are `a1`, `a2`, ..., and the key between `a0` and `a1` is `a0V`. This is the scheme of David Greenspan's "Implementing Fractional Indexing", the same as the `fractional-indexing` JavaScript package. Strokes are drawn from the lowest key up within their layer; layers are drawn in the order given in `book.json`. Two strokes with the same key (written on two devices at the same moment) are ordered by `id`.
 
+## Stroke fields added in M4
+
+These fields are optional and sit next to the M1 fields. A core that does not know them keeps them (see [Unknown fields](#unknown-fields)), so `version` stays 1.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `shape` | object | A drawn or recognized shape (PEN-18, PEN-19), see below. The stroke's points hold the shape's centerline, so an older reader still draws a line where the shape is; a newer reader computes the outline from `shape`. |
+| `fill` | string | Fill of a closed shape, `#RRGGBBAA`. |
+| `heads` | string | Arrowheads: `none`, `start`, `end` or `both`, optionally followed by `:closed` (the default), `:open` or `:circle`, for example `end:open`. |
+| `pattern` | string | Tape pattern: `solid`, `stripes`, `dots`, `checks`, `washi`. Only on `tape` strokes. |
+| `mirrorOf` | string | Id of the stroke this one mirrors (PEN-29). |
+| `group` | string | Group id `g-<ULID>`, shared by strokes and objects grouped together. |
+| `anchor` | object | `{ "object": "o-...", "cell": "r1:c1" }`: the stroke started in a table cell and moves with the table. Its points stay in page coordinates. |
+
+`shape`, all values in pt and degrees:
+
+| `type` | Fields |
+|---|---|
+| `line`, `arrow`, `doubleArrow` | `points: [[x1, y1], [x2, y2]]` |
+| `curvedArrow` | `points: [start, control, end]`, a quadratic curve |
+| `curve` | `points`: the curve passes through every point |
+| `polygon` | `points`, `closed` |
+| `arc` | `cx`, `cy`, `r`, `start`, `sweep` |
+| `circle`, `ellipse` | `cx`, `cy`, `rx`, `ry`, `rot` |
+| every other shape of the shape panel | `x`, `y`, `w`, `h`, `rot`; `r` (corner radius) for `roundedRectangle`; `n` and `inner` for `star` |
+
+A shape type this core does not know is drawn from its points.
+
 ## Objects
 
-`objects` holds text boxes, images, stickers, tables and connectors (PAG-15 to PAG-21). Version 1 of the core does not interpret them yet. It keeps every object as it is, with one rule: each object must have a string `id`, and a reader adds `"id": "o-<ULID>"` to an object that has none.
+`objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21). Every object has these base fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `type` | string | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`. Another type (from a newer version) is shown as a gray box, kept unchanged, and can only be moved. |
+| `id` | string | `o-<ULID>`. A reader adds an id to an object that has none. |
+| `layer` | string | Layer id. Missing reads as `l-main`. |
+| `z` | string | Order key, shared with the strokes of the layer. |
+| `x`, `y`, `w`, `h` | numbers | The box in pt before rotation. `h` `null` means the height follows the content. |
+| `rot` | number | Rotation in degrees, clockwise, around the center of the box. |
+| `locked` | boolean | Cannot be selected or changed until unlocked. |
+| `group` | string | Group id, as on strokes. |
+| `link` | string | Where a tap goes, written like the inside of a wikilink: `#page=p-...` (a page of this notebook), `Biology#page=p-...`, `Biology` (a notebook), `Cells#Mitosis` (a note and heading), `Paper.pdf#page=12` (a document page, from 1) or a web address. |
+
+Fields per type:
+
+- `text`: `md`, the text as a Markdown subset (inline formatting, headings, lists, tasks), and `style` `{ font, size, color, bg, border, align, dir }`.
+- `table`: `cols` (`[{ id, w }]`), `rows` (`[{ id, h, header }]`), `cells` keyed `row:col` with `{ md, bg }`, and `style` `{ borders, dir }`. In a table with `dir` `rtl` the first column is on the right. No merged cells.
+- `image`: `src`, an asset of the notebook (`assets/<hash>.<ext>`), and optionally `flip`.
+- `sticker`: `src`, an asset: an `.inkj` fragment, an `.svg` or a `.png`.
+- `link`: `text` and `link`. `linkcard`: `link` and the text shown on the card.
+- `frame` (whiteboards): `title`. Exported and presented as a page of its own.
+- `connector`: `from` and `to`, each `{ "object": "<id>", "anchor": "<name>" }` (anchors `top`, `right`, `bottom`, `left`, `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, `center`; the object may also be a shape stroke) or `{ "point": [x, y] }`; `route` (`straight`, `elbow`, `curved`), `radius`, `heads`, `waypoints`, `label` and `style` `{ color, width }`. The route is computed from the ends whenever either end moves.
+- `checkbox`: `checked`, `size`.
+
+Assets are files in the notebook folder, `Name.ink/assets/<first 16 hex digits of the SHA-256>.<ext>`: the same bytes are stored once, however many objects use them. A missing asset (still on its way from another device) is drawn as a gray box.
+
+In the page's CRDT document each object is a nested map with one key per field, so a move on one device and a recolor on another both survive. `md` is a `Y.Text` (per-character merge); table `cells` is a map of nested maps whose `md` is a `Y.Text`; `rows` and `cols` are maps keyed by id with an `order` key. An M1 core stored each object as one plain value: such an object still reads, and is converted to the nested form in the transaction of its first edit. An M1 core that meets nested objects keeps them in the CRDT but leaves them out of the `.inkj` it writes, until a newer core saves the page again.
+
+## Whiteboard pages
+
+A whiteboard page has `"width": null` and `"height": null` and the size `whiteboard` in `book.json`. Content stays within ±500,000 pt of the origin, because the apps use 32-bit floats for points.
+
+## Fragments
+
+The clipboard (type `org.inkstead.inkj`) and ink stickers use a fragment: a complete `.inkj` file whose `page` is the box of the selection, with its top left corner as the origin. Pasting gives every stroke and object a new id and keeps the links between them (groups, anchors, connector ends, mirror pairs).
+
+## Handwriting blocks
+
+A handwriting block in a Markdown note is a standalone page `_ink/<note>-<6 characters>.inkj` next to the note, with the drawing as `_ink/<note>-<6 characters>.svg`, which the note embeds: `![[_ink/Cells-k3x9qa.svg]]`. The `.inkj` is a normal page file. Its top level may carry `background` (`blank`, `lined`, `dotted`, `grid`). The `.svg` is rewritten every time the page is saved.
 
 ## Unknown fields
 

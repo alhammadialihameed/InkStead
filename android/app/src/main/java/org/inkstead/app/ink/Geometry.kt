@@ -127,7 +127,10 @@ object Geometry {
             PenTool.Ballpoint -> 0.85f + 0.3f * pressure
             PenTool.Fountain -> 0.4f + 1.2f * pressure
             PenTool.Pencil -> 0.7f + 0.4f * pressure
-            PenTool.Highlighter -> 1f
+            PenTool.Highlighter, PenTool.Tape -> 1f
+            PenTool.Calligraphy -> 0.5f + 0.6f * pressure
+            PenTool.SoftPaint -> 0.8f + 0.4f * pressure
+            PenTool.Brush -> 0.2f + 1.6f * pressure
         }
         return maxOf(0.1f, style.width * factor / 2f)
     }

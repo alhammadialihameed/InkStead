@@ -411,6 +411,10 @@ private fun PenTool.toFfi(): FfiPenTool = when (this) {
     PenTool.Fountain -> FfiPenTool.FOUNTAIN
     PenTool.Pencil -> FfiPenTool.PENCIL
     PenTool.Highlighter -> FfiPenTool.HIGHLIGHTER
+    PenTool.Calligraphy -> FfiPenTool.CALLIGRAPHY
+    PenTool.SoftPaint -> FfiPenTool.SOFT_PAINT
+    PenTool.Brush -> FfiPenTool.BRUSH
+    PenTool.Tape -> FfiPenTool.TAPE
 }
 
 private fun FfiPenTool.toApp(): PenTool = when (this) {
@@ -418,6 +422,10 @@ private fun FfiPenTool.toApp(): PenTool = when (this) {
     FfiPenTool.FOUNTAIN -> PenTool.Fountain
     FfiPenTool.PENCIL -> PenTool.Pencil
     FfiPenTool.HIGHLIGHTER -> PenTool.Highlighter
+    FfiPenTool.CALLIGRAPHY -> PenTool.Calligraphy
+    FfiPenTool.SOFT_PAINT -> PenTool.SoftPaint
+    FfiPenTool.BRUSH -> PenTool.Brush
+    FfiPenTool.TAPE -> PenTool.Tape
 }
 
 private fun StrokeStyle.toFfi() = FfiStrokeStyle(tool = tool.toFfi(), color = color, width = width)

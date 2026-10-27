@@ -12,6 +12,17 @@
 //!   `visible`, `locked`, `opacity` and optionally `extra`.
 //! - `pages` (map): page id to a nested map with `order`, `size`,
 //!   `orientation`, optionally `template` and `extra`.
+//!
+//! Since M4 some fields have their own keys, so edits on two devices merge
+//! field by field; `book.json` shows them among the other fields:
+//!
+//! - layers: `deletedAt` (Unix ms) and `hiddenOn` (a nested map of page id
+//!   to `true`; an array of page ids in `book.json`);
+//! - pages: `locked`, `plannerDate` (a whiteboard page has the size
+//!   `whiteboard`);
+//! - `meta`: `view` (`{ "openIn": "read" }`) and `planner`;
+//! - `outline` (map): outline item id to a nested map with `title`,
+//!   `page`, `y`, `parent` and `order` (an array in `book.json`).
 
 use std::collections::HashMap;
 use std::fs;
@@ -56,18 +67,26 @@ pub struct PageSummary {
     pub bookmarked: bool,
     /// Last change of the page file, Unix milliseconds (0 when missing).
     pub modified_ms: i64,
+    /// `paper` or `whiteboard` (M4, PAG-11).
+    pub kind: String,
+    /// Locked against editing (M4, PAG-20).
+    pub locked: bool,
+    /// The day of a planner page, `YYYY-MM-DD` (M4, PAG-24).
+    pub planner_date: Option<String>,
 }
 
 /// An open notebook.
 pub struct Notebook {
     id: NotebookId,
     dir: std::sync::RwLock<PathBuf>,
-    log: Arc<CrdtLog>,
-    state: DocState,
-    meta: MapRef,
-    layers: MapRef,
-    pages: MapRef,
-    editors: Mutex<HashMap<PageId, Weak<Mutex<PageEditor>>>>,
+    pub(crate) log: Arc<CrdtLog>,
+    pub(crate) state: DocState,
+    pub(crate) meta: MapRef,
+    pub(crate) layers: MapRef,
+    pub(crate) pages: MapRef,
+    pub(crate) editors: Mutex<HashMap<PageId, Weak<Mutex<PageEditor>>>>,
+    /// Outline items (M4, PAG-13).
+    pub(crate) outline: MapRef,
 }
 
 impl Notebook {
@@ -78,9 +97,10 @@ impl Notebook {
                 doc.get_or_insert_map("meta"),
                 doc.get_or_insert_map("layers"),
                 doc.get_or_insert_map("pages"),
+                doc.get_or_insert_map("outline"),
             ));
         })?;
-        let Some((meta, layers, pages)) = roots else {
+        let Some((meta, layers, pages, outline)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(Notebook {
@@ -92,6 +112,7 @@ impl Notebook {
             layers,
             pages,
             editors: Mutex::new(HashMap::new()),
+            outline,
         })
     }
 
@@ -141,7 +162,9 @@ impl Notebook {
             .insert(&mut txn, "direction", any_string(book.direction.as_str()));
         self.meta
             .insert(&mut txn, "created", Any::from(book.created));
-        if let Some(extra) = extra_any(&book.extra) {
+        let mut extra = book.extra.clone();
+        import_top_level(&self.meta, &self.outline, &mut txn, &mut extra);
+        if let Some(extra) = extra_any(&extra) {
             self.meta.insert(&mut txn, "extra", extra);
         }
         for layer in &book.layers {
@@ -212,6 +235,8 @@ impl Notebook {
             .iter(&txn)
             .filter_map(|(key, value)| {
                 let Out::YMap(m) = value else { return None };
+                let mut extra = get_extra(&m, &txn, "extra");
+                read_layer_m4(&m, &txn, &mut extra);
                 Some(Layer {
                     id: LayerId::parse(key).ok()?,
                     name: get_str(&m, &txn, "name").unwrap_or_default(),
@@ -219,7 +244,7 @@ impl Notebook {
                     visible: get_bool(&m, &txn, "visible").unwrap_or(true),
                     locked: get_bool(&m, &txn, "locked").unwrap_or(false),
                     opacity: get_f64(&m, &txn, "opacity").unwrap_or(1.0),
-                    extra: get_extra(&m, &txn, "extra"),
+                    extra,
                 })
             })
             .collect();
@@ -253,7 +278,11 @@ impl Notebook {
                         _ => None,
                     },
                     deleted_at: get_i64(&m, &txn, "deletedAt"),
-                    extra: get_extra(&m, &txn, "extra"),
+                    extra: {
+                        let mut extra = get_extra(&m, &txn, "extra");
+                        read_page_m4(&m, &txn, &mut extra);
+                        extra
+                    },
                 })
             })
             .collect();
@@ -273,6 +302,11 @@ impl Notebook {
         self.dir().join(format!("{id}.inkj"))
     }
 
+    /// The `.inkj` file of a page.
+    pub(crate) fn page_file(&self, id: &PageId) -> PathBuf {
+        self.page_path(id)
+    }
+
     fn summary_of(&self, index: usize, entry: &PageEntry) -> PageSummary {
         let size = PaperSize::from_name(&entry.size).unwrap_or(PaperSize::A4);
         let (mut width, mut height) = size.dimensions(entry.orientation);
@@ -286,6 +320,10 @@ impl Notebook {
         ) {
             (width, height) = (w, h);
         }
+        if entry.size == crate::whiteboard::SIZE {
+            // Whiteboards reach from -500,000 to 500,000 pt both ways.
+            (width, height) = (crate::whiteboard::EXTENT, crate::whiteboard::EXTENT);
+        }
         let modified_ms = fs::metadata(self.page_path(&entry.id))
             .map(|m| mtime_ms(&m))
             .unwrap_or(0);
@@ -297,6 +335,21 @@ impl Notebook {
             height,
             bookmarked: entry.bookmark.is_some(),
             modified_ms,
+            kind: if entry.size == crate::whiteboard::SIZE {
+                "whiteboard".to_owned()
+            } else {
+                "paper".to_owned()
+            },
+            locked: entry
+                .extra
+                .get("locked")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
+            planner_date: entry
+                .extra
+                .get("plannerDate")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
         }
     }
 
@@ -334,7 +387,7 @@ impl Notebook {
     /// deleted (`live`, without the page being placed). When two pages
     /// share a key (inserted on two devices at the same moment) the live
     /// pages are renumbered first.
-    fn key_at(&self, live: &[PageEntry], at: usize) -> Result<String> {
+    pub(crate) fn key_at(&self, live: &[PageEntry], at: usize) -> Result<String> {
         let at = at.min(live.len());
         let prev = at.checked_sub(1).map(|i| live[i].order.as_str());
         let next = live.get(at).map(|e| e.order.as_str());
@@ -569,7 +622,9 @@ impl Notebook {
 
     fn fresh_editor(&self, id: &PageId, template: &str) -> Result<PageEditor> {
         let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
-        Ok(PageEditor::new(page, template, self.is_rtl()))
+        let mut editor = PageEditor::new(page, template, self.is_rtl());
+        editor.set_layers(self.layer_states(id));
+        Ok(editor)
     }
 
     /// Opens a page for editing. While the returned editor is alive, every
@@ -582,11 +637,11 @@ impl Notebook {
         }
         editors.retain(|_, w| w.strong_count() > 0);
         let page = Page::open(Arc::clone(&self.log), id.clone(), self.page_path(id))?;
-        let editor = Arc::new(Mutex::new(PageEditor::new(
-            page,
-            entry.template.as_deref().unwrap_or(""),
-            self.is_rtl(),
-        )));
+        let mut new_editor =
+            PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
+        new_editor.set_layers(self.layer_states(id));
+        new_editor.set_locked(self.page_locked(id));
+        let editor = Arc::new(Mutex::new(new_editor));
         editors.insert(id.clone(), Arc::downgrade(&editor));
         Ok(editor)
     }
@@ -642,7 +697,11 @@ impl Notebook {
             created: get_i64(&self.meta, &txn, "created").unwrap_or(0),
             layers,
             pages,
-            extra: get_extra(&self.meta, &txn, "extra"),
+            extra: {
+                let mut extra = get_extra(&self.meta, &txn, "extra");
+                read_top_level(&self.meta, &self.outline, &txn, &mut extra);
+                extra
+            },
         }
     }
 
@@ -747,6 +806,18 @@ impl Notebook {
             self.meta
                 .insert(&mut txn, "direction", any_string(book.direction.as_str()));
         }
+        if now.extra != book.extra {
+            let mut extra = book.extra.clone();
+            import_top_level(&self.meta, &self.outline, &mut txn, &mut extra);
+            match extra_any(&extra) {
+                Some(any) => {
+                    self.meta.insert(&mut txn, "extra", any);
+                }
+                None => {
+                    self.meta.remove(&mut txn, "extra");
+                }
+            }
+        }
         for layer in &book.layers {
             if now.layers.iter().find(|l| l.id == layer.id) != Some(layer) {
                 insert_layer(&self.layers, &mut txn, layer);
@@ -786,7 +857,9 @@ fn nested(fields: Vec<(&'static str, Any)>) -> MapPrelim {
     MapPrelim::from_iter(fields.into_iter().map(|(k, v)| (k, In::Any(v))))
 }
 
-fn insert_layer(layers: &MapRef, txn: &mut TransactionMut, layer: &Layer) {
+pub(crate) fn insert_layer(layers: &MapRef, txn: &mut TransactionMut, layer: &Layer) {
+    let mut extra = layer.extra.clone();
+    let m4 = take_layer_m4(&mut extra);
     let mut fields = vec![
         ("name", any_string(&layer.name)),
         ("order", any_string(&layer.order)),
@@ -794,13 +867,143 @@ fn insert_layer(layers: &MapRef, txn: &mut TransactionMut, layer: &Layer) {
         ("locked", Any::Bool(layer.locked)),
         ("opacity", Any::from(layer.opacity)),
     ];
-    if let Some(extra) = extra_any(&layer.extra) {
+    if let Some(extra) = extra_any(&extra) {
         fields.push(("extra", extra));
     }
-    layers.insert(txn, layer.id.as_str(), nested(fields));
+    if let Some(d) = m4.0 {
+        fields.push(("deletedAt", Any::from(d)));
+    }
+    let mut prelim: Vec<(&str, In)> = fields.into_iter().map(|(k, v)| (k, In::Any(v))).collect();
+    if !m4.1.is_empty() {
+        prelim.push((
+            "hiddenOn",
+            In::Map(MapPrelim::from_iter(
+                m4.1.into_iter().map(|p| (p, In::Any(Any::Bool(true)))),
+            )),
+        ));
+    }
+    layers.insert(txn, layer.id.as_str(), MapPrelim::from_iter(prelim));
 }
 
-fn insert_page(pages: &MapRef, txn: &mut TransactionMut, page: &PageEntry) {
+/// M4 layer fields: `deletedAt` and the pages the layer is hidden on.
+fn take_layer_m4(
+    extra: &mut serde_json::Map<String, serde_json::Value>,
+) -> (Option<i64>, Vec<String>) {
+    let deleted = extra.remove("deletedAt").and_then(|v| v.as_i64());
+    let hidden = match extra.remove("hiddenOn") {
+        Some(serde_json::Value::Array(a)) => a
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    };
+    (deleted, hidden)
+}
+
+fn read_layer_m4<T: yrs::ReadTxn>(
+    m: &MapRef,
+    txn: &T,
+    extra: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    if let Some(d) = get_i64(m, txn, "deletedAt") {
+        extra.insert("deletedAt".into(), serde_json::json!(d));
+    }
+    if let Some(Out::YMap(h)) = m.get(txn, "hiddenOn") {
+        let mut pages: Vec<String> = h
+            .iter(txn)
+            .filter(|(_, v)| matches!(v, Out::Any(Any::Bool(true))))
+            .map(|(k, _)| k.to_owned())
+            .collect();
+        pages.sort();
+        if !pages.is_empty() {
+            extra.insert("hiddenOn".into(), serde_json::json!(pages));
+        }
+    }
+}
+
+/// Page fields with their own keys since M4.
+const PAGE_M4: [&str; 2] = ["locked", "plannerDate"];
+
+fn read_page_m4<T: yrs::ReadTxn>(
+    m: &MapRef,
+    txn: &T,
+    extra: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    for key in PAGE_M4 {
+        if let Some(any) = get_any(m, txn, key) {
+            extra.insert(key.into(), any_to_json(&any));
+        }
+    }
+}
+
+/// Top-level `book.json` fields with their own keys since M4.
+fn import_top_level(
+    meta: &MapRef,
+    outline: &MapRef,
+    txn: &mut TransactionMut,
+    extra: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    for key in ["view", "planner"] {
+        match extra.remove(key) {
+            Some(v) => {
+                meta.insert(txn, key, crate::util::json_to_any(&v));
+            }
+            None => {
+                meta.remove(txn, key);
+            }
+        }
+    }
+    let items = match extra.remove("outline") {
+        Some(serde_json::Value::Array(a)) => a,
+        _ => Vec::new(),
+    };
+    let keep: std::collections::HashSet<String> = items
+        .iter()
+        .filter_map(|i| i.get("id").and_then(|v| v.as_str()).map(str::to_owned))
+        .collect();
+    let old: Vec<String> = outline.keys(txn).map(str::to_owned).collect();
+    for k in old {
+        if !keep.contains(&k) {
+            outline.remove(txn, &k);
+        }
+    }
+    for item in items {
+        let Some(id) = item.get("id").and_then(|v| v.as_str()).map(str::to_owned) else {
+            continue;
+        };
+        crate::outline::insert_item(outline, txn, &id, &item);
+    }
+}
+
+fn read_top_level<T: yrs::ReadTxn>(
+    meta: &MapRef,
+    outline: &MapRef,
+    txn: &T,
+    extra: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    for key in ["view", "planner"] {
+        if let Some(any) = get_any(meta, txn, key) {
+            extra.insert(key.into(), any_to_json(&any));
+        }
+    }
+    let items = crate::outline::read_items(outline, txn);
+    if !items.is_empty() {
+        extra.insert("outline".into(), serde_json::Value::Array(items));
+    }
+}
+
+pub(crate) fn insert_page(pages: &MapRef, txn: &mut TransactionMut, page: &PageEntry) {
+    let mut page_extra = page.extra.clone();
+    let mut m4 = Vec::new();
+    for key in PAGE_M4 {
+        if let Some(v) = page_extra.remove(key) {
+            m4.push((key, crate::util::json_to_any(&v)));
+        }
+    }
+    let page = &PageEntry {
+        extra: page_extra,
+        ..page.clone()
+    };
     let mut fields = vec![
         ("order", any_string(&page.order)),
         ("size", any_string(&page.size)),
@@ -821,6 +1024,7 @@ fn insert_page(pages: &MapRef, txn: &mut TransactionMut, page: &PageEntry) {
     if let Some(extra) = extra_any(&page.extra) {
         fields.push(("extra", extra));
     }
+    fields.extend(m4);
     pages.insert(txn, page.id.as_str(), nested(fields));
 }
 

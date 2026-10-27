@@ -22,6 +22,87 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasRedo()
     func canvasPencilTap()
     func canvasPencilSqueeze()
+
+    // M4. The model answers nil or empty results when the page has no M4 API
+    // (an M1 core), and the canvas falls back to the M1 calls.
+
+    /// Read mode or a locked page: the pen follows links and opens tape, nothing else (PAG-20).
+    var canvasReadOnly: Bool { get }
+    var activePenStyle: InkPenStyle { get }
+    var mirrorAxis: InkMirror? { get }
+    var rulerPose: InkRulerPose? { get }
+    /// The commit with scribble, mirror and ruler (PEN-12, PEN-21, PEN-29). Nil: use `canvasCommitStroke`.
+    func canvasCommit(style: InkPenStyle, points: [InkSample]) -> InkPageChange?
+    func canvasRecognizeShape(style: InkPenStyle, points: [InkSample]) -> InkShapeFit?
+    func canvasAdjustShape(_ fit: InkShapeFit, to point: CGPoint) -> InkShapeFit
+    func canvasPanelShape(in rect: CGRect) -> InkShapeFit?
+    func canvasAddShape(_ fit: InkShapeFit, style: InkPenStyle) -> InkPageChange
+    func canvasSelect(polygon: [Float]) -> InkSelection?
+    func canvasSelect(rect: CGRect) -> InkSelection?
+    func canvasHit(at point: CGPoint, radius: CGFloat) -> InkSelection
+    func canvasTransform(_ selection: InkSelection, by transform: CGAffineTransform) -> InkPageChange
+    func canvasSnap(_ selection: InkSelection, dx: CGFloat, dy: CGFloat) -> InkSnap?
+    func canvasSelectionChanged(_ selection: InkSelection, bounds: CGRect?)
+    /// A tap with the pen or finger: links, checkboxes, hotspots. True when it was used.
+    func canvasTap(at point: CGPoint, hit: InkSelection) -> Bool
+    func canvasTextTap(at point: CGPoint, hit: InkSelection, width: CGFloat?)
+    func canvasInsertSpace(y: CGFloat, dy: CGFloat)
+    func canvasConnect(from: CGPoint, to: CGPoint)
+    func canvasOpenPage(_ id: String)
+    func canvasMenu(_ action: CanvasMenuAction, at point: CGPoint)
+    func canvasSnapRulerAngle(_ degrees: CGFloat) -> CGFloat
+    func canvasRulerMoved(_ pose: InkRulerPose)
+    func canvasViewportChanged(_ rect: CGRect)
+    func canvasTextEdited(_ id: String, cell: String?, range: NSRange, text: String)
+    func canvasTextEditingEnded(_ id: String, cell: String?)
+    func canvasTableAction(_ op: String, id: String, cell: String)
+    func canvasEventTapped(_ event: PlannerEventChip)
+}
+
+/// The short menu over a selection (UIEditMenuInteraction); the lasso bar has the rest.
+enum CanvasMenuAction: String, CaseIterable {
+    case cut, copy, paste, delete, duplicate, bringToFront, sendToBack, lock, unlock
+
+    var title: String {
+        switch self {
+        case .cut: CanvasL10n.tr("Cut")
+        case .copy: CanvasL10n.tr("Copy")
+        case .paste: CanvasL10n.tr("Paste")
+        case .delete: CanvasL10n.tr("Delete")
+        case .duplicate: CanvasL10n.tr("Duplicate")
+        case .bringToFront: CanvasL10n.tr("Bring to front")
+        case .sendToBack: CanvasL10n.tr("Send to back")
+        case .lock: CanvasL10n.tr("Lock")
+        case .unlock: CanvasL10n.tr("Unlock")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cut: "scissors"
+        case .copy: "doc.on.doc"
+        case .paste: "doc.on.clipboard"
+        case .delete: "trash"
+        case .duplicate: "plus.square.on.square"
+        case .bringToFront: "square.3.layers.3d.top.filled"
+        case .sendToBack: "square.3.layers.3d.bottom.filled"
+        case .lock: "lock"
+        case .unlock: "lock.open"
+        }
+    }
+}
+
+/// A calendar event drawn on a planner page (PAG-22): never stored.
+struct PlannerEventChip: Identifiable, Equatable {
+    let id: String
+    var title: String
+    var time: String
+    var rect: CGRect
+    var color: CGColor
+
+    static func == (a: PlannerEventChip, b: PlannerEventChip) -> Bool {
+        a.id == b.id && a.title == b.title && a.time == b.time && a.rect == b.rect
+    }
 }
 
 /// Colors the canvas draws with, from the tokens of the current theme.
@@ -39,15 +120,26 @@ struct CanvasAppearance: Equatable {
     }
 }
 
+/// Everything on a page besides its strokes (M4).
+struct CanvasPageContent {
+    var objects: [InkObject] = []
+    var layers: [InkLayer] = []
+    var art: InkTemplateArt?
+    var render = CanvasRenderContext()
+    /// Where a whiteboard opens: the middle of its content.
+    var focus: CGPoint?
+}
+
 /// The notebook page: a zoomable scroll view with the page in it. Apple Pencil
 /// draws; fingers scroll, zoom, and tap with two or three fingers for undo and
 /// redo (PEN-04, PEN-05). Until a pencil has been seen, one finger draws too.
 ///
-/// Rendering uses Core Graphics and Core Animation: committed strokes live in
+/// Rendering uses Core Graphics and Core Animation: committed content lives in
 /// one bitmap ("dry" layer) that is extended stroke by stroke, and the stroke in
 /// progress is a shape layer above it ("wet" layer), rebuilt from the core's
-/// outline on every input event.
-final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDelegate {
+/// outline on every input event. A whiteboard (PAG-13) renders only the part
+/// around the viewport.
+final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDelegate, UIGestureRecognizerDelegate {
     weak var delegate: InkCanvasDelegate?
 
     let scrollView = InkScrollView()
@@ -55,6 +147,23 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     private var pageSize = Units.a4
     private var didFitInitially = false
+    private(set) var isWhiteboard = false
+    private var pendingFocus: CGPoint?
+
+    /// Half the side of the whiteboard area in points. The core allows
+    /// ±500,000 pt; the view keeps to ±100,000 so Core Animation stays precise.
+    static let whiteboardExtent: CGFloat = 100_000
+
+    // Ruler moving (PEN-21): one or two fingers on the ruler.
+    private let rulerPan = UIPanGestureRecognizer()
+    private let rulerRotate = UIRotationGestureRecognizer()
+    private var rulerStart: InkRulerPose?
+    private var rulerAngleStart: CGFloat = 0
+    private var lastSnappedAngle: CGFloat?
+    private lazy var rulerFeedback = UICanvasFeedbackGenerator(view: self)
+
+    /// The zoom window (PEN-26), when it is open.
+    private(set) var zoomWindow: ZoomWindowView?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -101,6 +210,16 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         scrollView.addGestureRecognizer(resetZoom)
         undoTap.require(toFail: resetZoom)
 
+        rulerPan.addTarget(self, action: #selector(moveRuler(_:)))
+        rulerPan.allowedTouchTypes = directOnly
+        rulerPan.maximumNumberOfTouches = 2
+        rulerPan.delegate = self
+        rulerRotate.addTarget(self, action: #selector(turnRuler(_:)))
+        rulerRotate.allowedTouchTypes = directOnly
+        rulerRotate.delegate = self
+        scrollView.addGestureRecognizer(rulerPan)
+        scrollView.addGestureRecognizer(rulerRotate)
+
         let pencil = UIPencilInteraction()
         pencil.delegate = self
         addInteraction(pencil)
@@ -110,9 +229,21 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     // MARK: - Content
 
-    func show(page: InkPageInfo, strokes: [InkStroke], appearance: CanvasAppearance) {
-        let sizeChanged = page.size != pageSize
-        pageSize = page.size.width > 0 && page.size.height > 0 ? page.size : Units.a4
+    func show(page: InkPageInfo, strokes: [InkStroke], appearance: CanvasAppearance, content: CanvasPageContent = CanvasPageContent()) {
+        let wasWhiteboard = isWhiteboard
+        isWhiteboard = page.isWhiteboard
+        let size: CGSize
+        let origin: CGPoint
+        if isWhiteboard {
+            let side = 2 * Self.whiteboardExtent
+            size = CGSize(width: side, height: side)
+            origin = CGPoint(x: -Self.whiteboardExtent, y: -Self.whiteboardExtent)
+        } else {
+            size = page.size.width > 0 && page.size.height > 0 ? page.size : Units.a4
+            origin = .zero
+        }
+        let sizeChanged = size != pageSize || wasWhiteboard != isWhiteboard
+        pageSize = size
         backgroundColor = appearance.surface
         scrollView.backgroundColor = appearance.surface
         if sizeChanged {
@@ -121,9 +252,17 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             scrollView.contentSize = pageView.frame.size
             didFitInitially = false
         }
-        pageView.load(template: page.template, size: pageSize, strokes: strokes, appearance: appearance)
+        pageView.load(
+            template: page.template, size: pageSize, origin: origin, whiteboard: isWhiteboard,
+            strokes: strokes, content: content, appearance: appearance
+        )
+        if isWhiteboard {
+            pendingFocus = content.focus ?? .zero
+        }
         setNeedsLayout()
-        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: -scrollView.contentInset.top), animated: false)
+        if !isWhiteboard {
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: -scrollView.contentInset.top), animated: false)
+        }
     }
 
     func apply(_ change: InkPageChange) {
@@ -141,12 +280,24 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     }
 
     /// Pen-only versus finger drawing: in finger drawing one finger draws, so
-    /// scrolling takes two.
+    /// scrolling takes two. In read mode one finger always scrolls.
     func updateFingerMode() {
-        scrollView.panGestureRecognizer.minimumNumberOfTouches = (delegate?.fingerDraws ?? false) ? 2 : 1
+        let draws = (delegate?.fingerDraws ?? false) && !(delegate?.canvasReadOnly ?? false)
+        scrollView.panGestureRecognizer.minimumNumberOfTouches = draws ? 2 : 1
     }
 
     var strokeCount: Int { pageView.strokeCount }
+
+    /// The visible part of the page, in page points.
+    var visiblePageRect: CGRect {
+        let rect = scrollView.convert(scrollView.bounds, to: pageView)
+        return rect.offsetBy(dx: pageView.origin.x, dy: pageView.origin.y)
+    }
+
+    /// The view point of a page point.
+    func viewPoint(ofPage point: CGPoint) -> CGPoint {
+        pageView.convert(CGPoint(x: point.x - pageView.origin.x, y: point.y - pageView.origin.y), to: self)
+    }
 
     // MARK: - Layout and zoom
 
@@ -158,6 +309,22 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else { return }
+        if isWhiteboard {
+            scrollView.minimumZoomScale = 0.05
+            scrollView.maximumZoomScale = 8
+            scrollView.contentInset = .zero
+            if !didFitInitially {
+                didFitInitially = true
+                scrollView.zoomScale = 1
+                pageView.updateResolution(zoom: 1)
+            }
+            if let focus = pendingFocus {
+                pendingFocus = nil
+                center(onPage: focus, animated: false)
+            }
+            zoomWindow?.frame = zoomWindowFrame
+            return
+        }
         let fit = fitWidthScale
         let wasAtFit = abs(scrollView.zoomScale - scrollView.minimumZoomScale * 2) < 0.001 || !didFitInitially
         scrollView.minimumZoomScale = fit * 0.5
@@ -172,14 +339,43 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         if firstFit {
             scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left, y: -scrollView.contentInset.top)
         }
+        zoomWindow?.frame = zoomWindowFrame
     }
 
     private func centerPage() {
+        guard !isWhiteboard else { return }
         let content = CGSize(width: pageSize.width * scrollView.zoomScale, height: pageSize.height * scrollView.zoomScale)
         let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical + 120, right: horizontal)
+        let bottom = vertical + 120 + (zoomWindow == nil ? 0 : zoomWindowHeight)
+        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
+    }
+
+    /// Scrolls so the page point is in the middle of the view.
+    func center(onPage point: CGPoint, animated: Bool) {
+        let zoom = scrollView.zoomScale
+        let x = (point.x - pageView.origin.x) * zoom - scrollView.bounds.width / 2
+        let y = (point.y - pageView.origin.y) * zoom - scrollView.bounds.height / 2
+        scrollView.setContentOffset(CGPoint(x: x, y: y), animated: animated)
+        pageView.viewportDidChange()
+    }
+
+    /// Fits a page rect into the view: "Fit content" on a whiteboard, outline jumps.
+    func show(pageRect rect: CGRect, animated: Bool) {
+        guard rect.width > 0, rect.height > 0 else { return }
+        if isWhiteboard {
+            let zoom = min(scrollView.maximumZoomScale, max(scrollView.minimumZoomScale,
+                min(bounds.width / (rect.width * 1.15), bounds.height / (rect.height * 1.15))))
+            scrollView.setZoomScale(zoom, animated: false)
+            pageView.updateResolution(zoom: zoom)
+            center(onPage: CGPoint(x: rect.midX, y: rect.midY), animated: animated)
+        } else {
+            let zoom = scrollView.zoomScale
+            let y = rect.minY * zoom - scrollView.contentInset.top - Tokens.Spacing.s8
+            let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
+            scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: min(max(-scrollView.contentInset.top, y), maxY)), animated: animated)
+        }
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
@@ -193,10 +389,52 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         pageView.updateResolution(zoom: scale)
+        pageView.viewportDidChange()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        pageView.viewportDidScroll()
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        pageView.viewportDidChange()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { pageView.viewportDidChange() }
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        pageView.viewportDidChange()
     }
 
     func zoomToFitWidth() {
+        guard !isWhiteboard else { return }
         scrollView.setZoomScale(fitWidthScale, animated: true)
+    }
+
+    // MARK: - Zoom window (PEN-26)
+
+    private var zoomWindowHeight: CGFloat { min(260, bounds.height * 0.32) }
+
+    private var zoomWindowFrame: CGRect {
+        CGRect(x: 0, y: bounds.height - zoomWindowHeight - 108, width: bounds.width, height: zoomWindowHeight)
+    }
+
+    func setZoomWindow(_ on: Bool) {
+        if on, zoomWindow == nil {
+            let window = ZoomWindowView(pageView: pageView)
+            window.frame = zoomWindowFrame
+            let visible = visiblePageRect
+            window.place(at: CGPoint(x: visible.minX + 40, y: visible.midY - 20))
+            addSubview(window)
+            zoomWindow = window
+        } else if !on, let window = zoomWindow {
+            window.removeFromSuperview()
+            zoomWindow = nil
+        }
+        centerPage()
+        pageView.zoomWindowChanged()
     }
 
     // MARK: - Gestures
@@ -221,61 +459,194 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
         guard squeeze.phase == .ended, !pageView.isPenDown else { return }
+        if let hover = squeeze.hoverPose {
+            pageView.hoverPoint = pageView.pagePoint(fromView: pageView.convert(hover.location, from: self))
+        }
         delegate?.canvasPencilSqueeze()
     }
+
+    // MARK: Ruler
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === rulerPan || gestureRecognizer === rulerRotate else { return true }
+        guard delegate?.rulerPose != nil else { return false }
+        let point = pageView.pagePoint(fromView: gestureRecognizer.location(in: pageView))
+        return pageView.rulerContains(point)
+    }
+
+    func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
+        (a === rulerPan && b === rulerRotate) || (a === rulerRotate && b === rulerPan)
+    }
+
+    @objc private func moveRuler(_ pan: UIPanGestureRecognizer) {
+        guard var pose = delegate?.rulerPose else { return }
+        switch pan.state {
+        case .began:
+            rulerStart = pose
+        case .changed:
+            guard let start = rulerStart else { return }
+            let t = pan.translation(in: pageView)
+            pose.x = start.x + Float(t.x)
+            pose.y = start.y + Float(t.y)
+            delegate?.canvasRulerMoved(pose)
+        default:
+            rulerStart = nil
+        }
+    }
+
+    @objc private func turnRuler(_ rotation: UIRotationGestureRecognizer) {
+        guard var pose = delegate?.rulerPose, let delegate else { return }
+        switch rotation.state {
+        case .began:
+            rulerAngleStart = CGFloat(pose.angleDeg)
+            lastSnappedAngle = nil
+        case .changed:
+            let raw = rulerAngleStart + rotation.rotation * 180 / .pi
+            let snapped = delegate.canvasSnapRulerAngle(raw)
+            if abs(snapped - raw) > 0.001 {
+                // Snapped to a common angle: a tick on the pencil and the device.
+                if lastSnappedAngle != snapped {
+                    rulerFeedback.alignmentOccurred(at: rotation.location(in: self))
+                }
+                lastSnappedAngle = snapped
+            } else {
+                lastSnappedAngle = nil
+            }
+            pose.angleDeg = Float(snapped)
+            delegate.canvasRulerMoved(pose)
+        default:
+            break
+        }
+    }
+
+    /// A pen stroke snapped to the ruler edge.
+    func rulerSnapped(at point: CGPoint) {
+        rulerFeedback.alignmentOccurred(at: viewPoint(ofPage: point))
+    }
+
+    /// The ruler moved: redraw it.
+    func rulerChanged() {
+        pageView.drawRuler()
+    }
+
+    func mirrorChanged() {
+        pageView.drawMirrorAxis()
+    }
+
+    // MARK: Text editing
+
+    func beginTextEditing(object: InkObject, cell: String?, text: String, frame: CGRect, rightToLeft: Bool) {
+        pageView.beginTextEditing(object: object, cell: cell, text: text, frame: frame, rightToLeft: rightToLeft)
+    }
+
+    func endTextEditing() {
+        pageView.endTextEditing(notify: true)
+    }
+
+    var editingObjectID: String? { pageView.editingID }
 }
 
 /// The page itself, in page points. Its bounds are the page size, so touch
-/// locations are page coordinates whatever the zoom.
-final class InkPageView: UIView {
+/// locations are page coordinates whatever the zoom (shifted by `origin` on a
+/// whiteboard, whose page points can be negative).
+final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     weak var canvas: InkCanvasView?
 
     private var delegate: InkCanvasDelegate? { canvas?.delegate }
 
-    // Layers, bottom to top.
+    /// The page point at the view's top left: zero on paper, minus the extent on a whiteboard.
+    private(set) var origin: CGPoint = .zero
+
+    // Layers, bottom to top. All but the content layer live in page points.
+    private let contentLayer = CALayer()
     private let dryLayer = CALayer()
+    private let eventsLayer = CALayer()
     private let selectionContentLayer = CALayer()
+    private let guidesLayer = CAShapeLayer()
     private let trailLayer = CAShapeLayer()
     private let wetLayer = CAShapeLayer()
+    private let wetMirrorLayer = CAShapeLayer()
+    private let previewLayer = CAShapeLayer()
+    private let rulerLayer = CAShapeLayer()
+    private let rulerTicksLayer = CAShapeLayer()
+    private let mirrorLayer = CAShapeLayer()
     private let lassoLayer = CAShapeLayer()
     private let selectionBoxLayer = CAShapeLayer()
     private let cursorLayer = CAShapeLayer()
+    private let laserLayer = CAShapeLayer()
+    private let zoomBoxLayer = CAShapeLayer()
 
     // Content.
     private var template = "blank"
+    private var pageSize = Units.a4
+    private var whiteboard = false
     private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)
-    private var order: [String] = []
     private var strokes: [String: InkStroke] = [:]
+    private var objects: [String: InkObject] = [:]
+    private var sequence: [String: Int] = [:]
+    private var nextSequence = 0
+    private var layers: [InkLayer] = []
+    private var art: InkTemplateArt?
+    private(set) var renderContext = CanvasRenderContext()
     private var hiddenIDs: Set<String> = []
+    private(set) var events: [PlannerEventChip] = []
 
-    // The dry bitmap.
+    // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
+    private var dryImageCache: CGImage?
+    private var renderRect: CGRect = .zero
     private var renderScale: CGFloat = 2
-    private var zoom: CGFloat = 1
+    private(set) var zoom: CGFloat = 1
 
     // Input.
     private var activeTouch: UITouch?
     private var startTime: TimeInterval = 0
     private var samples: [InkSample] = []
     private var strokeStyle = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
+    private var penStyle = InkPenStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4)
     private var gesture: Gesture = .none
     private var erasedPreview: Set<String> = []
     private var lastPencilUp: TimeInterval = 0
     private var palmTouches: Set<ObjectIdentifier> = []
+    private var startPoint: CGPoint = .zero
+    private var maxTravel: CGFloat = 0
+    private var isPencilGesture = false
+
+    // Hold to snap (PEN-18).
+    private var holdTimer: Timer?
+    private var heldShape: InkShapeFit?
+    private var lastMoveTime: TimeInterval = 0
+    private var lastMovePoint: CGPoint = .zero
 
     // Selection.
-    private var selection: [String] = []
+    private(set) var selection = InkSelection.empty
     private var selectionBounds: CGRect = .null
     private var selectionTransform: CGAffineTransform = .identity
     private var dragStart: CGPoint = .zero
     private var scaleAnchor: CGPoint = .zero
+    private var rotateCenter: CGPoint = .zero
+    private var rotateStartAngle: CGFloat = 0
+    private var snapOffset: CGVector = .zero
+    private lazy var editMenu = UIEditMenuInteraction(delegate: self)
+
+    // Laser (PEN-23): points with their time, on this device only.
+    private var laserPoints: [(point: CGPoint, time: CFTimeInterval)] = []
+    private var laserLink: CADisplayLink?
+
+    // Hover (PEN-06).
+    var hoverPoint: CGPoint?
+
+    // Text editing.
+    private var textEditor: TextBoxEditorView?
+    private(set) var editingID: String?
+    private var editingCell: String?
 
     private enum Gesture {
-        case none, ink, erase, lasso, move, scale
+        case none, ink, erase, lasso, move, scale, rotate, shapePanel, text, laser, space, connector, tap
     }
 
-    var isPenDown: Bool { activeTouch != nil }
-    var strokeCount: Int { order.count }
+    var isPenDown: Bool { activeTouch != nil || gesture != .none }
+    var strokeCount: Int { strokes.count }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -295,24 +666,70 @@ final class InkPageView: UIView {
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 4)
 
-        for sublayer in [dryLayer, selectionContentLayer, trailLayer, wetLayer, lassoLayer, selectionBoxLayer, cursorLayer] {
+        let quiet: [String: CAAction] = ["contents": NSNull(), "path": NSNull(), "transform": NSNull(),
+                                         "position": NSNull(), "bounds": NSNull(), "hidden": NSNull(),
+                                         "sublayerTransform": NSNull(), "opacity": NSNull()]
+        contentLayer.anchorPoint = .zero
+        contentLayer.position = .zero
+        contentLayer.actions = quiet
+        layer.addSublayer(contentLayer)
+        for sublayer in [dryLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+                         previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
+                         cursorLayer, laserLayer, zoomBoxLayer] {
             sublayer.anchorPoint = .zero
             sublayer.position = .zero
-            sublayer.actions = ["contents": NSNull(), "path": NSNull(), "transform": NSNull(),
-                                "position": NSNull(), "bounds": NSNull(), "hidden": NSNull()]
-            layer.addSublayer(sublayer)
+            sublayer.actions = quiet
+            contentLayer.addSublayer(sublayer)
         }
         dryLayer.contentsGravity = .resize
         wetLayer.fillRule = .nonZero
+        wetMirrorLayer.fillRule = .nonZero
         trailLayer.fillColor = nil
         trailLayer.lineCap = .round
         trailLayer.lineJoin = .round
+        previewLayer.fillColor = nil
+        previewLayer.lineCap = .round
+        previewLayer.lineJoin = .round
         lassoLayer.fillColor = nil
         lassoLayer.lineWidth = 1.5
         lassoLayer.lineDashPattern = [6, 5]
         selectionBoxLayer.lineWidth = 1.5
+        guidesLayer.fillColor = nil
+        guidesLayer.lineWidth = 1
+        guidesLayer.strokeColor = UIColor.systemPink.cgColor
         cursorLayer.fillColor = nil
         cursorLayer.lineWidth = 1
+        rulerLayer.fillColor = UIColor(white: 0.97, alpha: 0.82).cgColor
+        rulerLayer.strokeColor = UIColor(white: 0.45, alpha: 0.9).cgColor
+        rulerLayer.lineWidth = 1
+        rulerLayer.shadowOpacity = 0.15
+        rulerLayer.shadowRadius = 6
+        rulerLayer.shadowOffset = CGSize(width: 0, height: 2)
+        rulerTicksLayer.fillColor = nil
+        rulerTicksLayer.strokeColor = UIColor(white: 0.2, alpha: 0.9).cgColor
+        rulerTicksLayer.lineWidth = 0.6
+        mirrorLayer.fillColor = nil
+        mirrorLayer.lineDashPattern = [8, 6]
+        mirrorLayer.lineWidth = 1
+        laserLayer.lineCap = .round
+        laserLayer.lineJoin = .round
+        zoomBoxLayer.fillColor = nil
+        zoomBoxLayer.lineWidth = 1.5
+
+        addInteraction(editMenu)
+
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
+        addGestureRecognizer(hover)
+
+        // Finger taps follow links and open tape when fingers don't draw (PAG-12, PEN-22).
+        let tap = UITapGestureRecognizer(target: self, action: #selector(fingerTapped(_:)))
+        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(fingerPressed(_:)))
+        press.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        press.cancelsTouchesInView = false
+        addGestureRecognizer(press)
 
         isAccessibilityElement = true
         accessibilityIdentifier = "editor.canvas"
@@ -329,27 +746,63 @@ final class InkPageView: UIView {
     private func layoutLayers() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for sublayer in [dryLayer, trailLayer, wetLayer, lassoLayer, selectionBoxLayer, cursorLayer] {
-            sublayer.bounds = bounds
-        }
-        layer.shadowPath = UIBezierPath(rect: bounds).cgPath
+        contentLayer.bounds = bounds
+        contentLayer.setAffineTransform(CGAffineTransform(translationX: -origin.x, y: -origin.y))
+        dryLayer.frame = renderRect
+        layer.shadowPath = whiteboard ? nil : UIBezierPath(rect: bounds).cgPath
+        layer.shadowOpacity = whiteboard ? 0 : 0.08
         CATransaction.commit()
+    }
+
+    /// Page point of a point in this view.
+    func pagePoint(fromView point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x + origin.x, y: point.y + origin.y)
     }
 
     // MARK: Content
 
-    func load(template: String, size: CGSize, strokes list: [InkStroke], appearance: CanvasAppearance) {
+    func load(
+        template: String, size: CGSize, origin: CGPoint, whiteboard: Bool,
+        strokes list: [InkStroke], content: CanvasPageContent, appearance: CanvasAppearance
+    ) {
         cancelInput()
+        endTextEditing(notify: true)
         clearSelection(notify: true)
         self.template = template
+        self.pageSize = size
+        self.origin = origin
+        self.whiteboard = whiteboard
         self.appearance = appearance
         backgroundColor = appearance.page
-        order = list.map(\.id)
-        strokes = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        sequence = [:]
+        nextSequence = 0
+        strokes = [:]
+        for stroke in list {
+            strokes[stroke.id] = stroke
+            sequence[stroke.id] = nextSequence
+            nextSequence += 1
+        }
+        objects = [:]
+        for object in content.objects {
+            objects[object.id] = object
+            sequence[object.id] = nextSequence
+            nextSequence += 1
+        }
+        layers = content.layers
+        art = content.art
+        var render = content.render
+        render.openTape = []
+        render.editingObject = nil
+        renderContext = render
         hiddenIDs = []
+        events = []
+        renderRect = whiteboard ? .zero : CGRect(origin: .zero, size: size)
         applyLayerColors()
         layoutLayers()
-        renderAll()
+        if !whiteboard { renderAll() }
+        drawRuler()
+        drawMirrorAxis()
+        drawEvents()
         updateAccessibility()
     }
 
@@ -361,33 +814,65 @@ final class InkPageView: UIView {
         renderAll()
     }
 
+    /// Layers, art or render lookups changed (layers panel, planner, links).
+    func update(layers: [InkLayer]? = nil, art: InkTemplateArt?? = nil, missingLinks: Set<String>? = nil) {
+        if let layers { self.layers = layers }
+        if let art { self.art = art }
+        if let missingLinks { renderContext.missingLinks = missingLinks }
+        renderAll()
+        if !selection.isEmpty { renderSelectionContent() }
+    }
+
+    func setEvents(_ events: [PlannerEventChip]) {
+        guard events != self.events else { return }
+        self.events = events
+        drawEvents()
+    }
+
     private func applyLayerColors() {
         lassoLayer.strokeColor = appearance.lasso.cgColor
         selectionBoxLayer.strokeColor = appearance.lasso.cgColor
         selectionBoxLayer.fillColor = appearance.lasso.withAlphaComponent(0.06).cgColor
         cursorLayer.strokeColor = appearance.lasso.cgColor
         trailLayer.strokeColor = appearance.page.cgColor
+        mirrorLayer.strokeColor = appearance.lasso.cgColor
+        zoomBoxLayer.strokeColor = appearance.lasso.cgColor
     }
 
     func apply(_ change: InkPageChange) {
         guard !change.isEmpty else { return }
         let removed = Set(change.removed)
-        let onlyAdds = removed.isEmpty
-        if !removed.isEmpty {
-            order.removeAll { removed.contains($0) }
-            for id in removed { strokes[id] = nil }
+        let removedObjects = Set(change.removedObjects)
+        let topZ = currentTopZ
+        for id in removed {
+            strokes[id] = nil
+            sequence[id] = nil
+        }
+        for id in removedObjects {
+            objects[id] = nil
+            sequence[id] = nil
         }
         for stroke in change.added {
-            if strokes[stroke.id] == nil { order.append(stroke.id) }
+            if strokes[stroke.id] == nil {
+                sequence[stroke.id] = nextSequence
+                nextSequence += 1
+            }
             strokes[stroke.id] = stroke
         }
-        // A selection whose strokes changed no longer matches; the editor
+        for object in change.addedObjects {
+            if objects[object.id] == nil {
+                sequence[object.id] = nextSequence
+                nextSequence += 1
+            }
+            objects[object.id] = object
+        }
+        // A selection whose items changed no longer matches; the editor
         // reselects after its own transforms.
-        if !selection.isEmpty, selection.contains(where: { removed.contains($0) }) {
+        if !selection.isEmpty, selection.ids.contains(where: { removed.contains($0) || removedObjects.contains($0) }) {
             clearSelection(notify: true)
         }
-        if onlyAdds, change.added.allSatisfy({ $0.style.tool != .highlighter }), dryContext != nil {
-            for stroke in change.added { drawStroke(stroke, in: dryContext!) }
+        if canDrawOnTop(change, topZ: topZ), let ctx = dryContext {
+            for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
             commitDryImage()
         } else {
             renderAll()
@@ -395,18 +880,56 @@ final class InkPageView: UIView {
         updateAccessibility()
     }
 
+    private var currentTopZ: String {
+        var top = ""
+        for stroke in strokes.values where stroke.z > top { top = stroke.z }
+        for object in objects.values where object.z > top { top = object.z }
+        return top
+    }
+
+    /// New strokes above everything on the top layer can be drawn on the bitmap
+    /// without redrawing the page.
+    private func canDrawOnTop(_ change: InkPageChange, topZ: String) -> Bool {
+        guard change.removed.isEmpty, change.removedObjects.isEmpty, change.addedObjects.isEmpty, !change.added.isEmpty else { return false }
+        let shown = layers.filter(\.isShown).sorted { $0.order < $1.order }
+        let top = shown.last
+        if let top, top.opacity < 0.999 { return false }
+        return change.added.allSatisfy { stroke in
+            stroke.style.tool != .highlighter && (stroke.z.isEmpty || stroke.z >= topZ)
+                && (shown.count <= 1 || stroke.layer == top?.id || stroke.layer.isEmpty && shown.count == 1)
+                && (!whiteboard || renderRect.contains(stroke.bbox))
+        }
+    }
+
     private func updateAccessibility() {
-        accessibilityValue = order.count == 1 ? "1 stroke" : "\(order.count) strokes"
+        accessibilityValue = strokes.count == 1 ? "1 stroke" : "\(strokes.count) strokes"
+    }
+
+    func object(_ id: String) -> InkObject? { objects[id] }
+    func stroke(_ id: String) -> InkStroke? { strokes[id] }
+    var allObjects: [InkObject] { Array(objects.values) }
+    var allStrokes: [InkStroke] { Array(strokes.values) }
+
+    /// The box an object takes on the page, with text boxes at their grown height.
+    func itemBounds(of object: InkObject) -> CGRect {
+        if object.kind == .text, object.h < 0 {
+            let frame = TextBoxLayout.frame(of: object, spans: renderContext.markdownSpans)
+            return object.rot == 0 ? frame : frame.applying(object.transform)
+        }
+        if object.kind == .connector, object.path.count >= 4 {
+            return InkGeometry.union(InkGeometry.points(object.path).map { CGRect(x: $0.x - 4, y: $0.y - 4, width: 8, height: 8) })
+        }
+        return object.bounds
     }
 
     // MARK: Rendering
 
     /// The bitmap scale for a zoom level, capped so the bitmap stays under
     /// about 4096 pixels on its long side.
-    private func scale(forZoom zoom: CGFloat) -> CGFloat {
+    private func scale(forZoom zoom: CGFloat, size: CGSize) -> CGFloat {
         let screen = max(traitCollection.displayScale, 1)
-        let longSide = max(bounds.width, bounds.height, 1)
-        return min(screen * max(zoom, 0.25), 4096 / longSide)
+        let longSide = max(size.width, size.height, 1)
+        return min(screen * max(zoom, 0.05), 4096 / longSide)
     }
 
     func zoomDidChange(_ zoom: CGFloat) {
@@ -414,18 +937,52 @@ final class InkPageView: UIView {
         let lineWidth = 1.5 / max(zoom, 0.01)
         lassoLayer.lineWidth = lineWidth
         selectionBoxLayer.lineWidth = lineWidth
+        zoomBoxLayer.lineWidth = lineWidth
         cursorLayer.lineWidth = 1 / max(zoom, 0.01)
+        guidesLayer.lineWidth = 1 / max(zoom, 0.01)
+        mirrorLayer.lineWidth = 1 / max(zoom, 0.01)
     }
 
     func updateResolution(zoom: CGFloat) {
         zoomDidChange(zoom)
-        let wanted = scale(forZoom: zoom)
-        if dryContext == nil || abs(wanted - renderScale) / renderScale > 0.1 {
+        let wanted = scale(forZoom: zoom, size: whiteboard ? wantedRenderRect.size : bounds.size)
+        if whiteboard {
+            renderScale = wanted
+            renderRect = wantedRenderRect
+            renderAll()
+        } else if dryContext == nil || abs(wanted - renderScale) / renderScale > 0.1 {
             renderScale = wanted
             renderAll()
         }
         if !selection.isEmpty { renderSelectionContent() }
         updateSelectionBox()
+        textEditor?.contentScaleFactor = max(traitCollection.displayScale, 1) * max(zoom, 1)
+    }
+
+    /// The visible part of a whiteboard and half of it again on every side.
+    private var wantedRenderRect: CGRect {
+        guard let canvas else { return CGRect(origin: .zero, size: pageSize) }
+        let visible = canvas.visiblePageRect
+        return visible.insetBy(dx: -visible.width / 2, dy: -visible.height / 2)
+    }
+
+    /// Scrolling a whiteboard: redraw once the viewport leaves the drawn area.
+    func viewportDidScroll() {
+        guard whiteboard, let canvas else { return }
+        let visible = canvas.visiblePageRect
+        if !renderRect.contains(visible) {
+            renderRect = wantedRenderRect
+            renderScale = scale(forZoom: zoom, size: renderRect.size)
+            renderAll()
+        }
+        updateZoomBox()
+    }
+
+    func viewportDidChange() {
+        guard let canvas else { return }
+        if whiteboard { viewportDidScroll() }
+        delegate?.canvasViewportChanged(canvas.visiblePageRect)
+        updateZoomBox()
     }
 
     private func makeContext(size: CGSize, scale: CGFloat, opaque: Bool) -> CGContext? {
@@ -444,33 +1001,52 @@ final class InkPageView: UIView {
         return ctx
     }
 
-    /// Redraws page, template and every visible stroke: highlighters first, so
-    /// they sit under the ink (PEN-07).
+    /// Redraws page, template and everything shown, layer by layer.
     private func renderAll() {
-        let size = bounds.size
-        guard size.width > 0, size.height > 0, let ctx = makeContext(size: size, scale: renderScale, opaque: true) else { return }
+        let rect = renderRect
+        guard rect.width > 0, rect.height > 0, let ctx = makeContext(size: rect.size, scale: renderScale, opaque: true) else { return }
+        ctx.translateBy(x: -rect.minX, y: -rect.minY)
         ctx.setFillColor(appearance.page.cgColor)
-        ctx.fill(CGRect(origin: .zero, size: size))
-        PaperTemplate.draw(template, in: ctx, size: size, line: appearance.templateLine.cgColor)
-        let visible = order.compactMap { id in hiddenIDs.contains(id) ? nil : strokes[id] }
-        for stroke in visible where stroke.style.tool == .highlighter { drawStroke(stroke, in: ctx) }
-        for stroke in visible where stroke.style.tool != .highlighter { drawStroke(stroke, in: ctx) }
+        ctx.fill(rect)
+        let line = appearance.templateLine.cgColor
+        if whiteboard {
+            CanvasRenderer.drawWhiteboardBackground(template, in: ctx, rect: rect, zoom: zoom, color: line)
+        } else {
+            PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: AppSettings.shared.isRightToLeft)
+        }
+        if let art { CanvasRenderer.drawArt(art, in: ctx) }
+        let groups = CanvasRenderer.groups(strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs)
+        CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
+        drawLockBadges(in: ctx)
         dryContext = ctx
         commitDryImage()
+    }
+
+    private func drawLockBadges(in ctx: CGContext) {
+        let icon = SVGPath.parse(InkIcon.lock.pathData)
+        for object in objects.values where object.locked && !hiddenIDs.contains(object.id) {
+            let box = itemBounds(of: object)
+            let size: CGFloat = 12
+            var t = CGAffineTransform(translationX: box.maxX - size - 2, y: box.minY + 2).scaledBy(x: size / 24, y: size / 24)
+            guard let path = icon.copy(using: &t) else { continue }
+            ctx.saveGState()
+            ctx.setFillColor(UIColor(white: 1, alpha: 0.85).cgColor)
+            ctx.fillEllipse(in: CGRect(x: box.maxX - size - 4, y: box.minY, width: size + 4, height: size + 4))
+            ctx.addPath(path)
+            ctx.setStrokeColor(UIColor(white: 0.3, alpha: 1).cgColor)
+            ctx.setLineWidth(1.4)
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
     }
 
     private func commitDryImage() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        dryLayer.contents = dryContext?.makeImage()
+        dryLayer.frame = renderRect
+        dryImageCache = dryContext?.makeImage()
+        dryLayer.contents = dryImageCache
         CATransaction.commit()
-    }
-
-    private func drawStroke(_ stroke: InkStroke, in ctx: CGContext) {
-        guard stroke.outline.count >= 6 else { return }
-        ctx.addPath(InkGeometry.path(outline: stroke.outline))
-        ctx.setFillColor(fillColor(stroke.style, opacity: stroke.opacity))
-        ctx.fillPath(using: .winding)
     }
 
     private func fillColor(_ style: InkStyle, opacity: Float) -> CGColor {
@@ -482,6 +1058,43 @@ final class InkPageView: UIView {
         guard ids != hiddenIDs else { return }
         hiddenIDs = ids
         renderAll()
+    }
+
+    /// Opens or closes a tape strip on this device (PEN-22: never stored).
+    func toggleTape(_ id: String) {
+        if renderContext.openTape.contains(id) {
+            renderContext.openTape.remove(id)
+        } else {
+            renderContext.openTape.insert(id)
+        }
+        renderAll()
+    }
+
+    /// Calendar events as chips in their day slots (PAG-22): drawn, never stored.
+    private func drawEvents() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        eventsLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        for event in events {
+            let chip = CALayer()
+            chip.frame = event.rect
+            chip.backgroundColor = event.color.copy(alpha: 0.16)
+            chip.borderColor = event.color
+            chip.borderWidth = 0.6
+            chip.cornerRadius = 3
+            let text = CATextLayer()
+            text.frame = event.rect.insetBy(dx: 3, dy: 1).offsetBy(dx: -event.rect.minX, dy: -event.rect.minY)
+            text.string = event.time.isEmpty ? event.title : "\(event.time)  \(event.title)"
+            text.fontSize = min(9, max(6, event.rect.height - 3))
+            text.font = UIFont.systemFont(ofSize: 9, weight: .medium)
+            text.foregroundColor = UIColor(white: 0.15, alpha: 1).cgColor
+            text.contentsScale = 4
+            text.truncationMode = .end
+            text.alignmentMode = AppSettings.shared.isRightToLeft ? .right : .left
+            chip.addSublayer(text)
+            eventsLayer.addSublayer(chip)
+        }
+        CATransaction.commit()
     }
 
     // MARK: Touches
@@ -497,7 +1110,7 @@ final class InkPageView: UIView {
         case .direct:
             // Palm: large touches never draw (PEN-04). Fingers also wait out the
             // 300 ms after the pencil lifts.
-            guard delegate?.fingerDraws == true, touch.majorRadius < Self.palmRadius else { return false }
+            guard delegate?.fingerDraws == true, delegate?.canvasReadOnly != true, touch.majorRadius < Self.palmRadius else { return false }
             return touch.timestamp - lastPencilUp > 0.3
         default:
             return false
@@ -524,34 +1137,10 @@ final class InkPageView: UIView {
         startTime = touch.timestamp
         samples = []
         appendSamples(for: touch, event: event)
-        let location = touch.preciseLocation(in: self)
-
-        switch delegate.activeTool {
-        case .pen:
-            gesture = .ink
-            strokeStyle = delegate.activeStyle
-            let opacity = StubGeometry.opacity(for: strokeStyle.tool)
-            wetLayer.fillColor = fillColor(strokeStyle, opacity: opacity)
-            updateWet(predicted: [])
-        case .eraser:
-            gesture = .erase
-            erasedPreview = []
-            trailLayer.lineWidth = CGFloat(delegate.eraserRadius) * 2
-            updateErase(at: location)
-        case .lasso:
-            if !selection.isEmpty, let handle = cornerHandle(at: location) {
-                gesture = .scale
-                scaleAnchor = handle
-                dragStart = location
-            } else if !selection.isEmpty, selectionBounds.applying(selectionTransform).insetBy(dx: -8, dy: -8).contains(location) {
-                gesture = .move
-                dragStart = location
-            } else {
-                clearSelection(notify: true)
-                gesture = .lasso
-                updateLasso()
-            }
-        }
+        isPencilGesture = touch.type == .pencil
+        // Pencil Pro roll turns the calligraphy nib (PEN-06, PEN-28).
+        let roll = touch.type == .pencil ? Float(touch.rollAngle * 180 / .pi) : 0
+        begin(roll: roll)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -560,29 +1149,8 @@ final class InkPageView: UIView {
             return
         }
         appendSamples(for: touch, event: event)
-        let location = touch.preciseLocation(in: self)
-        switch gesture {
-        case .ink:
-            let predicted = (event?.predictedTouches(for: touch) ?? []).map { self.sample($0) }
-            updateWet(predicted: predicted)
-        case .erase:
-            updateErase(at: location)
-        case .lasso:
-            updateLasso()
-        case .move:
-            let dx = location.x - dragStart.x, dy = location.y - dragStart.y
-            setSelectionTransform(CGAffineTransform(translationX: dx, y: dy))
-        case .scale:
-            let start = hypot(dragStart.x - scaleAnchor.x, dragStart.y - scaleAnchor.y)
-            let now = hypot(location.x - scaleAnchor.x, location.y - scaleAnchor.y)
-            let s = max(0.1, min(10, now / max(start, 1)))
-            let t = CGAffineTransform(translationX: -scaleAnchor.x, y: -scaleAnchor.y)
-                .concatenating(CGAffineTransform(scaleX: s, y: s))
-                .concatenating(CGAffineTransform(translationX: scaleAnchor.x, y: scaleAnchor.y))
-            setSelectionTransform(t)
-        case .none:
-            break
-        }
+        let predicted = gesture == .ink ? (event?.predictedTouches(for: touch) ?? []).map { self.sample($0) } : []
+        move(predicted: predicted)
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -616,28 +1184,39 @@ final class InkPageView: UIView {
         activeTouch?.type == .pencil || CACurrentMediaTime() - lastPencilUp < 0.3 || !palmTouches.isEmpty
     }
 
+    /// Whether a finger touching here should leave the scroll view alone (the ruler).
+    func fingerBelongsToRuler(_ point: CGPoint) -> Bool {
+        delegate?.rulerPose != nil && rulerContains(pagePoint(fromView: point))
+    }
+
     private func cancelInput() {
         activeTouch = nil
         samples = []
+        holdTimer?.invalidate()
+        holdTimer = nil
+        heldShape = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         wetLayer.path = nil
+        wetMirrorLayer.path = nil
         trailLayer.path = nil
         lassoLayer.path = nil
         cursorLayer.path = nil
+        previewLayer.path = nil
+        guidesLayer.path = nil
         CATransaction.commit()
         if gesture == .erase, !erasedPreview.isEmpty {
             erasedPreview = []
-            setHidden(Set(selection))
+            setHidden(Set(selection.ids))
         }
-        if gesture == .move || gesture == .scale {
+        if gesture == .move || gesture == .scale || gesture == .rotate {
             setSelectionTransform(.identity)
         }
         gesture = .none
     }
 
     private func sample(_ touch: UITouch) -> InkSample {
-        let p = touch.preciseLocation(in: self)
+        let p = pagePoint(fromView: touch.preciseLocation(in: self))
         // Values a touch can't measure go to the core as unknown: pressure and
         // altitude -1, azimuth NaN.
         let pressure: Float
@@ -664,42 +1243,230 @@ final class InkPageView: UIView {
     private func appendSamples(for touch: UITouch, event: UIEvent?) {
         let coalesced = event?.coalescedTouches(for: touch) ?? [touch]
         for t in coalesced.isEmpty ? [touch] : coalesced {
-            let s = sample(t)
-            if let last = samples.last, last.x == s.x, last.y == s.y, last.tMs == s.tMs { continue }
-            samples.append(s)
+            append(sample(t))
         }
     }
 
-    // MARK: Ink
-
-    private func updateWet(predicted: [InkSample]) {
-        guard let delegate else { return }
-        let outline = delegate.canvasOutline(style: strokeStyle, points: samples + predicted)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        wetLayer.path = outline.count >= 6 ? InkGeometry.path(outline: outline) : nil
-        CATransaction.commit()
+    private func append(_ s: InkSample) {
+        if let last = samples.last, last.x == s.x, last.y == s.y, last.tMs == s.tMs { return }
+        samples.append(s)
+        if let first = samples.first {
+            maxTravel = max(maxTravel, hypot(CGFloat(s.x - first.x), CGFloat(s.y - first.y)))
+        }
     }
 
-    private func finishGesture() {
-        guard let delegate else { return cancelInput() }
-        let points = samples
+    // MARK: Input from the zoom window
+
+    /// The zoom window writes here in page points (PEN-26).
+    func externalBegin(_ sample: InkSample, pencil: Bool) {
+        guard activeTouch == nil, gesture == .none else { return }
+        samples = [sample]
+        maxTravel = 0
+        isPencilGesture = pencil
+        begin(roll: 0)
+    }
+
+    func externalMove(_ new: [InkSample]) {
+        guard gesture != .none else { return }
+        for s in new { append(s) }
+        move(predicted: [])
+    }
+
+    func externalEnd() {
+        guard gesture != .none else { return }
+        lastPencilUp = CACurrentMediaTime()
+        finishGesture()
+    }
+
+    func externalCancel() {
+        cancelInput()
+    }
+
+    // MARK: Gesture core
+
+    private var location: CGPoint { samples.last?.point ?? startPoint }
+
+    private func begin(roll: Float) {
+        guard let delegate else { return }
+        startPoint = samples.first?.point ?? .zero
+        maxTravel = 0
+        heldShape = nil
+        let readOnly = delegate.canvasReadOnly
+        if readOnly {
+            // Read mode: only taps, for links, hotspots and tape (PAG-20).
+            gesture = .tap
+            return
+        }
+        switch delegate.activeTool {
+        case .pen:
+            gesture = .ink
+            strokeStyle = delegate.activeStyle
+            penStyle = delegate.activePenStyle
+            if roll != 0, penStyle.tool == .calligraphy || penStyle.tool == .brush {
+                penStyle.nibAngle = (penStyle.nibAngle + roll).truncatingRemainder(dividingBy: 180)
+            }
+            let opacity = StubGeometry.opacity(for: strokeStyle.tool)
+            wetLayer.fillColor = fillColor(strokeStyle, opacity: opacity * penStyle.opacity)
+            wetMirrorLayer.fillColor = wetLayer.fillColor
+            previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
+            previewLayer.lineWidth = CGFloat(strokeStyle.width)
+            updateWet(predicted: [])
+            lastMoveTime = CACurrentMediaTime()
+            lastMovePoint = startPoint
+            armHoldTimer()
+        case .eraser:
+            gesture = .erase
+            erasedPreview = []
+            trailLayer.lineWidth = CGFloat(delegate.eraserRadius) * 2
+            updateErase(at: startPoint)
+        case .lasso:
+            if !selection.isEmpty, rotateHandleHit(startPoint) {
+                gesture = .rotate
+                rotateCenter = CGPoint(x: selectionBounds.midX, y: selectionBounds.midY)
+                rotateStartAngle = atan2(startPoint.y - rotateCenter.y, startPoint.x - rotateCenter.x)
+            } else if !selection.isEmpty, let handle = cornerHandle(at: startPoint) {
+                gesture = .scale
+                scaleAnchor = handle
+                dragStart = startPoint
+            } else if !selection.isEmpty, selectionBounds.applying(selectionTransform).insetBy(dx: -8, dy: -8).contains(startPoint) {
+                gesture = .move
+                dragStart = startPoint
+                snapOffset = .zero
+            } else {
+                clearSelection(notify: true)
+                gesture = .lasso
+                updateLasso()
+            }
+        case .shape:
+            gesture = .shapePanel
+            previewLayer.strokeColor = fillColor(delegate.activeStyle, opacity: 1)
+            previewLayer.lineWidth = CGFloat(delegate.activeStyle.width)
+        case .text:
+            gesture = .text
+        case .laser:
+            gesture = .laser
+            startLaser()
+            addLaserPoint(startPoint)
+        case .space:
+            gesture = .space
+            updateSpace()
+        case .connector:
+            gesture = .connector
+            previewLayer.strokeColor = appearance.lasso.cgColor
+            previewLayer.lineWidth = 1.5 / max(zoom, 0.01)
+        }
+    }
+
+    private func move(predicted: [InkSample]) {
+        let point = location
         switch gesture {
         case .ink:
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            if let stroke = delegate.canvasCommitStroke(style: strokeStyle, points: points) {
-                apply(InkPageChange(added: [stroke], removed: []))
+            if let fit = heldShape, let delegate {
+                // Live adjust: the held shape follows the pen (PEN-18).
+                heldShape = delegate.canvasAdjustShape(fit, to: point)
+                showShapePreview(heldShape)
+            } else {
+                updateWet(predicted: predicted)
+                if hypot(point.x - lastMovePoint.x, point.y - lastMovePoint.y) > 3 {
+                    lastMovePoint = point
+                    lastMoveTime = CACurrentMediaTime()
+                    armHoldTimer()
+                }
             }
-            // Cleared in the same transaction as the dry image update, so the
-            // stroke never blinks.
-            wetLayer.path = nil
-            CATransaction.commit()
+        case .erase:
+            updateErase(at: point)
+        case .lasso:
+            updateLasso()
+        case .move:
+            var dx = point.x - dragStart.x, dy = point.y - dragStart.y
+            if CanvasSettings.shared.smartAlignment, let snap = delegate?.canvasSnap(selection, dx: dx, dy: dy) {
+                dx = snap.dx
+                dy = snap.dy
+                showGuides(snap.guides)
+            }
+            setSelectionTransform(CGAffineTransform(translationX: dx, y: dy))
+        case .scale:
+            let start = hypot(dragStart.x - scaleAnchor.x, dragStart.y - scaleAnchor.y)
+            let now = hypot(point.x - scaleAnchor.x, point.y - scaleAnchor.y)
+            let s = max(0.1, min(10, now / max(start, 1)))
+            let t = CGAffineTransform(translationX: -scaleAnchor.x, y: -scaleAnchor.y)
+                .concatenating(CGAffineTransform(scaleX: s, y: s))
+                .concatenating(CGAffineTransform(translationX: scaleAnchor.x, y: scaleAnchor.y))
+            setSelectionTransform(t)
+        case .rotate:
+            var angle = atan2(point.y - rotateCenter.y, point.x - rotateCenter.x) - rotateStartAngle
+            if CanvasSettings.shared.snapWhenRotating {
+                // 15° steps, caught within 4° (PEN-13).
+                let step = CGFloat.pi / 12
+                let nearest = (angle / step).rounded() * step
+                if abs(angle - nearest) < 4 * .pi / 180 { angle = nearest }
+            }
+            let t = CGAffineTransform(translationX: -rotateCenter.x, y: -rotateCenter.y)
+                .concatenating(CGAffineTransform(rotationAngle: angle))
+                .concatenating(CGAffineTransform(translationX: rotateCenter.x, y: rotateCenter.y))
+            setSelectionTransform(t)
+        case .shapePanel:
+            let rect = CGRect(x: min(startPoint.x, point.x), y: min(startPoint.y, point.y),
+                              width: abs(point.x - startPoint.x), height: abs(point.y - startPoint.y))
+            if rect.width > 2 || rect.height > 2 {
+                var shapeRect = rect
+                if let kind = currentShapeKind, kind.isLine {
+                    // Lines run from where the pen went down to where it is.
+                    shapeRect = CGRect(x: startPoint.x, y: startPoint.y, width: point.x - startPoint.x, height: point.y - startPoint.y)
+                }
+                showShapePreview(delegate?.canvasPanelShape(in: shapeRect))
+            }
+        case .laser:
+            addLaserPoint(point)
+        case .space:
+            updateSpace()
+        case .connector:
+            let path = CGMutablePath()
+            path.move(to: startPoint)
+            path.addLine(to: point)
+            setPath(previewLayer, path)
+        case .text, .tap, .none:
+            break
+        }
+    }
+
+    /// The panel shape kind the editor uses, for line handling while dragging.
+    var currentShapeKind: InkShapeKind?
+
+    private func finishGesture() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        guard let delegate else { return cancelInput() }
+        let points = samples
+        let isTap = maxTravel < 4 && (points.last.map { Double($0.tMs) } ?? 0) < 350
+        switch gesture {
+        case .ink:
+            if let fit = heldShape {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                apply(delegate.canvasAddShape(fit, style: penStyle))
+                previewLayer.path = nil
+                wetLayer.path = nil
+                wetMirrorLayer.path = nil
+                CATransaction.commit()
+            } else if isTap, handleTap(at: startPoint) {
+                clearWet()
+            } else {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                commitInk(points)
+                // Cleared in the same transaction as the dry image update, so the
+                // stroke never blinks.
+                wetLayer.path = nil
+                wetMirrorLayer.path = nil
+                CATransaction.commit()
+            }
+            heldShape = nil
         case .erase:
             let partial = delegate.eraserMode == .precise
             let change = delegate.canvasErase(path: points, radius: delegate.eraserRadius, partial: partial)
             erasedPreview = []
-            hiddenIDs = Set(selection)
+            hiddenIDs = Set(selection.ids)
             apply(change)
             if change.isEmpty { renderAll() }
             CATransaction.begin()
@@ -708,34 +1475,198 @@ final class InkPageView: UIView {
             cursorLayer.path = nil
             CATransaction.commit()
         case .lasso:
-            let polygon = InkGeometry.flatten(points.map(\.point))
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             lassoLayer.path = nil
             CATransaction.commit()
-            if points.count >= 3 {
-                let ids = delegate.canvasLasso(polygon: polygon)
-                if !ids.isEmpty { select(ids) }
+            if isTap {
+                // A tap selects what is under it (PAG-19).
+                let hit = delegate.canvasHit(at: startPoint, radius: 6 / max(zoom, 0.25))
+                if !hit.isEmpty { select(hit) } else { _ = handleTap(at: startPoint) }
+            } else if CanvasSettings.shared.lassoRectangle {
+                if let picked = delegate.canvasSelect(rect: lassoRect) {
+                    if !picked.isEmpty { select(picked) }
+                } else {
+                    let ids = delegate.canvasLasso(polygon: lassoRect.polygon)
+                    if !ids.isEmpty { select(InkSelection(strokes: ids)) }
+                }
+            } else if points.count >= 3 {
+                let polygon = InkGeometry.flatten(points.map(\.point))
+                if let picked = delegate.canvasSelect(polygon: polygon) {
+                    if !picked.isEmpty { select(picked) }
+                } else {
+                    let ids = delegate.canvasLasso(polygon: polygon)
+                    if !ids.isEmpty { select(InkSelection(strokes: ids)) }
+                }
             }
-        case .move, .scale:
+        case .move, .scale, .rotate:
+            hideGuides()
             let t = selectionTransform
-            let ids = selection
-            if !t.isIdentity, !ids.isEmpty {
-                let change = delegate.canvasTransform(ids: ids, by: t)
-                selection = []  // keep apply() from clearing and notifying
+            let chosen = selection
+            if isTap, gesture == .move {
+                setSelectionTransform(.identity)
+                showEditMenu(at: startPoint)
+            } else if !t.isIdentity, !chosen.isEmpty {
+                let change = delegate.canvasTransform(chosen, by: t)
+                selection = .empty  // keep apply() from clearing and notifying
                 apply(change)
-                let kept = Set(change.added.map(\.id))
-                let next = kept.isEmpty ? ids : change.added.map(\.id).filter { kept.contains($0) }
+                let keptStrokes = chosen.strokes.filter { strokes[$0] != nil }
+                let keptObjects = chosen.objects.filter { objects[$0] != nil }
                 selectionTransform = .identity
-                select(next)
+                select(InkSelection(strokes: keptStrokes, objects: keptObjects))
             } else {
                 setSelectionTransform(.identity)
             }
+        case .shapePanel:
+            if let fit = currentPreviewFit {
+                apply(delegate.canvasAddShape(fit, style: delegate.activePenStyle))
+            }
+            clearPreview()
+        case .text:
+            let hit = delegate.canvasHit(at: startPoint, radius: 6 / max(zoom, 0.25))
+            let width: CGFloat? = maxTravel > 40 ? abs(location.x - startPoint.x) : nil
+            if isTap, !hit.isEmpty, handleTap(at: startPoint) {
+                break
+            }
+            delegate.canvasTextTap(at: width == nil ? startPoint : CGPoint(x: min(startPoint.x, location.x), y: startPoint.y), hit: hit, width: width)
+        case .tap:
+            if isTap { _ = handleTap(at: startPoint) }
+        case .laser:
+            break
+        case .space:
+            let dy = location.y - startPoint.y
+            clearPreview()
+            if abs(dy) > 4 { delegate.canvasInsertSpace(y: startPoint.y, dy: dy) }
+        case .connector:
+            clearPreview()
+            if maxTravel > 10 { delegate.canvasConnect(from: startPoint, to: location) }
         case .none:
             break
         }
         samples = []
         gesture = .none
+    }
+
+    private func clearWet() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = nil
+        wetMirrorLayer.path = nil
+        previewLayer.path = nil
+        CATransaction.commit()
+    }
+
+    /// Tape, hotspots, events and the editor's links and checkboxes.
+    private func handleTap(at point: CGPoint) -> Bool {
+        guard let delegate else { return false }
+        if let art {
+            for hotspot in art.hotspots where hotspot.rect.contains(point) {
+                delegate.canvasOpenPage(hotspot.pageID)
+                return true
+            }
+        }
+        if let event = events.first(where: { $0.rect.contains(point) }) {
+            delegate.canvasEventTapped(event)
+            return true
+        }
+        let hit = delegate.canvasHit(at: point, radius: 6 / max(zoom, 0.25))
+        if let tape = hit.strokes.reversed().first(where: { strokes[$0]?.style.tool == .tape }) {
+            toggleTape(tape)
+            return true
+        }
+        return delegate.canvasTap(at: point, hit: hit)
+    }
+
+    private func commitInk(_ points: [InkSample]) {
+        guard let delegate else { return }
+        var input = points
+        // Tape goes straight unless it is drawn freehand (PEN-22).
+        if penStyle.tool == .tape, !CanvasSettings.shared.tapeFreehand, let first = points.first, let last = points.last {
+            input = [first, last]
+        }
+        if let change = delegate.canvasCommit(style: penStyle, points: input) {
+            apply(change)
+        } else if let stroke = delegate.canvasCommitStroke(style: strokeStyle, points: input) {
+            apply(InkPageChange(added: [stroke], removed: []))
+        }
+    }
+
+    // MARK: Ink
+
+    private func updateWet(predicted: [InkSample]) {
+        guard let delegate else { return }
+        var points = samples + predicted
+        if let pose = delegate.rulerPose, let ruled = StubCanvasMath.ruled(points, along: pose) {
+            // Near the ruler the line follows its edge (PEN-21).
+            if samples.count == 2 { canvas?.rulerSnapped(at: location) }
+            points = ruled
+        }
+        let outline = delegate.canvasOutline(style: strokeStyle, points: points)
+        let path = outline.count >= 6 ? InkGeometry.path(outline: outline) : nil
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = path
+        if let mirror = delegate.mirrorAxis, let path {
+            let mirrored = CGMutablePath()
+            for t in StubCanvasMath.mirrorTransforms(mirror) {
+                mirrored.addPath(path, transform: t)
+            }
+            wetMirrorLayer.path = mirrored
+        } else {
+            wetMirrorLayer.path = nil
+        }
+        CATransaction.commit()
+    }
+
+    /// Restarts the hold timer: the pen resting still turns the stroke into a shape.
+    private func armHoldTimer() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        let settings = CanvasSettings.shared
+        guard settings.holdForShape, penStyle.tool != .tape, samples.count > 4 else { return }
+        let delay = Double(settings.shapeDelayMs) / 1000
+        holdTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            self?.holdElapsed()
+        }
+    }
+
+    private func holdElapsed() {
+        guard gesture == .ink, heldShape == nil, let delegate,
+              let fit = delegate.canvasRecognizeShape(style: penStyle, points: samples) else { return }
+        heldShape = fit
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wetLayer.path = nil
+        wetMirrorLayer.path = nil
+        CATransaction.commit()
+        showShapePreview(fit)
+    }
+
+    private var currentPreviewFit: InkShapeFit?
+
+    private func showShapePreview(_ fit: InkShapeFit?) {
+        currentPreviewFit = fit
+        guard let fit, fit.outline.count >= 4 else {
+            setPath(previewLayer, nil)
+            return
+        }
+        let points = InkGeometry.points(fit.outline)
+        let path = CGMutablePath()
+        path.addLines(between: points)
+        setPath(previewLayer, path)
+    }
+
+    private func clearPreview() {
+        currentPreviewFit = nil
+        setPath(previewLayer, nil)
+    }
+
+    private func setPath(_ layer: CAShapeLayer, _ path: CGPath?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.path = path
+        CATransaction.commit()
     }
 
     // MARK: Eraser
@@ -760,51 +1691,350 @@ final class InkPageView: UIView {
 
         if delegate.eraserMode == .wholeStroke {
             // Preview: strokes the eraser touched disappear right away; the core
-            // erases them all in one step when the pen lifts.
+            // erases them all in one step when the pen lifts. The filter (PEN-11)
+            // is checked here too, so the preview matches.
+            let filter = CanvasSettings.shared.eraserFilter
             var newlyHit = false
-            for id in order where !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
-                guard let stroke = strokes[id] else { continue }
+            for (id, stroke) in strokes where !erasedPreview.contains(id) && !hiddenIDs.contains(id) {
+                guard Self.passes(stroke, filter) else { continue }
                 if InkGeometry.outline(stroke.outline, isWithin: radius, of: location) {
                     erasedPreview.insert(id)
                     newlyHit = true
                 }
             }
-            if newlyHit { setHidden(erasedPreview.union(selection)) }
+            if newlyHit { setHidden(erasedPreview.union(selection.ids)) }
         }
+    }
+
+    static func passes(_ stroke: InkStroke, _ filter: InkEraseFilter) -> Bool {
+        if let color = filter.color, InkColor.normalized(stroke.style.color) != InkColor.normalized(color) { return false }
+        if let layer = filter.layer, stroke.layer != layer { return false }
+        if stroke.style.tool == .tape { return filter.tape }
+        if stroke.shape != nil { return filter.shapes }
+        if stroke.style.tool == .highlighter { return filter.highlights }
+        return filter.ink
+    }
+
+    // MARK: Laser (PEN-23)
+
+    private func startLaser() {
+        guard laserLink == nil else { return }
+        let color = CanvasRenderer.cgColor(CanvasSettings.shared.laserColor, fallback: UIColor.systemRed.cgColor)
+        laserLayer.strokeColor = color
+        laserLayer.fillColor = color
+        laserLayer.shadowColor = color
+        laserLayer.shadowOpacity = 0.8
+        laserLayer.shadowRadius = 6 / max(zoom, 0.1)
+        laserLayer.shadowOffset = .zero
+        let link = CADisplayLink(target: self, selector: #selector(laserTick))
+        link.add(to: .main, forMode: .common)
+        laserLink = link
+    }
+
+    private func addLaserPoint(_ point: CGPoint) {
+        laserPoints.append((point, CACurrentMediaTime()))
+    }
+
+    @objc private func laserTick() {
+        let now = CACurrentMediaTime()
+        let settings = CanvasSettings.shared
+        let fade = settings.laserFade
+        laserPoints.removeAll { now - $0.time > fade }
+        let down = gesture == .laser
+        guard !laserPoints.isEmpty || down else {
+            laserLink?.invalidate()
+            laserLink = nil
+            setPath(laserLayer, nil)
+            return
+        }
+        let width = 4 / max(zoom, 0.1)
+        let path = CGMutablePath()
+        if settings.laserTrail, laserPoints.count > 1 {
+            path.addLines(between: laserPoints.map { $0.point })
+        }
+        if let last = laserPoints.last?.point, down || now - (laserPoints.last?.time ?? 0) < fade {
+            path.addEllipse(in: CGRect(x: last.x - width * 1.5, y: last.y - width * 1.5, width: width * 3, height: width * 3))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        laserLayer.lineWidth = width
+        laserLayer.fillColor = laserLayer.strokeColor
+        laserLayer.path = path
+        let newest = laserPoints.last?.time ?? now
+        laserLayer.opacity = down ? 1 : Float(max(0, 1 - (now - newest) / fade))
+        CATransaction.commit()
+    }
+
+    // MARK: Insert space (PEN-25)
+
+    private func updateSpace() {
+        let y = location.y
+        let width = whiteboard ? (canvas?.visiblePageRect.width ?? pageSize.width) : pageSize.width
+        let minX = whiteboard ? (canvas?.visiblePageRect.minX ?? 0) : 0
+        let band = CGRect(x: minX, y: min(startPoint.y, y), width: width, height: abs(y - startPoint.y))
+        let path = CGMutablePath()
+        path.addRect(band)
+        previewLayer.strokeColor = appearance.lasso.cgColor
+        previewLayer.lineWidth = 1.5 / max(zoom, 0.01)
+        setPath(previewLayer, path)
+    }
+
+    // MARK: Finger taps
+
+    @objc private func fingerTapped(_ tap: UITapGestureRecognizer) {
+        guard tap.state == .ended, gesture == .none, let delegate else { return }
+        guard !delegate.fingerDraws || delegate.canvasReadOnly else { return }
+        let point = pagePoint(fromView: tap.location(in: self))
+        if handleTap(at: point) { return }
+        guard !delegate.canvasReadOnly else { return }
+        switch delegate.activeTool {
+        case .text:
+            delegate.canvasTextTap(at: point, hit: delegate.canvasHit(at: point, radius: 10 / max(zoom, 0.25)), width: nil)
+        case .lasso:
+            let hit = delegate.canvasHit(at: point, radius: 10 / max(zoom, 0.25))
+            if !hit.isEmpty {
+                select(hit)
+            } else if !selection.isEmpty {
+                clearSelection(notify: true)
+            }
+        default:
+            break
+        }
+    }
+
+    @objc private func fingerPressed(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began, gesture == .none, delegate?.canvasReadOnly == false else { return }
+        let point = press.location(in: self)
+        if !selection.isEmpty, selectionBounds.applying(selectionTransform).contains(pagePoint(fromView: point)) {
+            showEditMenu(at: pagePoint(fromView: point))
+        } else if UIPasteboard.general.hasStrings || UIPasteboard.general.hasImages
+                    || UIPasteboard.general.contains(pasteboardTypes: [CanvasPasteboard.fragmentType]) {
+            clearSelection(notify: true)
+            showPasteMenu(at: point)
+        }
+    }
+
+    // MARK: Hover (PEN-06)
+
+    @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
+        let point = pagePoint(fromView: hover.location(in: self))
+        hoverPoint = point
+        guard CanvasSettings.shared.hoverPreview, let delegate, gesture == .none, !delegate.canvasReadOnly else {
+            if gesture == .none { setPath(cursorLayer, nil) }
+            return
+        }
+        switch hover.state {
+        case .began, .changed:
+            let radius: CGFloat
+            switch delegate.activeTool {
+            case .pen: radius = max(1, CGFloat(delegate.activeStyle.width) / 2)
+            case .eraser: radius = CGFloat(delegate.eraserRadius)
+            default:
+                setPath(cursorLayer, nil)
+                return
+            }
+            if case .pen = delegate.activeTool {
+                cursorLayer.strokeColor = fillColor(delegate.activeStyle, opacity: 0.9)
+            } else {
+                cursorLayer.strokeColor = appearance.lasso.cgColor
+            }
+            setPath(cursorLayer, CGPath(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius), transform: nil))
+        default:
+            setPath(cursorLayer, nil)
+            hoverPoint = nil
+        }
+    }
+
+    // MARK: Ruler and mirror
+
+    private static let rulerLength: CGFloat = 640
+    private static let rulerThickness: CGFloat = 64
+
+    /// The ruler body as a polygon in page points: its edge runs through the
+    /// pose point at the pose angle, the body lies below the edge.
+    private func rulerShape(_ pose: InkRulerPose) -> CGPath {
+        let t = CGAffineTransform(translationX: CGFloat(pose.x), y: CGFloat(pose.y))
+            .rotated(by: CGFloat(pose.angleDeg) * .pi / 180)
+        let path = CGMutablePath()
+        switch pose.kind {
+        case "protractor":
+            let r = Self.rulerLength / 3
+            path.move(to: CGPoint(x: -r, y: 0))
+            path.addArc(center: .zero, radius: r, startAngle: .pi, endAngle: 0, clockwise: false)
+            path.closeSubpath()
+        case "setsquare":
+            let side = Self.rulerLength / 2
+            path.addLines(between: [CGPoint(x: -side / 2, y: 0), CGPoint(x: side / 2, y: 0), CGPoint(x: -side / 2, y: side)])
+            path.closeSubpath()
+        default:
+            path.addRect(CGRect(x: -Self.rulerLength / 2, y: 0, width: Self.rulerLength, height: Self.rulerThickness))
+        }
+        return path.copy(using: [t]) ?? path
+    }
+
+    func rulerContains(_ point: CGPoint) -> Bool {
+        guard let pose = delegate?.rulerPose else { return false }
+        return rulerShape(pose).contains(point)
+    }
+
+    func drawRuler() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let pose = delegate?.rulerPose else {
+            rulerLayer.path = nil
+            rulerTicksLayer.path = nil
+            rulerTicksLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+            return
+        }
+        rulerLayer.path = rulerShape(pose)
+        let settings = CanvasSettings.shared
+        let t = CGAffineTransform(translationX: CGFloat(pose.x), y: CGFloat(pose.y))
+            .rotated(by: CGFloat(pose.angleDeg) * .pi / 180)
+        let ticks = CGMutablePath()
+        rulerTicksLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        if pose.kind == "protractor" {
+            let r = Self.rulerLength / 3
+            for degree in stride(from: 0, through: 180, by: 5) {
+                let a = CGFloat(degree) * .pi / 180 + .pi
+                let long: CGFloat = degree % 10 == 0 ? 12 : 6
+                ticks.move(to: CGPoint(x: cos(a) * r, y: sin(a) * r))
+                ticks.addLine(to: CGPoint(x: cos(a) * (r - long), y: sin(a) * (r - long)))
+                if degree % 30 == 0 {
+                    addRulerLabel(RulerLabels.number(degree, eastern: settings.easternDigits) + "°",
+                                  at: CGPoint(x: cos(a) * (r - 24), y: sin(a) * (r - 24)), transform: t)
+                }
+            }
+        } else {
+            // A tick per millimetre (or sixteenth of an inch), a number per centimetre (or inch).
+            let imperial = settings.rulerImperial
+            let unit: CGFloat = imperial ? 72 / 16 : CGFloat(Units.pointsPerMM)
+            let perLabel = imperial ? 16 : 10
+            let length = pose.kind == "setsquare" ? Self.rulerLength / 2 : Self.rulerLength
+            let count = Int(length / unit)
+            let startX = -length / 2
+            for i in 0...count {
+                let x = startX + CGFloat(i) * unit
+                let long: CGFloat = i % perLabel == 0 ? 14 : (i % (perLabel / 2) == 0 ? 9 : 5)
+                ticks.move(to: CGPoint(x: x, y: 0))
+                ticks.addLine(to: CGPoint(x: x, y: long))
+                if i % perLabel == 0, i > 0 {
+                    let value = Double(i / perLabel) * settings.rulerScale
+                    let text = value >= 100 ? RulerLabels.number(Int(value), eastern: settings.easternDigits)
+                        : RulerLabels.decimal(value, eastern: settings.easternDigits)
+                    addRulerLabel(text, at: CGPoint(x: x, y: 24), transform: t)
+                }
+            }
+            // The angle of the ruler, at its middle.
+            var shown = Double(pose.angleDeg).truncatingRemainder(dividingBy: 360)
+            if shown < 0 { shown += 360 }
+            addRulerLabel(RulerLabels.decimal(shown, eastern: settings.easternDigits) + "°", at: CGPoint(x: 0, y: 44), transform: t, bold: true)
+        }
+        rulerTicksLayer.path = ticks.copy(using: [t])
+    }
+
+    private func addRulerLabel(_ text: String, at point: CGPoint, transform: CGAffineTransform, bold: Bool = false) {
+        let label = CATextLayer()
+        label.string = text
+        label.fontSize = bold ? 11 : 9
+        label.font = UIFont.monospacedDigitSystemFont(ofSize: 9, weight: bold ? .semibold : .regular)
+        label.foregroundColor = UIColor(white: 0.2, alpha: 1).cgColor
+        label.alignmentMode = .center
+        label.contentsScale = 4
+        label.bounds = CGRect(x: 0, y: 0, width: 60, height: 14)
+        label.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+        label.position = point.applying(transform)
+        label.setAffineTransform(CGAffineTransform(rotationAngle: atan2(transform.b, transform.a)))
+        label.actions = ["position": NSNull(), "transform": NSNull(), "contents": NSNull()]
+        rulerTicksLayer.addSublayer(label)
+    }
+
+    func drawMirrorAxis() {
+        guard let mirror = delegate?.mirrorAxis else {
+            setPath(mirrorLayer, nil)
+            return
+        }
+        let reach: CGFloat = whiteboard ? 4000 : max(pageSize.width, pageSize.height) * 1.5
+        let path = CGMutablePath()
+        let center = CGPoint(x: CGFloat(mirror.x), y: CGFloat(mirror.y))
+        let angle = CGFloat(mirror.angleDeg) * .pi / 180
+        func axis(_ a: CGFloat) {
+            path.move(to: CGPoint(x: center.x - cos(a) * reach, y: center.y - sin(a) * reach))
+            path.addLine(to: CGPoint(x: center.x + cos(a) * reach, y: center.y + sin(a) * reach))
+        }
+        if mirror.kind == "vertical" || mirror.kind == "both" { axis(angle + .pi / 2) }
+        if mirror.kind == "horizontal" || mirror.kind == "both" { axis(angle) }
+        setPath(mirrorLayer, path)
+    }
+
+    // MARK: Zoom window box
+
+    func zoomWindowChanged() {
+        updateZoomBox()
+    }
+
+    private func updateZoomBox() {
+        guard let box = canvas?.zoomWindow?.sourceRect else {
+            setPath(zoomBoxLayer, nil)
+            return
+        }
+        setPath(zoomBoxLayer, CGPath(rect: box, transform: nil))
+    }
+
+    /// The page bitmap for the zoom window: the dry image and the page rect it shows.
+    var dryImage: (image: CGImage?, rect: CGRect) {
+        (dryImageCache, renderRect)
+    }
+
+    /// The stroke in progress, for the zoom window.
+    var wetPath: (path: CGPath?, color: CGColor?) {
+        (wetLayer.path, wetLayer.fillColor)
     }
 
     // MARK: Lasso and selection
 
+    private var lassoRect: CGRect {
+        let p = location
+        return CGRect(x: min(startPoint.x, p.x), y: min(startPoint.y, p.y), width: abs(p.x - startPoint.x), height: abs(p.y - startPoint.y))
+    }
+
     private func updateLasso() {
         let path = CGMutablePath()
-        if let first = samples.first {
+        if CanvasSettings.shared.lassoRectangle {
+            path.addRect(lassoRect)
+        } else if let first = samples.first {
             path.move(to: first.point)
             for s in samples.dropFirst() { path.addLine(to: s.point) }
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        lassoLayer.path = path
-        CATransaction.commit()
+        setPath(lassoLayer, path)
     }
 
-    private func select(_ ids: [String]) {
-        let present = ids.filter { strokes[$0] != nil }
+    /// Selects the given items (from the lasso, a tap or the editor).
+    func select(_ picked: InkSelection) {
+        let present = InkSelection(
+            strokes: picked.strokes.filter { strokes[$0] != nil },
+            objects: picked.objects.filter { objects[$0] != nil },
+            lockedSkipped: picked.lockedSkipped
+        )
         guard !present.isEmpty else {
             clearSelection(notify: true)
+            delegate?.canvasSelectionChanged(present, bounds: nil)
             return
         }
         selection = present
         selectionTransform = .identity
-        selectionBounds = InkGeometry.union(present.compactMap { strokes[$0]?.bbox })
-        setHidden(Set(present))
+        let boxes = present.strokes.compactMap { strokes[$0]?.bbox } + present.objects.compactMap { objects[$0].map { itemBounds(of: $0) } }
+        selectionBounds = InkGeometry.union(boxes)
+        setHidden(Set(present.ids))
         renderSelectionContent()
         updateSelectionBox()
+        delegate?.canvasSelectionChanged(present.strokes + present.objects, bounds: selectionBounds)
         delegate?.canvasSelectionChanged(present, bounds: selectionBounds)
     }
 
     func clearSelection(notify: Bool) {
         let had = !selection.isEmpty
-        selection = []
+        selection = .empty
         selectionBounds = .null
         selectionTransform = .identity
         CATransaction.begin()
@@ -815,19 +2045,24 @@ final class InkPageView: UIView {
         CATransaction.commit()
         if had {
             setHidden(erasedPreview)
-            if notify { delegate?.canvasSelectionChanged([], bounds: nil) }
+            if notify {
+                delegate?.canvasSelectionChanged([], bounds: nil)
+                delegate?.canvasSelectionChanged(InkSelection.empty, bounds: nil)
+            }
         }
     }
 
-    /// The selected strokes as one image, moved and scaled as a unit while dragging.
+    /// The selected items as one image, moved, scaled and turned as a unit while dragging.
     private func renderSelectionContent() {
         guard !selectionBounds.isNull else { return }
         let box = selectionBounds.insetBy(dx: -2, dy: -2).integral
-        guard let ctx = makeContext(size: box.size, scale: renderScale, opaque: false) else { return }
+        let scale = min(renderScale, 4096 / max(box.width, box.height, 1))
+        guard let ctx = makeContext(size: box.size, scale: scale, opaque: false) else { return }
         ctx.translateBy(x: -box.minX, y: -box.minY)
-        let chosen = selection.compactMap { strokes[$0] }
-        for stroke in chosen where stroke.style.tool == .highlighter { drawStroke(stroke, in: ctx) }
-        for stroke in chosen where stroke.style.tool != .highlighter { drawStroke(stroke, in: ctx) }
+        let chosenStrokes = Dictionary(uniqueKeysWithValues: selection.strokes.compactMap { id in strokes[id].map { (id, $0) } })
+        let chosenObjects = Dictionary(uniqueKeysWithValues: selection.objects.compactMap { id in objects[id].map { (id, $0) } })
+        let groups = CanvasRenderer.groups(strokes: chosenStrokes, objects: chosenObjects, sequence: sequence, layers: layers, hidden: [])
+        CanvasRenderer.draw(groups, in: ctx, context: renderContext)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         selectionContentLayer.setAffineTransform(.identity)
@@ -855,9 +2090,15 @@ final class InkPageView: UIView {
     private var handleRadius: CGFloat { 7 / max(zoom, 0.01) }
 
     private var selectionCorners: [CGPoint] {
-        let r = selectionBounds.applying(selectionTransform)
+        let r = selectionBounds
         return [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY),
-                CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
+                CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)].map { $0.applying(selectionTransform) }
+    }
+
+    /// The rotate handle sits above the middle of the top edge.
+    private var rotateHandle: CGPoint {
+        let r = selectionBounds
+        return CGPoint(x: r.midX, y: r.minY - 26 / max(zoom, 0.01)).applying(selectionTransform)
     }
 
     private func updateSelectionBox() {
@@ -869,16 +2110,26 @@ final class InkPageView: UIView {
             return
         }
         let path = CGMutablePath()
-        path.addRect(selectionBounds.applying(selectionTransform))
+        let corners = selectionCorners
+        path.addLines(between: corners + [corners[0]])
         let r = handleRadius
-        for corner in selectionCorners {
-            path.addEllipse(in: CGRect(x: corner.x - r, y: corner.y - r, width: 2 * r, height: 2 * r))
+        let locked = selection.objects.contains { objects[$0]?.locked == true }
+        if !locked {
+            for corner in corners {
+                path.addEllipse(in: CGRect(x: corner.x - r, y: corner.y - r, width: 2 * r, height: 2 * r))
+            }
+            let top = CGPoint(x: (corners[0].x + corners[1].x) / 2, y: (corners[0].y + corners[1].y) / 2)
+            let handle = rotateHandle
+            path.move(to: top)
+            path.addLine(to: handle)
+            path.addEllipse(in: CGRect(x: handle.x - r, y: handle.y - r, width: 2 * r, height: 2 * r))
         }
         selectionBoxLayer.path = path
     }
 
     /// The corner opposite the handle under `point`, which stays put while scaling.
     private func cornerHandle(at point: CGPoint) -> CGPoint? {
+        guard !selectionIsLocked else { return nil }
         let corners = selectionCorners
         let reach = max(handleRadius * 3, 22 / max(zoom, 0.01))
         for (i, corner) in corners.enumerated() where hypot(point.x - corner.x, point.y - corner.y) <= reach {
@@ -886,18 +2137,142 @@ final class InkPageView: UIView {
         }
         return nil
     }
+
+    private func rotateHandleHit(_ point: CGPoint) -> Bool {
+        guard !selectionIsLocked else { return false }
+        let handle = rotateHandle
+        return hypot(point.x - handle.x, point.y - handle.y) <= max(handleRadius * 3, 22 / max(zoom, 0.01))
+    }
+
+    private var selectionIsLocked: Bool {
+        selection.objects.contains { objects[$0]?.locked == true }
+    }
+
+    private func showGuides(_ guides: [Float]) {
+        let path = CGMutablePath()
+        var i = 0
+        while i + 3 < guides.count {
+            path.move(to: CGPoint(x: CGFloat(guides[i]), y: CGFloat(guides[i + 1])))
+            path.addLine(to: CGPoint(x: CGFloat(guides[i + 2]), y: CGFloat(guides[i + 3])))
+            i += 4
+        }
+        setPath(guidesLayer, guides.isEmpty ? nil : path)
+    }
+
+    private func hideGuides() {
+        setPath(guidesLayer, nil)
+    }
+
+    // MARK: Edit menu
+
+    private func showEditMenu(at point: CGPoint) {
+        let viewPoint = CGPoint(x: point.x - origin.x, y: point.y - origin.y)
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: viewPoint))
+    }
+
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard let delegate else { return nil }
+        let point = pagePoint(fromView: configuration.sourcePoint)
+        let locked = selectionIsLocked
+        var actions: [CanvasMenuAction] = locked ? [.copy, .unlock] : [.cut, .copy, .duplicate, .delete, .bringToFront, .sendToBack, .lock]
+        if selection.isEmpty { actions = [.paste] }
+        return UIMenu(children: actions.map { action in
+            UIAction(title: action.title, image: UIImage(systemName: action.symbol),
+                     attributes: action == .delete ? .destructive : []) { [weak delegate] _ in
+                delegate?.canvasMenu(action, at: point)
+            }
+        })
+    }
+
+    /// Long press with a finger on empty page: Paste.
+    func showPasteMenu(at viewPoint: CGPoint) {
+        editMenu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: viewPoint))
+    }
+
+    // MARK: Text editing (PAG-15, PAG-16)
+
+    func beginTextEditing(object: InkObject, cell: String?, text: String, frame: CGRect, rightToLeft: Bool) {
+        endTextEditing(notify: true)
+        clearSelection(notify: true)
+        editingID = object.id
+        editingCell = cell
+        renderContext.editingObject = cell == nil ? object.id : nil
+        renderAll()
+        let editor = TextBoxEditorView(object: object, cell: cell, text: text, rightToLeft: rightToLeft)
+        editor.frame = frame.offsetBy(dx: -origin.x, dy: -origin.y)
+        editor.contentScaleFactor = max(traitCollection.displayScale, 1) * max(zoom, 1)
+        editor.onEdit = { [weak self] range, replacement in
+            guard let self, let id = self.editingID else { return }
+            self.delegate?.canvasTextEdited(id, cell: self.editingCell, range: range, text: replacement)
+        }
+        editor.onEnd = { [weak self] in
+            self?.endTextEditing(notify: true)
+        }
+        if let cell {
+            let id = object.id
+            editor.onTableAction = { [weak self] op in
+                self?.delegate?.canvasTableAction(op, id: id, cell: cell)
+            }
+        }
+        addSubview(editor)
+        textEditor = editor
+        editor.becomeFirstResponder()
+    }
+
+    func endTextEditing(notify: Bool) {
+        guard let editor = textEditor, let id = editingID else { return }
+        let cell = editingCell
+        textEditor = nil
+        editingID = nil
+        editingCell = nil
+        editor.onEnd = nil
+        editor.resignFirstResponder()
+        editor.removeFromSuperview()
+        renderContext.editingObject = nil
+        renderAll()
+        if notify { delegate?.canvasTextEditingEnded(id, cell: cell) }
+    }
 }
 
 /// The canvas scroll view. Finger scrolling and zooming wait while the pen is
 /// down, for 300 ms after it lifts and while a palm rests on the page (PEN-04).
+/// A finger on the ruler moves the ruler instead.
 final class InkScrollView: UIScrollView {
     weak var pageView: InkPageView?
 
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        if gestureRecognizer === panGestureRecognizer || gestureRecognizer === pinchGestureRecognizer,
-           pageView?.blocksFingerScrolling == true {
-            return false
+        if gestureRecognizer === panGestureRecognizer || gestureRecognizer === pinchGestureRecognizer {
+            if pageView?.blocksFingerScrolling == true { return false }
+            if gestureRecognizer === panGestureRecognizer, let pageView,
+               pageView.fingerBelongsToRuler(gestureRecognizer.location(in: pageView)) {
+                return false
+            }
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
+    }
+}
+
+/// Numbers on the ruler and in measurements, with Eastern Arabic digits when chosen (Q-PEN-15).
+enum RulerLabels {
+    private static let eastern: [Character] = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"]
+
+    static func digits(_ text: String, eastern: Bool) -> String {
+        guard eastern else { return text }
+        return String(text.map { c in
+            if let v = c.wholeNumberValue, c.isASCII { return Self.eastern[v] }
+            if c == "." { return "٫" }
+            return c
+        })
+    }
+
+    static func number(_ value: Int, eastern: Bool) -> String {
+        digits(String(value), eastern: eastern)
+    }
+
+    static func decimal(_ value: Double, eastern: Bool) -> String {
+        let text = value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
+        return digits(text, eastern: eastern)
     }
 }

@@ -7,18 +7,24 @@
 
 use std::sync::{Arc, Mutex, Weak};
 
+mod canvas;
 mod document;
 mod ink;
+mod inkblock;
 mod knowledge;
 mod library;
+mod planner;
 mod slides;
 mod sync;
 mod tasks;
 mod transport;
 
+pub use canvas::*;
 pub use document::*;
 pub use ink::*;
+pub use inkblock::*;
 pub use library::*;
+pub use planner::*;
 pub use sync::*;
 
 use inkstead_core as core;
@@ -142,7 +148,7 @@ pub fn new_device_id() -> String {
 /// listings can run on background threads alongside each other.
 #[derive(uniffi::Object)]
 pub struct InkLibrary {
-    inner: Arc<core::Library>,
+    pub(crate) inner: Arc<core::Library>,
 }
 
 /// The library opened last, for [`markdown_html`].

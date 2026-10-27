@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { PenTool } from 'libinkstead_ohos.so';
+import { CanvasIcons } from '../canvas/CanvasIcons';
 import { IconPaths } from '../design/IconPaths';
 import { Ink } from '../design/Tokens';
 import { coreColor } from './InkGeometry';
 
-/** Tools in the tray, in the order of design/app-frame.md. */
-export const TRAY_TOOLS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'eraser', 'lasso'];
-export const PEN_TOOLS: PenTool[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
+/**
+ * Tools in the tray, in the order of design/app-frame.md, then the flow 2 ruler. 'art' is the slot of
+ * the last used art pen (calligraphy, SoftPaint or brush, PEN-28); 'tools' opens the other tools.
+ */
+export const TRAY_TOOLS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'art', 'eraser', 'lasso'];
+/** Every pen, M1 and M4 (PEN-28). Colors and widths are kept per pen in this order. */
+export const PEN_TOOLS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter', 'calligraphy', 'softpaint',
+  'brush'];
+/** The pens of the pen box's type row: the classic ones and the art pens. */
+export const CLASSIC_PENS: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
+export const ART_PENS: string[] = ['calligraphy', 'softpaint', 'brush'];
+/** Tools that are not pens, shown in the tools popover (PEN-19 to PEN-25, PAG-21). */
+export const MORE_TOOLS: string[] = ['tape', 'laser', 'connector', 'measure', 'space'];
 
 /** Width steps of the pen box in pt, with their labels in mm. The highlighter uses four times these. */
 export const WIDTHS_PT: number[] = [1.4, 2.2, 3.4, 5, 7];
@@ -26,16 +36,21 @@ export const ERASER_RADII: number[] = [4, 8, 16];
 
 /** Starting color and width per pen, as in the prototype. Index follows PEN_TOOLS. */
 export const DEFAULT_PEN_COLORS: string[] = [
-  coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkGray), coreColor(Ink.hlYellow)
+  coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkGray), coreColor(Ink.hlYellow),
+  coreColor(Ink.inkBlack), coreColor(Ink.inkBlue), coreColor(Ink.inkRed)
 ];
-export const DEFAULT_PEN_WIDTHS: number[] = [2.2, 3.4, 2.6, 16];
+export const DEFAULT_PEN_WIDTHS: number[] = [2.2, 3.4, 2.6, 16, 3.4, 7, 5];
 
 export function isPenTool(tool: string): boolean {
-  return PEN_TOOLS.indexOf(tool as PenTool) >= 0;
+  return PEN_TOOLS.indexOf(tool) >= 0;
+}
+
+export function isArtPen(tool: string): boolean {
+  return ART_PENS.indexOf(tool) >= 0;
 }
 
 export function penIndex(tool: string): number {
-  return Math.max(0, PEN_TOOLS.indexOf(tool as PenTool));
+  return Math.max(0, PEN_TOOLS.indexOf(tool));
 }
 
 export function toolIcon(tool: string): string {
@@ -50,6 +65,30 @@ export function toolIcon(tool: string): string {
       return IconPaths.eraser;
     case 'lasso':
       return IconPaths.lasso;
+    case 'calligraphy':
+      return CanvasIcons.calligraphy;
+    case 'softpaint':
+      return CanvasIcons.softpaint;
+    case 'brush':
+      return CanvasIcons.brush;
+    case 'ruler':
+      return CanvasIcons.ruler;
+    case 'tools':
+      return CanvasIcons.tools;
+    case 'tape':
+      return CanvasIcons.tape;
+    case 'laser':
+      return CanvasIcons.laser;
+    case 'connector':
+      return CanvasIcons.connector;
+    case 'measure':
+      return CanvasIcons.measure;
+    case 'space':
+      return CanvasIcons.space;
+    case 'text':
+      return IconPaths.text;
+    case 'shape':
+      return CanvasIcons.shapes;
     default:
       return IconPaths.ballpoint;
   }
@@ -67,6 +106,30 @@ export function toolLabel(tool: string): Resource {
       return $r('app.string.tool_eraser');
     case 'lasso':
       return $r('app.string.tool_lasso');
+    case 'calligraphy':
+      return $r('app.string.tool_calligraphy');
+    case 'softpaint':
+      return $r('app.string.tool_softpaint');
+    case 'brush':
+      return $r('app.string.tool_brush');
+    case 'ruler':
+      return $r('app.string.tool_ruler');
+    case 'tools':
+      return $r('app.string.tool_more_tools');
+    case 'tape':
+      return $r('app.string.tool_tape');
+    case 'laser':
+      return $r('app.string.tool_laser');
+    case 'connector':
+      return $r('app.string.tool_connector');
+    case 'measure':
+      return $r('app.string.tool_measure');
+    case 'space':
+      return $r('app.string.tool_space');
+    case 'text':
+      return $r('app.string.tool_text');
+    case 'shape':
+      return $r('app.string.tool_shapes');
     default:
       return $r('app.string.tool_ballpoint');
   }

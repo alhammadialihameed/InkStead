@@ -22,6 +22,10 @@ extension InkTool {
         case .fountain: self = .fountain
         case .pencil: self = .pencil
         case .highlighter: self = .highlighter
+        case .calligraphy: self = .calligraphy
+        case .softPaint: self = .softpaint
+        case .brush: self = .brush
+        case .tape: self = .tape
         }
     }
 
@@ -31,6 +35,10 @@ extension InkTool {
         case .fountain: .fountain
         case .pencil: .pencil
         case .highlighter: .highlighter
+        case .calligraphy: .calligraphy
+        case .softpaint: .softPaint
+        case .brush: .brush
+        case .tape: .tape
         }
     }
 }
@@ -63,6 +71,7 @@ extension InkStroke {
             outline: view.outline,
             opacity: view.opacity
         )
+        applyCanvasFields(view)
     }
 }
 
@@ -77,6 +86,7 @@ extension InkPageInfo {
             bookmarked: summary.bookmarked,
             modifiedMs: summary.modifiedMs
         )
+        applyCanvasFields(summary)
     }
 }
 
@@ -93,6 +103,7 @@ extension InkPreset {
 extension InkPageChange {
     init(_ change: PageChange) {
         self.init(added: change.added.map(InkStroke.init), removed: change.removed)
+        applyCanvasFields(change)
     }
 }
 
@@ -167,7 +178,7 @@ final class CoreLibraryBackend: LibraryBackend {
 }
 
 final class CoreNotebookBackend: NotebookBackend {
-    private let notebook: InkNotebook
+    let notebook: InkNotebook
 
     init(_ notebook: InkNotebook) {
         self.notebook = notebook
@@ -214,7 +225,7 @@ final class CoreNotebookBackend: NotebookBackend {
 }
 
 final class CorePageBackend: PageBackend {
-    private let page: InkPage
+    let page: InkPage
 
     init(_ page: InkPage) {
         self.page = page

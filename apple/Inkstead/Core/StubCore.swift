@@ -42,9 +42,11 @@ func nowMs() -> Int64 {
 enum StubGeometry {
     static func opacity(for tool: InkTool) -> Float {
         switch tool {
-        case .ballpoint, .fountain: 1
+        case .ballpoint, .fountain, .calligraphy, .brush: 1
         case .pencil: 0.9
         case .highlighter: 0.35
+        case .softpaint: 0.6
+        case .tape: 0.95
         }
     }
 
@@ -57,7 +59,10 @@ enum StubGeometry {
         case .ballpoint: factor = 0.85 + 0.3 * p
         case .fountain: factor = 0.4 + 1.2 * p
         case .pencil: factor = 0.7 + 0.4 * p
-        case .highlighter: factor = 1
+        case .highlighter, .tape: factor = 1
+        case .calligraphy: factor = 0.5 + 0.8 * p
+        case .softpaint: factor = 0.9 + 0.2 * p
+        case .brush: factor = 0.3 + 1.4 * p
         }
         return max(0.25, CGFloat(style.width) * factor / 2)
     }
@@ -148,7 +153,9 @@ enum StubGeometry {
 final class StubNotebookBackend: NotebookBackend {
     let id: String
     let title: String
-    private var order: [StubPageStore] = []
+    var order: [StubPageStore] = []
+    /// M4: the notebook's layers, outline and settings (StubCanvas.swift).
+    var canvas = StubNotebookCanvas()
 
     init(id: String, title: String) {
         self.id = id
@@ -220,35 +227,46 @@ final class StubNotebookBackend: NotebookBackend {
         try locked { try store(pageID).svg() }
     }
 
-    fileprivate func index(of store: StubPageStore) -> Int {
+    func index(of store: StubPageStore) -> Int {
         order.firstIndex { $0 === store } ?? 0
     }
 
-    private func store(_ id: String) throws -> StubPageStore {
+    func store(_ id: String) throws -> StubPageStore {
         guard let store = order.first(where: { $0.id == id }) else { throw StubError.notFound(id) }
         return store
     }
 }
 
 /// One page's content: strokes with their raw points, and its undo history.
-private final class StubPageStore {
+final class StubPageStore {
     struct Stroke {
         var id: String
         var style: InkStyle
         var points: [InkSample]
+        /// M4 fields: layer, z, shape, fill, pattern, mirror and group.
+        var extra = StubStrokeExtra()
 
         var view: InkStroke {
             let outline = StubGeometry.outline(style: style, points: points)
-            return InkStroke(
+            var stroke = InkStroke(
                 id: id, style: style, bbox: StubGeometry.bbox(of: outline),
                 outline: outline, opacity: StubGeometry.opacity(for: style.tool)
             )
+            extra.apply(to: &stroke, points: points)
+            return stroke
         }
     }
 
     struct Step {
         var removed: [Stroke]
         var added: [Stroke]
+        var removedObjects: [InkObject] = []
+        var addedObjects: [InkObject] = []
+
+        /// The step backwards.
+        var inverse: Step {
+            Step(removed: added, added: removed, removedObjects: addedObjects, addedObjects: removedObjects)
+        }
     }
 
     let id: String
@@ -258,6 +276,14 @@ private final class StubPageStore {
     var strokes: [Stroke] = []
     var undoStack: [Step] = []
     var redoStack: [Step] = []
+    /// M4: objects, page kind and lock (StubCanvas.swift).
+    var objects: [InkObject] = []
+    var kind = "paper"
+    var locked = false
+    var plannerDate: String?
+    var activeLayer = StubNotebookCanvas.firstLayerID
+    /// Whether the demo text box and shape were added (StubCanvas.swift).
+    var seeded = false
 
     init(template: String) {
         id = newID("p")
@@ -273,7 +299,8 @@ private final class StubPageStore {
         InkPageInfo(
             id: id, index: index, template: template,
             width: Units.a4.width, height: Units.a4.height,
-            bookmarked: bookmarked, modifiedMs: modifiedMs
+            bookmarked: bookmarked, modifiedMs: modifiedMs,
+            kind: kind, locked: locked, plannerDate: plannerDate
         )
     }
 
@@ -284,6 +311,8 @@ private final class StubPageStore {
             stroke.id = newID("s")
             return stroke
         }
+        copy.objects = objects.map { $0.copy(id: newID("o")) }
+        copy.kind = kind
         return copy
     }
 
@@ -292,12 +321,23 @@ private final class StubPageStore {
         let removedIDs = Set(step.removed.map(\.id))
         strokes.removeAll { removedIDs.contains($0.id) }
         strokes.append(contentsOf: step.added)
-        if record, !(step.removed.isEmpty && step.added.isEmpty) {
+        let removedObjectIDs = Set(step.removedObjects.map(\.id))
+        objects.removeAll { removedObjectIDs.contains($0.id) }
+        objects.append(contentsOf: step.addedObjects)
+        let isEmpty = step.removed.isEmpty && step.added.isEmpty && step.removedObjects.isEmpty && step.addedObjects.isEmpty
+        if record, !isEmpty {
             undoStack.append(step)
             redoStack.removeAll()
         }
         touch()
-        return InkPageChange(added: step.added.map(\.view), removed: step.removed.map(\.id))
+        // An object that is replaced (removed and added with the same id) is
+        // only reported as added.
+        let addedObjectIDs = Set(step.addedObjects.map(\.id))
+        return InkPageChange(
+            added: step.added.map(\.view), removed: step.removed.map(\.id),
+            addedObjects: step.addedObjects,
+            removedObjects: step.removedObjects.map(\.id).filter { !addedObjectIDs.contains($0) }
+        )
     }
 
     func svg() -> String {
@@ -326,10 +366,10 @@ private final class StubPageStore {
 // MARK: - Page
 
 final class StubPageBackend: PageBackend {
-    private let store: StubPageStore
-    private weak var notebook: StubNotebookBackend?
+    let store: StubPageStore
+    weak var notebook: StubNotebookBackend?
 
-    fileprivate init(store: StubPageStore, notebook: StubNotebookBackend) {
+    init(store: StubPageStore, notebook: StubNotebookBackend?) {
         self.store = store
         self.notebook = notebook
     }
@@ -345,7 +385,9 @@ final class StubPageBackend: PageBackend {
     func addStroke(style: InkStyle, points: [InkSample]) throws -> InkStroke {
         try locked {
             guard !points.isEmpty else { throw StubError.invalid("stroke without points") }
-            let stroke = StubPageStore.Stroke(id: newID("s"), style: style, points: points)
+            var stroke = StubPageStore.Stroke(id: newID("s"), style: style, points: points)
+            stroke.extra.layer = store.activeLayer
+            stroke.extra.z = StubZ.next()
             _ = store.apply(.init(removed: [], added: [stroke]))
             return stroke.view
         }
@@ -378,7 +420,7 @@ final class StubPageBackend: PageBackend {
                 for (sample, gone) in zip(stroke.points, erased) {
                     if gone {
                         if !run.isEmpty {
-                            added.append(.init(id: newID("s"), style: stroke.style, points: run))
+                            added.append(.init(id: newID("s"), style: stroke.style, points: run, extra: stroke.extra))
                         }
                         run = []
                     } else {
@@ -386,7 +428,7 @@ final class StubPageBackend: PageBackend {
                     }
                 }
                 if !run.isEmpty {
-                    added.append(.init(id: newID("s"), style: stroke.style, points: run))
+                    added.append(.init(id: newID("s"), style: stroke.style, points: run, extra: stroke.extra))
                 }
             }
             return store.apply(.init(removed: removed, added: added))
@@ -429,7 +471,11 @@ final class StubPageBackend: PageBackend {
     func delete(ids: [String]) throws -> InkPageChange {
         locked {
             let wanted = Set(ids)
-            return store.apply(.init(removed: store.strokes.filter { wanted.contains($0.id) }, added: []))
+            // Object ids delete objects too (M4).
+            return store.apply(.init(
+                removed: store.strokes.filter { wanted.contains($0.id) }, added: [],
+                removedObjects: store.objects.filter { wanted.contains($0.id) }, addedObjects: []
+            ))
         }
     }
 
@@ -437,7 +483,7 @@ final class StubPageBackend: PageBackend {
         locked {
             guard let step = store.undoStack.popLast() else { return InkPageChange() }
             store.redoStack.append(step)
-            return store.apply(.init(removed: step.added, added: step.removed), record: false)
+            return store.apply(step.inverse, record: false)
         }
     }
 
@@ -465,7 +511,7 @@ final class StubPageBackend: PageBackend {
     func save() throws {}
 
     /// Points along the path no further apart than `step`.
-    private static func densify(_ path: [InkSample], step: CGFloat) -> [CGPoint] {
+    static func densify(_ path: [InkSample], step: CGFloat) -> [CGPoint] {
         guard var previous = path.first?.point else { return [] }
         var result = [previous]
         for sample in path.dropFirst() {

@@ -68,6 +68,8 @@ fun ToolTray(
     onColor: (String) -> Unit,
     onOpenPenBox: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The tools on the tray; the PDF reader keeps the M1 six. */
+    tools: List<EditorTool> = EditorTool.basic,
 ) {
     val ink = LocalInkColors.current
     val trayLabel = stringResource(R.string.tools)
@@ -86,7 +88,7 @@ fun ToolTray(
             horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
             modifier = Modifier.padding(horizontal = if (compact) 12.dp else 20.dp),
         ) {
-            EditorTool.entries.forEach { tool ->
+            trayTools(tools, state.tool).forEach { tool ->
                 val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                 ToolButton(tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) })
             }
@@ -144,6 +146,15 @@ private fun ToolButton(tool: EditorTool, selected: Boolean, color: Color, onClic
     }
 }
 
+/**
+ * The tray shows the pens of the M1 tray; a calligraphy pen, SoftPaint or brush picked in the pen
+ * box takes the fountain pen's place while it is the current pen (PEN-28).
+ */
+internal fun trayTools(tools: List<EditorTool>, current: EditorTool): List<EditorTool> =
+    if (current in extraPens && current !in tools) tools.map { if (it == EditorTool.Fountain) current else it } else tools
+
+private val extraPens = setOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush)
+
 internal val EditorTool.label: Int
     get() = when (this) {
         EditorTool.Ballpoint -> R.string.tool_ballpoint
@@ -152,6 +163,15 @@ internal val EditorTool.label: Int
         EditorTool.Highlighter -> R.string.tool_highlighter
         EditorTool.Eraser -> R.string.tool_eraser
         EditorTool.Lasso -> R.string.tool_lasso
+        EditorTool.Calligraphy -> R.string.cv_tool_calligraphy
+        EditorTool.SoftPaint -> R.string.cv_tool_softpaint
+        EditorTool.Brush -> R.string.cv_tool_brush
+        EditorTool.Tape -> R.string.cv_tool_tape
+        EditorTool.Shapes -> R.string.cv_tool_shapes
+        EditorTool.Text -> R.string.cv_tool_text
+        EditorTool.Laser -> R.string.cv_tool_laser
+        EditorTool.Measure -> R.string.cv_tool_measure
+        EditorTool.Space -> R.string.cv_tool_space
     }
 
 internal val PenTool.label: Int
@@ -160,6 +180,10 @@ internal val PenTool.label: Int
         PenTool.Fountain -> R.string.pen_type_fountain
         PenTool.Pencil -> R.string.tool_pencil
         PenTool.Highlighter -> R.string.tool_highlighter
+        PenTool.Calligraphy -> R.string.cv_tool_calligraphy
+        PenTool.SoftPaint -> R.string.cv_tool_softpaint
+        PenTool.Brush -> R.string.cv_tool_brush
+        PenTool.Tape -> R.string.cv_tool_tape
     }
 
 @Composable
@@ -289,6 +313,67 @@ private fun DrawScope.drawToolGlyph(tool: EditorTool, color: Color) {
                 style = Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.4f, 2.2f))),
             )
             drawRect(color, Offset(10f, 42f), Size(14f, 3f))
+        }
+        EditorTool.Calligraphy -> {
+            drawRect(hGradient(dark, 10f, 14f), Offset(10f, 30f), Size(14f, 71f))
+            drawRect(Color(0xFF1B2729), Offset(10.8f, 24f), Size(12.4f, 7f))
+            // A broad, flat nib.
+            drawPath(Path().apply { moveTo(11f, 25f); lineTo(12f, 6f); lineTo(22f, 3f); lineTo(23f, 25f); close() }, hGradient(gold, 11f, 12f))
+            drawLine(color, Offset(12f, 5.5f), Offset(22f, 2.5f), strokeWidth = 1.6f)
+            drawRect(color, Offset(10f, 44f), Size(14f, 3f))
+        }
+        EditorTool.SoftPaint, EditorTool.Brush -> {
+            drawRect(hGradient(wood, 11f, 12f), Offset(11f, 34f), Size(12f, 67f))
+            drawRect(hGradient(metal, 10f, 14f), Offset(10f, 22f), Size(14f, 13f))
+            val tip = Path().apply {
+                moveTo(10.5f, 22.5f)
+                cubicTo(10f, 14f, 14f, 6f, 17f, if (tool == EditorTool.Brush) 2f else 5f)
+                cubicTo(20f, 6f, 24f, 14f, 23.5f, 22.5f)
+                close()
+            }
+            drawPath(tip, if (tool == EditorTool.SoftPaint) color.copy(alpha = 0.7f) else color)
+            drawRect(color, Offset(11f, 46f), Size(12f, 3f))
+        }
+        EditorTool.Tape -> {
+            drawCircle(hGradient(barrel, 3f, 28f), radius = 14f, center = Offset(17f, 40f))
+            drawCircle(color, radius = 14f, center = Offset(17f, 40f), style = Stroke(width = 5f))
+            drawCircle(Color(0xFFC3CACB), radius = 5f, center = Offset(17f, 40f))
+            drawRect(color, Offset(17f, 50f), Size(14f, 6f))
+        }
+        EditorTool.Shapes -> {
+            drawRect(hGradient(barrel, 6f, 22f), Offset(6f, 50f), Size(22f, 51f))
+            drawRect(color, Offset(6f, 60f), Size(22f, 3f))
+            drawCircle(color, radius = 7f, center = Offset(12f, 26f), style = Stroke(width = 1.6f))
+            drawPath(Path().apply { moveTo(21f, 10f); lineTo(29f, 24f); lineTo(13f, 24f); close() }, color, style = Stroke(width = 1.6f))
+            drawRect(color, Offset(17f, 32f), Size(11f, 11f), style = Stroke(width = 1.6f))
+        }
+        EditorTool.Text -> {
+            drawRect(hGradient(barrel, 8f, 18f), Offset(8f, 44f), Size(18f, 57f))
+            drawRect(color, Offset(7f, 8f), Size(20f, 3.2f))
+            drawRect(color, Offset(15.4f, 8f), Size(3.2f, 26f))
+            drawRect(color, Offset(8f, 56f), Size(18f, 3f))
+        }
+        EditorTool.Laser -> {
+            drawRoundRect(hGradient(dark, 11f, 12f), Offset(11f, 26f), Size(12f, 75f), CornerRadius(5f))
+            drawCircle(color.copy(alpha = 0.25f), radius = 7f, center = Offset(17f, 14f))
+            drawCircle(color, radius = 3.4f, center = Offset(17f, 14f))
+            drawRect(color, Offset(15.5f, 40f), Size(3f, 6f))
+        }
+        EditorTool.Measure -> {
+            drawRect(hGradient(barrel, 9f, 16f), Offset(9f, 6f), Size(16f, 95f))
+            for (k in 0 until 9) {
+                val y = 10f + k * 6f
+                drawLine(Color(0xFF41494B), Offset(9f, y), Offset(if (k % 2 == 0) 17f else 13f, y), strokeWidth = 0.9f)
+            }
+            drawRect(color, Offset(9f, 64f), Size(16f, 3f))
+        }
+        EditorTool.Space -> {
+            drawRect(hGradient(barrel, 10f, 14f), Offset(10f, 44f), Size(14f, 57f))
+            drawLine(color, Offset(4f, 6f), Offset(30f, 6f), strokeWidth = 1.6f)
+            drawLine(color, Offset(4f, 34f), Offset(30f, 34f), strokeWidth = 1.6f)
+            drawLine(color, Offset(17f, 10f), Offset(17f, 30f), strokeWidth = 1.6f)
+            drawPath(Path().apply { moveTo(13f, 14f); lineTo(17f, 9.5f); lineTo(21f, 14f) }, color, style = Stroke(width = 1.6f))
+            drawPath(Path().apply { moveTo(13f, 26f); lineTo(17f, 30.5f); lineTo(21f, 26f) }, color, style = Stroke(width = 1.6f))
         }
     }
 }

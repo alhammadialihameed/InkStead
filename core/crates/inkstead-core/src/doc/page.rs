@@ -11,7 +11,9 @@
 //!   (transform) and `extra`. `d` never changes after the stroke is added;
 //!   edits replace `style`, `xf`, `layer` or `z`, so concurrent edits of
 //!   different fields all survive.
-//! - `objects` (map): object id to the object as a JSON-like value.
+//! - `objects` (map): object id to a nested map with one key per field
+//!   (see [`crate::objects::store`]). M1 documents hold whole objects as
+//!   one value; those are converted on their first edit.
 
 use std::fs;
 use std::path::PathBuf;
@@ -107,6 +109,14 @@ impl Page {
         Ok(page)
     }
 
+    /// Creates a page document from a file's header and content (M4: a
+    /// handwriting block with its paper).
+    pub(crate) fn create_from(log: Arc<CrdtLog>, file: &InkjFile, path: PathBuf) -> Result<Self> {
+        let page = Self::load(log, file.page.id.clone(), path)?;
+        page.import(file);
+        Ok(page)
+    }
+
     fn import(&self, file: &InkjFile) {
         let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
         let opt_f64 = |v: Option<f64>| v.map(Any::from).unwrap_or(Any::Null);
@@ -125,12 +135,8 @@ impl Page {
             self.insert_stroke(&mut txn, stroke);
         }
         for object in &file.objects {
-            if let Some(Value::String(id)) = object.get("id") {
-                self.objects.insert(
-                    &mut txn,
-                    id.as_str(),
-                    json_to_any(&Value::Object(object.clone())),
-                );
+            if let Some(Value::String(_)) = object.get("id") {
+                crate::objects::store::insert(&self.objects, &mut txn, object);
             }
         }
     }
@@ -340,6 +346,12 @@ impl Page {
             if old.layer != new.layer {
                 map.insert(&mut txn, "layer", any_string(new.layer.as_str()));
             }
+            if old.points != new.points {
+                // New points (Restyle, restore): the stroke is written again
+                // as a whole.
+                self.insert_stroke(&mut txn, new);
+                continue;
+            }
             if old.extra != new.extra {
                 match extra_any(&new.extra) {
                     Some(extra) => {
@@ -354,45 +366,86 @@ impl Page {
     }
 
     /// Copies every stroke and object of `source` into this page with new
-    /// stroke ids (duplicating a page, PAG-08).
+    /// stroke and object ids (duplicating a page, PAG-08). References
+    /// between them (groups, anchors, connector ends, mirror pairs) follow
+    /// the new ids.
     pub(crate) fn copy_content_from(&self, source: &Page) {
-        let strokes = source.strokes();
-        let objects: Vec<(String, Any)> = {
-            let txn = source.state.doc.transact();
-            source
-                .objects
-                .iter(&txn)
-                .filter_map(|(k, v)| match v {
-                    Out::Any(any) => Some((k.to_owned(), any)),
-                    _ => None,
-                })
-                .collect()
-        };
+        let (strokes, objects) =
+            crate::edit::fragment::renumber(source.strokes(), source.objects());
         let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
-        for mut stroke in strokes {
-            stroke.id = StrokeId::generate();
+        for stroke in strokes {
             self.insert_stroke(&mut txn, &stroke);
         }
-        for (id, any) in objects {
-            self.objects.insert(&mut txn, id.as_str(), any);
+        for object in &objects {
+            crate::objects::store::insert(&self.objects, &mut txn, object);
         }
+    }
+
+    /// Every object, in either CRDT form, keys sorted.
+    pub fn objects(&self) -> Vec<crate::objects::ObjectJson> {
+        crate::objects::store::read_all(&self.objects, &self.state.doc.transact())
+    }
+
+    /// True when the object is in the document.
+    pub fn has_object(&self, id: &str) -> bool {
+        self.objects.contains_key(&self.state.doc.transact(), id)
+    }
+
+    /// Changes the objects `from` into the objects `to` in one transaction,
+    /// field by field, like [`Page::apply_diff`] does for strokes. An object
+    /// in both lists that another device deleted is not brought back.
+    pub fn apply_object_diff(
+        &self,
+        from: &[crate::objects::ObjectJson],
+        to: &[crate::objects::ObjectJson],
+    ) {
+        use crate::objects::{id_of, store};
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        for old in from {
+            let id = id_of(old);
+            if !to.iter().any(|o| id_of(o) == id)
+                && let Some(id) = id
+            {
+                self.objects.remove(&mut txn, id);
+            }
+        }
+        for new in to {
+            let id = id_of(new);
+            match from.iter().find(|o| id_of(o) == id) {
+                None => store::insert(&self.objects, &mut txn, new),
+                Some(old) => {
+                    store::update(&self.objects, &mut txn, old, new);
+                }
+            }
+        }
+    }
+
+    /// Splices typed text into a text box or table cell (UTF-16 offsets).
+    pub fn splice_object_text(
+        &self,
+        current: &crate::objects::ObjectJson,
+        cell: Option<&str>,
+        start: u32,
+        len: u32,
+        text: &str,
+    ) -> bool {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        crate::objects::store::splice_text(&self.objects, &mut txn, current, cell, start, len, text)
+    }
+
+    /// Sets the paper size (`None` for an infinite direction, whiteboards).
+    pub(crate) fn set_size(&self, width: Option<f64>, height: Option<f64>) {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        let opt = |v: Option<f64>| v.map(Any::from).unwrap_or(Any::Null);
+        self.meta.insert(&mut txn, "width", opt(width));
+        self.meta.insert(&mut txn, "height", opt(height));
     }
 
     /// The page as an `.inkj` file.
     pub fn to_inkj(&self) -> InkjFile {
         let strokes = self.strokes();
         let txn = self.state.doc.transact();
-        let objects = self
-            .objects
-            .iter(&txn)
-            .filter_map(|(_, value)| match value {
-                Out::Any(any) => match any_to_json(&any) {
-                    Value::Object(m) => Some(m),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect();
+        let objects = crate::objects::store::read_all(&self.objects, &txn);
         InkjFile {
             generator: crate::generator(),
             page: PageHeader {

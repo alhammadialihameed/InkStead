@@ -8,6 +8,12 @@ enum EditorTool: Equatable, Hashable {
     case pen(InkTool)
     case eraser
     case lasso
+    // M4: panel shapes, text boxes, the laser, insert space and connectors.
+    case shape
+    case text
+    case laser
+    case space
+    case connector
 
     var pen: InkTool? {
         if case .pen(let tool) = self { return tool }
@@ -47,6 +53,8 @@ struct EditorToast: Identifiable, Equatable {
     let id = UUID()
     var message: String
     var actionTitle: String?
+    /// What the action does; without it the action is Redo.
+    var perform: (() -> Void)?
 
     static func == (a: EditorToast, b: EditorToast) -> Bool { a.id == b.id }
 }
@@ -82,24 +90,24 @@ enum PenInputSettings {
 final class NotebookEditorModel {
     let notebookID: String
     private(set) var title: String
-    private(set) var pages: [InkPageInfo] = []
-    private(set) var currentIndex = 0
+    var pages: [InkPageInfo] = []
+    var currentIndex = 0
     private(set) var templates: [String]
 
     // Tools.
     private(set) var tool: EditorTool = .pen(.ballpoint)
-    private var previousTool: EditorTool = .eraser
-    private(set) var styles: [InkTool: InkStyle]
+    var previousTool: EditorTool = .eraser
+    var styles: [InkTool: InkStyle]
     var eraserMode: EraserMode = .precise
     var eraserSizeMM: Double = 5
     private(set) var presets: [InkPreset] = []
-    private(set) var activePresetID: String?
+    var activePresetID: String?
 
     // Page state.
     private(set) var canUndo = false
     private(set) var canRedo = false
-    private(set) var selection: [String] = []
-    private(set) var strokeCount = 0
+    var selection: [String] = []
+    var strokeCount = 0
     private(set) var fingerDraws = PenInputSettings.fingerDraws
 
     // Presentation the pencil can trigger.
@@ -107,10 +115,43 @@ final class NotebookEditorModel {
     var toast: EditorToast?
     var errorMessage: String?
 
+    // M4 state (NotebookEditorModel+Canvas.swift).
+    var canvasSelection = InkSelection.empty
+    var selectionBounds: CGRect?
+    var layers: [InkLayer] = []
+    var activeLayerID = ""
+    var outline: [InkOutlineItem] = []
+    var templateArt: InkTemplateArt?
+    var linkedFrom: [Mention] = []
+    var readMode = false
+    var opensInRead = false
+    var shapeKind: InkShapeKind = .rectangle {
+        didSet { canvas?.pageView.currentShapeKind = shapeKind }
+    }
+    var shapeFill: String?
+    var shapeHeads = "none"
+    var shapeLineStyle: InkLineStyle = .solid
+    var connectorRoute = "straight"
+    var penExtras: [InkTool: InkPenStyle] = [:]
+    var mirror: InkMirror?
+    var ruler: InkRulerPose?
+    var showsZoomWindow = false
+    var canvasSheet: CanvasSheet?
+    var showsMoreTools = false
+    var showsSqueezePalette = false
+    var squeezePoint: CGPoint?
+    var measurement: InkMeasurement?
+    var pendingEvent: PlannerEventChip?
+    var openRequest: CanvasOpenRequest?
+    /// The notebook's library path, for links; set by the editor view.
+    var notebookPath = ""
+    var viewport: CGRect = .zero
+    @ObservationIgnored var newTextBoxID: String?
+
     @ObservationIgnored let library: LibraryBackend
-    @ObservationIgnored private let notebook: NotebookBackend
-    @ObservationIgnored private var page: PageBackend?
-    @ObservationIgnored private weak var canvas: InkCanvasView?
+    @ObservationIgnored let notebook: NotebookBackend
+    @ObservationIgnored var page: PageBackend?
+    @ObservationIgnored weak var canvas: InkCanvasView?
     @ObservationIgnored private var appearance: CanvasAppearance?
     @ObservationIgnored private var saveWork: DispatchWorkItem?
     @ObservationIgnored private var dirty = false
@@ -124,17 +165,22 @@ final class NotebookEditorModel {
         title = notebook.title
         let builtin = library.builtinTemplates()
         templates = builtin.isEmpty ? PaperTemplate.fallbackNames : builtin
-        styles = [
+        let m1Styles: [InkTool: InkStyle] = [
             .ballpoint: InkStyle(tool: .ballpoint, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.5))),
             .fountain: InkStyle(tool: .fountain, color: InkPalette.pens[0].hex, width: Float(Units.mm(0.7))),
             .pencil: InkStyle(tool: .pencil, color: InkPalette.pens[1].hex, width: Float(Units.mm(0.6))),
             .highlighter: InkStyle(tool: .highlighter, color: InkPalette.highlighters[0].hex, width: Float(Units.mm(5))),
         ]
+        styles = m1Styles.merging(Self.m4Styles()) { m1, _ in m1 }
         presets = (try? library.penPresets()) ?? []
         if let first = presets.first {
             applyPreset(first)
         }
         try reloadPages()
+        // M4: read mode on open (PAG-20) and the outline (PAG-11).
+        opensInRead = (notebook as? CanvasNotebookBackend)?.opensInRead() ?? false
+        readMode = opensInRead
+        outline = (try? (notebook as? CanvasNotebookBackend)?.outline()) ?? []
         let remembered = UserDefaults.standard.string(forKey: lastPageKey)
         let start = pages.firstIndex { $0.id == remembered } ?? 0
         try open(index: start)
@@ -164,7 +210,10 @@ final class NotebookEditorModel {
         self.appearance = appearance
         canvas.delegate = self
         canvas.updateFingerMode()
+        canvas.pageView.currentShapeKind = shapeKind
         showCurrentPage()
+        canvas.rulerChanged()
+        canvas.mirrorChanged()
     }
 
     func updateAppearance(_ appearance: CanvasAppearance) {
@@ -173,29 +222,32 @@ final class NotebookEditorModel {
         canvas?.updateAppearance(appearance)
     }
 
-    private func showCurrentPage() {
-        guard let info = currentPage, let page else { return }
-        let strokes = (try? page.strokes()) ?? []
+    func showCurrentPage() {
+        guard let info = currentPage, page != nil else { return }
+        // Objects first: see canvasContent(for:).
+        let content = canvasContent(for: info)
+        let strokes = (try? page?.strokes()) ?? []
         strokeCount = strokes.count
         refreshUndoState()
         if let canvas, let appearance {
-            canvas.show(page: info, strokes: strokes, appearance: appearance)
+            canvas.show(page: info, strokes: strokes, appearance: appearance, content: content)
+            canvas.updateFingerMode()
         }
     }
 
-    private func apply(_ change: InkPageChange) {
+    func apply(_ change: InkPageChange) {
         canvas?.apply(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if !change.isEmpty { markEdited() }
     }
 
-    private func refreshUndoState() {
+    func refreshUndoState() {
         canUndo = page?.canUndo() ?? false
         canRedo = page?.canRedo() ?? false
     }
 
-    private func report(_ error: Error) {
+    func report(_ error: Error) {
         errorMessage = error.userMessage
     }
 
@@ -211,6 +263,8 @@ final class NotebookEditorModel {
             return
         }
         if next != .lasso { clearSelection() }
+        canvas?.endTextEditing()
+        if next == .laser || tool == .laser { showsSqueezePalette = false }
         previousTool = tool
         tool = next
         if let pen = next.pen { lastPen = pen }
@@ -282,6 +336,7 @@ final class NotebookEditorModel {
 
     func undo() {
         guard let page else { return }
+        canvas?.endTextEditing()
         clearSelection()
         do {
             let change = try page.undo()
@@ -294,6 +349,7 @@ final class NotebookEditorModel {
 
     func redo() {
         guard let page else { return }
+        canvas?.endTextEditing()
         clearSelection()
         do {
             try apply(page.redo())
@@ -305,16 +361,23 @@ final class NotebookEditorModel {
     // MARK: - Selection
 
     func clearSelection() {
-        guard !selection.isEmpty else { return }
+        guard !selection.isEmpty || !canvasSelection.isEmpty else { return }
         canvas?.clearSelection()
         selection = []
+        canvasSelection = .empty
+        selectionBounds = nil
     }
 
     func deleteSelection() {
         guard let page, !selection.isEmpty else { return }
+        guard !selectionIsLocked else {
+            toast = EditorToast(message: CanvasL10n.tr("Unlock it first"))
+            return
+        }
         let ids = selection
         canvas?.clearSelection()
         selection = []
+        canvasSelection = .empty
         do {
             try apply(page.delete(ids: ids))
         } catch {
@@ -324,12 +387,13 @@ final class NotebookEditorModel {
 
     // MARK: - Pages
 
-    private func reloadPages() throws {
+    func reloadPages() throws {
         pages = try notebook.pages().sorted { $0.index < $1.index }
     }
 
     private func open(index: Int) throws {
         guard !pages.isEmpty else { return }
+        canvas?.endTextEditing()
         saveNow()
         clearSelection()
         currentIndex = min(max(0, index), pages.count - 1)
@@ -447,7 +511,7 @@ final class NotebookEditorModel {
 
     // MARK: - Saving
 
-    private func markEdited() {
+    func markEdited() {
         dirty = true
         scheduleSave()
     }
@@ -601,6 +665,14 @@ extension NotebookEditorModel: InkCanvasDelegate {
 
     func canvasSelectionChanged(_ ids: [String], bounds: CGRect?) {
         selection = ids
+        if ids.isEmpty {
+            canvasSelection = .empty
+            selectionBounds = nil
+        } else if canvasSelection.isEmpty {
+            // M1 path (tests, M1 core): ids are strokes.
+            canvasSelection = InkSelection(strokes: ids)
+            selectionBounds = bounds
+        }
     }
 
     func canvasDidSeePencil() {
@@ -617,8 +689,17 @@ extension NotebookEditorModel: InkCanvasDelegate {
     func canvasUndo() { undo() }
     func canvasRedo() { redo() }
 
-    /// Pencil double tap follows the system preference (PEN-06).
+    /// Pencil double tap: the setting, or the system preference (PEN-06).
     func canvasPencilTap() {
+        handleDoubleTap()
+    }
+
+    func switchToPreviousTool() {
+        selectTool(previousTool)
+    }
+
+    /// Double tap as the system preference says.
+    func systemDoubleTap() {
         switch UIPencilInteraction.preferredTapAction {
         case .ignore:
             break
@@ -631,8 +712,13 @@ extension NotebookEditorModel: InkCanvasDelegate {
         }
     }
 
-    /// Pencil Pro squeeze opens the pen box, or switches tools if the system says so.
+    /// Pencil Pro squeeze: the setting (PEN-06); "Follow system" is the palette.
     func canvasPencilSqueeze() {
+        handleSqueeze()
+    }
+
+    /// Squeeze as the system preference says.
+    func systemSqueeze() {
         switch UIPencilInteraction.preferredSqueezeAction {
         case .ignore:
             break
