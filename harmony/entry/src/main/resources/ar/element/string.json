@@ -1645,6 +1645,10 @@
       "value": "الصفحة %d من %d في هذا الفصل"
     },
     {
+      "name": "epub_theme_auto",
+      "value": "مثل التطبيق"
+    },
+    {
       "name": "epub_theme_light",
       "value": "فاتح"
     },

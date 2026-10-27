@@ -6,6 +6,9 @@
 // index); the reader reads container.xml and the OPF through `epubResource` only to page through
 // the spine, which the contract does not list. Pure, so the tests cover it.
 
+import { dark } from '../design/Tokens';
+import { inkDisplayColor, pagePaint, rgbaToHex } from '../editor/DarkPages';
+
 export class SpineItem {
   /** Path in the zip, from the publication root ("OEBPS/ch1.xhtml"). */
   href: string;
@@ -259,11 +262,17 @@ export function cfiInner(cfi: string): string {
 
 // Reader settings (DOC-08 step 3) and the readium-css variables for them.
 
+/** Version of the stored settings. Before 2 the theme was always written, as 'light' by default. */
+export const READER_SETTINGS_VERSION: number = 2;
+
 export class ReaderSettings {
   /** 0.5 to 3.0 in steps of 0.1. */
   fontScale: number = 1;
-  /** 'light', 'sepia', 'dark' or 'black'. */
-  theme: string = 'light';
+  /**
+   * 'auto' (follow the app: light pages, or the "Pages in dark theme" choice in the dark theme),
+   * or a theme the reader picked: 'light', 'sepia', 'dark' or 'black'.
+   */
+  theme: string = 'auto';
   /** 'publisher', 'serif', 'sans' or 'dyslexic'. */
   font: string = 'publisher';
   /** 1.2 to 2.0; 0 keeps the publisher's. */
@@ -273,6 +282,61 @@ export class ReaderSettings {
   justify: boolean = false;
   paginated: boolean = true;
   twoColumns: boolean = true;
+  version: number = READER_SETTINGS_VERSION;
+}
+
+/** The theme choices in the reader settings, 'auto' first. */
+export const READER_THEMES: string[] = ['auto', 'light', 'sepia', 'dark', 'black'];
+
+function isReaderTheme(v: string): boolean {
+  return READER_THEMES.indexOf(v) >= 0;
+}
+
+/**
+ * Stored reader settings. Settings written before version 2 always carried a theme, 'light' when
+ * the reader never chose one, so a stored 'light' without a version means "not chosen" and
+ * follows the app. Sepia, dark and black were real choices and stay.
+ */
+export function parseReaderSettings(raw: string | undefined | null): ReaderSettings {
+  const s = new ReaderSettings();
+  if (raw === undefined || raw === null || raw.length === 0) {
+    return s;
+  }
+  try {
+    const o = JSON.parse(raw) as Record<string, Object>;
+    const num = (k: string): number => Number(o[k] as number);
+    const str = (k: string, d: string): string => typeof o[k] === 'string' ? o[k] as string : d;
+    s.fontScale = num('fontScale') > 0 ? num('fontScale') : 1;
+    const version = num('version') > 0 ? num('version') : 1;
+    const theme = str('theme', 'auto');
+    s.theme = !isReaderTheme(theme) || (version < 2 && theme === 'light') ? 'auto' : theme;
+    s.font = str('font', 'publisher');
+    s.lineHeight = num('lineHeight') > 0 ? num('lineHeight') : 0;
+    s.margins = str('margins', 'normal');
+    s.justify = o['justify'] === true;
+    s.paginated = o['paginated'] !== false;
+    s.twoColumns = o['twoColumns'] !== false;
+  } catch (e) {
+    // Defaults.
+  }
+  return s;
+}
+
+/**
+ * The page theme the reader shows (design/dark-pages.md). A theme the reader picked always wins.
+ * Otherwise pages follow the app: light in the light themes; in the dark theme the "Pages in dark
+ * theme" choice decides, white pages for Paper (the default) and 'tinted' pages for Tinted.
+ */
+export function resolveReaderTheme(theme: string, darkApp: boolean, tintedPages: boolean): string {
+  if (theme !== 'auto' && isReaderTheme(theme)) {
+    return theme;
+  }
+  return darkApp && tintedPages ? 'tinted' : 'light';
+}
+
+/** A resolved page theme ('tinted' included); 'auto' that was not resolved shows light pages. */
+function shownTheme(theme: string): string {
+  return theme === 'tinted' || (theme !== 'auto' && isReaderTheme(theme)) ? theme : 'light';
 }
 
 export function clampFontScale(scale: number): number {
@@ -289,17 +353,29 @@ export class ThemeColorsPair {
   }
 }
 
-/** Page and text colors per theme (readium-css defaults for sepia and night, black for OLED). */
+/** The book's text color, before a tinted page adjusts it. */
+export const READER_TEXT: string = '#121212';
+
+/**
+ * Page and text colors per theme (readium-css defaults for sepia and night, black for OLED).
+ * 'tinted' is the page-tinted token with the text shown as neutral ink on it (dark-pages.md
+ * rule 1: its lightness flips onto the page).
+ */
 export function readerThemeColors(theme: string): ThemeColorsPair {
   switch (theme) {
     case 'sepia':
-      return new ThemeColorsPair('#faf4e8', '#121212');
+      return new ThemeColorsPair('#faf4e8', READER_TEXT);
     case 'dark':
       return new ThemeColorsPair('#1f1f1f', '#e6e6e6');
     case 'black':
       return new ThemeColorsPair('#000000', '#d9d9d9');
+    case 'tinted': {
+      const paint = pagePaint(dark, true, true);
+      const text = rgbaToHex(inkDisplayColor(`${READER_TEXT}FF`, 1, 'ballpoint', paint, dark)).toLowerCase();
+      return new ThemeColorsPair(dark.pageTinted.toLowerCase(), text);
+    }
     default:
-      return new ThemeColorsPair('#ffffff', '#121212');
+      return new ThemeColorsPair('#ffffff', READER_TEXT);
   }
 }
 
@@ -320,13 +396,14 @@ function fontStack(font: string): string {
  * The readium-css user settings as one inline style for the root element. readium-css reads
  * them from `:root[style*=...]`, so they must be on the element's style attribute.
  */
-export function readiumStyle(s: ReaderSettings, landscape: boolean): string {
+export function readiumStyle(s: ReaderSettings, landscape: boolean, pageTheme?: string): string {
   const parts: string[] = [];
-  const colors = readerThemeColors(s.theme);
+  const theme = shownTheme(pageTheme ?? s.theme);
+  const colors = readerThemeColors(theme);
   parts.push(s.paginated ? '--USER__view: readium-paged-on' : '--USER__view: readium-scroll-on');
   parts.push(`--USER__colCount: ${s.paginated && s.twoColumns && landscape ? 2 : 1}`);
   parts.push(`--USER__fontSize: ${Math.round(clampFontScale(s.fontScale) * 100)}%`);
-  if (s.theme !== 'light') {
+  if (theme !== 'light') {
     parts.push(`--USER__backgroundColor: ${colors.background}`);
     parts.push(`--USER__textColor: ${colors.text}`);
   }
@@ -346,11 +423,15 @@ export function readiumStyle(s: ReaderSettings, landscape: boolean): string {
   return parts.join('; ');
 }
 
-/** Settings as JSON for the reader script. */
-export function settingsJson(s: ReaderSettings, landscape: boolean): string {
-  const colors = readerThemeColors(s.theme);
+/**
+ * Settings as JSON for the reader script. `pageTheme` is the theme after resolveReaderTheme;
+ * without it 'auto' shows light pages.
+ */
+export function settingsJson(s: ReaderSettings, landscape: boolean, pageTheme?: string): string {
+  const theme = shownTheme(pageTheme ?? s.theme);
+  const colors = readerThemeColors(theme);
   const o: Record<string, Object> = {
-    'style': readiumStyle(s, landscape),
+    'style': readiumStyle(s, landscape, theme),
     'paginated': s.paginated,
     'background': colors.background,
     'text': colors.text,
@@ -414,15 +495,29 @@ export function isHtmlPath(path: string): boolean {
 }
 
 /**
+ * Mixed-direction text: every text block takes its base direction from its first strong
+ * character, so an English paragraph in an Arabic book reads left to right (its full stop at the
+ * end on the right) and an Arabic paragraph in an English book right to left. Only the
+ * paragraphs change: the root keeps the book's direction, and with it the right-to-left column
+ * and page progression. A block with its own dir attribute keeps it.
+ */
+export const BIDI_CSS: string = [
+  'p', 'div', 'li', 'dt', 'dd', 'blockquote', 'figcaption', 'caption', 'td', 'th',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'summary'
+].map((tag: string) => `${tag}:not([dir])`).join(',') + '{unicode-bidi:plaintext}';
+
+/**
  * A chapter as the reader shows it: the book's own scripts removed (DOC-08: JavaScript in the
- * book is off), then the stylesheets and the reader script added at the end of the head. The
+ * book is off), then the stylesheets (and BIDI_CSS after them) and the reader script added at
+ * the end of the head. The
  * XML prolog is dropped because the chapter is served as HTML (forgiving parsing).
  */
 export function injectReader(html: string, stylesheets: string[], script: string): string {
   let out = html.replace(/<\?xml[^>]*\?>/i, '');
   out = out.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*\/>/gi, '');
   const links = stylesheets.map((href: string) => `<link rel="stylesheet" type="text/css" href="${href}"/>`).join('');
-  const head = `<meta name="viewport" content="width=device-width, initial-scale=1"/>${links}<script src="${script}"></script>`;
+  const head = `<meta name="viewport" content="width=device-width, initial-scale=1"/>${links}` +
+    `<style>${BIDI_CSS}</style><script src="${script}"></script>`;
   const close = out.search(/<\/head\s*>/i);
   if (close >= 0) {
     return out.substring(0, close) + head + out.substring(close);

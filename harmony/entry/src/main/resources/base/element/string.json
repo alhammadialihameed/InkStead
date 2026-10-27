@@ -1645,6 +1645,10 @@
       "value": "Page %d of %d in this chapter"
     },
     {
+      "name": "epub_theme_auto",
+      "value": "Like the app"
+    },
+    {
       "name": "epub_theme_light",
       "value": "Light"
     },
