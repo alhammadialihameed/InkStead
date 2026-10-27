@@ -94,4 +94,25 @@ class SyncTransportsTest {
         val txt = TransportText.txtStrings(mapOf("v" to "1".toByteArray(), "h" to "a1b2".toByteArray(), "flag" to null))
         assertEquals(mapOf("v" to "1", "h" to "a1b2", "flag" to ""), txt)
     }
+
+    private fun device(id: String, name: String, me: Boolean = false) =
+        DeviceInfo(id, name, platform = "ios", lastSeenMs = 1, thisDevice = me)
+
+    @Test
+    fun nearbyPeersAreConnectedRosterDevicesOnly() {
+        val roster = listOf(device("me", "Android Tablet M3", me = true), device("ipad", "iPad"), device("phone", "iPhone 16"))
+        val peers = listOf(
+            LanPeer("ipad", "iPad (old name)", connected = true),
+            LanPeer("phone", "iPhone 16", connected = false), // in the roster but not on this network
+            LanPeer("old", "Android Tablet", connected = true), // left the library
+            LanPeer("me", "Android Tablet M3", connected = true),
+            LanPeer("ipad", "iPad", connected = true),
+        )
+        val nearby = TransportText.peersNearby(peers, roster)
+        assertEquals(listOf(LanPeer("ipad", "iPad", connected = true)), nearby)
+        // Nothing connected: the list is empty, so "No devices found" is right.
+        assertTrue(TransportText.peersNearby(peers.map { it.copy(connected = false) }, roster).isEmpty())
+        // Roster unknown: only the connected check applies.
+        assertEquals(listOf("ipad", "old", "me"), TransportText.peersNearby(peers, null).map { it.deviceId })
+    }
 }

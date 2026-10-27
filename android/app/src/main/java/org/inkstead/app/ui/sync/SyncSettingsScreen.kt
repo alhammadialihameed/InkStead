@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
@@ -317,8 +318,15 @@ private fun SyncOn(
     var revoke by remember { mutableStateOf<DeviceInfo?>(null) }
     var turnOff by remember { mutableStateOf(false) }
     var reload by remember { mutableStateOf(0) }
-    LaunchedEffect(status.deviceCount, reload) {
-        devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
+    // "Last seen" changes with every contact, over the server or the same Wi-Fi, and not every
+    // contact announces a status change: read the list again on each status and every little while.
+    LaunchedEffect(status, reload) {
+        while (true) {
+            devices = runCatching { repository.io { devices() } }.getOrDefault(emptyList())
+            delay(DEVICES_REFRESH_MS)
+            // A new status restarts this effect, which reads the devices again.
+            repository.reloadStatus()
+        }
     }
 
     // The status card, as in the design: state, last change, how many devices, encryption.
@@ -757,3 +765,6 @@ private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onCli
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
     }
 }
+
+/** How often the device list is read again while sync settings are open. */
+private const val DEVICES_REFRESH_MS = 20_000L

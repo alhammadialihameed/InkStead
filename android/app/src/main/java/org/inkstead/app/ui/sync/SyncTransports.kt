@@ -415,7 +415,13 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
     var peers by remember { mutableStateOf<List<LanPeer>>(emptyList()) }
     val signIn = rememberCloudSignIn(repository, onDone = {}, onFailed = onFailed)
     LaunchedEffect(status, repository.lanEnabled) {
-        peers = if (repository.lanEnabled) runCatching { repository.io { lanPeers() } }.getOrDefault(emptyList()) else emptyList()
+        peers = if (repository.lanEnabled) {
+            val found = runCatching { repository.io { lanPeers() } }.getOrDefault(emptyList())
+            val roster = runCatching { repository.io { devices() } }.getOrNull()
+            TransportText.peersNearby(found, roster)
+        } else {
+            emptyList()
+        }
     }
 
     Text(
@@ -467,7 +473,8 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             title = stringResource(R.string.lan_title),
             detail = when {
                 !repository.lanEnabled -> stringResource(R.string.lan_detail)
-                status.lanPeers > 0 -> pluralStringResource(R.plurals.lan_peers_nearby, status.lanPeers, status.lanPeers)
+                // The list below is what counts: "no devices" only when it is empty.
+                peers.isNotEmpty() -> pluralStringResource(R.plurals.lan_peers_nearby, peers.size, peers.size)
                 else -> stringResource(R.string.lan_none)
             },
             tag = "transport-Lan",
