@@ -8,7 +8,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -101,6 +108,12 @@ import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
 import org.inkstead.app.ui.sync.SyncSettingsScreen
 import org.inkstead.app.ui.sync.rememberNow
+
+/** Whether this process already logged its cold start. */
+internal object StartupTrace {
+    @Volatile
+    var reported = false
+}
 
 /** Picks the layout from the window size class and shows the app frame. */
 @Composable
@@ -197,6 +210,16 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // Purge the trash and bring the index up to date on open and whenever the app comes back.
     // Sync pauses in the background and resumes, with a rescan of the folder, in front (SYN-02).
     LaunchedEffect(repository) { repository.prepare(firstTime = true) }
+    // Cold start to the library on screen (C8): `adb logcat -s InksteadPerf`, and "Fully drawn"
+    // in the ActivityManager log.
+    LaunchedEffect(Unit) {
+        if (StartupTrace.reported) return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        StartupTrace.reported = true
+        val ms = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+        android.util.Log.i("InksteadPerf", "library visible ms=$ms (since process start)")
+        (context as? android.app.Activity)?.reportFullyDrawn()
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, repository) {
         var resumed = false
@@ -414,29 +437,42 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     val content: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize()) {
+        // The handoff card floats over the bottom of the content instead of pushing the list
+        // down when it appears, so a tap that is under way still lands on the row it aimed at.
+        Box(Modifier.fillMaxSize()) {
+            PlaceContent(
+                place = place,
+                repository = repository,
+                settings = settings,
+                snackbar = snackbar,
+                search = search,
+                onOpen = { open(it) },
+                onOpenHit = { hit -> openPath(hit.path, hit.line) },
+                onPlace = ::go,
+            )
             val handoff = repository.handoff
             val now = rememberNow()
-            if (handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)) {
-                HandoffBanner(
-                    handoff = handoff,
-                    now = now,
-                    onOpen = { continueHandoff(handoff) },
-                    onDismiss = { handoffDismissedAt = handoff.atMs },
-                    modifier = Modifier.padding(horizontal = InkTokens.Spacing.s4, vertical = InkTokens.Spacing.s2),
-                )
-            }
-            Box(Modifier.weight(1f)) {
-                PlaceContent(
-                    place = place,
-                    repository = repository,
-                    settings = settings,
-                    snackbar = snackbar,
-                    search = search,
-                    onOpen = { open(it) },
-                    onOpenHit = { hit -> openPath(hit.path, hit.line) },
-                    onPlace = ::go,
-                )
+            val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
+            // The last handoff stays composed while the card slides away.
+            var lastHandoff by remember { mutableStateOf<Handoff?>(null) }
+            if (handoff != null && shown) lastHandoff = handoff
+            AnimatedVisibility(
+                visible = shown,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(InkTokens.Spacing.s4)
+                    .widthIn(max = 640.dp),
+            ) {
+                lastHandoff?.let { h ->
+                    HandoffBanner(
+                        handoff = h,
+                        now = now,
+                        onOpen = { continueHandoff(h) },
+                        onDismiss = { handoffDismissedAt = h.atMs },
+                    )
+                }
             }
         }
     }

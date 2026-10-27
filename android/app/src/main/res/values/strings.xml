@@ -35,6 +35,9 @@
     <string name="settings_language_hint">Applies to Inkstead only. Your notes are not changed.</string>
     <string name="language_system">System language</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_dark_pages">Pages in dark theme</string>
+    <string name="dark_pages_paper">Paper (pages stay white)</string>
+    <string name="dark_pages_tinted">Tinted (dark gray pages)</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">Match system</string>
     <string name="theme_light">Light</string>
@@ -520,7 +523,9 @@
     <string name="doc_scroll_mode">Scroll</string>
     <string name="doc_saving_web_page">Saving the web page as a PDF…</string>
     <string name="doc_web_page_failed">The web page could not be saved.</string>
+    <string name="doc_theme_auto">Like the app</string>
     <string name="doc_theme_light">Light</string>
+    <string name="doc_theme_black">Black</string>
     <string name="doc_theme_sepia">Sepia</string>
     <string name="doc_theme_dark">Dark</string>
     <string name="doc_tool_select">Select text</string>

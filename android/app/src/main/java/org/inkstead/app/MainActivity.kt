@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.InksteadApp
@@ -39,6 +40,12 @@ class MainActivity : AppCompatActivity() {
         // placeholder; the reader replaces it (Readium's documented pattern).
         supportFragmentManager.fragmentFactory = EpubNavigatorFragment.createDummyFactory()
         super.onCreate(savedInstanceState)
+        // That placeholder must be gone before onResume, or Readium throws: a recreated activity
+        // (dark mode switched, rotation, process death) would crash with a book open. The
+        // reader composes a new navigator at the saved place.
+        supportFragmentManager.findFragmentByTag(EPUB_TAG)?.let { old ->
+            supportFragmentManager.beginTransaction().remove(old).commitNowAllowingStateLoss()
+        }
         if (savedInstanceState == null) PendingShare.take(intent)
         enableEdgeToEdge()
         setContent {

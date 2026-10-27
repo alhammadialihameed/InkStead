@@ -28,7 +28,7 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ui.isolate
 
 /**
- * "Continue in Biology (from iPad, 3 min ago)" (SYN-11), above the library when another
+ * "Continue in Biology (from iPad, 3 min ago)" (SYN-11), floating over the bottom of the library when another
  * device was active more recently than this one.
  */
 @Composable
@@ -38,6 +38,8 @@ fun HandoffBanner(handoff: Handoff, now: Long, onOpen: () -> Unit, onDismiss: ()
         color = ink.accentContainer,
         contentColor = ink.onAccentContainer,
         shape = MaterialTheme.shapes.large,
+        // A floating card over the library (it never pushes the list down).
+        shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth().testTag("handoffBanner"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s2)) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.os.LocaleListCompat
+import org.inkstead.app.document.DarkPages
 import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.SyncedSettings
@@ -88,6 +89,18 @@ class AppSettings(private val prefs: SharedPreferences?) {
         AppCompatDelegate.setDefaultNightMode(choice.nightMode)
     }
 
+    /**
+     * Settings › Appearance › Pages in dark theme (design/dark-pages.md). Stored on this device
+     * only; it has no effect in the light theme.
+     */
+    var darkPages: DarkPages by mutableStateOf(DarkPages.fromStored(read(KEY_DARK_PAGES)))
+        private set
+
+    fun updateDarkPages(choice: DarkPages) {
+        darkPages = choice
+        write(KEY_DARK_PAGES, choice.stored)
+    }
+
     val language: LanguageChoice
         get() = LanguageChoice.fromTag(AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag())
 
@@ -133,6 +146,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
     companion object {
         private const val PREFS = "inkstead.settings"
         private const val KEY_THEME = "theme"
+        private const val KEY_DARK_PAGES = "ui.theme.darkPages"
         private const val KEY_FOLDER = "folderView:"
         private const val KEY_NOTE_VIEW = "noteView:"
 
