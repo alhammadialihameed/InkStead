@@ -12,7 +12,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
@@ -28,13 +27,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
  */
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Loading the core (a large native library) and opening the library take seconds on slow
-        // devices; they start now, beside the UI, and the app shows its loading screen until
-        // they are done (C8).
-        if (InkRepository.sharedOrNull() == null) {
-            val app = applicationContext
-            Thread({ runCatching { InkRepository.shared(app).library } }, "inkstead-start").start()
-        }
+        // The core loads and the library opens in InksteadApplication, beside this activity (C8).
         AppSettings.applyTheme(this)
         // An EPUB navigator that Android restores after the process died comes back as a
         // placeholder; the reader replaces it (Readium's documented pattern).

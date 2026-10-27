@@ -72,9 +72,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,7 +99,6 @@ import org.inkstead.app.reader.PdfReaderScreen
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.reader.ReaderMessage
 import org.inkstead.app.reader.WebClipper
-import org.inkstead.app.sync.NetworkMonitor
 import org.inkstead.app.ui.sync.HandoffBanner
 import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
@@ -136,7 +132,13 @@ fun InksteadApp() {
     }
     val repository = made
     val scope = rememberCoroutineScope()
-    if (repository != null) LaunchedEffect(repository) { repository.start() }
+    if (repository != null) {
+        LaunchedEffect(repository) {
+            // Pause, resume and the network monitor follow the process, not this activity.
+            org.inkstead.app.sync.AppSync.attach(context, repository)
+            repository.start()
+        }
+    }
     when {
         repository == null || (!repository.ready && !repository.openFailed) -> StartupScreen()
         !repository.ready -> StartupScreen(onRetry = { scope.launch { repository.start() } })
@@ -207,9 +209,11 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         ThemeChoice.Dark -> true
     }
 
-    // Purge the trash and bring the index up to date on open and whenever the app comes back.
-    // Sync pauses in the background and resumes, with a rescan of the folder, in front (SYN-02).
-    LaunchedEffect(repository) { repository.prepare(firstTime = true) }
+    // Purge the trash and bring the index up to date once per process (AppSync), not again for
+    // every recreated activity. Sync pauses in the background and resumes, with a rescan of the
+    // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
+    // rotation change (a new activity) leaves sync running.
+    LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository) }
     // Cold start to the library on screen (C8): `adb logcat -s InksteadPerf`, and "Fully drawn"
     // in the ActivityManager log.
     LaunchedEffect(Unit) {
@@ -219,31 +223,6 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         val ms = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
         android.util.Log.i("InksteadPerf", "library visible ms=$ms (since process start)")
         (context as? android.app.Activity)?.reportFullyDrawn()
-    }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, repository) {
-        var resumed = false
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    if (resumed) {
-                        repository.resume()
-                        scope.launch { repository.prepare(firstTime = false) }
-                    }
-                    resumed = true
-                }
-                Lifecycle.Event.ON_STOP -> repository.pause()
-                else -> Unit
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
-    // The network monitor tells the core when there is a network at all (SYN-05).
-    DisposableEffect(repository) {
-        val monitor = NetworkMonitor(context) { online -> repository.setOnline(online) }
-        monitor.start()
-        onDispose { monitor.stop() }
     }
     // Theme and language follow the synced settings when sync is on (SYN-10).
     DisposableEffect(settings, repository) {

@@ -361,6 +361,8 @@
     <string name="join_type_instead">Can’t scan? Type the code</string>
     <string name="join_scan_instead">Scan the code instead</string>
     <string name="join_code_label">Code from your other device</string>
+    <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
+    <string name="join_code_expired">This code is no longer valid. Show a new code.</string>
     <string name="join_button">Pair</string>
     <string name="join_working">Bringing your library over…</string>
     <string name="join_working_detail">You can start as soon as the list is in. The rest arrives in the background.</string>

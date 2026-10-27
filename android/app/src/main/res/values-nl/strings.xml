@@ -358,6 +358,8 @@
     <string name="join_type_instead">Lukt scannen niet? Typ de code</string>
     <string name="join_scan_instead">Scan liever de code</string>
     <string name="join_code_label">Code van je andere apparaat</string>
+    <!-- A pairing code that expired, was used or never existed (same text as iOS). -->
+    <string name="join_code_expired">Deze code is niet meer geldig. Toon een nieuwe code.</string>
     <string name="join_button">Koppelen</string>
     <string name="join_working">Je bibliotheek wordt overgezet…</string>
     <string name="join_working_detail">Je kunt beginnen zodra de lijst er is. De rest komt op de achtergrond.</string>
