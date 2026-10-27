@@ -92,6 +92,8 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
             items = [
                 item("text.insert", CanvasL10n.tr("Row below")) { [weak self] in self?.onTableAction?("insertRow") },
                 item("rectangle.split.3x1", CanvasL10n.tr("Column after")) { [weak self] in self?.onTableAction?("insertCol") },
+                item("arrow.up.square", CanvasL10n.tr("Move row up")) { [weak self] in self?.onTableAction?("moveRowUp") },
+                item("arrow.down.square", CanvasL10n.tr("Move row down")) { [weak self] in self?.onTableAction?("moveRowDown") },
                 item("minus.square", CanvasL10n.tr("Delete row")) { [weak self] in self?.onTableAction?("deleteRow") },
                 item("minus.rectangle", CanvasL10n.tr("Delete column")) { [weak self] in self?.onTableAction?("deleteCol") },
             ]

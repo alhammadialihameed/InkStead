@@ -12,7 +12,7 @@ struct LassoBar: View {
     private var countText: String {
         let selection = model.canvasSelection
         if selection.objects.isEmpty {
-            return selection.strokes.count == 1 ? L10n.tr("1 stroke") : L10n.tr("\(selection.strokes.count) strokes")
+            return CanvasL10n.format("%lld strokes", selection.strokes.count)
         }
         return CanvasL10n.format("%lld items", selection.count)
     }
@@ -146,7 +146,7 @@ struct LassoBar: View {
             if !live.isEmpty {
                 Menu(CanvasL10n.tr("Move to layer")) {
                     ForEach(live) { layer in
-                        Button(layer.name) { model.moveSelection(toLayer: layer.id) }
+                        Button(layer.displayName) { model.moveSelection(toLayer: layer.id) }
                     }
                 }
             }
@@ -172,6 +172,7 @@ struct LassoBar: View {
             }
             if !model.canvasSelection.strokes.isEmpty {
                 Button(CanvasL10n.tr("Straighten"), systemImage: "line.diagonal") { model.straightenSelection() }
+                Button(CanvasL10n.tr("Convert to shape"), systemImage: "square.on.circle") { model.convertSelectionToShapes() }
                 Button(CanvasL10n.tr("Reflow"), systemImage: "text.justify.leading") { model.reflowSelection() }
                 Button(CanvasL10n.tr("Restyle…"), systemImage: "wand.and.stars") { model.canvasSheet = .restyle }
                 Button(CanvasL10n.tr("Restore original"), systemImage: "arrow.uturn.backward") { model.restorOriginalSelection() }

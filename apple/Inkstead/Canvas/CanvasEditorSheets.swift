@@ -50,8 +50,9 @@ struct CanvasEditorSheets: ViewModifier {
                         MoveToPageSheet(model: model)
                             .presentationDetents([.medium, .large])
                     case .eraseAll:
+                        // Large: at medium the "Erase all" button sat below the fold.
                         EraserFilterSheet(model: model)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents([.large])
                     case .crop(let id):
                         CropSheet(model: model, objectID: id)
                     case .altText(let id):

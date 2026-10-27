@@ -10,8 +10,42 @@ struct ToolTray: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
+    /// The row's own width, so the scroll view hugs it.
+    @State private var rowWidth: CGFloat = 0
 
     var body: some View {
+        // The row scrolls sideways when it doesn't fit (the page panel open, a
+        // narrow window, the eraser or tape options). With a fixed width it
+        // pushed the whole editor wider than the screen.
+        ScrollView(.horizontal, showsIndicators: false) {
+            row
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: rowWidth > 0 ? rowWidth : nil)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .fill(colors.surfaceRaised)
+                .shadow(color: .black.opacity(0.10), radius: 18, y: 10)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .strokeBorder(colors.outline, lineWidth: 1)
+        )
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Tools")
+        // On the tray, not the color button, so the pencil can open it with
+        // any tool active.
+        .popover(isPresented: $model.showsPenBox, arrowEdge: .bottom) {
+            PenBoxView(model: model)
+                .inkThemed()
+        }
+    }
+
+    private var row: some View {
         HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
             ForEach(InkTool.allCases) { pen in
                 ToolButton(
@@ -51,23 +85,6 @@ struct ToolTray: View {
         .padding(.horizontal, Tokens.Spacing.s6)
         .padding(.bottom, Tokens.Spacing.s2)
         .frame(height: 86, alignment: .bottom)
-        .background(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .fill(colors.surfaceRaised)
-                .shadow(color: .black.opacity(0.10), radius: 18, y: 10)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
-                .strokeBorder(colors.outline, lineWidth: 1)
-        )
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tools")
-        // On the tray, not the color button, so the pencil can open it with
-        // any tool active.
-        .popover(isPresented: $model.showsPenBox, arrowEdge: .bottom) {
-            PenBoxView(model: model)
-                .inkThemed()
-        }
     }
 
     @ViewBuilder
@@ -334,14 +351,18 @@ private struct EraserOptions: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
+        // Compressible: with the eraser options the tray is the widest it gets,
+        // and a fixed width overflowed an 11-inch iPad in portrait, which pushed
+        // the whole editor wider than the screen.
+        HStack(spacing: Tokens.Spacing.s2) {
             Picker("Eraser", selection: $model.eraserMode) {
                 ForEach(EraserMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
-            .frame(width: 200)
+            .frame(minWidth: 120, idealWidth: 200, maxWidth: 200)
+            .layoutPriority(-1)
             .accessibilityIdentifier("eraser.mode")
             Button {
                 model.canvasSheet = .eraseAll
@@ -362,7 +383,7 @@ private struct EraserOptions: View {
                     Circle()
                         .strokeBorder(colors.onSurface, lineWidth: 1.5)
                         .frame(width: 6 + size * 1.4, height: 6 + size * 1.4)
-                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .frame(width: 36, height: Tokens.Size.hitTarget)
                         .background(
                             RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                                 .fill(model.eraserSizeMM == size ? colors.accentContainer : Color.clear)

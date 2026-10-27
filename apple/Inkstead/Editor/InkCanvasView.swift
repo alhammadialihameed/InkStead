@@ -247,8 +247,18 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         backgroundColor = appearance.surface
         scrollView.backgroundColor = appearance.surface
         if sizeChanged {
+            // Back to zoom 1 first, then resize and re-anchor at the content
+            // origin. Resizing under the old page's zoom kept the old center,
+            // which put a whiteboard opened from a paper page some 100 000 pt
+            // off screen: nothing under the finger, nothing drawn.
+            if scrollView.zoomScale != 1 {
+                scrollView.minimumZoomScale = min(scrollView.minimumZoomScale, 1)
+                scrollView.maximumZoomScale = max(scrollView.maximumZoomScale, 1)
+                scrollView.zoomScale = 1
+            }
             // Bounds, not frame: the page view carries the zoom transform.
             pageView.bounds = CGRect(origin: .zero, size: pageSize)
+            pageView.center = CGPoint(x: pageSize.width / 2, y: pageSize.height / 2)
             scrollView.contentSize = pageView.frame.size
             didFitInitially = false
         }
@@ -902,7 +912,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func updateAccessibility() {
-        accessibilityValue = strokes.count == 1 ? "1 stroke" : "\(strokes.count) strokes"
+        accessibilityValue = CanvasL10n.format("%lld strokes", strokes.count)
     }
 
     func object(_ id: String) -> InkObject? { objects[id] }
@@ -912,7 +922,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The box an object takes on the page, with text boxes at their grown height.
     func itemBounds(of object: InkObject) -> CGRect {
-        if object.kind == .text, object.h < 0 {
+        if object.kind == .text, object.h <= 0 {
             let frame = TextBoxLayout.frame(of: object, spans: renderContext.markdownSpans)
             return object.rot == 0 ? frame : frame.applying(object.transform)
         }

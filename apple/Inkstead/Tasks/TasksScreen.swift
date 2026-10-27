@@ -447,10 +447,12 @@ struct TaskRow: View {
                     .frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
-            .disabled(task.source == .notebook)
+            // Notebook checkboxes tick on their page (NotebookTasks), so they
+            // toggle here too (LRN-01).
             .accessibilityLabel(Text(k: task.done ? "Mark as not done" : "Mark as done"))
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: task.text)
+                // A checkbox whose label is only handwriting has no text yet.
+                Text(verbatim: task.text.isEmpty && task.source == .notebook ? CanvasL10n.tr("Checkbox") : task.text)
                     .font(.reading(.body))
                     .foregroundStyle(task.done ? colors.onSurfaceMuted : colors.onSurface)
                     .strikethrough(task.done && KnowledgeSettings.shared.strikeChecked)

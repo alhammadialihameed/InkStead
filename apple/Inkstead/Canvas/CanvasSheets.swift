@@ -386,7 +386,7 @@ struct ExportSheet: View {
                                 get: { chosenLayers.contains(layer.id) },
                                 set: { on in if on { chosenLayers.insert(layer.id) } else { chosenLayers.remove(layer.id) } }
                             )) {
-                                Text(verbatim: layer.name)
+                                Text(verbatim: layer.displayName)
                             }
                         }
                     } header: {
@@ -540,7 +540,7 @@ struct EraserFilterSheet: View {
                         Picker(selection: Binding(get: { filter.layer ?? "" }, set: { filter.layer = $0.isEmpty ? nil : $0 })) {
                             Text(canvas: "Any layer").tag("")
                             ForEach(model.layers.filter { !$0.isDeleted }) { layer in
-                                Text(verbatim: layer.name).tag(layer.id)
+                                Text(verbatim: layer.displayName).tag(layer.id)
                             }
                         } label: {
                             Text(canvas: "Only this layer")

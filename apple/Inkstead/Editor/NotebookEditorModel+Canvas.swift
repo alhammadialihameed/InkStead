@@ -167,7 +167,7 @@ extension NotebookEditorModel {
     func ensureWritableLayer() -> Bool {
         guard let layer = layers.first(where: { $0.id == activeLayerID }) else { return true }
         if layer.locked {
-            toast = EditorToast(message: CanvasL10n.format("%@ is locked", layer.name))
+            toast = EditorToast(message: CanvasL10n.format("%@ is locked", layer.displayName))
             return false
         }
         guard !layer.isShown else { return true }
@@ -183,7 +183,7 @@ extension NotebookEditorModel {
             return true
         default:
             let id = layer.id
-            toast = EditorToast(message: CanvasL10n.format("%@ is hidden", layer.name), actionTitle: CanvasL10n.tr("Show")) { [weak self] in
+            toast = EditorToast(message: CanvasL10n.format("%@ is hidden", layer.displayName), actionTitle: CanvasL10n.tr("Show")) { [weak self] in
                 self?.setLayer(id, shown: true)
             }
             return false
@@ -542,6 +542,73 @@ extension NotebookEditorModel {
         selectionAction { try $0.straighten($1) }
     }
 
+    /// "Convert to shape" in the lasso menu (PEN-18, rule 6): every selected
+    /// stroke the core recognizes is replaced with its clean shape, in the
+    /// stroke's own pen. Strokes that already are shapes, or fit nothing, stay.
+    func convertSelectionToShapes() {
+        guard let board, let page, let recognizer = libraryCanvas, !canvasSelection.strokes.isEmpty else { return }
+        guard !selectionIsLocked else {
+            toast = EditorToast(message: CanvasL10n.tr("Unlock it first"))
+            return
+        }
+        guard ensureWritableLayer() else { return }
+        var converted = 0
+        for stroke in selectedStrokes where stroke.shape == nil {
+            let style = InkPenStyle(tool: stroke.style.tool, color: stroke.style.color, width: stroke.style.width, opacity: stroke.opacity)
+            guard let fragment = try? board.copy(InkSelection(strokes: [stroke.id])),
+                  let points = Self.fragmentPoints(fragment, origin: stroke.bbox.origin), points.count >= 2,
+                  let fit = recognizer.recognizeShape(style: style, points: points, always: true)
+            else { continue }
+            do {
+                applyCanvasChange(try page.delete(ids: [stroke.id]))
+                applyCanvasChange(try board.addShape(style: style, fit: fit))
+                converted += 1
+            } catch {
+                report(error)
+                break
+            }
+        }
+        clearSelection()
+        toast = EditorToast(message: converted == 0
+            ? CanvasL10n.tr("No shape recognized")
+            : CanvasL10n.format("%lld converted to shapes", converted))
+    }
+
+    /// The points of the one stroke in a copied fragment (an `.inkj` file whose
+    /// origin is the stroke's box), back in page points.
+    static func fragmentPoints(_ fragment: String, origin: CGPoint) -> [InkSample]? {
+        guard let data = fragment.data(using: .utf8),
+              let file = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let stroke = (file["strokes"] as? [[String: Any]])?.first,
+              let layout = stroke["layout"] as? [String],
+              let values = (stroke["pts"] as? [NSNumber])?.map(\.int64Value),
+              !layout.isEmpty, values.count % layout.count == 0,
+              let xi = layout.firstIndex(of: "x"), let yi = layout.firstIndex(of: "y")
+        else { return nil }
+        let delta = (stroke["encoding"] as? String ?? "delta") == "delta"
+        let m = (stroke["transform"] as? [NSNumber])?.map(\.doubleValue) ?? [1, 0, 0, 1, 0, 0]
+        guard m.count == 6 else { return nil }
+        let pi = layout.firstIndex(of: "p"), ti = layout.firstIndex(of: "t")
+        var acc = [Int64](repeating: 0, count: layout.count)
+        var samples: [InkSample] = []
+        samples.reserveCapacity(values.count / layout.count)
+        var index = 0
+        while index < values.count {
+            for c in 0..<layout.count {
+                acc[c] = delta ? acc[c] + values[index + c] : values[index + c]
+            }
+            index += layout.count
+            // Fixed units: 1/100 pt for x and y, 1/1000 for pressure.
+            let x = Double(acc[xi]) / 100, y = Double(acc[yi]) / 100
+            let px = m[0] * x + m[2] * y + m[4] + origin.x
+            let py = m[1] * x + m[3] * y + m[5] + origin.y
+            let pressure = pi.map { acc[$0] >= 0 ? Float(acc[$0]) / 1000 : 0.5 } ?? 0.5
+            let t = ti.map { UInt32(clamping: max(0, acc[$0])) } ?? UInt32(samples.count * 8)
+            samples.append(InkSample(x: Float(px), y: Float(py), pressure: pressure, altitude: -1, azimuth: -1, tMs: t))
+        }
+        return samples
+    }
+
     /// Reflows the handwriting to a width, in the language's direction (PEN-25).
     func reflowSelection(width: CGFloat? = nil) {
         let pageWidth = currentPage?.width ?? Units.a4.width
@@ -710,7 +777,7 @@ extension NotebookEditorModel {
     /// A new text box; with `edit` it opens for typing (PAG-15).
     func addTextBox(at point: CGPoint, width: CGFloat = 240, text: String = "", edit: Bool = true) {
         let json = InkObject.json(type: "text", rect: CGRect(x: point.x, y: point.y, width: max(60, width), height: 0), extra: [
-            "h": -1, "md": text, "style": Self.defaultTextStyle,
+            "h": NSNull(), "md": text, "style": Self.defaultTextStyle,
         ])
         guard let object = addObject(json, select: !edit) else { return }
         if edit {
@@ -879,15 +946,24 @@ extension NotebookEditorModel {
                 column = c
             }
         }
+        var op = op
         let index: Int
+        var to = 0
         switch op {
         case "insertRow": index = row + 1
         case "insertCol": index = column + 1
         case "deleteRow": index = row
+        // Moving rows (PAG-16 rule 3): the core's moveRow takes the new position.
+        case "moveRowUp", "moveRowDown":
+            let target = op == "moveRowUp" ? row - 1 : row + 1
+            guard layout.rows.indices.contains(target) else { return }
+            op = "moveRow"
+            index = row
+            to = target
         default: index = column
         }
         canvas?.endTextEditing()
-        run { try board.tableEdit(id, op: op, index: index, to: 0) }
+        run { try board.tableEdit(id, op: op, index: index, to: to) }
     }
 
     func copyTable(_ object: InkObject, markdown: Bool) {

@@ -497,35 +497,48 @@ enum CanvasRenderer {
     }
 
     private static func drawConnector(_ object: InkObject, in ctx: CGContext) {
-        let points = InkGeometry.points(object.path)
-        guard points.count >= 2 else { return }
+        // The core gives `path` as a polygon to fill (nonzero): the line and
+        // its arrowheads, already styled. The centerline is the JSON's `line`.
+        // Stroking `path` as if it were the line drew both edges of the
+        // outline plus a stray arrowhead at the start.
+        let line = connectorLine(object)
         let style = object.fields["style"] as? [String: Any] ?? [:]
         let color = cgColor(style["color"] as? String ?? "#1A1A1AFF")
-        let width = CGFloat((style["width"] as? NSNumber)?.doubleValue ?? 1.42)
-        let radius = CGFloat(object.number("radius") ?? 6)
-        let path = CGMutablePath()
-        path.move(to: points[0])
-        if (object.string("route") ?? "elbow") == "elbow", points.count > 2 {
-            for i in 1..<(points.count - 1) {
-                path.addArc(tangent1End: points[i], tangent2End: points[i + 1], radius: radius)
+        if object.path.count >= 6 {
+            ctx.addPath(InkGeometry.path(outline: object.path))
+            ctx.setFillColor(color)
+            ctx.fillPath(using: .winding)
+        } else if line.count >= 2 {
+            // No outline (the stub core): stroke the centerline, add the heads.
+            let points = line
+            let width = CGFloat((style["width"] as? NSNumber)?.doubleValue ?? 1.42)
+            let radius = CGFloat(object.number("radius") ?? 6)
+            let path = CGMutablePath()
+            path.move(to: points[0])
+            if (object.string("route") ?? "elbow") == "elbow", points.count > 2 {
+                for i in 1..<(points.count - 1) {
+                    path.addArc(tangent1End: points[i], tangent2End: points[i + 1], radius: radius)
+                }
+                path.addLine(to: points[points.count - 1])
+            } else {
+                path.addLines(between: points)
             }
-            path.addLine(to: points[points.count - 1])
-        } else {
-            path.addLines(between: points)
+            ctx.addPath(path)
+            ctx.setStrokeColor(color)
+            ctx.setLineWidth(width)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.strokePath()
+            let heads = object.string("heads") ?? "end"
+            if heads == "end" || heads == "both" {
+                drawArrowhead(tip: points[points.count - 1], from: points[points.count - 2], width: width, color: color, in: ctx)
+            }
+            if heads == "start" || heads == "both" {
+                drawArrowhead(tip: points[0], from: points[1], width: width, color: color, in: ctx)
+            }
         }
-        ctx.addPath(path)
-        ctx.setStrokeColor(color)
-        ctx.setLineWidth(width)
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-        ctx.strokePath()
-        let heads = object.string("heads") ?? "end"
-        if heads == "end" || heads == "both" {
-            drawArrowhead(tip: points[points.count - 1], from: points[points.count - 2], width: width, color: color, in: ctx)
-        }
-        if heads == "start" || heads == "both" {
-            drawArrowhead(tip: points[0], from: points[1], width: width, color: color, in: ctx)
-        }
+        let points = line
+        guard points.count >= 2 else { return }
         let label = object.string("label") ?? ""
         guard !label.isEmpty else { return }
         let mid = midpoint(of: points)
@@ -540,6 +553,21 @@ enum CanvasRenderer {
         UIGraphicsPushContext(ctx)
         text.draw(at: CGPoint(x: box.minX + 4, y: box.minY + 2))
         UIGraphicsPopContext()
+    }
+
+    /// A connector's centerline: the core's computed `line`, else its two ends.
+    static func connectorLine(_ object: InkObject) -> [CGPoint] {
+        let fields = object.fields
+        if let line = fields["line"] as? [NSNumber], line.count >= 4 {
+            return InkGeometry.points(line.map(\.floatValue))
+        }
+        func end(_ key: String) -> CGPoint? {
+            guard let end = fields[key] as? [String: Any], let p = end["point"] as? [NSNumber], p.count >= 2 else { return nil }
+            return CGPoint(x: p[0].doubleValue, y: p[1].doubleValue)
+        }
+        guard let a = end("from"), let b = end("to") else { return [] }
+        let waypoints = (fields["waypoints"] as? [[NSNumber]] ?? []).compactMap { $0.count >= 2 ? CGPoint(x: $0[0].doubleValue, y: $0[1].doubleValue) : nil }
+        return [a] + waypoints + [b]
     }
 
     static func drawArrowhead(tip: CGPoint, from: CGPoint, width: CGFloat, color: CGColor, in ctx: CGContext) {
@@ -895,7 +923,9 @@ enum TextBoxLayout {
     /// The frame a text box takes: its width, and its height (grown to fit when `h` is below zero).
     static func frame(of object: InkObject, spans: ((String) -> [MarkdownSpan])?) -> CGRect {
         let rect = object.rect
-        guard object.h < 0 else { return rect }
+        // A box that grows has no height ("h": null; the core reports -1).
+        // Boxes saved with "h": -1 come back from the core as 0.
+        guard object.h <= 0 else { return rect }
         let width = max(rect.width, 40)
         let padding = padding(object)
         let text = attributed(object, spans: spans)
