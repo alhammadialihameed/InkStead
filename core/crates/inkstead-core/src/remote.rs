@@ -89,10 +89,22 @@ impl Library {
         let tree = self.tree();
         let mut pages: Option<HashMap<PageId, NotebookId>> = None;
         let mut changed: Vec<String> = Vec::new();
+        // Files that arrived in this batch may have companions waiting.
+        for rel in &report.documents {
+            crate::document::source_arrived(self, rel);
+        }
         for (doc, data) in &updates {
-            if let Some(path) = crate::document::route_remote(self, doc, data)? {
-                changed.push(path);
-                continue;
+            // The companions of a PDF or EPUB are derived files: the update
+            // is in the log already, so a failure to write them (the file
+            // missing, unreadable) must not hold back the other changes. They
+            // are written again on the next open.
+            match crate::document::route_remote(self, doc, data) {
+                Ok(Some(path)) => {
+                    changed.push(path);
+                    continue;
+                }
+                Ok(None) => {}
+                Err(_) => continue,
             }
             if let Some(item) = doc.strip_prefix("md:") {
                 let Ok(id) = ItemId::parse(item) else {

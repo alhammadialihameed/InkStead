@@ -861,6 +861,143 @@ fn document_meta_from_the_app() {
     );
 }
 
+/// A device gets a PDF's annotation, ink and import metadata from sync
+/// before the PDF itself (files travel as blobs, apart from the CRDT
+/// documents). Applying must not fail, the rest of the batch must land, the
+/// companions must not turn into items of their own, and the Markdown file
+/// and ink appear once the file arrives.
+#[test]
+fn annotations_before_their_pdf() {
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
+    use crate::crdt::stored_state;
+    use crate::doc::notebook::book_doc_id;
+    use crate::doc::page::page_doc_id;
+
+    // Device A: the PDF with metadata, a highlight and ink, and a note.
+    let (a_dir, a) = library_with(&["text.pdf"]);
+    a.set_document_meta(
+        "text.pdf",
+        &[("source-url", "https://example.org/".to_owned())],
+    )
+    .unwrap();
+    let doc = a.open_document("text.pdf").unwrap();
+    doc.set_page_size(0, 595.28, 841.89);
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(0),
+        &[DocRect {
+            x: 72.0,
+            y: 100.0,
+            width: 100.0,
+            height: 12.0,
+        }],
+        None,
+        "The cell".into(),
+        "yellow",
+        "my note".into(),
+    )
+    .unwrap();
+    let (book, page) = doc.ink_page(0).unwrap();
+    {
+        let nb = lock(&book);
+        let editor = nb.open_editor(&page).unwrap();
+        let mut editor = lock(&editor);
+        let points: Vec<InkPoint> = (0..10)
+            .map(|i| InkPoint::new(100.0 + f64::from(i) * 5.0, 300.0, i * 8))
+            .collect();
+        editor.add_stroke(pen(), points).unwrap();
+        editor.save().unwrap();
+    }
+    doc.save().unwrap();
+    a.create_note("", "Other").unwrap();
+    let note = a.open_note("Other.md").unwrap();
+    note.set_text("# Other\nHello\n");
+    note.save().unwrap();
+    let pdf_id = a.item_id("text.pdf").unwrap();
+    let note_id = a.item_id("Other.md").unwrap();
+    // The file's blob, as the server pass would record it.
+    let bytes = std::fs::read(a_dir.path().join("text.pdf")).unwrap();
+    a.set_blob(
+        &pdf_id,
+        &crate::manifest::BlobRef {
+            id: "00ff".into(),
+            size: bytes.len() as u64,
+        },
+    )
+    .unwrap();
+    let nb_id = ink_notebook_id(&pdf_id);
+    let docs = [
+        crate::manifest::MANIFEST_DOC.to_owned(),
+        ann_doc_id(&pdf_id),
+        book_doc_id(&nb_id),
+        page_doc_id(&page),
+        crate::doc::note::note_doc_id(&note_id),
+    ];
+    let updates: Vec<(String, Vec<u8>)> = docs
+        .iter()
+        .map(|d| (d.clone(), stored_state(a.log(), d).unwrap().unwrap()))
+        .collect();
+
+    // Device B, with a stale `text.pdf.md` from earlier, as on the iPad.
+    let b_dir = tempfile::tempdir().unwrap();
+    let b_data = tempfile::tempdir().unwrap();
+    let b = Library::open_with(
+        b_dir.path(),
+        crate::OpenOptions {
+            device_id: None,
+            app_data_dir: Some(b_data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    std::fs::write(b_dir.path().join("text.pdf.md"), "---\nx: 1\n---\n").unwrap();
+    b.apply_remote_batch(&updates).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(b_dir.path().join("Other.md")).unwrap(),
+        "# Other\nHello\n"
+    );
+    assert!(!b_dir.path().join("text.pdf").exists());
+    // The companions are not items, even without their PDF.
+    b.reindex().unwrap();
+    let names: Vec<String> = b
+        .list_folder("", SortOrder::default())
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    assert!(
+        !names.iter().any(|n| n.starts_with("text.pdf.")),
+        "{names:?}"
+    );
+    // Nor after a scan for changes made outside the app.
+    {
+        let _guard = b.lock_tree();
+        b.reconcile_locked(true, &Default::default()).unwrap();
+    }
+    assert!(b.tree().id_at("text.pdf.md").is_none());
+    assert!(b.tree().id_at("text.pdf").is_some());
+    // Applying again (a retry) is fine too.
+    b.apply_remote_batch(&updates).unwrap();
+
+    // The blob arrives.
+    let blobs = b.data_dir().unwrap().join("blobs");
+    std::fs::create_dir_all(&blobs).unwrap();
+    std::fs::write(blobs.join("00ff"), &bytes).unwrap();
+    b.write_tree().unwrap();
+    assert_eq!(std::fs::read(b_dir.path().join("text.pdf")).unwrap(), bytes);
+    let md = md_of(b_dir.path(), "text.pdf");
+    assert!(
+        md.contains("source-url: \"https://example.org/\"")
+            && md.contains("> The cell")
+            && md.contains("my note"),
+        "{md}"
+    );
+    let ink = b_dir.path().join("text.pdf.ink");
+    assert!(ink.join("book.json").is_file());
+    assert!(ink.join(format!("{page}.inkj")).is_file());
+}
+
 /// HarmonyOS: no PDFium in the core; annotations, ink and the Markdown
 /// file still work with page sizes from the app.
 #[cfg(not(feature = "pdfium"))]

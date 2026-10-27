@@ -580,7 +580,10 @@ impl Library {
     /// Writes the tree again (after blobs arrived).
     pub(crate) fn write_tree(&self) -> Result<()> {
         let _guard = self.lock_tree();
-        self.reconcile_locked(false, &Default::default())?;
+        let report = self.reconcile_locked(false, &Default::default())?;
+        for rel in &report.documents {
+            crate::document::source_arrived(self, rel);
+        }
         Ok(())
     }
 
