@@ -222,7 +222,8 @@ function normTask(t: TaskItem): TaskItem {
     priority: Number(t.priority),
     tags: t.tags ?? [],
     projects: t.projects ?? [],
-    contexts: t.contexts ?? []
+    contexts: t.contexts ?? [],
+    objectId: opt(t.objectId)
   };
 }
 
@@ -460,6 +461,30 @@ export class Knowledge {
   setTaskDone(id: string, done: boolean): TaskItem | undefined {
     const t = this.isNative ? this.lib.setTaskDone(id, done) : this.stubbed.setTaskDone(id, done);
     return t === undefined || t === null ? undefined : normTask(t);
+  }
+
+  /**
+   * Ticks or clears a task. A notebook task is a checkbox on its page: the core finds it but does
+   * not change it, so it is toggled on the page the way a tap on the canvas would.
+   */
+  setDone(task: TaskItem, done: boolean): TaskItem | undefined {
+    if (task.source !== 'notebook') {
+      return this.setTaskDone(task.id, done);
+    }
+    if (task.done === done) {
+      return undefined;
+    }
+    const objectId = task.objectId;
+    const pageId = task.pageId;
+    const notebookId = this.lib.item(task.path).notebookId;
+    if (objectId === undefined || objectId === null || pageId === undefined || pageId === null ||
+      notebookId === undefined || notebookId === null) {
+      throw new Error(`The checkbox of this task was not found: ${task.path}`);
+    }
+    const page = this.lib.openNotebook(notebookId).openPage(pageId);
+    page.toggleCheckbox(objectId);
+    page.save();
+    return undefined;
   }
 
   setTaskFields(id: string, fields: TaskFields): void {

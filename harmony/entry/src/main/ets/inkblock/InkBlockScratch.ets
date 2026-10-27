@@ -2,7 +2,7 @@
 
 import { promptAction } from '@kit.ArkUI';
 import { InkLibrary } from 'libinkstead_ohos.so';
-import { CanvasLibrary, canvasLibraryOf, InkBlockInfo } from '../canvas/CanvasApi';
+import { InkBlockInfo } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { appLibrary } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
@@ -98,9 +98,8 @@ export struct InkBlockScratch {
   }
 
   private add(): void {
-    const lib: CanvasLibrary | undefined = canvasLibraryOf(this.library);
+    const lib = this.library;
     if (lib === undefined) {
-      promptAction.showToast({ message: $r('app.string.ink_block_unavailable') });
       return;
     }
     try {

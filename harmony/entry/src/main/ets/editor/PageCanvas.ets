@@ -696,7 +696,10 @@ export struct PageCanvas {
       return false;
     }
     if (crop.length === 4) {
-      ctx.drawImage(pm, crop[0], crop[1], crop[2], crop[3], x, y, w, h);
+      // The crop is in fractions of the image (ink-format.md).
+      const size = pm.getImageInfoSync().size;
+      ctx.drawImage(pm, crop[0] * size.width, crop[1] * size.height, crop[2] * size.width, crop[3] * size.height,
+        x, y, w, h);
     } else {
       ctx.drawImage(pm, x, y, w, h);
     }

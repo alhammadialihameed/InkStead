@@ -113,6 +113,7 @@ struct TodayKnowledgeView: View {
     @Environment(\.inkColors) private var colors
     @State private var tasks: [TaskEntry] = []
     @State private var agenda: [AgendaEntry] = []
+    @State private var showsCamera = false
 
     var body: some View {
         if embedded {
@@ -150,6 +151,17 @@ struct TodayKnowledgeView: View {
                         KLabel("Write", systemImage: "pencil.tip")
                     }
                     .buttonStyle(.bordered)
+                    if CameraPicker.isAvailable {
+                        Button { showsCamera = true } label: {
+                            KLabel("Photo", systemImage: "camera")
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("today.capturePhoto")
+                    }
+                }
+                .fullScreenCover(isPresented: $showsCamera) {
+                    CameraPicker { data, ext in capturePhoto(data, ext: ext) }
+                        .ignoresSafeArea()
                 }
                 if !agenda.isEmpty {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
@@ -188,8 +200,22 @@ struct TodayKnowledgeView: View {
         agenda = found.1
     }
 
+    /// Quick capture "Photo": a new notebook with the photo on its first page.
+    private func capturePhoto(_ data: Data, ext: String) {
+        guard let library = store.backend else { return }
+        do {
+            let entry = try PhotoCapture.notebook(with: data, ext: ext, library: library)
+            store.changed()
+            store.open(entry, from: KL.tr("Quick note"))
+        } catch {
+            store.errorMessage = error.userMessage
+        }
+    }
+
     private func toggle(_ task: TaskEntry) {
-        _ = try? store.backend?.knowledge?.setTaskDone(task.id, done: !task.done)
+        if let library = store.backend {
+            _ = try? NotebookTasks.setDone(task, !task.done, library: library)
+        }
         Task { await load() }
     }
 }

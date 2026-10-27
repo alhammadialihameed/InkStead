@@ -8,6 +8,7 @@ import { KeyCode } from '@kit.InputKit';
 import { display, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { print } from '@kit.BasicServicesKit';
+import { CanvasIcons } from '../canvas/CanvasIcons';
 import { AppSettings } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { folderOf } from '../common/Format';
@@ -48,6 +49,24 @@ class TempStroke {
   endedAt: number = 0;
 }
 
+/** A point of the laser trail and when it was there; a gap separates two touches. */
+class LaserPoint {
+  x: number;
+  y: number;
+  at: number;
+  gap: boolean;
+
+  constructor(x: number, y: number, at: number, gap: boolean) {
+    this.x = x;
+    this.y = y;
+    this.at = at;
+    this.gap = gap;
+  }
+}
+
+/** The laser trail fades after this long (LRN-11). */
+const LASER_FADE_MS = 1500;
+
 function keyName(code: number): string {
   switch (code) {
     case KeyCode.KEYCODE_PAGE_DOWN:
@@ -82,7 +101,7 @@ function keyName(code: number): string {
 /**
  * Slides from a note (MD-20, LRN-12) in the presentation host (LRN-11): one slide at a time,
  * auto-fitted, with swipes (right goes forward in a right-to-left deck), keys and clickers
- * (Page Up/Down); temporary ink that fades; the presenter view (current and next slide, notes,
+ * (Page Up/Down); temporary ink that fades; a laser pointer whose trail fades after 1.5 s; the presenter view (current and next slide, notes,
  * timer) when a second display is connected, with the slide alone on that display; notes hidden
  * while the screen is captured or cast; and the PDF export, one page per slide.
  */
@@ -102,6 +121,7 @@ export struct PresentationView {
   @State external: boolean = false;
   @State captured: boolean = false;
   @State inkOn: boolean = false;
+  @State laserOn: boolean = false;
   @State controls: boolean = true;
   @State elapsed: string = '0:00';
   @State exporting: boolean = false;
@@ -114,6 +134,8 @@ export struct PresentationView {
   private clock: number = -1;
   private fadeTimer: number = -1;
   private strokes: TempStroke[] = [];
+  private laser: LaserPoint[] = [];
+  private laserDown: boolean = false;
   private fadeMs: number = 3000;
   private canvasSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private canvas: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.canvasSettings);
@@ -198,7 +220,7 @@ export struct PresentationView {
       Canvas(this.canvas)
         .width(this.frame.width)
         .height(this.frame.height)
-        .hitTestBehavior(this.inkOn ? HitTestMode.Default : HitTestMode.None)
+        .hitTestBehavior(this.inkOn || this.laserOn ? HitTestMode.Default : HitTestMode.None)
         .onTouch((event: TouchEvent) => this.onInk(event))
     }
     .width('100%')
@@ -208,7 +230,7 @@ export struct PresentationView {
       GestureGroup(GestureMode.Exclusive,
         PanGesture({ direction: PanDirection.Horizontal, distance: 20 })
           .onActionEnd((e: GestureEvent) => {
-            if (!this.inkOn) {
+            if (!this.inkOn && !this.laserOn) {
               this.go(slideAfterSwipe(this.index, this.deck.slides.length, e.offsetX, this.deck.rtl) - this.index);
             }
           }),
@@ -285,6 +307,15 @@ export struct PresentationView {
       Blank()
       this.barButton(KIcons.ink, $r('app.string.kn_temporary_ink'), () => {
         this.inkOn = !this.inkOn;
+        if (this.inkOn) {
+          this.laserOn = false;
+        }
+      })
+      this.barButton(CanvasIcons.laser, $r('app.string.tool_laser'), () => {
+        this.laserOn = !this.laserOn;
+        if (this.laserOn) {
+          this.inkOn = false;
+        }
       })
       if (!this.external) {
         this.barButton(KIcons.present, $r('app.string.kn_presenter_view'), () => {
@@ -304,7 +335,7 @@ export struct PresentationView {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
       InkIcon({
         path: icon,
-        color: icon === KIcons.ink && this.inkOn ? INK_COLOR : '#FFFFFF',
+        color: (icon === KIcons.ink && this.inkOn) || (icon === CanvasIcons.laser && this.laserOn) ? INK_COLOR : '#FFFFFF',
         iconSize: 22,
         directional: directional
       })
@@ -408,6 +439,10 @@ export struct PresentationView {
   // Temporary ink (LRN-12): strokes fade a few seconds after the pen lifts and go with the slide.
 
   private onInk(event: TouchEvent): void {
+    if (this.laserOn) {
+      this.onLaser(event);
+      return;
+    }
     if (!this.inkOn || event.touches.length === 0) {
       return;
     }
@@ -425,16 +460,35 @@ export struct PresentationView {
     }
   }
 
+  /** The laser (LRN-11): a red dot while touching and a trail that fades; nothing is kept. */
+  private onLaser(event: TouchEvent): void {
+    if (event.touches.length === 0) {
+      return;
+    }
+    const t = event.touches[0];
+    const now = Date.now();
+    if (event.type === TouchType.Down) {
+      this.laserDown = true;
+      this.laser.push(new LaserPoint(t.x, t.y, now, true));
+      this.startFade();
+    } else if (event.type === TouchType.Move) {
+      this.laser.push(new LaserPoint(t.x, t.y, now, false));
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      this.laserDown = false;
+    }
+  }
+
   private startFade(): void {
     clearInterval(this.fadeTimer);
     this.fadeTimer = setInterval(() => {
       const now = Date.now();
       this.strokes = this.strokes.filter((s: TempStroke) => s.endedAt === 0 || now - s.endedAt < this.fadeMs);
+      this.laser = this.laser.filter((p: LaserPoint) => now - p.at < LASER_FADE_MS);
       this.drawInk();
-      if (this.strokes.length === 0) {
+      if (this.strokes.length === 0 && this.laser.length === 0 && !this.laserDown) {
         clearInterval(this.fadeTimer);
       }
-    }, 80);
+    }, 30);
   }
 
   private drawInk(): void {
@@ -458,11 +512,41 @@ export struct PresentationView {
       }
       ctx.stroke();
     }
+    this.drawLaser(ctx, now);
     ctx.globalAlpha = 1;
+  }
+
+  private drawLaser(ctx: CanvasRenderingContext2D, now: number): void {
+    ctx.lineWidth = 4;
+    for (let i = 1; i < this.laser.length; i++) {
+      const a = this.laser[i - 1];
+      const b = this.laser[i];
+      if (b.gap) {
+        continue;
+      }
+      ctx.globalAlpha = Math.max(0, 1 - (now - b.at) / LASER_FADE_MS) * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    const last = this.laser.length > 0 ? this.laser[this.laser.length - 1] : undefined;
+    if (this.laserDown && last !== undefined) {
+      ctx.fillStyle = INK_COLOR;
+      ctx.globalAlpha = 0.3;
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   private clearInk(): void {
     this.strokes = [];
+    this.laser = [];
     try {
       this.canvas.clearRect(0, 0, Math.max(1, this.frame.width), Math.max(1, this.frame.height));
     } catch (e) {

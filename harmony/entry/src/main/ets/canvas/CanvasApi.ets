@@ -1,33 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import {
-  Affine,
-  CanvasObject,
-  CommitOptions,
-  CommitResult,
-  ConnectorEnd,
   EraseFilter,
-  LayerInfo,
-  Measurement,
-  OutlineItem,
-  PenStyle,
-  PenToolM4,
-  SelectKinds,
-  Selection,
-  ShapeFit,
-  SnapResult,
-  Anchor,
-  CoreBytes,
   InkLibrary,
   InkNotebook,
   InkPage,
-  InkPoint,
-  LibraryItem,
-  LinkRef,
   PageChange,
   PageSummary,
-  Rect,
+  PenStyle,
+  PenToolM4,
+  Selection,
+  SelectKinds,
   StrokeView,
+  Rect,
   InkBlockInfo,
   LinkTarget,
   PlannerSpec,
@@ -37,32 +22,41 @@ import {
 } from 'libinkstead_ohos.so';
 
 // The M4 part of the core's API (pen and canvas), as the core exports it through napi-ohos:
-// camelCase names and lowercase string enums, the same as the M4 block of index.d.ts. The editor
-// reaches these methods through the adapters below, so an older core without M4 still opens
-// notebooks with the M1 tools, and the in-memory stub (core/StubCore.ets) implements all of it.
+// camelCase names and lowercase string enums, the same as the M4 block of index.d.ts. The
+// in-memory stub (core/StubCore.ets) implements all of it.
 
 // Types the core's M4 block of index.d.ts declares are used from there, so the app, the stub and the
 // native core share one nominal type each (ArkTS has no structural typing). The aliases keep the names
 // the canvas code was written with.
 export {
   Anchor,
+  ArtPath,
+  ArtText,
   CanvasObject,
   CommitOptions,
   CommitResult,
   ConnectorEnd,
+  DaySlot,
   EraseFilter,
+  Hotspot,
+  InkBlockInfo,
   LayerInfo,
   LineStyle,
+  LinkTarget,
   Measurement,
   MirrorAxis,
   ObjectKind,
   OutlineItem,
   PenStyle,
+  PlannerSpec,
   RulerPose,
   SelectKinds,
   Selection,
   ShapeFit,
-  SnapResult
+  SnapResult,
+  Sticker,
+  StickerPack,
+  TemplateArt
 } from 'libinkstead_ohos.so';
 
 // The M4 records the canvas, the stub and the native core pass around (declared in index.d.ts).

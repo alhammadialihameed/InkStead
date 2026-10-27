@@ -38,6 +38,8 @@ export class InkLibrary {
   createNotebookIn(parent: string, title: string): LibraryItem;
   /** Links to the item in other notes are updated. Throws when the name is taken. */
   renameItem(path: string, newName: string): LibraryItem;
+  /** Renames a note still named `untitled` (or `untitled (N)`) after its first heading; null when the name stays. */
+  titleFromHeading(path: string, untitled: string): LibraryItem | null;
   /** Links are updated; a taken name gets ' (2)'. */
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies a file into the library; .md, .markdown and .txt become notes. */
@@ -298,6 +300,7 @@ export class InkPage {
   selectLasso(polygon: number[]): string[];
   /** Call once when the lasso gesture ends; each call is one undo step. */
   transform(ids: string[], m: Affine): PageChange;
+  /** Deletes strokes and (M4) objects by id; locked objects stay. One undo step. */
   delete(ids: string[]): PageChange;
   undo(): PageChange;
   redo(): PageChange;
@@ -720,6 +723,8 @@ export interface TaskItem {
   tags: string[];
   projects: string[];
   contexts: string[];
+  /** For notebook checkboxes: the checkbox object, for InkPage.toggleCheckbox. */
+  objectId?: string | null;
 }
 
 export interface TaskFilter {
@@ -1044,7 +1049,7 @@ export interface InkPage {
   addObject(json: string): CanvasObject;
   /** patch: JSON merge patch. */
   updateObject(id: string, patch: string): PageChange;
-  /** cell: 'rowId,colId' for a table cell. */
+  /** cell: 'rowId:colId' for a table cell. */
   objectText(id: string, cell: string | null): string;
   /** start and len in UTF-16 units. */
   editObjectText(id: string, cell: string | null, start: number, len: number, text: string): PageChange;

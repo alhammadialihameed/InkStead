@@ -10,6 +10,7 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
 import { IntentRouter } from '../capture/IntentRouter';
+import { InkBlockSetup } from '../inkblock/InkBlockSetup';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 
 const DOMAIN = 0x0000;
@@ -25,6 +26,8 @@ export default class EntryAbility extends UIAbility {
     CloudAuth.handleUri(this.context, want.uri);
     // M6: quick capture, shortcuts, inkstead:// links and reminder actions.
     IntentRouter.handle(want);
+    // M4: handwriting blocks in Markdown notes (MD-18).
+    InkBlockSetup.register(this.context);
   }
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */

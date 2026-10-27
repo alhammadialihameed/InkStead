@@ -164,6 +164,7 @@
     <string name="kb_capture_locked">Locked: only what you write now</string>
     <string name="kb_capture_locked_body">Your other notes stay hidden until you unlock.</string>
     <string name="kb_capture_write">Write</string>
+    <string name="kb_capture_photo">Photo</string>
     <string name="kb_capture_type">Type</string>
     <string name="kb_capture_open_in_app">Open in Inkstead</string>
     <string name="kb_capture_failed">Could not start a capture</string>

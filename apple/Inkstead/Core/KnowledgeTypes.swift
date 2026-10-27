@@ -171,6 +171,8 @@ struct TaskEntry: Hashable, Identifiable {
     var tags: [String]
     var projects: [String]
     var contexts: [String]
+    /// For notebook tasks, the checkbox object on the page (M4).
+    var objectID: String? = nil
 }
 
 struct TaskQuery: Hashable, Codable {

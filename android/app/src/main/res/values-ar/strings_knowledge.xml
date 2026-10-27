@@ -164,6 +164,7 @@
     <string name="kb_capture_locked">مقفل: ما تكتبه الآن فقط</string>
     <string name="kb_capture_locked_body">تبقى ملاحظاتك الأخرى مخفية حتى تفتح القفل.</string>
     <string name="kb_capture_write">كتابة باليد</string>
+    <string name="kb_capture_photo">صورة</string>
     <string name="kb_capture_type">كتابة</string>
     <string name="kb_capture_open_in_app">فتح في Inkstead</string>
     <string name="kb_capture_failed">تعذر بدء الالتقاط</string>

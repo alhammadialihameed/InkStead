@@ -5,10 +5,8 @@ import { InkNotebook, InkPage, InkPoint, PageChange, Rect, StrokeView } from 'li
 import {
   allKinds,
   CanvasNotebook,
-  canvasNotebookOf,
   CanvasObject,
   CanvasPage,
-  canvasPageOf,
   changeM4,
   emptySelection,
   filterActive,
@@ -88,10 +86,10 @@ class Fixture {
     const library = samples ? StubLibrary.withSamples() : new StubLibrary();
     const created = library.createNotebook('Canvas');
     this.book = library.openNotebook(created.id);
-    this.canvasBook = canvasNotebookOf(this.book) as CanvasNotebook;
+    this.canvasBook = this.book;
     this.pageId = this.book.pages()[0].id;
     this.ink = this.book.openPage(this.pageId);
-    this.page = canvasPageOf(this.ink) as CanvasPage;
+    this.page = this.ink;
   }
 }
 
@@ -114,9 +112,8 @@ export default function canvasTest() {
   describe('CanvasApi', () => {
     it('findsTheM4MethodsOnTheStub', 0, () => {
       const f = new Fixture(false);
-      expect(f.page !== undefined).assertTrue();
-      expect(f.canvasBook !== undefined).assertTrue();
-      expect(canvasPageOf(undefined) === undefined).assertTrue();
+      expect(typeof f.page.commit === 'function').assertTrue();
+      expect(typeof f.canvasBook.layers === 'function').assertTrue();
     });
 
     it('fillsMissingObjectListsOfAnOldCore', 0, () => {

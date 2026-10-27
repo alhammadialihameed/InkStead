@@ -309,6 +309,10 @@
       "value": "Volgende dag"
     },
     {
+      "name": "kn_capture_photo",
+      "value": "Foto"
+    },
+    {
       "name": "kn_next_month",
       "value": "Volgende maand"
     },

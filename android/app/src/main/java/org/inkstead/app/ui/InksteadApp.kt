@@ -576,6 +576,9 @@ private fun placeTitle(place: Place): String = when (place) {
  * from other devices reach the open pages, and the page on screen is the position other
  * devices can continue from (SYN-11).
  */
+/** How often an open notebook looks for ink from other devices while sync is on. */
+private const val REMOTE_POLL_MS = 1_000L
+
 @Composable
 private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClose: () -> Unit) {
     val controller = remember(doc.id) { runCatching { repository.openEditor(doc.id) }.getOrNull() }
@@ -597,6 +600,15 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
         }
     }
     LaunchedEffect(controller, repository.settingsRevision) { controller?.presetsChanged() }
+    // The open pages also look for ink from other devices once a second, so it shows even when a
+    // change event does not reach this screen.
+    val syncing = repository.syncStatus.state != org.inkstead.app.library.SyncState.Off
+    LaunchedEffect(controller, syncing) {
+        while (controller != null && syncing) {
+            kotlinx.coroutines.delay(REMOTE_POLL_MS)
+            controller.pollRemote()
+        }
+    }
     if (controller == null) {
         BackHandler(onBack = onClose)
         PlaceholderScreen(text = stringResource(R.string.library_error))

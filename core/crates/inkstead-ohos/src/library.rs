@@ -416,6 +416,21 @@ impl InkLibrary {
         })
     }
 
+    /// Renames a note that still has its "Untitled" name after its first
+    /// heading; `None` when the name stays.
+    #[napi]
+    pub fn title_from_heading(
+        &self,
+        path: String,
+        untitled: String,
+    ) -> Result<Option<LibraryItem>> {
+        self.with(|lib| {
+            lib.title_from_heading(&path, &untitled)
+                .map(|item| item.map(Into::into))
+                .map_err(to_js_error)
+        })
+    }
+
     #[napi]
     pub fn move_item(&self, path: String, new_parent: String) -> Result<LibraryItem> {
         self.with(|lib| {

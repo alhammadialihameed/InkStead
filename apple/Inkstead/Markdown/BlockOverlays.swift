@@ -931,7 +931,7 @@ final class InkOverlayView: BlockOverlayView {
         if ref.editable, let make = InkBlockHost.makeEditor {
             let request = InkBlockRequest(notePath: context.notePath, svgPath: ref.svgPath, inkjPath: ref.inkjPath, width: width)
             if hosting == nil {
-                let controller = UIHostingController(rootView: make(request))
+                let controller = UIHostingController(rootView: make(request, context.library))
                 controller.view.backgroundColor = .clear
                 addSubview(controller.view)
                 hosting = controller

@@ -669,7 +669,7 @@ impl InkPage {
 
     #[napi]
     /// The plain text of a text box, link, checkbox label or table cell
-    /// (`cell` as `row,col` ids).
+    /// (`cell` as `row:col` ids).
     pub fn object_text(&self, id: String, cell: Option<String>) -> Result<String> {
         Ok(self.editor().object_text(&id, cell.as_deref()).js()?)
     }

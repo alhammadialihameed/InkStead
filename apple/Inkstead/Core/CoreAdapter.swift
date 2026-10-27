@@ -419,6 +419,10 @@ extension CoreLibraryBackend {
         try LibraryEntry(library.renameItem(path: path, newName: newName))
     }
 
+    func titleFromHeading(_ path: String, untitled: String) throws -> LibraryEntry? {
+        try library.titleFromHeading(path: path, untitled: untitled).map(LibraryEntry.init)
+    }
+
     func move(_ path: String, to newParent: String) throws -> LibraryEntry {
         try LibraryEntry(library.moveItem(path: path, newParent: newParent))
     }

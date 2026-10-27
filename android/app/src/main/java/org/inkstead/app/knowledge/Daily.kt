@@ -55,6 +55,7 @@ import org.inkstead.app.tasks.MonthGrid
 import org.inkstead.app.tasks.Reminders
 import org.inkstead.app.tasks.TaskGroups
 import org.inkstead.app.tasks.TaskRow
+import org.inkstead.app.tasks.setTaskDone
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -162,7 +163,7 @@ fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                     today = today,
                     onToggle = {
                         scope.launch {
-                            runCatching { repository.know { setTaskDone(task.id, !task.done) } }
+                            runCatching { repository.setTaskDone(task, !task.done) }
                             repository.changed()
                             revision++
                             Reminders.reschedule(context)

@@ -94,9 +94,8 @@ final class TasksModel {
     // MARK: Changes
 
     func setDone(_ task: TaskEntry, _ done: Bool) {
-        guard let knowledge = library.knowledge else { return }
         do {
-            if let updated = try knowledge.setTaskDone(task.id, done: done),
+            if let updated = try NotebookTasks.setDone(task, done, library: library),
                let index = tasks.firstIndex(where: { $0.id == task.id }) {
                 tasks[index] = updated
             }

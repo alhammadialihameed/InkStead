@@ -114,7 +114,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
 
     fun setDone(task: TaskItem, done: Boolean) {
         scope.launch {
-            val ok = runCatching { repository.know { setTaskDone(task.id, done) } }.isSuccess
+            val ok = runCatching { repository.setTaskDone(task, done) }.isSuccess
             repository.changed()
             revision++
             if (!ok) {
@@ -123,7 +123,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             }
             Reminders.reschedule(context)
             if (done && snackbar.showSnackbar(checkedOff, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                runCatching { repository.know { setTaskDone(task.id, false) } }
+                runCatching { repository.setTaskDone(task.copy(done = true), false) }
                 repository.changed()
                 revision++
             }

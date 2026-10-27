@@ -396,13 +396,14 @@ object CanvasPainter {
             canvas.drawRect(dst, p.fill)
             return
         }
-        val crop = m["crop"] as? Map<*, *>
-        val srcRect = crop?.let {
+        // The crop is [x, y, w, h] in fractions of the image (ink-format.md).
+        val crop = (m["crop"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { it.size == 4 }
+        val srcRect = crop?.let { (cx, cy, cw, ch) ->
             android.graphics.Rect(
-                ((it["x"] as? Number)?.toFloat()?.times(bmp.width))?.toInt() ?: 0,
-                ((it["y"] as? Number)?.toFloat()?.times(bmp.height))?.toInt() ?: 0,
-                ((((it["x"] as? Number)?.toFloat() ?: 0f) + ((it["w"] as? Number)?.toFloat() ?: 1f)) * bmp.width).toInt(),
-                ((((it["y"] as? Number)?.toFloat() ?: 0f) + ((it["h"] as? Number)?.toFloat() ?: 1f)) * bmp.height).toInt(),
+                (cx * bmp.width).toInt(),
+                (cy * bmp.height).toInt(),
+                ((cx + cw) * bmp.width).toInt(),
+                ((cy + ch) * bmp.height).toInt(),
             )
         }
         p.image.alpha = (((m["opacity"] as? Number)?.toFloat() ?: 1f) * 255).toInt().coerceIn(0, 255)

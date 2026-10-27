@@ -259,7 +259,8 @@ struct Index {
         onClose: () => {
           this.openNotebook = '';
           this.openNotebookPage = '';
-        }
+        },
+        onOpenPath: (path: string, pageId: string) => this.openLinked(path, pageId)
       })
     } else if (this.openDocument.length > 0) {
       DocumentView({
@@ -435,6 +436,19 @@ struct Index {
       return;
     }
     this.openItem(item, line);
+  }
+
+  /** A link on a notebook page to another notebook, a page in it, a note or a document (PAG-12). */
+  private openLinked(path: string, pageId: string): void {
+    const item = LibraryApi.of(getContext(this)).find(path);
+    if (item === undefined) {
+      this.toast($r('app.string.toast_failed'));
+      return;
+    }
+    // The open notebook closes first, so the next editor starts fresh.
+    this.openNotebook = '';
+    this.openNotebookPage = '';
+    setTimeout(() => this.openItem(item, -1, pageId), 0);
   }
 
   /** A link from one note to another: Back returns to the first note. */

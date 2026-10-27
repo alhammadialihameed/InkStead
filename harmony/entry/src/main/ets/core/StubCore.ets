@@ -2510,6 +2510,26 @@ export function stubConfirmCode(): string {
   return `${Math.floor(Math.random() * 1000000)}`.padStart(6, '0');
 }
 
+/** The text of the first line when it is an ATX heading (after front matter). */
+function firstHeading(text: string): string | undefined {
+  let lines = text.replace(/^\uFEFF/, '').split('\n');
+  if (lines.length > 0 && lines[0].trim() === '---') {
+    const end = lines.findIndex((l: string, i: number) => i > 0 && (l.trim() === '---' || l.trim() === '...'));
+    lines = end < 0 ? [] : lines.slice(end + 1);
+  }
+  const first = lines.find((l: string) => l.trim().length > 0);
+  const m = first === undefined ? null : /^\s*#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?\s*$/.exec(first);
+  const title = m === null || m[1] === undefined ? '' : m[1].trim();
+  return title.length > 0 ? title : undefined;
+}
+
+/** `untitled` or `untitled (N)`, ignoring case. */
+function isUntitled(stem: string, untitled: string): boolean {
+  const s = stem.toLowerCase();
+  const u = untitled.trim().toLowerCase();
+  return u.length > 0 && (s === u || (s.startsWith(u + ' (') && /^ \(\d+\)$/.test(s.substring(u.length))));
+}
+
 export class StubLibrary implements InkLibrary, CanvasLibrary {
   private books: StubNotebook[] = [];
   /** M4: notebooks from withSamples get a sample text box and shape on every page. */
@@ -3086,7 +3106,9 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     }
   }
 
-  // M4: links, whiteboards, stickers, planners and handwriting blocks
+  // --- M4 ---
+  // Links, whiteboards, stickers, planners and handwriting blocks: the InkLibrary calls of the M4
+  // block of index.d.ts.
 
   resolveInkLink(target: string, fromPath: string): LinkTarget {
     const t = target.replace(/^\[\[/, '').replace(/\]\]$/, '').trim();
@@ -3219,6 +3241,22 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     this.blocks.get(inkjPath)?.setFirstPageSize(width, height);
   }
 
+  /** A sticker's vector art; the stub draws a rounded square with its name. */
+  stickerArt(packId: string, stickerId: string, size: number): TemplateArt {
+    const r = size / 2;
+    const outline: number[] = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      outline.push(r + Math.cos(a) * r * 0.9, r + Math.sin(a) * r * 0.9);
+    }
+    return {
+      paths: [{ outline: outline, color: '#F2B705FF', fill: true }],
+      texts: [{ x: r, y: r, size: size / 6, text: stickerId, weight: 600, align: 'center', rtl: false }],
+      hotspots: [],
+      slots: []
+    };
+  }
+
   private customSticker(name: string, packId: string, kind: string): Sticker {
     const id = newId('k');
     if (this.packs.find((p: StickerPack) => p.id === packId) === undefined) {
@@ -3228,6 +3266,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return { id: id, name: name, keywords: [], kind: kind, path: '' };
   }
 
+  // --- end M4 ---
+
   private notify(kind: ChangeKind): void {
     const observer = this.observer;
     if (observer === null) {
@@ -3235,6 +3275,19 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     }
     const change: LibraryChange = { kind: kind, path: null };
     observer(change);
+  }
+
+  /** A note still called `untitled` (or `untitled (2)`) takes its first heading as its name. */
+  titleFromHeading(path: string, untitled: string): LibraryItem | null {
+    if (!this.tree.has(path) || this.tree.get(path).kind !== 'note') {
+      return null;
+    }
+    const stem = baseName(path).replace(/\.md$/i, '');
+    const heading = firstHeading(this.tree.get(path).text);
+    if (!isUntitled(stem, untitled) || heading === undefined || isUntitled(heading, untitled)) {
+      return null;
+    }
+    return this.renameItem(path, heading.replace(/[\\/:*?"<>|]/g, '-'));
   }
 
   // --- M6 ---
