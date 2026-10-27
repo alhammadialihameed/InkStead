@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The M4 sheets, dialogs and pickers of the notebook editor, in one modifier
+/// so the editor view only adds one line.
+struct CanvasEditorSheets: ViewModifier {
+    @Bindable var model: NotebookEditorModel
+
+    private var sheetBinding: Binding<CanvasSheet?> {
+        Binding(
+            get: { model.canvasSheet.flatMap { $0 == .files ? nil : $0 } },
+            set: { model.canvasSheet = $0 }
+        )
+    }
+
+    private var filesBinding: Binding<Bool> {
+        Binding(get: { model.canvasSheet == .files }, set: { if !$0 { model.canvasSheet = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: sheetBinding) { sheet in
+                Group {
+                    switch sheet {
+                    case .shapes:
+                        ShapePanel(model: model)
+                            .presentationDetents([.medium, .large])
+                    case .stickers:
+                        StickerSheet(model: model)
+                            .presentationDetents([.medium, .large])
+                    case .photos:
+                        PhotoPicker { data, ext in model.insertImage(data: data, ext: ext) }
+                            .ignoresSafeArea()
+                    case .camera:
+                        CameraPicker { data, ext in model.insertImage(data: data, ext: ext) }
+                            .ignoresSafeArea()
+                    case .link:
+                        LinkPickerSheet(model: model)
+                    case .linkedFrom:
+                        LinkedFromSheet(model: model)
+                            .presentationDetents([.medium, .large])
+                    case .export:
+                        ExportSheet(model: model)
+                    case .restyle:
+                        RestyleSheet(model: model)
+                            .presentationDetents([.medium])
+                    case .moveToPage:
+                        MoveToPageSheet(model: model)
+                            .presentationDetents([.medium, .large])
+                    case .eraseAll:
+                        EraserFilterSheet(model: model)
+                            .presentationDetents([.medium, .large])
+                    case .crop(let id):
+                        CropSheet(model: model, objectID: id)
+                    case .altText(let id):
+                        AltTextSheet(model: model, objectID: id)
+                            .presentationDetents([.medium])
+                    case .files:
+                        EmptyView()
+                    }
+                }
+                .inkThemed()
+            }
+            .fileImporter(isPresented: filesBinding, allowedContentTypes: [.image]) { result in
+                guard case .success(let url) = result else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url) {
+                    model.insertImage(data: data, ext: url.pathExtension)
+                }
+            }
+            .confirmationDialog(
+                model.pendingEvent?.title ?? "",
+                isPresented: Binding(get: { model.pendingEvent != nil }, set: { if !$0 { model.pendingEvent = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button(CanvasL10n.tr("Put on page")) {
+                    if let event = model.pendingEvent { model.putOnPage(event) }
+                    model.pendingEvent = nil
+                }
+                Button(CanvasL10n.tr("Cancel"), role: .cancel) { model.pendingEvent = nil }
+            } message: {
+                Text(canvas: "Calendar events are shown here, not saved in the notebook. Put on page makes a text box you keep.")
+            }
+    }
+}
+
+/// The page menu's M4 part: read mode, lock, links, export, planner.
+struct CanvasPageMenu: View {
+    @Bindable var model: NotebookEditorModel
+    let page: InkPageInfo
+
+    var body: some View {
+        Section {
+            Button(model.readMode ? CanvasL10n.tr("Leave read mode") : CanvasL10n.tr("Read mode"), systemImage: "book") {
+                model.setReadMode(!model.readMode)
+            }
+            .accessibilityIdentifier("editor.readMode")
+            Toggle(isOn: Binding(get: { model.opensInRead }, set: { model.setOpensInRead($0) })) {
+                Label { Text(canvas: "Open in read mode") } icon: { Image(systemName: "book.closed") }
+            }
+            Button(page.locked ? CanvasL10n.tr("Unlock page") : CanvasL10n.tr("Lock page"), systemImage: page.locked ? "lock.open" : "lock") {
+                model.togglePageLock()
+            }
+            .accessibilityIdentifier("editor.lockPage")
+        }
+        Section {
+            Button(CanvasL10n.format("Linked from (%lld)", model.linkedFrom.count), systemImage: "link") {
+                model.canvasSheet = .linkedFrom
+            }
+            Button(CanvasL10n.tr("Export as PDF"), systemImage: "square.and.arrow.up") {
+                model.canvasSheet = .export
+            }
+            .accessibilityIdentifier("editor.exportPDF")
+            if page.isWhiteboard {
+                Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") { model.fitContent() }
+            }
+        }
+        if model.isPlanner {
+            Section {
+                Button(CanvasL10n.tr("Today"), systemImage: "calendar") { model.goToToday() }
+                PlannerCalendarMenu(model: model)
+            }
+        }
+    }
+}

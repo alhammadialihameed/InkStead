@@ -68,6 +68,7 @@ fn kind_code(kind: ItemKind) -> i64 {
         ItemKind::Notebook => 1,
         ItemKind::Note => 2,
         ItemKind::File => 3,
+        ItemKind::InkBlock => 3,
     }
 }
 

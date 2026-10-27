@@ -1,0 +1,1095 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Affine, InkPoint, PenTool, Rect, StrokeStyle, StrokeView } from 'libinkstead_ohos.so';
+import { adjustShape, panelShape, recognizeShape } from './CanvasBridge';
+import {
+  CanvasObject,
+  CanvasTool,
+  CommitOptions,
+  emptySelection,
+  EraseFilter,
+  Hotspot,
+  PageChangeM4,
+  PenStyle,
+  penStyle,
+  Selection,
+  selectionSize,
+  ShapeFit,
+  StrokeViewM4
+} from './CanvasApi';
+import { linkTargetOf, parseJson } from './CanvasObjects';
+import { CanvasSession } from './CanvasSession';
+import {
+  compose,
+  crossPageShift,
+  flipAbout,
+  HandleId,
+  hitHandle,
+  identity,
+  isIdentity,
+  pageDropDirection,
+  rectOf,
+  rectPolygon,
+  rotationAbout,
+  rotationAngle,
+  scaleForHandle,
+  selectionBounds,
+  transformRect
+} from './SelectionMath';
+import { dragRect } from './ShapeCatalog';
+import { ALL_PENS, ToolSettings } from './ToolSettings';
+import { alongRuler, LaserTrail, mirrorPoints, rulerCorners, spaceDelta, TapeState } from './ToolsMath';
+
+// The drawing pointer of the canvas as a state machine without UI: what a pen (or mouse, or a
+// drawing finger) does with each tool, from pen-down to pen-up. PageCanvas turns touch events
+// into page points and draws what this holds; this decides and calls the core. Pure code, so the
+// whole flow runs against the stub in the Node tests.
+
+/** What the pointer is doing between down and up. */
+export type InputMode = 'none' | 'ink' | 'panel' | 'erase' | 'lasso' | 'drag' | 'connector' | 'laser' | 'space' |
+  'tap';
+
+/** Messages for the user; PageCanvas maps them to strings. */
+export type CanvasToast = 'layerBlocked' | 'pageLocked' | 'readMode' | 'scribbled' | 'measured' | 'nothingToMeasure' |
+  'lockedSkipped';
+
+/** What the canvas needs from the editor: the M1 stroke calls as a fallback and the M4 session. */
+export interface InkHost {
+  strokes: StrokeView[];
+  canvas: CanvasSession;
+  addStroke(style: StrokeStyle, points: InkPoint[]): StrokeView | undefined;
+  erase(path: InkPoint[], radius: number, partial: boolean): void;
+  selectLasso(polygon: number[]): string[];
+  transform(ids: string[], m: Affine): string[];
+  /** Deletes strokes and objects by id (one undo step). */
+  deleteStrokes(ids: string[]): void;
+}
+
+let clipboard: string = '';
+
+/** The canvas clipboard: an org.inkstead.inkj fragment, shared by every open notebook. */
+export function canvasClipboard(): string {
+  return clipboard;
+}
+
+export function setCanvasClipboard(fragment: string): void {
+  clipboard = fragment;
+}
+
+/** A tap moves less than this many view units and lasts less than this. */
+const TAP_MS = 300;
+/** The pen must stay this still (pt) for hold-to-snap. */
+const HOLD_STILL_PT = 2;
+/** Default text box width in pt. */
+const TEXT_BOX_W = 240;
+
+/** The kind of ink a stroke is, for the eraser filter and selection (PEN-12). */
+export function strokeKind(s: StrokeViewM4): string {
+  const tool = s.style.tool as string;
+  if (tool === 'highlighter') {
+    return 'highlights';
+  }
+  if (tool === 'tape') {
+    return 'tape';
+  }
+  if (s.shape !== undefined && s.shape !== null && s.shape.length > 0) {
+    return 'shapes';
+  }
+  return 'ink';
+}
+
+/** True when the eraser filter lets this stroke be erased. No kind ticked means every kind. */
+export function strokeMatches(s: StrokeViewM4, f: EraseFilter): boolean {
+  const anyKind = f.ink || f.highlights || f.shapes || f.tape;
+  if (anyKind) {
+    const k = strokeKind(s);
+    const ok = (k === 'ink' && f.ink) || (k === 'highlights' && f.highlights) || (k === 'shapes' && f.shapes) ||
+      (k === 'tape' && f.tape);
+    if (!ok) {
+      return false;
+    }
+  }
+  if (f.color !== undefined && f.color !== null && f.color.length > 0 &&
+    s.style.color.substring(0, 7).toUpperCase() !== f.color.substring(0, 7).toUpperCase()) {
+    return false;
+  }
+  if (f.layer !== undefined && f.layer !== null && f.layer.length > 0 && s.layer !== f.layer) {
+    return false;
+  }
+  return true;
+}
+
+/** The selection of what a change added (the new ids after a move, paste or duplicate). */
+export function selectionOfChange(change: PageChangeM4): Selection {
+  const sel = emptySelection();
+  sel.strokes = change.added.map((s: StrokeView) => s.id);
+  sel.objects = change.addedObjects.map((o: CanvasObject) => o.id);
+  return sel;
+}
+
+/** A stroke as an M4 view; strokes from an M1 core get the main layer and no z. */
+export function asM4(s: StrokeView): StrokeViewM4 {
+  return s as StrokeViewM4;
+}
+
+export class CanvasInput {
+  host: InkHost;
+  settings: ToolSettings;
+
+  // Set by the canvas before each pen-down.
+  tool: string = 'ballpoint';
+  color: string = '#1A1A1AFF';
+  width: number = 2.2;
+  eraserPartial: boolean = false;
+  eraserRadius: number = 8;
+  /** How far a tap may move, in pt at the current zoom. */
+  tapReach: number = 4;
+  /** Hit radius of handles and anchors in pt at the current zoom. */
+  handleReach: number = 10;
+  /** Gap of the rotation handle above the box in pt at the current zoom. */
+  rotateGap: number = 24;
+  pageW: number = 595.28;
+  pageH: number = 841.89;
+
+  mode: InputMode = 'none';
+  points: InkPoint[] = [];
+  style: PenStyle = penStyle('ballpoint', '#1A1A1AFF', 2.2);
+  /** The shape the stroke snapped to (hold-to-snap or a panel shape), shown instead of the ink. */
+  fit: ShapeFit | undefined = undefined;
+  lassoPoly: number[] = [];
+  lassoRect: Rect | undefined = undefined;
+
+  selection: Selection = emptySelection();
+  /** The selection box before the drag in progress. */
+  box: Rect | undefined = undefined;
+  dragMatrix: Affine = identity();
+  handle: HandleId = 'none';
+  /** The rotation in progress, for the angle label. */
+  rotationDeg: number = 0;
+  /** Strokes hidden on the dry layer: being dragged, or about to be erased. */
+  hidden: Set<string> = new Set();
+
+  connectorFrom: string[] = [];
+  connectorFromId: string = '';
+  connectorTo: number[] = [];
+  spaceY0: number = 0;
+  spaceY1: number = 0;
+
+  laser: LaserTrail = new LaserTrail();
+  tape: TapeState = new TapeState();
+
+  onToast: (key: CanvasToast, arg: string) => void = () => {
+  };
+  onSelection: () => void = () => {
+  };
+  /** Open the text editor for a text box or table cell. */
+  onOpenObject: (o: CanvasObject) => void = () => {
+  };
+  onFollowLink: (target: string, o: CanvasObject | undefined) => void = () => {
+  };
+  /** A planner hotspot was tapped: open that page (PAG-22). */
+  onOpenPage: (pageId: string) => void = () => {
+  };
+  /** Planner links of the page's computed template. */
+  hotspots: Hotspot[] = [];
+  /** A lasso tap on an empty spot (the canvas offers Paste there). */
+  onEmptyTap: (x: number, y: number) => void = () => {
+  };
+  /** The dry layer must redraw (tape opened, hidden set changed). */
+  onRedrawDry: () => void = () => {
+  };
+  /** Id of the page before (-1) or after (1) the open one, or '' at the ends of the notebook. */
+  neighborPage: (direction: number) => string = () => '';
+
+  private downX: number = 0;
+  private downY: number = 0;
+  private downAt: number = 0;
+  private moved: boolean = false;
+  private stillX: number = 0;
+  private stillY: number = 0;
+  private stillSince: number = 0;
+  private holdTried: boolean = false;
+
+  constructor(host: InkHost, settings: ToolSettings) {
+    this.host = host;
+    this.settings = settings;
+  }
+
+  get session(): CanvasSession {
+    return this.host.canvas;
+  }
+
+  /** Pens that write strokes, tape included. */
+  isWritingTool(): boolean {
+    return ALL_PENS.indexOf(this.tool) >= 0 || this.tool === 'tape' || this.tool === 'shape';
+  }
+
+  hasSelection(): boolean {
+    return selectionSize(this.selection) > 0;
+  }
+
+  // Pointer
+
+  down(p: InkPoint, nowMs: number): void {
+    this.reset();
+    this.downX = p.x;
+    this.downY = p.y;
+    this.downAt = nowMs;
+    this.moved = false;
+    this.stillX = p.x;
+    this.stillY = p.y;
+    this.stillSince = nowMs;
+    this.holdTried = false;
+    const s = this.session;
+    const locked = s.available && s.pageLocked;
+    if (s.readMode || locked) {
+      // Read mode and locked pages: the pen only taps (links, tape, checkboxes).
+      this.mode = this.tool === 'laser' ? 'laser' : 'tap';
+      if (this.mode === 'laser') {
+        this.laser.add(p.x, p.y, nowMs);
+      }
+      return;
+    }
+    switch (this.tool) {
+      case 'lasso':
+        this.startLasso(p);
+        return;
+      case 'eraser':
+        this.mode = 'erase';
+        this.points.push(p);
+        return;
+      case 'laser':
+        this.mode = 'laser';
+        this.laser.trail = this.settings.laserTrail;
+        this.laser.fadeMs = this.settings.laserFadeMs;
+        this.laser.add(p.x, p.y, nowMs);
+        return;
+      case 'space':
+        this.mode = 'space';
+        this.spaceY0 = p.y;
+        this.spaceY1 = p.y;
+        return;
+      case 'connector':
+        this.startConnector(p);
+        return;
+      case 'text':
+      case 'measure':
+        this.mode = 'tap';
+        return;
+      default:
+        break;
+    }
+    if (this.isWritingTool() && s.available && s.activeLayerBlocked()) {
+      this.mode = 'tap';
+      return;
+    }
+    this.style = this.styleFor();
+    this.points.push(p);
+    if (this.tool === 'shape' && this.settings.shapeKind !== 'auto') {
+      this.mode = 'panel';
+      this.fit = panelShape(this.settings.shapeKind, rectOf(p.x, p.y, p.x, p.y));
+      return;
+    }
+    this.mode = 'ink';
+  }
+
+  move(p: InkPoint, nowMs: number): void {
+    if (Math.hypot(p.x - this.downX, p.y - this.downY) > this.tapReach) {
+      this.moved = true;
+    }
+    switch (this.mode) {
+      case 'ink':
+        this.moveInk(p, nowMs);
+        break;
+      case 'panel':
+        this.fit = panelShape(this.settings.shapeKind, dragRect(this.downX, this.downY, p.x, p.y, false));
+        break;
+      case 'erase':
+        this.addErasePoint(p);
+        break;
+      case 'lasso':
+        if (this.lassoRect !== undefined) {
+          this.lassoRect = rectOf(this.downX, this.downY, p.x, p.y);
+        } else {
+          this.lassoPoly.push(p.x, p.y);
+        }
+        break;
+      case 'drag':
+        this.moveDrag(p);
+        break;
+      case 'connector':
+        this.connectorTo = [p.x, p.y];
+        break;
+      case 'laser':
+        this.laser.add(p.x, p.y, nowMs);
+        break;
+      case 'space':
+        this.spaceY1 = p.y;
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Called on a timer while the pen is down: after holding still for the hold delay, the stroke
+   * snaps to a shape (PEN-18). True when the shape changed and the wet layer must redraw.
+   */
+  tick(nowMs: number): boolean {
+    if (this.mode !== 'ink' || this.fit !== undefined || this.holdTried || !this.settings.holdForShape) {
+      return false;
+    }
+    if (nowMs - this.stillSince < this.settings.holdDelayMs || this.points.length < 3) {
+      return false;
+    }
+    this.holdTried = true;
+    if (this.style.tool === 'tape' || this.style.tool === 'calligraphy' || this.style.tool === 'brush' ||
+      this.style.tool === 'softpaint') {
+      return false;
+    }
+    const fit = recognizeShape(this.style, this.points, false);
+    if (fit === undefined) {
+      return false;
+    }
+    this.fit = fit;
+    return true;
+  }
+
+  up(nowMs: number): void {
+    const tap = !this.moved && nowMs - this.downAt <= TAP_MS;
+    const mode = this.mode;
+    if (tap && (mode === 'tap' || mode === 'ink' || mode === 'lasso' || mode === 'panel')) {
+      const handled = this.tap(this.downX, this.downY);
+      if (handled || mode === 'tap' || mode === 'lasso') {
+        this.finish();
+        return;
+      }
+    }
+    switch (mode) {
+      case 'ink':
+        this.finishInk();
+        break;
+      case 'panel':
+        if (this.fit !== undefined && this.moved) {
+          this.session.addShape(this.style, this.fit);
+        }
+        break;
+      case 'erase':
+        this.finishErase();
+        break;
+      case 'lasso':
+        this.finishLasso();
+        break;
+      case 'drag':
+        this.finishDrag();
+        break;
+      case 'connector':
+        this.finishConnector();
+        break;
+      case 'space':
+        this.finishSpace();
+        break;
+      default:
+        break;
+    }
+    this.finish();
+  }
+
+  /** The pen was cancelled: drop what is in progress (ink that was written stays, PEN-01). */
+  cancel(): void {
+    if (this.mode === 'ink') {
+      this.finishInk();
+    }
+    this.finish();
+  }
+
+  // Selection
+
+  setSelection(sel: Selection): void {
+    this.selection = sel;
+    this.box = this.boundsOf(sel);
+    this.onSelection();
+    if (sel.lockedSkipped > 0) {
+      this.onToast('lockedSkipped', `${sel.lockedSkipped}`);
+    }
+  }
+
+  clearSelection(): void {
+    if (!this.hasSelection()) {
+      return;
+    }
+    this.selection = emptySelection();
+    this.box = undefined;
+    this.onSelection();
+  }
+
+  /** After undo, redo or a remote change: drop ids that are gone and recompute the box. */
+  refreshSelection(): void {
+    if (!this.hasSelection()) {
+      return;
+    }
+    const strokes = this.host.strokes;
+    const objects = this.session.objects;
+    const sel = emptySelection();
+    sel.strokes = this.selection.strokes.filter((id: string) => strokes.find((s: StrokeView) => s.id === id) !==
+      undefined);
+    sel.objects = this.selection.objects.filter((id: string) => objects.find((o: CanvasObject) => o.id === id) !==
+      undefined);
+    this.selection = sel;
+    this.box = this.boundsOf(sel);
+    if (!this.hasSelection()) {
+      this.box = undefined;
+    }
+    this.onSelection();
+  }
+
+  /** The box while dragging: moved along with the drag. */
+  boundsOf(sel: Selection): Rect | undefined {
+    if (selectionSize(sel) === 0) {
+      return undefined;
+    }
+    return selectionBounds(sel, this.host.strokes.map((s: StrokeView) => asM4(s)), this.session.objects);
+  }
+
+  /** Applies a selection-wide edit and keeps the edited items selected. */
+  applyToSelection(edit: (sel: Selection) => PageChangeM4): void {
+    const change = edit(this.selection);
+    const next = selectionOfChange(change);
+    this.setSelection(selectionSize(next) > 0 ? next : this.selection);
+  }
+
+  // Selection commands (the lasso bar, PEN-13)
+
+  copySelection(): void {
+    if (this.hasSelection()) {
+      setCanvasClipboard(this.session.copy(this.selection));
+    }
+  }
+
+  cutSelection(): void {
+    this.copySelection();
+    this.deleteSelection();
+  }
+
+  deleteSelection(): void {
+    const ids = this.selection.strokes.concat(this.selection.objects);
+    this.selection = emptySelection();
+    this.box = undefined;
+    this.onSelection();
+    if (ids.length > 0) {
+      this.host.deleteStrokes(ids);
+    }
+  }
+
+  /** Pastes the clipboard with its top left corner at a point and selects what came in. */
+  paste(x: number, y: number): void {
+    const fragment = canvasClipboard();
+    if (fragment.length === 0 || !this.session.available) {
+      return;
+    }
+    const sel = selectionOfChange(this.session.paste(fragment, x, y));
+    if (selectionSize(sel) > 0) {
+      this.setSelection(sel);
+    }
+  }
+
+  duplicateSelection(): void {
+    const box = this.box;
+    if (!this.hasSelection() || box === undefined) {
+      return;
+    }
+    const fragment = this.session.copy(this.selection);
+    const sel = selectionOfChange(this.session.paste(fragment, box.x + 16, box.y + 16));
+    if (selectionSize(sel) > 0) {
+      this.setSelection(sel);
+    }
+  }
+
+  setSelectionColor(color: string): void {
+    this.applyToSelection((sel: Selection) => this.session.setStyle(sel, color, undefined));
+  }
+
+  straightenSelection(): void {
+    this.applyToSelection((sel: Selection) => this.session.straighten(sel));
+  }
+
+  /** front, back, forward or backward */
+  arrange(op: string): void {
+    this.applyToSelection((sel: Selection) => this.session.reorder(sel, op));
+  }
+
+  /** left, center, right, top, middle or bottom */
+  align(how: string): void {
+    this.applyToSelection((sel: Selection) => this.session.align(sel, how));
+  }
+
+  /** horizontal or vertical */
+  distribute(axis: string): void {
+    this.applyToSelection((sel: Selection) => this.session.distribute(sel, axis));
+  }
+
+  groupSelection(): void {
+    const sel = this.selection;
+    if (selectionSize(sel) < 2) {
+      return;
+    }
+    this.session.group(sel);
+    this.setSelection(sel);
+  }
+
+  ungroupSelection(): void {
+    const first = this.selection.objects.length > 0 ? this.selection.objects[0] :
+      (this.selection.strokes.length > 0 ? this.selection.strokes[0] : '');
+    if (first.length > 0) {
+      this.applyToSelection((sel: Selection) => this.session.ungroup(first));
+    }
+  }
+
+  lockSelection(locked: boolean): void {
+    this.applyToSelection((sel: Selection) => this.session.setLocked(sel, locked));
+  }
+
+  flipSelection(horizontal: boolean): void {
+    const box = this.box;
+    if (box === undefined) {
+      return;
+    }
+    const m = flipAbout(horizontal, box.x + box.width / 2, box.y + box.height / 2);
+    this.applyToSelection((sel: Selection) => this.session.transform(sel, m));
+  }
+
+  /** Neatens the selected handwriting (PEN-27); amount 0 to 1. */
+  tidySelection(amount: number): void {
+    this.applyToSelection((sel: Selection) => this.session.restyle(sel, amount));
+  }
+
+  restoreSelection(): void {
+    this.applyToSelection((sel: Selection) => this.session.restoreOriginal(sel));
+  }
+
+  moveSelectionToLayer(layerId: string): void {
+    this.applyToSelection((sel: Selection) => this.session.moveToLayer(sel, layerId));
+  }
+
+  /** Inserts space above the selection (the lasso menu's "Insert space above"). */
+  insertSpaceAbove(dy: number): void {
+    const box = this.box;
+    if (box === undefined) {
+      return;
+    }
+    this.clearSelection();
+    this.session.insertSpace(Math.max(0, box.y - 1), dy, this.settings.pushToNextPage);
+  }
+
+  /** True when one of the selected objects is a connector (offers "Copy as Mermaid"). */
+  selectionHasConnectors(): boolean {
+    return this.selection.objects.some((id: string) => {
+      const o = this.session.objectById(id);
+      return o !== undefined && o.kind === 'connector';
+    });
+  }
+
+  // Previews for the wet layer
+
+  /** The live stroke points: ruled along the ruler when drawn against it. */
+  livePoints(): InkPoint[] {
+    const ruler = this.settings.ruler;
+    if (ruler !== undefined && this.points.length > 1) {
+      const ruled = alongRuler(this.points, ruler);
+      if (ruled.length > 0) {
+        return ruled;
+      }
+    }
+    return this.points;
+  }
+
+  /** Mirrored copies of the live stroke (PEN-29), each as its own point list. */
+  mirroredPoints(): InkPoint[][] {
+    const axis = this.settings.mirror;
+    if (axis === undefined || this.mode !== 'ink') {
+      return [];
+    }
+    const copies: InkPoint[][] = [];
+    const pts = this.livePoints();
+    for (let i = 0; i < pts.length; i++) {
+      const m = mirrorPoints(axis, pts[i].x, pts[i].y);
+      for (let k = 0; k * 2 + 1 < m.length; k++) {
+        if (copies.length <= k) {
+          copies.push([]);
+        }
+        const p = pts[i];
+        copies[k].push({ x: m[k * 2], y: m[k * 2 + 1], pressure: p.pressure, altitude: p.altitude,
+          azimuth: p.azimuth, tMs: p.tMs });
+      }
+    }
+    return copies;
+  }
+
+  /** True when the pen is on the ruler itself (the ruler swallows the touch). */
+  onRuler(x: number, y: number): boolean {
+    const ruler = this.settings.ruler;
+    if (ruler === undefined) {
+      return false;
+    }
+    return pointInPoly(rulerCorners(ruler), x, y);
+  }
+
+  // Internals
+
+  private styleFor(): PenStyle {
+    const set = this.settings;
+    const tool: CanvasTool = this.tool === 'shape' ? 'ballpoint' : this.tool as CanvasTool;
+    if (this.tool === 'tape') {
+      const st = penStyle('tape', set.tapeColor, set.tapeWidthPt());
+      st.pattern = set.tapePattern;
+      return st;
+    }
+    const st = penStyle(tool, this.color, this.width);
+    st.lineStyle = set.lineStyle;
+    st.nibAngle = set.nibAngle;
+    st.ratio = set.ratio;
+    if (this.tool === 'shape') {
+      st.fill = set.shapeFill.length > 0 ? set.shapeFill : null;
+      st.heads = set.heads;
+    }
+    return st;
+  }
+
+  private moveInk(p: InkPoint, nowMs: number): void {
+    if (this.fit !== undefined) {
+      // Snapped: the pen now resizes and turns the shape (PEN-18 step 3).
+      this.fit = adjustShape(this.fit, p.x, p.y);
+      return;
+    }
+    const last = this.points[this.points.length - 1];
+    if (last !== undefined && last.x === p.x && last.y === p.y) {
+      return;
+    }
+    if (this.style.tool === 'tape' && !this.settings.tapeFreehand) {
+      // Straight tape: from the start to the pen.
+      this.points = [this.points[0], p];
+    } else {
+      this.points.push(p);
+    }
+    if (Math.hypot(p.x - this.stillX, p.y - this.stillY) > HOLD_STILL_PT) {
+      this.stillX = p.x;
+      this.stillY = p.y;
+      this.stillSince = nowMs;
+      this.holdTried = false;
+    }
+  }
+
+  private finishInk(): void {
+    const s = this.session;
+    if (this.points.length === 0) {
+      return;
+    }
+    if (this.fit !== undefined) {
+      s.addShape(this.style, this.fit);
+      return;
+    }
+    if (this.tool === 'shape') {
+      // "Always shapes": every stroke becomes the shape it looks like, or stays ink.
+      const fit = recognizeShape(this.style, this.points, true);
+      if (fit !== undefined) {
+        s.addShape(this.style, fit);
+        return;
+      }
+    }
+    if (!s.available) {
+      if (this.isM1Pen(this.style.tool)) {
+        this.host.addStroke({ tool: this.style.tool as PenTool, color: this.style.color, width: this.style.width },
+          this.points);
+      }
+      return;
+    }
+    const opts: CommitOptions = {
+      scribble: this.settings.scribble && this.style.tool !== 'tape',
+      mirror: this.settings.mirror ?? null,
+      ruler: this.settings.ruler ?? null
+    };
+    const result = s.commit(this.style, this.points, opts);
+    if (result !== undefined && result.kind === 'scribble') {
+      this.onToast('scribbled', '');
+    }
+  }
+
+  private isM1Pen(tool: string): boolean {
+    return tool === 'ballpoint' || tool === 'fountain' || tool === 'pencil' || tool === 'highlighter';
+  }
+
+  private addErasePoint(p: InkPoint): void {
+    const last = this.points[this.points.length - 1];
+    if (last !== undefined && last.x === p.x && last.y === p.y) {
+      return;
+    }
+    this.points.push(p);
+    if (this.eraserPartial) {
+      return;
+    }
+    // Hide the strokes the whole-stroke eraser touched until the core confirms on pen-up.
+    const filter = this.settings.eraseFilter;
+    let changed = false;
+    for (const view of this.host.strokes) {
+      const st = asM4(view);
+      if (this.hidden.has(st.id) || !strokeMatches(st, filter)) {
+        continue;
+      }
+      const b = st.bbox;
+      const r = this.eraserRadius + st.style.width;
+      if (p.x < b.x - r || p.x > b.x + b.width + r || p.y < b.y - r || p.y > b.y + b.height + r) {
+        continue;
+      }
+      const reach = this.eraserRadius + st.style.width / 2;
+      for (let i = 0; i + 1 < st.outline.length; i += 2) {
+        if (Math.hypot(st.outline[i] - p.x, st.outline[i + 1] - p.y) <= reach) {
+          this.hidden.add(st.id);
+          changed = true;
+          break;
+        }
+      }
+    }
+    if (changed) {
+      this.onRedrawDry();
+    }
+  }
+
+  private finishErase(): void {
+    const s = this.session;
+    if (s.available) {
+      s.erase(this.points, this.eraserRadius, this.eraserPartial, this.settings.eraseFilter);
+    } else {
+      this.host.erase(this.points, this.eraserRadius, this.eraserPartial);
+    }
+  }
+
+  private startLasso(p: InkPoint): void {
+    const box = this.box;
+    if (box !== undefined && this.hasSelection()) {
+      const h = hitHandle(box, this.rotateGap, p.x, p.y, this.handleReach);
+      if (h !== 'none') {
+        this.mode = 'drag';
+        this.handle = h;
+        this.dragMatrix = identity();
+        this.rotationDeg = 0;
+        this.selection.strokes.forEach((id: string) => this.hidden.add(id));
+        this.selection.objects.forEach((id: string) => this.hidden.add(id));
+        this.onRedrawDry();
+        return;
+      }
+      this.clearSelection();
+    }
+    this.mode = 'lasso';
+    if (this.settings.lassoRect) {
+      this.lassoRect = rectOf(p.x, p.y, p.x, p.y);
+    } else {
+      this.lassoPoly = [p.x, p.y];
+    }
+  }
+
+  private moveDrag(p: InkPoint): void {
+    const box = this.box;
+    if (box === undefined) {
+      return;
+    }
+    const sx = this.downX;
+    const sy = this.downY;
+    if (this.handle === 'move') {
+      this.dragMatrix = { a: 1, b: 0, c: 0, d: 1, tx: p.x - sx, ty: p.y - sy };
+    } else if (this.handle === 'rotate') {
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      const r = rotationAngle(cx, cy, sx, sy, p.x, p.y, false);
+      this.rotationDeg = r[0];
+      this.dragMatrix = rotationAbout(r[0], cx, cy);
+    } else {
+      this.dragMatrix = scaleForHandle(box, this.handle, sx, sy, p.x, p.y);
+    }
+  }
+
+  private finishDrag(): void {
+    const m = this.dragMatrix;
+    if (isIdentity(m)) {
+      return;
+    }
+    const s = this.session;
+    if (!s.available) {
+      const ids = this.host.transform(this.selection.strokes, m);
+      const sel = emptySelection();
+      sel.strokes = ids;
+      this.setSelection(sel);
+      return;
+    }
+    const box = this.box;
+    if (this.handle === 'move' && box !== undefined) {
+      // Dragged past the top or bottom edge: the items go to the neighboring page (PEN-13).
+      const dir = pageDropDirection(transformRect(m, box), this.pageH);
+      const target = dir === 0 ? '' : this.neighborPage(dir);
+      if (target.length > 0) {
+        s.moveItemsTo(this.selection, target, compose(crossPageShift(dir, this.pageH), m));
+        this.selection = emptySelection();
+        this.box = undefined;
+        this.onSelection();
+        return;
+      }
+    }
+    // One drag is one undo step.
+    this.applyToSelection((sel: Selection) => s.transform(sel, m));
+  }
+
+  private finishLasso(): void {
+    const s = this.session;
+    let sel: Selection;
+    if (this.lassoRect !== undefined) {
+      const r = this.lassoRect;
+      if (r.width < 1 || r.height < 1) {
+        return;
+      }
+      sel = s.available ? s.selectRect(r, this.settings.lassoKinds) : this.legacyLasso(
+        rectPolygon(r.x, r.y, r.x + r.width, r.y + r.height));
+    } else {
+      if (this.lassoPoly.length < 6) {
+        return;
+      }
+      sel = s.available ? s.select(this.lassoPoly, this.settings.lassoKinds) : this.legacyLasso(this.lassoPoly);
+    }
+    this.setSelection(sel);
+  }
+
+  private legacyLasso(polygon: number[]): Selection {
+    const sel = emptySelection();
+    sel.strokes = this.host.selectLasso(polygon);
+    return sel;
+  }
+
+  private startConnector(p: InkPoint): void {
+    this.mode = 'connector';
+    this.connectorFromId = '';
+    this.connectorFrom = ['', `${p.x}`, `${p.y}`];
+    const hit = this.anchorAt(p.x, p.y);
+    if (hit.length > 0) {
+      this.connectorFromId = hit[0];
+      this.connectorFrom = [hit[1], hit[2], hit[3]];
+    }
+    this.connectorTo = [p.x, p.y];
+  }
+
+  /** [objectId, anchor, x, y] of the anchor nearest to a point, or empty. */
+  anchorAt(x: number, y: number): string[] {
+    const s = this.session;
+    for (const o of s.objectsAt(x, y)) {
+      const a = s.nearestAnchor(o.id, x, y, Math.max(o.w, Math.abs(o.h)) + this.handleReach);
+      if (a !== undefined) {
+        return [o.id, a[0], a[1], a[2]];
+      }
+    }
+    const hit = s.hit(x, y, this.handleReach);
+    for (const id of hit.strokes) {
+      const a = s.nearestAnchor(id, x, y, this.handleReach * 4);
+      if (a !== undefined) {
+        return [id, a[0], a[1], a[2]];
+      }
+    }
+    return [];
+  }
+
+  private finishConnector(): void {
+    if (!this.moved || this.connectorTo.length < 2) {
+      return;
+    }
+    const to = this.anchorAt(this.connectorTo[0], this.connectorTo[1]);
+    const toId = to.length > 0 ? to[0] : '';
+    const toAnchor = to.length > 0 ? to[1] : '';
+    const tx = to.length > 0 ? Number(to[2]) : this.connectorTo[0];
+    const ty = to.length > 0 ? Number(to[3]) : this.connectorTo[1];
+    this.session.connect(this.connectorFromId, this.connectorFrom[0], Number(this.connectorFrom[1]),
+      Number(this.connectorFrom[2]), toId, toAnchor, tx, ty, this.settings.connectorRoute,
+      this.settings.connectorHeads);
+  }
+
+  private finishSpace(): void {
+    const dy = spaceDelta(this.spaceY0, this.spaceY1);
+    if (Math.abs(dy) < 2) {
+      return;
+    }
+    this.session.insertSpace(this.spaceY0, dy, this.settings.pushToNextPage);
+  }
+
+  /** A one-finger tap: fingers follow links and planner tabs (PAG-12 step 4), tick boxes, open tape. */
+  fingerTap(x: number, y: number): boolean {
+    const s = this.session;
+    if (!s.available) {
+      return false;
+    }
+    for (const h of this.hotspots) {
+      const r = h.rect;
+      if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+        this.onOpenPage(h.pageId);
+        return true;
+      }
+    }
+    const objects = s.objectsAt(x, y);
+    if (objects.length > 0) {
+      const top = objects[0];
+      const target = linkTargetOf(top, parseJson(top.json));
+      if (target.length > 0) {
+        this.onFollowLink(target, top);
+        return true;
+      }
+      if (top.kind === 'checkbox' && !s.pageLocked) {
+        s.toggleCheckbox(top.id);
+        return true;
+      }
+    }
+    const hit = s.hit(x, y, this.tapReach);
+    for (const id of hit.strokes) {
+      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
+      if (st !== undefined && (st.style.tool as string) === 'tape') {
+        this.tape.toggle(id);
+        this.onRedrawDry();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A tap on the page; true when it did something. */
+  tap(x: number, y: number): boolean {
+    const s = this.session;
+    if (!s.available) {
+      return false;
+    }
+    const objects = s.objectsAt(x, y);
+    const top: CanvasObject | undefined = objects.length > 0 ? objects[0] : undefined;
+    const editing = !s.readMode && !s.pageLocked;
+    if (this.tool === 'text' && editing) {
+      if (top !== undefined && (top.kind === 'text' || top.kind === 'table')) {
+        this.onOpenObject(top);
+        return true;
+      }
+      const o = s.addObject(newTextBox(x, y));
+      if (o !== undefined) {
+        this.onOpenObject(o);
+      }
+      return true;
+    }
+    if (this.tool === 'measure') {
+      const hit = s.hit(x, y, this.tapReach * 2);
+      const m = hit.strokes.length > 0 ? s.measure([hit.strokes[0]], this.settings.rulerScale) : undefined;
+      if (m === undefined) {
+        this.onToast('nothingToMeasure', '');
+      } else {
+        this.onToast('measured', m.label);
+      }
+      return true;
+    }
+    // Checkboxes tick with any tool (and in read mode, PAG-19).
+    if (top !== undefined && top.kind === 'checkbox' && !s.pageLocked) {
+      s.toggleCheckbox(top.id);
+      return true;
+    }
+    // Planner tabs and dates link to their pages, with every tool but the lasso (PAG-22).
+    if (this.tool !== 'lasso') {
+      for (const h of this.hotspots) {
+        const r = h.rect;
+        if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+          this.onOpenPage(h.pageId);
+          return true;
+        }
+      }
+    }
+    // Links: in read mode, or always when the setting says so (PAG-12).
+    const follows = s.readMode || this.settings.penFollowsLinks === 'always';
+    if (top !== undefined && follows) {
+      const target = linkTargetOf(top, parseJson(top.json));
+      if (target.length > 0) {
+        this.onFollowLink(target, top);
+        return true;
+      }
+    }
+    // Tape opens and closes with a tap (PEN-22).
+    const hit = s.hit(x, y, this.tapReach);
+    for (const id of hit.strokes) {
+      const st = this.host.strokes.find((v: StrokeView) => v.id === id);
+      if (st !== undefined && (st.style.tool as string) === 'tape') {
+        this.tape.toggle(id);
+        this.onRedrawDry();
+        return true;
+      }
+    }
+    if (this.tool === 'lasso') {
+      // A tap with the lasso selects what is under it.
+      const sel = emptySelection();
+      sel.strokes = hit.strokes.slice(0, 1);
+      sel.objects = sel.strokes.length === 0 && top !== undefined && !top.locked ? [top.id] : [];
+      if (selectionSize(sel) > 0) {
+        this.setSelection(sel);
+        return true;
+      }
+      this.onEmptyTap(x, y);
+      return true;
+    }
+    if (s.readMode) {
+      return true;
+    }
+    if (s.pageLocked && this.isWritingTool()) {
+      this.onToast('pageLocked', '');
+      return true;
+    }
+    if (this.isWritingTool() && s.activeLayerBlocked()) {
+      this.onToast('layerBlocked', '');
+      return true;
+    }
+    return false;
+  }
+
+  private finish(): void {
+    const hadHidden = this.hidden.size > 0;
+    this.mode = 'none';
+    this.points = [];
+    this.fit = undefined;
+    this.lassoPoly = [];
+    this.lassoRect = undefined;
+    this.dragMatrix = identity();
+    this.handle = 'none';
+    this.connectorTo = [];
+    this.hidden.clear();
+    if (this.selection.strokes.length > 0 || this.selection.objects.length > 0) {
+      this.box = this.boundsOf(this.selection);
+    }
+    if (hadHidden) {
+      this.onRedrawDry();
+    }
+  }
+
+  private reset(): void {
+    this.mode = 'none';
+    this.points = [];
+    this.fit = undefined;
+    this.lassoPoly = [];
+    this.lassoRect = undefined;
+    this.dragMatrix = identity();
+    this.handle = 'none';
+  }
+}
+
+/** The JSON of a new, empty text box at a point (PAG-15). */
+export function newTextBox(x: number, y: number): string {
+  return `{"type":"text","x":${Math.round(x)},"y":${Math.round(y)},"w":${TEXT_BOX_W},"h":-1,"md":"",` +
+    `"style":{"font":"system","size":14}}`;
+}
+
+function pointInPoly(poly: number[], x: number, y: number): boolean {
+  let inside = false;
+  const n = poly.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[i * 2];
+    const yi = poly[i * 2 + 1];
+    const xj = poly[j * 2];
+    const yj = poly[j * 2 + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}

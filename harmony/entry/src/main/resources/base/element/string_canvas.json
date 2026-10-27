@@ -1,0 +1,948 @@
+{
+  "string": [
+    {
+      "name": "canvas_add_link",
+      "value": "Add link"
+    },
+    {
+      "name": "canvas_add_whiteboard_page",
+      "value": "Add whiteboard page"
+    },
+    {
+      "name": "canvas_align",
+      "value": "Align"
+    },
+    {
+      "name": "canvas_align_bottom",
+      "value": "Align bottom"
+    },
+    {
+      "name": "canvas_align_center",
+      "value": "Align centers"
+    },
+    {
+      "name": "canvas_align_end",
+      "value": "Align end"
+    },
+    {
+      "name": "canvas_align_middle",
+      "value": "Align middles"
+    },
+    {
+      "name": "canvas_align_start",
+      "value": "Align start"
+    },
+    {
+      "name": "canvas_align_top",
+      "value": "Align top"
+    },
+    {
+      "name": "canvas_arrange",
+      "value": "Arrange"
+    },
+    {
+      "name": "canvas_back_to_page",
+      "value": "Back to page %d"
+    },
+    {
+      "name": "canvas_bring_forward",
+      "value": "Bring forward"
+    },
+    {
+      "name": "canvas_bring_front",
+      "value": "Bring to front"
+    },
+    {
+      "name": "canvas_close",
+      "value": "Close"
+    },
+    {
+      "name": "canvas_color",
+      "value": "Color"
+    },
+    {
+      "name": "canvas_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "canvas_copy_mermaid",
+      "value": "Copy as Mermaid"
+    },
+    {
+      "name": "canvas_copy_svg",
+      "value": "Copy as SVG"
+    },
+    {
+      "name": "canvas_cut",
+      "value": "Cut"
+    },
+    {
+      "name": "canvas_distribute_h",
+      "value": "Space evenly across"
+    },
+    {
+      "name": "canvas_distribute_v",
+      "value": "Space evenly down"
+    },
+    {
+      "name": "canvas_duplicate",
+      "value": "Duplicate"
+    },
+    {
+      "name": "canvas_fit_content",
+      "value": "Show everything"
+    },
+    {
+      "name": "canvas_flip_h",
+      "value": "Flip horizontally"
+    },
+    {
+      "name": "canvas_flip_v",
+      "value": "Flip vertically"
+    },
+    {
+      "name": "canvas_frame_name",
+      "value": "Frame"
+    },
+    {
+      "name": "canvas_group",
+      "value": "Group"
+    },
+    {
+      "name": "canvas_insert",
+      "value": "Insert"
+    },
+    {
+      "name": "canvas_insert_checkbox",
+      "value": "Checkbox"
+    },
+    {
+      "name": "canvas_insert_frame",
+      "value": "Frame"
+    },
+    {
+      "name": "canvas_insert_image",
+      "value": "Photo"
+    },
+    {
+      "name": "canvas_insert_space_above",
+      "value": "Insert space above"
+    },
+    {
+      "name": "canvas_insert_table",
+      "value": "Table"
+    },
+    {
+      "name": "canvas_layers",
+      "value": "Layers"
+    },
+    {
+      "name": "canvas_link_elsewhere",
+      "value": "This link goes to %s"
+    },
+    {
+      "name": "canvas_link_missing",
+      "value": "This link points to something that is no longer in your library."
+    },
+    {
+      "name": "canvas_lock",
+      "value": "Lock"
+    },
+    {
+      "name": "canvas_lock_page",
+      "value": "Lock page"
+    },
+    {
+      "name": "canvas_move_to_layer",
+      "value": "Move to layer"
+    },
+    {
+      "name": "canvas_open_in_read_mode",
+      "value": "Open in read mode"
+    },
+    {
+      "name": "canvas_page_number",
+      "value": "Page %d"
+    },
+    {
+      "name": "canvas_paste",
+      "value": "Paste"
+    },
+    {
+      "name": "canvas_read_mode",
+      "value": "Read mode"
+    },
+    {
+      "name": "canvas_rename_layer",
+      "value": "Rename layer"
+    },
+    {
+      "name": "canvas_restore_original",
+      "value": "Restore original"
+    },
+    {
+      "name": "canvas_save_sticker",
+      "value": "Save as sticker"
+    },
+    {
+      "name": "canvas_send_back",
+      "value": "Send to back"
+    },
+    {
+      "name": "canvas_send_backward",
+      "value": "Send backward"
+    },
+    {
+      "name": "canvas_straighten",
+      "value": "Straighten"
+    },
+    {
+      "name": "canvas_tidy",
+      "value": "Tidy up"
+    },
+    {
+      "name": "canvas_toast_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "canvas_toast_exported",
+      "value": "PDF saved"
+    },
+    {
+      "name": "canvas_toast_layer_blocked",
+      "value": "This layer is hidden or locked. Pick another layer to write."
+    },
+    {
+      "name": "canvas_toast_locked_skipped",
+      "value": "%d locked items were left as they are"
+    },
+    {
+      "name": "canvas_toast_nothing_to_measure",
+      "value": "Select a line or a shape to measure it"
+    },
+    {
+      "name": "canvas_toast_page_locked",
+      "value": "This page is locked"
+    },
+    {
+      "name": "canvas_toast_read_off",
+      "value": "Read mode off"
+    },
+    {
+      "name": "canvas_toast_read_on",
+      "value": "Read mode on. Taps follow links."
+    },
+    {
+      "name": "canvas_toast_scribbled",
+      "value": "Scribbled out"
+    },
+    {
+      "name": "canvas_toast_sticker_saved",
+      "value": "Saved to My stickers"
+    },
+    {
+      "name": "canvas_ungroup",
+      "value": "Ungroup"
+    },
+    {
+      "name": "canvas_unknown_object",
+      "value": "Made in a newer version"
+    },
+    {
+      "name": "canvas_unlock",
+      "value": "Unlock"
+    },
+    {
+      "name": "eraser_erase_all",
+      "value": "Erase all matching (%d)"
+    },
+    {
+      "name": "eraser_only",
+      "value": "Erase only"
+    },
+    {
+      "name": "eraser_scribble",
+      "value": "Scribble to erase"
+    },
+    {
+      "name": "export_all_pages",
+      "value": "All pages (%d)"
+    },
+    {
+      "name": "export_outline_note",
+      "value": "The outline becomes the PDF bookmarks."
+    },
+    {
+      "name": "export_pdf",
+      "value": "Export PDF"
+    },
+    {
+      "name": "export_pdf_action",
+      "value": "Export"
+    },
+    {
+      "name": "export_tape",
+      "value": "Include tape"
+    },
+    {
+      "name": "export_this_page",
+      "value": "This page"
+    },
+    {
+      "name": "format_bold",
+      "value": "Bold"
+    },
+    {
+      "name": "format_heading",
+      "value": "Heading"
+    },
+    {
+      "name": "format_italic",
+      "value": "Italic"
+    },
+    {
+      "name": "format_list",
+      "value": "List"
+    },
+    {
+      "name": "format_strike",
+      "value": "Strikethrough"
+    },
+    {
+      "name": "format_task",
+      "value": "Task"
+    },
+    {
+      "name": "heads_both",
+      "value": "Both ends"
+    },
+    {
+      "name": "heads_end",
+      "value": "End"
+    },
+    {
+      "name": "heads_none",
+      "value": "No arrow"
+    },
+    {
+      "name": "ink_block_add",
+      "value": "Add handwriting block"
+    },
+    {
+      "name": "ink_block_filler",
+      "value": "Paragraph %d. Scroll with a finger; write with the pen."
+    },
+    {
+      "name": "ink_block_resize",
+      "value": "Resize handwriting block"
+    },
+    {
+      "name": "ink_block_test",
+      "value": "Handwriting block test"
+    },
+    {
+      "name": "ink_block_test_hint",
+      "value": "A test screen for handwriting blocks in notes. Only in debug builds."
+    },
+    {
+      "name": "ink_block_unavailable",
+      "value": "Handwriting blocks need a newer core"
+    },
+    {
+      "name": "insert_sticker",
+      "value": "Sticker"
+    },
+    {
+      "name": "kind_highlights",
+      "value": "Highlights"
+    },
+    {
+      "name": "kind_ink",
+      "value": "Ink"
+    },
+    {
+      "name": "kind_shapes",
+      "value": "Shapes"
+    },
+    {
+      "name": "kind_tape",
+      "value": "Tape"
+    },
+    {
+      "name": "kind_this_layer",
+      "value": "This layer"
+    },
+    {
+      "name": "laser_hint",
+      "value": "The laser is never saved."
+    },
+    {
+      "name": "laser_trail",
+      "value": "Trail"
+    },
+    {
+      "name": "layer_add",
+      "value": "Add layer"
+    },
+    {
+      "name": "layer_default_name",
+      "value": "Layer %d"
+    },
+    {
+      "name": "layer_hidden_here",
+      "value": "Hidden on this page"
+    },
+    {
+      "name": "layer_hide",
+      "value": "Hide layer"
+    },
+    {
+      "name": "layer_hide_here",
+      "value": "Hide on this page"
+    },
+    {
+      "name": "layer_lock",
+      "value": "Lock layer"
+    },
+    {
+      "name": "layer_merge_down",
+      "value": "Merge down"
+    },
+    {
+      "name": "layer_move_down",
+      "value": "Move down"
+    },
+    {
+      "name": "layer_move_up",
+      "value": "Move up"
+    },
+    {
+      "name": "layer_opacity",
+      "value": "Opacity %s"
+    },
+    {
+      "name": "layer_opacity_title",
+      "value": "Opacity"
+    },
+    {
+      "name": "layer_show",
+      "value": "Show layer"
+    },
+    {
+      "name": "layer_show_here",
+      "value": "Show on this page"
+    },
+    {
+      "name": "layer_unlock",
+      "value": "Unlock layer"
+    },
+    {
+      "name": "layers_recently_deleted",
+      "value": "Recently deleted"
+    },
+    {
+      "name": "line_dashed",
+      "value": "Dashed"
+    },
+    {
+      "name": "line_dotted",
+      "value": "Dotted"
+    },
+    {
+      "name": "line_solid",
+      "value": "Solid"
+    },
+    {
+      "name": "link_add",
+      "value": "Link"
+    },
+    {
+      "name": "link_linked_from",
+      "value": "Linked from"
+    },
+    {
+      "name": "link_no_backlinks",
+      "value": "Nothing links here yet."
+    },
+    {
+      "name": "link_pages",
+      "value": "Pages in this notebook"
+    },
+    {
+      "name": "link_placeholder",
+      "value": "Web address, note or notebook"
+    },
+    {
+      "name": "link_title",
+      "value": "Link"
+    },
+    {
+      "name": "measure_inches",
+      "value": "Inches"
+    },
+    {
+      "name": "measure_scale",
+      "value": "Scale"
+    },
+    {
+      "name": "mirror",
+      "value": "Mirror"
+    },
+    {
+      "name": "mirror_both",
+      "value": "Both"
+    },
+    {
+      "name": "mirror_horizontal",
+      "value": "Horizontal"
+    },
+    {
+      "name": "mirror_off",
+      "value": "Off"
+    },
+    {
+      "name": "mirror_vertical",
+      "value": "Vertical"
+    },
+    {
+      "name": "outline_add",
+      "value": "Add to outline"
+    },
+    {
+      "name": "outline_empty",
+      "value": "Add headings to jump to pages and places."
+    },
+    {
+      "name": "outline_indent",
+      "value": "Indent"
+    },
+    {
+      "name": "outline_move_down",
+      "value": "Move down"
+    },
+    {
+      "name": "outline_move_up",
+      "value": "Move up"
+    },
+    {
+      "name": "outline_outdent",
+      "value": "Outdent"
+    },
+    {
+      "name": "outline_sort",
+      "value": "Sort by page"
+    },
+    {
+      "name": "pen_nib_angle",
+      "value": "Nib angle"
+    },
+    {
+      "name": "pen_nib_ratio",
+      "value": "Nib shape"
+    },
+    {
+      "name": "permission_read_calendar",
+      "value": "Shows your calendar events on planner pages. Nothing is changed or saved."
+    },
+    {
+      "name": "planner",
+      "value": "Planner"
+    },
+    {
+      "name": "planner_bad_range",
+      "value": "Choose up to %d months."
+    },
+    {
+      "name": "planner_calendar",
+      "value": "Calendar events"
+    },
+    {
+      "name": "planner_calendar_denied",
+      "value": "Inkstead may not read your calendar. You can allow it in Settings."
+    },
+    {
+      "name": "planner_calendar_empty",
+      "value": "No events on this date."
+    },
+    {
+      "name": "planner_calendar_loading",
+      "value": "Loading events…"
+    },
+    {
+      "name": "planner_calendar_note",
+      "value": "Events are shown, never saved. Put on page copies one as text."
+    },
+    {
+      "name": "planner_create",
+      "value": "Create planner"
+    },
+    {
+      "name": "planner_day",
+      "value": "Days"
+    },
+    {
+      "name": "planner_default_title",
+      "value": "Planner"
+    },
+    {
+      "name": "planner_hijri",
+      "value": "Show Hijri dates"
+    },
+    {
+      "name": "planner_hint",
+      "value": "Year, month, week and day pages, linked"
+    },
+    {
+      "name": "planner_monday",
+      "value": "Monday"
+    },
+    {
+      "name": "planner_month",
+      "value": "Months"
+    },
+    {
+      "name": "planner_need_pages",
+      "value": "Choose at least one kind of page."
+    },
+    {
+      "name": "planner_need_title",
+      "value": "Give the planner a name."
+    },
+    {
+      "name": "planner_new",
+      "value": "New planner"
+    },
+    {
+      "name": "planner_no_today",
+      "value": "This planner has no page for today."
+    },
+    {
+      "name": "planner_page_count",
+      "value": "About %d pages"
+    },
+    {
+      "name": "planner_pages",
+      "value": "Pages"
+    },
+    {
+      "name": "planner_put_on_page",
+      "value": "Put on page"
+    },
+    {
+      "name": "planner_range",
+      "value": "From – to"
+    },
+    {
+      "name": "planner_saturday",
+      "value": "Saturday"
+    },
+    {
+      "name": "planner_style",
+      "value": "Style"
+    },
+    {
+      "name": "planner_style_calm",
+      "value": "Calm"
+    },
+    {
+      "name": "planner_style_colorful",
+      "value": "Colorful"
+    },
+    {
+      "name": "planner_style_light",
+      "value": "Light"
+    },
+    {
+      "name": "planner_sunday",
+      "value": "Sunday"
+    },
+    {
+      "name": "planner_title",
+      "value": "Name"
+    },
+    {
+      "name": "planner_today",
+      "value": "Today"
+    },
+    {
+      "name": "planner_week",
+      "value": "Weeks"
+    },
+    {
+      "name": "planner_week_start",
+      "value": "Week starts on"
+    },
+    {
+      "name": "planner_year",
+      "value": "Year"
+    },
+    {
+      "name": "ruler_kind",
+      "value": "Ruler"
+    },
+    {
+      "name": "ruler_protractor",
+      "value": "Protractor"
+    },
+    {
+      "name": "ruler_ruler",
+      "value": "Ruler"
+    },
+    {
+      "name": "ruler_setsquare",
+      "value": "Set square"
+    },
+    {
+      "name": "shape_arrow",
+      "value": "Arrow"
+    },
+    {
+      "name": "shape_auto",
+      "value": "Always shapes"
+    },
+    {
+      "name": "shape_axes",
+      "value": "Axes"
+    },
+    {
+      "name": "shape_circle",
+      "value": "Circle"
+    },
+    {
+      "name": "shape_cloud",
+      "value": "Cloud"
+    },
+    {
+      "name": "shape_cube",
+      "value": "Cube"
+    },
+    {
+      "name": "shape_curved_arrow",
+      "value": "Curved arrow"
+    },
+    {
+      "name": "shape_cylinder",
+      "value": "Cylinder"
+    },
+    {
+      "name": "shape_diamond",
+      "value": "Diamond"
+    },
+    {
+      "name": "shape_double_arrow",
+      "value": "Double arrow"
+    },
+    {
+      "name": "shape_ellipse",
+      "value": "Ellipse"
+    },
+    {
+      "name": "shape_fill",
+      "value": "Fill"
+    },
+    {
+      "name": "shape_heart",
+      "value": "Heart"
+    },
+    {
+      "name": "shape_hexagon",
+      "value": "Hexagon"
+    },
+    {
+      "name": "shape_hold_to_snap",
+      "value": "Hold to make a shape"
+    },
+    {
+      "name": "shape_line",
+      "value": "Line"
+    },
+    {
+      "name": "shape_no_fill",
+      "value": "No fill"
+    },
+    {
+      "name": "shape_octagon",
+      "value": "Octagon"
+    },
+    {
+      "name": "shape_parallelogram",
+      "value": "Parallelogram"
+    },
+    {
+      "name": "shape_pentagon",
+      "value": "Pentagon"
+    },
+    {
+      "name": "shape_rectangle",
+      "value": "Rectangle"
+    },
+    {
+      "name": "shape_right_triangle",
+      "value": "Right triangle"
+    },
+    {
+      "name": "shape_rounded_rectangle",
+      "value": "Rounded rectangle"
+    },
+    {
+      "name": "shape_speech_bubble",
+      "value": "Speech bubble"
+    },
+    {
+      "name": "shape_square",
+      "value": "Square"
+    },
+    {
+      "name": "shape_star",
+      "value": "Star"
+    },
+    {
+      "name": "shape_trapezoid",
+      "value": "Trapezoid"
+    },
+    {
+      "name": "shape_triangle",
+      "value": "Triangle"
+    },
+    {
+      "name": "sticker_loading",
+      "value": "Loading stickers…"
+    },
+    {
+      "name": "sticker_none",
+      "value": "No stickers found."
+    },
+    {
+      "name": "sticker_search",
+      "value": "Search stickers"
+    },
+    {
+      "name": "table_col_after",
+      "value": "Column after"
+    },
+    {
+      "name": "table_copy_markdown",
+      "value": "Copy as Markdown"
+    },
+    {
+      "name": "table_copy_tsv",
+      "value": "Copy for spreadsheets"
+    },
+    {
+      "name": "table_delete_col",
+      "value": "Delete column"
+    },
+    {
+      "name": "table_delete_row",
+      "value": "Delete row"
+    },
+    {
+      "name": "table_next_cell",
+      "value": "Next cell"
+    },
+    {
+      "name": "table_row_below",
+      "value": "Row below"
+    },
+    {
+      "name": "tape_checks",
+      "value": "Checks"
+    },
+    {
+      "name": "tape_dots",
+      "value": "Dots"
+    },
+    {
+      "name": "tape_freehand",
+      "value": "Freehand"
+    },
+    {
+      "name": "tape_hide_all",
+      "value": "Cover all tape"
+    },
+    {
+      "name": "tape_show_all",
+      "value": "Reveal all tape"
+    },
+    {
+      "name": "tape_solid",
+      "value": "Plain"
+    },
+    {
+      "name": "tape_stripes",
+      "value": "Stripes"
+    },
+    {
+      "name": "tape_washi",
+      "value": "Washi"
+    },
+    {
+      "name": "tape_width",
+      "value": "Width"
+    },
+    {
+      "name": "text_box_placeholder",
+      "value": "Type here"
+    },
+    {
+      "name": "tool_brush",
+      "value": "Brush"
+    },
+    {
+      "name": "tool_calligraphy",
+      "value": "Calligraphy pen"
+    },
+    {
+      "name": "tool_connector",
+      "value": "Connector"
+    },
+    {
+      "name": "tool_laser",
+      "value": "Laser"
+    },
+    {
+      "name": "tool_measure",
+      "value": "Measure"
+    },
+    {
+      "name": "tool_more_tools",
+      "value": "More tools"
+    },
+    {
+      "name": "tool_ruler",
+      "value": "Ruler"
+    },
+    {
+      "name": "tool_shapes",
+      "value": "Shapes"
+    },
+    {
+      "name": "tool_softpaint",
+      "value": "Soft paint"
+    },
+    {
+      "name": "tool_space",
+      "value": "Insert space"
+    },
+    {
+      "name": "tool_tape",
+      "value": "Tape"
+    },
+    {
+      "name": "tool_text",
+      "value": "Text"
+    },
+    {
+      "name": "untitled_whiteboard",
+      "value": "Whiteboard"
+    },
+    {
+      "name": "whiteboard",
+      "value": "Whiteboard"
+    },
+    {
+      "name": "whiteboard_hint",
+      "value": "An endless canvas for diagrams and ideas"
+    }
+  ]
+}

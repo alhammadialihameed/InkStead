@@ -180,6 +180,14 @@ open_enum!(
         Fountain => "fountain",
         Pencil => "pencil",
         Highlighter => "highlighter",
+        /// Flat nib at an angle (PEN-28), M4.
+        Calligraphy => "calligraphy",
+        /// Soft marker with feathered edges (PEN-28), M4.
+        SoftPaint => "softpaint",
+        /// Pressure and speed brush (PEN-28), M4.
+        Brush => "brush",
+        /// Masking tape (PEN-22), M4.
+        Tape => "tape",
     }
 );
 
@@ -259,6 +267,25 @@ impl Brush {
     fn default_formula() -> u32 {
         1
     }
+
+    /// Nib angle of the calligraphy pen in degrees (`nibAngle`, M4).
+    /// Missing reads as 30.
+    pub fn nib_angle(&self) -> f64 {
+        self.extra
+            .get("nibAngle")
+            .and_then(Value::as_f64)
+            .unwrap_or(30.0)
+    }
+
+    /// Thick to thin ratio of the calligraphy nib (`ratio`, M4). Missing
+    /// reads as 6.
+    pub fn ratio(&self) -> f64 {
+        self.extra
+            .get("ratio")
+            .and_then(Value::as_f64)
+            .filter(|r| r.is_finite() && *r >= 1.0)
+            .unwrap_or(6.0)
+    }
 }
 
 impl Default for Brush {
@@ -319,6 +346,77 @@ impl StrokeStyle {
             extra: Map::new(),
         };
         style
+    }
+}
+
+/// Stroke fields added in M4. They live in [`Stroke::extra`], so older
+/// cores keep them unchanged and the file layout of M1 strokes does not
+/// move.
+pub mod fields {
+    /// Recognized or drawn shape (PEN-18, PEN-19): an object with `type`.
+    pub const SHAPE: &str = "shape";
+    /// Fill color of a closed shape, `#RRGGBBAA`.
+    pub const FILL: &str = "fill";
+    /// Arrowheads: `none`, `start`, `end` or `both`.
+    pub const HEADS: &str = "heads";
+    /// Tape pattern (PEN-22): `solid`, `stripes`, `dots`, `checks`, `washi`.
+    pub const PATTERN: &str = "pattern";
+    /// Id of the stroke a mirrored stroke copies (PEN-29).
+    pub const MIRROR_OF: &str = "mirrorOf";
+    /// Group id (`g-...`), shared with objects (PAG-19).
+    pub const GROUP: &str = "group";
+    /// Table cell a stroke is anchored to (PAG-16): `{ object, cell }`.
+    pub const ANCHOR: &str = "anchor";
+    /// Set on the pieces of a precise erase (PEN-10).
+    pub const FROM: &str = "from";
+}
+
+impl Stroke {
+    fn extra_str(&self, key: &str) -> Option<&str> {
+        self.extra.get(key).and_then(Value::as_str)
+    }
+
+    /// The `shape` field, when the stroke is a shape.
+    pub fn shape(&self) -> Option<&Map<String, Value>> {
+        self.extra.get(fields::SHAPE).and_then(Value::as_object)
+    }
+
+    pub fn fill(&self) -> Option<&str> {
+        self.extra_str(fields::FILL)
+    }
+
+    pub fn heads(&self) -> Option<&str> {
+        self.extra_str(fields::HEADS)
+    }
+
+    pub fn pattern(&self) -> Option<&str> {
+        self.extra_str(fields::PATTERN)
+    }
+
+    pub fn mirror_of(&self) -> Option<&str> {
+        self.extra_str(fields::MIRROR_OF)
+    }
+
+    pub fn group(&self) -> Option<&str> {
+        self.extra_str(fields::GROUP)
+    }
+
+    /// `(object id, cell key)` of the table cell the stroke is anchored to.
+    pub fn anchor(&self) -> Option<(&str, &str)> {
+        let a = self.extra.get(fields::ANCHOR)?.as_object()?;
+        Some((a.get("object")?.as_str()?, a.get("cell")?.as_str()?))
+    }
+
+    /// Sets or removes one of the M4 fields.
+    pub fn set_field(&mut self, key: &str, value: Option<Value>) {
+        match value {
+            Some(v) => {
+                self.extra.insert(key.to_owned(), v);
+            }
+            None => {
+                self.extra.remove(key);
+            }
+        }
     }
 }
 
@@ -466,8 +564,10 @@ mod tests {
 
     #[test]
     fn unknown_tools_are_kept() {
+        let t: Tool = serde_json::from_str("\"airbrush\"").unwrap();
+        assert_eq!(t, Tool::Other("airbrush".into()));
+        assert_eq!(serde_json::to_string(&t).unwrap(), "\"airbrush\"");
         let t: Tool = serde_json::from_str("\"calligraphy\"").unwrap();
-        assert_eq!(t, Tool::Other("calligraphy".into()));
-        assert_eq!(serde_json::to_string(&t).unwrap(), "\"calligraphy\"");
+        assert_eq!(t, Tool::Calligraphy);
     }
 }

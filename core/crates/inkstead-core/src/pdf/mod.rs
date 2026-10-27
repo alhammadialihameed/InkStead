@@ -621,6 +621,7 @@ pub(crate) fn text_pdf(title: &str, blocks: &[crate::document::web::Block]) -> R
 
 mod font;
 mod layout;
+pub mod notebook;
 
 /// The path of the PDF, for messages.
 impl std::fmt::Debug for PdfFile {

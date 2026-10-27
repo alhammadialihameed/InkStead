@@ -35,6 +35,8 @@ roxmltree.workspace = true
 sha2.workspace = true
 rustybuzz.workspace = true
 unicode-bidi.workspace = true
+rstar.workspace = true
+icu_calendar.workspace = true
 
 [features]
 # PDFium through pdfium-render, loaded at runtime (M3). Off for HarmonyOS,

@@ -28,6 +28,11 @@ pub enum ItemKind {
     Note,
     /// Any other file.
     File,
+    /// A handwriting block (M4, MD-18): a standalone `.inkj` page, written
+    /// from the CRDT document `page:<id>` like a notebook page. Hidden in
+    /// listings; its `.svg` next to it shows instead. The FFI reports it as
+    /// a file.
+    InkBlock,
 }
 
 impl ItemKind {
@@ -37,6 +42,7 @@ impl ItemKind {
             ItemKind::Notebook => "notebook",
             ItemKind::Note => "note",
             ItemKind::File => "file",
+            ItemKind::InkBlock => "inkblock",
         }
     }
 
@@ -46,6 +52,7 @@ impl ItemKind {
             "notebook" => Some(ItemKind::Notebook),
             "note" => Some(ItemKind::Note),
             "file" => Some(ItemKind::File),
+            "inkblock" => Some(ItemKind::InkBlock),
             _ => None,
         }
     }
@@ -190,6 +197,8 @@ pub(crate) fn classify(
         }
     } else if name.ends_with(".md") {
         ItemKind::Note
+    } else if name.ends_with(".inkj") {
+        ItemKind::InkBlock
     } else {
         ItemKind::File
     })
@@ -284,6 +293,7 @@ impl Library {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
             }
             ItemKind::File => {}
+            ItemKind::InkBlock => {}
         }
         Ok(item)
     }
@@ -325,6 +335,10 @@ impl Library {
         let (rel, _) = self.folder_dir(path)?;
         let mut items = Vec::new();
         for (child, abs, kind) in self.read_folder(&rel)? {
+            // Handwriting blocks show as their .svg (M4).
+            if kind == ItemKind::InkBlock {
+                continue;
+            }
             // An entry removed while listing is skipped.
             if let Ok(item) = self.make_item(&child, &abs, kind) {
                 items.push(item);
@@ -437,6 +451,10 @@ impl Library {
             }
             ItemKind::Notebook => format!("{}.{NOTEBOOK_EXTENSION}", safe_file_stem(&new_name)),
             ItemKind::Folder => safe_file_stem(&new_name),
+            ItemKind::InkBlock => {
+                let stem = new_name.strip_suffix(".inkj").unwrap_or(&new_name);
+                format!("{}.inkj", safe_file_stem(stem))
+            }
             ItemKind::File => {
                 let old = paths::name(&item.path);
                 let mut name = safe_file_stem(&new_name);
@@ -467,6 +485,9 @@ impl Library {
                 )));
             }
             self.relocate(&item, &target, None)?;
+            if item.kind == ItemKind::Note {
+                self.follow_ink_blocks(&item.path, &target)?;
+            }
         }
         if item.kind == ItemKind::Notebook && item.name != new_name {
             let abs = paths::fs_path(self.root(), &target);
@@ -543,7 +564,7 @@ impl Library {
     /// Moves `item` to the item path `target` on disk and in the manifest
     /// (a new name, and with `parent` a new folder), and brings open notes,
     /// links, the index and the recents along.
-    fn relocate(
+    pub(crate) fn relocate(
         &self,
         item: &LibraryItem,
         target: &str,

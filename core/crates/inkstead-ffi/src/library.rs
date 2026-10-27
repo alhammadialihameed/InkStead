@@ -30,6 +30,7 @@ impl From<core::ItemKind> for ItemKind {
             core::ItemKind::Notebook => ItemKind::Notebook,
             core::ItemKind::Note => ItemKind::Note,
             core::ItemKind::File => ItemKind::File,
+            core::ItemKind::InkBlock => ItemKind::File,
         }
     }
 }

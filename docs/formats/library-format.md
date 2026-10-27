@@ -182,6 +182,51 @@ Page:
 
 Unknown fields are kept at the top level, in layers and in pages. The file is written with the same rules as `.inkj` ([ink-format.md](ink-format.md#how-the-core-writes-a-file)): fixed field order, layers and pages sorted by `order` then `id`, unknown fields after the known ones and sorted by name, atomic write, untouched when unchanged.
 
+### Fields added in M4
+
+All optional, so `version` stays 1 and an older core keeps them as unknown fields.
+
+Layer: `deletedAt` (Unix ms; the layer and its content are hidden and can be restored for 30 days, then they are no longer listed) and `hiddenOn` (array of page ids where the layer is hidden).
+
+Page: `locked` (boolean, the page cannot be edited) and `plannerDate` (the period of a planner page: `2027`, `2027-03`, `2027-W11` or `2027-03-15`). A whiteboard page has the size `whiteboard`.
+
+Top level:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `outline` | array | The notebook outline (PAG-13): items `{ id, title, page, y, parent, order }`, `id` `u-<ULID>`, `y` in pt from the top of the page, `parent` the id of the parent item. An item whose page is deleted stays and comes back with the page. |
+| `view` | object | `{ "openIn": "read" }`: the notebook opens in read mode. |
+| `planner` | object | The notebook is a planner: `{ from, to, pages, weekStart, locale, hijri, style, paper, weekLayout }`, see [Planners](#planners). |
+
+In the notebook's CRDT document, `outline` is a map of item id to a nested map, layers keep `deletedAt` and `hiddenOn` as their own keys, pages keep `locked` and `plannerDate` as their own keys, and `view` and `planner` are keys of `meta`. Two devices can rename and move the same item or layer at once; a delete beats a concurrent rename (a deleted layer keeps the new name and its content, ready to restore).
+
+### Assets
+
+Pictures and stickers placed on pages are stored in `Name.ink/assets/<first 16 hex digits of the SHA-256>.<ext>`, once per notebook however often they are used. Objects point at them with `src: "assets/..."`.
+
+### Planners
+
+A planner is a notebook made by the planner builder, with a page per year, month, ISO week and day between `from` and `to` (at most three years), in the order year, month, week, day. Weeks are keyed by the ISO week of their fourth day, so a week that starts on Sunday or Saturday has one stable key. Each planner page has the template `blank` and its `plannerDate`; the apps draw the planner template the core computes from the date (`templateArt`): grids, headings, Hijri dates (Umm al-Qura) when `hijri` is on, edge tabs for the year and its months, and tap targets between year, month, week and day. These links are not stored: they follow from the dates. `locale` is `en`, `nl` or `ar` (Arabic pages are laid out right to left), `style` `classic`, `warm` or `mono`, `paper` `A4`, `A5` or `Letter`, `weekLayout` `rows` or `columns`.
+
+### Stickers
+
+The core has two built-in packs: Inkstead (vector `.inkj` stickers, CC0) and about 300 Twemoji 15.0.0 graphics (CC BY 4.0). Custom packs live in `.inkstead/stickers/<pack-id>/stickers.json` with their files:
+
+```json
+{ "version": 1, "id": "sp-...", "name": "Biology",
+  "stickers": [ { "id": "st-...", "name": "Cell", "keywords": ["mitosis"], "file": "st-....inkj" } ] }
+```
+
+A pack exports and imports as a zip of that folder. Which packs are hidden is the synced setting `stickers.hidden`. Placing a sticker copies its file into the notebook's assets.
+
+### Handwriting blocks
+
+A handwriting block in a note is `_ink/<note>-<6 characters>.inkj` with `_ink/<note>-<6 characters>.svg`, in an `_ink` folder next to the note; the note embeds the `.svg`. The `.inkj` is an item of its own kind (`inkblock`) whose manifest entry has `notebook` `page:<page-id>`: it syncs as a page document and is hidden in folder listings, where the `.svg` shows as a file. When the note is renamed, its blocks are renamed with it and the embeds follow.
+
+### Links on ink pages
+
+The `link` field of an object is written like the inside of a wikilink and resolved like one: `#page=p-...` is a page of the same notebook, `Biology#page=p-...` or `Biology.ink#page=p-...` a page of another notebook, `Biology` the notebook, `Cells#Mitosis` a note and heading, `Paper.pdf#page=12` a document page (from 1), and `https://`, `http://` or `mailto:` addresses the web. "Linked from" for a page lists notes whose links name the page id and ink pages with objects that link to it.
+
 ### Page operations
 
 - Inserting a page gives it an `order` key between its neighbors among the pages that are not deleted, the paper size of the page before it (or after it, at the start), and an empty `.inkj` and `.svg`.

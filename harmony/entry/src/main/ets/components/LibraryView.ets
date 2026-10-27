@@ -20,6 +20,8 @@ import { WebPageImport } from '../document/WebPageImport';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
+import { canvasLibraryOf, PlannerSpec } from '../canvas/CanvasApi';
+import { PlannerBuilder } from '../planner/PlannerBuilder';
 
 const UNDO_MS = 10000;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
@@ -93,6 +95,7 @@ export struct LibraryView {
   @State undoMessage: ResourceStr = '';
   /** Web page to PDF (DOC-12): the address prompt, then the page being saved. */
   @State webPromptOpen: boolean = false;
+  @State plannerOpen: boolean = false;
   @State webImportUrl: string = '';
   /** DOC-12: print the whole page (web view PDF) instead of the core's text PDF. */
   @State webImportFull: boolean = false;
@@ -193,6 +196,16 @@ export struct LibraryView {
           onDone: (name: string) => this.finishPrompt(name),
           onCancel: () => {
             this.promptMode = '';
+          }
+        })
+      }
+
+      if (this.plannerOpen) {
+        PlannerBuilder({
+          title: this.text($r('app.string.planner_default_title'), 'Planner'),
+          onCreate: (spec: PlannerSpec) => this.newPlanner(spec),
+          onClose: () => {
+            this.plannerOpen = false;
           }
         })
       }
@@ -356,6 +369,14 @@ export struct LibraryView {
         .onClick(() => this.newNotebook())
       MenuItem({ content: $r('app.string.markdown_note'), labelInfo: $r('app.string.markdown_note_hint') })
         .onClick(() => this.newNote())
+      if (canvasLibraryOf(this.api().raw()) !== undefined) {
+        MenuItem({ content: $r('app.string.whiteboard'), labelInfo: $r('app.string.whiteboard_hint') })
+          .onClick(() => this.newWhiteboard())
+        MenuItem({ content: $r('app.string.planner'), labelInfo: $r('app.string.planner_hint') })
+          .onClick(() => {
+            this.plannerOpen = true;
+          })
+      }
       MenuItem({ content: $r('app.string.folder') })
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
       MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
@@ -554,6 +575,35 @@ export struct LibraryView {
       this.onOpenItem(item);
     } catch (e) {
       this.fail('createNotebookIn', e);
+    }
+  }
+
+  private newWhiteboard(): void {
+    const lib = canvasLibraryOf(this.api().raw());
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      const item = lib.createWhiteboard(this.folderPath, this.text($r('app.string.untitled_whiteboard'), 'Whiteboard'));
+      bumpLibrary();
+      this.onOpenItem(item);
+    } catch (e) {
+      this.fail('createWhiteboard', e);
+    }
+  }
+
+  private newPlanner(spec: PlannerSpec): void {
+    const lib = canvasLibraryOf(this.api().raw());
+    this.plannerOpen = false;
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      const item = lib.createPlanner(this.folderPath, spec);
+      bumpLibrary();
+      this.onOpenItem(item);
+    } catch (e) {
+      this.fail('createPlanner', e);
     }
   }
 

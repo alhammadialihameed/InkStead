@@ -6,6 +6,10 @@ import SwiftUI
 /// (24 by 24, 1.75 stroke); tool icons are always these, on every platform.
 enum InkIcon: String {
     case pen, fountainPen, pencil, highlighter, eraser, lasso, undo, redo, sidebar, plus, more
+    // M4: from design/icons where it has them (ruler, shapes, text, image,
+    // lock), the others drawn on the same 24 grid with the same stroke.
+    case calligraphy, brush, softpaint, tape, ruler, shapes, text, image, lock
+    case laser, layers, outline, sticker, table, checkbox, link, zoom, space, connector, mirror, tools
 
     var pathData: String {
         switch self {
@@ -24,6 +28,27 @@ enum InkIcon: String {
         case .sidebar: "M4 5h16v14H4z M9.5 5v14"
         case .plus: "M12 5v14 M5 12h14"
         case .more: "M6 12h.01 M12 12h.01 M18 12h.01"
+        case .calligraphy: "M14.5 3.5l6 6-8.5 8.5-6-6z M6 12l-2.5 8.5L12 18 M3.5 20.5l4-4"
+        case .brush: "M19.5 4.5c-3 1.5-7 5.5-8.5 8l2 2c2.5-1.5 6.5-5.5 8-8.5z M11 12.5c-2.5 0-4 1.5-4 4 0 1.5-1 2.5-2.5 3 3 1 7.5.5 8.5-3z"
+        case .softpaint: "M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"
+        case .tape: "M3.5 9.5l15-5 2 6-15 5z M7 8.3l2 6 M11 7l2 6 M15 5.6l2 6 M5.5 15.5l-1 4 4-1.5"
+        case .ruler: "M3.5 15.5l12-12 5 5-12 12z M7 12l2 2 M9.8 9.2l1.5 1.5 M12.6 6.4l2 2 M6.2 14.8l1.2 1.2"
+        case .shapes: "M4 4h7v7H4z M17.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z M17.5 3.5l4 7h-8z M4 20.5l7-7"
+        case .text: "M5 6.5v-2h14v2 M12 4.5v15 M9 19.5h6"
+        case .image: "M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M15.5 8.5a1.3 1.3 0 1 0 0 .01"
+        case .lock: "M6.5 10.5h11v9h-11z M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"
+        case .laser: "M12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z M12 3.5v2.5 M12 18v2.5 M3.5 12H6 M18 12h2.5 M6 6l1.8 1.8 M16.2 16.2L18 18"
+        case .layers: "M12 4l8.5 4.5L12 13 3.5 8.5z M3.5 12.5L12 17l8.5-4.5 M3.5 16.5L12 21l8.5-4.5"
+        case .outline: "M4.5 6h.01 M8.5 6h11 M8.5 12h.01 M12.5 12h7 M8.5 18h.01 M12.5 18h7"
+        case .sticker: "M4.5 4.5h15v9l-6 6h-9z M13.5 19.5v-6h6 M9 10h.01 M15 10h.01 M9 14c1 1 3 1.3 4.5.5"
+        case .table: "M4 5h16v14H4z M4 10h16 M4 14.5h16 M10 5v14"
+        case .checkbox: "M4.5 4.5h15v15h-15z M8 12l3 3 5-6"
+        case .link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+        case .zoom: "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z M15.5 15.5l5 5 M10.5 8v5 M8 10.5h5"
+        case .space: "M4 8h16 M4 16h16 M12 3.5v4 M12 16.5v4 M10 5.5l2-2 2 2 M10 18.5l2 2 2-2"
+        case .connector: "M4 4h5v5H4z M15 15h5v5h-5z M9 6.5h3.5a2 2 0 0 1 2 2V15 M12.5 13l2 2 2-2"
+        case .mirror: "M12 3v18 M9 6.5L4 17.5h5z M15 6.5l5 11h-5z"
+        case .tools: "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6"
         }
     }
 
@@ -35,6 +60,10 @@ enum InkIcon: String {
         case .fountain: .fountainPen
         case .pencil: .pencil
         case .highlighter: .highlighter
+        case .calligraphy: .calligraphy
+        case .softpaint: .softpaint
+        case .brush: .brush
+        case .tape: .tape
         }
     }
 }

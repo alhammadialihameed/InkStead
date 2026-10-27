@@ -47,6 +47,10 @@ roxmltree = "=0.21.2"
 sha2 = "=0.11.1"
 rustybuzz = "=0.20.1"
 unicode-bidi = "=0.3.18"
+# M4: spatial index for whiteboards, hit tests and snapping (MIT or Apache-2.0).
+rstar = "=0.13.0"
+# M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
+icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
 [profile.release]
 lto = true

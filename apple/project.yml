@@ -86,6 +86,8 @@ targets:
         # OAuth clients for sync through your own cloud (SYN-29), taken from the environment when
         # scripts/generate.sh runs (it defaults them to empty). Empty means the option shows as
         # "Not configured in this build". Never commit real values here. See README.md, "Own cloud sync".
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Inkstead shows your appointments on planner pages. They stay in your calendar and are never written into the notebook."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Inkstead saves pages you export to your photo library when you ask it to."
         INKSTEAD_GOOGLE_CLIENT_ID: "${INKSTEAD_GOOGLE_CLIENT_ID}"
         INKSTEAD_GOOGLE_REDIRECT_URI: "${INKSTEAD_GOOGLE_REDIRECT_URI}"
         INKSTEAD_DROPBOX_APP_KEY: "${INKSTEAD_DROPBOX_APP_KEY}"

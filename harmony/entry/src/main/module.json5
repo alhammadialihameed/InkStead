@@ -23,6 +23,15 @@
       // LAN sync (SYN-09) finds the other devices with @ohos.net.mdns on the Wi-Fi network.
       {
         "name": "ohos.permission.GET_WIFI_INFO"
+      },
+      // Planners show system calendar events as a read-only layer (Q-PAG-13); nothing is written back.
+      {
+        "name": "ohos.permission.READ_CALENDAR",
+        "reason": "$string:permission_read_calendar",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
       }
     ],
     "abilities": [

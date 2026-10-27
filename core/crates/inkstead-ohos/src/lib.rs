@@ -18,15 +18,21 @@
 
 use std::sync::{Arc, Mutex, Weak};
 
+mod canvas;
 mod document;
 mod ink;
+mod inkblock;
 mod library;
+mod planner;
 mod sync;
 mod transport;
 
+pub use canvas::*;
 pub use document::*;
 pub use ink::*;
+pub use inkblock::*;
 pub use library::*;
+pub use planner::*;
 pub use sync::*;
 pub use transport::*;
 
@@ -36,6 +42,23 @@ use napi_ohos::{Error, Result};
 
 pub(crate) fn to_js_error(e: core::Error) -> Error {
     Error::from_reason(e.to_string())
+}
+
+/// Turns core errors into JS errors with `.js()?` (M4).
+pub(crate) trait Js<T> {
+    fn js(self) -> Result<T>;
+}
+
+impl<T> Js<T> for core::Result<T> {
+    fn js(self) -> Result<T> {
+        self.map_err(to_js_error)
+    }
+}
+
+impl<T> Js<T> for Result<T> {
+    fn js(self) -> Result<T> {
+        self
+    }
 }
 
 #[napi(string_enum = "lowercase")]
@@ -98,7 +121,7 @@ pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibr
 
 #[napi]
 pub struct InkLibrary {
-    inner: Arc<core::Library>,
+    pub(crate) inner: Arc<core::Library>,
 }
 
 /// The library opened last, for `markdownHtml`.

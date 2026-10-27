@@ -61,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.canvas.pick
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocFiles
@@ -199,6 +200,8 @@ fun LibraryScreen(
         onTrash = { item -> trashWithUndo(repository, item, snackbar, scope, context, ::showError) },
     )
 
+    val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
+    val whiteboardTitle = stringResource(R.string.cv_whiteboard_default_title)
     Column(modifier.fillMaxSize().testTag("library")) {
         FolderToolbar(
             folder = folder,
@@ -213,6 +216,7 @@ fun LibraryScreen(
                     else -> FolderDialog.NewNote
                 }
             },
+            onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
         )
         HorizontalDivider(color = LocalInkColors.current.outline)
         val list = items
@@ -251,6 +255,7 @@ fun LibraryScreen(
         }
     }
 
+    org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
     when (val d = dialog) {
         null -> Unit
         FolderDialog.NewFolder -> NameDialog(
@@ -335,6 +340,7 @@ private fun FolderToolbar(
     onView: (FolderView) -> Unit,
     onImport: () -> Unit,
     onNew: (ItemKind) -> Unit,
+    onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     var sortMenu by remember { mutableStateOf(false) }
@@ -399,6 +405,10 @@ private fun FolderToolbar(
                             },
                             modifier = Modifier.testTag("new-${kind.name}"),
                         )
+                    }
+                    org.inkstead.app.canvas.NewCanvasMenuItems { kind ->
+                        newMenu = false
+                        onNewCanvas(kind)
                     }
                 }
             }
