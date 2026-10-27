@@ -194,7 +194,7 @@
 
     <!-- Selection -->
     <string name="selection">Selection</string>
-    <string name="selection_count">%1$d strokes</string>
+    <string name="selection_count">%1$d selected</string>
     <string name="delete">Delete</string>
     <string name="done">Done</string>
 

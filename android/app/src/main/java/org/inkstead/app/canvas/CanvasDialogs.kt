@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -131,7 +132,7 @@ fun TextBoxEditor(canvas: CanvasController, target: TextTarget, onClose: () -> U
                         }
                         val next = if (r >= 0 && c >= 0) t.next(r, c, e.isShiftPressed) else null
                         if (next != null) canvas.startEditing(target.objectId, t.key(next.first, next.second))
-                        else if (!e.isShiftPressed) canvas.tableEdit(target.objectId, "addRow", t.rows.size)
+                        else if (!e.isShiftPressed) canvas.tableEdit(target.objectId, "insertRow", t.rows.size)
                         true
                     }
                     .testTag("textBoxField"),
@@ -161,8 +162,15 @@ private fun TableActions(canvas: CanvasController, target: TextTarget) {
             val r = t?.rows?.indexOfFirst { it.id == parts?.getOrNull(0) } ?: -1
             val c = t?.cols?.indexOfFirst { it.first == parts?.getOrNull(1) } ?: -1
             @Composable fun item(label: Int, action: () -> Unit) = androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { menu = false; action() })
-            item(R.string.cv_add_row) { canvas.tableEdit(target.objectId, "addRow", r + 1) }
-            item(R.string.cv_add_column) { canvas.tableEdit(target.objectId, "addCol", c + 1) }
+            // Op names are the core's (PAG-16): insertRow, insertCol, deleteRow, deleteCol, moveRow, moveCol.
+            item(R.string.cv_add_row) { canvas.tableEdit(target.objectId, "insertRow", r + 1) }
+            item(R.string.cv_add_column) { canvas.tableEdit(target.objectId, "insertCol", c + 1) }
+            val rowCount = t?.rows?.size ?: 0
+            val colCount = t?.cols?.size ?: 0
+            if (r > 0) item(R.string.cv_move_row_up) { canvas.tableEdit(target.objectId, "moveRow", r, r - 1) }
+            if (r >= 0 && r < rowCount - 1) item(R.string.cv_move_row_down) { canvas.tableEdit(target.objectId, "moveRow", r, r + 1) }
+            if (c > 0) item(R.string.cv_move_col_earlier) { canvas.tableEdit(target.objectId, "moveCol", c, c - 1) }
+            if (c >= 0 && c < colCount - 1) item(R.string.cv_move_col_later) { canvas.tableEdit(target.objectId, "moveCol", c, c + 1) }
             if (r >= 0 && (t?.rows?.size ?: 0) > 1) item(R.string.cv_delete_row) { canvas.tableEdit(target.objectId, "deleteRow", r); canvas.stopEditing() }
             if (c >= 0 && (t?.cols?.size ?: 0) > 1) item(R.string.cv_delete_column) { canvas.tableEdit(target.objectId, "deleteCol", c); canvas.stopEditing() }
             item(R.string.cv_copy_markdown) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(canvas.tableMarkdown(target.objectId))) }
@@ -299,3 +307,96 @@ fun StickersSheet(canvas: CanvasController, lang: String, onPick: (StickerPack, 
         }
     }
 }
+
+/**
+ * Crop for an image (PAG-17): two range sliders over a preview, the kept part outlined. The
+ * crop is stored as fractions of the image, as the other platforms read it.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    val o = canvas.editor.scene.objectOf(objectId)
+    val fields = remember(objectId) { o?.let { org.inkstead.app.ink.Json.obj(it.json) }.orEmpty() }
+    val src = fields["src"] as? String ?: fields["path"] as? String
+    val bitmap = remember(src) {
+        src?.let { s ->
+            val path = canvas.editor.canvasNotebook?.assetPath(s) ?: s
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, bounds)
+                var sample = 1
+                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
+                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+            }.getOrNull()
+        }
+    }
+    val start = (fields["crop"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { it.size == 4 } ?: listOf(0f, 0f, 1f, 1f)
+    var xs by remember(objectId) { mutableStateOf(start[0]..(start[0] + start[2]).coerceAtMost(1f)) }
+    var ys by remember(objectId) { mutableStateOf(start[1]..(start[1] + start[3]).coerceAtMost(1f)) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.cv_crop)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.testTag("cropDialog")) {
+                if (bitmap != null) {
+                    val ratio = bitmap.width.toFloat() / maxOf(1, bitmap.height)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 280.dp)
+                            .aspectRatio(ratio.coerceIn(0.2f, 5f), matchHeightConstraintsFirst = true),
+                    ) {
+                        Image(
+                            bitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                            val l = xs.start * size.width
+                            val r = xs.endInclusive * size.width
+                            val t = ys.start * size.height
+                            val b = ys.endInclusive * size.height
+                            val dim = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f)
+                            drawRect(dim, size = androidx.compose.ui.geometry.Size(size.width, t))
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, b), size = androidx.compose.ui.geometry.Size(size.width, size.height - b))
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(0f, t), size = androidx.compose.ui.geometry.Size(l, b - t))
+                            drawRect(dim, topLeft = androidx.compose.ui.geometry.Offset(r, t), size = androidx.compose.ui.geometry.Size(size.width - r, b - t))
+                            drawRect(
+                                ink.accent,
+                                topLeft = androidx.compose.ui.geometry.Offset(l, t),
+                                size = androidx.compose.ui.geometry.Size(r - l, b - t),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+                Text(stringResource(R.string.cv_crop_width), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+                androidx.compose.material3.RangeSlider(
+                    value = xs,
+                    onValueChange = { if (it.endInclusive - it.start >= MIN_CROP) xs = it },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("cropX"),
+                )
+                Text(stringResource(R.string.cv_crop_height), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+                androidx.compose.material3.RangeSlider(
+                    value = ys,
+                    onValueChange = { if (it.endInclusive - it.start >= MIN_CROP) ys = it },
+                    valueRange = 0f..1f,
+                    modifier = Modifier.testTag("cropY"),
+                )
+                TextButton(onClick = { xs = 0f..1f; ys = 0f..1f }) { Text(stringResource(R.string.cv_crop_reset)) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                canvas.cropImage(objectId, listOf(xs.start, ys.start, xs.endInclusive - xs.start, ys.endInclusive - ys.start))
+                onDismiss()
+            }) { Text(stringResource(R.string.cv_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private const val MIN_CROP = 0.05f

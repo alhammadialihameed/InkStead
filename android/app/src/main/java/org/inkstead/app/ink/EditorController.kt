@@ -47,6 +47,9 @@ enum class EditorTool(val pen: PenTool?) {
     }
 }
 
+/** How far a lasso tap reaches, and how small a loop still counts as a tap, in pt. */
+private const val LASSO_TAP_PT = 6f
+
 enum class EraserMode { Precise, WholeStroke }
 
 /** Where a new page goes (PAG-07). */
@@ -413,16 +416,39 @@ class EditorController(
 
     /** Selects what the closed loop [polygon] encloses. Returns true when something was picked. */
     fun lasso(polygon: FloatArray): Boolean {
+        val c = canvasPage
+        if (c != null && polygon.size >= 2 && isTap(polygon)) {
+            // A lasso tap selects the item under the pen, the topmost object first (PAG-19).
+            val hit = runCatching { c.hit(polygon[0], polygon[1], LASSO_TAP_PT) }.getOrNull()
+            if (hit != null && !hit.isEmpty) {
+                val one = if (hit.objects.isNotEmpty()) CanvasSelection(emptyList(), listOf(hit.objects.last())) else CanvasSelection(listOf(hit.strokes.last()), emptyList())
+                return select(one)
+            }
+        }
         if (polygon.size < 6) {
             clearSelection()
             return false
         }
-        val c = canvasPage
         if (c != null) return select(c.select(polygon, lassoMostly, lassoKinds))
         val ids = page.selectLasso(polygon)
         val bounds = scene.boundsOf(ids)
         update { it.copy(selection = if (ids.isEmpty() || bounds == null) null else Selection(ids, bounds)) }
         return state.selection != null
+    }
+
+    private fun isTap(polygon: FloatArray): Boolean {
+        var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+        for (i in 0 until polygon.size / 2) {
+            minX = minOf(minX, polygon[2 * i]); maxX = maxOf(maxX, polygon[2 * i])
+            minY = minOf(minY, polygon[2 * i + 1]); maxY = maxOf(maxY, polygon[2 * i + 1])
+        }
+        return maxX - minX <= LASSO_TAP_PT && maxY - minY <= LASSO_TAP_PT
+    }
+
+    /** Selects the topmost unlocked object at a point, for a finger long press (PAG-19). */
+    fun selectObjectAt(x: Float, y: Float): Boolean {
+        val o = scene.objects().lastOrNull { !it.locked && it.bounds.contains(x, y) } ?: return false
+        return select(CanvasSelection(emptyList(), listOf(o.id)))
     }
 
     /** Shows [sel] as the selection (M4: rectangle lasso, taps, "select mirror group"). */

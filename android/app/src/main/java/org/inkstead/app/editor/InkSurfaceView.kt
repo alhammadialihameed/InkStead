@@ -37,6 +37,7 @@ import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.ink.Templates
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 /**
@@ -109,7 +110,7 @@ class InkSurfaceView(
     private var builtVersion = -1
 
     // Pen state
-    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection, Canvas }
+    private enum class Mode { None, Ink, Erase, Lasso, MoveSelection, ScaleSelection, RotateSelection, Canvas }
 
     private var mode = Mode.None
     private var penPointerId = NO_POINTER
@@ -124,6 +125,8 @@ class InkSurfaceView(
     private var scaleAnchorX = 0f
     private var scaleAnchorY = 0f
     private var scaleStartDist = 1f
+    private var rotateStartAngle = 0f
+    private var rotateSnapped = 0f
 
     // Finger gestures
     private val fingers = LinkedHashMap<Int, FloatArray>()
@@ -461,14 +464,14 @@ class InkSurfaceView(
             fitScale = transform.scale
         }
         gestures?.scale = transform.scale
-        if (!force && builtVersion == scene.version && mode != Mode.Erase && mode != Mode.MoveSelection && mode != Mode.ScaleSelection) return
+        if (!force && builtVersion == scene.version && mode != Mode.Erase && mode != Mode.MoveSelection && mode != Mode.ScaleSelection && mode != Mode.RotateSelection) return
         builtVersion = scene.version
         val ordered = scene.renderOrder()
         val keep = HashMap<StrokeView, RenderStroke>(ordered.size * 2)
         val strokes = ordered.map { v -> pathCache[v] ?: SceneRenderer.renderStroke(v) }.onEach { keep[it.view] = it }
         pathCache.clear()
         pathCache.putAll(keep)
-        val moving = mode == Mode.MoveSelection || mode == Mode.ScaleSelection
+        val moving = mode == Mode.MoveSelection || mode == Mode.ScaleSelection || mode == Mode.RotateSelection
         dry = DrySnapshot(
             transform = transform,
             pageWidth = page.width,
@@ -603,7 +606,7 @@ class InkSurfaceView(
                             if (first >= 0) fingerDown(e, first)
                             fingerDown(e, i)
                         }
-                        fingers.isEmpty() && selection != null && hitsSelection(selection.bounds, e.getX(i), e.getY(i)) -> {
+                        fingers.isEmpty() && selection != null && (hitsSelection(selection.bounds, e.getX(i), e.getY(i)) || hitsRotateHandle(selection.bounds, e.getX(i), e.getY(i))) -> {
                             requestUnbufferedDispatch(e)
                             penDown(c, e, i, type, isFinger = true)
                         }
@@ -728,6 +731,7 @@ class InkSurfaceView(
         val selection = c.state.selection
         val tool = if (isFinger && type == MotionEvent.TOOL_TYPE_FINGER) c.state.tool else effectiveTool(c, e, i)
         mode = when {
+            selection != null && hitsRotateHandle(selection.bounds, sx, sy) -> Mode.RotateSelection
             selection != null && hitsHandle(selection.bounds, sx, sy) != null -> Mode.ScaleSelection
             selection != null && hitsSelection(selection.bounds, sx, sy) -> Mode.MoveSelection
             tool == EditorTool.Eraser -> Mode.Erase
@@ -745,6 +749,13 @@ class InkSurfaceView(
                 val (ax, ay) = oppositeCorner(selection!!.bounds, hitsHandle(selection.bounds, sx, sy)!!)
                 scaleAnchorX = ax; scaleAnchorY = ay
                 scaleStartDist = maxOf(1f, hypot(pageX(sx) - ax, pageY(sy) - ay))
+                dragMatrix = Affine.Identity
+            }
+            Mode.RotateSelection -> {
+                val b = selection!!.bounds
+                scaleAnchorX = b.x + b.width / 2; scaleAnchorY = b.y + b.height / 2
+                rotateStartAngle = atan2(pageY(sy) - scaleAnchorY, pageX(sx) - scaleAnchorX)
+                rotateSnapped = 0f
                 dragMatrix = Affine.Identity
             }
             Mode.Ink, Mode.Erase, Mode.Lasso -> {
@@ -829,6 +840,16 @@ class InkSurfaceView(
                 dragMatrix = Affine.scale(k, k, scaleAnchorX, scaleAnchorY)
                 rebuildDry(force = true)
             }
+            Mode.RotateSelection -> {
+                val raw = atan2(pageY(e.getY(i)) - scaleAnchorY, pageX(e.getX(i)) - scaleAnchorX) - rotateStartAngle
+                // Snaps every 15° with a tick unless snapping is off; a second finger rotates freely (PEN-13).
+                val free = e.pointerCount > 1 || canvasController?.state?.prefs?.snapRotate == false
+                val angle = if (free) raw else (Math.round(raw / ROTATE_SNAP_RAD) * ROTATE_SNAP_RAD).toFloat()
+                if (!free && angle != rotateSnapped) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                rotateSnapped = angle
+                dragMatrix = Affine.rotate(angle, scaleAnchorX, scaleAnchorY)
+                rebuildDry(force = true)
+            }
             Mode.None -> Unit
         }
     }
@@ -901,7 +922,7 @@ class InkSurfaceView(
                     clearWet()
                     c.lasso(input.toPolygon())
                 }
-                Mode.MoveSelection, Mode.ScaleSelection -> {
+                Mode.MoveSelection, Mode.ScaleSelection, Mode.RotateSelection -> {
                     val m = dragMatrix
                     dragMatrix = Affine.Identity
                     if (!m.isIdentity) c.transformSelection(m) else rebuildDry(force = true)
@@ -1009,6 +1030,14 @@ class InkSurfaceView(
         return corners.indexOfFirst { (x, y) -> hypot(sx - x, sy - y) <= reach }.takeIf { it >= 0 }
     }
 
+    /** Whether the point is on the rotation handle above the box. */
+    private fun hitsRotateHandle(b: InkRect, sx: Float, sy: Float): Boolean {
+        val r = selectionRectPx(b)
+        val hx = (r[0] + r[2]) / 2
+        val hy = r[1] - SceneRenderer.ROTATE_HANDLE_OFFSET_DP * density
+        return hypot(sx - hx, sy - hy) <= HANDLE_TOUCH_DP * density
+    }
+
     private fun oppositeCorner(b: InkRect, handle: Int): Pair<Float, Float> = when (handle) {
         0 -> b.right to b.bottom
         1 -> b.x to b.bottom
@@ -1071,7 +1100,10 @@ class InkSurfaceView(
                 }
             } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
                 // A long press on a locked item unlocks it (PAG-19).
-                if (canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                // A long press on any other object selects it.
+                if (canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true || c.selectObjectAt(pageX(startCx), pageY(startCy))) {
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                }
             }
             val dx = lastCx - startCx
             val dy = lastCy - startCy
@@ -1131,6 +1163,7 @@ class InkSurfaceView(
         private const val SWIPE_MIN_DP = 80f
         private const val PALM_MAJOR_DP = 40f
         private const val HANDLE_TOUCH_DP = 22f
+        private const val ROTATE_SNAP_RAD = Math.PI / 12
         private const val EDGE_EXCLUSION_DP = 24f
         const val SIDE_MARGIN_DP = 24f
         const val TOP_MARGIN_DP = 16f

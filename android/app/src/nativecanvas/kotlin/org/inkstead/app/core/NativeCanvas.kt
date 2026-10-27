@@ -250,8 +250,15 @@ private class NativeCanvasNotebook(private val nb: InkNotebook) : CanvasNotebook
 
     // Layers
 
-    override fun layers(pageId: String): List<LayerInfo> =
-        nb.layers(pageId).mapIndexed { i, l -> l.toApp(i) }
+    // `order` is the position among live layers, the index moveLayer takes; deleted layers
+    // keep the position after the last live one.
+    override fun layers(pageId: String): List<LayerInfo> {
+        var live = 0
+        val all = nb.layers(pageId)
+        val liveCount = all.count { it.deletedAtMs == null }
+        var deleted = liveCount
+        return all.map { l -> l.toApp(if (l.deletedAtMs == null) live++ else deleted++) }
+    }
 
     override fun addLayer(name: String, above: String?): LayerInfo = nb.addLayer(name, above).toApp(0)
 

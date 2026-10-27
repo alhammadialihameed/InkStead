@@ -296,4 +296,23 @@
         <item quantity="other">%d items gewist</item>
     </plurals>
     <string name="cv_kind_planner">Planner</string>
+    <string name="cv_convert_shapes">Omzetten naar vorm</string>
+    <string name="cv_notice_no_shape">Geen vorm herkend</string>
+    <plurals name="cv_notice_shapes_converted">
+        <item quantity="one">%d omgezet naar een vorm</item>
+        <item quantity="other">%d omgezet naar vormen</item>
+    </plurals>
+    <string name="cv_tape_checks">Ruitjes</string>
+    <string name="cv_tape_washi">Washi</string>
+    <string name="cv_move_row_up">Rij omhoog</string>
+    <string name="cv_move_row_down">Rij omlaag</string>
+    <string name="cv_move_col_earlier">Kolom naar voren</string>
+    <string name="cv_move_col_later">Kolom naar achteren</string>
+    <string name="cv_crop">Bijsnijden</string>
+    <string name="cv_rotate_90">90° draaien</string>
+    <string name="cv_flip_h">Horizontaal spiegelen</string>
+    <string name="cv_flip_v">Verticaal spiegelen</string>
+    <string name="cv_crop_width">Breedte</string>
+    <string name="cv_crop_height">Hoogte</string>
+    <string name="cv_crop_reset">Herstellen</string>
 </resources>

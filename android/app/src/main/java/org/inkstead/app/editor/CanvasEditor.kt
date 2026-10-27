@@ -64,7 +64,7 @@ fun canvasTrayTools(compact: Boolean): List<EditorTool> =
     else EditorTool.basic + listOf(EditorTool.Shapes, EditorTool.Text, EditorTool.Tape, EditorTool.Laser)
 
 /** Dialogs and pickers the canvas opens; one at a time. */
-enum class CanvasDialog { None, Table, Link, Export, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
+enum class CanvasDialog { None, Crop, Table, Link, Export, Stickers, EraseAll, Event, InkBlockScratch, PlannerHelp }
 
 /**
  * Keeps the canvas state for the editor screen: the controller, its state as Compose state, the
@@ -80,6 +80,7 @@ class CanvasScreenState(val canvas: CanvasController) {
     var event by mutableStateOf<EventBox?>(null)
     var showCalendar by mutableStateOf(false)
     var shapePanel by mutableStateOf(false)
+    var cropId by mutableStateOf<String?>(null)
     var view: InkSurfaceView? = null
 
     /** The middle of what is on screen, in page coordinates: where inserted things go. */
@@ -219,12 +220,19 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { insert(it) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { insert(it) }
     var cameraFile by remember { mutableStateOf<File?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val f = cameraFile
-        if (ok && f != null) insert(listOf(Uri.fromFile(f)))
-        f?.delete()
-        cameraFile = null
-    }
+    val camera = org.inkstead.app.capture.rememberTakePicture(
+        onResult = { ok ->
+            val f = cameraFile
+            if (ok && f != null) insert(listOf(Uri.fromFile(f)))
+            f?.delete()
+            cameraFile = null
+        },
+        onDenied = {
+            cameraFile?.delete()
+            cameraFile = null
+            onError()
+        },
+    )
     val pack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val tmp = File.createTempFile("pack", ".zip", context.cacheDir)
@@ -239,7 +247,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
         camera = {
             val f = CanvasImages.cameraFile(context)
             cameraFile = f
-            camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f))
+            camera(FileProvider.getUriForFile(context, context.packageName + ".files", f))
         },
         files = { files.launch(arrayOf("image/*")) },
         stickerPack = { pack.launch(arrayOf("application/zip")) },
@@ -304,6 +312,9 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     when (screen.dialog) {
+        CanvasDialog.Crop -> screen.cropId?.let { id ->
+            org.inkstead.app.canvas.CropDialog(canvas, id, onDismiss = { screen.dialog = CanvasDialog.None; screen.cropId = null })
+        }
         CanvasDialog.Table -> NewTableDialog(rtl, onDismiss = { screen.dialog = CanvasDialog.None }) { rows, cols ->
             screen.dialog = CanvasDialog.None
             val (x, y) = screen.viewCentre()

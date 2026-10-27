@@ -387,6 +387,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                                             onCut = { guarded { clip(cv.canvas.cut()) } },
                                             onCopyMermaid = { guarded { cv.canvas.mermaid()?.let { copyToClipboard(context, it, "mermaid") } } },
                                             onLink = { cv.dialog = CanvasDialog.Link },
+                                            onCrop = { id -> cv.cropId = id; cv.dialog = CanvasDialog.Crop },
                                             onMakeSticker = {
                                                 guarded {
                                                     val lib = controller.canvasLibrary

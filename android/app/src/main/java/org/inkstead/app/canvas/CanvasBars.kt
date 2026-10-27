@@ -72,6 +72,8 @@ class SelectionActions(
     val onLink: () -> Unit,
     val onMakeSticker: () -> Unit,
     val onEditText: (() -> Unit)?,
+    /** Opens the crop sheet for an image (PAG-17). */
+    val onCrop: ((String) -> Unit)? = null,
 )
 
 /**
@@ -129,10 +131,18 @@ fun CanvasSelectionBar(
             Box {
                 BarIcon(R.drawable.ic_more, R.string.more) { menu = "more" }
                 DropdownMenu(expanded = menu == "more", onDismissRequest = { menu = null }) {
+                    canvas.selectedImage()?.let { image ->
+                        actions.onCrop?.let { crop -> Item(R.string.cv_crop) { menu = null; crop(image.id) } }
+                        Item(R.string.cv_rotate_90) { menu = null; canvas.rotateSelection(90f) }
+                        Item(R.string.cv_flip_h) { menu = null; canvas.flipImage(image.id, horizontal = true) }
+                        Item(R.string.cv_flip_v) { menu = null; canvas.flipImage(image.id, horizontal = false) }
+                        HorizontalDivider()
+                    }
                     Item(R.string.cv_group) { menu = null; canvas.group() }
                     Item(R.string.cv_ungroup) { menu = null; canvas.ungroup() }
                     Item(R.string.cv_lock) { menu = null; canvas.setLocked(true) }
                     Item(R.string.cv_straighten) { menu = null; canvas.straighten() }
+                    Item(R.string.cv_convert_shapes) { menu = null; canvas.convertToShapes() }
                     Item(R.string.cv_reflow) { menu = null; canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) }
                     Item(R.string.cv_restyle) { menu = null; canvas.startRestyle() }
                     if (canvas.canRestoreOriginal) Item(R.string.cv_restore_original) { menu = null; canvas.restoreOriginal() }
@@ -353,6 +363,8 @@ fun tapePatternLabel(pattern: String): Int = when (pattern) {
     "stripes", "diagonal" -> R.string.cv_tape_stripes
     "dots" -> R.string.cv_tape_dots
     "grid" -> R.string.cv_tape_grid
+    "checks" -> R.string.cv_tape_checks
+    "washi" -> R.string.cv_tape_washi
     else -> R.string.cv_tape_solid
 }
 
@@ -385,4 +397,6 @@ fun noticeText(context: Context, notice: CanvasNotice, count: Int): String = whe
     CanvasNotice.SpaceInserted -> context.getString(R.string.cv_notice_space_inserted)
     CanvasNotice.Exported -> context.getString(R.string.cv_notice_exported)
     CanvasNotice.Scribbled -> context.getString(R.string.cv_notice_scribbled)
+    CanvasNotice.ShapesConverted -> context.resources.getQuantityString(R.plurals.cv_notice_shapes_converted, count, count)
+    CanvasNotice.NoShape -> context.getString(R.string.cv_notice_no_shape)
 }
