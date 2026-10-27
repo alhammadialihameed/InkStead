@@ -168,7 +168,7 @@ impl Hub {
     }
 
     /// The item path of a file inside the library.
-    fn rel_of(&self, path: &Path) -> Option<String> {
+    pub(crate) fn rel_of(&self, path: &Path) -> Option<String> {
         let rest = path.strip_prefix(&self.root).ok()?;
         let parts: Vec<String> = rest
             .components()
@@ -237,6 +237,11 @@ pub struct Library {
     /// with updates the app had not taken yet).
     pub(crate) dirty: Mutex<HashSet<String>>,
     pub(crate) sync: crate::sync::SyncSlot,
+    /// Arrived files copied next to where they go, before the tree lock is
+    /// taken (see `Library::write_tree`), by target path.
+    pub(crate) staged: Mutex<HashMap<PathBuf, crate::materialize::Staged>>,
+    /// One `write_tree` at a time, so two never copy the same file.
+    pub(crate) writing_tree: Mutex<()>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -315,6 +320,8 @@ impl Library {
             app_data: options.app_data_dir,
             dirty: Mutex::default(),
             sync: crate::sync::SyncSlot::default(),
+            staged: Mutex::default(),
+            writing_tree: Mutex::default(),
         };
         lib.startup()?;
         Ok(lib)

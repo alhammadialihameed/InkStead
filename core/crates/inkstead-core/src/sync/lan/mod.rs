@@ -37,6 +37,7 @@ use self::wire::{Channel, KIND_PAIR, KIND_SYNC, SYNC_PATTERN, spawn_reader};
 use super::crypto::{library_subkey, random};
 use super::engine::Engine;
 use super::roster::Roster;
+use super::trace;
 use super::transport::{LanAdapter, Link, Transport};
 use crate::error::{Error, Result};
 use crate::util::{b64_decode, b64_encode, hex, now_ms};
@@ -558,6 +559,11 @@ impl Lan {
         };
         mesh.saw(&peer);
         engine.notify_status_change();
+        trace::event(
+            "lan_connected",
+            format_args!("peer={} initiator={initiator}", trace::short(&peer)),
+        );
+        let started = std::time::Instant::now();
         let result = self
             .run_session(
                 engine,
@@ -573,6 +579,15 @@ impl Lan {
         self.unregister(&peer, id);
         mesh.saw(&peer);
         engine.notify_status_change();
+        trace::event(
+            "lan_closed",
+            format_args!(
+                "peer={} after_ms={} end={:?}",
+                trace::short(&peer),
+                started.elapsed().as_millis(),
+                result.as_ref().err()
+            ),
+        );
         result.map(|_| peer)
     }
 
@@ -670,7 +685,7 @@ impl Lan {
                     *slot = (*slot).max(env.client_msg_id);
                     senders.insert(env.sender_device.clone());
                 }
-                super::mesh::ingest(engine, envs).await?;
+                super::mesh::ingest(engine, envs, "lan").await?;
                 engine.mark_live();
                 let vv = engine.mesh.store.version_vector();
                 let ack: BTreeMap<Vec<u8>, u64> = vv
@@ -757,6 +772,16 @@ impl Lan {
                     n.min(last)
                 };
                 chan.send(&message(ENVELOPES, &body)).await?;
+                let count = batch.iter().filter(|(m, _)| *m <= sent_through).count();
+                trace::event(
+                    "send",
+                    format_args!(
+                        "via=lan peer={} msgs={}..{} n={count}",
+                        trace::short(peer),
+                        trace::msg_id(&sender, batch[0].0),
+                        sent_through
+                    ),
+                );
                 from = sent_through;
             }
             have.insert(sender, from);

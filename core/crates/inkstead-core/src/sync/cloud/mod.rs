@@ -497,7 +497,7 @@ impl CloudLink {
                     break;
                 };
                 let envs = decode_batch(&bytes);
-                if let Err(e) = super::mesh::ingest(engine, envs).await {
+                if let Err(e) = super::mesh::ingest(engine, envs, "cloud").await {
                     return Err(Fail::Other(e.to_string()));
                 }
                 read = seq;

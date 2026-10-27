@@ -586,8 +586,6 @@ impl Library {
     /// notes (`.md`); other files are copied as they are. A taken name gets
     /// " (2)", " (3)", ...
     pub fn import_file(&self, source_path: &str, parent: &str) -> Result<LibraryItem> {
-        let _guard = self.lock_tree();
-        let (parent, dir) = self.folder_dir(parent)?;
         let source = Path::new(source_path);
         let meta = fs::metadata(source).at(source)?;
         if !meta.is_file() {
@@ -595,14 +593,79 @@ impl Library {
                 "{source_path} is not a file"
             )));
         }
+        // A large file is copied next to its place before the tree lock is
+        // taken, so changes from other devices are not held up behind the
+        // copy; under the lock it is only renamed.
+        let text_like = |name: &str| {
+            let lower = name.to_lowercase();
+            [".md", ".markdown", ".txt"]
+                .iter()
+                .any(|e| lower.ends_with(e))
+        };
+        let staged = if meta.len() > crate::materialize::LOCKED_COPY_MAX
+            && !text_like(&source.file_name().unwrap_or_default().to_string_lossy())
+        {
+            self.folder_dir(parent).ok().and_then(|(_, dir)| {
+                let tmp = dir.join(format!(
+                    ".import.{}.inkstead-tmp",
+                    crate::util::hex(&crate::sync::crypto::random::<6>())
+                ));
+                match crate::materialize::copy_hashed(source, &tmp) {
+                    Ok(hash) => Some((dir, tmp, hash)),
+                    Err(_) => {
+                        let _ = fs::remove_file(&tmp);
+                        None
+                    }
+                }
+            })
+        } else {
+            None
+        };
+        let result = self.import_locked(source, parent, staged.as_ref());
+        if let Some((_, tmp, _)) = &staged {
+            // Moved into place, or not used.
+            let _ = fs::remove_file(tmp);
+        }
+        result
+    }
+
+    fn import_locked(
+        &self,
+        source: &Path,
+        parent: &str,
+        staged: Option<&(std::path::PathBuf, std::path::PathBuf, [u8; 32])>,
+    ) -> Result<LibraryItem> {
+        let _guard = self.lock_tree();
+        let (parent, dir) = self.folder_dir(parent)?;
         let file_name = source
             .file_name()
             .map(|n| nfc(&n.to_string_lossy()))
             .unwrap_or_default();
         let (stem, ext) = paths::split_ext(&file_name);
         let ext_lower = ext.map(str::to_lowercase);
-        let bytes = fs::read(source).at(source)?;
         let text_like = matches!(ext_lower.as_deref(), Some("md" | "markdown" | "txt"));
+        if let Some((_, tmp, hash)) = staged.filter(|(d, _, _)| *d == dir && !text_like) {
+            let suffix = ext.map(|e| format!(".{e}")).unwrap_or_default();
+            let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
+            let abs = dir.join(&name);
+            fs::rename(tmp, &abs).at(&abs)?;
+            let rel = paths::join(&parent, &name);
+            self.register_entry(&rel, ItemKind::File, None)?;
+            let meta = fs::metadata(&abs).at(&abs)?;
+            self.cache.set_file(
+                &rel,
+                &crate::cache::FileRecord {
+                    size: meta.len(),
+                    mtime: crate::util::mtime_ms(&meta),
+                    hash: *hash,
+                    base: None,
+                },
+            )?;
+            self.index_refresh(&[rel.as_str()]);
+            self.notify(ChangeKind::Tree, None);
+            return self.item(&rel);
+        }
+        let bytes = fs::read(source).at(source)?;
         let as_note = text_like && std::str::from_utf8(&bytes).is_ok();
         let suffix = match (as_note, ext) {
             (true, _) => ".md".to_owned(),

@@ -36,6 +36,7 @@ use super::lan::Lan;
 use super::pairing::Pending;
 use super::roster::{Member, Roster};
 use super::store::Store;
+use super::trace;
 use super::transport::{LanPeer, Link, Transport};
 use super::{DeviceInfo, PairingRequest, SyncState};
 use crate::error::{Error, Result};
@@ -44,6 +45,9 @@ use crate::util::{b64_encode, now_ms};
 const ROSTER_KEY: &str = "roster";
 const BASELINE_KEY: &str = "baseline";
 pub(crate) const LAN_ENABLED_KEY: &str = "lan_enabled";
+/// Local updates that arrive within this time are sealed together and go
+/// out together (SYN-04).
+const BATCH_WINDOW: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// An envelope that passed the checks, with what it carries.
 pub(crate) struct Opened {
@@ -663,12 +667,22 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
     }
     let cfg = engine.config();
     let me = cfg.device().public;
+    let now = now_ms();
     let mut msgs = Vec::with_capacity(merged.len());
-    for (doc, data, _) in &merged {
+    for (doc, data, created) in &merged {
         let msg = engine.next_msg_id()?;
         if let Ok(mut env) = engine.envelope(&cfg, doc, data, msg) {
             env.seq = 0;
             mesh.store.insert(&me, msg, true, &env.encode_to_vec())?;
+            trace::event(
+                "seal",
+                format_args!(
+                    "doc={doc} msg={} bytes={} queued_ms={}",
+                    trace::msg_id(&me, msg),
+                    data.len(),
+                    now - created
+                ),
+            );
         }
         msgs.push(msg);
     }
@@ -686,9 +700,9 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
     Ok(merged.len())
 }
 
-/// Checks envelopes from a LAN peer or a cloud folder and applies the new
-/// ones. Returns how many were new.
-pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>) -> Result<usize> {
+/// Checks envelopes from a LAN peer or a cloud folder (`via`, for the
+/// diagnostics) and applies the new ones. Returns how many were new.
+pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>, via: &str) -> Result<usize> {
     let mut cfg = engine.config();
     let me = cfg.device().public.to_vec();
     let members = engine.mesh.active_members(engine);
@@ -721,26 +735,40 @@ pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>) -> Result<u
             opened.push(Opened { env, doc, update });
         }
     }
-    ingest_opened(engine, opened).await
+    ingest_opened(engine, opened, via).await
 }
 
-/// Applies checked envelopes that are not in the store yet, then stores
-/// them. One at a time per library.
-pub(crate) async fn ingest_opened(engine: &Engine, opened: Vec<Opened>) -> Result<usize> {
+/// Applies checked envelopes that came `via` a transport and are not in
+/// the store yet, then stores them. One at a time per library.
+pub(crate) async fn ingest_opened(
+    engine: &Engine,
+    opened: Vec<Opened>,
+    via: &str,
+) -> Result<usize> {
     if opened.is_empty() {
         return Ok(0);
     }
     let mesh = &engine.mesh;
+    let received = std::time::Instant::now();
     let _guard = mesh.ingest_lock.lock().await;
     let total = opened.len();
     let mut seen = HashSet::new();
-    let fresh: Vec<Opened> = opened
-        .into_iter()
-        .filter(|o| {
-            !mesh.store.has(&o.env.sender_device, o.env.client_msg_id)
-                && seen.insert((o.env.sender_device.clone(), o.env.client_msg_id))
-        })
-        .collect();
+    let mut fresh: Vec<Opened> = Vec::with_capacity(total);
+    for o in opened {
+        let id = (o.env.sender_device.clone(), o.env.client_msg_id);
+        if mesh.store.has(&id.0, id.1) || !seen.insert(id) {
+            trace::event(
+                "dup",
+                format_args!(
+                    "via={via} doc={} msg={}",
+                    o.doc,
+                    trace::msg_id(&o.env.sender_device, o.env.client_msg_id)
+                ),
+            );
+            continue;
+        }
+        fresh.push(o);
+    }
     mesh.skipped
         .fetch_add((total - fresh.len()) as u64, Ordering::SeqCst);
     if fresh.is_empty() {
@@ -753,14 +781,30 @@ pub(crate) async fn ingest_opened(engine: &Engine, opened: Vec<Opened>) -> Resul
         .iter()
         .map(|o| (o.doc.clone(), o.update.clone()))
         .collect();
+    let waited = received.elapsed();
+    let applying = std::time::Instant::now();
     tokio::task::spawn_blocking(move || lib.apply_remote_batch(&updates))
         .await
         .map_err(|_| Error::Sync("applying changes failed".into()))?
         .map_err(|e| {
+            trace::event("apply_failed", format_args!("via={via} error={e}"));
             Error::Sync(format!(
                 "Changes from another device could not be saved: {e}"
             ))
         })?;
+    let took = applying.elapsed();
+    for o in &fresh {
+        trace::event(
+            "apply",
+            format_args!(
+                "via={via} doc={} msg={} wait_ms={} apply_ms={}",
+                o.doc,
+                trace::msg_id(&o.env.sender_device, o.env.client_msg_id),
+                waited.as_millis(),
+                took.as_millis()
+            ),
+        );
+    }
     for o in &fresh {
         let mut env = o.env.clone();
         env.seq = 0;
@@ -813,7 +857,9 @@ pub(crate) fn start(engine: &Arc<Engine>) {
                 _ = wake.notified() => {}
                 _ = tokio::time::sleep(std::time::Duration::from_secs(5)) => {}
             }
-            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            // Local updates that arrive within this time go out together
+            // (SYN-04).
+            tokio::time::sleep(BATCH_WINDOW).await;
         }
     });
     if lan_enabled(engine) {

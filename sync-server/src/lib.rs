@@ -23,6 +23,7 @@ pub mod ws;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
+use axum::serve::ListenerExt as _;
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 
@@ -93,6 +94,12 @@ impl Server {
                 let _ = rx.await;
                 hub.close_all(1012);
             };
+            // Live changes are small frames: send each at once instead of
+            // holding it back until the previous one is acknowledged
+            // (Nagle), which can add a delayed-ACK wait per frame.
+            let listener = listener.tap_io(|tcp| {
+                let _ = tcp.set_nodelay(true);
+            });
             if let Err(err) = axum::serve(listener, app)
                 .with_graceful_shutdown(shutdown)
                 .await

@@ -37,6 +37,7 @@ use tokio::sync::watch;
 use super::config::SyncConfig;
 use super::crypto::{decrypt, encrypt_with_nonce, library_subkey, subkey};
 use super::engine::Engine;
+use super::trace;
 use crate::error::{Error, IoContext, Result};
 use crate::ids::ItemId;
 use crate::library::Library;
@@ -46,15 +47,26 @@ use crate::util::{b64_encode, hex, unhex, write_atomic};
 
 /// Largest file synced as a blob in this version.
 pub(crate) const MAX_BLOB: u64 = 256 * 1024 * 1024;
-/// Bytes of a sealed blob in one LAN message or one cloud part file.
+/// Bytes of a sealed blob in one cloud part file.
 pub(crate) const PART: usize = 4 * 1024 * 1024;
+/// Bytes of a sealed blob in one LAN message. Small, so a change made while
+/// a file is in transit waits behind one part at most, also on a slow
+/// network: the session sends both over one connection.
+pub(crate) const LAN_PART: usize = 256 * 1024;
 const NONCE_LABEL: &[u8] = b"inkstead-blob-nonce-v1";
-/// After the server did not have a wanted blob, ask again after this.
+/// After an upload to the server failed, try again after this.
 const SERVER_RETRY: Duration = Duration::from_secs(30);
+/// After the server did not have a wanted blob, ask again after this, then
+/// after twice as long each time up to [`MISS_MAX`]: the device that has
+/// the file is often still uploading it.
+const MISS_FIRST: Duration = Duration::from_secs(2);
+const MISS_MAX: Duration = Duration::from_secs(60);
 
 /// Test hooks: part size (0: [`PART`]) and a pause before each LAN part.
 static TEST_PART: AtomicUsize = AtomicUsize::new(0);
 static TEST_PART_DELAY_MS: AtomicU64 = AtomicU64::new(0);
+/// Test hook: the bandwidth of the LAN in bytes per second (0: no limit).
+static TEST_LAN_BPS: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn part_size() -> usize {
     match TEST_PART.load(Ordering::SeqCst) {
@@ -63,8 +75,20 @@ pub(crate) fn part_size() -> usize {
     }
 }
 
-pub(crate) fn part_delay() -> Option<Duration> {
-    match TEST_PART_DELAY_MS.load(Ordering::SeqCst) {
+pub(crate) fn lan_part_size() -> usize {
+    match TEST_PART.load(Ordering::SeqCst) {
+        0 => LAN_PART,
+        n => n,
+    }
+}
+
+/// Test hooks: how long one LAN part of `bytes` waits before it is sent
+/// (a fixed pause, plus the time a slow network would take).
+pub(crate) fn part_delay(bytes: usize) -> Option<Duration> {
+    let fixed = TEST_PART_DELAY_MS.load(Ordering::SeqCst);
+    let bps = TEST_LAN_BPS.load(Ordering::SeqCst);
+    let wire = (bytes as u64 * 1000).checked_div(bps).unwrap_or(0);
+    match fixed + wire {
         0 => None,
         ms => Some(Duration::from_millis(ms)),
     }
@@ -84,7 +108,12 @@ pub(crate) struct BlobState {
     /// Bumped when blob references or blobs changed: LAN sessions and
     /// cloud folders look for work again.
     pub(crate) changed: watch::Sender<u64>,
-    server_misses: Mutex<HashMap<String, Instant>>,
+    /// Blobs the server did not have: when to ask again, and the wait.
+    server_misses: Mutex<HashMap<String, (Instant, Duration)>>,
+    /// Uploads to the server that failed, by blob id: tried again after
+    /// this time, so one file the server refuses neither stops the others
+    /// nor is sent again on every pass.
+    upload_failures: Mutex<HashMap<String, Instant>>,
     pub(crate) fetched_server: AtomicU64,
     pub(crate) fetched_lan: AtomicU64,
     pub(crate) fetched_cloud: AtomicU64,
@@ -98,6 +127,7 @@ impl Default for BlobState {
             claims: Mutex::new(HashSet::new()),
             changed: watch::channel(0).0,
             server_misses: Mutex::new(HashMap::new()),
+            upload_failures: Mutex::new(HashMap::new()),
             fetched_server: AtomicU64::new(0),
             fetched_lan: AtomicU64::new(0),
             fetched_cloud: AtomicU64::new(0),
@@ -464,11 +494,18 @@ async fn server_pass(
 ) -> Result<()> {
     let store = &engine.mesh.store;
     let blobs = &engine.mesh.blobs;
-    let uploads: Vec<BlobRef> = local_refs(lib)
-        .into_iter()
-        .filter(|b| store.get(&on_server_key(&b.id)).is_none())
-        .collect();
     let now = Instant::now();
+    let uploads: Vec<BlobRef> = {
+        let failed = blobs
+            .upload_failures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        local_refs(lib)
+            .into_iter()
+            .filter(|b| store.get(&on_server_key(&b.id)).is_none())
+            .filter(|b| failed.get(&b.id).is_none_or(|t| now >= *t))
+            .collect()
+    };
     let downloads: Vec<BlobRef> = {
         let misses = blobs
             .server_misses
@@ -476,7 +513,7 @@ async fn server_pass(
             .unwrap_or_else(|e| e.into_inner());
         wanted(lib)
             .into_iter()
-            .filter(|b| misses.get(&b.id).is_none_or(|t| now >= *t))
+            .filter(|b| misses.get(&b.id).is_none_or(|(t, _)| now >= *t))
             .collect()
     };
     if uploads.is_empty() && downloads.is_empty() {
@@ -484,6 +521,7 @@ async fn server_pass(
     }
     let token = engine.api.device_token(&cfg.device()).await?;
 
+    let mut upload_error = None;
     for blob in uploads {
         let Some(bid) = unhex(&blob.id) else { continue };
         let path = server_path(&cfg.shared.space_id, &bid);
@@ -500,7 +538,8 @@ async fn server_pass(
         let Some(sealed) = sealed else { continue };
         let body = sealed?;
         let len = body.len();
-        engine
+        let started = Instant::now();
+        let sent = engine
             .api
             .bytes(
                 Method::PUT,
@@ -508,15 +547,38 @@ async fn server_pass(
                 Some(&token),
                 Some((body, vec![("Upload-Length", len.to_string())])),
             )
-            .await?;
-        let _ = store.set(&on_server_key(&blob.id), b"1");
+            .await;
+        trace::event(
+            "blob_upload",
+            format_args!(
+                "via=server id={} bytes={len} ms={} ok={}",
+                &blob.id[..8],
+                started.elapsed().as_millis(),
+                sent.is_ok()
+            ),
+        );
+        match sent {
+            Ok(_) => {
+                let _ = store.set(&on_server_key(&blob.id), b"1");
+            }
+            Err(e) => {
+                blobs
+                    .upload_failures
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(blob.id.clone(), Instant::now() + SERVER_RETRY);
+                upload_error = Some(e);
+            }
+        }
     }
 
     let mut fetched = false;
+    let mut next_try: Option<Duration> = None;
     for blob in downloads {
         if lib.blob_file(&blob.id).is_some() || !blobs.claim(&blob.id) {
             continue;
         }
+        let started = Instant::now();
         let result = async {
             let bid = unhex(&blob.id)?;
             let (_, body) = engine
@@ -529,12 +591,27 @@ async fn server_pass(
                 )
                 .await
                 .ok()?;
-            open(&engine.config(), &blob.id, &body)
+            // Checking and keeping a large file takes a while: off the
+            // async threads, which carry the live changes.
+            let (l, cfg, id) = (Arc::clone(lib), engine.config(), blob.id.clone());
+            tokio::task::spawn_blocking(move || {
+                open(&cfg, &id, &body).map(|plain| keep(&l, &id, &plain).map(|_| plain.len()))
+            })
+            .await
+            .ok()?
         }
         .await;
+        trace::event(
+            "blob_done",
+            format_args!(
+                "via=server id={} ms={} ok={}",
+                &blob.id[..8],
+                started.elapsed().as_millis(),
+                matches!(result, Some(Ok(_)))
+            ),
+        );
         match result {
-            Some(plain) => {
-                let stored = keep(lib, &blob.id, &plain);
+            Some(stored) => {
                 blobs.release(&blob.id);
                 stored?;
                 // The server has it: no need to upload it there.
@@ -544,18 +621,35 @@ async fn server_pass(
             }
             None => {
                 blobs.release(&blob.id);
-                blobs
+                let mut misses = blobs
                     .server_misses
                     .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(blob.id.clone(), Instant::now() + SERVER_RETRY);
+                    .unwrap_or_else(|e| e.into_inner());
+                let wait = misses
+                    .get(&blob.id)
+                    .map_or(MISS_FIRST, |(_, w)| (*w * 2).min(MISS_MAX));
+                misses.insert(blob.id.clone(), (Instant::now() + wait, wait));
+                next_try = Some(next_try.map_or(wait, |t| t.min(wait)));
             }
         }
+    }
+    if let Some(wait) = next_try {
+        // Ask again then, without waiting for the next periodic pass.
+        let engine = Arc::downgrade(engine);
+        super::runtime().spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(engine) = engine.upgrade() {
+                engine.run_blobs();
+            }
+        });
     }
     if fetched {
         arrived(Arc::clone(lib)).await;
     }
-    Ok(())
+    match upload_error {
+        Some(e) => Err(e),
+        None => Ok(()),
+    }
 }
 
 impl Library {
@@ -583,6 +677,13 @@ impl Library {
     pub fn set_blob_parts_for_test(part_bytes: usize, delay_ms: u64) {
         TEST_PART.store(part_bytes, Ordering::SeqCst);
         TEST_PART_DELAY_MS.store(delay_ms, Ordering::SeqCst);
+    }
+
+    /// Test hook: makes LAN parts take as long as on a network of
+    /// `bytes_per_sec` (0: no limit). Process-wide.
+    #[doc(hidden)]
+    pub fn set_lan_bandwidth_for_test(bytes_per_sec: u64) {
+        TEST_LAN_BPS.store(bytes_per_sec, Ordering::SeqCst);
     }
 
     /// Test hook: the blob reference of a file item, `(id, size)`.

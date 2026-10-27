@@ -82,6 +82,18 @@ impl Library {
         kind: ItemKind,
         notebook: Option<&str>,
     ) -> Result<ItemId> {
+        let id = self.register_entry(rel, kind, notebook)?;
+        self.record_files(rel, kind);
+        Ok(id)
+    }
+
+    /// [`Library::register_new`] without recording what is on disk.
+    pub(crate) fn register_entry(
+        &self,
+        rel: &str,
+        kind: ItemKind,
+        notebook: Option<&str>,
+    ) -> Result<ItemId> {
         let parent_rel = paths::parent(rel);
         let parent = if parent_rel.is_empty() {
             None
@@ -100,7 +112,6 @@ impl Library {
         self.manifest.add(&[entry], origin::LOCAL_UI);
         self.commit_manifest()?;
         self.record_live(&id, rel, kind)?;
-        self.record_files(rel, kind);
         Ok(id)
     }
 
@@ -1182,7 +1193,9 @@ impl Library {
         let tree = self.tree();
         let target = self.disk_target(rel);
         let written = self.write_content(&tree, entry, &target)?;
-        if written {
+        // A file's record was made as it was written (reading a large one
+        // again would hold the tree lock for nothing).
+        if written && entry.kind != ItemKind::File {
             self.record_files(rel, entry.kind);
         }
         Ok(written)
@@ -1242,9 +1255,21 @@ impl Library {
                 let Some(blob) = &entry.blob else {
                     return Ok(false);
                 };
+                if self.put_staged(target, &blob.id)? {
+                    return Ok(true);
+                }
                 let Some(src) = self.blob_file(&blob.id) else {
                     return Ok(false);
                 };
+                if blob.size > LOCKED_COPY_MAX && !LARGE_COPIES.with(std::cell::Cell::get) {
+                    // Copying it would hold the tree lock (and changes from
+                    // other devices) for a while: `write_tree` copies it
+                    // first and only moves it here.
+                    if let Some(engine) = self.sync_engine() {
+                        engine.write_tree_soon();
+                    }
+                    return Ok(false);
+                }
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent).at(parent)?;
                 }
@@ -1256,6 +1281,110 @@ impl Library {
         }
     }
 
+    /// Copies arrived files that are to be written into the library next to
+    /// their place, without the tree lock: a large file then takes only a
+    /// rename while the lock is held, and changes from other devices are
+    /// not held up behind the copy. Returns the targets staged.
+    pub(crate) fn stage_blobs(&self) -> Vec<PathBuf> {
+        let tree = self.tree();
+        let mut out = Vec::new();
+        for (id, rel) in &tree.paths {
+            let Some(entry) = tree.entry(id) else {
+                continue;
+            };
+            if entry.kind != ItemKind::File || rel.ends_with(".md") {
+                continue;
+            }
+            let Some(blob) = &entry.blob else { continue };
+            let Some(src) = self.blob_file(&blob.id) else {
+                continue;
+            };
+            let target = self.disk_target(rel);
+            // Only into folders that are there already: a folder made here
+            // would race with a move of it.
+            let Some(dir) = target.parent().filter(|d| d.is_dir()) else {
+                continue;
+            };
+            if fs::symlink_metadata(&target).is_ok()
+                || self
+                    .staged
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .contains_key(&target)
+            {
+                continue;
+            }
+            let tmp = dir.join(format!(
+                ".{}.{}.inkstead-tmp",
+                paths::name(rel),
+                crate::util::hex(&crate::sync::crypto::random::<4>())
+            ));
+            match copy_hashed(&src, &tmp) {
+                Ok(hash) => {
+                    self.staged
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(
+                            target.clone(),
+                            Staged {
+                                blob: blob.id.clone(),
+                                tmp,
+                                hash,
+                            },
+                        );
+                    out.push(target);
+                }
+                Err(_) => {
+                    let _ = fs::remove_file(&tmp);
+                }
+            }
+        }
+        out
+    }
+
+    /// Removes what [`Library::stage_blobs`] staged and nothing used.
+    pub(crate) fn drop_staged(&self, targets: &[PathBuf]) {
+        let mut staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        for t in targets {
+            if let Some(s) = staged.remove(t) {
+                let _ = fs::remove_file(s.tmp);
+            }
+        }
+    }
+
+    /// Moves a staged copy of blob `blob_id` to `target`. False when there
+    /// is none.
+    fn put_staged(&self, target: &Path, blob_id: &str) -> Result<bool> {
+        let staged = {
+            let mut map = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+            match map.get(target) {
+                Some(s) if s.blob == blob_id => map.remove(target),
+                _ => None,
+            }
+        };
+        let Some(staged) = staged else {
+            return Ok(false);
+        };
+        if fs::symlink_metadata(target).is_ok() || fs::rename(&staged.tmp, target).is_err() {
+            let _ = fs::remove_file(&staged.tmp);
+            return Ok(false);
+        }
+        if let Some(rel) = self.hub.rel_of(target)
+            && let Ok(meta) = fs::metadata(target)
+        {
+            self.cache.set_file(
+                &rel,
+                &crate::cache::FileRecord {
+                    size: meta.len(),
+                    mtime: mtime_ms(&meta),
+                    hash: staged.hash,
+                    base: None,
+                },
+            )?;
+        }
+        Ok(true)
+    }
+
     /// A downloaded blob in the app data folder.
     pub(crate) fn blob_file(&self, blob_id: &str) -> Option<PathBuf> {
         if !crate::sync::blobs::valid_id(blob_id) {
@@ -1264,6 +1393,53 @@ impl Library {
         let path = self.data_dir()?.join("blobs").join(blob_id);
         path.is_file().then_some(path)
     }
+}
+
+/// Larger files from the blobs folder are not copied into the library while
+/// the tree lock is held, except by [`Library::write_tree`] (see
+/// [`with_large_copies`]).
+pub(crate) const LOCKED_COPY_MAX: u64 = 1 << 20;
+
+thread_local! {
+    static LARGE_COPIES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with large files from the blobs folder copied in place when
+/// nothing staged them.
+pub(crate) fn with_large_copies<T>(f: impl FnOnce() -> T) -> T {
+    let before = LARGE_COPIES.with(|c| c.replace(true));
+    let out = f();
+    LARGE_COPIES.with(|c| c.set(before));
+    out
+}
+
+/// A copy of an arrived file next to its place in the library, under a
+/// hidden temporary name (see [`Library::stage_blobs`]).
+pub(crate) struct Staged {
+    blob: String,
+    tmp: PathBuf,
+    /// BLAKE3 of the content, for the file record.
+    hash: [u8; 32],
+}
+
+/// Copies `src` to `dst` (flushed to disk) and returns the BLAKE3 of the
+/// bytes.
+pub(crate) fn copy_hashed(src: &Path, dst: &Path) -> std::io::Result<[u8; 32]> {
+    use std::io::{Read, Write};
+    let mut from = fs::File::open(src)?;
+    let mut to = fs::File::create(dst)?;
+    let mut hasher = blake3::Hasher::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = from.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        to.write_all(&buf[..n])?;
+    }
+    to.sync_all()?;
+    Ok(*hasher.finalize().as_bytes())
 }
 
 fn records_path_id(records: &HashMap<ItemId, ItemRecord>, path: &str) -> Option<ItemId> {
