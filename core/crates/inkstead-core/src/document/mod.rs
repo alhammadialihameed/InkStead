@@ -1591,6 +1591,12 @@ pub(crate) fn route_remote(lib: &Library, doc: &str, data: &[u8]) -> Result<Opti
     let open = lock(registry())
         .get(&reg_key(lib.root(), &item))
         .and_then(Weak::upgrade);
+    if !abs.is_file() {
+        // The file itself has not arrived yet (blobs travel apart from the
+        // documents): the update is in the log, and the companions are
+        // written by `source_arrived` once the file is there.
+        return Ok(Some(rel));
+    }
     if doc.starts_with("ann:") {
         match open {
             Some(d) => {
@@ -1641,6 +1647,53 @@ pub(crate) fn route_remote(lib: &Library, doc: &str, data: &[u8]) -> Result<Opti
         }
     }
     Ok(Some(rel))
+}
+
+/// A PDF or EPUB at `rel` was just written from sync: writes its
+/// `File.pdf.md` and `form.json` from the log when the annotation document
+/// arrived before the file. Failures are left for the next open.
+pub(crate) fn source_arrived(lib: &Library, rel: &str) {
+    if DocKind::of(rel).is_none() {
+        return;
+    }
+    let Some(item) = lib.item_id(rel) else {
+        return;
+    };
+    let abs = paths::fs_path(lib.root(), rel);
+    if !abs.is_file() {
+        return;
+    }
+    let nb_id = ink_notebook_id(&item);
+    if lib
+        .log()
+        .has_doc(&crate::doc::notebook::book_doc_id(&nb_id))
+        .unwrap_or(false)
+        && !companion(&abs, ".ink").join(BOOK_FILE).is_file()
+        && let Ok(nb) = Notebook::open_or_create_with_id(
+            Arc::clone(lib.log()),
+            companion(&abs, ".ink"),
+            nb_id,
+            paths::split_ext(paths::name(rel)).0,
+        )
+    {
+        let _ = nb.save();
+        for id in nb.page_ids() {
+            if lib
+                .log()
+                .has_doc(&crate::doc::page::page_doc_id(&id))
+                .unwrap_or(false)
+            {
+                let _ = nb.write_page(&id);
+            }
+        }
+    }
+    if !lib.log().has_doc(&ann_doc_id(&item)).unwrap_or(false) {
+        return;
+    }
+    if let Ok(d) = lib.open_document(rel) {
+        let _ = d.write_form_json();
+        let _ = d.write_markdown(None);
+    }
 }
 
 /// Moves `File.pdf.md` and `File.pdf.ink/` along with their document.

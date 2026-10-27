@@ -145,13 +145,21 @@ fn dir_size(dir: &Path) -> u64 {
 }
 
 /// True for a PDF or EPUB companion (`X.pdf.md`, `X.pdf.ink/`) whose
-/// document `X.pdf` sits next to it. Those belong to the document (M3).
-fn is_companion(dir: &Path, name: &str) -> bool {
+/// document `X.pdf` sits next to it, or is a library item whose file has
+/// not arrived from sync yet. Those belong to the document (M3).
+fn is_companion(lib: &Library, dir: &Path, rel: &str, name: &str) -> bool {
     let stem = name
         .strip_suffix(".md")
         .or_else(|| name.strip_suffix(".ink"))
         .unwrap_or(name);
-    (stem.ends_with(".pdf") || stem.ends_with(".epub")) && stem != name && dir.join(stem).is_file()
+    if !((stem.ends_with(".pdf") || stem.ends_with(".epub")) && stem != name) {
+        return false;
+    }
+    if dir.join(stem).is_file() {
+        return true;
+    }
+    let stem_rel = paths::join(paths::parent(rel), stem);
+    lib.tree().id_at(&stem_rel).is_some()
 }
 
 /// Kind of a directory entry that is visible in the library, or `None`
@@ -171,7 +179,7 @@ pub(crate) fn classify(
     if !is_dir && !ft.is_file() {
         return None;
     }
-    if lib.ignore().is_ignored(rel, is_dir) || is_companion(dir, name) {
+    if lib.ignore().is_ignored(rel, is_dir) || is_companion(lib, dir, rel, name) {
         return None;
     }
     Some(if is_dir {
