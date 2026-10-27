@@ -518,8 +518,10 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
     LaunchedEffect(path, range, revision, repository.revision, view) {
         if (view == "text") return@LaunchedEffect
         val (from, to) = range
-        days = runCatching { repository.know { calendarDays(path, from.toString(), to.toString()) } }.getOrDefault(emptyList())
+        // Read first: it applies the core's queued edits to the open file (TextFiles.catchUp), so
+        // the days below are not from before the last change.
         needsSort = withContext(Dispatchers.IO) { runCatching { CalendarTxt.needsSort(TextFiles.read(repository.library, path)) }.getOrDefault(false) }
+        days = runCatching { repository.know { calendarDays(path, from.toString(), to.toString()) } }.getOrDefault(emptyList())
     }
     fun change(block: suspend () -> Unit) {
         scope.launch {

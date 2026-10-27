@@ -570,18 +570,19 @@ internal fun highlighted(code: String, spans: List<org.inkstead.app.knowledge.Co
 
 /** The drawable for a callout type's Material Symbol name. */
 internal fun calloutIcon(symbol: String): Int = when (symbol) {
-    "assignment" -> R.drawable.ic_callout_clipboard
+    // The core sends Lucide names (as Obsidian); the Material names are the stub's.
+    "assignment", "clipboard-list" -> R.drawable.ic_callout_clipboard
     "info" -> R.drawable.ic_info
-    "check_circle" -> R.drawable.ic_callout_todo
-    "local_fire_department" -> R.drawable.ic_callout_flame
+    "check_circle", "circle-check" -> R.drawable.ic_callout_todo
+    "local_fire_department", "flame" -> R.drawable.ic_callout_flame
     "check" -> R.drawable.ic_check
-    "help" -> R.drawable.ic_callout_help
-    "warning" -> R.drawable.ic_alert
-    "close" -> R.drawable.ic_close
-    "bolt" -> R.drawable.ic_callout_zap
-    "bug_report" -> R.drawable.ic_callout_bug
+    "help", "circle-help" -> R.drawable.ic_callout_help
+    "warning", "triangle-alert" -> R.drawable.ic_alert
+    "close", "x" -> R.drawable.ic_close
+    "bolt", "zap" -> R.drawable.ic_callout_zap
+    "bug_report", "bug" -> R.drawable.ic_callout_bug
     "list" -> R.drawable.ic_list
-    "format_quote" -> R.drawable.ic_callout_quote
+    "format_quote", "quote" -> R.drawable.ic_callout_quote
     else -> R.drawable.ic_callout_pencil
 }
 

@@ -18,7 +18,7 @@ object TextFiles {
     fun open(library: InkLibraryHandle, path: String, create: Boolean): NoteHandle? {
         val knowledge = KnowledgeBridge.library(library)
         if (knowledge is StubKnowledgeLibrary) return knowledge.textFile(path, create)
-        runCatching { return library.openNote(path) }
+        runCatching { return library.openNote(path).also(::catchUp) }
         if (!create) return null
         val name = LibraryPaths.fileName(path)
         val dir = File(System.getProperty("java.io.tmpdir") ?: "/tmp", "inkstead-new-" + System.nanoTime()).apply { mkdirs() }
@@ -26,13 +26,22 @@ object TextFiles {
         return try {
             temp.writeText("")
             library.importFile(temp.path, LibraryPaths.parentOf(path))
-            library.openNote(path)
+            library.openNote(path).also(::catchUp)
         } catch (e: Exception) {
             null
         } finally {
             temp.delete()
             dir.delete()
         }
+    }
+
+    /**
+     * Once opened here the file stays open in the core, and the core's own edits to it (todoAdd,
+     * calendarAdd, completing a task) arrive as queued updates. Apply them, or the screens read the
+     * text from before the edit until the app restarts.
+     */
+    private fun catchUp(handle: NoteHandle) {
+        runCatching { handle.takeRemoteEdits() }
     }
 
     fun read(library: InkLibraryHandle, path: String): String = open(library, path, create = false)?.text().orEmpty()

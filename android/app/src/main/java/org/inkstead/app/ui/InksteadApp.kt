@@ -332,7 +332,8 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
-    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = ::go)
+    // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
+    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = { docCode = null; go(it) })
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
     BackHandler(enabled = doc == null && !showSettings && syncCode == null && place != Place.AllNotes) {
@@ -661,6 +662,11 @@ private fun PhoneFrame(
     onSearch: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(PhoneTab.Notes) }
+    // A place with its own tab (an app link to Tasks, the drawer's Tasks) selects that tab, so
+    // the bottom bar does not show Notes over the Tasks screen.
+    LaunchedEffect(place) {
+        if (place == Place.Tasks) selected = PhoneTab.Tasks
+    }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val ink = LocalInkColors.current

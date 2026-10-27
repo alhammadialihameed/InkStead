@@ -81,6 +81,7 @@
             android:name=".knowledge.KnowledgeLinkActivity"
             android:exported="true"
             android:noHistory="true"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>

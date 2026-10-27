@@ -70,6 +70,9 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
 
     override fun renderCachePut(key: String, value: String) = lib.renderCachePut(key, value)
 
+    override fun markdownHtmlThemed(text: String, notePath: String, theme: String): String? =
+        lib.markdownHtmlThemed(text, notePath, theme)
+
     override fun calloutTypes(): List<CalloutType> = lib.calloutTypes().map { CalloutType(it.name, it.aliases, it.icon, it.color) }
 
     override fun setCustomCallouts(json: String) = lib.setCustomCallouts(json)

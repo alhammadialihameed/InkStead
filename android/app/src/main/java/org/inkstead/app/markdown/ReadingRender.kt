@@ -90,11 +90,33 @@ object ReadingRender {
             val html = done[m.groupValues[2]] ?: return@replace Regex.escapeReplacement(m.value)
             Regex.escapeReplacement("<span class=\"${m.groupValues[1]} rendered\" data-key=\"${m.groupValues[2]}\" dir=\"ltr\">$html</span>")
         }
+        var n = 0
         out = mermaidTag.replace(out) { m ->
             val svg = done[m.groupValues[1]] ?: return@replace Regex.escapeReplacement(m.value)
-            Regex.escapeReplacement("<div class=\"mermaid rendered\" data-key=\"${m.groupValues[1]}\" dir=\"ltr\">$svg</div>")
+            val own = uniqueSvgIds(svg, "r${n++}")
+            Regex.escapeReplacement("<div class=\"mermaid rendered\" data-key=\"${m.groupValues[1]}\" dir=\"ltr\">$own</div>")
         }
         return out
+    }
+
+    private val renderedDiagram = Regex("(<div class=\"mermaid rendered\"[^>]*>)(<svg\\b.*?</svg>)", RegexOption.DOT_MATCHES_ALL)
+
+    /** [body] with every diagram the core filled in from its cache given its own ids. */
+    fun uniqueDiagramIds(body: String): String {
+        var n = 0
+        return renderedDiagram.replace(body) { m -> Regex.escapeReplacement(m.groupValues[1] + uniqueSvgIds(m.groupValues[2], "c${n++}")) }
+    }
+
+    private val svgRootId = Regex("<svg\\b[^>]*?\\bid=\"([^\"]+)\"")
+
+    /**
+     * [svg] with its root id (and every id, style rule and marker built from it) made unique.
+     * Mermaid scopes its CSS and markers by the render id; two cached diagrams rendered in
+     * different sessions can carry the same id, and inline on one page they restyle each other.
+     */
+    fun uniqueSvgIds(svg: String, suffix: String): String {
+        val id = svgRootId.find(svg)?.groupValues?.get(1) ?: return svg
+        return svg.replace(Regex("(?<![0-9A-Za-z_-])" + Regex.escape(id) + "(?![0-9A-Za-z])"), "$id-$suffix")
     }
 
     /** Mermaid's theme variables from the app's tokens, outside composition. */
