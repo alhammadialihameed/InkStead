@@ -31,6 +31,9 @@ final class TextFileModel {
         do {
             let opened = try KnowledgeText.open(library, path: path)
             note = opened
+            // A change the core made on the file (add, complete, archive)
+            // reaches the open copy as queued edits; apply them first.
+            _ = opened.takeRemoteEdits()
             text = opened.text()
         } catch {
             errorMessage = error.userMessage

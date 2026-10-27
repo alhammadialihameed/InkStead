@@ -900,7 +900,7 @@ export struct MarkdownEditor {
     try {
       const ms = new MutableStyledString(text, styles);
       for (const st of this.live.codeStyles(text, this.isDark(), 0)) {
-        ms.setStyle(st);
+        ms.setStyle({ start: st.start ?? 0, length: st.length ?? 0, styledKey: st.styledKey, styledValue: st.styledValue });
       }
       if (this.mode === 'live') {
         this.live.plan(text, this.spans, c);

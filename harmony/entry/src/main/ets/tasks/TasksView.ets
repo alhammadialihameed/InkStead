@@ -130,7 +130,7 @@ export struct TasksView {
 
   build() {
     Column() {
-      this.toolbar()
+      this.toolBar()
       if (this.notificationsOff) {
         this.banner($r('app.string.kn_notifications_off'), $r('app.string.kn_turn_on'), () => this.askNotifications())
       }
@@ -194,7 +194,7 @@ export struct TasksView {
   }
 
   @Builder
-  toolbar() {
+  toolBar() {
     Column({ space: Spacing.s2 }) {
       Row({ space: Spacing.s2 }) {
         TextInput({ text: this.newTask, placeholder: $r('app.string.kn_new_task_hint') })

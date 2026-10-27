@@ -565,7 +565,7 @@ export class PdfSession {
       return -1;
     }
     try {
-      this.apply(step.page, this.inkPage(step.page)?.undo() ?? { added: [], removed: [] });
+      this.apply(step.page, this.inkPage(step.page)?.undo() ?? { added: [], removed: [], addedObjects: [], removedObjects: [] });
       this.redoSteps.push(step);
       this.saveSoon();
     } catch (e) {
@@ -580,7 +580,7 @@ export class PdfSession {
       return -1;
     }
     try {
-      this.apply(step.page, this.inkPage(step.page)?.redo() ?? { added: [], removed: [] });
+      this.apply(step.page, this.inkPage(step.page)?.redo() ?? { added: [], removed: [], addedObjects: [], removedObjects: [] });
       this.undoSteps.push(step);
       this.saveSoon();
     } catch (e) {

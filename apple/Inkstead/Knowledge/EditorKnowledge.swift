@@ -366,15 +366,19 @@ struct TemplateChoice {
 }
 
 /// Picks a template from the templates folder and asks its questions (MD-11).
-struct TemplatePickerSheet: View {
+struct NoteTemplatePickerSheet: View {
     let library: LibraryBackend
     let title: String
     let folder: String
+    /// A template to use right away (the folder's default); the sheet then
+    /// only asks its questions.
+    var preselected: String? = nil
     let onPick: (TemplateChoice) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
     @State private var templates: [LibraryEntry] = []
+    @State private var folderDefault: String?
     @State private var loaded = false
     @State private var asking: (path: String, prompts: [NoteTemplatePrompt])?
     @State private var answers: [String: String] = [:]
@@ -419,9 +423,24 @@ struct TemplatePickerSheet: View {
                                     if entry.parent != KnowledgeSettings.shared.templatesFolder {
                                         Text(verbatim: entry.parent).font(.caption).foregroundStyle(colors.onSurfaceMuted)
                                     }
+                                    if entry.path == folderDefault {
+                                        Text(k: "Default for this folder").font(.caption).foregroundStyle(colors.accent)
+                                    }
                                 }
                             } icon: {
-                                Image(systemName: "doc.text")
+                                Image(systemName: entry.path == folderDefault ? "star.fill" : "doc.text")
+                            }
+                        }
+                        // MD-11 step 7: every new note in the folder starts from it.
+                        .contextMenu {
+                            if entry.path == folderDefault {
+                                Button { setDefault(nil) } label: {
+                                    KLabel("Stop using for new notes here", systemImage: "star.slash")
+                                }
+                            } else {
+                                Button { setDefault(entry.path) } label: {
+                                    KLabel("Use for new notes in this folder", systemImage: "star")
+                                }
                             }
                         }
                     }
@@ -442,8 +461,15 @@ struct TemplatePickerSheet: View {
         }
         .task {
             templates = (try? library.knowledge?.templates()) ?? []
+            folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
             loaded = true
+            if let preselected, asking == nil { expand(preselected) }
         }
+    }
+
+    private func setDefault(_ template: String?) {
+        KnowledgeSettings.shared.setFolderTemplate(folder, template: template)
+        folderDefault = KnowledgeSettings.shared.folderTemplate(folder)
     }
 
     private func binding(_ key: String) -> Binding<String> {
