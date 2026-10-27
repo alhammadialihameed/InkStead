@@ -71,6 +71,7 @@ import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.document.HighlightColor
 import org.inkstead.app.document.hitTest
+import org.inkstead.app.document.hitTestTap
 import org.inkstead.app.ink.ViewTransform
 import kotlin.math.roundToInt
 
@@ -442,6 +443,56 @@ internal fun FormBar(
                 TextButton(onClick = onDone) { Text(stringResource(R.string.done), color = ink.accent) }
             } else {
                 TextButton(onClick = onFill, modifier = Modifier.testTag("fillForm")) { Text(stringResource(R.string.doc_form_fill), color = ink.accent) }
+            }
+        }
+    }
+}
+
+/**
+ * A finger (or mouse) tap on a highlight or its note mark opens the highlight sheet in every
+ * tool, as on iOS (DOC-03); Select mode has its own. The canvas still gets every touch: this
+ * only watches, and for a tap that hit a highlight it takes the finger's lift, so the canvas sees
+ * a cancel and keeps no dot of finger ink. Drags, a second finger, a long press and the pen pass
+ * through untouched.
+ */
+@Composable
+internal fun Modifier.highlightTaps(
+    enabled: Boolean,
+    session: PdfSession,
+    transform: ViewTransform,
+    onEditHighlight: (Highlight) -> Unit,
+): Modifier {
+    if (!enabled) return this
+    val current by androidx.compose.runtime.rememberUpdatedState(transform)
+    val onEdit by androidx.compose.runtime.rememberUpdatedState(onEditHighlight)
+    return pointerInput(session) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+            if (down.type == androidx.compose.ui.input.pointer.PointerType.Stylus ||
+                down.type == androidx.compose.ui.input.pointer.PointerType.Eraser
+            ) {
+                return@awaitEachGesture
+            }
+            val page = session.currentPage
+            val t = current
+            val hit = session.highlights.hitTestTap(
+                page,
+                t.toPageX(down.position.x),
+                t.toPageY(down.position.y),
+                pageWidth = session.notebook.pageSize(page).width,
+            ) ?: return@awaitEachGesture
+            val slop = viewConfiguration.touchSlop
+            val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.changes.size > 1) return@awaitEachGesture
+                val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                if ((c.position - down.position).getDistance() > slop || c.uptimeMillis > deadline) return@awaitEachGesture
+                if (!c.pressed) {
+                    c.consume()
+                    onEdit(hit)
+                    return@awaitEachGesture
+                }
             }
         }
     }

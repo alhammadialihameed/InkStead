@@ -358,7 +358,18 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
                 if (!(compact && sidebar)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            // Select, Excerpt and Form have their own overlays for taps.
+                            .highlightTaps(
+                                enabled = session.tool == ReaderTool.Ink,
+                                session = session,
+                                transform = transform,
+                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                            ),
+                    ) {
                         AndroidView(
                             factory = { ctx ->
                                 InkSurfaceView(ctx, penSettings).apply {

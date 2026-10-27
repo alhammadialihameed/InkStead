@@ -360,8 +360,10 @@ class PageLook(
     fun drawNoteMark(canvas: Canvas, h: Highlight, pageWidth: Float, p: Paint) {
         val top = h.rects.minOfOrNull { it.y } ?: return
         p.color = noteColor
-        val x = pageWidth - NOTE_MARK - 4f
-        canvas.drawRoundRect(x, top, x + NOTE_MARK, top + NOTE_MARK, 2f, 2f, p)
+        // Taps find it with the same numbers (hitTestTap).
+        val x = pageWidth - org.inkstead.app.document.NOTE_MARK_SIZE - org.inkstead.app.document.NOTE_MARK_INSET
+        val size = org.inkstead.app.document.NOTE_MARK_SIZE
+        canvas.drawRoundRect(x, top, x + size, top + size, 2f, 2f, p)
     }
 
     private companion object {
@@ -369,6 +371,5 @@ class PageLook(
         const val MARGIN_BOTTOM = 36f
         const val LINE_SPACING = 24f
         const val LINE_INSET = 12f
-        const val NOTE_MARK = 9f
     }
 }

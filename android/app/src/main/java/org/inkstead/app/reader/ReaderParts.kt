@@ -3,6 +3,11 @@
 package org.inkstead.app.reader
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -111,34 +116,85 @@ internal fun ReaderToast(text: String) {
     }
 }
 
-/** Segmented tabs, as in the notebook pages panel. */
+/**
+ * Segmented tabs, as in the notebook pages panel. Each tab is as wide as its label plus an equal
+ * share of the space left, so a long label ("Aantekeningen") is not cut off beside short ones.
+ * Only when the labels together do not fit at the normal size do all of them get one smaller
+ * size, down to 11 sp, so the row stays even.
+ */
 @Composable
 internal fun <T> ReaderTabs(tabs: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    Row(
+    val base = MaterialTheme.typography.labelLarge
+    val labels = tabs.map { label(it) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(ink.surfaceSunken)
             .padding(3.dp),
     ) {
-        tabs.forEach { t ->
-            val on = t == selected
-            Text(
-                text = label(t),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (on) ink.accent else ink.onSurface,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) ink.surfaceRaised else ink.surfaceSunken)
-                    .clickable { onSelect(t) }
-                    .semantics { role = Role.Tab; this.selected = on }
-                    .padding(vertical = 8.dp),
-            )
+        val available = constraints.maxWidth
+        val pad = with(density) { (TAB_PADDING * 2).roundToPx() }
+        // Measured in semibold, as a selected tab draws, so selecting one never makes it overflow.
+        val bold = base.copy(fontWeight = FontWeight.SemiBold)
+        val natural = labels.map { measurer.measure(it, bold, maxLines = 1, softWrap = false).size.width + pad + 2 }
+        val sum = natural.sum()
+        val scale = if (available == Constraints.Infinity || sum <= available) 1f
+        else ((available - pad * labels.size).toFloat() / (sum - pad * labels.size)).coerceIn(MIN_TAB_FONT / base.fontSize.value, 1f)
+        val size = base.fontSize * scale
+        val widths = TabWidths.distribute(
+            IntArray(labels.size) { i -> ((natural[i] - pad) * scale).toInt() + pad },
+            available,
+        )
+        Row {
+            tabs.forEachIndexed { i, t ->
+                val on = t == selected
+                Text(
+                    text = labels[i],
+                    style = base.copy(fontSize = size, lineHeight = base.lineHeight * scale),
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (on) ink.accent else ink.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .width(with(density) { widths[i].toDp() })
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (on) ink.surfaceRaised else ink.surfaceSunken)
+                        .clickable { onSelect(t) }
+                        .semantics { role = Role.Tab; this.selected = on }
+                        .padding(horizontal = TAB_PADDING, vertical = 8.dp),
+                )
+            }
         }
+    }
+}
+
+private val TAB_PADDING = 6.dp
+private const val MIN_TAB_FONT = 11f
+
+/** How [ReaderTabs] shares its width between tabs. */
+internal object TabWidths {
+    /**
+     * Each tab gets its [wanted] width and an equal share of what is left of [available]. When
+     * the wanted widths do not fit, each gets a share in proportion to what it wanted.
+     */
+    fun distribute(wanted: IntArray, available: Int): IntArray {
+        val n = wanted.size
+        if (n == 0) return IntArray(0)
+        if (available == Constraints.Infinity) return wanted.copyOf()
+        val sum = wanted.sum()
+        val out = if (sum <= available) {
+            val extra = (available - sum) / n
+            IntArray(n) { wanted[it] + extra }
+        } else {
+            IntArray(n) { (wanted[it].toLong() * available / sum.coerceAtLeast(1)).toInt() }
+        }
+        // Rounding leftovers go to the last tab, so the row fills its width exactly.
+        out[n - 1] += available - out.sum()
+        return out
     }
 }
 
