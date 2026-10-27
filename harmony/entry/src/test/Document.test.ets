@@ -34,6 +34,7 @@ import {
 } from '../main/ets/document/DocModel';
 import { charAt, cleanQuote, findInRuns, foldForSearch, select, TextPos, wordAt } from '../main/ets/document/PdfText';
 import {
+  BIDI_CSS,
   bookProgression,
   cfiFor,
   cfiInner,
@@ -44,16 +45,21 @@ import {
   makeLocator,
   parseLocator,
   parseOpf,
+  parseReaderSettings,
   positionNumber,
   positionStarts,
   ReadiumLocator,
   readiumStyle,
+  readerThemeColors,
   ReaderSettings,
   resolveHref,
+  resolveReaderTheme,
+  settingsJson,
   rootfilePath,
   spineIndexOf
 } from '../main/ets/document/EpubBook';
 import { PdfLayout } from '../main/ets/document/PdfLayout';
+import { contrastOf } from '../main/ets/editor/DarkPages';
 
 const BY_NAME: SortOrder = { field: 'name', ascending: true, foldersFirst: true };
 
@@ -260,6 +266,67 @@ export default function documentTest() {
       expect(style.indexOf('--USER__colCount: 2') >= 0).assertTrue();
       expect(style.indexOf('--USER__textAlign: justify') >= 0).assertTrue();
       expect(style.indexOf('--USER__backgroundColor') >= 0).assertTrue();
+    });
+
+    it('letsEachParagraphTakeItsOwnDirection', 0, () => {
+      expect(BIDI_CSS.indexOf('p:not([dir])') >= 0).assertTrue();
+      expect(BIDI_CSS.indexOf('li:not([dir])') >= 0).assertTrue();
+      expect(BIDI_CSS.endsWith('{unicode-bidi:plaintext}')).assertTrue();
+      // The root keeps the book's direction, so the RTL page progression stays.
+      expect(BIDI_CSS.indexOf('html') < 0 && BIDI_CSS.indexOf('body') < 0).assertTrue();
+      expect(BIDI_CSS.indexOf('direction') < 0).assertTrue();
+      const out = injectReader('<html dir="rtl"><head></head><body><p>Hi.</p></body></html>',
+        ['/__inkstead/readium-css/rtl/ReadiumCSS-after.css'], '/__inkstead/reader.js');
+      const sheet = out.indexOf('ReadiumCSS-after.css');
+      const bidi = out.indexOf(`<style>${BIDI_CSS}</style>`);
+      expect(sheet > 0 && bidi > sheet).assertTrue();
+      expect(out.indexOf('<html dir="rtl">') >= 0).assertTrue();
+    });
+
+    it('followsTheAppThemeUnlessPicked', 0, () => {
+      expect(new ReaderSettings().theme).assertEqual('auto');
+      // Light app: light pages.
+      expect(resolveReaderTheme('auto', false, false)).assertEqual('light');
+      expect(resolveReaderTheme('auto', false, true)).assertEqual('light');
+      // Dark app: Paper (default) keeps white pages, Tinted turns them dark gray.
+      expect(resolveReaderTheme('auto', true, false)).assertEqual('light');
+      expect(resolveReaderTheme('auto', true, true)).assertEqual('tinted');
+      // A theme the reader picked always wins.
+      expect(resolveReaderTheme('sepia', true, true)).assertEqual('sepia');
+      expect(resolveReaderTheme('light', true, true)).assertEqual('light');
+      expect(resolveReaderTheme('black', false, false)).assertEqual('black');
+      expect(resolveReaderTheme('bogus', true, true)).assertEqual('tinted');
+    });
+
+    it('paintsTintedPagesFromTheTokens', 0, () => {
+      const c = readerThemeColors('tinted');
+      expect(c.background).assertEqual('#25292a');
+      expect(contrastOf(c.text, c.background) >= 7).assertTrue();
+      const s = new ReaderSettings();
+      const tinted = readiumStyle(s, false, 'tinted');
+      expect(tinted.indexOf('--USER__backgroundColor: #25292a') >= 0).assertTrue();
+      expect(tinted.indexOf(`--USER__textColor: ${c.text}`) >= 0).assertTrue();
+      // Paper, and 'auto' that was not resolved: white pages, no color variables.
+      expect(readiumStyle(s, false, 'light').indexOf('--USER__backgroundColor') < 0).assertTrue();
+      expect(readiumStyle(s, false).indexOf('--USER__backgroundColor') < 0).assertTrue();
+      const json = JSON.parse(settingsJson(s, false, 'tinted')) as Record<string, Object>;
+      expect(json['background'] as string).assertEqual('#25292a');
+    });
+
+    it('readsStoredReaderThemes', 0, () => {
+      expect(parseReaderSettings(undefined).theme).assertEqual('auto');
+      expect(parseReaderSettings('').theme).assertEqual('auto');
+      // Before version 2 every save wrote 'light' as the default: not a choice.
+      expect(parseReaderSettings('{"theme":"light","fontScale":1.2}').theme).assertEqual('auto');
+      expect(parseReaderSettings('{"theme":"light","fontScale":1.2}').fontScale).assertEqual(1.2);
+      expect(parseReaderSettings('{"theme":"sepia"}').theme).assertEqual('sepia');
+      expect(parseReaderSettings('{"theme":"light","version":2}').theme).assertEqual('light');
+      expect(parseReaderSettings('{"theme":"auto","version":2}').theme).assertEqual('auto');
+      expect(parseReaderSettings('{"theme":"neon","version":2}').theme).assertEqual('auto');
+      const saved = new ReaderSettings();
+      saved.theme = 'light';
+      expect(parseReaderSettings(JSON.stringify(saved)).theme).assertEqual('light');
+      expect(parseReaderSettings('not json').theme).assertEqual('auto');
     });
   });
 

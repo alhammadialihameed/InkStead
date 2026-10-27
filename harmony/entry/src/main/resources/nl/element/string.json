@@ -1645,6 +1645,10 @@
       "value": "Pagina %d van %d in dit hoofdstuk"
     },
     {
+      "name": "epub_theme_auto",
+      "value": "Zoals de app"
+    },
+    {
       "name": "epub_theme_light",
       "value": "Licht"
     },

@@ -17,6 +17,7 @@ import {
   parseOpf,
   ReadiumLocator,
   positionStarts,
+  parseReaderSettings,
   ReaderSettings,
   rootfilePath,
   SpineItem,
@@ -322,24 +323,11 @@ export class EpubSession {
   // Settings
 
   loadSettings(): ReaderSettings {
-    const s = new ReaderSettings();
     try {
-      const raw = this.lib.setting(SETTINGS_KEY);
-      if (raw !== undefined && raw !== null && raw.length > 0) {
-        const o = JSON.parse(raw) as ReaderSettings;
-        s.fontScale = Number(o.fontScale) > 0 ? Number(o.fontScale) : 1;
-        s.theme = typeof o.theme === 'string' ? o.theme : 'light';
-        s.font = typeof o.font === 'string' ? o.font : 'publisher';
-        s.lineHeight = Number(o.lineHeight) > 0 ? Number(o.lineHeight) : 0;
-        s.margins = typeof o.margins === 'string' ? o.margins : 'normal';
-        s.justify = o.justify === true;
-        s.paginated = o.paginated !== false;
-        s.twoColumns = o.twoColumns !== false;
-      }
+      return parseReaderSettings(this.lib.setting(SETTINGS_KEY));
     } catch (e) {
-      // Defaults.
+      return new ReaderSettings();
     }
-    return s;
   }
 
   saveSettings(s: ReaderSettings): void {

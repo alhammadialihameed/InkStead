@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -34,7 +34,9 @@ import {
   parseLocator,
   positionNumber,
   progressParts,
+  READER_THEMES,
   readerThemeColors,
+  resolveReaderTheme,
   ReaderSettings,
   resolveHref,
   settingsJson,
@@ -164,7 +166,8 @@ enum Popup {
 
 @Component
 export struct EpubReader {
-  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.colorMode') @Watch('onAppTheme') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.tintedPages') @Watch('onAppTheme') tintedPages: boolean = false;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
@@ -291,7 +294,7 @@ export struct EpubReader {
               .zoomAccess(false)
               .horizontalScrollBarAccess(false)
               .verticalScrollBarAccess(!this.settings.paginated)
-              .backgroundColor(readerThemeColors(this.settings.theme).background)
+              .backgroundColor(readerThemeColors(this.pageTheme()).background)
               .javaScriptProxy({
                 object: this.host,
                 name: 'inksteadHost',
@@ -354,7 +357,7 @@ export struct EpubReader {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(this.barsVisible ? this.c().surface : readerThemeColors(this.settings.theme).background)
+    .backgroundColor(this.barsVisible ? this.c().surface : readerThemeColors(this.pageTheme()).background)
     .keyboardShortcut('f', [ModifierKey.CTRL], () => {
       this.searchOpen = true;
     })
@@ -416,7 +419,7 @@ export struct EpubReader {
     .width('100%')
     .height(28)
     .justifyContent(FlexAlign.Center)
-    .backgroundColor(readerThemeColors(this.settings.theme).background)
+    .backgroundColor(readerThemeColors(this.pageTheme()).background)
   }
 
   @Builder
@@ -502,7 +505,7 @@ export struct EpubReader {
       }
       .width('100%')
 
-      this.chipRow($r('app.string.epub_theme'), ['light', 'sepia', 'dark', 'black'], this.settings.theme,
+      this.chipRow($r('app.string.epub_theme'), READER_THEMES, this.settings.theme,
         (v: string) => this.change((s: ReaderSettings) => {
           s.theme = v;
         }))
@@ -862,7 +865,7 @@ export struct EpubReader {
   }
 
   private initMsg(): InitMsg {
-    const msg = JSON.parse(settingsJson(this.settings, this.landscape)) as InitMsg;
+    const msg = JSON.parse(settingsJson(this.settings, this.landscape, this.pageTheme())) as InitMsg;
     msg.rtl = this.session?.pkg.rtl === true;
     msg.highlights = this.chapterHighlights();
     msg.target = this.target;
@@ -884,7 +887,7 @@ export struct EpubReader {
   }
 
   private pushSettings(): void {
-    this.run(`InksteadReader.settings(${JSON.stringify(settingsJson(this.settings, this.landscape))})`);
+    this.run(`InksteadReader.settings(${JSON.stringify(settingsJson(this.settings, this.landscape, this.pageTheme()))})`);
   }
 
   private run(script: string): void {
@@ -894,6 +897,19 @@ export struct EpubReader {
       });
     } catch (e) {
       // The web view is not attached yet; the next page end retries.
+    }
+  }
+
+  /** The page theme shown: the reader's pick, or the app theme and "Pages in dark theme". */
+  private pageTheme(): string {
+    return resolveReaderTheme(this.settings.theme,
+      this.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK, this.tintedPages);
+  }
+
+  /** The app theme or the dark-pages choice changed: pages that follow the app follow it now. */
+  onAppTheme(): void {
+    if (this.settings.theme === 'auto' && this.loaded) {
+      this.pushSettings();
     }
   }
 
@@ -1129,6 +1145,8 @@ export struct EpubReader {
 
   private optionLabel(v: string): ResourceStr {
     switch (v) {
+      case 'auto':
+        return $r('app.string.epub_theme_auto');
       case 'light':
         return $r('app.string.epub_theme_light');
       case 'sepia':
