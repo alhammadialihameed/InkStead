@@ -31,46 +31,77 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     /// DOC-08: 50 % to 300 % in 10 % steps; per book, with a default for all books.
     var fontScale: Double { didSet { remember(); applyTypography() } }
-    var theme: EpubTheme { didSet { remember(); applyTypography() } }
+    /// The reader's pick in the "Aa" panel; `auto` until they pick one.
+    /// Only a pick is stored, so changing the text size never fixes the theme.
+    var theme: EpubTheme { didSet { rememberTheme(); applyTypography() } }
     var scroll: Bool { didSet { remember(); applyTypography() } }
+    /// The app's appearance, which `auto` follows; kept current by the view.
+    var appDark: Bool { didSet { if appDark != oldValue { applyTypography() } } }
+    var darkPages: Bool { didSet { if darkPages != oldValue { applyTypography() } } }
+
+    /// The theme the page is drawn in (never `auto`).
+    var pageTheme: EpubTheme { theme.resolved(appDark: appDark, darkPages: darkPages) }
 
     @ObservationIgnored weak var navigator: EpubNavigating?
     @ObservationIgnored private var lastPositionWrite = Date.distantPast
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
-    init(library: LibraryBackend, backend: DocumentBackend, fileURL: URL, systemDark: Bool) {
+    init(library: LibraryBackend, backend: DocumentBackend, fileURL: URL, appDark: Bool, darkPages: Bool, defaults: UserDefaults = .standard) {
         self.library = library
         self.backend = backend
         self.fileURL = fileURL
         path = backend.path
         title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
         initialPosition = backend.epubPosition()
-        let defaults = UserDefaults.standard
         let book = Self.settingsKey(backend.path)
         let scale = defaults.object(forKey: book + ".font") as? Double ?? defaults.object(forKey: "epub.font") as? Double ?? 1
         fontScale = min(max(scale, 0.5), 3)
-        let stored = defaults.string(forKey: book + ".theme") ?? defaults.string(forKey: "epub.theme")
         // DOC-08: the theme follows the app's until the reader picks one.
-        theme = stored.flatMap(EpubTheme.init(rawValue:)) ?? (systemDark ? .dark : .light)
+        theme = Self.storedTheme(book: book, defaults: defaults)
+        self.appDark = appDark
+        self.darkPages = darkPages
         scroll = defaults.object(forKey: book + ".scroll") as? Bool ?? defaults.bool(forKey: "epub.scroll")
         highlights = (try? backend.highlights()) ?? []
     }
 
     static func settingsKey(_ path: String) -> String { "epub.book.\(path)" }
 
+    /// The reader's own pick for this book, else their default pick, else `auto`.
+    ///
+    /// Older builds stored `.theme` whenever the text size or scrolling
+    /// changed, so a stored value there was no pick: it is dropped and the
+    /// book follows the app again. Picks are kept under `.themeChoice`.
+    static func storedTheme(book: String, defaults: UserDefaults = .standard) -> EpubTheme {
+        for prefix in [book, "epub"] {
+            defaults.removeObject(forKey: prefix + ".theme")
+        }
+        let stored = defaults.string(forKey: book + ".themeChoice") ?? defaults.string(forKey: "epub.themeChoice")
+        return stored.flatMap(EpubTheme.init(rawValue:)) ?? .auto
+    }
+
     private func remember() {
         let defaults = UserDefaults.standard
         let book = Self.settingsKey(path)
         for prefix in [book, "epub"] {
             defaults.set(fontScale, forKey: prefix + ".font")
-            defaults.set(theme.rawValue, forKey: prefix + ".theme")
             defaults.set(scroll, forKey: prefix + ".scroll")
         }
     }
 
+    private func rememberTheme() {
+        let defaults = UserDefaults.standard
+        for prefix in [Self.settingsKey(path), "epub"] {
+            if theme == .auto {
+                defaults.removeObject(forKey: prefix + ".themeChoice")
+            } else {
+                defaults.set(theme.rawValue, forKey: prefix + ".themeChoice")
+            }
+        }
+    }
+
     private func applyTypography() {
-        navigator?.apply(fontScale: fontScale, theme: theme, scroll: scroll)
+        navigator?.apply(fontScale: fontScale, theme: pageTheme, scroll: scroll)
     }
 
     // MARK: EpubNavigatorEvents
@@ -249,7 +280,11 @@ struct EpubReaderScreen: View {
             }.value
             switch result {
             case .success(let (backend, url)):
-                model = EpubReaderModel(library: library, backend: backend, fileURL: url, systemDark: scheme == .dark)
+                let settings = AppSettings.shared
+                model = EpubReaderModel(
+                    library: library, backend: backend, fileURL: url,
+                    appDark: (settings.theme.colorScheme ?? scheme) == .dark, darkPages: settings.darkPages
+                )
             case .failure(let error):
                 failure = error.localizedDescription
             }
@@ -273,6 +308,7 @@ struct EpubReaderView: View {
     @State private var contentsTab: EpubSidebarTab = .contents
     @Environment(\.inkColors) private var colors
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
 
@@ -323,6 +359,9 @@ struct EpubReaderView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear { model.saveNow() }
+        // `auto` follows the app's theme and the dark-pages setting live.
+        .onChange(of: appDark, initial: true) { _, dark in model.appDark = dark }
+        .onChange(of: AppSettings.shared.darkPages, initial: true) { _, on in model.darkPages = on }
         .onChange(of: store?.remoteDocument) { _, change in
             guard let change, change.concerns(model.path) || change.concerns(model.path + ".md") else { return }
             model.pullRemoteChanges()
@@ -333,6 +372,8 @@ struct EpubReaderView: View {
             model.toast = nil
         }
     }
+
+    private var appDark: Bool { (AppSettings.shared.theme.colorScheme ?? scheme) == .dark }
 
     private var topBar: some View {
         HStack(spacing: Tokens.Spacing.s1) {
@@ -413,7 +454,7 @@ struct EpubNavigatorRepresentable: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> EpubNavigatorController {
         let controller = EpubNavigatorController(
             fileURL: model.fileURL, initial: model.initialPosition, fontScale: model.fontScale,
-            theme: model.theme, scroll: model.scroll, events: model
+            theme: model.pageTheme, scroll: model.scroll, events: model
         )
         model.navigator = controller
         return controller
@@ -600,24 +641,29 @@ struct EpubTypographyPanel: View {
                     }
                 }
                 Section("Theme") {
-                    HStack(spacing: Tokens.Spacing.s3) {
+                    HStack(spacing: Tokens.Spacing.s2) {
                         ForEach(EpubTheme.allCases) { theme in
                             Button { model.theme = theme } label: {
                                 VStack(spacing: Tokens.Spacing.s1) {
+                                    let shown = theme.resolved(appDark: model.appDark, darkPages: model.darkPages)
                                     Text(verbatim: "Aa")
                                         .font(.system(.title3, design: .serif))
-                                        .foregroundStyle(theme.text)
+                                        .foregroundStyle(shown.text)
                                         .frame(maxWidth: .infinity, minHeight: 56)
-                                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(theme.background))
+                                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(shown.background))
                                         .overlay(
                                             RoundedRectangle(cornerRadius: Tokens.Radius.m)
                                                 .strokeBorder(model.theme == theme ? colors.accent : colors.outline, lineWidth: model.theme == theme ? 2 : 1)
                                         )
                                     Text(theme.title).font(.caption)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.center)
+                                        .minimumScaleFactor(0.8)
                                 }
                             }
                             .buttonStyle(.plain)
                             .accessibilityAddTraits(model.theme == theme ? .isSelected : [])
+                            .accessibilityIdentifier("epub.theme.\(theme.rawValue)")
                         }
                     }
                 }
@@ -640,26 +686,17 @@ struct EpubTypographyPanel: View {
 extension EpubTheme {
     var title: LocalizedStringKey {
         switch self {
+        case .auto: "Like the app"
         case .light: "Light"
         case .sepia: "Sepia"
         case .dark: "Dark"
+        case .black: "Black"
         }
     }
 
-    var background: Color {
-        switch self {
-        case .light: .white
-        case .sepia: Color(hex: 0xFAF4E8)
-        case .dark: .black
-        }
-    }
+    var background: Color { Color(hex: UInt32(pageHex)) }
 
-    var text: Color {
-        switch self {
-        case .light, .sepia: Color(hex: 0x121212)
-        case .dark: Color(hex: 0xFEFEFE)
-        }
-    }
+    var text: Color { Color(hex: UInt32(textHex)) }
 }
 
 /// Color and note of an EPUB highlight (DOC-09).
@@ -668,6 +705,7 @@ struct EpubHighlightSheet: View {
     let highlight: DocHighlight
 
     @State private var note: String
+    @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
@@ -691,6 +729,14 @@ struct EpubHighlightSheet: View {
                 Section {
                     Text(verbatim: current.quote)
                         .font(.system(.body, design: .serif))
+                        .lineLimit(4)
+                }
+                // Right after the quote: on screen at the sheet's first height.
+                Section("Note") {
+                    TextField("Add a note", text: $note, axis: .vertical)
+                        .lineLimit(3...10)
+                        .focused($noteFocused)
+                        .accessibilityIdentifier("epub.highlight.note")
                 }
                 Section("Color") {
                     HStack(spacing: Tokens.Spacing.s3) {
@@ -707,10 +753,6 @@ struct EpubHighlightSheet: View {
                             .accessibilityLabel(Text(verbatim: entry.title))
                         }
                     }
-                }
-                Section("Note") {
-                    TextField("Add a note", text: $note, axis: .vertical)
-                        .lineLimit(3...10)
                 }
                 Section {
                     Button {
@@ -738,6 +780,6 @@ struct EpubHighlightSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .highlightSheetPresentation(noteFocused: noteFocused)
     }
 }
