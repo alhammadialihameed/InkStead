@@ -61,6 +61,8 @@ class DrySnapshot(
      * its highlights (DOC-02). Must only read state that does not change after it was made.
      */
     val backdrop: ((Canvas) -> Unit)? = null,
+    /** The M4 canvas (layers, objects, tape, guides); null draws [strokes] as in M1. */
+    val canvas: CanvasLayer? = null,
 )
 
 /** The wet layer: the stroke being written, a lasso loop or the eraser circle, in page coordinates. */
@@ -74,6 +76,8 @@ class WetFrame(
     val eraserRadius: Float = 0f,
     val colors: CanvasColors? = null,
     val density: Float = 1f,
+    /** What the M4 tools draw while the pen moves (a held shape, tape, the laser, the hover tip). */
+    val overlay: org.inkstead.app.canvas.Overlay? = null,
 )
 
 /** Draws snapshots onto any Canvas: the front-buffered layers or a plain surface. */
@@ -141,19 +145,33 @@ object SceneRenderer {
         canvas.save()
         canvas.applyTransform(s.transform)
 
-        // Paper, hairline edge and template.
-        p.fill.color = s.colors.page
-        canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)
-        p.line.color = s.colors.pageEdge
-        p.line.strokeWidth = 1f / s.transform.scale
-        canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
-        s.backdrop?.invoke(canvas)
-        drawPattern(canvas, s.pattern, s.colors.templateLine, p)
+        // Paper, hairline edge and template. A whiteboard is all paper, with a dot grid (PAG-13).
+        val cv = s.canvas
+        if (cv != null && cv.whiteboard) {
+            canvas.drawColor(s.colors.page)
+            val t = s.transform
+            val step = org.inkstead.app.canvas.WhiteboardMath.dotSpacing(t.scale)
+            CanvasPainter.drawBoardDots(canvas, t.toPageX(0f), t.toPageY(0f), t.toPageX(viewWidthOf(canvas)), t.toPageY(viewHeightOf(canvas)), step, 1.2f / t.scale, s.colors.templateLine)
+        } else {
+            p.fill.color = s.colors.page
+            canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.fill)
+            p.line.color = s.colors.pageEdge
+            p.line.strokeWidth = 1f / s.transform.scale
+            canvas.drawRect(0f, 0f, s.pageWidth, s.pageHeight, p.line)
+            s.backdrop?.invoke(canvas)
+            drawPattern(canvas, s.pattern, s.colors.templateLine, p)
+        }
+        cv?.art?.let { CanvasPainter.drawArt(canvas, it) }
 
         // Ink. The precise eraser preview cuts its path out of a separate layer.
         val layer = if (s.eraseTrail != null) canvas.saveLayer(0f, 0f, s.pageWidth, s.pageHeight, null) else -1
         val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
-        for (r in s.strokes) {
+        if (cv != null) {
+            for (l in cv.layers) {
+                CanvasPainter.drawLayer(canvas, l, cv, s.transform.scale, s.density, s.hidden, s.movingIds, movingMatrix, p.highlighter, layer >= 0)
+            }
+        }
+        if (cv == null) for (r in s.strokes) {
             val paint = if (r.highlighter && layer < 0) p.highlighter else p.fill
             var color = r.argb
             if (r.view.id in s.hidden) color = (((color ushr 24) / 4) shl 24) or (color and 0xFFFFFF)
@@ -171,6 +189,12 @@ object SceneRenderer {
             p.clear.strokeWidth = s.eraseWidth
             canvas.drawPath(s.eraseTrail!!, p.clear)
             canvas.restoreToCount(layer)
+        }
+
+        if (cv != null) {
+            CanvasPainter.drawEvents(canvas, cv.events, s.colors.accent)
+            CanvasPainter.drawPreview(canvas, cv.preview, s.colors.accent)
+            CanvasPainter.drawOverlay(canvas, cv.guides, s.transform.scale, s.density, cv.labelArgb, cv.labelBackArgb)
         }
 
         // Selection box and corner handles.
@@ -230,8 +254,13 @@ object SceneRenderer {
             p.dash.strokeWidth = 1.5f * w.density / w.transform.scale
             canvas.drawCircle(w.eraserX, w.eraserY, w.eraserRadius, p.dash)
         }
+        w.overlay?.let { CanvasPainter.drawOverlay(canvas, it, w.transform.scale, w.density, 0xFF1A1A1A.toInt(), 0xF2FFFFFF.toInt()) }
         canvas.restore()
     }
+
+    // The canvas has the transform applied; its own size is still in pixels.
+    private fun viewWidthOf(canvas: Canvas): Float = canvas.width.toFloat()
+    private fun viewHeightOf(canvas: Canvas): Float = canvas.height.toFloat()
 
     const val HANDLE_RADIUS_DP = 7f
     const val SELECTION_PADDING_DP = 8f

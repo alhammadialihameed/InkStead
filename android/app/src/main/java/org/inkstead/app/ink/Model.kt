@@ -10,7 +10,12 @@ package org.inkstead.app.ink
  * This package has no Android imports, so its logic is tested on the JVM.
  */
 
-enum class PenTool { Ballpoint, Fountain, Pencil, Highlighter }
+enum class PenTool {
+    Ballpoint, Fountain, Pencil, Highlighter,
+
+    /** M4 (PEN-28, PEN-22): older cores draw these as ballpoint. */
+    Calligraphy, SoftPaint, Brush, Tape,
+}
 
 /** One pen sample in page coordinates. [tMs] counts from the first sample of the stroke. */
 data class InkPoint(
@@ -47,6 +52,11 @@ data class InkRect(val x: Float, val y: Float, val width: Float, val height: Flo
 /**
  * A stroke as the renderer needs it. [outline] is a closed polygon `x0, y0, x1, y1, ...` in page
  * pt, already smoothed and shaped by the core.
+ *
+ * The fields after [opacity] came with M4 and have defaults, so M1 code keeps compiling: the
+ * [layer] and fractional-index [z] the stroke sits at, the `.inkj` [shape] JSON of a recognized
+ * or drawn shape, its [fillOutline] and [fillColor], the tape [pattern], and the [mirrorOf] and
+ * [group] links.
  */
 class StrokeView(
     val id: String,
@@ -54,6 +64,14 @@ class StrokeView(
     val bbox: InkRect,
     val outline: FloatArray,
     val opacity: Float,
+    val layer: String = "",
+    val z: String = "",
+    val shape: String? = null,
+    val fillOutline: FloatArray = FloatArray(0),
+    val fillColor: String? = null,
+    val pattern: String? = null,
+    val mirrorOf: String? = null,
+    val group: String? = null,
 ) {
     override fun toString(): String = "StrokeView($id, $style, $bbox, ${outline.size / 2} vertices)"
 }
@@ -66,13 +84,29 @@ data class PageSummary(
     val height: Float,
     val bookmarked: Boolean,
     val modifiedMs: Long,
-)
+    /** M4: "paper" or "whiteboard" (PAG-13). */
+    val kind: String = "paper",
+    /** M4: a locked page takes no edits (PAG-20). */
+    val locked: Boolean = false,
+    /** M4: the planner date of the page: `2027`, `2027-03`, `2027-W11` or `2027-03-15`. */
+    val plannerDate: String? = null,
+) {
+    val isWhiteboard: Boolean get() = kind == "whiteboard"
+}
 
 data class PenPreset(val id: String, val name: String, val style: StrokeStyle)
 
-/** What to redraw after an edit, undo or redo: remove [removed] first, then add [added]. */
-data class PageChange(val added: List<StrokeView>, val removed: List<String>) {
-    val isEmpty: Boolean get() = added.isEmpty() && removed.isEmpty()
+/**
+ * What to redraw after an edit, undo or redo: remove [removed] first, then add [added]. Objects
+ * (M4) work the same way: an updated object comes back in [addedObjects] with its old id.
+ */
+data class PageChange(
+    val added: List<StrokeView>,
+    val removed: List<String>,
+    val addedObjects: List<CanvasObject> = emptyList(),
+    val removedObjects: List<String> = emptyList(),
+) {
+    val isEmpty: Boolean get() = added.isEmpty() && removed.isEmpty() && addedObjects.isEmpty() && removedObjects.isEmpty()
 
     companion object {
         val None = PageChange(emptyList(), emptyList())

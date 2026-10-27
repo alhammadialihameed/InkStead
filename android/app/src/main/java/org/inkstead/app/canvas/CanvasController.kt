@@ -1,0 +1,787 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.canvas
+
+import org.inkstead.app.ink.Affine
+import org.inkstead.app.ink.CanvasNotebook
+import org.inkstead.app.ink.CanvasObject
+import org.inkstead.app.ink.CanvasPage
+import org.inkstead.app.ink.CanvasSelection
+import org.inkstead.app.ink.CommitOptions
+import org.inkstead.app.ink.CommitResult
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.EraseFilter
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.Json
+import org.inkstead.app.ink.LayerInfo
+import org.inkstead.app.ink.LineStyle
+import org.inkstead.app.ink.LinkTarget
+import org.inkstead.app.ink.Measurement
+import org.inkstead.app.ink.MirrorAxis
+import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.ink.OutlineItem
+import org.inkstead.app.ink.PageChange
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenStyle
+import org.inkstead.app.ink.PenTool
+import org.inkstead.app.ink.RulerPose
+import org.inkstead.app.ink.Selection
+import org.inkstead.app.ink.StrokeStyle
+import org.inkstead.app.ink.StrokeView
+import org.inkstead.app.ink.TemplateArt
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.planner.EventBox
+
+/** Short messages the canvas shows after an action (a snackbar on Android). */
+enum class CanvasNotice { Copied, Pasted, Erased, NothingToErase, LayerLocked, PageLocked, MovedToPage, Grouped, Locked, Unlocked, Restyled, Restored, SpaceInserted, Exported, Scribbled }
+
+/** The text box or table cell being typed in. */
+data class TextTarget(val objectId: String, val cell: String? = null)
+
+/** What the M4 tools keep between gestures; everything here is per device and in memory. */
+data class CanvasState(
+    val layers: List<LayerInfo> = emptyList(),
+    val activeLayer: String = "",
+    val outline: List<OutlineItem> = emptyList(),
+    /** A kind of the 24-shape panel, or "auto" to fit whatever is drawn (PEN-19). */
+    val shapeKind: String = "auto",
+    val shapeFill: String? = null,
+    val lineStyle: LineStyle = LineStyle.Solid,
+    val heads: String = "none",
+    /** The ruler, set square or protractor on the page, or null (PEN-21). */
+    val ruler: RulerPose? = null,
+    val mirror: MirrorAxis? = null,
+    val readMode: Boolean = false,
+    /** Tape strokes opened by a tap; never saved (PEN-22). */
+    val openTape: Set<String> = emptySet(),
+    val measurement: Measurement? = null,
+    val editing: TextTarget? = null,
+    /** The Restyle slider while it is open (PEN-27), 0 to 1. */
+    val restyle: Float? = null,
+    val restylePreview: List<StrokeView> = emptyList(),
+    val zoomWindow: ZoomWindow? = null,
+    val art: TemplateArt? = null,
+    val events: List<EventBox> = emptyList(),
+    val backlinks: List<LinkRef> = emptyList(),
+    val notice: CanvasNotice? = null,
+    val noticeCount: Int = 0,
+    val prefs: CanvasPrefs = CanvasPrefs(),
+)
+
+/**
+ * The M4 part of the editor without any Android code: layers, outline, the lasso actions, objects,
+ * tidying, links and the per-device tool state. It works on the [EditorController]'s canvas
+ * companions and hands every change back to it, so the scene and the undo buttons stay in step.
+ * With no canvas (the stub without M4, or an old core) every action does nothing.
+ */
+class CanvasController(val editor: EditorController, prefs: CanvasPrefs = CanvasPrefs()) {
+    var state = CanvasState(prefs = prefs)
+        private set
+    private val listeners = ArrayList<(CanvasState) -> Unit>()
+
+    /** Asked to open a link target (another page, a note, a document or a web address). */
+    var onOpenLink: (LinkTarget) -> Unit = {}
+
+    val isAvailable: Boolean get() = editor.canvasPage != null
+
+    private val page: CanvasPage? get() = editor.canvasPage
+    private val notebook: CanvasNotebook? get() = editor.canvasNotebook
+    private val pageId: String get() = editor.state.currentPage.id
+
+    init {
+        applyPrefs(prefs)
+        editor.commitOptions = {
+            CommitOptions(scribble = state.prefs.scribbleToErase, mirror = state.mirror, ruler = state.ruler)
+        }
+        editor.penStyleFor = { penStyle(it) }
+        editor.addStateListener(object : (org.inkstead.app.ink.EditorState) -> Unit {
+            private var lastPage = ""
+            override fun invoke(s: org.inkstead.app.ink.EditorState) {
+                val id = s.pages.getOrNull(s.currentIndex)?.id ?: return
+                if (id != lastPage) {
+                    lastPage = id
+                    pageShown()
+                }
+            }
+        })
+    }
+
+    fun addListener(l: (CanvasState) -> Unit) { listeners += l }
+    fun removeListener(l: (CanvasState) -> Unit) { listeners -= l }
+
+    private fun update(block: (CanvasState) -> CanvasState) {
+        val next = block(state)
+        if (next == state) return
+        state = next
+        listeners.toList().forEach { it(next) }
+    }
+
+    fun notify(notice: CanvasNotice, count: Int = 0) = update { it.copy(notice = notice, noticeCount = count) }
+    fun noticeShown() = update { it.copy(notice = null, noticeCount = 0) }
+
+    // Settings
+
+    fun setPrefs(prefs: CanvasPrefs) {
+        applyPrefs(prefs)
+        update { it.copy(prefs = prefs) }
+    }
+
+    private fun applyPrefs(p: CanvasPrefs) {
+        editor.eraseFilter = p.eraseFilter
+        editor.lassoMostly = p.lassoMostly
+        editor.lassoKinds = p.lassoKinds
+    }
+
+    /** The full pen style for a stroke: line style, fill and calligraphy settings (PEN-19, PEN-28). */
+    fun penStyle(s: StrokeStyle): PenStyle {
+        val p = state.prefs
+        return when (s.tool) {
+            PenTool.Tape -> PenStyle(PenTool.Tape, p.tapeColor, p.tapeWidth, pattern = p.tapePattern)
+            PenTool.Calligraphy -> PenStyle(s.tool, s.color, s.width, nibAngle = p.nibAngle, ratio = p.nibRatio)
+            PenTool.SoftPaint -> PenStyle(s.tool, s.color, s.width, opacity = PenDefaults.opacity(s.tool))
+            else -> PenStyle(s.tool, s.color, s.width, lineStyle = state.lineStyle)
+        }
+    }
+
+    /** The style the shape tool draws with: the last pen, plus the panel's fill and heads. */
+    fun shapeStyle(): PenStyle {
+        val pen = editor.state.penStyle
+        val base = PenStyle(pen.tool, pen.color, pen.width, lineStyle = state.lineStyle)
+        return base.copy(fill = state.shapeFill, heads = state.heads)
+    }
+
+    fun setShapeKind(kind: String) = update { it.copy(shapeKind = kind) }
+    fun setShapeFill(fill: String?) = update { it.copy(shapeFill = fill) }
+    fun setLineStyle(style: LineStyle) = update { it.copy(lineStyle = style) }
+    fun setHeads(heads: String) = update { it.copy(heads = heads) }
+
+    // Page changes
+
+    private fun pageShown() {
+        refreshLayers()
+        val art = notebook?.let { nb -> runCatching { nb.templateArt(pageId) }.getOrNull() }
+        update { it.copy(openTape = emptySet(), measurement = null, editing = null, restyle = null, restylePreview = emptyList(), art = art, events = emptyList()) }
+        refreshBacklinks()
+    }
+
+    private fun apply(change: PageChange?) {
+        if (change != null && !change.isEmpty) editor.applyChange(change)
+    }
+
+    private inline fun <T> guarded(block: () -> T): T? = try {
+        block()
+    } catch (e: IllegalStateException) {
+        notify(CanvasNotice.LayerLocked)
+        null
+    }
+
+    private val selection: CanvasSelection? get() = editor.state.selection?.canvas?.takeIf { !it.isEmpty }
+
+    private fun reselect(sel: CanvasSelection) = editor.reselect(Selection(sel.strokes, InkRect(0f, 0f, 0f, 0f), sel.objects))
+
+    // Layers (PEN-20)
+
+    fun refreshLayers() {
+        val nb = notebook ?: return
+        val list = runCatching { nb.layers(pageId) }.getOrDefault(emptyList())
+        editor.scene.setLayers(list)
+        val active = state.activeLayer.takeIf { id -> list.any { it.id == id && !it.isDeleted } }
+            ?: list.lastOrNull { !it.isDeleted }?.id.orEmpty()
+        update { it.copy(layers = list, activeLayer = active) }
+        if (active.isNotEmpty()) runCatching { page?.setActiveLayer(active) }
+    }
+
+    /** Layers bottom to top that are not deleted, and the deleted ones for "Deleted layers". */
+    val liveLayers: List<LayerInfo> get() = state.layers.filter { !it.isDeleted }.sortedBy { it.order }
+    val deletedLayers: List<LayerInfo> get() = state.layers.filter { it.isDeleted }
+
+    fun setActiveLayer(id: String) {
+        runCatching { page?.setActiveLayer(id) }
+        update { it.copy(activeLayer = id) }
+    }
+
+    fun addLayer(name: String) {
+        val nb = notebook ?: return
+        val above = if (state.prefs.newLayerAbove) state.activeLayer.ifEmpty { null } else null
+        val info = nb.addLayer(name, above)
+        refreshLayers()
+        setActiveLayer(info.id)
+        layersChanged()
+    }
+
+    private fun layersChanged() {
+        refreshLayers()
+        editor.reloadPage()
+    }
+
+    private fun layer(id: String) = state.layers.firstOrNull { it.id == id }
+
+    fun renameLayer(id: String, name: String) {
+        val l = layer(id) ?: return
+        notebook?.updateLayer(l.copy(name = name.trim().ifEmpty { l.name }))
+        refreshLayers()
+    }
+
+    fun setLayerVisible(id: String, visible: Boolean) {
+        val l = layer(id) ?: return
+        notebook?.updateLayer(l.copy(visible = visible))
+        layersChanged()
+    }
+
+    fun setLayerLocked(id: String, locked: Boolean) {
+        val l = layer(id) ?: return
+        notebook?.updateLayer(l.copy(locked = locked))
+        layersChanged()
+    }
+
+    fun setLayerOpacity(id: String, opacity: Float) {
+        val l = layer(id) ?: return
+        notebook?.updateLayer(l.copy(opacity = opacity.coerceIn(0.1f, 1f)))
+        layersChanged()
+    }
+
+    fun setLayerHiddenOnPage(id: String, hidden: Boolean) {
+        notebook?.setLayerHiddenOn(id, pageId, hidden)
+        layersChanged()
+    }
+
+    fun moveLayer(id: String, to: Int) {
+        notebook?.moveLayer(id, to)
+        layersChanged()
+    }
+
+    fun duplicateLayer(id: String) {
+        notebook?.duplicateLayer(id)
+        layersChanged()
+    }
+
+    /** Soft delete for 30 days; the last live layer cannot go (PEN-20). */
+    fun deleteLayer(id: String): Boolean {
+        if (liveLayers.size <= 1) return false
+        notebook?.deleteLayer(id)
+        layersChanged()
+        return true
+    }
+
+    fun restoreLayer(id: String) {
+        notebook?.restoreLayer(id)
+        layersChanged()
+    }
+
+    fun mergeLayerDown(id: String) {
+        if (liveLayers.firstOrNull()?.id == id) return
+        notebook?.mergeLayerDown(id)
+        layersChanged()
+    }
+
+    // Locks and read mode (PAG-20)
+
+    fun setPageLocked(locked: Boolean) {
+        notebook?.setPageLocked(pageId, locked) ?: return
+        editor.reloadPages()
+    }
+
+    val pageLocked: Boolean get() = editor.state.currentPage.locked
+
+    fun setReadMode(read: Boolean) {
+        update { it.copy(readMode = read) }
+        if (read) editor.clearSelection()
+    }
+
+    fun setOpenInRead(read: Boolean) {
+        notebook?.setOpenInRead(read)
+    }
+
+    fun openInRead(): Boolean = notebook?.let { runCatching { it.openInRead() }.getOrDefault(false) } ?: false
+
+    // Lasso actions (PEN-13, PAG-19, PEN-24)
+
+    fun reorder(op: String) {
+        val sel = selection ?: return
+        apply(guarded { page?.reorder(sel, op) })
+        reselect(sel)
+    }
+
+    fun group() {
+        val sel = selection ?: return
+        guarded { page?.group(sel) } ?: return
+        editor.reloadPage()
+        reselect(sel)
+        notify(CanvasNotice.Grouped)
+    }
+
+    fun ungroup() {
+        val sel = selection ?: return
+        val groups = sel.strokes.mapNotNull { editor.scene[it]?.group } + sel.objects.mapNotNull { editor.scene.objectOf(it)?.group }
+        groups.distinct().forEach { g -> apply(guarded { page?.ungroup(g) }) }
+        reselect(sel)
+    }
+
+    fun setLocked(locked: Boolean) {
+        val sel = selection ?: return
+        apply(guarded { page?.setLocked(sel, locked) })
+        if (locked) editor.clearSelection() else reselect(sel)
+        notify(if (locked) CanvasNotice.Locked else CanvasNotice.Unlocked)
+    }
+
+    /** Unlocks the locked item under a long press (PAG-19: locked items are skipped by the lasso). */
+    fun unlockAt(x: Float, y: Float): Boolean {
+        val o = editor.scene.objects().lastOrNull { it.locked && it.bounds.contains(x, y) } ?: return false
+        apply(guarded { page?.setLocked(CanvasSelection(emptyList(), listOf(o.id)), false) })
+        notify(CanvasNotice.Unlocked)
+        return true
+    }
+
+    fun setStyle(color: String?, width: Float?) {
+        val sel = selection ?: return
+        apply(guarded { page?.setStyle(sel, color, width) })
+        reselect(sel)
+    }
+
+    fun moveToLayer(layerId: String) {
+        val sel = selection ?: return
+        apply(guarded { page?.moveToLayer(sel, layerId) })
+        reselect(sel)
+    }
+
+    /** Moves the selection to another page in one undo step, keeping its place (PEN-13). */
+    fun moveToPage(toPageId: String) {
+        val sel = selection ?: return
+        val nb = notebook ?: return
+        if (toPageId == pageId) return
+        guarded { nb.moveItems(pageId, sel, toPageId, Affine.Identity) } ?: return
+        editor.clearSelection()
+        editor.reloadPage()
+        notify(CanvasNotice.MovedToPage)
+    }
+
+    fun align(how: String) {
+        val sel = selection ?: return
+        apply(guarded { page?.align(sel, how) })
+        reselect(sel)
+    }
+
+    fun distribute(axis: String) {
+        val sel = selection ?: return
+        apply(guarded { page?.distribute(sel, axis) })
+        reselect(sel)
+    }
+
+    fun straighten() {
+        val sel = selection ?: return
+        apply(guarded { page?.straighten(sel) })
+        reselect(sel)
+    }
+
+    /** Reflows the selected handwriting to [width]; the direction follows the setting (PEN-25). */
+    fun reflow(width: Float) {
+        val sel = selection ?: return
+        val rtl = when (state.prefs.reflowDirection) {
+            "rtl" -> true
+            "ltr" -> false
+            else -> null
+        }
+        apply(guarded { page?.reflow(sel, width, rtl) })
+        reselect(sel)
+    }
+
+    /** Opens the Restyle slider with a first preview (PEN-27 step 3). */
+    fun startRestyle(amount: Float = 0.5f) {
+        val sel = selection ?: return
+        val preview = runCatching { page?.restylePreview(sel, amount) }.getOrNull().orEmpty()
+        update { it.copy(restyle = amount, restylePreview = preview) }
+    }
+
+    fun previewRestyle(amount: Float) {
+        val sel = selection ?: return
+        val preview = runCatching { page?.restylePreview(sel, amount) }.getOrNull().orEmpty()
+        update { it.copy(restyle = amount, restylePreview = preview) }
+    }
+
+    fun applyRestyle() {
+        val sel = selection
+        val amount = state.restyle
+        update { it.copy(restyle = null, restylePreview = emptyList()) }
+        if (sel == null || amount == null) return
+        apply(guarded { page?.restyle(sel, amount) })
+        reselect(sel)
+        notify(CanvasNotice.Restyled)
+    }
+
+    fun cancelRestyle() = update { it.copy(restyle = null, restylePreview = emptyList()) }
+
+    fun restoreOriginal() {
+        val sel = selection ?: return
+        apply(guarded { page?.restoreOriginal(sel) })
+        reselect(sel)
+        notify(CanvasNotice.Restored)
+    }
+
+    /** True when some selected stroke was restyled and can go back (PEN-27, Q-PEN-9). */
+    val canRestoreOriginal: Boolean
+        get() = selection?.strokes?.any { editor.scene[it]?.shape?.contains("\"restyled\"") == true } == true
+
+    fun measureSelection(): Measurement? {
+        val sel = selection ?: return null
+        val m = runCatching { page?.measure(sel.strokes, state.prefs.rulerScale) }.getOrNull()
+        update { it.copy(measurement = m) }
+        return m
+    }
+
+    fun measureAt(x: Float, y: Float, slop: Float): Measurement? {
+        val hit = runCatching { page?.hit(x, y, slop) }.getOrNull() ?: return null
+        val m = hit.strokes.takeIf { it.isNotEmpty() }?.let { ids -> runCatching { page?.measure(ids.take(1), state.prefs.rulerScale) }.getOrNull() }
+        update { it.copy(measurement = m) }
+        return m
+    }
+
+    fun clearMeasurement() = update { it.copy(measurement = null) }
+
+    /** Copies the selection: the fragment for Inkstead, plus SVG for other apps (PEN-13). */
+    fun copy(): Pair<String, String>? {
+        val sel = selection ?: return null
+        val p = page ?: return null
+        val fragment = p.copy(sel)
+        val svg = runCatching { p.fragmentSvg(fragment) }.getOrDefault("")
+        notify(CanvasNotice.Copied)
+        return fragment to svg
+    }
+
+    fun cut(): Pair<String, String>? {
+        val copied = copy() ?: return null
+        editor.deleteSelection()
+        return copied
+    }
+
+    fun duplicate() {
+        val sel = selection ?: return
+        val p = page ?: return
+        val bounds = editor.state.selection?.bounds ?: return
+        val fragment = p.copy(sel)
+        apply(guarded { p.paste(fragment, bounds.x + 24f, bounds.y + 24f) })
+    }
+
+    /** Pastes a fragment with its top left at ([x], [y]), and selects what came in. */
+    fun paste(fragment: String, x: Float, y: Float): Boolean {
+        if (!isFragment(fragment)) return false
+        if (refuseLocked()) return false
+        val change = guarded { page?.paste(fragment, x, y) } ?: return false
+        apply(change)
+        editor.select(CanvasSelection(change.added.map { it.id }, change.addedObjects.map { it.id }))
+        notify(CanvasNotice.Pasted)
+        return true
+    }
+
+    fun isFragment(text: String): Boolean = text.trimStart().startsWith("{") && text.contains("org.inkstead.inkj")
+
+    fun mermaid(): String? {
+        val sel = selection ?: return null
+        return runCatching { page?.mermaid(sel) }.getOrNull()?.also { notify(CanvasNotice.Copied) }
+    }
+
+    // Erasing (PEN-11)
+
+    fun countMatching(filter: EraseFilter): Int = runCatching { page?.countMatching(filter) ?: 0 }.getOrDefault(0)
+
+    /** "Erase all of this kind" on the current page: one undo step. */
+    fun eraseAll(filter: EraseFilter): Int {
+        if (refuseLocked()) return 0
+        val change = guarded { page?.eraseAll(filter) } ?: return 0
+        val n = change.removed.size + change.removedObjects.size
+        apply(change)
+        notify(if (n > 0) CanvasNotice.Erased else CanvasNotice.NothingToErase, n)
+        return n
+    }
+
+    fun setEraseFilter(filter: EraseFilter) = setPrefs(state.prefs.copy(eraseFilter = filter))
+
+    private fun refuseLocked(): Boolean = editor.refuseLocked()
+
+    // Space (PEN-25)
+
+    fun insertSpace(y: Float, dy: Float) {
+        val nb = notebook ?: return
+        if (refuseLocked()) return
+        val changed = guarded { nb.insertSpace(pageId, y, dy, state.prefs.pushSpaceToNext) } ?: return
+        if (changed.isEmpty()) return
+        editor.reloadPages()
+        editor.reloadPage()
+        notify(CanvasNotice.SpaceInserted)
+    }
+
+    // Shapes and pen (PEN-18, PEN-19)
+
+    /** Called after every committed stroke, for the scribble notice. */
+    fun committed(result: CommitResult) {
+        if (result.kind == "scribble") notify(CanvasNotice.Scribbled)
+    }
+
+    fun setRuler(pose: RulerPose?) = update { it.copy(ruler = pose) }
+    fun setMirror(axis: MirrorAxis?) = update { it.copy(mirror = axis) }
+
+    fun toggleRuler(kind: String, centerX: Float, centerY: Float) {
+        val current = state.ruler
+        setRuler(if (current?.kind == kind) null else RulerPose(kind, centerX - RulerMath.RULER_LENGTH / 2, centerY, 0f, state.prefs.rulerScale))
+    }
+
+    fun toggleMirror(kind: String, pageW: Float, pageH: Float) {
+        val current = state.mirror
+        setMirror(if (current?.kind == kind) null else MirrorAxis(kind, pageW / 2, pageH / 2))
+    }
+
+    // Tape (PEN-22)
+
+    /** A tap on tape opens or closes it, in memory only. */
+    fun toggleTape(id: String) = update {
+        it.copy(openTape = if (id in it.openTape) it.openTape - id else it.openTape + id)
+    }
+
+    fun closeAllTape() = update { it.copy(openTape = emptySet()) }
+
+    fun openAllTape() = update { s -> s.copy(openTape = editor.scene.strokes().filter { it.style.tool == PenTool.Tape }.map { it.id }.toSet()) }
+
+    // Objects (PAG-14 to PAG-18, LRN-01)
+
+    private fun add(json: String): CanvasObject? {
+        if (refuseLocked()) return null
+        val p = page ?: return null
+        val o = guarded { p.addObject(json) } ?: return null
+        editor.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(o)))
+        return o
+    }
+
+    fun textStyle(): Map<String, Any?> = linkedMapOf(
+        "font" to state.prefs.textFont, "size" to state.prefs.textSize, "color" to state.prefs.textColor,
+        "align" to "start", "dir" to "auto",
+    )
+
+    /** A new text box at a page point, ready for typing (PAG-14 tap to type, PAG-15). */
+    fun addTextBox(x: Float, y: Float, text: String = "", width: Float = 240f): CanvasObject? {
+        val o = add(Json.write(linkedMapOf("type" to "text", "x" to x, "y" to y, "w" to width, "h" to null, "rot" to 0, "md" to text, "style" to textStyle())))
+        o?.let { startEditing(it.id) }
+        return o
+    }
+
+    fun addTable(x: Float, y: Float, rows: Int, cols: Int, rtl: Boolean): CanvasObject? = add(TableLayout.newJson(x, y, rows, cols, rtl))
+
+    fun addCheckbox(x: Float, y: Float): CanvasObject? =
+        add(Json.write(linkedMapOf("type" to "checkbox", "x" to x, "y" to y, "w" to 18, "h" to 18, "rot" to 0, "checked" to false, "label" to emptyList<String>())))
+
+    /** Stores the image once and places it (PAG-17); the caller has already scaled and stripped it. */
+    fun addImage(bytes: ByteArray, ext: String, rect: InkRect, alt: String = ""): CanvasObject? {
+        val nb = notebook ?: return null
+        if (refuseLocked()) return null
+        val src = nb.addAsset(bytes, ext)
+        return add(
+            Json.write(
+                linkedMapOf(
+                    "type" to "image", "x" to rect.x, "y" to rect.y, "w" to rect.width, "h" to rect.height, "rot" to 0,
+                    "src" to src, "alt" to alt, "opacity" to 1, "flipH" to false, "flipV" to false, "locked" to state.prefs.lockImages,
+                ),
+            ),
+        )
+    }
+
+    fun placeSticker(packId: String, stickerId: String, x: Float, y: Float): CanvasObject? {
+        val nb = notebook ?: return null
+        val json = runCatching { nb.placeSticker(packId, stickerId) }.getOrNull() ?: return null
+        val placed = Json.mergePatch(Json.obj(json), mapOf("x" to x, "y" to y))
+        return add(Json.write(placed as Map<*, *>))
+    }
+
+    /** A link object around a rectangle of the page (PAG-12). */
+    fun addLink(rect: InkRect, target: String, label: String): CanvasObject? =
+        add(Json.write(linkedMapOf("type" to "link", "x" to rect.x, "y" to rect.y, "w" to rect.width, "h" to rect.height, "rot" to 0, "target" to target, "label" to label)))
+
+    /** Sets or clears the link of the selected items. */
+    fun linkSelection(target: String?) {
+        val sel = selection ?: return
+        val p = page ?: return
+        if (sel.objects.isNotEmpty()) {
+            for (id in sel.objects) apply(guarded { p.updateObject(id, Json.patch("link" to target)) })
+        } else if (target != null) {
+            val b = editor.state.selection?.bounds ?: return
+            addLink(b, target, "")
+        }
+    }
+
+    fun updateObject(id: String, vararg fields: Pair<String, Any?>) {
+        apply(guarded { page?.updateObject(id, Json.patch(*fields)) })
+    }
+
+    fun toggleCheckbox(id: String) {
+        val o = editor.scene.objectOf(id) ?: return
+        val checked = Json.obj(o.json)["checked"] as? Boolean ?: false
+        updateObject(id, "checked" to !checked)
+    }
+
+    /** A drawn check mark over a checkbox ticks it instead of staying as ink (LRN-01 step 10). */
+    fun checkMarkTarget(points: List<org.inkstead.app.ink.InkPoint>): String? =
+        editor.scene.objects().firstOrNull { it.kind == ObjectKind.Checkbox && CheckMark.isCheck(points, it.bounds) }?.id
+
+    fun startEditing(objectId: String, cell: String? = null) = update { it.copy(editing = TextTarget(objectId, cell)) }
+
+    fun stopEditing() {
+        val target = state.editing ?: return
+        update { it.copy(editing = null) }
+        val o = editor.scene.objectOf(target.objectId) ?: return
+        // An empty new text box goes away when you leave it.
+        if (o.kind == ObjectKind.Text && objectText(o.id, null).isBlank()) {
+            apply(guarded { page?.delete(listOf(o.id)) })
+        }
+    }
+
+    fun objectText(id: String, cell: String?): String = runCatching { page?.objectText(id, cell) }.getOrNull().orEmpty()
+
+    /** Sends a typed change as the smallest splice, so edits on two devices merge per character (Q-PAG-5). */
+    fun editText(id: String, cell: String?, old: String, new: String) {
+        val splice = TextEdits.diff(old, new) ?: return
+        val p = page ?: return
+        guarded { p.editObjectText(id, cell, splice.start, splice.len, splice.text) } ?: return
+        p.objects().firstOrNull { it.id == id }?.let { o ->
+            editor.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(o)))
+        }
+    }
+
+    fun tableEdit(id: String, op: String, index: Int, to: Int = 0) = apply(guarded { page?.tableEdit(id, op, index, to) })
+
+    fun tableMarkdown(id: String): String = runCatching { page?.tableMarkdown(id) }.getOrNull().orEmpty()
+    fun tableTsv(id: String): String = runCatching { page?.tableTsv(id) }.getOrNull().orEmpty()
+
+    /** Connects two points or anchors with the route and heads of the settings (PAG-21). */
+    fun connect(fromObject: String?, fromAnchor: String, fx: Float, fy: Float, toObject: String?, toAnchor: String, tx: Float, ty: Float): CanvasObject? {
+        if (refuseLocked()) return null
+        val p = page ?: return null
+        val from = org.inkstead.app.ink.ConnectorEnd(fromObject, fromAnchor, fx, fy)
+        val to = org.inkstead.app.ink.ConnectorEnd(toObject, toAnchor, tx, ty)
+        val o = guarded { p.connect(from, to, state.prefs.connectorRoute, state.prefs.connectorHeads) } ?: return null
+        editor.applyChange(PageChange(emptyList(), emptyList(), addedObjects = listOf(o)))
+        return o
+    }
+
+    // Links (PAG-12)
+
+    fun followLink(target: String) {
+        val lib = editor.canvasLibrary ?: return
+        val resolved = runCatching { lib.resolveInkLink(target, editor.notebookPath) }.getOrNull() ?: return
+        if (resolved.kind == "page" && resolved.path == editor.notebookPath && resolved.pageId != null) {
+            editor.goToPageId(resolved.pageId)
+        } else {
+            onOpenLink(resolved)
+        }
+    }
+
+    /** The link under a tap: a link object, or any object with a link. */
+    fun linkAt(x: Float, y: Float): String? =
+        editor.scene.objects().lastOrNull { it.bounds.contains(x, y) && (it.link != null || it.kind == ObjectKind.Link) }?.let { o ->
+            o.link ?: (Json.obj(o.json)["target"] as? String)
+        }
+
+    fun refreshBacklinks() {
+        val lib = editor.canvasLibrary
+        val list = if (lib == null || editor.notebookPath.isEmpty()) emptyList() else runCatching { lib.pageBacklinks(editor.notebookPath, pageId) }.getOrDefault(emptyList())
+        update { it.copy(backlinks = list) }
+    }
+
+    // Planner pages (PAG-22)
+
+    /** A tap on a template hotspot (tab, day, week) goes to its page. */
+    fun hotspotAt(x: Float, y: Float): String? = state.art?.hotspots?.lastOrNull { it.rect.contains(x, y) }?.pageId
+
+    fun setEvents(events: List<EventBox>) = update { it.copy(events = events) }
+
+    /** "Put on page": the event becomes a stored text box (Q-PAG-13). */
+    fun putEventOnPage(box: EventBox) {
+        add(org.inkstead.app.planner.PlannerEvents.textBoxJson(box, state.prefs.textColor))
+        update { s -> s.copy(events = s.events - box) }
+    }
+
+    /** "Today" (LRN-15): the most precise planner page for the date. */
+    fun goToToday(today: java.time.LocalDate): Boolean {
+        val nb = notebook ?: return false
+        for (key in org.inkstead.app.planner.PlannerEvents.todayKeys(today)) {
+            val id = runCatching { nb.plannerPage(key) }.getOrNull() ?: continue
+            return editor.goToPageId(id)
+        }
+        return false
+    }
+
+    val isPlanner: Boolean get() = editor.state.pages.any { it.plannerDate != null }
+
+    // Outline (PAG-11)
+
+    fun refreshOutline() {
+        val list = notebook?.let { runCatching { it.outline() }.getOrNull() } ?: return
+        update { it.copy(outline = list) }
+    }
+
+    fun addOutline(title: String, y: Float, parent: String = "") {
+        notebook?.addOutline(title, pageId, y, parent) ?: return
+        refreshOutline()
+    }
+
+    fun renameOutline(id: String, title: String) {
+        val item = state.outline.firstOrNull { it.id == id } ?: return
+        notebook?.updateOutline(item.copy(title = title))
+        refreshOutline()
+    }
+
+    fun deleteOutline(id: String) {
+        notebook?.deleteOutline(id)
+        refreshOutline()
+    }
+
+    fun indentOutline(id: String) {
+        OutlineTree.indent(state.outline, id)?.let { notebook?.updateOutline(it) }
+        refreshOutline()
+    }
+
+    fun outdentOutline(id: String) {
+        OutlineTree.outdent(state.outline, id)?.let { notebook?.updateOutline(it) }
+        refreshOutline()
+    }
+
+    fun moveOutline(id: String, up: Boolean) {
+        val before = state.outline.associateBy { it.id }
+        OutlineTree.move(state.outline, id, up).filter { before[it.id] != it }.forEach { notebook?.updateOutline(it) }
+        refreshOutline()
+    }
+
+    fun sortOutline() {
+        notebook?.sortOutlineByPage()
+        refreshOutline()
+    }
+
+    fun openOutline(item: OutlineItem) {
+        if (item.pageDeleted) return
+        editor.goToPageId(item.pageId)
+    }
+
+    // Zoom window (PEN-26)
+
+    fun setZoomWindow(z: ZoomWindow?) = update { it.copy(zoomWindow = z) }
+
+    // Export (PEN-20)
+
+    fun exportPdf(dest: String, pageIds: List<String>, layerIds: List<String>, tape: Boolean): Boolean {
+        val nb = notebook ?: return false
+        return runCatching { nb.exportPdf(dest, pageIds, layerIds, tape) }.isSuccess.also { if (it) notify(CanvasNotice.Exported) }
+    }
+
+    // Whiteboard (PAG-13)
+
+    val isWhiteboard: Boolean get() = editor.state.currentPage.isWhiteboard
+
+    fun addWhiteboardPage() {
+        val nb = notebook ?: return
+        val added = nb.addWhiteboardPage(editor.state.currentIndex + 1)
+        editor.reloadPages(added.id)
+    }
+
+    // Tools
+
+    /** The tools of the tray when the canvas is there; the M1 six otherwise. */
+    val tools: List<EditorTool>
+        get() = if (isAvailable) EditorTool.entries.toList() else EditorTool.basic
+}

@@ -467,6 +467,7 @@ pub fn disk_name(kind: ItemKind, name: &str) -> String {
             format!("{}.ink", safe(stem))
         }
         ItemKind::Folder | ItemKind::File | ItemKind::Text => safe(name),
+        ItemKind::InkBlock => safe(name),
     }
 }
 

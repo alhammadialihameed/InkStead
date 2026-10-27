@@ -287,7 +287,10 @@ class InkRepository(
     /** Opens the editor for a notebook. Call [EditorController.close] when done. */
     fun openEditor(notebookId: String): EditorController {
         val saver = ExecutorSaveScheduler()
-        val controller = EditorController(core, library, library.openNotebook(notebookId), saver, mainExecutor)
+        val controller = EditorController(
+            core, library, library.openNotebook(notebookId), saver, mainExecutor,
+            canvas = org.inkstead.app.canvas.CanvasBridge.support,
+        )
         return controller
     }
 

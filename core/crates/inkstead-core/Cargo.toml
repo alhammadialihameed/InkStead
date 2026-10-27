@@ -40,6 +40,7 @@ two-face.workspace = true
 resvg.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
+rstar.workspace = true
 icu_calendar.workspace = true
 
 [features]

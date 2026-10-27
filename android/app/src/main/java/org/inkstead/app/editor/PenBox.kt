@@ -10,7 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -92,7 +94,13 @@ internal fun mmLabel(pt: Float): String {
  * color row. With the eraser active it shows the eraser mode and size instead.
  */
 @Composable
-fun PenBox(state: EditorState, actions: PenBoxActions, modifier: Modifier = Modifier) {
+fun PenBox(
+    state: EditorState,
+    actions: PenBoxActions,
+    modifier: Modifier = Modifier,
+    /** The M4 pens (calligraphy, SoftPaint, brush); the PDF reader keeps the M1 four. */
+    extraPens: Boolean = false,
+) {
     val ink = LocalInkColors.current
     val title = stringResource(R.string.pen_box)
     Surface(
@@ -119,7 +127,7 @@ fun PenBox(state: EditorState, actions: PenBoxActions, modifier: Modifier = Modi
             }
             PresetRow(state, actions)
             HorizontalDivider(color = ink.outline)
-            if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions)
+            if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens)
         }
     }
 }
@@ -178,12 +186,16 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions) {
 }
 
 @Composable
-private fun PenSettings(state: EditorState, actions: PenBoxActions) {
+private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: Boolean) {
     val ink = LocalInkColors.current
     val pen = state.lastPen
     val style = state.styles.getValue(pen)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PenTool.entries.forEach { t ->
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
             Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
         }
     }

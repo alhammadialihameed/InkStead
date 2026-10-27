@@ -16,10 +16,34 @@ enum class EditorTool(val pen: PenTool?) {
     Highlighter(PenTool.Highlighter),
     Eraser(null),
     Lasso(null),
+
+    // M4. Pens of PEN-28 and the tape of PEN-22 write like the others.
+    Calligraphy(PenTool.Calligraphy),
+    SoftPaint(PenTool.SoftPaint),
+    Brush(PenTool.Brush),
+    Tape(PenTool.Tape),
+
+    /** Shape panel and connectors (PEN-19, PAG-21). */
+    Shapes(null),
+
+    /** Text boxes: tap to type (PAG-14, PAG-15). */
+    Text(null),
+
+    /** Laser pointer, never stored (PEN-23). */
+    Laser(null),
+
+    /** Tap lines and shapes to measure them (PEN-21). */
+    Measure(null),
+
+    /** Draw a line, then drag to insert or remove space (PEN-25). */
+    Space(null),
     ;
 
     companion object {
         fun of(pen: PenTool): EditorTool = entries.first { it.pen == pen }
+
+        /** The M1 tray: what the PDF reader keeps (M4 leaves documents as they are). */
+        val basic: List<EditorTool> = listOf(Ballpoint, Fountain, Pencil, Highlighter, Eraser, Lasso)
     }
 }
 
@@ -28,10 +52,27 @@ enum class EraserMode { Precise, WholeStroke }
 /** Where a new page goes (PAG-07). */
 enum class AddPosition { BeforeCurrent, AfterCurrent, AtEnd }
 
-data class Selection(val ids: List<String>, val bounds: InkRect)
+/**
+ * The lasso selection on screen: stroke [ids], and with a canvas (M4) also [objects] and how many
+ * locked items the lasso left out.
+ */
+data class Selection(
+    val ids: List<String>,
+    val bounds: InkRect,
+    val objects: List<String> = emptyList(),
+    val lockedSkipped: Int = 0,
+) {
+    val canvas: CanvasSelection get() = CanvasSelection(ids, objects, lockedSkipped)
+    val size: Int get() = ids.size + objects.size
+}
 
 /** Short notices the editor shows as a toast. */
-enum class EditorMessage { Undone, Redone, NothingToUndo, EraserPrecise, EraserWholeStroke, PageAdded, PageDeleted, Bookmarked, BookmarkRemoved, SaveFailed }
+enum class EditorMessage {
+    Undone, Redone, NothingToUndo, EraserPrecise, EraserWholeStroke, PageAdded, PageDeleted, Bookmarked, BookmarkRemoved, SaveFailed,
+
+    /** M4: edits refused on a locked page or layer (PAG-20, PEN-20), and a scribble that erased. */
+    PageLocked, LayerLocked, Scribbled,
+}
 
 data class EditorState(
     val notebookTitle: String,
@@ -113,13 +154,55 @@ class EditorController(
     /** Where save results are reported; the main thread in the app. */
     private val callbackExecutor: Executor,
     private val saveDelayMs: Long = 500,
+    /**
+     * The M4 canvas of the same core, or null for the M1 tools only (the PDF reader). With it,
+     * every stroke edit goes through [CanvasPage], so changes carry objects and layers.
+     */
+    val canvas: CanvasSupport? = null,
 ) {
     val scene = PageScene()
+
+    /** The library this notebook lives in, for screens that open more of it (ink blocks). */
+    val libraryHandle: InkLibraryHandle get() = library
+
+    /** The notebook's canvas side (layers, outline, export), when there is a canvas. */
+    val canvasNotebook: CanvasNotebook? = canvas?.let { runCatching { it.notebook(notebook) }.getOrNull() }
+
+    /** The library's canvas side (links, stickers, planners), when there is a canvas. */
+    val canvasLibrary: CanvasLibrary? = canvas?.let { runCatching { it.library(library) }.getOrNull() }
+
+    /** The notebook's path in the library, set by the screen that opened it (links and backlinks). */
+    var notebookPath: String = ""
+
+    val notebookId: String get() = notebook.id
+
+    /** The full style for the next stroke; the canvas controller adds line style, nib and fill. */
+    var penStyleFor: (StrokeStyle) -> PenStyle = { PenStyle.of(it) }
+
+    /** Scribble, mirror and ruler for the next stroke (M4). */
+    var commitOptions: () -> CommitOptions = { CommitOptions() }
+
+    /** Told what each pen-up did, for the ruler length and the scribble notice (M4). */
+    var onCommitted: (CommitResult) -> Unit = {}
+
+    /**
+     * Gets every finished stroke first and returns true to take it instead of committing it, as
+     * a check mark drawn over a checkbox does (LRN-01).
+     */
+    var consumeStroke: (List<InkPoint>) -> Boolean = { false }
+
+    /** "Erase only" (PEN-11). */
+    var eraseFilter: EraseFilter = EraseFilter.None
+
+    /** Lasso rule and what it picks up (PEN-13). */
+    var lassoMostly: Boolean = true
+    var lassoKinds: SelectKinds = SelectKinds.All
 
     var state: EditorState
         private set
 
     private val openPages = HashMap<String, InkPageHandle>()
+    private val canvasPages = HashMap<String, CanvasPage?>()
     private val stateListeners = ArrayList<(EditorState) -> Unit>()
     private val sceneListeners = ArrayList<() -> Unit>()
     var onMessage: (EditorMessage) -> Unit = {}
@@ -131,7 +214,7 @@ class EditorController(
         val presets = runCatching { library.penPresets() }.getOrDefault(PenDefaults.presets)
         state = EditorState(
             notebookTitle = notebook.title,
-            pages = notebook.pages().ifEmpty { listOf(notebook.addPage(0, "lined")) },
+            pages = (canvasNotebook?.let { runCatching { it.pages() }.getOrNull() } ?: notebook.pages()).ifEmpty { listOf(notebook.addPage(0, "lined")) },
             currentIndex = 0,
             tool = EditorTool.Ballpoint,
             styles = PenTool.entries.associateWith { PenDefaults.defaultStyle(it) },
@@ -168,14 +251,32 @@ class EditorController(
 
     private fun pageHandle(id: String): InkPageHandle = openPages.getOrPut(id) { notebook.openPage(id) }
 
+
+    private fun canvasOf(id: String): CanvasPage? {
+        val support = canvas ?: return null
+        return canvasPages.getOrPut(id) { runCatching { support.page(pageHandle(id)) }.getOrNull() }
+    }
+
+    /** The canvas side of the page on screen, or null without a canvas. */
+    val canvasPage: CanvasPage? get() = canvasOf(state.currentPage.id)
+
+    /** The M1 handle of the page on screen, for saving and the summary. */
+    val pageHandle: InkPageHandle get() = page
+
+    private fun canUndoNow(): Boolean = canvasPage?.canUndo() ?: page.canUndo()
+    private fun canRedoNow(): Boolean = canvasPage?.canRedo() ?: page.canRedo()
+
+    private fun readPages(): List<PageSummary> = canvasNotebook?.let { runCatching { it.pages() }.getOrNull() } ?: notebook.pages()
+
     private fun loadPage(index: Int) {
         val summary = state.pages[index]
         val handle = pageHandle(summary.id)
+        val c = canvasOf(summary.id)
         // The strokes read below already hold what other devices sent; drop it from the queue so
         // it is not applied a second time.
-        runCatching { handle.takeRemoteChange() }
-        scene.reset(handle.summary(), handle.strokes())
-        update { it.copy(currentIndex = index, selection = null, canUndo = handle.canUndo(), canRedo = handle.canRedo()) }
+        runCatching { c?.takeRemoteChange() ?: handle.takeRemoteChange() }
+        scene.reset(summary.takeIf { c != null } ?: handle.summary(), c?.strokes() ?: handle.strokes(), c?.objects().orEmpty())
+        update { it.copy(currentIndex = index, selection = null, canUndo = c?.canUndo() ?: handle.canUndo(), canRedo = c?.canRedo() ?: handle.canRedo()) }
         sceneChanged()
         onPageShown(summary.id)
     }
@@ -265,8 +366,31 @@ class EditorController(
     fun liveOutline(points: List<InkPoint>): FloatArray =
         if (points.isEmpty()) FloatArray(0) else core.strokeOutline(state.penStyle, points)
 
+    /** True when the page on screen takes no edits (PAG-20); tells the user once per try. */
+    fun refuseLocked(): Boolean {
+        if (!state.currentPage.locked) return false
+        onMessage(EditorMessage.PageLocked)
+        return true
+    }
+
     fun commitStroke(points: List<InkPoint>): StrokeView? {
         if (points.isEmpty()) return null
+        if (refuseLocked()) return null
+        if (consumeStroke(points)) return null
+        val c = canvasPage
+        if (c != null) {
+            val result = try {
+                c.commit(penStyleFor(state.penStyle), points, commitOptions())
+            } catch (e: IllegalStateException) {
+                // The active layer is locked or hidden (PEN-20): the stroke is not kept.
+                onMessage(EditorMessage.LayerLocked)
+                return null
+            }
+            applyChange(result.change)
+            if (result.kind == "scribble") onMessage(EditorMessage.Scribbled)
+            onCommitted(result)
+            return result.change.added.firstOrNull()
+        }
         val view = page.addStroke(state.penStyle, points)
         applyChange(PageChange(added = listOf(view), removed = emptyList()))
         return view
@@ -275,10 +399,14 @@ class EditorController(
     /** One eraser motion, down to up: one undo step (PEN-10). */
     fun erase(path: List<InkPoint>) {
         if (path.isEmpty()) return
+        if (refuseLocked()) return
         val radius = state.eraserSize / 2
-        val change = when (state.eraserMode) {
-            EraserMode.Precise -> page.erasePartial(path, radius)
-            EraserMode.WholeStroke -> page.eraseStrokesAt(path, radius)
+        val c = canvasPage
+        val change = when {
+            c != null && state.eraserMode == EraserMode.Precise -> c.erasePartialFiltered(path, radius, eraseFilter)
+            c != null -> c.eraseStrokesFiltered(path, radius, eraseFilter)
+            state.eraserMode == EraserMode.Precise -> page.erasePartial(path, radius)
+            else -> page.eraseStrokesAt(path, radius)
         }
         applyChange(change)
     }
@@ -289,9 +417,20 @@ class EditorController(
             clearSelection()
             return false
         }
+        val c = canvasPage
+        if (c != null) return select(c.select(polygon, lassoMostly, lassoKinds))
         val ids = page.selectLasso(polygon)
         val bounds = scene.boundsOf(ids)
         update { it.copy(selection = if (ids.isEmpty() || bounds == null) null else Selection(ids, bounds)) }
+        return state.selection != null
+    }
+
+    /** Shows [sel] as the selection (M4: rectangle lasso, taps, "select mirror group"). */
+    fun select(sel: CanvasSelection): Boolean {
+        val bounds = scene.boundsOf(sel.strokes + sel.objects)
+        update {
+            it.copy(selection = if (sel.isEmpty || bounds == null) null else Selection(sel.strokes, bounds, sel.objects, sel.lockedSkipped))
+        }
         return state.selection != null
     }
 
@@ -301,6 +440,13 @@ class EditorController(
     fun transformSelection(m: Affine) {
         val sel = state.selection ?: return
         if (m.isIdentity) return
+        if (refuseLocked()) return
+        val c = canvasPage
+        if (c != null) {
+            applyChange(c.transformItems(sel.canvas, m))
+            reselect(sel)
+            return
+        }
         val change = page.transform(sel.ids, m)
         applyChange(change)
         val ids = change.added.map { it.id }.ifEmpty { sel.ids }
@@ -308,42 +454,58 @@ class EditorController(
         update { it.copy(selection = bounds?.let { b -> Selection(ids, b) }) }
     }
 
+    /** Selects the same items again after an edit moved them (their ids stay). */
+    fun reselect(sel: Selection) {
+        val strokes = sel.ids.filter { scene[it] != null }
+        val objects = sel.objects.filter { scene.objectOf(it) != null }
+        val bounds = scene.boundsOf(strokes + objects)
+        update { it.copy(selection = bounds?.let { b -> Selection(strokes, b, objects) }) }
+    }
+
     fun deleteSelection() {
         val sel = state.selection ?: return
-        applyChange(page.delete(sel.ids))
+        if (refuseLocked()) return
+        val c = canvasPage
+        applyChange(if (c != null) c.delete(sel.ids + sel.objects) else page.delete(sel.ids))
     }
 
     fun undo() {
         // Undo during a lasso selection clears the selection first (PEN-14).
         clearSelection()
-        if (!page.canUndo()) {
+        if (!canUndoNow()) {
             onMessage(EditorMessage.NothingToUndo)
             return
         }
-        applyChange(page.undo())
+        applyChange(canvasPage?.undo() ?: page.undo())
         onMessage(EditorMessage.Undone)
     }
 
     fun redo() {
         clearSelection()
-        if (!page.canRedo()) return
-        applyChange(page.redo())
+        if (!canRedoNow()) return
+        applyChange(canvasPage?.redo() ?: page.redo())
         onMessage(EditorMessage.Redone)
     }
 
-    private fun applyChange(change: PageChange) {
+    /** Puts a change from the core on screen, refreshes undo and schedules a save. */
+    fun applyChange(change: PageChange) {
         scene.apply(change)
-        val handle = page
         update {
             it.copy(
                 selection = null,
-                canUndo = handle.canUndo(),
-                canRedo = handle.canRedo(),
+                canUndo = canUndoNow(),
+                canRedo = canRedoNow(),
             )
         }
         sceneChanged()
         if (!change.isEmpty) scheduleSave(state.currentPage.id)
     }
+
+    /** Reads the pages again, for example after a lock, a planner jump or a whiteboard page (M4). */
+    fun reloadPages(selectId: String? = state.currentPage.id) = refreshPages(selectId)
+
+    /** Reads the page on screen again from the core (after a layer merge or a move to another page). */
+    fun reloadPage() = loadPage(state.currentIndex)
 
     // Pages
 
@@ -384,6 +546,7 @@ class EditorController(
         val id = state.pages.getOrNull(index)?.id ?: return
         notebook.deletePage(id)
         openPages.remove(id)
+        canvasPages.remove(id)
         val next = state.pages.getOrNull(index + 1)?.id ?: state.pages.getOrNull(index - 1)?.id
         refreshPages(selectId = next)
         onMessage(EditorMessage.PageDeleted)
@@ -411,7 +574,7 @@ class EditorController(
     }
 
     private fun refreshPages(selectId: String?) {
-        val pages = notebook.pages()
+        val pages = readPages()
         val index = pages.indexOfFirst { it.id == selectId }.takeIf { it >= 0 }
             ?: state.currentIndex.coerceAtMost(pages.lastIndex)
         val pageChanged = pages[index].id != state.currentPage.id
@@ -431,11 +594,12 @@ class EditorController(
      * strokes on the open pages. Local undo history stays; the core keeps it consistent.
      */
     fun remoteChanged() {
-        val pages = runCatching { notebook.pages() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val pages = runCatching { readPages() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
         val currentId = state.currentPage.id
         if (pages != state.pages) {
             val index = pages.indexOfFirst { it.id == currentId }
             openPages.keys.retainAll(pages.map { it.id }.toSet())
+            canvasPages.keys.retainAll(pages.map { it.id }.toSet())
             if (index < 0) {
                 // The page on screen was deleted on another device: show its neighbour.
                 val next = state.currentIndex.coerceAtMost(pages.lastIndex)
@@ -448,13 +612,14 @@ class EditorController(
         }
         val touched = ArrayList<String>()
         for ((id, handle) in openPages.toList()) {
-            val change = runCatching { handle.takeRemoteChange() }.getOrNull() ?: continue
+            val c = canvasOf(id)
+            val change = runCatching { c?.takeRemoteChange() ?: handle.takeRemoteChange() }.getOrNull() ?: continue
             if (change.isEmpty) continue
             touched += id
             if (id == currentId) {
                 scene.apply(change)
-                val selection = state.selection?.takeUnless { sel -> sel.ids.any { it in change.removed } }
-                update { it.copy(selection = selection, canUndo = handle.canUndo(), canRedo = handle.canRedo()) }
+                val selection = state.selection?.takeUnless { sel -> sel.ids.any { it in change.removed } || sel.objects.any { it in change.removedObjects } }
+                update { it.copy(selection = selection, canUndo = c?.canUndo() ?: handle.canUndo(), canRedo = c?.canRedo() ?: handle.canRedo()) }
             }
         }
         if (touched.isNotEmpty()) {

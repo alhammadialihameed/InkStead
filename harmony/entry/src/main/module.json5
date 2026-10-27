@@ -27,6 +27,15 @@
       // M6: task reminders through reminderAgentManager (LRN-02). Granted at install.
       {
         "name": "ohos.permission.PUBLISH_AGENT_REMINDER"
+      },
+      // Planners show system calendar events as a read-only layer (Q-PAG-13); nothing is written back.
+      {
+        "name": "ohos.permission.READ_CALENDAR",
+        "reason": "$string:permission_read_calendar",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
       }
     ],
     "abilities": [

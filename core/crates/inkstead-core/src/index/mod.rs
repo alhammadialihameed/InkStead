@@ -70,6 +70,7 @@ fn kind_code(kind: ItemKind) -> i64 {
         ItemKind::File => 3,
         // M6: text files list as files.
         ItemKind::Text => 3,
+        ItemKind::InkBlock => 3,
     }
 }
 

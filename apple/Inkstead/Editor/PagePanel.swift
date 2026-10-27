@@ -17,9 +17,16 @@ struct PagePanel: View {
     @Environment(\.inkColors) private var colors
 
     enum PanelTab: String, CaseIterable, Identifiable {
-        case pages, bookmarks
+        case pages, bookmarks, outline, layers
         var id: String { rawValue }
-        var title: String { self == .pages ? L10n.tr("Pages") : L10n.tr("Bookmarks") }
+        var title: String {
+            switch self {
+            case .pages: L10n.tr("Pages")
+            case .bookmarks: L10n.tr("Bookmarks")
+            case .outline: CanvasL10n.tr("Outline")
+            case .layers: CanvasL10n.tr("Layers")
+            }
+        }
     }
 
     var body: some View {
@@ -34,8 +41,11 @@ struct PagePanel: View {
             switch tab {
             case .pages: pagesGrid
             case .bookmarks: bookmarksList
+            case .outline: OutlinePanel(model: model)
+            case .layers: LayersPanel(model: model)
             }
 
+            if tab == .pages || tab == .bookmarks {
             Button(action: onAddPage) {
                 Label("Add page", systemImage: "plus")
                     .font(.subheadline.weight(.semibold))
@@ -54,6 +64,7 @@ struct PagePanel: View {
             .accessibilityIdentifier("pages.add")
             .padding(Tokens.Spacing.s3 + 2)
             .overlay(alignment: .top) { Rectangle().fill(colors.surfaceSunken).frame(height: 1) }
+            }
         }
         .background(colors.surface)
         .onAppear { model.saveNow() }

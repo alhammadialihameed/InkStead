@@ -28,6 +28,17 @@ struct ToolTray: View {
             ToolButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", isSelected: model.tool == .lasso, dot: nil) {
                 model.selectTool(.lasso)
             }
+            // The editor-specific slot: the M4 pens and tools (design/app-frame.md).
+            ToolButton(
+                icon: model.slotIcon, label: CanvasL10n.tr("More tools"), id: "tool.more", isSelected: model.slotIsActive,
+                dot: model.slotIsActive ? model.tool.pen.flatMap { InkColor(hex: model.styles[$0]?.color ?? "")?.uiColor(scheme: scheme, colors: colors) } : nil
+            ) {
+                model.showsMoreTools.toggle()
+            }
+            .popover(isPresented: $model.showsMoreTools, arrowEdge: .bottom) {
+                MoreToolsView(model: model) { model.showsMoreTools = false }
+                    .inkThemed()
+            }
 
             Rectangle()
                 .fill(colors.outline)
@@ -65,9 +76,42 @@ struct ToolTray: View {
         case .eraser:
             EraserOptions(model: model)
         case .lasso:
-            Text("Draw a loop around ink")
+            HStack(spacing: Tokens.Spacing.s2) {
+                Text(model.hasCanvas ? CanvasL10n.tr("Draw a loop, or tap something") : L10n.tr("Draw a loop around ink"))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                if model.hasCanvas { LassoOptions(model: model) }
+            }
+            .frame(maxHeight: .infinity)
+        case .shape:
+            HStack(spacing: Tokens.Spacing.s3) {
+                Button {
+                    model.canvasSheet = .shapes
+                } label: {
+                    ShapePreview(fit: model.libraryCanvas?.panelShape(kind: model.shapeKind.rawValue, rect: CGRect(x: 0, y: 0, width: 24, height: 24)))
+                        .stroke(colors.onSurface, lineWidth: 1.6)
+                        .frame(width: 26, height: 26)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.accentContainer))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(CanvasL10n.tr("Shapes"))
+                .accessibilityIdentifier("tool.shapePanel")
+                ForEach(InkPalette.quickColors(for: model.lastPen)) { entry in
+                    ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[model.lastPen]?.color ?? "") == entry.hex) {
+                        model.setShapeColor(entry.hex)
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        case .text, .laser, .space, .connector:
+            Text(verbatim: model.toolHint)
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
+                .frame(maxWidth: 260)
+                .frame(maxHeight: .infinity)
+        case .pen(let pen) where pen == .tape:
+            TapeOptions(model: model)
                 .frame(maxHeight: .infinity)
         case .pen(let pen):
             HStack(spacing: Tokens.Spacing.s3) {
@@ -75,6 +119,9 @@ struct ToolTray: View {
                     ColorSwatch(entry: entry, isSelected: InkColor.normalized(model.styles[pen]?.color ?? "") == entry.hex) {
                         model.setColor(entry.hex)
                     }
+                }
+                if pen == .calligraphy || pen == .brush {
+                    NibOptions(model: model)
                 }
                 PenBoxButton(model: model)
             }
@@ -95,6 +142,11 @@ struct PhoneToolBar: View {
         case .pen(let pen): InkIcon.forTool(pen)
         case .eraser: .eraser
         case .lasso: .lasso
+        case .shape: .shapes
+        case .text: .text
+        case .laser: .laser
+        case .space: .space
+        case .connector: .connector
         }
     }
 
@@ -108,6 +160,21 @@ struct PhoneToolBar: View {
                 }
                 fanButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", tool: .eraser)
                 fanButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", tool: .lasso)
+                Button {
+                    model.showsMoreTools = true
+                    withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+                } label: {
+                    InkIconView(icon: .tools, size: 22)
+                        .foregroundStyle(model.slotIsActive ? colors.onAccentContainer : colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(model.slotIsActive ? colors.accentContainer : Color.clear))
+                        .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(CanvasL10n.tr("More tools"))
+                .accessibilityIdentifier("tool.more")
+                .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
                 PenBoxButton(model: model)
                     .transition(.scale.combined(with: .opacity))
             }
@@ -143,6 +210,11 @@ struct PhoneToolBar: View {
         .padding(.horizontal, Tokens.Spacing.s4)
         .sheet(isPresented: $model.showsPenBox) {
             PenBoxView(model: model)
+                .inkThemed()
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $model.showsMoreTools) {
+            MoreToolsView(model: model) { model.showsMoreTools = false }
                 .inkThemed()
                 .presentationDetents([.medium, .large])
         }
@@ -271,6 +343,18 @@ private struct EraserOptions: View {
             .pickerStyle(.segmented)
             .frame(width: 200)
             .accessibilityIdentifier("eraser.mode")
+            Button {
+                model.canvasSheet = .eraseAll
+            } label: {
+                Image(systemName: model.eraserFilter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    .font(.title3)
+                    .foregroundStyle(model.eraserFilter.isActive ? colors.accent : colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            .buttonStyle(.plain)
+            .disabled(!model.hasCanvas)
+            .accessibilityLabel(CanvasL10n.tr("What the eraser takes"))
+            .accessibilityIdentifier("eraser.filter")
             ForEach([2.0, 5.0, 12.0], id: \.self) { size in
                 Button {
                     model.eraserSizeMM = size

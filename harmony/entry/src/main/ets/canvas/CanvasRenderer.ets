@@ -1,0 +1,690 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { Rect } from 'libinkstead_ohos.so';
+import { ThemeColors } from '../design/Tokens';
+import { inkDisplayColor, PagePaint } from '../editor/DarkPages';
+import { canvasColor } from '../editor/InkGeometry';
+import { ArtText, CanvasObject, LayerInfo, StrokeViewM4, TemplateArt } from './CanvasApi';
+import {
+  checkboxOf,
+  connectorOf,
+  DrawItem,
+  frameName,
+  Json,
+  jStr,
+  layerOpacity,
+  linkCardOf,
+  objectRect,
+  parseJson,
+  pictureOf,
+  tableOf,
+  TableModel,
+  textStyleOf
+} from './CanvasObjects';
+import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
+import { tapeBandColor, TapeState } from './ToolsMath';
+
+// Draws strokes and objects on the page's canvas (PEN-15 step 8, PAG-15 to PAG-21) and the
+// computed planner templates (PAG-22). The page canvas sets up the page-to-view transform; all
+// coordinates here are page pt. Images come through a callback, since decoding is the
+// platform's job.
+
+/** Draws an image src into a rectangle; false when it is not decoded (yet). */
+export type ImageDrawer = (ctx: CanvasRenderingContext2D, src: string, x: number, y: number, w: number, h: number,
+  crop: number[]) => boolean;
+
+export class RenderEnv {
+  paint: PagePaint;
+  colors: ThemeColors;
+  /** View scale (vp per pt), for hairlines. */
+  scale: number = 1;
+  layers: LayerInfo[] = [];
+  paths: Map<string, Path2D> = new Map();
+  hidden: Set<string> = new Set();
+  tape: TapeState = new TapeState();
+  drawImage: ImageDrawer = () => false;
+  /** Text box being edited: drawn by the editor overlay instead. */
+  editing: string = '';
+  /** Labels for objects the app cannot show (unknown type), in the person's language. */
+  unknownLabel: string = 'Update the app to see this';
+  /** Alt text shown in a box while an image is not there. */
+  loadingLabel: string = '';
+  fontFamily: string = 'sans-serif';
+
+  constructor(paint: PagePaint, colors: ThemeColors) {
+    this.paint = paint;
+    this.colors = colors;
+  }
+
+  hair(): number {
+    return 1 / Math.max(0.01, this.scale);
+  }
+}
+
+export function outlinePath(outline: number[]): Path2D {
+  const path = new Path2D();
+  if (outline.length >= 2) {
+    path.moveTo(outline[0], outline[1]);
+    for (let i = 2; i + 1 < outline.length; i += 2) {
+      path.lineTo(outline[i], outline[i + 1]);
+    }
+    path.closePath();
+  }
+  return path;
+}
+
+function polyline(ctx: CanvasRenderingContext2D, pts: number[]): void {
+  ctx.beginPath();
+  if (pts.length >= 2) {
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i + 1 < pts.length; i += 2) {
+      ctx.lineTo(pts[i], pts[i + 1]);
+    }
+  }
+}
+
+/** Draws the items in order, with layer opacity. */
+export function drawItems(ctx: CanvasRenderingContext2D, items: DrawItem[], env: RenderEnv): void {
+  for (const item of items) {
+    const opacity = layerOpacity(env.layers, item.layer);
+    if (opacity <= 0) {
+      continue;
+    }
+    ctx.globalAlpha = opacity;
+    const s = item.stroke;
+    const o = item.object;
+    if (s !== undefined && !env.hidden.has(s.id)) {
+      drawStroke(ctx, s, env);
+    } else if (o !== undefined && !env.hidden.has(o.id) && o.id !== env.editing) {
+      drawObject(ctx, o, env);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: RenderEnv): void {
+  const tool = s.style.tool as string;
+  if (tool === 'tape') {
+    drawTape(ctx, s, env);
+    return;
+  }
+  const fillColor = s.fillColor;
+  if (fillColor !== undefined && fillColor !== null && s.fillOutline !== undefined && s.fillOutline.length >= 6) {
+    ctx.fillStyle = inkDisplayColor(fillColor, 1, 'fill', env.paint, env.colors);
+    ctx.fill(outlinePath(s.fillOutline));
+  }
+  let path = env.paths.get(s.id);
+  if (path === undefined) {
+    path = outlinePath(s.outline);
+    env.paths.set(s.id, path);
+  }
+  ctx.fillStyle = inkDisplayColor(s.style.color, s.opacity, tool, env.paint, env.colors);
+  ctx.fill(path);
+}
+
+/** Tape (PEN-22): the strip with its pattern; an open tape shows only a faint outline. */
+export function drawTape(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: RenderEnv): void {
+  let path = env.paths.get(s.id);
+  if (path === undefined) {
+    path = outlinePath(s.outline);
+    env.paths.set(s.id, path);
+  }
+  const base = canvasColor(s.style.color, 1);
+  if (env.tape.isOpen(s.id)) {
+    ctx.save();
+    ctx.globalAlpha = ctx.globalAlpha * 0.25;
+    ctx.fillStyle = base;
+    ctx.fill(path);
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = base;
+    ctx.lineWidth = env.hair();
+    ctx.setLineDash([4 * env.hair(), 3 * env.hair()]);
+    ctx.stroke(path);
+    ctx.restore();
+    return;
+  }
+  ctx.fillStyle = base;
+  ctx.fill(path);
+  const pattern = s.pattern === undefined || s.pattern === null ? 'solid' : s.pattern;
+  if (pattern === 'solid') {
+    return;
+  }
+  const b = s.bbox;
+  const band = canvasColor(tapeBandColor(s.style.color), 1);
+  const pad = s.style.width;
+  ctx.save();
+  ctx.clip(path);
+  ctx.fillStyle = band;
+  ctx.strokeStyle = band;
+  const x0 = b.x - pad;
+  const y0 = b.y - pad;
+  const x1 = b.x + b.width + pad;
+  const y1 = b.y + b.height + pad;
+  if (pattern === 'stripes' || pattern === 'washi') {
+    // 45 degree bands, 6 pt wide (flow 6 prototype).
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let d = -(y1 - y0); d < x1 - x0; d += 12) {
+      ctx.moveTo(x0 + d, y1);
+      ctx.lineTo(x0 + d + (y1 - y0), y0);
+    }
+    ctx.stroke();
+  }
+  if (pattern === 'dots' || pattern === 'washi') {
+    for (let y = y0; y < y1; y += 8) {
+      ctx.beginPath();
+      for (let x = x0 + ((y - y0) / 8 % 2) * 4; x < x1; x += 8) {
+        ctx.moveTo(x + 1.6, y);
+        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
+  if (pattern === 'checks') {
+    for (let y = y0; y < y1; y += 12) {
+      for (let x = x0 + (((y - y0) / 12) % 2) * 6; x < x1; x += 12) {
+        ctx.fillRect(x, y, 6, 6);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** Rotates the context about the object's center for its `rot`. */
+function withRotation(ctx: CanvasRenderingContext2D, o: CanvasObject, r: Rect, draw: () => void): void {
+  if (Math.abs(o.rot) < 0.01) {
+    draw();
+    return;
+  }
+  ctx.save();
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.height / 2;
+  ctx.translate(cx, cy);
+  ctx.rotate(o.rot * Math.PI / 180);
+  ctx.translate(-cx, -cy);
+  draw();
+  ctx.restore();
+}
+
+export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: RenderEnv): void {
+  const json = parseJson(o.json);
+  const r = objectRect(o);
+  switch (o.kind) {
+    case 'text':
+      withRotation(ctx, o, r, () => drawTextBox(ctx, o, json, env));
+      break;
+    case 'table':
+      withRotation(ctx, o, r, () => drawTable(ctx, o, tableOf(json), env));
+      break;
+    case 'image':
+    case 'sticker':
+      withRotation(ctx, o, r, () => drawPicture(ctx, o, json, env));
+      break;
+    case 'link':
+      drawLinkArea(ctx, r, env);
+      break;
+    case 'linkcard':
+      withRotation(ctx, o, r, () => drawLinkCard(ctx, r, json, env));
+      break;
+    case 'frame':
+      drawFrame(ctx, r, frameName(json), env);
+      break;
+    case 'connector':
+      drawConnector(ctx, o, json, env);
+      break;
+    case 'checkbox':
+      withRotation(ctx, o, r, () => drawCheckbox(ctx, r, checkboxOf(json).checked, env));
+      break;
+    default:
+      drawUnknown(ctx, r, env);
+      break;
+  }
+  if (o.link !== undefined && o.link !== null && o.link.length > 0 && o.kind !== 'link') {
+    drawLinkBadge(ctx, r.x + r.width, r.y, env);
+  }
+  if (o.locked) {
+    drawLockBadge(ctx, r.x + r.width, r.y + r.height, env);
+  }
+}
+
+function fontOf(size: number, bold: boolean, italic: boolean, code: boolean, family: string): string {
+  return `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px ${code ? 'monospace' : family}`;
+}
+
+/** The family name for a text box font id (PAG-15, Q-UI-7). Unknown fonts fall back to System. */
+export function fontFamilyFor(font: string, fallback: string): string {
+  switch (font) {
+    case 'serif':
+    case 'inkstead':
+      return 'InksteadText';
+    case 'mono':
+    case 'monospace':
+      return 'monospace';
+    case 'caveat':
+    case 'handwriting':
+      return 'Caveat';
+    case 'naskh':
+      return 'NotoNaskhArabic';
+    case 'arabic-sans':
+    case 'sans-arabic':
+      return 'NotoSansArabic';
+    default:
+      return fallback;
+  }
+}
+
+/** Measures with the context's font. */
+export function measurer(ctx: CanvasRenderingContext2D, family: string): (text: string, size: number, bold: boolean,
+  code: boolean) => number {
+  return (text: string, size: number, bold: boolean, code: boolean): number => {
+    ctx.font = fontOf(size, bold, false, code, family);
+    return ctx.measureText(text).width;
+  };
+}
+
+/** Lays out and draws Markdown text in a box; returns the height used. */
+export function drawMarkdown(ctx: CanvasRenderingContext2D, md: string, x: number, y: number, width: number,
+  size: number, color: string, align: string, family: string, linkColor: string): number {
+  const layout = layoutMarkdown(md, width, size, measurer(ctx, family));
+  ctx.textBaseline = 'alphabetic';
+  for (const line of layout.lines) {
+    drawLine(ctx, line, x, y, width > 0 ? width : layout.width, color, align, family, linkColor);
+  }
+  return layout.height;
+}
+
+function drawLine(ctx: CanvasRenderingContext2D, line: TextLine, x: number, y: number, width: number, color: string,
+  align: string, family: string, linkColor: string): void {
+  const avail = width - line.indent;
+  let start: number;
+  if (align === 'center') {
+    start = line.indent + (avail - line.width) / 2;
+  } else if ((align === 'end') !== line.rtl) {
+    start = width - line.width - (line.rtl ? line.indent : 0);
+  } else {
+    start = line.rtl ? width - line.indent - line.width : line.indent;
+  }
+  if (line.rtl && align !== 'center' && align !== 'end') {
+    start = width - line.indent - line.width;
+  }
+  const by = y + line.y;
+  if (line.marker.length > 0) {
+    ctx.fillStyle = color;
+    ctx.font = fontOf(line.size, false, false, false, family);
+    const mx = line.rtl ? x + width - line.indent + line.size * 0.3 : x + line.indent - line.size * 1.3;
+    ctx.fillText(line.marker, mx, by);
+  }
+  // Runs go left to right in visual order; for an RTL paragraph they are reversed.
+  const runs: TextRun[] = line.rtl ? line.runs.slice().reverse() : line.runs;
+  let cx = x + start;
+  for (const run of runs) {
+    ctx.font = fontOf(line.size, line.bold || run.bold, run.italic, run.code, family);
+    ctx.fillStyle = run.link ? linkColor : color;
+    ctx.fillText(run.text, cx, by);
+    const w = ctx.measureText(run.text).width;
+    if (run.strike || run.link) {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = Math.max(0.6, line.size / 16);
+      ctx.beginPath();
+      const ly = run.strike ? by - line.size * 0.3 : by + line.size * 0.12;
+      ctx.moveTo(cx, ly);
+      ctx.lineTo(cx + w, ly);
+      ctx.stroke();
+    }
+    cx += w;
+  }
+}
+
+/** Height of a growing text box once laid out (h < 0). */
+export function textBoxHeight(ctx: CanvasRenderingContext2D, o: CanvasObject, family: string): number {
+  const json = parseJson(o.json);
+  const style = textStyleOf(json);
+  const layout = layoutMarkdown(jStr(json, 'md', ''), o.w, style.size, measurer(ctx, fontFamilyFor(style.font,
+    family)));
+  return Math.max(style.size * 1.6, layout.height + 8);
+}
+
+function drawTextBox(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json, env: RenderEnv): void {
+  const style = textStyleOf(json);
+  const family = fontFamilyFor(style.font, env.fontFamily);
+  const md = jStr(json, 'md', '');
+  const h = o.h < 0 ? textBoxHeight(ctx, o, env.fontFamily) : o.h;
+  if (style.bg.length > 0) {
+    ctx.fillStyle = canvasColor(style.bg, 1);
+    ctx.fillRect(o.x, o.y, o.w, h);
+  }
+  if (style.border.length > 0) {
+    ctx.strokeStyle = canvasColor(style.border, 1);
+    ctx.lineWidth = Math.max(env.hair(), 0.8);
+    ctx.strokeRect(o.x, o.y, o.w, h);
+  }
+  const color = inkDisplayColor(style.color, 1, 'text', env.paint, env.colors);
+  if (md.trim().length === 0) {
+    // An empty box shows a faint frame so it can be found.
+    ctx.strokeStyle = env.colors.outline;
+    ctx.lineWidth = env.hair();
+    ctx.setLineDash([3 * env.hair(), 3 * env.hair()]);
+    ctx.strokeRect(o.x, o.y, Math.max(o.w, 40), h);
+    ctx.setLineDash([]);
+    return;
+  }
+  drawMarkdown(ctx, md, o.x + 4, o.y + 2, Math.max(8, o.w - 8), style.size, color, style.align, family,
+    env.colors.accent);
+}
+
+export function drawTable(ctx: CanvasRenderingContext2D, o: CanvasObject, t: TableModel, env: RenderEnv): void {
+  const line = env.colors.outlineStrong;
+  const hair = Math.max(env.hair(), 0.6);
+  let y = o.y;
+  for (let r = 0; r < t.rows.length; r++) {
+    const row = t.rows[r];
+    for (let c = 0; c < t.cols.length; c++) {
+      const x = o.x + t.colX(c);
+      const key = t.cellKey(r, c);
+      const bg = t.cellBg.get(key);
+      if (bg !== undefined) {
+        ctx.fillStyle = canvasColor(bg, 1);
+        ctx.fillRect(x, y, t.cols[c].w, row.h);
+      } else if (row.header) {
+        ctx.fillStyle = env.colors.surfaceSunken;
+        ctx.fillRect(x, y, t.cols[c].w, row.h);
+      } else if (t.alternate && r % 2 === 0) {
+        ctx.fillStyle = env.colors.surface;
+        ctx.fillRect(x, y, t.cols[c].w, row.h);
+      }
+      const md = t.cells.get(key) ?? '';
+      if (md.length > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, t.cols[c].w, row.h);
+        ctx.clip();
+        drawMarkdown(ctx, row.header ? `**${md}**` : md, x + 4, y + 2, t.cols[c].w - 8, 12,
+          inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), t.rtl ? 'end' : 'start', env.fontFamily,
+          env.colors.accent);
+        ctx.restore();
+      }
+    }
+    y += row.h;
+  }
+  ctx.strokeStyle = line;
+  ctx.lineWidth = hair;
+  const w = t.width();
+  const h = t.height();
+  if (t.borders !== 'none') {
+    ctx.beginPath();
+    let ry = o.y;
+    for (let r = 0; r <= t.rows.length; r++) {
+      ctx.moveTo(o.x, ry);
+      ctx.lineTo(o.x + w, ry);
+      ry += r < t.rows.length ? t.rows[r].h : 0;
+    }
+    if (t.borders === 'all') {
+      for (const e of t.colEdges()) {
+        const x = t.rtl ? o.x + w - e : o.x + e;
+        ctx.moveTo(x, o.y);
+        ctx.lineTo(x, o.y + h);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+function drawPicture(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json, env: RenderEnv): void {
+  const p = pictureOf(json);
+  const r = objectRect(o);
+  ctx.save();
+  ctx.globalAlpha = ctx.globalAlpha * p.opacity;
+  if (p.radius > 0) {
+    roundRect(ctx, r.x, r.y, r.width, r.height, p.radius);
+    ctx.clip();
+  }
+  if (p.flip || p.flipV) {
+    ctx.translate(p.flip ? 2 * r.x + r.width : 0, p.flipV ? 2 * r.y + r.height : 0);
+    ctx.scale(p.flip ? -1 : 1, p.flipV ? -1 : 1);
+  }
+  const drawn = p.src.length > 0 && env.drawImage(ctx, p.src, r.x, r.y, r.width, r.height, p.crop);
+  ctx.restore();
+  if (!drawn) {
+    // PAG-17: a gray box while the image is not here (yet).
+    ctx.fillStyle = env.colors.surfaceSunken;
+    ctx.fillRect(r.x, r.y, r.width, r.height);
+    ctx.strokeStyle = env.colors.outline;
+    ctx.lineWidth = env.hair();
+    ctx.strokeRect(r.x, r.y, r.width, r.height);
+    const label = p.alt.length > 0 ? p.alt : env.loadingLabel;
+    if (label.length > 0 && r.width > 40) {
+      ctx.fillStyle = env.colors.onSurfaceMuted;
+      ctx.font = `${Math.min(12, r.height / 3)}px ${env.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, r.x + r.width / 2, r.y + r.height / 2 + 4, r.width - 8);
+      ctx.textAlign = 'left';
+    }
+  }
+  if (p.border.length > 0) {
+    ctx.strokeStyle = canvasColor(p.border, 1);
+    ctx.lineWidth = Math.max(env.hair(), 1);
+    if (p.radius > 0) {
+      roundRect(ctx, r.x, r.y, r.width, r.height, p.radius);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(r.x, r.y, r.width, r.height);
+    }
+  }
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number): void {
+  const rad = Math.min(radius, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+/** PAG-12: linked content gets a light blue background and a small link icon. */
+function drawLinkArea(ctx: CanvasRenderingContext2D, r: Rect, env: RenderEnv): void {
+  ctx.fillStyle = 'rgba(63,167,224,0.12)';
+  roundRect(ctx, r.x, r.y, r.width, r.height, 4);
+  ctx.fill();
+  drawLinkBadge(ctx, r.x + r.width, r.y, env);
+}
+
+function drawLinkBadge(ctx: CanvasRenderingContext2D, x: number, y: number, env: RenderEnv): void {
+  const s = 10 * env.hair();
+  ctx.save();
+  ctx.fillStyle = env.colors.accent;
+  ctx.beginPath();
+  ctx.arc(x, y, s, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = env.colors.onAccent;
+  ctx.lineWidth = 1.6 * env.hair();
+  ctx.beginPath();
+  ctx.arc(x - s * 0.25, y + s * 0.25, s * 0.32, Math.PI * 0.25, Math.PI * 1.25);
+  ctx.moveTo(x - s * 0.1, y + s * 0.1);
+  ctx.lineTo(x + s * 0.1, y - s * 0.1);
+  ctx.arc(x + s * 0.25, y - s * 0.25, s * 0.32, Math.PI * 1.25, Math.PI * 2.25);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** PAG-20: a small lock on locked objects. */
+export function drawLockBadge(ctx: CanvasRenderingContext2D, x: number, y: number, env: RenderEnv): void {
+  const s = 8 * env.hair();
+  ctx.save();
+  ctx.fillStyle = env.colors.surfaceRaised;
+  ctx.strokeStyle = env.colors.outlineStrong;
+  ctx.lineWidth = 1.2 * env.hair();
+  ctx.beginPath();
+  ctx.arc(x, y, s * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = env.colors.onSurfaceMuted;
+  ctx.fillRect(x - s * 0.6, y - s * 0.1, s * 1.2, s * 0.8);
+  ctx.beginPath();
+  ctx.arc(x, y - s * 0.1, s * 0.4, Math.PI, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLinkCard(ctx: CanvasRenderingContext2D, r: Rect, json: Json, env: RenderEnv): void {
+  const card = linkCardOf(json);
+  ctx.fillStyle = env.colors.surfaceRaised;
+  roundRect(ctx, r.x, r.y, r.width, r.height, 8);
+  ctx.fill();
+  ctx.strokeStyle = env.colors.outline;
+  ctx.lineWidth = Math.max(env.hair(), 0.6);
+  ctx.stroke();
+  ctx.fillStyle = env.colors.onSurface;
+  ctx.font = `bold 12px ${env.fontFamily}`;
+  ctx.fillText(card.title.length > 0 ? card.title : card.url, r.x + 10, r.y + 20, r.width - 20);
+  ctx.fillStyle = env.colors.accent;
+  ctx.font = `11px ${env.fontFamily}`;
+  ctx.fillText(card.url, r.x + 10, r.y + 38, r.width - 20);
+}
+
+function drawFrame(ctx: CanvasRenderingContext2D, r: Rect, name: string, env: RenderEnv): void {
+  ctx.strokeStyle = env.colors.outlineStrong;
+  ctx.lineWidth = 1.2 * env.hair();
+  ctx.setLineDash([6 * env.hair(), 4 * env.hair()]);
+  ctx.strokeRect(r.x, r.y, r.width, r.height);
+  ctx.setLineDash([]);
+  if (name.length > 0) {
+    ctx.fillStyle = env.colors.onSurfaceMuted;
+    ctx.font = `${13 * env.hair()}px ${env.fontFamily}`;
+    ctx.fillText(name, r.x, r.y - 6 * env.hair());
+  }
+}
+
+function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, fromX: number, fromY: number, size: number): void {
+  const a = Math.atan2(y - fromY, x - fromX);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - size * Math.cos(a - 0.45), y - size * Math.sin(a - 0.45));
+  ctx.lineTo(x - size * Math.cos(a + 0.45), y - size * Math.sin(a + 0.45));
+  ctx.closePath();
+  ctx.fill();
+}
+
+export function drawConnector(ctx: CanvasRenderingContext2D, o: CanvasObject, json: Json, env: RenderEnv): void {
+  const c = connectorOf(json);
+  const p = o.path;
+  if (p.length < 4) {
+    return;
+  }
+  const color = inkDisplayColor(c.color, 1, 'ballpoint', env.paint, env.colors);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = c.width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  polyline(ctx, p);
+  ctx.stroke();
+  const n = p.length;
+  const head = Math.max(6, c.width * 4);
+  if (c.heads === 'end' || c.heads === 'both') {
+    arrowHead(ctx, p[n - 2], p[n - 1], p[n - 4], p[n - 3], head);
+  }
+  if (c.heads === 'start' || c.heads === 'both') {
+    arrowHead(ctx, p[0], p[1], p[2], p[3], head);
+  }
+  if (c.label.length > 0) {
+    // The label sits at the middle of the line (PAG-21 step 4).
+    const mid = midpointOf(p);
+    ctx.font = `12px ${env.fontFamily}`;
+    const w = ctx.measureText(c.label).width + 8;
+    ctx.fillStyle = env.paint.page;
+    ctx.fillRect(mid[0] - w / 2, mid[1] - 9, w, 18);
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(c.label, mid[0], mid[1] + 4);
+    ctx.textAlign = 'left';
+  }
+}
+
+/** The point halfway along a polyline. */
+export function midpointOf(p: number[]): number[] {
+  let total = 0;
+  for (let i = 2; i + 1 < p.length; i += 2) {
+    total += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  }
+  let left = total / 2;
+  for (let i = 2; i + 1 < p.length; i += 2) {
+    const seg = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    if (seg >= left && seg > 0) {
+      const t = left / seg;
+      return [p[i - 2] + (p[i] - p[i - 2]) * t, p[i - 1] + (p[i + 1] - p[i - 1]) * t];
+    }
+    left -= seg;
+  }
+  return [p[0], p[1]];
+}
+
+function drawCheckbox(ctx: CanvasRenderingContext2D, r: Rect, checked: boolean, env: RenderEnv): void {
+  const s = Math.min(r.width, r.height);
+  const ink = inkDisplayColor('#1A1A1AFF', 1, 'ballpoint', env.paint, env.colors);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = Math.max(1, s / 12);
+  roundRect(ctx, r.x, r.y, s, s, s * 0.18);
+  ctx.stroke();
+  if (checked) {
+    ctx.lineWidth = Math.max(1.4, s / 8);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(r.x + s * 0.22, r.y + s * 0.52);
+    ctx.lineTo(r.x + s * 0.42, r.y + s * 0.72);
+    ctx.lineTo(r.x + s * 0.8, r.y + s * 0.28);
+    ctx.stroke();
+  }
+}
+
+/** PAG-19: an unknown object is a gray box with "Update the app to see this". */
+function drawUnknown(ctx: CanvasRenderingContext2D, r: Rect, env: RenderEnv): void {
+  ctx.fillStyle = env.colors.surfaceSunken;
+  ctx.fillRect(r.x, r.y, Math.max(r.width, 40), Math.max(r.height, 24));
+  ctx.fillStyle = env.colors.onSurfaceMuted;
+  ctx.font = `11px ${env.fontFamily}`;
+  ctx.fillText(env.unknownLabel, r.x + 6, r.y + 16, Math.max(r.width, 40) - 12);
+}
+
+/** A computed planner template (PAG-22): paths, then texts. */
+export function drawTemplateArt(ctx: CanvasRenderingContext2D, art: TemplateArt, env: RenderEnv,
+  family: string): void {
+  for (const p of art.paths) {
+    const color = inkDisplayColor(p.color, 1, p.fill ? 'fill' : 'template', env.paint, env.colors);
+    if (p.fill) {
+      ctx.fillStyle = color;
+      ctx.fill(outlinePath(p.outline));
+    } else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(env.hair(), 0.6);
+      ctx.stroke(outlinePath(p.outline));
+    }
+  }
+  for (const t of art.texts) {
+    drawArtText(ctx, t, env, family);
+  }
+}
+
+function drawArtText(ctx: CanvasRenderingContext2D, t: ArtText, env: RenderEnv, family: string): void {
+  ctx.font = `${t.weight >= 600 ? 'bold ' : ''}${t.size}px ${family}`;
+  ctx.fillStyle = inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors);
+  const align = t.align === 'center' ? 'center' : ((t.align === 'end') !== t.rtl ? 'right' : 'left');
+  ctx.textAlign = align;
+  ctx.fillText(t.text, t.x, t.y);
+  ctx.textAlign = 'left';
+}
+
+/** A light box per calendar event in a day slot (PAG-22 step 3); never stored. */
+export function drawEventChip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, title: string,
+  env: RenderEnv): void {
+  ctx.fillStyle = 'rgba(0,104,122,0.12)';
+  roundRect(ctx, x, y, w, 16, 4);
+  ctx.fill();
+  ctx.fillStyle = env.colors.accent;
+  ctx.font = `10px ${env.fontFamily}`;
+  ctx.fillText(title, x + 4, y + 11.5, w - 8);
+}

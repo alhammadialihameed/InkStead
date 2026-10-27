@@ -74,6 +74,7 @@ pub fn tool_opacity(tool: &Tool) -> f64 {
     match tool {
         Tool::Highlighter => 0.35,
         Tool::Pencil => 0.9,
+        Tool::SoftPaint => 0.6,
         _ => 1.0,
     }
 }
@@ -85,6 +86,10 @@ pub fn default_smoothing(tool: &Tool) -> u32 {
         Tool::Fountain => 30,
         Tool::Pencil => 15,
         Tool::Highlighter => 40,
+        Tool::Calligraphy => 20,
+        Tool::SoftPaint => 40,
+        Tool::Brush => 20,
+        Tool::Tape => 0,
         Tool::Other(_) => 25,
     }
 }
@@ -95,9 +100,18 @@ pub fn max_width_factor(tool: &Tool) -> f64 {
     match tool {
         Tool::Fountain => 1.6,
         Tool::Pencil => 4.4,
-        Tool::Highlighter => 1.0,
+        Tool::Highlighter | Tool::Tape => 1.0,
+        Tool::Calligraphy => 1.1,
+        Tool::SoftPaint => 1.3,
+        Tool::Brush => 1.8,
         _ => 1.15,
     }
+}
+
+/// True for pens drawn with flat ends (no round caps): highlighter and
+/// tape.
+pub fn flat_ends(tool: &Tool) -> bool {
+    matches!(tool, Tool::Highlighter | Tool::Tape)
 }
 
 #[derive(Clone, Copy)]
@@ -107,6 +121,7 @@ struct Sample {
     pressure: Option<f64>,
     altitude: Option<f64>,
     azimuth: Option<f64>,
+    roll: Option<f64>,
     t: f64,
 }
 
@@ -123,6 +138,7 @@ fn samples(points: &[InkPoint]) -> Vec<Sample> {
                 s.pressure = p.pressure_fraction().or(s.pressure);
                 s.altitude = p.altitude_degrees().or(s.altitude);
                 s.azimuth = p.azimuth_degrees().or(s.azimuth);
+                s.roll = p.roll_degrees().or(s.roll);
             }
             continue;
         }
@@ -133,6 +149,7 @@ fn samples(points: &[InkPoint]) -> Vec<Sample> {
             pressure: p.pressure_fraction(),
             altitude: p.altitude_degrees(),
             azimuth: p.azimuth_degrees(),
+            roll: p.roll_degrees(),
             t: f64::from(p.t),
         });
     }
@@ -308,7 +325,25 @@ fn nodes(style: &StrokeStyle, points: &[InkPoint]) -> Vec<Node> {
                 }
                 f
             }
-            Tool::Highlighter => 1.0,
+            Tool::Highlighter | Tool::Tape => 1.0,
+            Tool::Calligraphy => {
+                // A flat nib: thick across the nib, thin along it. Barrel
+                // roll (Apple Pencil Pro) turns the nib from where the
+                // stroke started.
+                let roll = match (s[i].roll, s[0].roll) {
+                    (Some(r), Some(r0)) => r - r0,
+                    _ => 0.0,
+                };
+                let nib = (style.brush.nib_angle() + roll).to_radians();
+                let thin = 1.0 / style.brush.ratio();
+                let across = direction_at(&kept, k).map_or(1.0, |d| (d - nib).sin().abs());
+                (thin + (1.0 - thin) * across) * (0.9 + 0.2 * p)
+            }
+            Tool::SoftPaint => 0.9 + 0.4 * p,
+            Tool::Brush => {
+                let f = 0.3 + 1.5 * p;
+                f * (1.0 - 0.35 * (speed[i] / FAST).min(1.0))
+            }
             _ => 0.85 + 0.3 * p,
         };
         out.push(Node {
@@ -371,7 +406,7 @@ fn push_forward(side: &mut Vec<P>, q: P, travel: P) {
 /// closed polygon of points in pt.
 pub fn outline_local(style: &StrokeStyle, points: &[InkPoint]) -> Vec<(f64, f64)> {
     let nodes = nodes(style, points);
-    let flat = matches!(style.tool, Tool::Highlighter);
+    let flat = flat_ends(&style.tool);
     match nodes.len() {
         0 => Vec::new(),
         1 => dot(nodes[0], flat),
