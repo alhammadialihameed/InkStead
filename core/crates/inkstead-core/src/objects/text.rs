@@ -95,6 +95,151 @@ pub fn plain(md: &str) -> String {
         .join("\n")
 }
 
+/// A stretch of [`RichText::text`] (byte offsets) in bold, italic or both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub start: usize,
+    pub end: usize,
+    pub bold: bool,
+    pub italic: bool,
+}
+
+/// The text of a text box for drawing and export: the block markers
+/// removed as in [`plain`], with its bold and italic (`**`, `__`, `*`,
+/// `_`) kept as marks instead of dropped.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RichText {
+    /// One line per block, `\n` between them.
+    pub text: String,
+    /// Styled stretches, in order, not overlapping; plain text has none.
+    pub marks: Vec<Mark>,
+}
+
+impl RichText {
+    /// Bold and italic at byte `at` of the text.
+    pub fn style_at(&self, at: usize) -> (bool, bool) {
+        self.marks
+            .iter()
+            .find(|m| m.start <= at && at < m.end)
+            .map_or((false, false), |m| (m.bold, m.italic))
+    }
+}
+
+/// Parses the Markdown of a text box into [`RichText`].
+pub fn rich(md: &str) -> RichText {
+    let mut out = RichText::default();
+    for (n, l) in md.lines().enumerate() {
+        if n > 0 {
+            out.text.push('\n');
+        }
+        let t = l.trim_start();
+        let t = t.trim_start_matches('#').trim_start();
+        let t = t
+            .strip_prefix("- [ ] ")
+            .or_else(|| t.strip_prefix("- [x] "))
+            .or_else(|| t.strip_prefix("- "))
+            .or_else(|| t.strip_prefix("* "))
+            .unwrap_or(t);
+        inline(t, &mut out);
+    }
+    out
+}
+
+/// Adds one line's inline Markdown to `out`: emphasis becomes marks, code
+/// spans lose their backticks, a backslash escapes punctuation.
+fn inline(line: &str, out: &mut RichText) {
+    let chars: Vec<char> = line.chars().collect();
+    let (mut bold, mut italic, mut code) = (false, false, false);
+    let push = |out: &mut RichText, c: char, bold: bool, italic: bool| {
+        let start = out.text.len();
+        out.text.push(c);
+        let end = out.text.len();
+        if !bold && !italic {
+            return;
+        }
+        match out.marks.last_mut() {
+            Some(m) if m.end == start && m.bold == bold && m.italic == italic => m.end = end,
+            _ => out.marks.push(Mark {
+                start,
+                end,
+                bold,
+                italic,
+            }),
+        }
+    };
+    let rest_has = |from: usize, d: char, n: usize| {
+        chars[from..].windows(n).any(|w| w.iter().all(|c| *c == d))
+    };
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if code {
+            if c == '`' {
+                code = false;
+            } else {
+                push(out, c, bold, italic);
+            }
+            i += 1;
+            continue;
+        }
+        if c == '`' && chars[i + 1..].contains(&'`') {
+            code = true;
+            i += 1;
+            continue;
+        }
+        if c == '\\' && chars.get(i + 1).is_some_and(|n| n.is_ascii_punctuation()) {
+            push(out, chars[i + 1], bold, italic);
+            i += 2;
+            continue;
+        }
+        if c == '*' || c == '_' {
+            let mut n = 1;
+            while chars.get(i + n) == Some(&c) {
+                n += 1;
+            }
+            let prev = i.checked_sub(1).map(|p| chars[p]);
+            let next = chars.get(i + n).copied();
+            let word = |x: Option<char>| x.is_some_and(char::is_alphanumeric);
+            let mut can_open = next.is_some_and(|x| !x.is_whitespace());
+            let mut can_close = prev.is_some_and(|x| !x.is_whitespace());
+            // `snake_case` is no emphasis.
+            if c == '_' {
+                can_open &= !word(prev);
+                can_close &= !word(next);
+            }
+            let mut k = n.min(3);
+            if can_close {
+                if k >= 2 && bold {
+                    bold = false;
+                    k -= 2;
+                }
+                if k >= 1 && italic {
+                    italic = false;
+                    k -= 1;
+                }
+            }
+            if can_open && k > 0 {
+                let after = i + n;
+                if k >= 2 && !bold && rest_has(after, c, 2) {
+                    bold = true;
+                    k -= 2;
+                }
+                if k >= 1 && !italic && rest_has(after, c, 1) {
+                    italic = true;
+                    k -= 1;
+                }
+            }
+            for _ in 0..k + (n - n.min(3)) {
+                push(out, c, bold, italic);
+            }
+            i += n;
+            continue;
+        }
+        push(out, c, bold, italic);
+        i += 1;
+    }
+}
+
 /// Every piece of typed text in an object (text box, table cells, label),
 /// for search.
 pub fn searchable(obj: &ObjectJson) -> String {
@@ -138,5 +283,46 @@ mod tests {
     #[test]
     fn plain_text() {
         assert_eq!(plain("## Cell\n- [ ] **pro**phase"), "Cell\nprophase");
+    }
+
+    #[test]
+    fn rich_text_keeps_bold_and_italic() {
+        let r = rich("Hello **world**");
+        assert_eq!(r.text, "Hello world");
+        assert_eq!(
+            r.marks,
+            [Mark {
+                start: 6,
+                end: 11,
+                bold: true,
+                italic: false
+            }]
+        );
+        assert_eq!(r.style_at(0), (false, false));
+        assert_eq!(r.style_at(6), (true, false));
+        let r = rich("## Title\n- *one* and __two__ ***both***");
+        assert_eq!(r.text, "Title\none and two both");
+        let styled: Vec<(&str, bool, bool)> = r
+            .marks
+            .iter()
+            .map(|m| (&r.text[m.start..m.end], m.bold, m.italic))
+            .collect();
+        assert_eq!(
+            styled,
+            [
+                ("one", false, true),
+                ("two", true, false),
+                ("both", true, true)
+            ]
+        );
+        // Not emphasis: a lone star, snake_case, an unclosed marker, code.
+        let r = rich("2 * 3 = snake_case_name **open");
+        assert_eq!(r.text, "2 * 3 = snake_case_name **open");
+        assert!(r.marks.is_empty());
+        let r = rich("`**x**` y");
+        assert_eq!(r.text, "**x** y");
+        assert!(r.marks.is_empty());
+        let r = rich("مرحبا **بالعالم**");
+        assert_eq!(&r.text[r.marks[0].start..r.marks[0].end], "بالعالم");
     }
 }

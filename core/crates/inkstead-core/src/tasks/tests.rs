@@ -369,3 +369,113 @@ fn five_thousand_tasks_from_a_thousand_files() {
     assert!(!again.is_empty());
     assert!(cold < 500.0, "{cold} ms");
 }
+
+#[test]
+fn notebook_checkboxes_take_the_text_beside_them() {
+    let page = br##"{"format":"inkj","version":1,"page":{"id":"p-1","width":595,"height":842},
+      "objects":[
+        {"type":"checkbox","id":"o-a","x":40,"y":100,"w":14,"h":14,"checked":false,"label":[]},
+        {"type":"text","id":"o-t","x":60,"y":96,"w":200,"h":null,"md":"Buy **milk**"},
+        {"type":"checkbox","id":"o-b","x":40,"y":140,"w":14,"h":14,"checked":true,"label":[],"task":{"due":"2026-11-02"}},
+        {"type":"checkbox","id":"o-c","x":40,"y":180,"w":14,"h":14,"label":["s-9"]},
+        {"type":"checkbox","id":"o-d","x":40,"y":400,"w":14,"h":14},
+        {"type":"text","id":"o-far","x":400,"y":396,"w":100,"md":"far away"}
+      ]}"##;
+    let words = br#"{"format":"inkstead-text/1","words":[
+        {"text":"call","bbox":[62,138,90,156],"strokes":["s-1"]},
+        {"text":"mum","bbox":[95,138,130,156],"strokes":["s-2"]},
+        {"text":"elsewhere","bbox":[300,600,360,620],"strokes":["s-3"]},
+        {"text":"dentist","bbox":[62,178,110,196],"strokes":["s-9"]}
+      ]}"#;
+    let tasks = notebook_page_tasks("Plan.ink", "p-1", page, Some("2026-10-27"), Some(words));
+    let by = |id: &str| {
+        tasks
+            .iter()
+            .find(|t| t.object_id.as_deref() == Some(id))
+            .unwrap()
+    };
+    // A text box on the line, its Markdown stripped.
+    assert_eq!(by("o-a").text, "Buy milk");
+    // The page's day is the scheduled date, unless the box has its own.
+    assert_eq!(by("o-a").scheduled.as_deref(), Some("2026-10-27"));
+    assert_eq!(by("o-a").due, None);
+    // Recognized handwriting on the line, in reading order.
+    assert_eq!(by("o-b").text, "call mum");
+    assert_eq!(by("o-b").due.as_deref(), Some("2026-11-02"));
+    assert_eq!(by("o-b").scheduled, None);
+    // The strokes the box names as its label.
+    assert_eq!(by("o-c").text, "dentist");
+    // Nothing near: no title (the apps show "Checkbox").
+    assert_eq!(by("o-d").text, "");
+    // Without a page day there is no date.
+    let plain = notebook_tasks("Plan.ink", "p-1", page);
+    assert!(plain.iter().all(|t| t.scheduled.is_none()));
+    assert_eq!(plain[0].text, "Buy milk");
+
+    // Right to left: Arabic text to the left of the box.
+    let rtl = r##"{"format":"inkj","version":1,"page":{"id":"p-2","width":595,"height":842},
+      "objects":[
+        {"type":"checkbox","id":"o-r","x":540,"y":100,"w":14,"h":14},
+        {"type":"text","id":"o-t","x":330,"y":96,"w":200,"md":"اشترِ الحليب"}
+      ]}"##;
+    assert_eq!(
+        notebook_tasks("A.ink", "p-2", rtl.as_bytes())[0].text,
+        "اشترِ الحليب"
+    );
+    // Two boxes on one line: each gets its own text only.
+    let two = br##"{"format":"inkj","version":1,"page":{"id":"p-3","width":595,"height":842},
+      "objects":[
+        {"type":"checkbox","id":"o-1","x":40,"y":100,"w":14,"h":14},
+        {"type":"checkbox","id":"o-2","x":200,"y":100,"w":14,"h":14}
+      ]}"##;
+    let w2 = br#"{"words":[
+        {"text":"one","bbox":[60,98,90,116]},
+        {"text":"two","bbox":[220,98,250,116]}]}"#;
+    let t2 = notebook_page_tasks("A.ink", "p-3", two, None, Some(w2));
+    assert_eq!(t2[0].text, "one");
+    assert_eq!(t2[1].text, "two");
+}
+
+#[test]
+fn checkboxes_on_a_planner_day_show_today() {
+    let (_d, _a, lib) = lib();
+    let today = date_after(0);
+    let item = lib
+        .create_planner(
+            "",
+            &crate::planner::PlannerSpec {
+                title: "Week".into(),
+                from: today.clone(),
+                to: date_after(2),
+                pages: vec!["day".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let book = lib
+        .open_notebook(&crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap())
+        .unwrap();
+    let page = crate::ids::PageId::parse(&book.planner_page(&today).unwrap()).unwrap();
+    {
+        let editor = book.open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        ed.add_object(r#"{"type":"checkbox","x":330,"y":120,"w":14,"h":14}"#)
+            .unwrap();
+        ed.add_object(r#"{"type":"text","x":350,"y":116,"w":150,"md":"Hand in essay"}"#)
+            .unwrap();
+        ed.save().unwrap();
+    }
+    let tasks = lib.tasks(&TaskFilter::default()).unwrap();
+    let t = tasks.iter().find(|t| t.source == "notebook").unwrap();
+    assert_eq!(t.text, "Hand in essay");
+    assert_eq!(t.scheduled.as_deref(), Some(today.as_str()));
+    assert_eq!(t.page_id.as_deref(), Some(page.as_str()));
+    // Today's agenda (the Today screen) has it.
+    let agenda = lib.agenda(&today, &today).unwrap();
+    assert!(
+        agenda
+            .iter()
+            .any(|a| a.source == "notebook" && a.title == "Hand in essay"),
+        "{agenda:?}"
+    );
+}

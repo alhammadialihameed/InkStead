@@ -409,7 +409,8 @@ fun TaskRow(task: TaskItem, today: LocalDate, onToggle: () -> Unit, onOpen: () -
         }
         Column(Modifier.weight(1f).padding(top = Spacing.s2)) {
             Text(
-                task.text,
+                // A notebook checkbox with nothing written beside it has no text.
+                task.text.ifEmpty { if (task.source == "notebook") stringResource(R.string.cv_insert_checkbox) else "" },
                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont),
                 color = if (task.done) ink.onSurfaceMuted else ink.onSurface,
                 textDecoration = if (task.done) TextDecoration.LineThrough else null,

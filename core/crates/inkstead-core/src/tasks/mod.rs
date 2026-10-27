@@ -8,6 +8,7 @@
 pub mod calendar;
 pub mod fields;
 pub mod natural;
+mod notebook;
 pub mod recurrence;
 pub mod todotxt;
 
@@ -217,28 +218,56 @@ pub fn todo_tasks(path: &str, text: &str) -> Vec<TaskItem> {
 
 /// Checkboxes of a notebook page file (`.inkj`), read only.
 pub fn notebook_tasks(path: &str, page_id: &str, json: &[u8]) -> Vec<TaskItem> {
+    notebook_page_tasks(path, page_id, json, None, None)
+}
+
+/// Checkboxes of a notebook page with their titles and dates: the title
+/// is the text beside the box (a text box, or the page's recognized
+/// handwriting `recognized`, the `<page>.text.json`), the date the box's
+/// own due date or else `page_day` (the day of a planner day page) as the
+/// scheduled date, so the box shows under that day on Today.
+pub fn notebook_page_tasks(
+    path: &str,
+    page_id: &str,
+    json: &[u8],
+    page_day: Option<&str>,
+    recognized: Option<&[u8]>,
+) -> Vec<TaskItem> {
     let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
         return Vec::new();
     };
     let mut boxes = Vec::new();
     collect_checkboxes(&value, &mut boxes);
+    let objects: Vec<&serde_json::Map<String, serde_json::Value>> = value
+        .get("objects")
+        .and_then(|o| o.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|o| o.as_object())
+        .collect();
     boxes
         .into_iter()
         .map(|b| {
             let id = b.get("id").and_then(|v| v.as_str()).unwrap_or_default();
+            let due = b
+                .get("task")
+                .and_then(|t| t.get("due"))
+                .and_then(|v| v.as_str())
+                .map(str::to_owned);
+            let text = b
+                .as_object()
+                .map(|cb| notebook::label_of(cb, &objects, recognized))
+                .unwrap_or_default();
             TaskItem {
                 id: task_id(path, "notebook", &format!("{page_id}/{id}"), 0),
                 path: path.to_owned(),
                 source: "notebook".to_owned(),
                 line: 0,
                 page_id: Some(page_id.to_owned()),
-                text: String::new(),
+                text,
                 done: b.get("checked").and_then(|v| v.as_bool()).unwrap_or(false),
-                due: b
-                    .get("task")
-                    .and_then(|t| t.get("due"))
-                    .and_then(|v| v.as_str())
-                    .map(str::to_owned),
+                scheduled: due.is_none().then(|| page_day.map(str::to_owned)).flatten(),
+                due,
                 object_id: (!id.is_empty()).then(|| id.to_owned()),
                 ..TaskItem::default()
             }
@@ -360,13 +389,23 @@ impl Library {
                 .unwrap_or_default(),
             ItemKind::Notebook => {
                 let mut out = Vec::new();
+                let days = std::fs::read(abs.join(crate::doc::notebook::BOOK_FILE))
+                    .map(|b| notebook::page_days(&b))
+                    .unwrap_or_default();
                 for entry in std::fs::read_dir(&abs).into_iter().flatten().flatten() {
                     let name = entry.file_name().to_string_lossy().into_owned();
                     if let Some(page) = name.strip_suffix(".inkj")
                         && let Ok(bytes) = std::fs::read(entry.path())
                         && bytes.windows(10).any(|w| w == b"\"checkbox\"")
                     {
-                        out.extend(notebook_tasks(rel, page, &bytes));
+                        let recognized = std::fs::read(abs.join(format!("{page}.text.json"))).ok();
+                        out.extend(notebook_page_tasks(
+                            rel,
+                            page,
+                            &bytes,
+                            days.get(page).map(String::as_str),
+                            recognized.as_deref(),
+                        ));
                     }
                 }
                 out

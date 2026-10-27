@@ -349,6 +349,10 @@
       "value": "None"
     },
     {
+      "name": "kn_notebook_checkbox",
+      "value": "Checkbox"
+    },
+    {
       "name": "kn_notebook_read_only",
       "value": "Tasks in notebooks are changed in the notebook itself."
     },
