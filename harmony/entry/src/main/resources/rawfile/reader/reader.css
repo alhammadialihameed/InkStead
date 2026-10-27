@@ -20,11 +20,10 @@
 }
 
 :root[style*="readium-night-on"] #inkstead-highlights .inkstead-hl,
-:root[style*="--USER__backgroundColor: #1f1f1f"] #inkstead-highlights .inkstead-hl,
 :root[style*="--USER__backgroundColor: #000000"] #inkstead-highlights .inkstead-hl,
 :root[style*="--USER__backgroundColor: #25292a"] #inkstead-highlights .inkstead-hl {
   mix-blend-mode: normal;
-  opacity: 0.45;
+  opacity: 0.38;
 }
 
 /* Tinted pages (design/dark-pages.md rule 4): highlighters are dimmed, 0.62 of their alpha. */
