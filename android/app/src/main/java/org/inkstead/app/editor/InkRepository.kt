@@ -301,6 +301,17 @@ class InkRepository(
         return session to saver
     }
 
+    /**
+     * After a note closes: while it still has its new-note name ([untitled]), it takes its first
+     * heading as its name. Runs in the background; lists reload when the name changed.
+     */
+    fun nameFromHeading(path: String, untitled: String) {
+        syncExecutor.execute {
+            val renamed = runCatching { library.titleFromHeading(path, untitled) }.getOrNull()
+            if (renamed != null) mainExecutor.execute { changed() }
+        }
+    }
+
     /** The folder a note lives in, for the context line and new notes made from links. */
     fun folderOf(path: String): String = LibraryPaths.parentOf(path)
 

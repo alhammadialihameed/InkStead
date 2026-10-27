@@ -201,6 +201,8 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
 
     override fun renameItem(path: String, newName: String): LibraryItem = lib.renameItem(path, newName).toApp()
 
+    override fun titleFromHeading(path: String, untitled: String): LibraryItem? = lib.titleFromHeading(path, untitled)?.toApp()
+
     override fun moveItem(path: String, newParent: String): LibraryItem = lib.moveItem(path, newParent).toApp()
 
     override fun importFile(sourcePath: String, parent: String): LibraryItem = lib.importFile(sourcePath, parent).toApp()
@@ -350,7 +352,7 @@ private class NativeNote(private val note: InkNote) : NoteHandle {
     override fun save() = note.save()
 }
 
-private class NativeNotebook(private val nb: InkNotebook) : InkNotebookHandle {
+internal class NativeNotebook(internal val nb: InkNotebook) : InkNotebookHandle {
     override val id: String = nb.id()
     override val title: String = nb.title()
 
@@ -373,7 +375,7 @@ private class NativeNotebook(private val nb: InkNotebook) : InkNotebookHandle {
     override fun pageSvg(pageId: String): String = nb.pageSvg(pageId)
 }
 
-internal class NativePage(private val page: InkPage) : InkPageHandle {
+internal class NativePage(internal val page: InkPage) : InkPageHandle {
     override fun summary(): PageSummary = page.summary().toApp()
 
     override fun strokes(): List<StrokeView> = page.strokes().map { it.toApp() }
@@ -406,33 +408,19 @@ internal class NativePage(private val page: InkPage) : InkPageHandle {
     override fun save() = page.save()
 }
 
-private fun PenTool.toFfi(): FfiPenTool = when (this) {
-    PenTool.Ballpoint -> FfiPenTool.BALLPOINT
-    PenTool.Fountain -> FfiPenTool.FOUNTAIN
-    PenTool.Pencil -> FfiPenTool.PENCIL
-    PenTool.Highlighter -> FfiPenTool.HIGHLIGHTER
-    PenTool.Calligraphy -> FfiPenTool.CALLIGRAPHY
-    PenTool.SoftPaint -> FfiPenTool.SOFT_PAINT
-    PenTool.Brush -> FfiPenTool.BRUSH
-    PenTool.Tape -> FfiPenTool.TAPE
-}
+// By name, so this compiles against bindings with and without the M4 tools (CALLIGRAPHY,
+// SOFT_PAINT, BRUSH, TAPE). A tool the other side does not know draws as a ballpoint.
+internal fun PenTool.toFfi(): FfiPenTool =
+    FfiPenTool.entries.firstOrNull { it.name.replace("_", "").equals(name, ignoreCase = true) } ?: FfiPenTool.BALLPOINT
 
-private fun FfiPenTool.toApp(): PenTool = when (this) {
-    FfiPenTool.BALLPOINT -> PenTool.Ballpoint
-    FfiPenTool.FOUNTAIN -> PenTool.Fountain
-    FfiPenTool.PENCIL -> PenTool.Pencil
-    FfiPenTool.HIGHLIGHTER -> PenTool.Highlighter
-    FfiPenTool.CALLIGRAPHY -> PenTool.Calligraphy
-    FfiPenTool.SOFT_PAINT -> PenTool.SoftPaint
-    FfiPenTool.BRUSH -> PenTool.Brush
-    FfiPenTool.TAPE -> PenTool.Tape
-}
+internal fun FfiPenTool.toApp(): PenTool =
+    PenTool.entries.firstOrNull { it.name.equals(name.replace("_", ""), ignoreCase = true) } ?: PenTool.Ballpoint
 
-private fun StrokeStyle.toFfi() = FfiStrokeStyle(tool = tool.toFfi(), color = color, width = width)
+internal fun StrokeStyle.toFfi() = FfiStrokeStyle(tool = tool.toFfi(), color = color, width = width)
 
-private fun FfiStrokeStyle.toApp() = StrokeStyle(tool = tool.toApp(), color = color, width = width)
+internal fun FfiStrokeStyle.toApp() = StrokeStyle(tool = tool.toApp(), color = color, width = width)
 
-private fun InkPoint.toFfi() = FfiInkPoint(
+internal fun InkPoint.toFfi() = FfiInkPoint(
     x = x,
     y = y,
     pressure = pressure,
@@ -441,7 +429,7 @@ private fun InkPoint.toFfi() = FfiInkPoint(
     tMs = tMs.coerceAtLeast(0).toUInt(),
 )
 
-private fun FfiRect.toApp() = InkRect(x = x, y = y, width = width, height = height)
+internal fun FfiRect.toApp() = InkRect(x = x, y = y, width = width, height = height)
 
 private fun FfiStrokeView.toApp() = StrokeView(
     id = id,
@@ -467,7 +455,7 @@ private fun FfiPenPreset.toApp() = PenPreset(id = id, name = name, style = style
 
 private fun PenPreset.toFfi() = FfiPenPreset(id = id, name = name, style = style.toFfi())
 
-private fun Affine.toFfi() = FfiAffine(a = a, b = b, c = c, d = d, tx = tx, ty = ty)
+internal fun Affine.toFfi() = FfiAffine(a = a, b = b, c = c, d = d, tx = tx, ty = ty)
 
 private fun Int.toLimit(): UInt = coerceAtLeast(0).toUInt()
 
@@ -488,7 +476,7 @@ private fun SortField.toFfi(): FfiSortField = when (this) {
 
 private fun SortOrder.toFfi() = FfiSortOrder(field = field.toFfi(), ascending = ascending, foldersFirst = foldersFirst)
 
-private fun FfiLibraryItem.toApp() = LibraryItem(
+internal fun FfiLibraryItem.toApp() = LibraryItem(
     path = path,
     name = name,
     kind = kind.toApp(),
@@ -519,7 +507,7 @@ private fun FfiSearchHit.toApp() = SearchHit(
     line = line.toInt(),
 )
 
-private fun FfiLinkRef.toApp() = LinkRef(
+internal fun FfiLinkRef.toApp() = LinkRef(
     sourcePath = sourcePath,
     sourceTitle = sourceTitle,
     line = line.toInt(),

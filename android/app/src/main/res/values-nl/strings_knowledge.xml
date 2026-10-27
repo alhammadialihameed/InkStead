@@ -164,6 +164,7 @@
     <string name="kb_capture_locked">Vergrendeld: alleen wat je nu schrijft</string>
     <string name="kb_capture_locked_body">Je andere notities blijven verborgen tot je ontgrendelt.</string>
     <string name="kb_capture_write">Schrijven</string>
+    <string name="kb_capture_photo">Foto</string>
     <string name="kb_capture_type">Typen</string>
     <string name="kb_capture_open_in_app">Openen in Inkstead</string>
     <string name="kb_capture_failed">Vastleggen lukte niet</string>

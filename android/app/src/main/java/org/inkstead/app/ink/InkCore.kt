@@ -147,6 +147,12 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
     /** Renames and updates `[[links]]` and relative links that point at the item. */
     fun renameItem(path: String, newName: String): LibraryItem
 
+    /**
+     * Renames a note that still has its new-note name ([untitled], or `untitled (2)` and so on)
+     * after its first heading. Null when the name stays, or when the core cannot do it.
+     */
+    fun titleFromHeading(path: String, untitled: String): LibraryItem? = null
+
     /** Refuses to move a folder into itself. */
     fun moveItem(path: String, newParent: String): LibraryItem
 

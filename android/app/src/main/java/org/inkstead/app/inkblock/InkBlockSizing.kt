@@ -8,6 +8,9 @@ package org.inkstead.app.inkblock
  */
 object InkBlockSizing {
     const val DEFAULT_HEIGHT = 200f
+
+    /** The width of a new block in pt; it scales to the note's column. */
+    const val DEFAULT_WIDTH = 600f
     const val MIN_HEIGHT = 80f
 
     /** Writing within this distance of the bottom edge grows the block. */

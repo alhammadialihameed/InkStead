@@ -611,9 +611,8 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     }
 
     fun toggleCheckbox(id: String) {
-        val o = editor.scene.objectOf(id) ?: return
-        val checked = Json.obj(o.json)["checked"] as? Boolean ?: false
-        updateObject(id, "checked" to !checked)
+        if (editor.scene.objectOf(id) == null) return
+        apply(guarded { page?.toggleCheckbox(id) })
     }
 
     /** A drawn check mark over a checkbox ticks it instead of staying as ink (LRN-01 step 10). */

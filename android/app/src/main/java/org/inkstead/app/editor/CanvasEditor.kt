@@ -49,6 +49,8 @@ import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraseFilter
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.knowledge.KnowledgeBridge
+import org.inkstead.app.planner.AgendaEvents
 import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.EventBox
 import org.inkstead.app.planner.PlannerEvents
@@ -164,23 +166,33 @@ fun clipboardText(context: Context): String? {
 fun PlannerCalendarLayer(screen: CanvasScreenState, plannerDate: String?) {
     val context = LocalContext.current
     val canvas = screen.canvas
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        screen.showCalendar = granted
-    }
-    LaunchedEffect(plannerDate, screen.showCalendar, screen.state.art) {
+    // Asked once per screen; the library's own agenda shows either way.
+    var askedCalendar by remember { mutableStateOf(false) }
+    var calendarAnswer by remember { mutableStateOf(0) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { calendarAnswer++ }
+    LaunchedEffect(plannerDate, screen.showCalendar, screen.state.art, calendarAnswer) {
         val art = screen.state.art
         if (!screen.showCalendar || plannerDate == null || art == null || art.slots.isEmpty()) {
             canvas.setEvents(emptyList())
             return@LaunchedEffect
         }
-        if (!CalendarEvents.hasPermission(context)) {
-            permission.launch(Manifest.permission.READ_CALENDAR)
-            return@LaunchedEffect
-        }
         val zone = ZoneId.systemDefault()
         val range = PlannerEvents.range(plannerDate, zone) ?: return@LaunchedEffect
-        val events = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CalendarEvents.events(context, range.first, range.second) }
-        canvas.setEvents(PlannerEvents.place(events, art.slots, zone, timeline = plannerDate.length == 10))
+        val (fromDate, toDate) = AgendaEvents.dates(range, zone)
+        val library = canvas.editor.library
+        val agenda = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { AgendaEvents.of(KnowledgeBridge.library(library).agenda(fromDate, toDate), zone) }.getOrDefault(emptyList())
+        }
+        val system = if (CalendarEvents.hasPermission(context)) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CalendarEvents.events(context, range.first, range.second) }
+        } else {
+            if (!askedCalendar) {
+                askedCalendar = true
+                permission.launch(Manifest.permission.READ_CALENDAR)
+            }
+            emptyList()
+        }
+        canvas.setEvents(PlannerEvents.place(system + agenda, art.slots, zone, timeline = plannerDate.length == 10))
     }
 }
 

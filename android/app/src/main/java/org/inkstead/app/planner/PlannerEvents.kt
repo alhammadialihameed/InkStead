@@ -6,9 +6,11 @@ import org.inkstead.app.ink.DaySlot
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.PlannerSpec
+import org.inkstead.app.knowledge.AgendaItem
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.IsoFields
 import java.time.temporal.WeekFields
@@ -125,6 +127,37 @@ object PlannerEvents {
             "style" to linkedMapOf("font" to "system", "size" to 10, "color" to color, "align" to "start", "dir" to "auto"),
         ),
     )
+}
+
+/**
+ * The library's own agenda on planner pages: calendar.txt items and dated tasks (the core's
+ * `agenda()`), shown in the same read-only layer as the system calendars.
+ */
+object AgendaEvents {
+    /** A timed item without an end lasts this long on the timeline. */
+    const val DEFAULT_MINUTES = 30L
+
+    fun of(items: List<AgendaItem>, zone: ZoneId): List<PlannerEvent> = items.mapNotNull { item ->
+        val day = runCatching { LocalDate.parse(item.date) }.getOrNull() ?: return@mapNotNull null
+        val start = item.start?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        // Negative ids keep them apart from the system calendar's event ids.
+        val id = -1L - ((item.path + "#" + item.line + "#" + item.date + "#" + item.title).hashCode().toLong() and 0x7fffffffL)
+        if (start == null) {
+            PlannerEvent(id, item.title, day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), allDay = true)
+        } else {
+            val from = day.atTime(start).atZone(zone)
+            val end = item.end?.let { runCatching { LocalTime.parse(it) }.getOrNull() }?.takeIf { it.isAfter(start) }
+            val to = if (end != null) day.atTime(end).atZone(zone) else from.plusMinutes(DEFAULT_MINUTES)
+            PlannerEvent(id, item.title, from.toInstant().toEpochMilli(), to.toInstant().toEpochMilli(), allDay = false)
+        }
+    }
+
+    /** The first and last date (both included) of a page's range from [PlannerEvents.range]. */
+    fun dates(range: Pair<Long, Long>, zone: ZoneId): Pair<String, String> {
+        val from = Instant.ofEpochMilli(range.first).atZone(zone).toLocalDate()
+        val to = Instant.ofEpochMilli(range.second).atZone(zone).toLocalDate().minusDays(1)
+        return from.toString() to to.toString()
+    }
 }
 
 /** Defaults for the planner builder (PAG-22, LRN-15). */
