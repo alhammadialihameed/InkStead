@@ -84,6 +84,9 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: path) { old, new in
+                if new.contains(.sync), !old.contains(.sync) { Perf.begin("open sync settings") }
+            }
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .sync: SyncSettingsView()
@@ -95,6 +98,11 @@ struct SettingsView: View {
                 }
             }
         }
+        // A new language rebuilds the sheet's navigation: UIKit keeps the
+        // title and the row direction it had, so without this the sheet
+        // stays right-to-left with the old title after Arabic → Dutch.
+        // The open page (`path`) lives in this view and survives.
+        .id(settings.language)
     }
 }
 

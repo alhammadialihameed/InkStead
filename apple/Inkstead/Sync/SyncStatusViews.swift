@@ -93,6 +93,8 @@ struct SyncHealthIcon: View {
 struct SidebarSyncCard: View {
     let onSettings: () -> Void
     let onSyncSettings: () -> Void
+    /// Opens Add a device directly, from the details' button.
+    var onAddDevice: () -> Void = {}
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -107,9 +109,14 @@ struct SidebarSyncCard: View {
                 HStack(spacing: Tokens.Spacing.s3) {
                     SyncHealthIcon(health: info.health)
                     VStack(alignment: .leading, spacing: 0) {
+                        // One line in every language: a long word ("Gesynchroniseerd")
+                        // shrinks a little, then truncates, but never breaks.
                         Text(verbatim: info.isEnabled && info.health == .upToDate ? L10n.tr("Synced") : info.health.title)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .allowsTightening(true)
                         TimelineView(.periodic(from: .now, by: 30)) { _ in
                             Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                                 .font(.caption)
@@ -117,9 +124,13 @@ struct SidebarSyncCard: View {
                                 .lineLimit(1)
                         }
                     }
-                    Spacer(minLength: 0)
+                    // Takes the room the icons leave, without a spacer's extra gap.
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                     if info.isEnabled {
+                        // The icons keep their size; the text gives way first.
                         TransportBadges(transports: info.transports)
+                            .fixedSize()
                     }
                 }
                 .contentShape(Rectangle())
@@ -130,7 +141,7 @@ struct SidebarSyncCard: View {
             .accessibilityIdentifier("sidebar.sync")
             .popover(isPresented: $showsDetails, arrowEdge: .leading) {
                 SyncDetailsView(
-                    onAddDevice: { showsDetails = false; onSyncSettings() },
+                    onAddDevice: { showsDetails = false; onAddDevice() },
                     onSettings: { showsDetails = false; onSyncSettings() }
                 )
                 .environment(store)
@@ -227,8 +238,13 @@ struct SyncDetailsView: View {
         .padding(Tokens.Spacing.s4)
         .background(colors.surface)
         .task(id: info) {
-            guard let backend = store.backend else { return }
-            devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
+            // Also every 30 s: contact over the same Wi-Fi changes "last
+            // seen" without a status event from the server (item 3).
+            while !Task.isCancelled {
+                guard let backend = store.backend else { return }
+                devices = await Task.detached(priority: .utility) { (try? backend.devices()) ?? [] }.value
+                try? await Task.sleep(for: .seconds(30))
+            }
         }
     }
 }

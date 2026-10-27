@@ -25,7 +25,7 @@ extension LibraryStore {
             _ = try await Task.detached(priority: .userInitiated) {
                 try backend.enableLanOnlySync(deviceName: deviceName, platform: platform)
             }.value
-            refreshSyncStatus()
+            await updateSyncStatus()
             AppSettings.shared.attach(backend)
             return .done(recoveryCode: nil)
         } catch {
@@ -34,9 +34,15 @@ extension LibraryStore {
         }
     }
 
+    /// Starting or stopping the LAN listener happens in the core; off the main thread.
     func setLanEnabled(_ enabled: Bool) {
-        backend?.setLanEnabled(enabled)
-        refreshSyncStatus()
+        guard let backend else { return }
+        LanPreference.isEnabled = enabled
+        let box = UncheckedSendable(backend)
+        Task {
+            await Self.onCoreQueue { Perf.measure("setLanEnabled") { box.value.setLanEnabled(enabled) } }
+            refreshSyncStatus()
+        }
     }
 
     // MARK: Own cloud (SYN-29)
@@ -66,7 +72,7 @@ extension LibraryStore {
                 _ = try backend.cloudAuthFinish(redirectURL: redirect)
                 return wasOff ? (try? backend.recoveryCode()) : nil
             }.value
-            refreshSyncStatus()
+            await updateSyncStatus()
             AppSettings.shared.attach(backend)
             return .done(recoveryCode: code)
         } catch CloudSignInError.cancelled {

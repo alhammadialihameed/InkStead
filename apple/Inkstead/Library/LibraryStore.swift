@@ -99,6 +99,12 @@ final class LibraryStore {
     @ObservationIgnored var treeRefresh: Task<Void, Never>?
     @ObservationIgnored var indexRefresh: Task<Void, Never>?
     @ObservationIgnored var libraryObservers: [NSObjectProtocol] = []
+    /// A status read is on its way; see `refreshSyncStatus()`.
+    @ObservationIgnored var isReadingSyncStatus = false
+    /// Another status event came in while a read was on its way.
+    @ObservationIgnored var syncStatusIsStale = false
+    /// Counts handoff reads, so an older answer never overwrites a newer one.
+    @ObservationIgnored var handoffGeneration = 0
 
     /// The library is a plain folder; for now the app's Documents folder,
     /// which Files shows as "On My iPad › Inkstead".
@@ -218,7 +224,7 @@ final class LibraryStore {
             presentedOrigin = origin
             presentedPath = entry.path
             requestedPageID = pageID
-            backend.setPosition(path: entry.path, pageID: nil)
+            notePosition(path: entry.path)
             dismissHandoff()
         }
         switch entry.kind {

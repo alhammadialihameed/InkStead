@@ -73,7 +73,7 @@ struct LanSyncSection: View {
             peers = []
             return
         }
-        let list = await Task.detached(priority: .utility) { backend.lanPeers() }.value
+        let list = await Task.detached(priority: .utility) { Perf.measure("lanPeers") { backend.lanPeers() } }.value
         peers = list.sorted { a, b in
             if a.connected != b.connected { return a.connected }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
