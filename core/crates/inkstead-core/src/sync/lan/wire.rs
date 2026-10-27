@@ -75,7 +75,9 @@ pub(crate) struct Channel {
 
 /// Starts reading frames off `reader` into a channel.
 pub(crate) fn spawn_reader(mut reader: OwnedReadHalf) -> mpsc::Receiver<Vec<u8>> {
-    let (tx, rx) = mpsc::channel(64);
+    // Room for a whole blob part (4 MiB) and more, so two devices sending
+    // each other parts at once never wait on each other.
+    let (tx, rx) = mpsc::channel(256);
     super::super::runtime().spawn(async move {
         while let Ok(frame) = read_frame(&mut reader).await {
             if tx.send(frame).await.is_err() {

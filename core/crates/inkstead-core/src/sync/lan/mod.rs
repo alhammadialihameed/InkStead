@@ -16,6 +16,7 @@
 //!   lacks, `CaughtUp`, and from then on every new envelope. See
 //!   docs/formats/lan-sync.md.
 
+mod files;
 pub(crate) mod pair;
 pub(crate) mod wire;
 
@@ -117,6 +118,9 @@ pub(crate) struct Lan {
     advertised_hour: AtomicI64,
     delivered: AtomicU64,
     next_id: AtomicU64,
+    /// The last blob sealed to serve, by id (a big file is asked for in
+    /// many parts).
+    sealed: Mutex<Option<(String, Arc<Vec<u8>>)>>,
 }
 
 impl Link for Lan {
@@ -168,6 +172,7 @@ impl Lan {
             advertised_hour: AtomicI64::new(0),
             delivered: AtomicU64::new(0),
             next_id: AtomicU64::new(1),
+            sealed: Mutex::new(None),
         });
         for listener in listeners {
             let task = Arc::clone(&lan);
@@ -514,6 +519,7 @@ impl Lan {
 
         let hello = json!({
             "v": 1,
+            "blobs": files::BLOBS_VERSION,
             "device": b64_encode(&me),
             "have": vv_json(&mesh.store.version_vector()),
             "roster": mesh.roster(),
@@ -595,43 +601,59 @@ impl Lan {
         let mut stop = self.stop.subscribe();
         self.send_missing(engine, chan, &mut have, peer).await?;
         chan.send(&[CAUGHT_UP]).await?;
-        let mut ping = tokio::time::interval(PING_EVERY);
-        ping.tick().await;
-        let mut last_heard = std::time::Instant::now();
-        loop {
-            while let Some(m) = pending.pop_front() {
-                last_heard = std::time::Instant::now();
-                self.handle(engine, chan, &mut have, peer, me, m).await?;
-            }
-            tokio::select! {
-                frame = frames.recv() => {
-                    let Some(frame) = frame else { return Ok(()) };
-                    pending.extend(chan.open_frame(&frame)?);
+        let mut pull = files::Pull::new(hello);
+        let mut blobs_changed = mesh.blobs.changed.subscribe();
+        let result = async {
+            self.blob_next(engine, chan, &mut pull).await?;
+            let mut ping = tokio::time::interval(PING_EVERY);
+            ping.tick().await;
+            let mut last_heard = std::time::Instant::now();
+            loop {
+                while let Some(m) = pending.pop_front() {
+                    last_heard = std::time::Instant::now();
+                    self.handle(engine, chan, &mut have, &mut pull, peer, me, m)
+                        .await?;
                 }
-                _ = changed.changed() => {
-                    self.send_missing(engine, chan, &mut have, peer).await?;
-                }
-                _ = roster_changed.changed() => {
-                    let body = serde_json::to_vec(&mesh.roster()).unwrap_or_default();
-                    chan.send(&message(ROSTER, &body)).await?;
-                }
-                _ = ping.tick() => {
-                    if last_heard.elapsed() > SILENCE {
-                        return Err(lan_err("the other device went quiet"));
+                tokio::select! {
+                    frame = frames.recv() => {
+                        let Some(frame) = frame else { return Ok(()) };
+                        pending.extend(chan.open_frame(&frame)?);
                     }
-                    chan.send(&[PING]).await?;
+                    _ = changed.changed() => {
+                        self.send_missing(engine, chan, &mut have, peer).await?;
+                        self.blob_next(engine, chan, &mut pull).await?;
+                    }
+                    _ = blobs_changed.changed() => {
+                        self.blob_next(engine, chan, &mut pull).await?;
+                    }
+                    _ = roster_changed.changed() => {
+                        let body = serde_json::to_vec(&mesh.roster()).unwrap_or_default();
+                        chan.send(&message(ROSTER, &body)).await?;
+                    }
+                    _ = ping.tick() => {
+                        if last_heard.elapsed() > SILENCE {
+                            return Err(lan_err("the other device went quiet"));
+                        }
+                        chan.send(&[PING]).await?;
+                        self.blob_next(engine, chan, &mut pull).await?;
+                    }
+                    _ = close.changed() => return Ok(()),
+                    _ = stop.changed() => return Ok(()),
                 }
-                _ = close.changed() => return Ok(()),
-                _ = stop.changed() => return Ok(()),
             }
         }
+        .await;
+        Lan::blob_release(engine, &mut pull);
+        result
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn handle(
         &self,
         engine: &Arc<Engine>,
         chan: &mut Channel,
         have: &mut HashMap<Vec<u8>, u64>,
+        pull: &mut files::Pull,
         peer: &[u8],
         me: &[u8],
         m: Vec<u8>,
@@ -685,6 +707,10 @@ impl Lan {
                 }
             }
             PING => {}
+            files::BLOB_WANT | files::BLOB_PART | files::BLOB_NONE => {
+                self.blob_message(engine, chan, pull, kind, body).await?;
+            }
+            // Unknown messages are from a newer version: ignored.
             _ => {}
         }
         let _ = peer;

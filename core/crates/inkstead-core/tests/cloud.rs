@@ -36,6 +36,8 @@ struct Fake {
     issued: Mutex<u64>,
     refreshes: Mutex<u64>,
     verifiers: Mutex<u64>,
+    /// Downloads per file name.
+    gets: Mutex<HashMap<String, u32>>,
 }
 
 type S = State<Arc<Fake>>;
@@ -397,6 +399,12 @@ async fn dropbox_download(State(fake): S, headers: HeaderMap) -> Response {
     }
     let path = api_arg(&headers)["path"].as_str().unwrap().to_owned();
     let name = path.trim_start_matches('/');
+    *fake
+        .gets
+        .lock()
+        .unwrap()
+        .entry(name.to_owned())
+        .or_default() += 1;
     match fake
         .id_of(name)
         .and_then(|id| fake.files.lock().unwrap().files.get(&id).cloned())
@@ -460,6 +468,7 @@ fn start_fake() -> (Arc<Fake>, String) {
         .route("/2/files/download", post(dropbox_download))
         .route("/2/files/upload", post(dropbox_upload))
         .route("/2/files/delete_v2", post(dropbox_delete))
+        .layer(axum::extract::DefaultBodyLimit::disable())
         .with_state(Arc::clone(&fake));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -629,6 +638,71 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
         a.read("Biology/Ribosomes.md").is_some()
     });
 
+    // Files travel through the folder too (SYN-18): a PDF with a
+    // highlight from A, an image from B.
+    let pdf =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/documents/text.pdf");
+    a.lib.import_file(pdf.to_str().unwrap(), "").unwrap();
+    // A build with PDFium built in but not found in tests cannot open it.
+    let pdf_ok = a.lib.open_document("text.pdf").is_ok();
+    if pdf_ok {
+        use inkstead_core::docann::AnnKind;
+        use inkstead_core::document::DocRect;
+        let doc = a.lib.open_document("text.pdf").unwrap();
+        doc.set_page_size(0, 595.28, 841.89);
+        doc.add_highlight(
+            AnnKind::Highlight,
+            Some(0),
+            &[DocRect {
+                x: 72.0,
+                y: 100.0,
+                width: 100.0,
+                height: 12.0,
+            }],
+            None,
+            "The cell".into(),
+            "yellow",
+            "From A".into(),
+        )
+        .unwrap();
+        doc.close().unwrap();
+    }
+    let want = fs::read(&pdf).unwrap();
+    wait_until("the PDF on B", 30_000, || {
+        fs::read(b.lib.root().join("text.pdf")).ok().as_deref() == Some(want.as_slice())
+    });
+    wait_until("its annotations on B", 10_000, || {
+        !pdf_ok || b.read("text.pdf.md").is_some_and(|m| m.contains("From A"))
+    });
+    assert!(
+        fake.names()
+            .iter()
+            .any(|n| n.contains("/blobs/") && n.ends_with("/done.json")),
+        "{:?}",
+        fake.names()
+    );
+    let src = tempfile::tempdir().unwrap();
+    let image: Vec<u8> = (0..70_000u32).map(|i| (i * 7 % 251) as u8).collect();
+    fs::write(src.path().join("Diagram.png"), &image).unwrap();
+    b.lib
+        .import_file(src.path().join("Diagram.png").to_str().unwrap(), "")
+        .unwrap();
+    wait_until("the image on A", 30_000, || {
+        fs::read(a.lib.root().join("Diagram.png")).ok().as_deref() == Some(image.as_slice())
+    });
+    // Each blob is in the folder once (B did not upload the PDF again).
+    let dones = fake
+        .names()
+        .into_iter()
+        .filter(|n| n.ends_with("/done.json"))
+        .count();
+    assert_eq!(dones, 2, "{:?}", fake.names());
+    assert_eq!(b.lib.blob_stats_for_test().2, 1);
+    assert_eq!(a.lib.blob_stats_for_test().2, 1);
+    if provider == CloudProvider::Dropbox {
+        big_file_resumes(&a, &b, fake);
+    }
+
     // The access tokens stop working: each device refreshes and goes on.
     let refreshes = *fake.refreshes.lock().unwrap();
     fake.expire_tokens();
@@ -648,6 +722,39 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
     b.lib.disable_cloud_sync(provider).unwrap();
     assert!(b.cloud_json().is_empty() || !b.cloud_json().contains("client-1"));
     assert!(fake.names().iter().any(|n| n.ends_with("/keys.bin")));
+}
+
+/// A big file goes in parts over several rounds; B goes offline halfway
+/// and, back online, goes on from where it stopped: no part is downloaded
+/// twice.
+fn big_file_resumes(a: &Device, b: &Device, fake: &Fake) {
+    Library::set_blob_parts_for_test(64 * 1024, 0);
+    let src = tempfile::tempdir().unwrap();
+    let big: Vec<u8> = (0..3_000_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    fs::write(src.path().join("Scan.pdf"), &big).unwrap();
+    a.lib
+        .import_file(src.path().join("Scan.pdf").to_str().unwrap(), "")
+        .unwrap();
+    wait_until("part of the file on B", 30_000, || {
+        b.lib.blob_partial_bytes_for_test() > 0
+    });
+    b.lib.set_online(false);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(b.read("Scan.pdf").is_none() || b.lib.blob_partial_bytes_for_test() == 0);
+    b.lib.set_online(true);
+    wait_until("the whole file on B", 60_000, || {
+        fs::read(b.lib.root().join("Scan.pdf")).ok().as_deref() == Some(big.as_slice())
+    });
+    Library::set_blob_parts_for_test(0, 0);
+    let gets = fake.gets.lock().unwrap();
+    let parts: Vec<(&String, &u32)> = gets
+        .iter()
+        .filter(|(n, _)| n.ends_with(".bin") && n.contains("/blobs/"))
+        .collect();
+    assert!(parts.len() > 40, "{}", parts.len());
+    assert!(parts.iter().all(|(_, n)| **n == 1), "{parts:?}");
 }
 
 #[test]
