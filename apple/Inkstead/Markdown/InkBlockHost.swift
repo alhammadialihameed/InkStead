@@ -2,8 +2,8 @@
 
 import SwiftUI
 
-/// What a handwriting block editor gets (MD-18). The library is the
-/// editor's current one.
+/// What a handwriting block editor gets (MD-18), besides the library of the
+/// note's editor.
 struct InkBlockRequest: Hashable {
     var notePath: String
     var svgPath: String
@@ -20,11 +20,12 @@ struct InkBlockRequest: Hashable {
 enum InkBlockHost {
     /// Makes the editor for one block: a full-width canvas where the pen draws
     /// and a finger scrolls the note.
-    static var makeEditor: ((InkBlockRequest) -> AnyView)?
+    static var makeEditor: ((InkBlockRequest, LibraryBackend) -> AnyView)?
 
-    /// Creates a block for the note at this path and returns the embed line
-    /// to insert (a wikilink or a Markdown link, per the vault's settings).
-    static var create: ((String) throws -> String)?
+    /// Creates a block for the note at this path in this library and returns
+    /// the embed line to insert (a wikilink or a Markdown link, per the
+    /// vault's settings).
+    static var create: ((String, LibraryBackend) throws -> String)?
 
     static var canCreate: Bool { create != nil }
 }

@@ -333,6 +333,17 @@ final class LibraryStore {
         return renamed
     }
 
+    /// A new note that kept its "Untitled" name takes its first heading as
+    /// its name when its editor closes.
+    func nameFromHeading(_ path: String) {
+        guard let backend, let renamed = try? backend.titleFromHeading(path, untitled: L10n.tr("Untitled")) else { return }
+        MarkdownEditorModel.moveStoredMode(from: path, to: renamed.path)
+        RecentActivity.move(from: path, to: renamed.path)
+        if presentedPath == path { presentedPath = renamed.path }
+        lastMove = PathChange(from: path, to: renamed.path)
+        changed()
+    }
+
     @discardableResult
     func move(_ entry: LibraryEntry, to folder: String) -> LibraryEntry? {
         guard entry.parent != folder else { return entry }

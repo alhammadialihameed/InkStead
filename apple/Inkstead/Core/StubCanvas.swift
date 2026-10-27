@@ -663,6 +663,14 @@ extension StubPageBackend: CanvasPageBackend {
         }
     }
 
+    func toggleCheckbox(_ id: String) throws -> InkPageChange {
+        let checked = try locked {
+            guard let object = store.objects.first(where: { $0.id == id }) else { throw StubError.notFound(id) }
+            return object.bool("checked") ?? false
+        }
+        return try updateObject(id, patch: InkObject.patch(["checked": !checked]))
+    }
+
     func editObjectText(_ id: String, cell: String?, start: Int, length: Int, text: String) throws {
         try locked {
             guard let index = store.objects.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
