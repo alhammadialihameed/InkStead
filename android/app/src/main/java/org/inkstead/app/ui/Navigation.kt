@@ -22,6 +22,9 @@ sealed interface Place {
     data object Tasks : Place
     data object Trash : Place
 
+    /** M6: Today, todo.txt and calendar.txt ([view] is "today", "todo" or "calendar"). */
+    data class Knowledge(val view: String) : Place
+
     fun encode(): String = when (this) {
         is Folder -> "folder:$path"
         is Tag -> "tag:$tag"
@@ -33,6 +36,7 @@ sealed interface Place {
         Study -> "study"
         Tasks -> "tasks"
         Trash -> "trash"
+        is Knowledge -> "kb:$view"
     }
 
     companion object {
@@ -42,6 +46,7 @@ sealed interface Place {
             value == null -> AllNotes
             value.startsWith("folder:") -> Folder(value.removePrefix("folder:"))
             value.startsWith("tag:") -> Tag(value.removePrefix("tag:"))
+            value.startsWith("kb:") -> Knowledge(value.removePrefix("kb:"))
             else -> when (value) {
                 "search" -> Search
                 "recent" -> Recent
@@ -71,11 +76,15 @@ sealed interface OpenDoc {
     /** A PDF or EPUB; [page] is the PDF page to open, counted from 0 (from `#page=N`). */
     data class Document(val path: String, val page: Int? = null) : OpenDoc
 
+    /** M6: a database view, todo.txt, calendar.txt or a slide show ([kind] base, todo, calendar, slides). */
+    data class Knowledge(val kind: String, val path: String) : OpenDoc
+
     fun encode(): String = when (this) {
         // Ids never contain "|"; the path goes last because it may contain anything.
         is Notebook -> if (path.isEmpty() && pageId == null) "notebook:$id" else "notebook:$id|${pageId ?: ""}|$path"
         is Note -> "note:${line ?: ""}:$path"
         is Document -> "document:${page ?: ""}:$path"
+        is Knowledge -> "kb:$kind:$path"
     }
 
     companion object {
@@ -94,6 +103,10 @@ sealed interface OpenDoc {
                 val rest = value.removePrefix("note:")
                 val line = rest.substringBefore(':').toIntOrNull()
                 Note(rest.substringAfter(':'), line)
+            }
+            value.startsWith("kb:") -> {
+                val rest = value.removePrefix("kb:")
+                Knowledge(rest.substringBefore(':'), rest.substringAfter(':'))
             }
             value.startsWith("document:") -> {
                 val rest = value.removePrefix("document:")

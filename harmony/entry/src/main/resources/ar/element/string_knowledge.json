@@ -1,0 +1,732 @@
+{
+  "string": [
+    {
+      "name": "kn_add",
+      "value": "إضافة"
+    },
+    {
+      "name": "kn_all_tasks",
+      "value": "كل المهام"
+    },
+    {
+      "name": "kn_archive_done",
+      "value": "نقل المهام المنجزة إلى done.txt"
+    },
+    {
+      "name": "kn_archived",
+      "value": "نُقلت %d مهام إلى done.txt"
+    },
+    {
+      "name": "kn_back",
+      "value": "رجوع"
+    },
+    {
+      "name": "kn_back_to_today",
+      "value": "العودة إلى اليوم"
+    },
+    {
+      "name": "kn_base_layout",
+      "value": "التخطيط"
+    },
+    {
+      "name": "kn_base_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "kn_base_scope",
+      "value": "الملاحظات من"
+    },
+    {
+      "name": "kn_base_unsupported",
+      "value": "هذا النوع من العروض غير مدعوم بعد. يبقى الملف كما هو."
+    },
+    {
+      "name": "kn_by_context",
+      "value": "السياق"
+    },
+    {
+      "name": "kn_by_due",
+      "value": "تاريخ الاستحقاق"
+    },
+    {
+      "name": "kn_by_file",
+      "value": "الملف"
+    },
+    {
+      "name": "kn_by_priority",
+      "value": "الأولوية"
+    },
+    {
+      "name": "kn_by_project",
+      "value": "المشروع"
+    },
+    {
+      "name": "kn_calendar",
+      "value": "calendar.txt"
+    },
+    {
+      "name": "kn_calendar_hint",
+      "value": "أضف إلى هذا اليوم، مثل 14:00 طبيب الأسنان"
+    },
+    {
+      "name": "kn_calendar_unsorted",
+      "value": "بعض الأيام ليست بالترتيب أو مكررة."
+    },
+    {
+      "name": "kn_card_description",
+      "value": "اكتب بالقلم أو بلوحة المفاتيح أو افتح ملاحظة اليوم بلمسة واحدة"
+    },
+    {
+      "name": "kn_card_label",
+      "value": "تدوين سريع"
+    },
+    {
+      "name": "kn_card_title",
+      "value": "Inkstead"
+    },
+    {
+      "name": "kn_card_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "kn_card_type",
+      "value": "كتابة"
+    },
+    {
+      "name": "kn_card_write",
+      "value": "بالقلم"
+    },
+    {
+      "name": "kn_clear_filters",
+      "value": "مسح عوامل التصفية"
+    },
+    {
+      "name": "kn_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "kn_completed",
+      "value": "مكتملة"
+    },
+    {
+      "name": "kn_continue",
+      "value": "متابعة"
+    },
+    {
+      "name": "kn_copied",
+      "value": "تم النسخ"
+    },
+    {
+      "name": "kn_copy_code",
+      "value": "نسخ الشيفرة"
+    },
+    {
+      "name": "kn_create",
+      "value": "إنشاء"
+    },
+    {
+      "name": "kn_create_daily",
+      "value": "إنشاء ملاحظة اليوم"
+    },
+    {
+      "name": "kn_daily_note",
+      "value": "ملاحظة اليوم"
+    },
+    {
+      "name": "kn_delete_view",
+      "value": "حذف العرض"
+    },
+    {
+      "name": "kn_dismiss",
+      "value": "تجاهل"
+    },
+    {
+      "name": "kn_done",
+      "value": "تم"
+    },
+    {
+      "name": "kn_due",
+      "value": "الاستحقاق"
+    },
+    {
+      "name": "kn_edit_dates",
+      "value": "تغيير التواريخ"
+    },
+    {
+      "name": "kn_export_pdf",
+      "value": "تصدير بصيغة PDF"
+    },
+    {
+      "name": "kn_filters",
+      "value": "عوامل التصفية"
+    },
+    {
+      "name": "kn_folder",
+      "value": "المجلد"
+    },
+    {
+      "name": "kn_generate_year",
+      "value": "إضافة سنة"
+    },
+    {
+      "name": "kn_generate_year_n",
+      "value": "إضافة أيام سنة %d"
+    },
+    {
+      "name": "kn_group_by",
+      "value": "التجميع حسب"
+    },
+    {
+      "name": "kn_group_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "kn_group_next7",
+      "value": "الأيام السبعة القادمة"
+    },
+    {
+      "name": "kn_group_nodate",
+      "value": "بلا تاريخ"
+    },
+    {
+      "name": "kn_group_overdue",
+      "value": "متأخرة"
+    },
+    {
+      "name": "kn_group_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "kn_hide_future",
+      "value": "إخفاء المهام التي تبدأ لاحقًا"
+    },
+    {
+      "name": "kn_insert",
+      "value": "إدراج"
+    },
+    {
+      "name": "kn_insert_callout",
+      "value": "تنبيه"
+    },
+    {
+      "name": "kn_insert_code",
+      "value": "كتلة شيفرة"
+    },
+    {
+      "name": "kn_insert_columns",
+      "value": "أعمدة"
+    },
+    {
+      "name": "kn_insert_diagram",
+      "value": "مخطط"
+    },
+    {
+      "name": "kn_insert_ink",
+      "value": "رسم بالحبر"
+    },
+    {
+      "name": "kn_insert_math",
+      "value": "معادلة"
+    },
+    {
+      "name": "kn_insert_template",
+      "value": "إدراج قالب"
+    },
+    {
+      "name": "kn_insert_today",
+      "value": "تاريخ اليوم"
+    },
+    {
+      "name": "kn_later",
+      "value": "لاحقًا"
+    },
+    {
+      "name": "kn_layout_board",
+      "value": "لوحة"
+    },
+    {
+      "name": "kn_layout_table",
+      "value": "جدول"
+    },
+    {
+      "name": "kn_list",
+      "value": "قائمة"
+    },
+    {
+      "name": "kn_missed_reminders",
+      "value": "انطلقت %d تذكيرات أثناء إغلاق التطبيق"
+    },
+    {
+      "name": "kn_month",
+      "value": "الشهر"
+    },
+    {
+      "name": "kn_month_calendar",
+      "value": "الشهر"
+    },
+    {
+      "name": "kn_new_base",
+      "value": "عرض قاعدة بيانات جديد"
+    },
+    {
+      "name": "kn_new_base_hint",
+      "value": "جدول أو لوحة لملاحظاتك"
+    },
+    {
+      "name": "kn_new_card",
+      "value": "بطاقة جديدة"
+    },
+    {
+      "name": "kn_new_checklist",
+      "value": "قائمة تحقق جديدة"
+    },
+    {
+      "name": "kn_new_checklist_hint",
+      "value": "ملاحظة فيها مهام للتأشير عليها"
+    },
+    {
+      "name": "kn_new_from_template",
+      "value": "ملاحظة جديدة من قالب"
+    },
+    {
+      "name": "kn_new_from_template_hint",
+      "value": "ابدأ من أحد قوالبك"
+    },
+    {
+      "name": "kn_new_note_title",
+      "value": "عنوان الملاحظة الجديدة"
+    },
+    {
+      "name": "kn_new_task_hint",
+      "value": "مهمة جديدة، مثل الاتصال بسامي غدًا"
+    },
+    {
+      "name": "kn_next_daily",
+      "value": "ملاحظة اليوم التالية"
+    },
+    {
+      "name": "kn_next_day",
+      "value": "اليوم التالي"
+    },
+    {
+      "name": "kn_next_month",
+      "value": "الشهر التالي"
+    },
+    {
+      "name": "kn_next_slide",
+      "value": "الشريحة التالية"
+    },
+    {
+      "name": "kn_no_date",
+      "value": "بلا تاريخ"
+    },
+    {
+      "name": "kn_no_earlier_daily",
+      "value": "لا توجد ملاحظة يوم أقدم"
+    },
+    {
+      "name": "kn_no_later_daily",
+      "value": "لا توجد ملاحظة يوم أحدث"
+    },
+    {
+      "name": "kn_no_tasks",
+      "value": "لا مهام بعد. أضف واحدة في الأعلى أو أشّر على مربع في أي ملاحظة."
+    },
+    {
+      "name": "kn_no_tasks_view",
+      "value": "لا شيء يطابق هذا العرض."
+    },
+    {
+      "name": "kn_no_templates",
+      "value": "لا قوالب في %s بعد. ضع ملاحظة هناك لتستخدمها قالبًا."
+    },
+    {
+      "name": "kn_none",
+      "value": "بلا"
+    },
+    {
+      "name": "kn_notebook_read_only",
+      "value": "تُعدَّل مهام الدفاتر من داخل الدفتر نفسه."
+    },
+    {
+      "name": "kn_notes_hidden",
+      "value": "الملاحظات مخفية أثناء مشاركة الشاشة."
+    },
+    {
+      "name": "kn_nothing_planned",
+      "value": "لا شيء مخطط"
+    },
+    {
+      "name": "kn_notifications_off",
+      "value": "الإشعارات متوقفة، لذا لن تظهر التذكيرات."
+    },
+    {
+      "name": "kn_open_daily",
+      "value": "فتح ملاحظة اليوم"
+    },
+    {
+      "name": "kn_open_source",
+      "value": "فتح الملاحظة"
+    },
+    {
+      "name": "kn_pdf_saved",
+      "value": "حُفظ باسم %s"
+    },
+    {
+      "name": "kn_planned",
+      "value": "المخطط"
+    },
+    {
+      "name": "kn_present",
+      "value": "عرض تقديمي"
+    },
+    {
+      "name": "kn_presenter_view",
+      "value": "عرض المقدّم"
+    },
+    {
+      "name": "kn_previous_daily",
+      "value": "ملاحظة اليوم السابقة"
+    },
+    {
+      "name": "kn_previous_day",
+      "value": "اليوم السابق"
+    },
+    {
+      "name": "kn_previous_month",
+      "value": "الشهر السابق"
+    },
+    {
+      "name": "kn_previous_slide",
+      "value": "الشريحة السابقة"
+    },
+    {
+      "name": "kn_priority",
+      "value": "الأولوية"
+    },
+    {
+      "name": "kn_priority_high",
+      "value": "عالية"
+    },
+    {
+      "name": "kn_priority_low",
+      "value": "منخفضة"
+    },
+    {
+      "name": "kn_priority_medium",
+      "value": "متوسطة"
+    },
+    {
+      "name": "kn_priority_none",
+      "value": "بلا"
+    },
+    {
+      "name": "kn_quick_evening",
+      "value": "هذا المساء"
+    },
+    {
+      "name": "kn_quick_in10",
+      "value": "بعد 10 دقائق"
+    },
+    {
+      "name": "kn_quick_nextweek",
+      "value": "الأسبوع القادم"
+    },
+    {
+      "name": "kn_quick_tomorrow",
+      "value": "غدًا"
+    },
+    {
+      "name": "kn_reminder",
+      "value": "تذكير"
+    },
+    {
+      "name": "kn_repeat",
+      "value": "التكرار"
+    },
+    {
+      "name": "kn_repeat_custom",
+      "value": "غير ذلك، مثل كل أسبوعين"
+    },
+    {
+      "name": "kn_repeat_daily",
+      "value": "يوميًا"
+    },
+    {
+      "name": "kn_repeat_monthly",
+      "value": "شهريًا"
+    },
+    {
+      "name": "kn_repeat_never",
+      "value": "أبدًا"
+    },
+    {
+      "name": "kn_repeat_weekly",
+      "value": "أسبوعيًا"
+    },
+    {
+      "name": "kn_repeat_yearly",
+      "value": "سنويًا"
+    },
+    {
+      "name": "kn_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "kn_save_view",
+      "value": "حفظ كعرض"
+    },
+    {
+      "name": "kn_scope_all",
+      "value": "المكتبة كلها"
+    },
+    {
+      "name": "kn_scope_folder",
+      "value": "هذا المجلد"
+    },
+    {
+      "name": "kn_search_templates",
+      "value": "البحث في القوالب"
+    },
+    {
+      "name": "kn_set_arabic_digits",
+      "value": "أرقام عربية مشرقية في التواريخ"
+    },
+    {
+      "name": "kn_set_calendar_reminders",
+      "value": "ذكّرني بالمواعيد ذات الوقت"
+    },
+    {
+      "name": "kn_set_capture",
+      "value": "التدوين السريع"
+    },
+    {
+      "name": "kn_set_creation_date",
+      "value": "إضافة تاريخ الإنشاء"
+    },
+    {
+      "name": "kn_set_daily",
+      "value": "ملاحظات اليوم"
+    },
+    {
+      "name": "kn_set_date_format",
+      "value": "صيغة التاريخ"
+    },
+    {
+      "name": "kn_set_done_file",
+      "value": "ملف المهام المنجزة"
+    },
+    {
+      "name": "kn_set_file",
+      "value": "الملف"
+    },
+    {
+      "name": "kn_set_folder",
+      "value": "المجلد"
+    },
+    {
+      "name": "kn_set_hide_future",
+      "value": "إخفاء المهام التي تبدأ لاحقًا"
+    },
+    {
+      "name": "kn_set_hijri",
+      "value": "إظهار التاريخ الهجري"
+    },
+    {
+      "name": "kn_set_ink_block_top",
+      "value": "البدء بمساحة رسم"
+    },
+    {
+      "name": "kn_set_ink_fade",
+      "value": "يختفي الحبر المؤقت بعد (ثوانٍ)"
+    },
+    {
+      "name": "kn_set_lead_minutes",
+      "value": "الدقائق قبل الموعد"
+    },
+    {
+      "name": "kn_set_line_numbers",
+      "value": "أرقام الأسطر في الشيفرة"
+    },
+    {
+      "name": "kn_set_live_blocks",
+      "value": "إظهار الكتل كما ستبدو"
+    },
+    {
+      "name": "kn_set_markdown_blocks",
+      "value": "التنبيهات والشيفرة والمعادلات والمخططات"
+    },
+    {
+      "name": "kn_set_move_checked",
+      "value": "نقل البنود المؤشَّر عليها إلى النهاية"
+    },
+    {
+      "name": "kn_set_name_format",
+      "value": "صيغة الاسم"
+    },
+    {
+      "name": "kn_set_natural_dates",
+      "value": "فهم التواريخ أثناء الكتابة"
+    },
+    {
+      "name": "kn_set_open_on_launch",
+      "value": "فتح ملاحظة اليوم عند التشغيل"
+    },
+    {
+      "name": "kn_set_remind_due",
+      "value": "ذكّرني في تاريخ الاستحقاق"
+    },
+    {
+      "name": "kn_set_reminder_time",
+      "value": "وقت التذكير الافتراضي"
+    },
+    {
+      "name": "kn_set_render_diagrams",
+      "value": "رسم مخططات Mermaid"
+    },
+    {
+      "name": "kn_set_render_math",
+      "value": "تنضيد المعادلات"
+    },
+    {
+      "name": "kn_set_slides",
+      "value": "الشرائح"
+    },
+    {
+      "name": "kn_set_stack_columns",
+      "value": "تكديس الأعمدة على الشاشات الضيقة"
+    },
+    {
+      "name": "kn_set_syntax_dataview",
+      "value": "Dataview ([due:: 2026-10-27])"
+    },
+    {
+      "name": "kn_set_syntax_emoji",
+      "value": "إضافة Tasks (📅 2026-10-27)"
+    },
+    {
+      "name": "kn_set_task_syntax",
+      "value": "كتابة تواريخ المهام بصيغة"
+    },
+    {
+      "name": "kn_set_tasks",
+      "value": "المهام"
+    },
+    {
+      "name": "kn_set_template",
+      "value": "القالب"
+    },
+    {
+      "name": "kn_set_templates",
+      "value": "القوالب"
+    },
+    {
+      "name": "kn_set_time_format",
+      "value": "صيغة الوقت"
+    },
+    {
+      "name": "kn_shortcut_note",
+      "value": "ملاحظة جديدة"
+    },
+    {
+      "name": "kn_shortcut_today",
+      "value": "ملاحظة اليوم"
+    },
+    {
+      "name": "kn_shortcut_write",
+      "value": "الكتابة باليد"
+    },
+    {
+      "name": "kn_show_done",
+      "value": "إظهار المهام المنجزة"
+    },
+    {
+      "name": "kn_sort_merge",
+      "value": "ترتيب ودمج"
+    },
+    {
+      "name": "kn_sort_priority",
+      "value": "الترتيب حسب الأولوية"
+    },
+    {
+      "name": "kn_source_markdown",
+      "value": "الملاحظات"
+    },
+    {
+      "name": "kn_source_notebooks",
+      "value": "الدفاتر"
+    },
+    {
+      "name": "kn_source_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_sources",
+      "value": "المصدر"
+    },
+    {
+      "name": "kn_speaker_notes",
+      "value": "ملاحظات المتحدث"
+    },
+    {
+      "name": "kn_tag",
+      "value": "الوسم"
+    },
+    {
+      "name": "kn_tags",
+      "value": "الوسوم"
+    },
+    {
+      "name": "kn_task_dates",
+      "value": "تاريخ المهمة"
+    },
+    {
+      "name": "kn_tasks_due",
+      "value": "المهام المستحقة"
+    },
+    {
+      "name": "kn_temporary_ink",
+      "value": "حبر مؤقت"
+    },
+    {
+      "name": "kn_text",
+      "value": "نص"
+    },
+    {
+      "name": "kn_todo",
+      "value": "todo.txt"
+    },
+    {
+      "name": "kn_todo_empty",
+      "value": "لا شيء هنا. أضف مهمة في الأسفل."
+    },
+    {
+      "name": "kn_todo_hint",
+      "value": "(A) مهمة +مشروع @سياق due:2026-11-01"
+    },
+    {
+      "name": "kn_turn_on",
+      "value": "تشغيل"
+    },
+    {
+      "name": "kn_untitled",
+      "value": "بلا عنوان"
+    },
+    {
+      "name": "kn_use_date",
+      "value": "استخدام %s"
+    },
+    {
+      "name": "kn_view_name",
+      "value": "اسم العرض"
+    },
+    {
+      "name": "kn_week",
+      "value": "الأسبوع"
+    },
+    {
+      "name": "kn_year_generated",
+      "value": "أُضيفت أيام سنة %d"
+    }
+  ]
+}

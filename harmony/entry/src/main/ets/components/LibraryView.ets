@@ -17,6 +17,7 @@ import { ReadingFont } from '../design/ReadingFont';
 import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
+import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
@@ -96,6 +97,8 @@ export struct LibraryView {
   @State webImportUrl: string = '';
   /** DOC-12: print the whole page (web view PDF) instead of the core's text PDF. */
   @State webImportFull: boolean = false;
+  /** M6 "+" entries: 'checklist', 'template' or 'base' while its sheet is open. */
+  @State knowledgeAction: string = '';
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -205,6 +208,20 @@ export struct LibraryView {
           onDone: (text: string) => this.startWebImport(text),
           onCancel: () => {
             this.webPromptOpen = false;
+          }
+        })
+      }
+
+      if (this.knowledgeAction.length > 0) {
+        KnowledgeNewItem({
+          action: this.knowledgeAction,
+          parent: this.folderPath,
+          onDone: (item: LibraryItem) => {
+            this.knowledgeAction = '';
+            this.onOpenItem(item);
+          },
+          onCancel: () => {
+            this.knowledgeAction = '';
           }
         })
       }
@@ -369,6 +386,18 @@ export struct LibraryView {
         .onClick(() => {
           this.webImportFull = true;
           this.webPromptOpen = true;
+        })
+      MenuItem({ content: $r('app.string.kn_new_checklist'), labelInfo: $r('app.string.kn_new_checklist_hint') })
+        .onClick(() => {
+          this.knowledgeAction = 'checklist';
+        })
+      MenuItem({ content: $r('app.string.kn_new_from_template'), labelInfo: $r('app.string.kn_new_from_template_hint') })
+        .onClick(() => {
+          this.knowledgeAction = 'template';
+        })
+      MenuItem({ content: $r('app.string.kn_new_base'), labelInfo: $r('app.string.kn_new_base_hint') })
+        .onClick(() => {
+          this.knowledgeAction = 'base';
         })
     }
   }

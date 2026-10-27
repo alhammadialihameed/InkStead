@@ -119,6 +119,7 @@ struct MarkdownEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var showsOutline = false
     /// The reading view has drawn its first page.
@@ -132,6 +133,13 @@ struct MarkdownEditorView: View {
     @State private var renameText = ""
     @State private var moving: LibraryEntry?
     @State private var tagSheet: String?
+    // M6
+    @State private var showsTemplates = false
+    @State private var showsTaskDate = false
+    @State private var presenting = false
+    @State private var baseSource: String?
+    /// Bumped when the render service filled the cache, so the reading view is built again.
+    @State private var renderRevision = 0
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -144,7 +152,9 @@ struct MarkdownEditorView: View {
                 onInfo: { showsInfo.toggle() },
                 onRename: { renameText = model.title; renaming = true },
                 onMove: { model.saveNow(); moving = try? model.library.item(model.path) },
-                onDelete: deleteNote
+                onDelete: deleteNote,
+                onPresent: { model.saveNow(); presenting = true },
+                onTemplate: { showsTemplates = true }
             )
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
@@ -208,6 +218,46 @@ struct MarkdownEditorView: View {
         } message: {
             Text(verbatim: model.errorMessage ?? "")
         }
+        .sheet(isPresented: $showsTemplates) {
+            TemplatePickerSheet(library: model.library, title: model.title, folder: LibraryPath.parent(model.path)) { choice in
+                if model.mode == .reading { model.setMode(.live) }
+                model.insertTemplateText(choice.result)
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        .sheet(isPresented: $showsTaskDate) {
+            TaskDateSheet(fields: model.currentTaskLine?.task.fields ?? TaskFieldValues()) { fields in
+                model.setFieldsOnCurrentTask(fields)
+            }
+            .inkThemed()
+        }
+        .fullScreenCover(isPresented: $presenting) {
+            SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
+                .inkThemed()
+        }
+        .sheet(item: Binding(get: { baseSource.map(BaseSheetItem.init) }, set: { baseSource = $0?.source })) { item in
+            NavigationStack {
+                BaseScreen(library: model.library, source: item.source) { path in
+                    baseSource = nil
+                    openPath(path, heading: nil)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { baseSource = nil } label: { Text(k: "Done") }
+                    }
+                }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        // Cmd-T inserts a template (MD-11 step 2).
+        .background {
+            Button { showsTemplates = true } label: { EmptyView() }
+                .keyboardShortcut("t", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -231,8 +281,9 @@ struct MarkdownEditorView: View {
                     .allowsHitTesting(model.mode != .reading)
             }
             if model.mode == .reading {
+                let html = readingHTML
                 ReadingView(
-                    html: model.library.markdownHTML(model.text, notePath: model.path),
+                    html: html,
                     colors: colors,
                     isRightToLeft: layoutDirection == .rightToLeft,
                     onOpenLink: open,
@@ -240,6 +291,13 @@ struct MarkdownEditorView: View {
                     onReady: { readingReady = true }
                 )
                 .libraryToast(store)
+                .task(id: html.hashValue) {
+                    // Formulas and diagrams the cache doesn't have yet (MD-13, MD-14).
+                    let pending = ReadingRender.pending(in: html)
+                    if await ReadingRender.fill(pending, library: model.library), !Task.isCancelled {
+                        renderRevision += 1
+                    }
+                }
             }
         }
         .onChange(of: model.mode, initial: true) { _, mode in
@@ -255,6 +313,10 @@ struct MarkdownEditorView: View {
     @ViewBuilder
     private var textEditor: some View {
                 VStack(spacing: 0) {
+                    if DailyNoteBar.applies(to: model.path) {
+                        DailyNoteBar(model: model, onOpenNote: onOpenNote)
+                            .padding(.top, Tokens.Spacing.s2)
+                    }
                     if model.mode == .live, !model.properties.isEmpty {
                         PropertiesStrip(properties: model.properties) { showsInfo = true }
                             .padding(.horizontal, Tokens.Spacing.s6)
@@ -266,7 +328,9 @@ struct MarkdownEditorView: View {
                         revealRevision: model.revealRevision,
                         mode: model.mode == .reading ? lastEditMode : model.mode,
                         colors: colors,
-                        onOpenLink: open
+                        onOpenLink: open,
+                        onOpenBase: { baseSource = $0 },
+                        onOpenPath: { openPath($0, heading: nil) }
                     )
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
@@ -279,13 +343,27 @@ struct MarkdownEditorView: View {
                         if model.linkQuery != nil {
                             LinkPicker(model: model)
                                 .transition(.move(edge: .bottom).combined(with: .opacity))
+                        } else if let suggestion = model.dateSuggestion {
+                            DateSuggestionChip(match: suggestion.match, onAccept: model.acceptDateSuggestion,
+                                               onDismiss: model.dismissDateSuggestion)
                         }
-                        FormattingBar(model: model)
+                        FormattingBar(model: model, onTemplate: { showsTemplates = true },
+                                      onTaskDate: { showsTaskDate = true })
                     }
                     .padding(.horizontal, Tokens.Spacing.s3)
                     .padding(.bottom, Tokens.Spacing.s2)
                     .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.linkQuery == nil)
                 }
+    }
+
+    private var readingHTML: String {
+        _ = renderRevision
+        // Diagrams are cached per theme, so the dark reading view gets dark ones.
+        if let themed = model.library.knowledge?.markdownHTML(model.text, notePath: model.path,
+                                                              theme: colorScheme == .dark ? "dark" : "light") {
+            return themed
+        }
+        return model.library.markdownHTML(model.text, notePath: model.path)
     }
 
     private func reveal(_ range: NSRange) {
@@ -360,6 +438,11 @@ struct MarkdownEditorView: View {
     }
 }
 
+private struct BaseSheetItem: Identifiable {
+    let source: String
+    var id: String { source }
+}
+
 private struct TagSheetItem: Identifiable {
     let tag: String
     var id: String { tag }
@@ -382,6 +465,8 @@ private struct MarkdownTitleBar: View {
     let onRename: () -> Void
     let onMove: () -> Void
     let onDelete: () -> Void
+    let onPresent: () -> Void
+    let onTemplate: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -453,6 +538,9 @@ private struct MarkdownTitleBar: View {
                 }
                 Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
                 Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                Divider()
+                Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
+                Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
                 Divider()
                 Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
             } label: {
@@ -546,6 +634,8 @@ private struct TitleBarButton<Content: View>: View {
 /// highlight, code, link, wikilink, task, lists and quote.
 private struct FormattingBar: View {
     let model: MarkdownEditorModel
+    var onTemplate: () -> Void = {}
+    var onTaskDate: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
 
@@ -566,6 +656,20 @@ private struct FormattingBar: View {
                 button(.bullet, Text("Bulleted list")) { Image(systemName: "list.bullet") }
                 button(.numbered, Text("Numbered list")) { Image(systemName: "list.number") }
                 button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
+                divider
+                // Date and reminder for the task on the cursor's line (LRN-01 step 3).
+                if model.currentTaskLine != nil {
+                    Button(action: onTaskDate) {
+                        Image(systemName: "calendar.badge.clock")
+                            .foregroundStyle(colors.onSurface)
+                            .frame(minWidth: 40, minHeight: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(k: "Date and reminder"))
+                    .accessibilityIdentifier("format.taskDate")
+                }
+                InsertBlockMenu(model: model, onTemplate: onTemplate)
             }
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.vertical, 6)

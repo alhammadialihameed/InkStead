@@ -71,7 +71,18 @@ export struct PhoneFrame {
                   this.currentTab = NOTES_TAB;
                 }
               })
-              PlaceholderView()
+              if (tab.id === 'today' || tab.id === 'tasks') {
+                PlaceContent({
+                  place: tab.id,
+                  folderPath: $folderPath,
+                  selectedTag: $selectedTag,
+                  columns: this.columns,
+                  onOpenItem: this.onOpenItem,
+                  onOpenHit: this.onOpenHit
+                })
+              } else {
+                PlaceholderView()
+              }
             }
           }
           .width('100%')

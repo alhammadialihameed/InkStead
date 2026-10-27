@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import org.inkstead.app.library.MarkdownEditing
+import org.inkstead.app.library.TextEdit
+
+/**
+ * The formatting bar's M6 inserts: callouts, formulas, columns, code blocks and handwriting
+ * blocks. Each takes the text with its selection and returns the new text and cursor. Blocks
+ * go on lines of their own, so they never join the paragraph around them.
+ */
+object BlockInsert {
+    private val TextEdit.collapsed: Boolean get() = selStart == selEnd
+
+    /** Puts [block] on its own lines at the cursor (replacing the selection); [cursor] is inside [block]. */
+    fun block(edit: TextEdit, block: String, cursor: Int): TextEdit {
+        val text = edit.text
+        val start = edit.selMin
+        val end = edit.selMax
+        val before = if (start > 0 && text[start - 1] != '\n') "\n" else ""
+        val after = if (end < text.length && text[end] != '\n') "\n" else ""
+        val out = text.substring(0, start) + before + block + after + text.substring(end)
+        return TextEdit(out, start + before.length + cursor)
+    }
+
+    /**
+     * A callout of [type]. With a selection, its lines become the body; without one, the cursor
+     * waits on the empty body line.
+     */
+    fun callout(edit: TextEdit, type: String): TextEdit {
+        val text = edit.text
+        if (!edit.collapsed) {
+            val last = if (edit.selMax > edit.selMin && text[edit.selMax - 1] == '\n') edit.selMax - 1 else edit.selMax
+            val ls = MarkdownEditing.lineStart(text, edit.selMin)
+            val le = MarkdownEditing.lineEnd(text, maxOf(edit.selMin, last))
+            val body = text.substring(ls, le).split('\n').joinToString("\n") { if (it.isEmpty()) ">" else "> $it" }
+            val header = "> [!$type]\n"
+            val out = text.substring(0, ls) + header + body + text.substring(le)
+            return TextEdit(out, ls + header.length + body.length)
+        }
+        val head = "> [!$type]\n> "
+        return block(edit, head, head.length)
+    }
+
+    /** A formula: `$…$` around a selection inside one line, else a `$$` block. */
+    fun math(edit: TextEdit): TextEdit {
+        val text = edit.text
+        val inner = text.substring(edit.selMin, edit.selMax)
+        if (!edit.collapsed && !inner.contains('\n')) {
+            val out = text.substring(0, edit.selMin) + "$" + inner + "$" + text.substring(edit.selMax)
+            return TextEdit(out, edit.selMin + 1, edit.selMin + 1 + inner.length)
+        }
+        return block(edit, "$$\n$inner\n$$", 3 + inner.length)
+    }
+
+    /** [n] columns of equal width (MD-17), the selection and the cursor in the first. */
+    fun columns(edit: TextEdit, n: Int): TextEdit {
+        val count = n.coerceIn(2, 4)
+        val first = edit.text.substring(edit.selMin, edit.selMax).trimEnd('\n')
+        val sb = StringBuilder(":::: {.columns}\n")
+        var cursor = 0
+        for (i in 0 until count) {
+            sb.append("::: {.column}\n")
+            if (i == 0) {
+                sb.append(first)
+                cursor = sb.length
+            }
+            sb.append("\n:::\n")
+        }
+        sb.append("::::")
+        return block(edit, sb.toString(), cursor)
+    }
+
+    /** A fenced code block in [lang]; a selection becomes its code. */
+    fun code(edit: TextEdit, lang: String): TextEdit {
+        val inner = edit.text.substring(edit.selMin, edit.selMax).trimEnd('\n')
+        val open = "```$lang\n"
+        return block(edit, "$open$inner\n```", open.length + inner.length)
+    }
+
+    /** A Mermaid diagram with a small start, so the preview shows something right away. */
+    fun mermaid(edit: TextEdit): TextEdit {
+        val open = "```mermaid\n"
+        val body = "flowchart LR\n  A --> B"
+        return block(edit, "$open$body\n```", open.length + body.length)
+    }
+
+    /** A handwriting block's embed line (from InkBlockHost.create), below the cursor's line. */
+    fun inkBlock(edit: TextEdit, embed: String): TextEdit =
+        block(TextEdit(edit.text, MarkdownEditing.lineEnd(edit.text, edit.selMax)), embed, embed.length)
+}

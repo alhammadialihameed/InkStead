@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.LibraryItem
+
+/**
+ * The M6 part of the core as the app sees it: the free functions here, the library calls in
+ * [KnowledgeLibrary]. [KnowledgeBridge] picks the native one (UniFFI) or [StubKnowledge].
+ *
+ * Calls can throw when a file cannot be read or written; the screens catch and show a message.
+ */
+interface KnowledgeCore {
+    val isNative: Boolean
+
+    /** Math, Mermaid, code, callouts, columns and other divs, bases, Dataview and ink blocks. */
+    fun markdownBlocks(text: String): List<MdBlock>
+
+    /** Highlights lines [firstLine] to [lastLine] (counted from 0, inclusive) of [code]. */
+    fun highlightCode(lang: String, code: String, dark: Boolean, firstLine: Int, lastLine: Int): List<CodeSpan>
+
+    fun codeLanguages(): List<String>
+
+    /** Renders an SVG (a Mermaid diagram) to PNG bytes at [scale] (1 = 1 px per SVG unit). */
+    fun svgToPng(svg: String, scale: Float): ByteArray
+
+    /** A Moment-style date [pattern] with month and day names in [lang] ("en", "nl", "ar"). */
+    fun formatDate(pattern: String, ms: Long, lang: String): String
+
+    fun parseNaturalDate(text: String, lang: String, nowMs: Long): NaturalDate?
+
+    fun todoSpans(text: String, today: String): List<TxtSpan>
+
+    fun calendarSpans(text: String, today: String): List<TxtSpan>
+
+    /** The M6 calls of an open library; [library] must come from the same core. */
+    fun library(library: InkLibraryHandle): KnowledgeLibrary
+}
+
+/** The M6 calls on an open library. Paths are library paths, as everywhere else. */
+interface KnowledgeLibrary {
+    // Render cache (app-private, Q-MD-3)
+
+    fun renderCacheGet(key: String): String?
+
+    fun renderCachePut(key: String, value: String)
+
+    // Callouts and KaTeX macros (synced settings, mirrored to .inkstead/*.json)
+
+    fun calloutTypes(): List<CalloutType>
+
+    fun setCustomCallouts(json: String)
+
+    /** The KaTeX macros as a JSON object, `{"\\R": "\\mathbb{R}"}`. */
+    fun katexMacros(): String
+
+    fun setKatexMacros(json: String)
+
+    // Templates and daily notes (MD-11, MD-12, MD-21)
+
+    fun templates(): List<LibraryItem>
+
+    fun expandTemplate(templatePath: String, ctx: TemplateContext): TemplateResult
+
+    fun createNoteFromTemplate(parent: String, title: String, templatePath: String, ctx: TemplateContext): LibraryItem
+
+    /**
+     * The note's whole new text with the template inserted at [at] (UTF-16) and its properties
+     * merged, with the cursor in that text. Nothing is written: apply the text to the open note.
+     * Prompts work as in [expandTemplate].
+     */
+    fun insertTemplate(notePath: String, at: Int, templatePath: String, ctx: TemplateContext): TemplateResult
+
+    /** Opens or creates the daily note for [date]; "" is today. */
+    fun dailyNote(date: String): LibraryItem
+
+    /** Days of [month] ("YYYY-MM") that have a daily note. */
+    fun dailyNoteDates(month: String): List<String>
+
+    fun adjacentDaily(path: String, step: Int): LibraryItem?
+
+    // Bases (MD-19)
+
+    /** [source] is a `.base` path or `note.md#<block index>`; [view] "" is the first view. */
+    fun baseQuery(source: String, view: String, offset: Int, limit: Int): BaseResult
+
+    fun setNoteProperty(path: String, key: String, value: String)
+
+    fun createNoteInGroup(source: String, view: String, group: String, title: String): LibraryItem
+
+    /** [scope] is "folder:<path>", "tag:<tag>" or "all". */
+    fun newBase(parent: String, name: String, scope: String): LibraryItem
+
+    // Tasks and reminders (LRN-01, LRN-02)
+
+    fun tasks(filter: TaskFilter): List<TaskItem>
+
+    fun setTaskDone(id: String, done: Boolean): TaskItem?
+
+    fun setTaskFields(id: String, fields: TaskFields)
+
+    /** "Later": writes the new reminder time into the file. */
+    fun snoozeTask(id: String, untilMs: Long)
+
+    fun reminders(fromMs: Long, limit: Int): List<Reminder>
+
+    // todo.txt (LRN-13)
+
+    fun todoAdd(path: String, text: String)
+
+    fun todoComplete(path: String, line: Int)
+
+    /** Moves completed tasks to [donePath]; returns how many. */
+    fun todoArchive(path: String, donePath: String): Int
+
+    // calendar.txt (LRN-14)
+
+    fun calendarDays(path: String, from: String, to: String): List<CalendarDay>
+
+    fun calendarAdd(path: String, date: String, text: String)
+
+    fun calendarGenerateYear(path: String, year: Int)
+
+    fun calendarSortMerge(path: String)
+
+    fun agenda(from: String, to: String): List<AgendaItem>
+
+    // Checklists (LRN-01)
+
+    fun newChecklist(parent: String, title: String): LibraryItem
+
+    /** Checks or unchecks the item on [line]; checked items move to the bottom. */
+    fun checklistToggle(path: String, line: Int)
+
+    // Slides (MD-20, LRN-12)
+
+    fun slides(notePath: String, text: String): SlideDeck
+
+    // Quick capture (ORG-14)
+
+    /** [kind] is "notebook" or "note"; [via] "widget", "lockscreen", "shortcut" or "stylus". */
+    fun quickCapture(kind: String, via: String): LibraryItem
+
+    // Handwriting blocks (MD-18)
+
+    fun inkBlockRefs(notePath: String, text: String): List<InkBlockRef>
+}

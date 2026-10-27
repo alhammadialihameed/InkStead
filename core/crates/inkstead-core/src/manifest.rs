@@ -278,6 +278,36 @@ impl Manifest {
         })
     }
 
+    /// M6: changes an entry's kind (a text file becoming a text document).
+    /// False when the entry is missing or already of that kind.
+    pub(crate) fn set_kind(&self, id: &ItemId, kind: ItemKind, origin_name: &str) -> bool {
+        let mut changed = false;
+        self.update(id, origin_name, |m, txn| {
+            if get_str(m, txn, "kind").as_deref() != Some(kind.as_str()) {
+                m.insert(txn, "kind", any_string(kind.as_str()));
+                changed = true;
+            }
+        });
+        changed
+    }
+
+    /// M6: an extra string field of an entry (`capturedVia`). Other
+    /// devices keep fields they do not know.
+    pub(crate) fn set_extra(&self, id: &ItemId, key: &str, value: &str, origin_name: &str) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            m.insert(txn, key, any_string(value));
+        })
+    }
+
+    /// M6: reads an extra string field of an entry.
+    pub fn extra(&self, id: &ItemId, key: &str) -> Option<String> {
+        let txn = self.state.doc.transact();
+        match self.entries.get(&txn, id.as_str())? {
+            Out::YMap(m) => get_str(&m, &txn, key),
+            _ => None,
+        }
+    }
+
     pub(crate) fn set_notebook(&self, id: &ItemId, notebook: &str, origin_name: &str) -> bool {
         self.update(id, origin_name, |m, txn| {
             if get_str(m, txn, "notebook").as_deref() != Some(notebook) {
@@ -436,7 +466,7 @@ pub fn disk_name(kind: ItemKind, name: &str) -> String {
             let stem = name.strip_suffix(".ink").unwrap_or(name);
             format!("{}.ink", safe(stem))
         }
-        ItemKind::Folder | ItemKind::File => safe(name),
+        ItemKind::Folder | ItemKind::File | ItemKind::Text => safe(name),
     }
 }
 

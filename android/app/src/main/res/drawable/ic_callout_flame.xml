@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Stand-in until design/icons has this icon (M6). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12 21c3.6 0 6-2.4 6-5.8 0-3.4-2.6-5.4-3.6-8.2-.5 2-1.6 3-2.6 3.4.4-2.6-.6-5.2-2.8-6.9.2 3-1.4 4.8-2.8 6.6C5.200 11.400 6 13.400 6 15.200 6 18.600 8.400 21 12 21z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.knowledge
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.tasks.MonthGrid
+import org.inkstead.app.tasks.Reminders
+import org.inkstead.app.tasks.TaskGroups
+import org.inkstead.app.tasks.TaskRow
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
+
+/*
+ * Daily notes (MD-12) and the Today place: today's note, what is due, today's calendar.txt
+ * entries, and a month of daily notes.
+ */
+
+/** The date of a daily note from its path, when it is one. */
+fun dailyDateOf(path: String, folder: String): LocalDate? {
+    if (folder.isNotEmpty() && !path.startsWith("$folder/")) return null
+    val name = LibraryPaths.fileName(path).removeSuffix(".md")
+    return runCatching { LocalDate.parse(name.take(10)) }.getOrNull()
+}
+
+/** Today: the daily note, what is due or overdue, the agenda, and the month. */
+@Composable
+fun TodayScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val today = LocalDate.now()
+    var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
+    var agenda by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
+    var month by remember { mutableStateOf(YearMonth.from(today)) }
+    var dates by remember { mutableStateOf<Set<LocalDate>>(emptySet()) }
+    var revision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(repository.revision, revision) {
+        runCatching {
+            repository.know {
+                tasks(TaskFilter()).filter { t -> TaskGroups.dateOf(t)?.let { !it.isAfter(today) } == true } to
+                    agenda(today.toString(), today.toString()).filter { it.source == "calendar" }
+            }
+        }.onSuccess { (t, a) ->
+            tasks = t
+            agenda = a
+        }
+    }
+    LaunchedEffect(month, repository.revision) {
+        dates = runCatching { repository.know { dailyNoteDates(month.toString()) } }.getOrDefault(emptyList())
+            .mapNotNull { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }.toSet()
+    }
+
+    fun openDaily(date: LocalDate) {
+        scope.launch {
+            runCatching { repository.know { dailyNote(if (date == today) "" else date.toString()) } }.onSuccess {
+                repository.changed()
+                onOpenPath(it.path, null)
+            }
+        }
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        modifier = modifier
+            .fillMaxSize()
+            .background(ink.surface)
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.s4)
+            .testTag("todayScreen"),
+    ) {
+        Text(
+            today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont),
+            color = ink.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        // Today's note.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 720.dp)
+                .background(ink.accentContainer, RoundedCornerShape(InkTokens.Radius.m))
+                .clickable(role = Role.Button) { openDaily(today) }
+                .padding(Spacing.s4)
+                .testTag("openDaily"),
+        ) {
+            Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onAccentContainer)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.titleSmall, color = ink.onAccentContainer)
+                Text(
+                    stringResource(if (today in dates) R.string.kb_daily_continue else R.string.kb_daily_start),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onAccentContainer,
+                )
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onAccentContainer)
+        }
+        // Due and overdue.
+        Column(Modifier.widthIn(max = 720.dp)) {
+            KbSectionHeader(stringResource(R.string.kb_due_today), tasks.size)
+            if (tasks.isEmpty()) {
+                Text(stringResource(R.string.kb_nothing_due), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4))
+            }
+            tasks.forEach { task ->
+                TaskRow(
+                    task = task,
+                    today = today,
+                    onToggle = {
+                        scope.launch {
+                            runCatching { repository.know { setTaskDone(task.id, !task.done) } }
+                            repository.changed()
+                            revision++
+                            Reminders.reschedule(context)
+                        }
+                    },
+                    onOpen = { onOpenPath(task.path, task.line) },
+                    onEdit = null,
+                )
+            }
+        }
+        if (agenda.isNotEmpty()) {
+            Column(Modifier.widthIn(max = 720.dp)) {
+                KbSectionHeader(stringResource(R.string.kb_calendar_today), agenda.size)
+                agenda.forEach { a ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { onOpenPath(a.path, a.line) }
+                            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                    ) {
+                        Text(
+                            listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { stringResource(R.string.kb_all_day) },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = ink.accent,
+                            modifier = Modifier.widthIn(min = 88.dp),
+                        )
+                        Text(a.title, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
+                    }
+                }
+            }
+        }
+        // The month of daily notes.
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.m))
+                .padding(Spacing.s3),
+        ) {
+            MonthHeader(month, locale, onMonth = { month = it })
+            MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = ::openDaily)
+        }
+    }
+}
+
+@Composable
+private fun MonthHeader(month: YearMonth, locale: Locale, onMonth: (YearMonth) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
+            style = MaterialTheme.typography.titleSmall,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f).padding(start = Spacing.s2),
+        )
+        KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { onMonth(month.minusMonths(1)) }
+        KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { onMonth(month.plusMonths(1)) }
+    }
+}
+
+/**
+ * The bar above a daily note: the day before, a month of daily notes, the day after (MD-12).
+ * Shown when the note's name is a date in the daily notes folder.
+ */
+@Composable
+fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, onOpenPath: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    var calendar by remember { mutableStateOf(false) }
+    fun step(n: Int) {
+        scope.launch {
+            runCatching { repository.know { adjacentDaily(path, n) ?: dailyNote(date.plusDays(n.toLong()).toString()) } }
+                .onSuccess {
+                    repository.changed()
+                    onOpenPath(it.path)
+                }
+        }
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ink.surfaceSunken)
+            .padding(horizontal = Spacing.s2)
+            .heightIn(min = 44.dp)
+            .testTag("dailyHeader"),
+    ) {
+        KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_day), tag = "dailyPrevious") { step(-1) }
+        Text(
+            date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+            style = MaterialTheme.typography.labelLarge,
+            color = ink.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
+        )
+        KbIconButton(R.drawable.ic_kb_calendar, stringResource(R.string.kb_daily_calendar), tag = "dailyCalendar") { calendar = true }
+        KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_day), tag = "dailyNext") { step(1) }
+    }
+    if (calendar) {
+        var month by remember { mutableStateOf(YearMonth.from(date)) }
+        var dates by remember { mutableStateOf<Set<LocalDate>>(emptySet()) }
+        LaunchedEffect(month) {
+            dates = runCatching { repository.know { dailyNoteDates(month.toString()) } }.getOrDefault(emptyList())
+                .mapNotNull { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }.toSet()
+        }
+        AlertDialog(
+            onDismissRequest = { calendar = false },
+            title = { MonthHeader(month, locale, onMonth = { month = it }) },
+            text = {
+                Box(Modifier.widthIn(max = 360.dp)) {
+                    MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = date, today = LocalDate.now(), marked = dates, onPick = { d ->
+                        calendar = false
+                        scope.launch {
+                            runCatching { repository.know { dailyNote(d.toString()) } }.onSuccess {
+                                repository.changed()
+                                onOpenPath(it.path)
+                            }
+                        }
+                    })
+                }
+            },
+            confirmButton = { TextButton(onClick = { calendar = false }) { Text(stringResource(R.string.close)) } },
+        )
+    }
+    HorizontalDivider(color = ink.outline)
+}

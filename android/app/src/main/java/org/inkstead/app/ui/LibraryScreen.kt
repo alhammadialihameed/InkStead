@@ -400,6 +400,8 @@ private fun FolderToolbar(
                             modifier = Modifier.testTag("new-${kind.name}"),
                         )
                     }
+                    // M6: checklist, note from a template, database view.
+                    org.inkstead.app.knowledge.KnowledgeNewMenuEntries(folder) { newMenu = false }
                 }
             }
         }

@@ -42,6 +42,23 @@ import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeo
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 import { stubDocument } from './StubDocument';
 import { stubMarkdownHtml } from './StubMarkdown';
+// M6
+import {
+  AgendaItem,
+  BaseResult,
+  CalendarDay,
+  CalloutType,
+  InkBlockRef,
+  MdBlock,
+  Reminder,
+  SlideDeck,
+  TaskFields,
+  TaskFilter,
+  TaskItem,
+  TemplateContext,
+  TemplateResult
+} from 'libinkstead_ohos.so';
+import { StubKnowledge } from '../knowledge/StubKnowledge';
 
 /** The front matter keys setDocumentMeta keeps; the core ignores the others too. */
 export const DOCUMENT_META_KEYS: string[] =
@@ -1116,6 +1133,177 @@ export class StubLibrary implements InkLibrary {
     const change: LibraryChange = { kind: kind, path: null };
     observer(change);
   }
+
+  // --- M6 ---
+  // The knowledge calls, declared on InkLibrary by the M6 block of index.d.ts. The app reaches
+  // them through knowledge/KnowledgeCore.ets, which uses StubKnowledge for the stub directly;
+  // these forward to the same object so the stub stays a complete InkLibrary.
+
+  private m6Stub: StubKnowledge | undefined = undefined;
+
+  private m6(): StubKnowledge {
+    if (this.m6Stub === undefined) {
+      this.m6Stub = new StubKnowledge(this, () => Date.now());
+    }
+    return this.m6Stub as StubKnowledge;
+  }
+
+  markdownBlocks(text: string): MdBlock[] {
+    return this.m6().markdownBlocks(text);
+  }
+
+  renderCacheGet(key: string): string | null {
+    return this.m6().renderCacheGet(key);
+  }
+
+  renderCachePut(key: string, value: string): void {
+    this.m6().renderCachePut(key, value);
+  }
+
+  renderKey(kind: string, source: string, theme: string): string {
+    return this.m6().renderKey(kind, source, theme);
+  }
+
+  markdownHtmlThemed(text: string, notePath: string, theme: string): string {
+    return this.m6().markdownHtmlThemed(text, notePath, theme);
+  }
+
+  calloutTypes(): CalloutType[] {
+    return this.m6().calloutTypes();
+  }
+
+  setCustomCallouts(json: string): void {
+    this.m6().setCustomCallouts(json);
+  }
+
+  katexMacros(): string {
+    return this.m6().katexMacros();
+  }
+
+  setKatexMacros(json: string): void {
+    this.m6().setKatexMacros(json);
+  }
+
+  templates(): LibraryItem[] {
+    return this.m6().templates();
+  }
+
+  expandTemplate(templatePath: string, ctx: TemplateContext): TemplateResult {
+    return this.m6().expandTemplate(templatePath, ctx);
+  }
+
+  createNoteFromTemplate(parent: string, title: string, templatePath: string, ctx: TemplateContext): LibraryItem {
+    return this.m6().createNoteFromTemplate(parent, title, templatePath, ctx);
+  }
+
+  insertTemplate(notePath: string, at: number, templatePath: string, ctx: TemplateContext): TemplateResult {
+    return this.m6().insertTemplate(notePath, at, templatePath, ctx);
+  }
+
+  setFolderTemplate(folder: string, templatePath: string): void {
+    this.m6().setFolderTemplate(folder, templatePath);
+  }
+
+  dailyNote(date: string): LibraryItem {
+    return this.m6().dailyNote(date);
+  }
+
+  dailyNoteDates(month: string): string[] {
+    return this.m6().dailyNoteDates(month);
+  }
+
+  adjacentDaily(path: string, step: number): LibraryItem | null {
+    return this.m6().adjacentDaily(path, step);
+  }
+
+  baseQuery(source: string, view: string, offset: number, limit: number): BaseResult {
+    return this.m6().baseQuery(source, view, offset, limit);
+  }
+
+  setNoteProperty(path: string, key: string, value: string): void {
+    this.m6().setNoteProperty(path, key, value);
+  }
+
+  createNoteInGroup(source: string, view: string, group: string, title: string): LibraryItem {
+    return this.m6().createNoteInGroup(source, view, group, title);
+  }
+
+  newBase(parent: string, name: string, scope: string): LibraryItem {
+    return this.m6().newBase(parent, name, scope);
+  }
+
+  quickCapture(kind: string, via: string): LibraryItem {
+    return this.m6().quickCapture(kind, via);
+  }
+
+  inkBlockRefs(notePath: string, text: string): InkBlockRef[] {
+    return this.m6().inkBlockRefs(notePath, text);
+  }
+
+  tasks(filter: TaskFilter): TaskItem[] {
+    return this.m6().tasks(filter);
+  }
+
+  setTaskDone(id: string, done: boolean): TaskItem | null {
+    return this.m6().setTaskDone(id, done);
+  }
+
+  setTaskFields(id: string, fields: TaskFields): void {
+    this.m6().setTaskFields(id, fields);
+  }
+
+  snoozeTask(id: string, untilMs: number): void {
+    this.m6().snoozeTask(id, untilMs);
+  }
+
+  reminders(fromMs: number, limit: number): Reminder[] {
+    return this.m6().reminders(fromMs, limit);
+  }
+
+  todoAdd(path: string, text: string): void {
+    this.m6().todoAdd(path, text);
+  }
+
+  todoComplete(path: string, line: number): void {
+    this.m6().todoComplete(path, line);
+  }
+
+  todoArchive(path: string, donePath: string): number {
+    return this.m6().todoArchive(path, donePath);
+  }
+
+  calendarDays(path: string, from: string, to: string): CalendarDay[] {
+    return this.m6().calendarDays(path, from, to);
+  }
+
+  calendarAdd(path: string, date: string, text: string): void {
+    this.m6().calendarAdd(path, date, text);
+  }
+
+  calendarGenerateYear(path: string, year: number): void {
+    this.m6().calendarGenerateYear(path, year);
+  }
+
+  calendarSortMerge(path: string): void {
+    this.m6().calendarSortMerge(path);
+  }
+
+  agenda(from: string, to: string): AgendaItem[] {
+    return this.m6().agenda(from, to);
+  }
+
+  newChecklist(parent: string, title: string): LibraryItem {
+    return this.m6().newChecklist(parent, title);
+  }
+
+  checklistToggle(path: string, line: number): void {
+    this.m6().checklistToggle(path, line);
+  }
+
+  slides(notePath: string, text: string): SlideDeck {
+    return this.m6().slides(notePath, text);
+  }
+  // --- end M6 ---
 }
 
 /**

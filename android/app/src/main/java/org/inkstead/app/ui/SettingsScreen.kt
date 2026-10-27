@@ -141,6 +141,8 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         )
                     }
                 }
+                // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
+                org.inkstead.app.knowledge.KnowledgeSettingsSection()
                 Group(title = null) {
                     SettingRow(
                         R.string.settings_sync_and_devices,

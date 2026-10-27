@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { MdSpan, NoteProperty } from 'libinkstead_ohos.so';
+import { CodeSpan, MdBlock, MdSpan, NoteProperty } from 'libinkstead_ohos.so';
+import { stubMarkdownBlocks, topLevelBlocks } from '../markdown/BlockModel';
+import { blockHtml, inlineMathHtml } from '../markdown/BlocksHtml';
+import { BUILTIN_CALLOUTS } from '../markdown/Callouts';
+import { stubHighlight } from '../markdown/CodeStyle';
 
 // Simple stand-ins for the core's Markdown functions, used with the in-memory stub only. They
 // cover the common syntax line by line and are good enough to try the editor; the core parses
@@ -277,6 +281,7 @@ function inlineHtml(raw: string): string {
   s = s.replace(/==(.+?)==/g, '<mark>$1</mark>');
   s = s.replace(/(^|\s)#([^\s#.,;:!?()\[\]{}"']*[^\s#.,;:!?()\[\]{}"'0-9][^\s#.,;:!?()\[\]{}"']*)/g,
     (whole: string, lead: string, tag: string) => `${lead}<a href="inkstead://tag/${tag}" class="tag">#${tag}</a>`);
+  s = inlineMathHtml(s);
   s = s.replace(/\u0001(\d+)\u0001/g, (whole: string, n: string) => codes[Number(n)]);
   return s;
 }
@@ -289,11 +294,28 @@ export function withoutBlockId(line: string): string {
   return line.replace(BLOCK_ID, '');
 }
 
-/** Reading view body for the stub: headings, paragraphs, lists, tasks, quotes and code. */
+let stubCodeDark = false;
+
+/** The stub writes code colors into its HTML; the reading view says which palette first. */
+export function setStubCodeTheme(dark: boolean): void {
+  stubCodeDark = dark;
+}
+
+function stubCodeSpans(lang: string, code: string, dark: boolean): CodeSpan[] {
+  return stubHighlight(lang, code, dark, 0, -1);
+}
+
+/** Reading view body for the stub: headings, paragraphs, lists, tasks, quotes, code and rich blocks. */
 export function stubMarkdownHtml(text: string): string {
   const lines = splitLines(text);
   const html: string[] = [];
   let i = frontMatterEnd(lines) + 1;
+  const blockAt = new Map<number, MdBlock>();
+  for (const b of topLevelBlocks(stubMarkdownBlocks(text))) {
+    if (b.kind !== 'inkblock') {
+      blockAt.set(b.start, b);
+    }
+  }
   let para: string[] = [];
   let listOpen = '';
   const flush = () => {
@@ -310,6 +332,17 @@ export function stubMarkdownHtml(text: string): string {
   };
   while (i < lines.length) {
     const raw = lines[i].text;
+    const rich = blockAt.get(lines[i].start);
+    if (rich !== undefined) {
+      flush();
+      closeList();
+      html.push(blockHtml(text, rich, BUILTIN_CALLOUTS, stubCodeDark, true, stubCodeSpans,
+        (md: string) => stubMarkdownHtml(md)));
+      while (i < lines.length && lines[i].start <= rich.end) {
+        i++;
+      }
+      continue;
+    }
     const fence = FENCE.exec(raw);
     if (fence !== null) {
       flush();
