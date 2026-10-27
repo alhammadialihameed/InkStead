@@ -35,6 +35,8 @@ pub(crate) struct Placed {
     /// The bidi run (counted in visual order within the line).
     pub run: usize,
     pub rtl: bool,
+    /// Byte offset in the line of the cluster this glyph belongs to.
+    pub at: usize,
 }
 
 /// Shapes `text` as one run.
@@ -81,6 +83,7 @@ fn shape_run(text: &str, rtl: bool) -> (Vec<Placed>, i32) {
             text: chars,
             run: 0,
             rtl,
+            at: start,
         });
         pen += pos.x_advance;
     }
@@ -125,6 +128,7 @@ pub(crate) fn shape_line(text: &str, rtl: bool) -> (Vec<Placed>, i32) {
             placed.extend(glyphs.into_iter().map(|mut g| {
                 g.x += pen;
                 g.run = index;
+                g.at += run.start;
                 g
             }));
             pen += w;

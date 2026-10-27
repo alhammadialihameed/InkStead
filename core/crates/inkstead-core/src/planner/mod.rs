@@ -367,6 +367,31 @@ impl Plan {
             .or_else(|| self.page(&format!("{y:04}")))
     }
 
+    /// The planner's first and last day, if its spec reads.
+    pub fn range(&self) -> Option<(Day, Day)> {
+        self.spec.range().ok()
+    }
+
+    /// The days of month `m` of year `y` that the planner covers, as
+    /// `(first, last)`; `None` when the month lies outside it. A planner
+    /// that starts in October has no January to September of that year.
+    pub fn month_span(&self, y: i32, m: u32) -> Option<(Day, Day)> {
+        let first = Day::from_ymd(y, m, 1);
+        let last = first.add(i64::from(Day::days_in_month(y, m)) - 1);
+        match self.range() {
+            Some((from, to)) if first > to || last < from => None,
+            Some((from, to)) => Some((first.max(from), last.min(to))),
+            None => Some((first, last)),
+        }
+    }
+
+    /// The months of year `y` the planner covers, from 1 to 12.
+    pub fn months_of(&self, y: i32) -> Vec<u32> {
+        (1..=12)
+            .filter(|m| self.month_span(y, *m).is_some())
+            .collect()
+    }
+
     /// The page `by` steps away among pages of the same kind.
     pub fn step(&self, key: &str, by: i64) -> Option<&str> {
         let kind = |k: &str| match PlanDate::parse(k, 0) {

@@ -349,6 +349,10 @@
       "value": "Geen"
     },
     {
+      "name": "kn_notebook_checkbox",
+      "value": "Selectievakje"
+    },
+    {
       "name": "kn_notebook_read_only",
       "value": "Taken in notitieboeken pas je aan in het notitieboek zelf."
     },

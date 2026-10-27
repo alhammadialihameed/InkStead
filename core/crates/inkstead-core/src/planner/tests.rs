@@ -218,3 +218,64 @@ fn a_year_planner_builds_fast() {
     let links = check_links(&book);
     eprintln!("{links} hotspots checked in {:?}", started.elapsed());
 }
+
+#[test]
+fn a_school_year_shows_only_its_months() {
+    // October 2026 to September 2027: 2026 has no January to September.
+    let (_dir, _lib, book) = planner(&spec("2026-10", "2027-09"));
+    check_links(&book);
+    let art_of = |date: &str| {
+        let id = book.planner_page(date).unwrap();
+        (
+            id.clone(),
+            book.template_art(&PageId::parse(&id).unwrap()).unwrap(),
+        )
+    };
+    let has = |art: &TemplateArt, text: &str| art.texts.iter().any(|t| t.text == text);
+
+    let (year_id, year) = art_of("2026");
+    for m in 1..=9 {
+        assert!(
+            !has(&year, names::month("en", m)),
+            "month {m} on the 2026 page"
+        );
+        assert!(!has(&year, &names::month_tab("en", m)), "tab {m} on 2026");
+    }
+    for m in 10..=12 {
+        assert!(has(&year, names::month("en", m)));
+        assert!(has(&year, &names::month_tab("en", m)));
+    }
+    // Only the year tab leads back to the page itself (before, every
+    // uncovered month did), and the month names open their months.
+    assert_eq!(
+        year.hotspots
+            .iter()
+            .filter(|h| h.page_id == year_id)
+            .count(),
+        1
+    );
+    let october = book.planner_page("2026-10").unwrap();
+    assert!(year.hotspots.iter().any(|h| h.page_id == october));
+    // The first month sits in the first cell of the grid.
+    let oct = year
+        .texts
+        .iter()
+        .find(|t| t.text == names::month("en", 10))
+        .unwrap();
+    assert!(oct.y < 200.0, "{oct:?}");
+
+    // A 2027 page has tabs for January to September only.
+    let (_, march) = art_of("2027-03");
+    for m in 1..=9 {
+        assert!(has(&march, &names::month_tab("en", m)));
+    }
+    for m in 10..=12 {
+        assert!(!has(&march, &names::month_tab("en", m)), "tab {m} on 2027");
+    }
+    // A calendar year still has all twelve.
+    let (_dir2, _lib2, full) = planner(&spec("2027-01", "2027-01"));
+    let id = full.planner_page("2027").unwrap();
+    let art = full.template_art(&PageId::parse(&id).unwrap()).unwrap();
+    assert!(has(&art, &names::month_tab("en", 1)));
+    assert!(!has(&art, &names::month_tab("en", 2)));
+}

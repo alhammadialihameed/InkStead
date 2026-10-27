@@ -368,14 +368,15 @@ export struct TasksView {
         .enabled(t.source !== 'notebook')
         .onChange((on: boolean) => this.setDone(t, on))
       Column({ space: 2 }) {
-        Text(t.text)
+        // A notebook checkbox with nothing written beside it has no text.
+        Text(t.text.length === 0 && t.source === 'notebook' ? $r('app.string.kn_notebook_checkbox') : t.text)
           .fontSize(TypeSize.body)
           .fontColor(t.done ? this.c().onSurfaceMuted : this.c().onSurface)
           .decoration({ type: t.done ? TextDecorationType.LineThrough : TextDecorationType.None })
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Row({ space: Spacing.s2 }) {
-          if (t.due !== undefined && t.due !== null) {
+          if ((t.due ?? t.scheduled) !== undefined && (t.due ?? t.scheduled) !== null) {
             Text(this.dueLabel(t))
               .fontSize(TypeSize.caption)
               .fontColor(group === 'overdue' ? this.c().danger : this.c().onSurfaceMuted)
@@ -515,7 +516,8 @@ export struct TasksView {
   detailContent() {
     Column({ space: Spacing.s3 }) {
       if (this.detail !== undefined) {
-        Text((this.detail as TaskItem).text)
+        Text((this.detail as TaskItem).text.length === 0 && (this.detail as TaskItem).source === 'notebook' ?
+          $r('app.string.kn_notebook_checkbox') : (this.detail as TaskItem).text)
           .fontSize(TypeSize.title)
           .fontWeight(FontWeights.title)
           .fontColor(this.c().onSurface)
@@ -671,7 +673,7 @@ export struct TasksView {
   }
 
   private dueLabel(t: TaskItem): string {
-    const d = t.due;
+    const d = t.due ?? t.scheduled;
     return d !== undefined && d !== null ? shortDateLabel(d, AppSettings.languageTag()) : '';
   }
 

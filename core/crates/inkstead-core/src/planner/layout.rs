@@ -104,10 +104,13 @@ impl Pen<'_> {
         ))
     }
 
+    /// The page of a month, or the most detailed page that holds its first
+    /// covered day; `None` for a month outside the planner.
     fn month_page(&self, y: i32, m: u32) -> Option<&str> {
+        let (first, _) = self.plan.month_span(y, m)?;
         self.plan
             .page(&format!("{y:04}-{m:02}"))
-            .or_else(|| self.plan.page_for_day(Day::from_ymd(y, m, 1)))
+            .or_else(|| self.plan.page_for_day(first))
     }
 
     /// The page header: a title (linked to `up`), a subtitle and arrows to
@@ -130,14 +133,17 @@ impl Pen<'_> {
         self.rule(x0, MARGIN + 50.0, x1, MARGIN + 50.0, self.accent);
     }
 
-    /// Edge tabs on the outer edge: the year and its twelve months.
+    /// Edge tabs on the outer edge: the year and the months of it that the
+    /// planner covers (all twelve for a calendar year), at the size of
+    /// thirteen tabs.
     fn tabs(&mut self, year: i32, active: Option<u32>, w: f64, h: f64) {
         let n = 13.0;
         let gap = 3.0;
         let th = (h - 2.0 * MARGIN - gap * (n - 1.0)) / n;
         let x = w - TAB_W;
-        for i in 0..13u32 {
-            let y = MARGIN + f64::from(i) * (th + gap);
+        let months = self.plan.months_of(year);
+        for i in 0..=months.len() {
+            let y = MARGIN + i as f64 * (th + gap);
             let (label, page, on) = if i == 0 {
                 (
                     year.to_string(),
@@ -145,10 +151,11 @@ impl Pen<'_> {
                     active.is_none(),
                 )
             } else {
+                let m = months[i - 1];
                 (
-                    names::month_tab(self.locale, i),
-                    self.month_page(year, i),
-                    active == Some(i),
+                    names::month_tab(self.locale, m),
+                    self.month_page(year, m),
+                    active == Some(m),
                 )
             };
             let page = page.map(str::to_owned);
@@ -229,8 +236,9 @@ fn year(pen: &mut Pen, key: &str, y: i32, [x, top, w, h]: [f64; 4]) {
     pen.header(key, x, x + w, &y.to_string(), &sub, None);
     let ws = pen.plan.spec.week_start_day();
     let (cw, ch) = (w / 3.0, h / 4.0);
-    for m in 1..=12u32 {
-        let i = f64::from(m - 1);
+    // Only the months the planner covers, from the first cell on.
+    for (i, m) in pen.plan.months_of(y).into_iter().enumerate() {
+        let i = i as f64;
         let (cx, cy) = (x + (i % 3.0) * cw + 4.0, top + (i / 3.0).floor() * ch);
         let gw = cw - 14.0;
         pen.text(

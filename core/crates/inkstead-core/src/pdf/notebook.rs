@@ -282,24 +282,58 @@ impl Glyphs {
         line: &str,
         rtl: bool,
     ) {
+        self.styled_text(c, x, y, size, color, line, rtl, &|_| (false, false));
+    }
+
+    /// [`Glyphs::text`] with bold and italic per byte of `line`: bold is
+    /// the one font filled and stroked, italic the font slanted, since
+    /// the file embeds only the regular face.
+    #[allow(clippy::too_many_arguments)]
+    fn styled_text(
+        &mut self,
+        c: &mut Canvas,
+        x: f64,
+        y: f64,
+        size: f64,
+        color: &str,
+        line: &str,
+        rtl: bool,
+        style: &dyn Fn(usize) -> (bool, bool),
+    ) {
         if line.trim().is_empty() {
             return;
         }
         let upm = font::metrics().units_per_em;
         let scale = size / upm;
         let (glyphs, _) = font::shape_line(line, rtl);
+        let styles: Vec<(bool, bool)> = glyphs.iter().map(|g| style(g.at)).collect();
         c.fill_color(color, 1.0);
+        if styles.iter().any(|s| s.0) {
+            c.stroke_color(color);
+            let _ = writeln!(c.ops, "{} w", num(size * 0.035));
+        }
         let _ = writeln!(c.ops, "BT /F1 {} Tf", num(size));
+        let mut mode = false;
         let mut i = 0;
         while i < glyphs.len() {
             let mut j = i + 1;
-            while j < glyphs.len() && glyphs[j].run == glyphs[i].run && glyphs[j].y == glyphs[i].y {
+            while j < glyphs.len()
+                && glyphs[j].run == glyphs[i].run
+                && glyphs[j].y == glyphs[i].y
+                && styles[j] == styles[i]
+            {
                 j += 1;
             }
             let seg = &glyphs[i..j];
+            let (bold, italic) = styles[i];
+            if bold != mode {
+                c.ops.push_str(if bold { "2 Tr\n" } else { "0 Tr\n" });
+                mode = bold;
+            }
             let _ = write!(
                 c.ops,
-                "1 0 0 -1 {} {} Tm [",
+                "1 0 {} -1 {} {} Tm [",
+                if italic { "0.2" } else { "0" },
                 num(x + f64::from(seg[0].x) * scale),
                 num(y - f64::from(seg[0].y) * scale)
             );
@@ -323,6 +357,10 @@ impl Glyphs {
             c.ops.push_str("] TJ\n");
             i = j;
         }
+        // The render mode is graphics state: leave it as it was.
+        if mode {
+            c.ops.push_str("0 Tr\n");
+        }
         c.ops.push_str("ET\n");
     }
 
@@ -340,19 +378,50 @@ impl Glyphs {
         text: &str,
         dir: &str,
     ) -> f64 {
+        let rich = crate::objects::text::RichText {
+            text: text.to_owned(),
+            marks: Vec::new(),
+        };
+        self.rich_paragraph(c, x, y, w, size, color, &rich, dir)
+    }
+
+    /// [`Glyphs::paragraph`] keeping the bold and italic of a text box.
+    #[allow(clippy::too_many_arguments)]
+    fn rich_paragraph(
+        &mut self,
+        c: &mut Canvas,
+        x: f64,
+        y: f64,
+        w: f64,
+        size: f64,
+        color: &str,
+        rich: &crate::objects::text::RichText,
+        dir: &str,
+    ) -> f64 {
         let upm = font::metrics().units_per_em;
         let lead = size * 1.3;
         let mut top = y;
+        let text = rich.text.as_str();
         for para in text.lines() {
+            // Where the paragraph starts in the whole text.
+            let base = para.as_ptr() as usize - text.as_ptr() as usize;
             let rtl = match dir {
                 "rtl" => true,
                 "ltr" => false,
                 _ => font::paragraph_rtl(para),
             };
+            let mut from = 0;
             for line in wrap(para, size, w.max(size)) {
                 let width = f64::from(font::width(&line)) * size / upm;
                 let lx = if rtl { x + w - width } else { x };
-                self.text(c, lx, top + size, size, color, &line, rtl);
+                // A wrapped line is a piece of the paragraph at or after
+                // the end of the one before.
+                let at = para[from..].find(line.as_str()).map_or(from, |k| from + k);
+                from = (at + line.len()).min(para.len());
+                let off = base + at;
+                self.styled_text(c, lx, top + size, size, color, &line, rtl, &|b| {
+                    rich.style_at(off + b)
+                });
                 top += lead;
             }
         }
@@ -728,8 +797,8 @@ impl Ctx<'_> {
                     c.rect(o.x, o.y, o.w, h, None, Some(bg));
                 }
                 let md = m.get("md").and_then(Value::as_str).unwrap_or("");
-                let text = crate::objects::text::plain(md);
-                self.glyphs.paragraph(
+                let text = crate::objects::text::rich(md);
+                self.glyphs.rich_paragraph(
                     c,
                     o.x + 4.0,
                     o.y + 4.0,
@@ -757,8 +826,8 @@ impl Ctx<'_> {
                             &crate::objects::table::cell_key(r, col),
                         );
                         if !t.is_empty() {
-                            let text = crate::objects::text::plain(&t);
-                            self.glyphs.paragraph(
+                            let text = crate::objects::text::rich(&t);
+                            self.glyphs.rich_paragraph(
                                 c,
                                 o.x + cx + 3.0,
                                 o.y + cy + 2.0,
@@ -1326,6 +1395,11 @@ pub(crate) mod tests {
         let mut i = 0;
         while let Some(at) = find(&pdf[i..], b"stream\n") {
             let start = i + at + 7;
+            // "endstream" of the stream before is not the start of one.
+            if i + at >= 3 && &pdf[i + at - 3..i + at] == b"end" {
+                i = start;
+                continue;
+            }
             let Some(end) = find(&pdf[start..], b"\nendstream") else {
                 break;
             };
@@ -1426,6 +1500,39 @@ pub(crate) mod tests {
             content.contains(&first),
             "the outline is written in page units"
         );
+    }
+
+    #[test]
+    fn text_box_export_keeps_bold_and_italic() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = Library::open(dir.path()).unwrap();
+        let summary = lib.create_notebook("Styled").unwrap();
+        let book = lib
+            .open_notebook(&crate::NotebookId::parse(&summary.id).unwrap())
+            .unwrap();
+        let page = book.pages()[0].id.clone();
+        {
+            let editor = book.open_editor(&page).unwrap();
+            let mut ed = editor.lock().unwrap();
+            ed.add_object(
+                r#"{"type":"text","x":72,"y":100,"w":300,"md":"Hello **world** and *slant*"}"#,
+            )
+            .unwrap();
+            ed.save().unwrap();
+        }
+        let all = contents(&book.pdf_bytes(&PdfOptions::default()).unwrap()).join("\n");
+        // "world" is filled and stroked, then the mode goes back; "slant"
+        // is slanted.
+        assert!(all.contains("2 Tr") && all.contains("0 Tr"));
+        assert!(all.contains("1 0 0.2 -1 "));
+        assert!(all.contains("1 0 0 -1 "));
+        // The page's SVG (SVG and PNG export) keeps them too.
+        let svg = book.page_svg(&page).unwrap();
+        assert!(
+            svg.contains("Hello <tspan font-weight=\"bold\">world</tspan> and <tspan font-style=\"italic\">slant</tspan>"),
+            "{svg}"
+        );
+        assert!(!svg.contains("**"));
     }
 
     #[test]

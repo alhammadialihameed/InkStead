@@ -161,6 +161,26 @@ fn write_lines(
     text: &str,
     dir: &str,
 ) {
+    let rich = crate::objects::text::RichText {
+        text: text.to_owned(),
+        marks: Vec::new(),
+    };
+    write_rich(out, x, y, w, size, color, &rich, dir);
+}
+
+/// Lines of text with bold and italic stretches as nested `<tspan>`s.
+#[allow(clippy::too_many_arguments)]
+fn write_rich(
+    out: &mut String,
+    x: f64,
+    y: f64,
+    w: f64,
+    size: f64,
+    color: &str,
+    rich: &crate::objects::text::RichText,
+    dir: &str,
+) {
+    let text = rich.text.as_str();
     let rtl = match dir {
         "rtl" => true,
         "ltr" => false,
@@ -182,15 +202,51 @@ fn write_lines(
         out.push_str(" direction=\"rtl\"");
     }
     out.push('>');
-    for (i, line) in text.lines().enumerate() {
+    let mut at = 0;
+    // The lines as `str::lines` gives them, with their offsets kept.
+    let body = text.strip_suffix('\n').unwrap_or(text);
+    let lines = if text.is_empty() {
+        Vec::new()
+    } else {
+        body.split('\n').collect()
+    };
+    for (i, line) in lines.into_iter().enumerate() {
         let dy = if i == 0 { 0.0 } else { size * 1.3 };
-        let _ = write!(
-            out,
-            "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
-            num(ax),
-            num(dy),
-            escape(line)
-        );
+        let _ = write!(out, "<tspan x=\"{}\" dy=\"{}\">", num(ax), num(dy));
+        // Runs of one style within the line.
+        let mut run = String::new();
+        let mut style = (false, false);
+        let flush = |out: &mut String, run: &mut String, style: (bool, bool)| {
+            if run.is_empty() {
+                return;
+            }
+            let t = escape(run.trim_end_matches('\r'));
+            match style {
+                (false, false) => out.push_str(&t),
+                (b, it) => {
+                    out.push_str("<tspan");
+                    if b {
+                        out.push_str(" font-weight=\"bold\"");
+                    }
+                    if it {
+                        out.push_str(" font-style=\"italic\"");
+                    }
+                    let _ = write!(out, ">{t}</tspan>");
+                }
+            }
+            run.clear();
+        };
+        for (k, c) in line.char_indices() {
+            let st = rich.style_at(at + k);
+            if st != style {
+                flush(out, &mut run, style);
+                style = st;
+            }
+            run.push(c);
+        }
+        flush(out, &mut run, style);
+        out.push_str("</tspan>");
+        at += line.len() + 1;
     }
     out.push_str("</text>");
 }
@@ -243,8 +299,8 @@ fn write_object(out: &mut String, o: &CanvasObject) {
                 );
             }
             let md = m.get("md").and_then(|v| v.as_str()).unwrap_or("");
-            let text = crate::objects::text::plain(md);
-            write_lines(
+            let text = crate::objects::text::rich(md);
+            write_rich(
                 out,
                 o.x + 4.0,
                 o.y + 4.0,
@@ -285,8 +341,8 @@ fn write_object(out: &mut String, o: &CanvasObject) {
                         &crate::objects::table::cell_key(r, c),
                     );
                     if !t.is_empty() {
-                        let text = crate::objects::text::plain(&t);
-                        write_lines(
+                        let text = crate::objects::text::rich(&t);
+                        write_rich(
                             out,
                             o.x + cx + 3.0,
                             o.y + cy + 2.0,

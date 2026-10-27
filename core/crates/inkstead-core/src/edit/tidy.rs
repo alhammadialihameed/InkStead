@@ -598,8 +598,11 @@ impl PageEditor {
         self.index_envelope()
     }
 
-    /// A small SVG of where things are (PAG-11 minimap): occupied cells of
-    /// a 64 by 64 grid over the content, and frames as outlines.
+    /// A small SVG of where things are (PAG-11 minimap): the cells of a
+    /// 64 by 64 grid over the content that hold ink or an object, and
+    /// frames as outlines. A stroke marks every cell its line passes
+    /// through and an object every cell of its box, so a long stroke shows
+    /// as a line and a large picture as a block, not as one dot.
     pub fn minimap_svg(&self) -> String {
         let Some(b) = self.content_bounds() else {
             return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"></svg>\n".into();
@@ -609,14 +612,31 @@ impl PageEditor {
         let cell = w.max(h) / n as f64;
         let mut occupied: HashSet<(usize, usize)> = HashSet::new();
         let mut frames = String::new();
-        let mut mark = |bb: [f64; 4]| {
-            let c = ((bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0);
-            let i = (((c.0 - b[0]) / cell) as usize).min(n - 1);
-            let j = (((c.1 - b[1]) / cell) as usize).min(n - 1);
-            occupied.insert((i, j));
+        let at = |v: f64, lo: f64| (((v - lo) / cell).max(0.0) as usize).min(n - 1);
+        // Every cell of a box.
+        let mark_box = |occupied: &mut HashSet<(usize, usize)>, bb: [f64; 4]| {
+            for i in at(bb[0], b[0])..=at(bb[2], b[0]) {
+                for j in at(bb[1], b[1])..=at(bb[3], b[1]) {
+                    occupied.insert((i, j));
+                }
+            }
         };
         for e in self.entries.values() {
-            mark(e.view.bbox);
+            let pts = &e.centerline;
+            if pts.len() < 2 {
+                mark_box(&mut occupied, e.view.bbox);
+                continue;
+            }
+            // Walk each segment in steps under half a cell.
+            for seg in pts.windows(2) {
+                let ((x0, y0), (x1, y1)) = (seg[0], seg[1]);
+                let len = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt();
+                let steps = ((len / (cell * 0.5)).ceil() as usize).clamp(1, 4 * n);
+                for k in 0..=steps {
+                    let t = k as f64 / steps as f64;
+                    occupied.insert((at(x0 + (x1 - x0) * t, b[0]), at(y0 + (y1 - y0) * t, b[1])));
+                }
+            }
         }
         for o in self.objects.values() {
             if o.view.kind == ObjectKind::Frame {
@@ -629,7 +649,7 @@ impl PageEditor {
                     cell * 0.3
                 ));
             } else {
-                mark(super::view_bbox(&o.view));
+                mark_box(&mut occupied, super::view_bbox(&o.view));
             }
         }
         let mut cells: Vec<(usize, usize)> = occupied.into_iter().collect();
@@ -780,5 +800,34 @@ mod tests {
         assert!(b[0] < 1.0 && b[2] >= 600.0 && b[3] >= 580.0);
         let svg = ed.minimap_svg();
         assert!(svg.contains("<rect") && svg.contains("<path"));
+    }
+
+    /// The number of filled cells in a minimap.
+    fn minimap_cells(svg: &str) -> usize {
+        svg.matches('M').count()
+    }
+
+    #[test]
+    fn minimap_draws_large_items_across_their_cells() {
+        let (_dir, mut ed) = editor();
+        // A stroke across the whole board, and a dot in a corner to fix
+        // the bounds.
+        let long: Vec<InkPoint> = (0..=100)
+            .map(|i| InkPoint::new(f64::from(i) * 10.0, 0.0, i as u32 * 4).with_pressure(0.5))
+            .collect();
+        ed.add_stroke(pen(), long).unwrap();
+        ed.add_stroke(pen(), horizontal(1000.0)).unwrap();
+        let svg = ed.minimap_svg();
+        // The long stroke covers a whole row of the 64 cells, not just the
+        // cell at its centre.
+        assert!(minimap_cells(&svg) >= 64, "{svg}");
+        // A big image fills its box: a quarter of the board is about 32 by
+        // 32 cells.
+        let (_dir2, mut ed2) = editor();
+        ed2.add_stroke(pen(), horizontal(1000.0)).unwrap();
+        ed2.add_object(r#"{"type":"image","src":"assets/x.png","x":0,"y":0,"w":500,"h":500}"#)
+            .unwrap();
+        let svg = ed2.minimap_svg();
+        assert!(minimap_cells(&svg) > 900, "{}", minimap_cells(&svg));
     }
 }
