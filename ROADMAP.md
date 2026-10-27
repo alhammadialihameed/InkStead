@@ -26,36 +26,37 @@ Order inside a milestone: core first, then iPad, Android and HarmonyOS in parall
 
 ## M2: Library, Markdown and search
 
-- [ ] Library as a plain folder; nested folders, sorting, trash
-- [ ] Markdown editor with source and live preview (CommonMark and GFM)
-- [ ] Obsidian-style wikilinks and automatic backlinks
-- [ ] Tags (including nested), YAML properties
-- [ ] Full-text search with SQLite FTS5
-- [ ] Light and dark themes; English, Dutch and Arabic (right to left)
+- [x] Library as a plain folder; nested folders, sorting, trash
+- [x] Markdown editor with source and live preview (CommonMark and GFM)
+- [x] Obsidian-style wikilinks and automatic backlinks
+- [x] Tags (including nested), YAML properties
+- [x] Full-text search with SQLite FTS5
+- [x] Light and dark themes; English, Dutch and Arabic (right to left)
 
 ## M2b: Live sync
 
 Comes early because everything after it has to fit the sync model.
 
-- [ ] `inkstead-sync` server (Rust, WebSocket, Docker)
-- [ ] End-to-end encryption per library
-- [ ] Device pairing with a QR code
-- [ ] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second)
-- [ ] Offline editing with automatic merge
-- [ ] Direct sync on the same Wi-Fi network
-- [ ] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8)
-- [ ] Settings, pen presets and "continue where you left off"
-- [ ] Test: edit the same note on an iPad and an Android tablet at the same time
+- [x] `inkstead-sync` server (Rust, WebSocket, Docker)
+- [x] End-to-end encryption per library
+- [x] Device pairing with a QR code
+- [x] Live sync of ink, Markdown and folders across iPad, Android and HarmonyOS (target: under 1 second)
+- [x] Offline editing with automatic merge
+- [x] Direct sync on the same Wi-Fi network
+- [ ] Free sync through the user's own Google Drive and Dropbox (OneDrive and Apple-only iCloud in M8). Built and
+  tested against a fake server; waits for OAuth client ids to be tested with real accounts.
+- [x] Settings, pen presets and "continue where you left off"
+- [x] Test: edit the same note on an iPad and an Android tablet at the same time
 
 ## M3: PDF and EPUB
 
-- [ ] Import PDFs, annotate with the pen, highlight, export
-- [ ] Select and highlight PDF text; outline; extra margin
-- [ ] EPUB reader with highlights and notes
-- [ ] Annotations stored as Markdown next to the file
-- [ ] Excerpt pen: clip part of a PDF into a note with a link back to the source
-- [ ] Fill in PDF forms (text fields, checkboxes, radio buttons)
-- [ ] Import Office files and web pages as PDF
+- [x] Import PDFs, annotate with the pen, highlight, export
+- [x] Select and highlight PDF text; outline; extra margin
+- [x] EPUB reader with highlights and notes
+- [x] Annotations stored as Markdown next to the file
+- [x] Excerpt pen: clip part of a PDF into a note with a link back to the source
+- [x] Fill in PDF forms (text fields, checkboxes, radio buttons)
+- [x] Import Office files and web pages as PDF
 
 ## M4: Advanced pen and canvas
 
