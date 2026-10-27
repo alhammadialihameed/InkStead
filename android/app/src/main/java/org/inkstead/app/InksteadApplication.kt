@@ -4,6 +4,7 @@ package org.inkstead.app
 
 import android.app.Application
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.inkblock.InkBlockSetup
 import org.inkstead.app.sync.AppSync
 
 /**
@@ -13,6 +14,8 @@ import org.inkstead.app.sync.AppSync
 class InksteadApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Handwriting blocks in notes use the canvas editor (MD-18).
+        InkBlockSetup.register(this)
         // Loading the core (a large native library) and opening the library take seconds on slow
         // devices; they start now, beside the first activity, which shows its loading screen
         // until they are done (C8).

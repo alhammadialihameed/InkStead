@@ -64,6 +64,9 @@ interface CanvasPage {
     fun objectText(id: String, cell: String?): String
     fun editObjectText(id: String, cell: String?, start: Int, len: Int, text: String)
     fun tableEdit(id: String, op: String, index: Int, to: Int): PageChange
+
+    /** Ticks or clears a checkbox object (LRN-01 step 10). */
+    fun toggleCheckbox(id: String): PageChange
     fun tableMarkdown(id: String): String
     fun tableTsv(id: String): String
     fun anchors(id: String): List<Anchor>

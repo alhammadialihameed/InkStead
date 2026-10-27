@@ -313,6 +313,12 @@ internal class StubCanvasPage(private val page: StubPage, private val layers: St
         page.apply(StubPage.Step(emptyList(), emptyList(), removedObjects = listOf(old) + moved.first, addedObjects = listOf(new) + moved.second))
     }
 
+    override fun toggleCheckbox(id: String): PageChange = synchronized(page) {
+        val old = page.objects[id] ?: throw NoSuchElementException("No object $id")
+        val checked = Json.obj(old.json)["checked"] as? Boolean ?: false
+        updateObject(id, Json.patch("checked" to !checked))
+    }
+
     override fun objectText(id: String, cell: String?): String = synchronized(page) {
         page.objects[id]?.let { StubCanvasObjects.text(it, cell) } ?: ""
     }

@@ -10,8 +10,10 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -50,12 +52,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.canvas.CanvasImages
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
@@ -222,6 +226,28 @@ private fun QuickCaptureScreen(
         }
     }
 
+    // "Photo": the camera writes into a file, which becomes the first page of a new notebook.
+    var photoFile by remember { mutableStateOf<java.io.File?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = photoFile
+        photoFile = null
+        val repo = repository
+        if (!ok || f == null || repo == null) {
+            f?.delete()
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { PhotoCapture.notebookWithPhoto(context, repo, f, via) } }
+                .onSuccess {
+                    repo.changed()
+                    if (locked) LockedCaptures.items.add(it)
+                    current = it
+                }
+                .onFailure { failed = true }
+            f.delete()
+        }
+    }
+
     LaunchedEffect(Unit) {
         val repo = runCatching { withContext(Dispatchers.IO) { InkRepository.shared(context).also { it.library } } }.getOrNull()
         if (repo == null) {
@@ -251,6 +277,12 @@ private fun QuickCaptureScreen(
             if (repo != null) {
                 KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.kb_capture_write), tag = "captureWrite") { capture(repo, "notebook") }
                 KbIconButton(R.drawable.ic_kb_keyboard, stringResource(R.string.kb_capture_type), tag = "captureType") { capture(repo, "note") }
+                KbIconButton(R.drawable.ic_camera, stringResource(R.string.kb_capture_photo), tag = "capturePhoto") {
+                    val f = CanvasImages.cameraFile(context)
+                    photoFile = f
+                    runCatching { takePhoto.launch(FileProvider.getUriForFile(context, context.packageName + ".files", f)) }
+                        .onFailure { photoFile = null }
+                }
             }
             if (item != null) {
                 KbIconButton(R.drawable.ic_kb_inbox, stringResource(R.string.kb_capture_open_in_app), tag = "captureOpen") { onOpenInApp(item) }

@@ -159,7 +159,11 @@ fun MarkdownEditorScreen(
     }
     val (session, saver) = opened
     DisposableEffect(session) {
-        onDispose { saver.shutdown() }
+        onDispose {
+            saver.shutdown()
+            // "Untitled" becomes the first heading once the note has one.
+            repository.nameFromHeading(session.path, context.getString(R.string.new_note_name))
+        }
     }
     LaunchedEffect(session) {
         runCatching { repository.io { markOpened(path) } }

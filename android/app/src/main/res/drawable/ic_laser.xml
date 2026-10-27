@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Stand-in until design/icons has this icon: the laser pointer's dot and its glow. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z"
+        android:fillColor="#FF000000" />
+    <path
+        android:pathData="M12 4.5a7.5 7.5 0 1 0 0 15a7.5 7.5 0 1 0 0-15z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.5" />
+</vector>

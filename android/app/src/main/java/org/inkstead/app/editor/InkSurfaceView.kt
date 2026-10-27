@@ -267,6 +267,7 @@ class InkSurfaceView(
     override fun onDetachedFromWindow() {
         removeCallbacks(dryRetry)
         removeCallbacks(dryApplied)
+        removeCallbacks(surfaceRedraw)
         dryInFlight = false
         dryAgain = false
         frontRenderer?.release(true)
@@ -289,7 +290,18 @@ class InkSurfaceView(
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        // The front-buffered renderer hears about the new size after this view (its callback was
+        // added later) and then builds new layers. A frame sent now went to the old layers, so the
+        // canvas stayed black after a resize, such as opening the pages panel on a tablet. Draw
+        // again once every callback has run.
+        removeCallbacks(surfaceRedraw)
+        post(surfaceRedraw)
+    }
+
+    private val surfaceRedraw: Runnable = Runnable {
+        removeCallbacks(dryRetry)
         dryInFlight = false
+        dryAgain = false
         renderDry()
     }
 
