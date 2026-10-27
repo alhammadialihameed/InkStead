@@ -97,7 +97,7 @@ export struct CalendarView {
 
   build() {
     Column() {
-      this.toolbar()
+      this.toolBar()
       if (this.unsorted) {
         Row({ space: Spacing.s2 }) {
           Text($r('app.string.kn_calendar_unsorted'))
@@ -176,7 +176,7 @@ export struct CalendarView {
   }
 
   @Builder
-  toolbar() {
+  toolBar() {
     Row({ space: Spacing.s2 }) {
       Row() {
         this.segment('list', $r('app.string.kn_list'))

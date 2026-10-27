@@ -144,7 +144,7 @@ export struct TxtSourceView {
     try {
       const ms = new MutableStyledString(this.text, []);
       for (const st of styles) {
-        ms.setStyle(st);
+        ms.setStyle({ start: st.start ?? 0, length: st.length ?? 0, styledKey: st.styledKey, styledValue: st.styledValue });
       }
       this.controller.setStyledString(ms);
       this.controller.setCaretOffset(Math.min(caret, this.text.length));
