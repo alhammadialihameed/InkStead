@@ -827,8 +827,10 @@ export struct EpubReader {
     };
     this.host.highlightTap = (json: string) => {
       const m = JSON.parse(json) as TapMsg;
-      const h = this.session?.highlights.find((x: Highlight) => x.id === m.id);
-      if (h !== undefined) {
+      const shown = this.session?.highlights.find((x: Highlight) => x.id === m.id);
+      if (shown !== undefined) {
+        // The note as the document has it now, also when another device changed it.
+        const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
         this.editing = h;
         this.noteText = h.note;
         this.editColor = h.color;
@@ -1014,7 +1016,7 @@ export struct EpubReader {
   private saveEdit(): void {
     const h = this.editing;
     if (h !== undefined && (h.note !== this.noteText || h.color !== this.editColor)) {
-      this.session?.updateHighlight(h.id, this.editColor, this.noteText);
+      this.session?.saveHighlightEdit(h, this.editColor, this.noteText);
       this.pushHighlights();
     }
     this.dismiss();

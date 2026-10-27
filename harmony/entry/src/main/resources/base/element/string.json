@@ -74,7 +74,7 @@
     },
     {
       "name": "sync_status_up_to_date",
-      "value": "Synced, up to date"
+      "value": "Up to date"
     },
     {
       "name": "sync_status_local",
@@ -801,6 +801,10 @@
       "value": "Syncing"
     },
     {
+      "name": "status_connecting",
+      "value": "Connecting…"
+    },
+    {
       "name": "status_offline",
       "value": "Offline"
     },
@@ -822,7 +826,7 @@
     },
     {
       "name": "sync_last_synced",
-      "value": "Last synced %s"
+      "value": "Last sync %s"
     },
     {
       "name": "sync_never_synced",
@@ -1126,7 +1130,7 @@
     },
     {
       "name": "state_connecting",
-      "value": "Connecting"
+      "value": "Connecting…"
     },
     {
       "name": "state_online",
@@ -1138,7 +1142,7 @@
     },
     {
       "name": "state_error",
-      "value": "Error"
+      "value": "Needs attention"
     },
     {
       "name": "handoff_continue",
@@ -1162,7 +1166,7 @@
     },
     {
       "name": "diag_last_synced",
-      "value": "Last synced"
+      "value": "Last sync"
     },
     {
       "name": "pair_request_title",

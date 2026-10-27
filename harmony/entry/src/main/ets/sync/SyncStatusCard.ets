@@ -6,7 +6,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { statusKind, SyncView } from '../core/SyncModel';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+import { statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
 import { TransportChips } from './TransportViews';
 
 /**
@@ -36,7 +36,7 @@ export struct SyncStatusCard {
     Row({ space: Spacing.s3 }) {
       InkIcon({ path: statusIcon(this.kind()), iconSize: 22, color: statusColor(this.kind(), this.c()) })
       Column({ space: 2 }) {
-        Text(statusTitle(this.kind()))
+        Text(statusTitleOf(this.view))
           .fontSize(TypeSize.subhead)
           .fontWeight(FontWeights.callout)
           .fontColor(this.c().onSurface)

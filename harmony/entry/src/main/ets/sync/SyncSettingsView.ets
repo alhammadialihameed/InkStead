@@ -16,7 +16,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { ChooseSyncView } from './ChooseSyncView';
 import { JoinView, RecoverView } from './JoinViews';
 import { DiagnosticsPanel, ltr, PairingPanel, RecoveryCodePanel } from './SyncPanels';
-import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitle } from './SyncText';
+import { relativeTime, stateLabel, statusColor, statusDetail, statusIcon, statusTitleOf } from './SyncText';
 import { TransportChips, TransportsSection } from './TransportViews';
 
 /**
@@ -168,7 +168,7 @@ export struct SyncSettingsView {
       Row({ space: Spacing.s3 }) {
         InkIcon({ path: statusIcon(this.kind()), iconSize: 28, color: statusColor(this.kind(), this.c()) })
         Column({ space: 2 }) {
-          Text(statusTitle(this.kind()))
+          Text(statusTitleOf(this.view))
             .fontSize(TypeSize.headline)
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)

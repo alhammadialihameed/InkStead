@@ -74,7 +74,7 @@
     },
     {
       "name": "sync_status_up_to_date",
-      "value": "متزامن ومحدّث"
+      "value": "محدَّث"
     },
     {
       "name": "sync_status_local",
@@ -794,11 +794,15 @@
     },
     {
       "name": "status_up_to_date",
-      "value": "محدّث"
+      "value": "محدَّث"
     },
     {
       "name": "status_syncing",
       "value": "جارٍ المزامنة"
+    },
+    {
+      "name": "status_connecting",
+      "value": "جارٍ الاتصال…"
     },
     {
       "name": "status_offline",
@@ -1126,7 +1130,7 @@
     },
     {
       "name": "state_connecting",
-      "value": "جارٍ الاتصال"
+      "value": "جارٍ الاتصال…"
     },
     {
       "name": "state_online",
@@ -1138,7 +1142,7 @@
     },
     {
       "name": "state_error",
-      "value": "خطأ"
+      "value": "يحتاج إلى انتباه"
     },
     {
       "name": "handoff_continue",

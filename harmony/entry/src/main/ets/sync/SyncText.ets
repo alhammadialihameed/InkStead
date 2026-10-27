@@ -40,6 +40,17 @@ export function statusTitle(kind: string): Resource {
   }
 }
 
+/**
+ * The first line of the status card for [v]: as [statusTitle], except that while the
+ * connection is being made it says Connecting… (the same wording on every platform).
+ */
+export function statusTitleOf(v: SyncView): Resource {
+  if (v.state === 'connecting') {
+    return $r('app.string.status_connecting');
+  }
+  return statusTitle(statusKind(v));
+}
+
 export function statusColor(kind: string, c: ThemeColors): string {
   switch (kind) {
     case 'upToDate':

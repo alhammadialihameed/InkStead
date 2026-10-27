@@ -6,7 +6,7 @@ import { util } from '@kit.ArkTS';
 import { DocHit, EpubLocation, Highlight, InkDocument, InkLibrary, OutlineEntry } from 'libinkstead_ohos.so';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { bytesOf, openInkDocument } from '../core/DocumentBridge';
-import { closeDocument, normHighlight, normHit, normOutline } from './DocModel';
+import { closeDocument, freshHighlight, normHighlight, normHit, normOutline, saveHighlightEdit } from './DocModel';
 import {
   cfiInner,
   cfiSpineIndex,
@@ -281,6 +281,24 @@ export class EpubSession {
     } catch (e) {
       this.fail('updateHighlight', e);
     }
+  }
+
+  /**
+   * Saves an edit from the highlight popup: only the fields changed there are written, the rest
+   * stay as the document has them now (a note changed on another device is not put back).
+   */
+  saveHighlightEdit(shown: Highlight, color: string, note: string): void {
+    try {
+      saveHighlightEdit(this.doc, shown, color, note);
+      this.reloadHighlights();
+    } catch (e) {
+      this.fail('updateHighlight', e);
+    }
+  }
+
+  /** [h] as the document has it now, for opening the popup with the current note. */
+  freshHighlight(h: Highlight): Highlight {
+    return freshHighlight(this.doc, h);
   }
 
   deleteHighlight(id: string): void {

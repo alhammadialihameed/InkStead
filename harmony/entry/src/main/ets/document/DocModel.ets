@@ -170,6 +170,38 @@ export function normHighlight(h: Highlight): Highlight {
   };
 }
 
+/**
+ * The color and note to write for a highlight edited in the popup. The core's updateHighlight
+ * writes both; the popup started from the app's copy, so a field the user did not change there
+ * is taken from the document as it is now ([current]). Otherwise a note changed on another
+ * device in the meantime would silently be put back. Returns [color, note].
+ */
+export function resolveHighlightEdit(shown: Highlight, current: Highlight | undefined, color: string,
+  note: string): string[] {
+  const base: Highlight = current ?? shown;
+  return [color !== shown.color ? color : base.color, note !== shown.note ? note : base.note];
+}
+
+/**
+ * Writes an edit with [resolveHighlightEdit], reading the highlight from [doc] right before.
+ * Throws what the core throws.
+ */
+export function saveHighlightEdit(doc: InkDocument, shown: Highlight, color: string, note: string): void {
+  const current = doc.highlights().find((x: Highlight) => x.id === shown.id);
+  const resolved = resolveHighlightEdit(shown, current, color, note);
+  doc.updateHighlight(shown.id, resolved[0], resolved[1]);
+}
+
+/** The highlight as [doc] has it now, for opening the popup; [h] when it cannot be read. */
+export function freshHighlight(doc: InkDocument, h: Highlight): Highlight {
+  try {
+    const found = doc.highlights().find((x: Highlight) => x.id === h.id);
+    return found !== undefined ? normHighlight(found) : h;
+  } catch (e) {
+    return h;
+  }
+}
+
 export function normRun(r: TextRun): TextRun {
   return { text: r.text, rects: normRects(r.rects) };
 }

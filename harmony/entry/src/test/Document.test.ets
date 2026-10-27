@@ -12,6 +12,7 @@ import {
   excerptNoteTitle,
   excerptScale,
   exportName,
+  freshHighlight,
   fromCorePage,
   hasChildren,
   highlightFill,
@@ -22,6 +23,8 @@ import {
   pdfStartPage,
   readingPageOf,
   recordReadingPage,
+  resolveHighlightEdit,
+  saveHighlightEdit,
   toCorePage,
   visibleOutline,
   webImportFailureOf,
@@ -321,6 +324,36 @@ export default function documentTest() {
         threw = true;
       }
       expect(threw).assertTrue();
+    });
+
+    it('highlightEditKeepsANoteChangedOnAnotherDevice', 0, () => {
+      const lib = StubLibrary.withSamples();
+      const doc = lib.openDocument('Cell biology.pdf');
+      const rects: DocRect[] = [{ x: 72, y: 96, width: 100, height: 14 }];
+      const shown: Highlight = doc.addHighlight(0, rects, null, 'The cell', '#FFE14DFF', 'old note');
+      // Another device changes the note while the popup is open; here only the color changes.
+      doc.updateHighlight(shown.id, shown.color, 'note from the iPad');
+      saveHighlightEdit(doc, shown, '#7FD6A0FF', shown.note);
+      let now: Highlight = doc.highlights()[0];
+      expect(now.note).assertEqual('note from the iPad');
+      expect(now.color).assertEqual('#7FD6A0FF');
+      // A note typed in the popup wins.
+      saveHighlightEdit(doc, now, now.color, 'my note');
+      now = doc.highlights()[0];
+      expect(now.note).assertEqual('my note');
+      // The popup opens with the note as it is now.
+      doc.updateHighlight(shown.id, now.color, 'newer');
+      expect(freshHighlight(doc, shown).note).assertEqual('newer');
+    });
+
+    it('resolvesHighlightEditsPerField', 0, () => {
+      const shown: Highlight = { id: 'h', page: 0, rects: [], cfi: null, quote: 'q', color: '#A', note: 'n',
+        createdMs: 0 };
+      const current: Highlight = { id: 'h', page: 0, rects: [], cfi: null, quote: 'q', color: '#B', note: 'remote',
+        createdMs: 0 };
+      expect(resolveHighlightEdit(shown, current, '#C', 'n').join('|')).assertEqual('#C|remote');
+      expect(resolveHighlightEdit(shown, current, '#A', 'mine').join('|')).assertEqual('#B|mine');
+      expect(resolveHighlightEdit(shown, undefined, '#A', 'n').join('|')).assertEqual('#A|n');
     });
 
     it('keepsHighlightsAndMargins', 0, () => {

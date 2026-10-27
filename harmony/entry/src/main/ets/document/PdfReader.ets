@@ -977,7 +977,9 @@ export struct PdfReader {
     }
   }
 
-  private editHighlight(h: Highlight, x: number, y: number): void {
+  private editHighlight(shown: Highlight, x: number, y: number): void {
+    // The note as the document has it now, also when another device changed it.
+    const h: Highlight = this.session?.freshHighlight(shown) ?? shown;
     this.editing = h;
     this.noteText = h.note;
     this.editColor = h.color;
@@ -989,7 +991,7 @@ export struct PdfReader {
   private saveHighlightEdit(): void {
     const h = this.editing;
     if (h !== undefined && (h.note !== this.noteText || h.color !== this.editColor)) {
-      this.session?.updateHighlight(h.id, this.editColor, this.noteText);
+      this.session?.saveHighlightEdit(h, this.editColor, this.noteText);
       this.refreshAnnotations();
     }
     this.editing = undefined;

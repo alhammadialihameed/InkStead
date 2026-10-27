@@ -74,7 +74,7 @@
     },
     {
       "name": "sync_status_up_to_date",
-      "value": "Gesynchroniseerd, up-to-date"
+      "value": "Bijgewerkt"
     },
     {
       "name": "sync_status_local",
@@ -798,7 +798,11 @@
     },
     {
       "name": "status_syncing",
-      "value": "Bezig met synchroniseren"
+      "value": "Synchroniseren"
+    },
+    {
+      "name": "status_connecting",
+      "value": "Verbinden…"
     },
     {
       "name": "status_offline",
@@ -806,7 +810,7 @@
     },
     {
       "name": "status_attention",
-      "value": "Vraagt aandacht"
+      "value": "Aandacht nodig"
     },
     {
       "name": "status_local",
@@ -1126,7 +1130,7 @@
     },
     {
       "name": "state_connecting",
-      "value": "Verbinden"
+      "value": "Verbinden…"
     },
     {
       "name": "state_online",
@@ -1138,7 +1142,7 @@
     },
     {
       "name": "state_error",
-      "value": "Fout"
+      "value": "Aandacht nodig"
     },
     {
       "name": "handoff_continue",
