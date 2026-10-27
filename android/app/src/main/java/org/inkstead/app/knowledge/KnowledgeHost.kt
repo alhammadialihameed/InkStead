@@ -6,7 +6,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
@@ -72,6 +76,17 @@ object PendingLink {
 class KnowledgeLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        forward(intent)
+    }
+
+    // The same link twice (a widget's capture link, a reminder tapped again) may come back to
+    // this activity instead of a new one.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        forward(intent)
+    }
+
+    private fun forward(intent: Intent?) {
         PendingLink.take(intent)
         val main = Intent().setClassName(this, "org.inkstead.app.MainActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -142,12 +157,25 @@ fun KnowledgeAppEffects(repository: InkRepository, openPath: (String, Int?) -> U
 @Composable
 fun KnowledgeDocHost(repository: InkRepository, doc: OpenDoc.Knowledge, onClose: () -> Unit, onOpenPath: (String, Int?) -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onClose)
-    when (doc.kind) {
-        KnowledgeRoutes.BASE -> BaseScreen(repository, doc.path, onBack = onClose, onOpen = { onOpenPath(it, null) })
-        KnowledgeRoutes.TODO -> TodoTxtScreen(repository, doc.path, onBack = onClose, onOpenPath = onOpenPath)
-        KnowledgeRoutes.CALENDAR -> CalendarTxtScreen(repository, doc.path, onBack = onClose)
-        KnowledgeRoutes.SLIDES -> SlidesScreen(repository, doc.path, onClose = onClose)
-        else -> onClose()
+    if (doc.kind == KnowledgeRoutes.SLIDES) {
+        // Slides go edge to edge and pad their own controls.
+        SlidesScreen(repository, doc.path, onClose = onClose)
+        return
+    }
+    // Full screen over the frame, so keep clear of the status bar, the gesture bar and the keyboard
+    // (the title bar was drawn under the clock, the add field under the gesture handle).
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier
+            .fillMaxSize()
+            .background(org.inkstead.app.design.LocalInkColors.current.surface)
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
+    ) {
+        when (doc.kind) {
+            KnowledgeRoutes.BASE -> BaseScreen(repository, doc.path, onBack = onClose, onOpen = { onOpenPath(it, null) })
+            KnowledgeRoutes.TODO -> TodoTxtScreen(repository, doc.path, onBack = onClose, onOpenPath = onOpenPath)
+            KnowledgeRoutes.CALENDAR -> CalendarTxtScreen(repository, doc.path, onBack = onClose)
+            else -> onClose()
+        }
     }
 }
 

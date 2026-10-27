@@ -155,7 +155,7 @@ class StubKnowledgeLibrary(private val library: InkLibraryHandle) : KnowledgeLib
 
     override fun templates(): List<LibraryItem> = allItems(TEMPLATES).filter { it.kind == ItemKind.Note }
 
-    private val variable = Regex("(\\\\?)\\{\\{([^{}]+)}}")
+    private val variable = Regex("(\\\\?)\\{\\{([^{}]+)\\}\\}")
     private val offset = Regex("^(date|time)([+-]\\d+)([dwMy])$")
 
     override fun expandTemplate(templatePath: String, ctx: TemplateContext): TemplateResult =

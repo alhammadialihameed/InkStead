@@ -72,11 +72,14 @@ import org.inkstead.app.library.TextEdit
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** True for a note whose front matter says `type: checklist` (LRN-01). */
+/**
+ * True for a note whose front matter says `type: checklist` (LRN-01) or `checklist: true` (what
+ * the core's `newChecklist` writes, docs/formats/tasks-format.md).
+ */
 fun isChecklist(text: String): Boolean {
     if (!text.startsWith("---")) return false
     val end = text.indexOf("\n---", 3).takeIf { it > 0 } ?: return false
-    return Regex("(?m)^type:\\s*\"?checklist\"?\\s*$").containsMatchIn(text.substring(0, end))
+    return Regex("(?m)^(?:type:\\s*\"?checklist\"?|checklist:\\s*\"?true\"?)\\s*$").containsMatchIn(text.substring(0, end))
 }
 
 /**

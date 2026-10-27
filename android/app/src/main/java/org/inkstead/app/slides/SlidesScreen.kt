@@ -122,6 +122,9 @@ internal suspend fun loadDeck(context: Context, repository: InkRepository, path:
 /** A slide in a WebView with JavaScript and the network off; files only for the fonts. */
 @SuppressLint("SetJavaScriptEnabled")
 internal fun slideWebView(context: Context): WebView = WebView(context).apply {
+    // Fill the given size. With the default WRAP_CONTENT height (an AndroidView) the WebView lays
+    // the page out with a 0 px tall viewport, so `100vh` is 0 and the slide shows blank.
+    layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
     settings.javaScriptEnabled = false
     settings.allowFileAccess = true
     settings.allowContentAccess = false

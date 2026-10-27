@@ -28,9 +28,11 @@ object SlideHtml {
     /** The page size for PDF export in mils (thousandths of an inch): 10 inches wide. */
     fun pageMils(aspect: String): Pair<Int, Int> = 10_000 to (10_000 / ratio(aspect)).toInt()
 
+    // @import must come before every other rule, or the browser drops it (and KaTeX then shows its
+    // MathML copy next to the formula, in the wrong font).
     private fun css(deck: SlideDeck, t: Theme, fontCss: String, katexCss: String?) = """
-$fontCss
 ${katexCss?.let { "@import url(\"$it\");" } ?: ""}
+$fontCss
 html, body { margin: 0; padding: 0; background: ${t.background}; }
 .slide { box-sizing: border-box; position: relative; overflow: hidden; container-type: inline-size;
   background: ${t.background}; color: ${t.text}; font-family: "Inkstead Text", serif; }

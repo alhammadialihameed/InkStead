@@ -46,6 +46,9 @@ interface KnowledgeLibrary {
 
     fun renderCachePut(key: String, value: String)
 
+    /** The reading view's HTML with cached diagrams for [theme] (`light`, `dark`); null if unsupported. */
+    fun markdownHtmlThemed(text: String, notePath: String, theme: String): String? = null
+
     // Callouts and KaTeX macros (synced settings, mirrored to .inkstead/*.json)
 
     fun calloutTypes(): List<CalloutType>

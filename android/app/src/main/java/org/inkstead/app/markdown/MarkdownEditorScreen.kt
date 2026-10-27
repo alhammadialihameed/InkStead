@@ -224,6 +224,16 @@ private fun NoteEditor(
     val focus = remember { FocusRequester() }
     val title = session.title
 
+    // A reminder typed or changed in the text (`(@2026-10-27 09:00)`) is scheduled once the note
+    // has saved; only the picker used to schedule, so typed reminders waited for the next restart.
+    val reminderMarks = remember(value.text) { REMINDER_MARK.findAll(value.text).joinToString("|") { it.value } }
+    val openedMarks = remember(session) { reminderMarks }
+    LaunchedEffect(reminderMarks) {
+        if (reminderMarks == openedMarks) return@LaunchedEffect
+        delay(NoteSession.SAVE_DELAY_MS + 1500)
+        Reminders.reschedule(context)
+    }
+
     // Spans come from the core, off the main thread; the field shows the last ones until then.
     LaunchedEffect(value.text) {
         val text = value.text
@@ -235,7 +245,13 @@ private fun NoteEditor(
     LaunchedEffect(view, value.text, dark) {
         if (view != NoteView.Reading) return@LaunchedEffect
         val text = value.text
-        val body = withContext(Dispatchers.Default) { runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("") }
+        // Diagrams are cached per theme: the plain call keys them by the light theme, so a dark
+        // reading view would show the light SVG (MD-14 step 4).
+        val body = withContext(Dispatchers.Default) {
+            runCatching { repository.knowledge.markdownHtmlThemed(text, path, if (dark) "dark" else "light") }.getOrNull()
+                ?.let(ReadingRender::uniqueDiagramIds)
+                ?: runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("")
+        }
         page = readingPage(body, ink, dark)
         // Formulas and diagrams the cache does not have yet: draw them once, then show them.
         val kb = KnowledgeSettings.forApp(context)
@@ -494,7 +510,10 @@ private fun NoteEditor(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState()),
+                                // No stretch overscroll: it draws the column into an offscreen
+                                // layer, and a math WebView inside a layer crashes HWUI's GL
+                                // pipeline (GLFunctorDrawable) at the end of the note.
+                                .verticalScroll(rememberScrollState(), overscrollEffect = null),
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             if (view == NoteView.Live && blocks.isNotEmpty()) {
@@ -885,3 +904,6 @@ private fun Chip(text: String, onClick: () -> Unit) {
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
+
+/** The reminder field of a task line, as in docs/formats/tasks-format.md. */
+private val REMINDER_MARK = Regex("\\(@\\d{4}-\\d{2}-\\d{2}[^)]*\\)")

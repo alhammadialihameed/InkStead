@@ -225,6 +225,8 @@ class RenderService private constructor(private val app: Context) {
         private val ADAPTER_JS = """
             (function () {
               function reply(id, o) { InksteadRender.done(id, JSON.stringify(o)); }
+              // Ids differ between sessions too, so cached SVGs never share one (MD-14).
+              var SESSION = Date.now().toString(36);
               function stage() {
                 var s = document.getElementById('ink-stage');
                 if (!s) { s = document.createElement('div'); s.id = 'ink-stage';
@@ -246,7 +248,7 @@ class RenderService private constructor(private val app: Context) {
                   try {
                     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base',
                       themeVariables: JSON.parse(theme || '{}'), htmlLabels: false, flowchart: { htmlLabels: false } });
-                    mermaid.render('ink' + id, src).then(function (out) {
+                    mermaid.render('ink' + SESSION + '-' + id, src).then(function (out) {
                       reply(id, { ok: true, svg: out.svg });
                     }, function (e) { reply(id, { ok: false, error: String((e && e.message) || e) }); });
                   } catch (e) { reply(id, { ok: false, error: String((e && e.message) || e) }); }
@@ -259,7 +261,7 @@ class RenderService private constructor(private val app: Context) {
 
 /** MathJax-only commands that KaTeX does not know, rewritten first (MD-13). */
 object MathSource {
-    private val require = Regex("\\\\require\\{[^}]*}")
+    private val require = Regex("\\\\require\\{[^}]*\\}")
 
     fun prepare(source: String): String = source
         .replace(require, "")
