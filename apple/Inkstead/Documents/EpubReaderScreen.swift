@@ -120,7 +120,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
         do {
-            try backend.updateHighlight(id: highlight.id, color: color ?? highlight.color, note: note ?? highlight.note)
+            try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights()
             if activeHighlight?.id == highlight.id { activeHighlight = highlights.first { $0.id == highlight.id } }
         } catch {
@@ -668,13 +668,19 @@ struct EpubHighlightSheet: View {
     let highlight: DocHighlight
 
     @State private var note: String
+    /// The note as the sheet loaded it: only a note typed here is saved.
+    private let loadedNote: String
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
     init(model: EpubReaderModel, highlight: DocHighlight) {
         self.model = model
         self.highlight = highlight
-        _note = State(initialValue: highlight.note)
+        // Fresh from the document: another device may have changed the note
+        // since the reader loaded its highlights.
+        let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
+        loadedNote = fresh
+        _note = State(initialValue: fresh)
     }
 
     private var current: DocHighlight { model.highlights.first { $0.id == highlight.id } ?? highlight }
@@ -726,7 +732,7 @@ struct EpubHighlightSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        if note != current.note { model.update(current, note: note) }
+                        if note != loadedNote { model.update(current, note: note) }
                         dismiss()
                     }
                 }

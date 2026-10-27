@@ -340,7 +340,9 @@ struct FolderScreen: View {
         let isRoot = path.isEmpty
         let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry]) in
             let items = (try? backend.listFolder(path, sort: sort)) ?? []
-            let recents = isRoot ? ((try? backend.recent(limit: 8)) ?? []) : []
+            // Ordered by when they were opened or edited here (item C2),
+            // so ask for all and keep the first few.
+            let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
             return (items, recents)
         }.value
         items = result.0

@@ -454,6 +454,7 @@ final class NotebookEditorModel {
 
     /// Writes the page 500 ms after the last edit (PEN-01), off the main thread.
     private func scheduleSave() {
+        NotificationCenter.default.post(name: RecentActivity.editedNotification, object: nil)
         saveWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.saveNow() }
         saveWork = work

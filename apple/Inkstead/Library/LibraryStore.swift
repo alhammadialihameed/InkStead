@@ -105,6 +105,13 @@ final class LibraryStore {
     @ObservationIgnored var syncStatusIsStale = false
     /// Counts handoff reads, so an older answer never overwrites a newer one.
     @ObservationIgnored var handoffGeneration = 0
+    /// Until then an "Offline" from the core shows as Connecting (item C4).
+    @ObservationIgnored var firstConnectUntil: Date?
+    @ObservationIgnored var firstConnectEnd: Task<Void, Never>?
+    /// When sync started or came back, for the timing in the log.
+    @ObservationIgnored var syncStartedAt: ContinuousClock.Instant?
+    @ObservationIgnored var lastLoggedPhase: SyncPhase?
+    @ObservationIgnored private var activityObserver: NSObjectProtocol?
 
     /// The library is a plain folder; for now the app's Documents folder,
     /// which Files shows as "On My iPad › Inkstead".
@@ -119,6 +126,14 @@ final class LibraryStore {
 
     init(backend: LibraryBackend? = nil) {
         self.backend = backend
+        // The notebook editor says it was edited; the item it shows is ours.
+        activityObserver = NotificationCenter.default.addObserver(
+            forName: RecentActivity.editedNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let path = self?.presentedPath { RecentActivity.edited(path) }
+            }
+        }
     }
 
     func load() {
@@ -244,6 +259,16 @@ final class LibraryStore {
             presented = .file(url)
         }
         try? backend.markOpened(entry.path)
+        if entry.kind != .folder { RecentActivity.touch(entry.path) }
+    }
+
+    /// Closes the editor or reader over the library at once. UIKit takes no
+    /// touches while a full-screen cover slides away (about half a second),
+    /// so a tap on the library right after closing was lost (item C5).
+    func closePresented() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { presented = nil }
     }
 
     func open(path: String, line: Int? = nil, from origin: String? = nil, pageID: String? = nil) {
@@ -290,10 +315,12 @@ final class LibraryStore {
         guard !name.isEmpty, name != entry.name else { return entry }
         guard let renamed = perform({ try $0.rename(entry.path, to: name) }) else { return nil }
         MarkdownEditorModel.moveStoredMode(from: entry.path, to: renamed.path)
+        RecentActivity.move(from: entry.path, to: renamed.path)
         let oldName = entry.name
         show(L10n.tr("Renamed")) { [weak self] in
             guard let restored = self?.perform({ try $0.rename(renamed.path, to: oldName) }) else { return }
             MarkdownEditorModel.moveStoredMode(from: renamed.path, to: restored.path)
+            RecentActivity.move(from: renamed.path, to: restored.path)
         }
         return renamed
     }
@@ -303,12 +330,14 @@ final class LibraryStore {
         guard entry.parent != folder else { return entry }
         guard let moved = perform({ try $0.move(entry.path, to: folder) }) else { return nil }
         MarkdownEditorModel.moveStoredMode(from: entry.path, to: moved.path)
+        RecentActivity.move(from: entry.path, to: moved.path)
         lastMove = PathChange(from: entry.path, to: moved.path)
         let origin = entry.parent
         let folderName = folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder)
         show(L10n.tr("Moved to \(folderName)")) { [weak self] in
             guard let restored = self?.perform({ try $0.move(moved.path, to: origin) }) else { return }
             MarkdownEditorModel.moveStoredMode(from: moved.path, to: restored.path)
+            RecentActivity.move(from: moved.path, to: restored.path)
             self?.lastMove = PathChange(from: moved.path, to: restored.path)
         }
         return moved

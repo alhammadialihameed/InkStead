@@ -47,14 +47,14 @@ private struct LibraryChrome: ViewModifier {
                 Group {
                     switch item {
                     case .note(let path, let line):
-                        MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.presented = nil }
+                        MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.closePresented() }
                     case .notebook(let notebook):
                         if let backend = store.backend {
                             NotebookEditorScreen(
                                 notebook: notebook, library: backend, origin: store.presentedOrigin,
                                 startPageID: store.requestedPageID
                             ) {
-                                store.presented = nil
+                                store.closePresented()
                             }
                             .libraryToast(store)
                         }
@@ -64,7 +64,7 @@ private struct LibraryChrome: ViewModifier {
                                 path: path, library: backend, origin: store.presentedOrigin,
                                 startPosition: store.requestedPageID
                             ) {
-                                store.presented = nil
+                                store.closePresented()
                             }
                             .libraryToast(store)
                         }
