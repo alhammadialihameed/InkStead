@@ -59,6 +59,18 @@ class BlockInsertTest {
     @Test
     fun inkBlockGoesAfterTheSelection() {
         val r = BlockInsert.inkBlock(TextEdit("abc", 0, 1), "![[ink.svg]]")
-        assertEquals("abc\n![[ink.svg]]", r.text)
+        assertEquals("abc\n\n![[ink.svg]]", r.text)
+    }
+
+    @Test
+    fun inkBlockStandsApartFromAList() {
+        val r = BlockInsert.inkBlock(TextEdit("- [ ] milk\nnext", 3), "![[ink.svg]]")
+        assertEquals("- [ ] milk\n\n![[ink.svg]]\n\nnext", r.text)
+        assertEquals("- [ ] milk\n\n![[ink.svg]]".length, r.selStart)
+    }
+
+    @Test
+    fun inkBlockOnAnEmptyNote() {
+        assertEquals("![[ink.svg]]", BlockInsert.inkBlock(TextEdit("", 0), "![[ink.svg]]").text)
     }
 }

@@ -123,7 +123,9 @@ fun InkBlockEditor(
                             bind(session.controller)
                             bindCanvas(session.canvas)
                             passFingers = true
-                            fixedTransform = { ViewTransform(width / blockWidth, 0f, 0f) }
+                            // this.width: the view's pixels. A bare `width` is this function's parameter (the
+                            // column in dp), which drew the block at half size on a 2x screen.
+                            fixedTransform = { ViewTransform(this.width / blockWidth, 0f, 0f) }
                         }
                     },
                     update = { v ->

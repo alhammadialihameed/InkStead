@@ -95,7 +95,7 @@ fun PlannerBuilderDialog(onDismiss: () -> Unit, onCreate: (PlannerSpec) -> Unit)
                 }
                 Label(R.string.cv_planner_week_start)
                 Chips {
-                    listOf("mon" to R.string.cv_monday, "sun" to R.string.cv_sunday, "sat" to R.string.cv_saturday).forEach { (k, l) ->
+                    listOf("monday" to R.string.cv_monday, "sunday" to R.string.cv_sunday, "saturday" to R.string.cv_saturday).forEach { (k, l) ->
                         CvChip(stringResource(l), weekStart == k, { weekStart = k })
                     }
                 }

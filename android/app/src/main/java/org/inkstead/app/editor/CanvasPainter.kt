@@ -66,8 +66,13 @@ class CanvasLayer(
 class LayerDraw(val opacity: Float, val items: List<Any>)
 
 /** Decoded images of objects and stickers, loaded off the main thread and kept small. */
-class ImageCache(private val resolve: (String) -> String?, private val onLoaded: () -> Unit) {
+class ImageCache(
+    private val resolve: (String) -> String?,
+    private val onLoaded: () -> Unit,
+    private val vectorArt: (String) -> TemplateArt? = { null },
+) {
     private val bitmaps = ConcurrentHashMap<String, Bitmap>()
+    private val arts = ConcurrentHashMap<String, TemplateArt>()
     private val loading = ConcurrentHashMap.newKeySet<String>()
     private val failed = ConcurrentHashMap.newKeySet<String>()
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "canvas-images").apply { isDaemon = true } }
@@ -86,12 +91,30 @@ class ImageCache(private val resolve: (String) -> String?, private val onLoaded:
         return null
     }
 
+    /**
+     * The vector art of an `.inkj` or SVG asset (ink stickers) when it is ready; otherwise starts
+     * reading it and returns null. Bitmaps cannot be decoded from these files.
+     */
+    fun art(src: String): TemplateArt? {
+        arts[src]?.let { return it }
+        val key = "art:" + src
+        if (key in failed || !loading.add(key)) return null
+        executor.execute {
+            val art = runCatching { vectorArt(src) }.getOrNull()
+            if (art != null) arts[src] = art else failed += key
+            loading -= key
+            if (art != null) onLoaded()
+        }
+        return null
+    }
+
     private fun decode(path: String, maxSide: Int): Bitmap? = runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(path, bounds)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
-        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        val bmp = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        uprightBitmap(bmp, path)
     }.getOrNull()
 
     fun clear() {
@@ -100,6 +123,31 @@ class ImageCache(private val resolve: (String) -> String?, private val onLoaded:
     }
 
     fun shutdown() = executor.shutdownNow()
+}
+
+/**
+ * BitmapFactory ignores the EXIF orientation. A photo from another device (an iPhone keeps
+ * it in the file) is turned upright here, as iOS draws it, so its crop fractions match.
+ */
+fun uprightBitmap(bmp: Bitmap?, path: String): Bitmap? {
+    if (bmp == null) return null
+    val orientation = runCatching {
+        android.media.ExifInterface(path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+    val m = android.graphics.Matrix()
+    when (orientation) {
+        android.media.ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+        android.media.ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+        android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+        android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+        android.media.ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+        android.media.ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+        else -> return bmp
+    }
+    val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+    if (turned !== bmp) bmp.recycle()
+    return turned
 }
 
 object CanvasPainter {
@@ -147,6 +195,31 @@ object CanvasPainter {
             }
             canvas.drawText(t.text, t.x, t.y, p.text)
         }
+    }
+
+    /** Vector art (an ink sticker) scaled into [dst], keeping its proportions. */
+    private fun drawArtIn(canvas: Canvas, art: TemplateArt, dst: RectF) {
+        var l = Float.MAX_VALUE
+        var t = Float.MAX_VALUE
+        var r = -Float.MAX_VALUE
+        var b = -Float.MAX_VALUE
+        for (a in art.paths) {
+            var i = 0
+            while (i + 1 < a.outline.size) {
+                l = minOf(l, a.outline[i]); r = maxOf(r, a.outline[i])
+                t = minOf(t, a.outline[i + 1]); b = maxOf(b, a.outline[i + 1])
+                i += 2
+            }
+        }
+        if (l > r || t > b) return
+        val w = maxOf(r - l, 1f)
+        val h = maxOf(b - t, 1f)
+        val s = minOf(dst.width() / w, dst.height() / h)
+        canvas.save()
+        canvas.translate(dst.centerX() - (l + w / 2) * s, dst.centerY() - (t + h / 2) * s)
+        canvas.scale(s, s)
+        drawArt(canvas, art)
+        canvas.restore()
     }
 
     private fun openPath(xy: FloatArray): Path = Path().apply {
@@ -389,8 +462,17 @@ object CanvasPainter {
     private fun drawImage(canvas: Canvas, o: CanvasObject, m: Map<String, Any?>, c: CanvasLayer) {
         val p = paints.get()!!
         val src = m.str("src") ?: m.str("path")
-        val bmp = src?.let { c.images?.get(it) }
         val dst = RectF(o.x, o.y, o.x + o.w, o.y + o.h)
+        val ext = src?.substringAfterLast('.', "")?.lowercase()
+        if (ext == "inkj" || ext == "svg") {
+            val art = src.let { c.images?.art(it) }
+            if (art != null) drawArtIn(canvas, art, dst) else {
+                p.fill.color = 0x14000000
+                canvas.drawRect(dst, p.fill)
+            }
+            return
+        }
+        val bmp = src?.let { c.images?.get(it) }
         if (bmp == null) {
             p.fill.color = 0x14000000
             canvas.drawRect(dst, p.fill)
@@ -407,7 +489,9 @@ object CanvasPainter {
             )
         }
         p.image.alpha = (((m["opacity"] as? Number)?.toFloat() ?: 1f) * 255).toInt().coerceIn(0, 255)
-        val flipH = m["flipH"] == true
+        // The apps write flipH and flipV (Flip in the image menu); the core toggles "flip" when a
+        // mirror transform hits the image, as iOS and the PDF export read it.
+        val flipH = (m["flipH"] == true) != (m["flip"] == true)
         val flipV = m["flipV"] == true
         canvas.save()
         if (flipH || flipV) canvas.scale(if (flipH) -1f else 1f, if (flipV) -1f else 1f, dst.centerX(), dst.centerY())
@@ -477,12 +561,24 @@ object CanvasPainter {
         val style = styleOf(m)
         p.line.color = style.str("color")?.let { InkColor.toArgb(it) } ?: 0xFF1A1A1A.toInt()
         p.line.strokeWidth = style.num("width") ?: 1.2f
+        if (o.pathIsOutline && xy.size >= 6) {
+            // The core's path is the line and its heads as one polygon (nonzero fill), as iOS
+            // draws it. Stroking it as a line drew both edges and a stray head at the start.
+            p.fill.color = p.line.color
+            canvas.drawPath(SceneRenderer.pathOf(xy).apply { fillType = Path.FillType.WINDING }, p.fill)
+            drawConnectorLabel(canvas, m, xy, p)
+            return
+        }
         if (style.str("line") == "dashed") p.line.pathEffect = DashPathEffect(floatArrayOf(5f, 4f), 0f)
         canvas.drawPath(openPath(xy), p.line)
         p.line.pathEffect = null
         val heads = m.str("heads") ?: style.str("heads") ?: "end"
         if (heads == "end" || heads == "both") arrowHead(canvas, xy[xy.size - 4], xy[xy.size - 3], xy[xy.size - 2], xy[xy.size - 1], p)
         if (heads == "start" || heads == "both") arrowHead(canvas, xy[2], xy[3], xy[0], xy[1], p)
+        drawConnectorLabel(canvas, m, xy, p)
+    }
+
+    private fun drawConnectorLabel(canvas: Canvas, m: Map<String, Any?>, xy: FloatArray, p: Paints) {
         m.str("label")?.takeIf { it.isNotEmpty() }?.let { label ->
             val mid = (xy.size / 2) and 1.inv()
             p.text.reset(); p.text.isAntiAlias = true

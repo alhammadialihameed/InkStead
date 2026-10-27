@@ -64,8 +64,8 @@ class PlannerEventsTest {
 
     @Test
     fun defaultsFollowTheRegion() {
-        assertEquals("sun", PlannerDefaults.weekStart(Locale.US))
-        assertEquals("mon", PlannerDefaults.weekStart(Locale.forLanguageTag("nl-NL")))
+        assertEquals("sunday", PlannerDefaults.weekStart(Locale.US))
+        assertEquals("monday", PlannerDefaults.weekStart(Locale.forLanguageTag("nl-NL")))
         assertEquals("ar", PlannerDefaults.language(Locale.forLanguageTag("ar-IQ")))
         assertEquals("2027-09-01" to "2028-08-31", PlannerDefaults.period("2027-09", 12))
     }

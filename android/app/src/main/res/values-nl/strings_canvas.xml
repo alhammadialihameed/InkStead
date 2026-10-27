@@ -5,6 +5,7 @@
     <string name="cv_add_column">Kolom toevoegen</string>
     <string name="cv_add_heading">Kop hier toevoegen</string>
     <string name="cv_add_layer">Laag toevoegen</string>
+    <string name="cv_layers_full">Een notitieboek heeft hoogstens %d lagen.</string>
     <string name="cv_add_link">Link toevoegen</string>
     <string name="cv_add_row">Rij toevoegen</string>
     <string name="cv_align_bottom">Onderkant uitlijnen</string>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -221,7 +222,8 @@ fun ExportPdfDialog(state: CanvasState, onDismiss: () -> Unit, onExport: (Export
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.cv_export_pdf)) },
         text = {
-            Column {
+            // Scrolls: with many layers (up to 64) the tape option went below the dialog.
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = all, onClick = { all = true })
                     Text(stringResource(R.string.cv_export_all_pages))
@@ -327,7 +329,7 @@ fun CropDialog(canvas: CanvasController, objectId: String, onDismiss: () -> Unit
                 BitmapFactory.decodeFile(path, bounds)
                 var sample = 1
                 while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1024) sample *= 2
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+                org.inkstead.app.editor.uprightBitmap(BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }), path)
             }.getOrNull()
         }
     }

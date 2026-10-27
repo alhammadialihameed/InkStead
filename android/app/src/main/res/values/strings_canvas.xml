@@ -5,6 +5,7 @@
     <string name="cv_add_column">Add column</string>
     <string name="cv_add_heading">Add heading here</string>
     <string name="cv_add_layer">Add layer</string>
+    <string name="cv_layers_full">A notebook has at most %d layers.</string>
     <string name="cv_add_link">Add link</string>
     <string name="cv_add_row">Add row</string>
     <string name="cv_align_bottom">Align bottom</string>

@@ -119,10 +119,10 @@ class PageScene {
     }
 
     fun boundsOf(ids: Collection<String>): InkRect? =
-        InkRect.unionOf(ids.mapNotNull { strokes[it]?.bbox ?: objects[it]?.bounds })
+        InkRect.unionOf(ids.mapNotNull { strokes[it]?.bbox ?: objects[it]?.visualBounds })
 
     /** Everything on the page, or null when it is empty. */
-    fun contentBounds(): InkRect? = InkRect.unionOf(strokes.values.map { it.bbox } + objects.values.map { it.bounds })
+    fun contentBounds(): InkRect? = InkRect.unionOf(strokes.values.map { it.bbox } + objects.values.map { it.visualBounds })
 
     /** Strokes the whole-stroke eraser would take along [path]; a preview only. */
     fun hitBy(path: List<InkPoint>, radius: Float): Set<String> {
@@ -133,7 +133,7 @@ class PageScene {
     /** The topmost object under ([x], [y]) in a shown layer, or null. */
     fun objectAt(x: Float, y: Float, slop: Float = 0f): CanvasObject? {
         val hidden = layers.filter { !it.shown }.map { it.id }.toSet()
-        return objects.values.filter { it.layer !in hidden && it.bounds.inset(-slop).contains(x, y) }.maxByOrNull { it.z }
+        return objects.values.filter { it.layer !in hidden && it.visualBounds.inset(-slop).contains(x, y) }.maxByOrNull { it.z }
     }
 
     /** The topmost tape stroke under ([x], [y]), for opening and closing it (PEN-22). */

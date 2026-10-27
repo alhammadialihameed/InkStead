@@ -86,7 +86,18 @@ object BlockInsert {
         return block(edit, "$open$body\n```", open.length + body.length)
     }
 
-    /** A handwriting block's embed line (from InkBlockHost.create), below the cursor's line. */
-    fun inkBlock(edit: TextEdit, embed: String): TextEdit =
-        block(TextEdit(edit.text, MarkdownEditing.lineEnd(edit.text, edit.selMax)), embed, embed.length)
+    /**
+     * A handwriting block's embed line (from InkBlockHost.create), below the cursor's line. It
+     * gets blank lines around it: right under a list item or a paragraph the embed was read as
+     * part of that text, so the live view showed the raw line instead of the block.
+     */
+    fun inkBlock(edit: TextEdit, embed: String): TextEdit {
+        val text = edit.text
+        val at = MarkdownEditing.lineEnd(text, edit.selMax)
+        val lineAbove = text.substring(MarkdownEditing.lineStart(text, at), at)
+        val before = if (at > 0 && lineAbove.isNotBlank()) "\n" else ""
+        val rest = text.substring(at).removePrefix("\n")
+        val after = if (rest.isNotEmpty() && rest.substringBefore('\n').isNotBlank()) "\n" else ""
+        return block(TextEdit(text, at), before + embed + after, before.length + embed.length)
+    }
 }

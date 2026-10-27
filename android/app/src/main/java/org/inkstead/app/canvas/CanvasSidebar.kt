@@ -192,13 +192,22 @@ fun LayersPanel(canvas: CanvasController, state: CanvasState) {
                             Text(layer.name, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
                             Text(stringResource(R.string.cv_days_left, days), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                         }
-                        TextButton(onClick = { canvas.restoreLayer(layer.id) }) { Text(stringResource(R.string.cv_restore)) }
+                        TextButton(onClick = { canvas.restoreLayer(layer.id) }, enabled = live.size < MAX_LAYERS) { Text(stringResource(R.string.cv_restore)) }
                     }
                 }
             }
         }
+        if (live.size >= MAX_LAYERS) {
+            Text(
+                stringResource(R.string.cv_layers_full, MAX_LAYERS),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1),
+            )
+        }
         TextButton(
             onClick = { canvas.addLayer(defaultName) },
+            enabled = live.size < MAX_LAYERS,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("addLayer"),
         ) {
             Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
@@ -264,7 +273,7 @@ private fun LayerRow(canvas: CanvasController, layer: LayerInfo, active: Boolean
                             text = { Text(stringResource(if (layer.hiddenOnPage) R.string.cv_show_on_page else R.string.cv_hide_on_page)) },
                             onClick = { menu = false; canvas.setLayerHiddenOnPage(layer.id, !layer.hiddenOnPage) },
                         )
-                        DropdownMenuItem(text = { Text(stringResource(R.string.cv_duplicate)) }, onClick = { menu = false; canvas.duplicateLayer(layer.id) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.cv_duplicate)) }, enabled = count < MAX_LAYERS, onClick = { menu = false; canvas.duplicateLayer(layer.id) })
                         if (layer.order > 0) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.cv_merge_down)) }, onClick = { menu = false; canvas.mergeLayerDown(layer.id) })
                         }

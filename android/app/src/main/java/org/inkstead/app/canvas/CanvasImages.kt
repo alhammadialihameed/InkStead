@@ -48,8 +48,11 @@ object CanvasImages {
         }
         bitmap = decoded
         val shrunk = decoded.width != w || decoded.height != h
+        // ImageDecoder turns the picture upright from its EXIF orientation, so a turned photo is
+        // written again: the stored pixels are then upright and a crop refers to what is seen.
+        val turned = ext == "jpg" && exifOrientation(raw) !in listOf(ExifInterface.ORIENTATION_NORMAL, ExifInterface.ORIENTATION_UNDEFINED)
         // Keep the file itself when nothing has to change, apart from its location data.
-        if (!heic && !shrunk && ext in listOf("jpg", "png", "webp", "gif")) {
+        if (!heic && !shrunk && !turned && ext in listOf("jpg", "png", "webp", "gif")) {
             val bytes = if (ext == "jpg" && stripLocation) withoutLocation(context, raw) else raw
             return Prepared(bytes, ext, decoded.width, decoded.height)
         }
@@ -60,6 +63,10 @@ object CanvasImages {
         // Re-encoding writes no EXIF at all, so the location is gone too.
         return Prepared(out.toByteArray(), if (png) "png" else "jpg", decoded.width, decoded.height)
     }
+
+    private fun exifOrientation(jpeg: ByteArray): Int = runCatching {
+        ExifInterface(java.io.ByteArrayInputStream(jpeg)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
     /** Removes the GPS tags from a JPEG and keeps everything else (Q-PAG-7). */
     private fun withoutLocation(context: Context, jpeg: ByteArray): ByteArray {
