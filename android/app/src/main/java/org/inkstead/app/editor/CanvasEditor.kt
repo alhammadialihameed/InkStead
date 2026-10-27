@@ -43,7 +43,6 @@ import org.inkstead.app.canvas.ExportChoice
 import org.inkstead.app.canvas.ExportPdfDialog
 import org.inkstead.app.canvas.ImageLayout
 import org.inkstead.app.canvas.NewTableDialog
-import org.inkstead.app.canvas.TextPrompt
 import org.inkstead.app.canvas.ZoomWindow
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraseFilter
@@ -320,10 +319,10 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
             val (x, y) = screen.viewCentre()
             canvas.addTable(x - cols * 48f, y - rows * 14f, rows, cols, rtl)
         }
-        CanvasDialog.Link -> TextPrompt(
-            title = stringResource(R.string.cv_link_title),
-            initial = "",
-            hint = stringResource(R.string.cv_link_hint),
+        CanvasDialog.Link -> org.inkstead.app.canvas.LinkPrompt(
+            pages = canvas.editor.state.pages,
+            currentPageId = canvas.editor.state.currentPage.id,
+            notebookPath = canvas.editor.notebookPath,
             onDismiss = { screen.dialog = CanvasDialog.None },
             onConfirm = { target ->
                 screen.dialog = CanvasDialog.None

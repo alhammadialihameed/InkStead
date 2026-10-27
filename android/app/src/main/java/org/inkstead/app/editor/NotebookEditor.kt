@@ -103,7 +103,12 @@ private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
  * pen box, the pages panel and the paper sheet. All state lives in [controller].
  */
 @Composable
-fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun NotebookEditorScreen(
+    controller: EditorController,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit = {},
+) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
     var state by remember(controller) { mutableStateOf(controller.state) }
@@ -143,6 +148,31 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    // "Serif" text boxes draw in Inkstead Text (PAG-15).
+    remember {
+        if (CanvasPainter.serifTypeface == null) {
+            CanvasPainter.serifTypeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, R.font.inkstead_text_regular) }.getOrNull()
+        }
+    }
+
+    // Links on the page (PAG-12): web addresses open in the browser, a missing target says so,
+    // and pages, notes and documents elsewhere in the library go to the app.
+    DisposableEffect(cv?.canvas) {
+        val canvas = cv?.canvas
+        canvas?.onOpenLink = { target ->
+            when (target.kind) {
+                "web" -> target.url?.let { url ->
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    }.onFailure { show(context.getString(R.string.toast_cannot_open)) }
+                }
+                "missing" -> show(context.getString(R.string.cv_link_missing))
+                else -> onOpenLink(target)
+            }
+        }
+        onDispose { canvas?.onOpenLink = {} }
     }
 
     LaunchedEffect(cv?.state?.notice) {
@@ -296,6 +326,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                                         bindCanvas(screen.canvas)
                                         screen.view = this
                                         onTap = { x, y -> canvasTap(screen, x, y, pen = false) }
+                                        onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
                                         extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
                                         onSideButtonClick = {

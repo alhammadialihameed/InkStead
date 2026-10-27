@@ -115,6 +115,11 @@ fun CanvasSettingsSection() {
     Group(stringResource(R.string.cv_settings_text_images)) {
         Toggle(R.string.cv_set_typing_text_box, p.typingStartsTextBox) { set(p.copy(typingStartsTextBox = it)) }
         Toggle(R.string.cv_set_markdown_shortcuts, p.markdownShortcuts) { set(p.copy(markdownShortcuts = it)) }
+        Choices(
+            R.string.cv_set_text_font,
+            TextBoxFonts.map { (id, name) -> id to stringResource(name) },
+            if (p.textFont == "inkstead") "serif" else p.textFont,
+        ) { set(p.copy(textFont = it)) }
         Toggle(R.string.cv_set_keep_original, p.imageOriginal) { set(p.copy(imageOriginal = it)) }
         Toggle(R.string.cv_set_strip_location, p.stripLocation) { set(p.copy(stripLocation = it)) }
         Toggle(R.string.cv_set_lock_images, p.lockImages) { set(p.copy(lockImages = it)) }

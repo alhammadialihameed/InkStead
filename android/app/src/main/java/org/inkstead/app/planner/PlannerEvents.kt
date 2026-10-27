@@ -148,9 +148,13 @@ object AgendaEvents {
             val from = day.atTime(start).atZone(zone)
             val end = item.end?.let { runCatching { LocalTime.parse(it) }.getOrNull() }?.takeIf { it.isAfter(start) }
             val to = if (end != null) day.atTime(end).atZone(zone) else from.plusMinutes(DEFAULT_MINUTES)
-            PlannerEvent(id, item.title, from.toInstant().toEpochMilli(), to.toInstant().toEpochMilli(), allDay = false)
+            // calendar.txt keeps the time in the item's text ("10:00-11:00 Meeting"); the label adds it again.
+            val title = item.title.replaceFirst(LEADING_TIME, "").ifBlank { item.title }
+            PlannerEvent(id, title, from.toInstant().toEpochMilli(), to.toInstant().toEpochMilli(), allDay = false)
         }
     }
+
+    private val LEADING_TIME = Regex("""^\s*\d{1,2}[:.]\d{2}(\s*-\s*\d{1,2}[:.]\d{2})?\s+""")
 
     /** The first and last date (both included) of a page's range from [PlannerEvents.range]. */
     fun dates(range: Pair<Long, Long>, zone: ZoneId): Pair<String, String> {

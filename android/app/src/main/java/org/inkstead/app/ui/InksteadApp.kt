@@ -369,7 +369,18 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 
     when (val d = doc) {
         is OpenDoc.Notebook -> {
-            NotebookHost(repository, d, onClose = { docCode = null })
+            NotebookHost(repository, d, onClose = { docCode = null }) { t ->
+                // An ink link (PAG-12) to a page of another notebook, a note or a document.
+                when (t.kind) {
+                    "page" -> scope.launch {
+                        runCatching { repository.io { item(t.path) } }
+                            .onSuccess { item -> item.notebookId?.let { docCode = OpenDoc.Notebook(it, item.path, t.pageId).encode() } }
+                            .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                    }
+                    "document" -> docCode = OpenDoc.Document(t.path, t.page).encode()
+                    else -> openPath(t.path)
+                }
+            }
             return
         }
         is OpenDoc.Document -> {
@@ -582,7 +593,7 @@ private fun placeTitle(place: Place): String = when (place) {
 private const val REMOTE_POLL_MS = 1_000L
 
 @Composable
-private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClose: () -> Unit) {
+private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClose: () -> Unit, onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit) {
     val controller = remember(doc.id) { runCatching { repository.openEditor(doc.id) }.getOrNull() }
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
@@ -616,7 +627,7 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
         PlaceholderScreen(text = stringResource(R.string.library_error))
         return
     }
-    NotebookEditorScreen(controller = controller, onBack = onClose)
+    NotebookEditorScreen(controller = controller, onBack = onClose, onOpenLink = onOpenLink)
 }
 
 @Composable
