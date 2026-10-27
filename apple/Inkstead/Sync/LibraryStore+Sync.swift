@@ -20,13 +20,36 @@ struct RemoteDocumentChange: Equatable {
 }
 
 /// Watches the network and tells the core whether it is worth connecting.
+///
+/// A network that comes back is passed on at once. One that goes away is
+/// passed on only when it stays away for `offlineDelay`: right after launch
+/// (and on the simulator) the first path is often "unsatisfied" for a moment,
+/// and that parked the core as Offline until the next path update (item C4).
 final class NetworkMonitor: @unchecked Sendable {
+    static let offlineDelay: TimeInterval = 2
+
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "org.inkstead.network", qos: .utility)
+    /// Counts path updates, so a late "offline" never overrides a newer "online".
+    private var generation = 0
+    /// What the core was told last; nil before the first path.
+    private var reported: Bool?
 
     init(onChange: @escaping @Sendable (Bool) -> Void) {
-        monitor.pathUpdateHandler = { path in
-            onChange(path.status == .satisfied)
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            self.generation += 1
+            let online = path.status == .satisfied
+            if online {
+                if self.reported != true { self.reported = true; onChange(true) }
+                return
+            }
+            let generation = self.generation
+            self.queue.asyncAfter(deadline: .now() + Self.offlineDelay) { [weak self] in
+                guard let self, self.generation == generation, self.reported != false else { return }
+                self.reported = false
+                onChange(false)
+            }
         }
         monitor.start(queue: queue)
     }
@@ -114,8 +137,27 @@ extension LibraryStore {
             })
         }
         AppSettings.shared.attach(backend)
+        beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()
+    }
+
+    /// How long a connection attempt after launch or coming back may take
+    /// before "Offline" shows; the core waits up to 15 s for the server.
+    static let firstConnectGrace: TimeInterval = 15
+
+    /// From now until the core is online (or the grace runs out), an
+    /// "Offline" from the core shows as Connecting: the first attempt is
+    /// still running, nothing is wrong yet (item C4).
+    func beginFirstConnect() {
+        syncStartedAt = .now
+        firstConnectUntil = Date().addingTimeInterval(Self.firstConnectGrace)
+        firstConnectEnd?.cancel()
+        firstConnectEnd = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.firstConnectGrace + 0.1))
+            guard !Task.isCancelled else { return }
+            self?.refreshSyncStatus()
+        }
     }
 
     func stopSync() {
@@ -215,6 +257,7 @@ extension LibraryStore {
         isReadingSyncStatus = false
         // The library may have been closed or replaced meanwhile.
         if self.backend === backend {
+            let info = presentedStatus(info)
             let turnedOn = info.isEnabled && !syncInfo.isEnabled
             if info != syncInfo { syncInfo = info }
             // The position read before the status was known was dropped.
@@ -226,6 +269,22 @@ extension LibraryStore {
             syncStatusIsStale = false
             await updateSyncStatus()
         }
+    }
+
+    /// The core's status as the app shows it: during the first connection
+    /// Offline reads Connecting. Logs how long it took to get online.
+    private func presentedStatus(_ info: SyncInfo) -> SyncInfo {
+        if info.phase != lastLoggedPhase {
+            lastLoggedPhase = info.phase
+            let since = syncStartedAt.map { ContinuousClock.now - $0 } ?? .zero
+            Perf.log.notice("sync \(info.phase.rawValue, privacy: .public) \(Perf.milliseconds(since), privacy: .public) ms after start, \(Perf.milliseconds(Perf.sinceProcessStart()), privacy: .public) ms after launch")
+        }
+        if info.phase == .online || info.phase == .off {
+            firstConnectUntil = nil
+            firstConnectEnd?.cancel()
+        }
+        let connecting = firstConnectUntil.map { Date() < $0 } ?? false
+        return info.duringFirstConnect(connecting)
     }
 
     /// Adds the device waiting in Add a device, or turns it away. Only an
@@ -262,6 +321,7 @@ extension LibraryStore {
         Self.coreQueue.async {
             Perf.measure("resumeSync") { box.value.resumeSync() }
         }
+        beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()
     }

@@ -23,7 +23,7 @@ extension SyncHealth {
         case .off: UIDevice.current.userInterfaceIdiom == .pad ? L10n.tr("On this iPad") : L10n.tr("On this iPhone")
         case .upToDate: L10n.tr("Up to date")
         case .sending: L10n.tr("Syncing")
-        case .connecting: L10n.tr("Connecting")
+        case .connecting: L10n.tr("Connecting…")
         case .offline: L10n.tr("Offline")
         case .attention: L10n.tr("Needs attention")
         }
@@ -109,9 +109,10 @@ struct SidebarSyncCard: View {
                 HStack(spacing: Tokens.Spacing.s3) {
                     SyncHealthIcon(health: info.health)
                     VStack(alignment: .leading, spacing: 0) {
-                        // One line in every language: a long word ("Gesynchroniseerd")
-                        // shrinks a little, then truncates, but never breaks.
-                        Text(verbatim: info.isEnabled && info.health == .upToDate ? L10n.tr("Synced") : info.health.title)
+                        // The same word as the details and Sync settings (item C3).
+                        // One line in every language: a long word shrinks a
+                        // little, then truncates, but never breaks.
+                        Text(verbatim: info.health.title)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(1)
