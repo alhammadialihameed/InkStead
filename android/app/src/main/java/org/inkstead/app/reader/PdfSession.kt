@@ -23,6 +23,7 @@ import org.inkstead.app.document.DocumentNotebook
 import org.inkstead.app.document.FieldKind
 import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
+import org.inkstead.app.document.HighlightEdits
 import org.inkstead.app.document.OutlineEntry
 import org.inkstead.app.document.PageText
 import org.inkstead.app.document.SearchStages
@@ -214,10 +215,17 @@ class PdfSession(
             done(h)
         }
 
-    fun updateHighlight(h: Highlight, color: String, note: String) = run({ doc.updateHighlight(h.id, color, note) }) {
-        highlights = highlights.map { if (it.id == h.id) it.copy(color = color, note = note) else it }
+    /**
+     * Saves an edit from the highlight dialog. The highlight is read again first and only the
+     * fields the user changed are written, so a note changed on another device is not put back.
+     */
+    fun updateHighlight(h: Highlight, color: String, note: String) = run({ HighlightEdits.save(doc, h, color, note) }) { saved ->
+        highlights = highlights.map { if (it.id == h.id) saved else it }
         changed()
     }
+
+    /** Calls [done] on the main thread with [h] as the document has it now, for the dialog. */
+    fun freshHighlight(h: Highlight, done: (Highlight) -> Unit) = run({ HighlightEdits.fresh(doc, h) }, failed = { done(h) }, done = done)
 
     fun deleteHighlight(h: Highlight) = run({ doc.deleteHighlight(h.id) }) {
         highlights = highlights.filterNot { it.id == h.id }

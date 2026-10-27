@@ -150,6 +150,23 @@ class InkSurfaceView(
         onSceneChanged()
     }
 
+    /**
+     * The page as it is on screen now (without the stroke being drawn), for covering the canvas
+     * while the screen closes: the surface goes away before the window has drawn the next
+     * screen, and without a cover that showed as a black frame (C6). Null when nothing is drawn yet.
+     */
+    fun snapshot(): android.graphics.Bitmap? {
+        val d = dry ?: return null
+        if (width <= 0 || height <= 0) return null
+        return runCatching {
+            val picture = android.graphics.Picture()
+            SceneRenderer.drawDry(picture.beginRecording(width, height), d)
+            picture.endRecording()
+            // Rendered by the GPU, so the PDF tiles (hardware bitmaps) draw too.
+            android.graphics.Bitmap.createBitmap(picture)
+        }.getOrNull()
+    }
+
     /** Draws the dry layer again, for example when the backdrop has new tiles. */
     fun refresh() = rebuildDry(force = true)
 

@@ -39,7 +39,9 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.PairingRequest
 import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.TransportText
 import org.inkstead.app.sync.NsdLanAdapter
 import java.io.File
@@ -77,6 +79,10 @@ class InkRepository(
     /** Whether LAN sync was on when the app last ran, and where to remember it. */
     lanEnabled: Boolean = true,
     private val saveLanEnabled: (Boolean) -> Unit = {},
+    /** Runs a task on the main thread after a delay; the connecting window uses it to end on time. */
+    private val mainDelayed: (Long, Runnable) -> Unit = { _, _ -> },
+    /** The clock for the connecting window; tests set their own. */
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
@@ -92,6 +98,17 @@ class InkRepository(
                 attach(it)
             }
         }
+
+    /**
+     * True once the library is open and its sync status read, which [start] does off the main
+     * thread when the app starts. Until then the app shows a quiet loading screen.
+     */
+    var ready by mutableStateOf(false)
+        private set
+
+    /** Opening the library failed, also after retrying. */
+    var openFailed by mutableStateOf(false)
+        private set
 
     /** Bumped after every change to the library; lists use it as a key to reload. */
     var revision by mutableIntStateOf(0)
@@ -135,6 +152,14 @@ class InkRepository(
     @Volatile
     private var online: Boolean? = null
 
+    /**
+     * When the first connection after start (or after coming back to the foreground) began, or
+     * null once the core reached the server or gave up with an error. Until then the core's
+     * "Offline" means "not connected yet" and the app says Connecting.
+     */
+    @Volatile
+    private var connectingSince: Long? = clock()
+
     private var lastDocumentReload = 0L
 
     private val observer = LibraryObserver { change -> mainExecutor.execute { onChange(change) } }
@@ -173,6 +198,42 @@ class InkRepository(
 
     fun changed() {
         revision++
+    }
+
+    /**
+     * The last listing of each folder, so a folder shows its items in its first frame when it
+     * comes back (after closing an editor, C5) instead of an empty grid until the read is done.
+     * Main thread only; the next read replaces it.
+     */
+    private val listings = HashMap<String, List<org.inkstead.app.library.LibraryItem>>()
+
+    fun cachedListing(key: String): List<org.inkstead.app.library.LibraryItem>? = listings[key]
+
+    fun cacheListing(key: String, items: List<org.inkstead.app.library.LibraryItem>) {
+        listings[key] = items
+    }
+
+    /**
+     * Opens the library on a background thread and reads its sync status. Opening can fail for a
+     * moment while the previous process still lets go of the library files (right after an
+     * update), so it is tried a few times before [openFailed] is set. Call on the main thread.
+     */
+    suspend fun start() {
+        if (ready) return
+        openFailed = false
+        for (attempt in 0 until OPEN_ATTEMPTS) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val result = runCatching { withContext(Dispatchers.IO) { library } }
+            android.util.Log.i("InksteadPerf", "library open ms=${android.os.SystemClock.elapsedRealtime() - t0} ok=${result.isSuccess}")
+            result.exceptionOrNull()?.let { android.util.Log.w("Inkstead", "Opening the library failed (try ${attempt + 1})", it) }
+            if (result.isSuccess) {
+                refreshSync()
+                ready = true
+                return
+            }
+            kotlinx.coroutines.delay(OPEN_RETRY_MS * (attempt + 1))
+        }
+        openFailed = true
     }
 
     /** Runs [block] on a background thread. Calls into the core can block on disk. */
@@ -261,7 +322,14 @@ class InkRepository(
     }
 
     private fun refreshStatus() {
-        syncStatus = runCatching { library.syncStatus() }.getOrDefault(SyncStatus.Off)
+        val raw = runCatching { library.syncStatus() }.getOrDefault(SyncStatus.Off)
+        if (SyncText.connected(raw)) connectingSince = null
+        val since = connectingSince
+        syncStatus = SyncText.shown(raw, since, clock(), networkDown = online == false)
+        // Read again when the window ends, so a library that really is offline says so.
+        if (since != null && raw.state == SyncState.Offline) {
+            mainDelayed(SyncText.CONNECT_WINDOW_MS - (clock() - since) + 50) { if (opened != null) refreshStatus() }
+        }
         pairingRequest = runCatching { library.pairingRequest() }.getOrNull()
     }
 
@@ -285,7 +353,10 @@ class InkRepository(
     fun pause() = later { pause() }
 
     /** The app came back: the core reconnects and rescans the folder (SYN-02). */
-    fun resume() = later { resume() }
+    fun resume() {
+        connectingSince = clock()
+        later { resume() }
+    }
 
     fun syncNow() = later { syncNow() }
 
@@ -425,8 +496,10 @@ class InkRepository(
                 libraryPath = dir.absolutePath
             }
             rememberLibrary(dir.absolutePath)
+            connectingSince = clock()
             attach(handle)
         }
+        listings.clear()
         prepare(firstTime = true)
     }
 
@@ -438,6 +511,22 @@ class InkRepository(
         private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
         private const val DOCUMENT_RELOAD_MS = 2000L
+        private const val OPEN_ATTEMPTS = 4
+        private const val OPEN_RETRY_MS = 250L
+
+        @Volatile
+        private var shared: InkRepository? = null
+
+        /**
+         * The app's one repository, made on first use and kept for the process, so the library
+         * is opened once and not again when the activity is recreated. Cheap to call after the
+         * first time; the first call loads the core, so make it off the main thread.
+         */
+        fun shared(context: Context): InkRepository =
+            shared ?: synchronized(this) { shared ?: forApp(context).also { shared = it } }
+
+        /** The repository when [shared] already made it, without making it. */
+        fun sharedOrNull(): InkRepository? = shared
 
         fun forApp(context: Context): InkRepository {
             val app = context.applicationContext
@@ -472,6 +561,7 @@ class InkRepository(
                 lanDiscovery = if (core.isNative) NsdLanAdapter(app) else null,
                 lanEnabled = prefs.getBoolean(KEY_LAN_ENABLED, true),
                 saveLanEnabled = { prefs.edit().putBoolean(KEY_LAN_ENABLED, it).apply() },
+                mainDelayed = { ms, task -> handler.postDelayed(task, ms.coerceAtLeast(0)) },
             )
         }
 

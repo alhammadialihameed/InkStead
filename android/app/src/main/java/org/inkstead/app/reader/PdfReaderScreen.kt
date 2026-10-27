@@ -30,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +64,12 @@ import org.inkstead.app.document.DocumentNotebook
 import org.inkstead.app.document.Highlight
 import org.inkstead.app.editor.CanvasColors
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.editor.CanvasExitCover
+import org.inkstead.app.ui.KeyNavigation
+import org.inkstead.app.ui.guardActivationKeys
+import org.inkstead.app.ui.trackKeyNavigation
 import org.inkstead.app.editor.InkSurfaceView
+import org.inkstead.app.editor.rememberCanvasExit
 import org.inkstead.app.editor.MessageTexts
 import org.inkstead.app.editor.PenBox
 import org.inkstead.app.editor.PenBoxActions
@@ -158,6 +166,15 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var toastSerial by remember { mutableIntStateOf(0) }
     var view by remember { mutableStateOf<InkSurfaceView?>(null) }
     var overflow by remember { mutableStateOf(false) }
+    val exit = rememberCanvasExit(onBack)
+    // The reader itself holds the keyboard focus, so that after a dialog closes, Enter or Space
+    // does not press the first button in the bar (Back), which closed the PDF (C7).
+    val rootFocus = remember { FocusRequester() }
+    val keyNav = remember { KeyNavigation() }
+    LaunchedEffect(sheet) {
+        keyNav.navigated = false
+        if (sheet == null) runCatching { rootFocus.requestFocus() }
+    }
 
     fun show(text: String) {
         toast = text
@@ -192,7 +209,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             state.selection != null -> controller.clearSelection()
             session.tool != ReaderTool.Ink -> session.tool = ReaderTool.Ink
             sidebar -> sidebar = false
-            else -> onBack()
+            else -> exit.close()
         }
     }
 
@@ -268,6 +285,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             .fillMaxSize()
             .background(ink.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .focusRequester(rootFocus)
+            .focusable()
+            .trackKeyNavigation(keyNav)
             .testTag("pdfReader"),
     ) {
         val compact = maxWidth < 600.dp
@@ -275,9 +295,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = Spacing.s2),
+                modifier = Modifier.fillMaxWidth().height(60.dp).padding(horizontal = Spacing.s2).guardActivationKeys(keyNav),
             ) {
-                ReaderButton(R.drawable.ic_back, R.string.back, onClick = onBack)
+                ReaderButton(R.drawable.ic_back, R.string.back, onClick = exit::close)
                 ReaderButton(R.drawable.ic_sidebar, R.string.open_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 Column(Modifier.weight(1f).padding(horizontal = Spacing.s2)) {
                     Text(session.doc.title(), style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -332,7 +352,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         item = item,
                         tab = sidebarTab,
                         onTab = { sidebarTab = it },
-                        onEditHighlight = { editing = it },
+                        onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
                         modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(320.dp),
                     )
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
@@ -348,6 +368,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     session.tiles.onReady = { refresh() }
                                     bind(controller)
                                     view = this
+                                    exit.view = this
                                 }
                             },
                             update = { v ->
@@ -359,15 +380,17 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 v.backdrop = null
                                 v.bind(null)
                                 view = null
+                                exit.view = null
                             },
                             modifier = Modifier.fillMaxSize().testTag("inkSurface"),
                         )
+                        CanvasExitCover(exit, ink.surfaceSunken)
                         when (session.tool) {
                             ReaderTool.Select -> SelectionOverlay(
                                 session = session,
                                 transform = transform,
                                 onMessage = ::show,
-                                onEditHighlight = { editing = it },
+                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
                                 onClip = { area ->
                                     pendingExcerpt = area
                                     sheet = Sheet.NotePicker

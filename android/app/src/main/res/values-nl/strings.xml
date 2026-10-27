@@ -22,7 +22,7 @@
     <string name="quick_open">Snel openen</string>
     <string name="expand">Uitklappen</string>
     <string name="collapse">Inklappen</string>
-    <string name="sync_status_up_to_date">Gesynchroniseerd, bijgewerkt</string>
+    <string name="sync_status_up_to_date">Bijgewerkt</string>
     <string name="no_folders">Nog geen mappen</string>
     <string name="placeholder_empty">Hier staat nog niets</string>
 
@@ -58,6 +58,7 @@
     <string name="kind_note">Markdown-notitie</string>
     <string name="kind_file">Bestand</string>
     <string name="library_error">De bibliotheek kon niet worden geopend.</string>
+    <string name="library_retry">Opnieuw proberen</string>
     <string name="empty_library">Hier staat nog niets. Begin met schrijven.</string>
     <string name="empty_folder">Deze map is leeg.</string>
     <string name="empty_recent">Notities die je opent, verschijnen hier.</string>
@@ -262,7 +263,7 @@
     <string name="sync_line_up_to_date">Bijgewerkt</string>
     <string name="sync_line_up_to_date_detail">Alles verzonden en ontvangen, %1$s</string>
     <string name="sync_line_syncing">Synchroniseren</string>
-    <string name="sync_line_connecting">Verbinden</string>
+    <string name="sync_line_connecting">Verbinden…</string>
     <string name="sync_line_connecting_detail">%1$s bereiken</string>
     <string name="sync_line_offline">Offline</string>
     <string name="sync_line_offline_detail">Wijzigingen blijven hier en gaan later mee</string>
@@ -282,10 +283,10 @@
     <string name="sync_this_device">Dit apparaat</string>
     <string name="sync_last_seen">laatst gezien %1$s</string>
     <string name="sync_state_off">Uit</string>
-    <string name="sync_state_connecting">Verbinden</string>
+    <string name="sync_state_connecting">Verbinden…</string>
     <string name="sync_state_online">Online</string>
     <string name="sync_state_offline">Offline</string>
-    <string name="sync_state_error">Fout</string>
+    <string name="sync_state_error">Aandacht nodig</string>
     <string name="sync_off_intro">Houd deze bibliotheek gelijk op je tablets en telefoon. Notities worden op dit apparaat versleuteld voordat ze vertrekken: de server ziet alleen afgesloten stukjes.</string>
     <string name="sync_turn_on">Synchronisatie aanzetten</string>
     <string name="sync_server_label">Serveradres</string>

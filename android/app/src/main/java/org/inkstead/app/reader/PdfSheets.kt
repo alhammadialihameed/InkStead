@@ -2,6 +2,13 @@
 
 package org.inkstead.app.reader
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -185,8 +192,17 @@ internal fun GoToPageDialog(pageCount: Int, onDismiss: () -> Unit, onGo: (Int) -
                 onValueChange = { text = it.filter(Char::isDigit).take(6) },
                 singleLine = true,
                 label = { Text(stringResource(R.string.doc_page_range, pageCount)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.testTag("goToPageField"),
+                // Enter (or the keyboard's Go key) goes to the page; both halves of the key
+                // press stay in the dialog, so nothing reaches the reader behind it (C7).
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { page?.let { onGo(it - 1) } }),
+                modifier = Modifier
+                    .onPreviewKeyEvent { e ->
+                        if (e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyUp) page?.let { onGo(it - 1) }
+                        true
+                    }
+                    .testTag("goToPageField"),
             )
         },
         confirmButton = { TextButton(enabled = page != null, onClick = { page?.let { onGo(it - 1) } }) { Text(stringResource(R.string.doc_go)) } },

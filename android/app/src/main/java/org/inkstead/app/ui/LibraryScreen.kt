@@ -129,17 +129,30 @@ fun LibraryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
-    var items by remember(folder) { mutableStateOf<List<LibraryItem>?>(null) }
+    var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
     var failed by remember(folder) { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<FolderDialog?>(null) }
 
     LaunchedEffect(folder, view, repository.revision) {
-        runCatching { repository.io { listFolder(folder, view.sort) } }
+        // A read can fail for a moment while the index is attached at start; only a folder
+        // that still cannot be read after a few tries shows the error.
+        var result = runCatching { repository.io { listFolder(folder, view.sort) } }
+        var attempt = 0
+        while (result.isFailure && attempt < LIST_RETRIES) {
+            attempt++
+            kotlinx.coroutines.delay(LIST_RETRY_MS * attempt)
+            result = runCatching { repository.io { listFolder(folder, view.sort) } }
+        }
+        result
             .onSuccess {
                 items = it
                 failed = false
+                repository.cacheListing(listingKey(folder, view.sort), it)
             }
-            .onFailure { failed = true }
+            .onFailure {
+                android.util.Log.w("Inkstead", "Listing '$folder' failed", it)
+                failed = items == null
+            }
     }
 
     fun showError() {
@@ -488,3 +501,8 @@ private fun importUri(context: Context, repository: InkRepository, uri: Uri, fol
         dir.deleteRecursively()
     }
 }
+
+private const val LIST_RETRIES = 3
+private const val LIST_RETRY_MS = 300L
+
+private fun listingKey(folder: String, sort: Any): String = "$folder\u0000$sort"

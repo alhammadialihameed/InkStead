@@ -22,7 +22,7 @@
     <string name="quick_open">فتح سريع</string>
     <string name="expand">توسيع</string>
     <string name="collapse">طي</string>
-    <string name="sync_status_up_to_date">تمت المزامنة، كل شيء محدّث</string>
+    <string name="sync_status_up_to_date">محدَّث</string>
     <string name="no_folders">لا توجد مجلدات بعد</string>
     <string name="placeholder_empty">لا شيء هنا بعد</string>
 
@@ -58,6 +58,7 @@
     <string name="kind_note">ملاحظة Markdown</string>
     <string name="kind_file">ملف</string>
     <string name="library_error">تعذّر فتح المكتبة.</string>
+    <string name="library_retry">حاول مرة أخرى</string>
     <string name="empty_library">لا شيء هنا بعد. ابدأ الكتابة.</string>
     <string name="empty_folder">هذا المجلد فارغ.</string>
     <string name="empty_recent">تظهر هنا الملاحظات التي تفتحها.</string>
@@ -283,10 +284,10 @@
     <!-- Sync and devices (M2b) -->
     <string name="sync_line_off">على هذا الجهاز</string>
     <string name="sync_line_off_detail">محفوظة كملفات</string>
-    <string name="sync_line_up_to_date">محدّث</string>
+    <string name="sync_line_up_to_date">محدَّث</string>
     <string name="sync_line_up_to_date_detail">أُرسل كل شيء واستُلم، %1$s</string>
     <string name="sync_line_syncing">جارٍ المزامنة</string>
-    <string name="sync_line_connecting">جارٍ الاتصال</string>
+    <string name="sync_line_connecting">جارٍ الاتصال…</string>
     <string name="sync_line_connecting_detail">جارٍ الوصول إلى %1$s</string>
     <string name="sync_line_offline">غير متصل</string>
     <string name="sync_line_offline_detail">تُحفظ التغييرات هنا وتُرسل لاحقًا</string>
@@ -306,10 +307,10 @@
     <string name="sync_this_device">هذا الجهاز</string>
     <string name="sync_last_seen">آخر ظهور %1$s</string>
     <string name="sync_state_off">متوقفة</string>
-    <string name="sync_state_connecting">جارٍ الاتصال</string>
+    <string name="sync_state_connecting">جارٍ الاتصال…</string>
     <string name="sync_state_online">متصلة</string>
-    <string name="sync_state_offline">غير متصلة</string>
-    <string name="sync_state_error">خطأ</string>
+    <string name="sync_state_offline">غير متصل</string>
+    <string name="sync_state_error">يحتاج إلى انتباه</string>
     <string name="sync_off_intro">أبقِ هذه المكتبة متطابقة على أجهزتك اللوحية وهاتفك. تُشفَّر الملاحظات على هذا الجهاز قبل أن تغادره: لا يرى الخادم إلا أجزاءً مقفلة.</string>
     <string name="sync_turn_on">تشغيل المزامنة</string>
     <string name="sync_server_label">عنوان الخادم</string>
