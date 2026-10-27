@@ -81,6 +81,11 @@ extension StubLibraryBackend: DocumentLibrary {
     }
 
     func epubCover(_ path: String) -> Data? { nil }
+
+    func setDocumentMeta(_ path: String, _ meta: [DocumentMeta.Field]) throws {
+        _ = try item(path)
+        locked { syncState.documentMeta[path, default: [:]].merge(meta.map { ($0.key, $0.value) }) { $1 } }
+    }
 }
 
 final class StubDocumentBackend: DocumentBackend {

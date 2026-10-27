@@ -121,6 +121,12 @@ struct MarkdownEditorView: View {
     @Environment(\.layoutDirection) private var layoutDirection
 
     @State private var showsOutline = false
+    /// The reading view has drawn its first page.
+    @State private var readingReady = false
+    /// The text editor was on screen in this session, so it can stay
+    /// under the reading view while that loads.
+    @State private var editorWasShown = false
+    @State private var lastEditMode: MarkdownMode = .live
     @State private var showsInfo = false
     @State private var renaming = false
     @State private var renameText = ""
@@ -217,17 +223,37 @@ struct MarkdownEditorView: View {
 
     @ViewBuilder
     private var editorArea: some View {
-        Group {
+        ZStack {
+            // Switching to Read keeps the text on screen until the reading
+            // view has drawn its first page, instead of one empty frame.
+            if model.mode != .reading || !readingReady && editorWasShown {
+                textEditor
+                    .allowsHitTesting(model.mode != .reading)
+            }
             if model.mode == .reading {
                 ReadingView(
                     html: model.library.markdownHTML(model.text, notePath: model.path),
                     colors: colors,
                     isRightToLeft: layoutDirection == .rightToLeft,
                     onOpenLink: open,
-                    onOpenPath: { openPath($0, heading: nil) }
+                    onOpenPath: { openPath($0, heading: nil) },
+                    onReady: { readingReady = true }
                 )
                 .libraryToast(store)
-            } else {
+            }
+        }
+        .onChange(of: model.mode, initial: true) { _, mode in
+            if mode != .reading {
+                readingReady = false
+                editorWasShown = true
+                lastEditMode = mode
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder
+    private var textEditor: some View {
                 VStack(spacing: 0) {
                     if model.mode == .live, !model.properties.isEmpty {
                         PropertiesStrip(properties: model.properties) { showsInfo = true }
@@ -238,7 +264,7 @@ struct MarkdownEditorView: View {
                         model: model,
                         revision: model.externalRevision,
                         revealRevision: model.revealRevision,
-                        mode: model.mode,
+                        mode: model.mode == .reading ? lastEditMode : model.mode,
                         colors: colors,
                         onOpenLink: open
                     )
@@ -260,9 +286,6 @@ struct MarkdownEditorView: View {
                     .padding(.bottom, Tokens.Spacing.s2)
                     .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.linkQuery == nil)
                 }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func reveal(_ range: NSRange) {

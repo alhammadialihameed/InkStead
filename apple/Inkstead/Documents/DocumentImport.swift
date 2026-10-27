@@ -291,11 +291,16 @@ enum DocumentImporter {
         }
         let data = try await renderer.pdf(paper: paper)
         let title = renderer.title ?? url.host() ?? L10n.tr("Web page")
+        let page = await renderer.html().map(WebPageMeta.init(html:)) ?? WebPageMeta()
+        let meta = DocumentMeta.webSave(url: url, saved: Date(), page: page)
         return try await Task.detached(priority: .userInitiated) {
             let file = try temporaryPDF(data, stem: title)
             defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
             let folder = try webFolder(in: backend)
-            return try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+            let entry = try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+            // Where it came from goes in Title.pdf.md; the PDF is kept either way.
+            try? backend.documents?.setDocumentMeta(entry.path, meta)
+            return entry
         }.value
     }
 
@@ -317,9 +322,12 @@ enum DocumentImporter {
         try await renderer.load(file: copy)
         let data = try await renderer.pdf(paper: paper == .longPage ? .forLocale : paper)
         let stem = source.deletingPathExtension().lastPathComponent
+        let meta = DocumentMeta.officeConversion(original: source.lastPathComponent)
         return try await Task.detached(priority: .userInitiated) {
             let file = try temporaryPDF(data, stem: stem)
-            return try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+            let entry = try backend.importFile(at: file.path(percentEncoded: false), into: folder)
+            try? backend.documents?.setDocumentMeta(entry.path, meta)
+            return entry
         }.value
     }
 

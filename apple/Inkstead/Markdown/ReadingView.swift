@@ -13,6 +13,9 @@ struct ReadingView: UIViewRepresentable {
     let onOpenLink: (MarkdownLinkTarget) -> Void
     /// A path the core resolved (`inkstead://open?path=`), to open as is.
     let onOpenPath: (String) -> Void
+    /// The first page has been laid out; until then the web view stays
+    /// hidden, so it never shows an empty frame (item 14d).
+    var onReady: () -> Void = {}
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -28,12 +31,16 @@ struct ReadingView: UIViewRepresentable {
         view.scrollView.backgroundColor = .clear
         view.navigationDelegate = context.coordinator
         view.accessibilityIdentifier = "markdown.reading"
+        // Hidden until the first page is drawn; later pages replace the
+        // shown one only once they are ready, as WebKit does by itself.
+        view.alpha = 0
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.onOpenLink = onOpenLink
         context.coordinator.onOpenPath = onOpenPath
+        context.coordinator.onReady = onReady
         let page = ReadingPage.document(body: html, colors: colors, rightToLeft: isRightToLeft)
         guard page != context.coordinator.loaded else { return }
         context.coordinator.loaded = page
@@ -49,7 +56,28 @@ struct ReadingView: UIViewRepresentable {
         var loaded = ""
         var onOpenLink: (MarkdownLinkTarget) -> Void = { _ in }
         var onOpenPath: (String) -> Void = { _ in }
+        var onReady: () -> Void = {}
         private var file: URL?
+        private var isShown = false
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            show(webView)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            show(webView)
+        }
+
+        /// After the load, wait for one layout pass so the first frame on
+        /// screen already holds the text.
+        private func show(_ view: WKWebView) {
+            guard !isShown else { return }
+            isShown = true
+            DispatchQueue.main.async { [weak self, weak view] in
+                view?.alpha = 1
+                self?.onReady()
+            }
+        }
 
         /// Loads from a file in app caches so `file://` images inside the
         /// library can be shown; the web view may read the app's container.

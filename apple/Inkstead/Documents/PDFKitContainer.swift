@@ -17,6 +17,9 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private var observers: [NSObjectProtocol] = []
     private var didStart = false
     private var startPage = 0
+    /// The width and fit scale the pages were last laid out for.
+    private var laidOutWidth: CGFloat = 0
+    private var laidOutFit: CGFloat = 0
 
     init(model: PDFReaderModel, startPage: Int) {
         self.model = model
@@ -52,6 +55,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         pdfView.pageShadowsEnabled = true
         pdfView.pageOverlayViewProvider = self
         pdfView.accessibilityIdentifier = "pdf.view"
+        MarginPDFPage.applyMargins(in: model.pdf)
         pdfView.document = model.pdf
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
         pdfView.maxScaleFactor = 8
@@ -90,8 +94,13 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if didStart, bounds.width > 0, abs(bounds.width - laidOutWidth) > 0.5 {
+            widthChanged()
+        }
         guard !didStart, bounds.width > 0 else { return }
         didStart = true
+        laidOutWidth = bounds.width
+        laidOutFit = pdfView.scaleFactorForSizeToFit
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
         if startPage > 0 {
             go(toPage: startPage, rect: nil)
@@ -99,6 +108,28 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
             // page label and the reading position would stay on page 1.
             DispatchQueue.main.async { [weak self] in self?.pageChanged() }
         }
+    }
+
+    /// The sidebar opened or closed, or the window changed size. PDFKit
+    /// keeps the old scale, so the pages would run under the sidebar: fit
+    /// them to the new width again, or keep the person's zoom relative to it,
+    /// on the same spot of the same page.
+    private func widthChanged() {
+        pdfView.layoutIfNeeded()
+        let destination = pdfView.currentDestination
+        let fit = pdfView.scaleFactorForSizeToFit
+        guard fit > 0 else { return }
+        pdfView.minScaleFactor = fit * 0.25
+        if pdfView.autoScales {
+            // Setting it again makes PDFKit fit the pages to the new width.
+            pdfView.autoScales = false
+            pdfView.autoScales = true
+        } else if laidOutFit > 0 {
+            pdfView.scaleFactor = PDFFit.rescaled(pdfView.scaleFactor, oldFit: laidOutFit, newFit: fit)
+        }
+        laidOutWidth = bounds.width
+        laidOutFit = fit
+        if let destination { pdfView.go(to: destination) }
     }
 
     func setColors(background: UIColor, paper: UIColor, line: UIColor) {
@@ -201,6 +232,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         let autoScales = pdfView.autoScales
         pdfView.document = nil
         overlays.removeAll()
+        MarginPDFPage.applyMargins(in: model.pdf)
         pdfView.document = model.pdf
         pdfView.autoScales = autoScales
         if !autoScales { pdfView.scaleFactor = scale }
@@ -246,6 +278,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
         // Pages far off screen let go of their layers (DOC-14).
         overlays[ObjectIdentifier(page)] = nil
+    }
+}
+
+/// Zoom that follows the page width (item 14a).
+enum PDFFit {
+    /// The person's zoom kept relative to the width the pages fit: zoomed in
+    /// 150 % on the full width stays 150 % of the narrower width.
+    static func rescaled(_ scale: CGFloat, oldFit: CGFloat, newFit: CGFloat) -> CGFloat {
+        guard oldFit > 0, newFit > 0 else { return scale }
+        return scale / oldFit * newFit
     }
 }
 
