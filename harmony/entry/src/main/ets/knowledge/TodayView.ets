@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AgendaItem, LibraryItem, TaskItem } from 'libinkstead_ohos.so';
+import { notebookWithPhoto } from '../capture/PhotoCapture';
 import { AppSettings } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { edges, isolate } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
+import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { addDays, isoOfMs, langOf, longDateLabel, monthOf } from './Dates';
@@ -136,6 +139,7 @@ export struct TodayView {
       this.roundButton(KIcons.calendar, $r('app.string.kn_month_calendar'), () => {
         this.showCalendar = !this.showCalendar;
       })
+      this.roundButton(IconPaths.image, $r('app.string.kn_capture_photo'), () => this.capturePhoto())
     }
     .width('100%')
   }
@@ -143,7 +147,7 @@ export struct TodayView {
   @Builder
   roundButton(icon: string, label: Resource, action: () => void) {
     Button({ type: ButtonType.Circle, stateEffect: true }) {
-      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 22, directional: icon !== KIcons.calendar })
+      InkIcon({ path: icon, color: this.c().onSurface, iconSize: 22, directional: icon === KIcons.prev || icon === KIcons.next })
     }
     .width(Size.hitTarget)
     .height(Size.hitTarget)
@@ -262,9 +266,22 @@ export struct TodayView {
     }
   }
 
+  /** Quick capture "Photo": a new notebook with the photo on its first page. */
+  private capturePhoto(): void {
+    notebookWithPhoto(getContext(this) as common.UIAbilityContext).then((item: LibraryItem | undefined) => {
+      if (item !== undefined) {
+        bumpLibrary();
+        this.onOpenItem(item);
+      }
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'photo capture failed: %{public}s', errorText(e));
+      promptAction.showToast({ message: $r('app.string.toast_failed'), duration: 2000 });
+    });
+  }
+
   private setDone(t: TaskItem, done: boolean): void {
     try {
-      Knowledge.of(getContext(this)).setTaskDone(t.id, done);
+      Knowledge.of(getContext(this)).setDone(t, done);
       bumpLibrary();
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'task toggle failed: %{public}s', errorText(e));

@@ -1,32 +1,34 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-
-import inkstead, { InkPoint, Rect } from 'libinkstead_ohos.so';
-import { CanvasFunctions, PenStyle, ShapeFit } from './CanvasApi';
+import {
+  adjustShape as coreAdjustShape,
+  fragmentSvg as coreFragmentSvg,
+  InkPoint,
+  panelShape as corePanelShape,
+  Rect,
+  recognizeShape as coreRecognizeShape,
+  snapRulerAngle as coreSnapRulerAngle
+} from 'libinkstead_ohos.so';
+import { PenStyle, ShapeFit } from './CanvasApi';
 import { stubAdjust, stubFragmentSvg, stubPanelShape, stubRecognize } from './StubShapes';
 import { snapAngleLocal } from './ToolsMath';
 
-// The M4 free functions of the core (shape recognition and the ruler snap). When the packaged
-// library predates M4, or a call fails, the app-side versions in StubShapes and ToolsMath answer
-// instead, so the shape tools keep working on the stub and on an older core.
+// The M4 free functions of the core (shape recognition and the ruler snap), declared in the M4
+// block of index.d.ts. When the packaged library is not the core (the stub build), or a call
+// fails, the app-side versions in StubShapes and ToolsMath answer instead, so the shape tools keep
+// working everywhere.
 
-function native(): CanvasFunctions | undefined {
-  if (inkstead === undefined || inkstead === null) {
-    return undefined;
-  }
-  const fns = inkstead as Object as CanvasFunctions;
-  return typeof fns.recognizeShape === 'function' ? fns : undefined;
+function native(): boolean {
+  return typeof coreRecognizeShape === 'function';
 }
 
 /** True when the native core recognizes shapes itself. */
 export function hasNativeShapes(): boolean {
-  return native() !== undefined;
+  return native();
 }
 
 export function recognizeShape(style: PenStyle, points: InkPoint[], always: boolean): ShapeFit | undefined {
-  const fns = native();
-  if (fns !== undefined) {
+  if (native()) {
     try {
-      const fit = fns.recognizeShape(style, points, always);
+      const fit = coreRecognizeShape(style, points, always);
       return fit === null ? undefined : fit;
     } catch (e) {
       // fall through to the app-side recognizer
@@ -36,10 +38,9 @@ export function recognizeShape(style: PenStyle, points: InkPoint[], always: bool
 }
 
 export function adjustShape(fit: ShapeFit, x: number, y: number): ShapeFit {
-  const fns = native();
-  if (fns !== undefined && typeof fns.adjustShape === 'function') {
+  if (typeof coreAdjustShape === 'function') {
     try {
-      return fns.adjustShape(fit, x, y);
+      return coreAdjustShape(fit, x, y);
     } catch (e) {
       // fall through
     }
@@ -48,10 +49,9 @@ export function adjustShape(fit: ShapeFit, x: number, y: number): ShapeFit {
 }
 
 export function panelShape(kind: string, rect: Rect): ShapeFit {
-  const fns = native();
-  if (fns !== undefined && typeof fns.panelShape === 'function') {
+  if (typeof corePanelShape === 'function') {
     try {
-      return fns.panelShape(kind, rect);
+      return corePanelShape(kind, rect);
     } catch (e) {
       // fall through
     }
@@ -60,10 +60,9 @@ export function panelShape(kind: string, rect: Rect): ShapeFit {
 }
 
 export function snapRulerAngle(deg: number): number {
-  const fns = native();
-  if (fns !== undefined && typeof fns.snapRulerAngle === 'function') {
+  if (typeof coreSnapRulerAngle === 'function') {
     try {
-      return fns.snapRulerAngle(deg);
+      return coreSnapRulerAngle(deg);
     } catch (e) {
       // fall through
     }
@@ -73,10 +72,9 @@ export function snapRulerAngle(deg: number): number {
 
 /** The selection as SVG for the pasteboard ("Copy as SVG"). */
 export function fragmentSvg(fragment: string): string {
-  const fns = native();
-  if (fns !== undefined && typeof fns.fragmentSvg === 'function') {
+  if (typeof coreFragmentSvg === 'function') {
     try {
-      return fns.fragmentSvg(fragment);
+      return coreFragmentSvg(fragment);
     } catch (e) {
       // fall through
     }

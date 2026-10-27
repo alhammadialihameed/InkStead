@@ -309,6 +309,10 @@
       "value": "Next day"
     },
     {
+      "name": "kn_capture_photo",
+      "value": "Photo"
+    },
+    {
       "name": "kn_next_month",
       "value": "Next month"
     },

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { AgendaItem } from 'libinkstead_ohos.so';
 import { PlannerSpec } from '../canvas/CanvasApi';
 
 // The planner builder's choices and the read-only calendar layer (PAG-22, LRN-15, Q-PAG-13). The core makes the
@@ -167,6 +168,38 @@ export class EventChip {
     this.w = w;
     this.h = h;
   }
+}
+
+/** A timed agenda item without an end lasts this long, in ms. */
+export const AGENDA_DEFAULT_MS = 30 * 60000;
+
+function clockMs(text: string | null | undefined): number | undefined {
+  const m = text === undefined || text === null ? null : /^(\d{1,2}):(\d{2})/.exec(text);
+  return m === null ? undefined : (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 60000;
+}
+
+/**
+ * The library's own agenda (dated tasks and calendar notes, from `agenda()`) as calendar layer
+ * events: an item without a time takes the whole day, one without an end lasts half an hour.
+ */
+export function agendaEvents(items: AgendaItem[], color: string): PlannerEvent[] {
+  const out: PlannerEvent[] = [];
+  for (const item of items) {
+    const parts = item.date.split('-').map((p: string) => parseInt(p, 10));
+    if (parts.length !== 3 || parts.some((p: number) => isNaN(p))) {
+      continue;
+    }
+    const day = new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+    const start = clockMs(item.start);
+    if (start === undefined) {
+      out.push(new PlannerEvent(item.title, day, new Date(parts[0], parts[1] - 1, parts[2] + 1).getTime(), true, color));
+      continue;
+    }
+    const end = clockMs(item.end);
+    out.push(new PlannerEvent(item.title, day + start, day + (end !== undefined && end > start ? end : start + AGENDA_DEFAULT_MS),
+      false, color));
+  }
+  return out;
 }
 
 export const ALL_DAY_ROW_H = 22;

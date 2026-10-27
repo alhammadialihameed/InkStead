@@ -107,6 +107,8 @@ export interface InkLibrary {
   createNotebookIn(parent: string, title: string): LibraryItem;
   /** Updates [[links]] and relative links in other notes. */
   renameItem(path: string, newName: string): LibraryItem;
+  /** Renames a note still named `untitled` (or `untitled (N)`) after its first heading; null when the name stays. */
+  titleFromHeading(path: string, untitled: string): LibraryItem | null;
   /** Refuses moving a folder into itself; updates relative links. */
   moveItem(path: string, newParent: string): LibraryItem;
   /** Copies the file; unique name on a clash. */
@@ -359,6 +361,7 @@ export interface InkPage {
   /** Flat polygon x0, y0, x1, y1, ... in pt. Returns the ids of the strokes inside. */
   selectLasso(polygon: number[]): string[];
   transform(ids: string[], m: Affine): PageChange;
+  /** Deletes strokes and (M4) objects by id; locked objects stay. One undo step. */
   delete(ids: string[]): PageChange;
   undo(): PageChange;
   redo(): PageChange;
@@ -810,6 +813,8 @@ export interface TaskItem {
   tags: string[];
   projects: string[];
   contexts: string[];
+  /** For notebook checkboxes: the checkbox object, for InkPage.toggleCheckbox. */
+  objectId?: string | null;
 }
 
 export interface TaskFilter {
@@ -1134,7 +1139,7 @@ export interface InkPage {
   addObject(json: string): CanvasObject;
   /** patch: JSON merge patch. */
   updateObject(id: string, patch: string): PageChange;
-  /** cell: 'rowId,colId' for a table cell. */
+  /** cell: 'rowId:colId' for a table cell. */
   objectText(id: string, cell: string | null): string;
   /** start and len in UTF-16 units. */
   editObjectText(id: string, cell: string | null, start: number, len: number, text: string): PageChange;

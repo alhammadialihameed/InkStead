@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common, Want } from '@kit.AbilityKit';
+import { camera, cameraPicker } from '@kit.CameraKit';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
@@ -42,7 +43,23 @@ export async function pickPhoto(optimize: boolean): Promise<PickedImage | undefi
   if (result.photoUris.length === 0) {
     return undefined;
   }
-  const uri = result.photoUris[0];
+  return encodeImage(result.photoUris[0], optimize);
+}
+
+/**
+ * Lets the person take one photo with the system camera and re-encodes it like a picked photo.
+ * Resolves undefined when they cancelled.
+ */
+export async function takePhoto(context: common.Context, optimize: boolean): Promise<PickedImage | undefined> {
+  const profile: cameraPicker.PickerProfile = { cameraPosition: camera.CameraPosition.CAMERA_POSITION_BACK };
+  const result = await cameraPicker.pick(context, [cameraPicker.PickerMediaType.PHOTO], profile);
+  if (result.resultCode !== 0 || result.resultUri.length === 0) {
+    return undefined;
+  }
+  return encodeImage(result.resultUri, optimize);
+}
+
+async function encodeImage(uri: string, optimize: boolean): Promise<PickedImage | undefined> {
   const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
   try {
     const source = image.createImageSource(file.fd);
