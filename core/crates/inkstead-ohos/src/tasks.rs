@@ -34,6 +34,7 @@ pub struct TaskItem {
     pub tags: Vec<String>,
     pub projects: Vec<String>,
     pub contexts: Vec<String>,
+    pub object_id: Option<String>,
 }
 
 impl From<t::TaskItem> for TaskItem {
@@ -56,6 +57,7 @@ impl From<t::TaskItem> for TaskItem {
             tags: x.tags,
             projects: x.projects,
             contexts: x.contexts,
+            object_id: x.object_id,
         }
     }
 }
