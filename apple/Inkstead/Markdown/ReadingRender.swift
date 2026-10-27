@@ -91,7 +91,7 @@ enum ReadingRender {
         let files = FileManager.default
         let target = folder.appendingPathComponent("katex", isDirectory: true)
         if files.fileExists(atPath: target.appendingPathComponent("katex.min.css").path) { return true }
-        guard let source = Bundle.main.url(forResource: "katex", withExtension: nil, subdirectory: RenderService.bundleFolder)
+        guard let source = Bundle.main.url(forResource: "katex", withExtension: nil, subdirectory: RenderService.bundleFolder + "/vendor")
         else { return false }
         try? files.removeItem(at: target)
         return (try? files.copyItem(at: source, to: target)) != nil
@@ -99,7 +99,7 @@ enum ReadingRender {
 
     /// Styles for callouts, columns, fenced divs, formulas, diagrams and
     /// database views in the reading view (MD-13 to MD-19).
-    static func css(_ colors: Tokens.Color) -> String {
+    nonisolated static func css(_ colors: Tokens.Color) -> String {
         let muted = ReadingPage.hex(colors.onSurfaceMuted), outline = ReadingPage.hex(colors.outline)
         let raised = ReadingPage.hex(colors.surfaceRaised), sunken = ReadingPage.hex(colors.surfaceSunken)
         return """
@@ -116,6 +116,7 @@ enum ReadingRender {
         .callout-content > :last-child { margin-bottom: 0; }
         .columns { display: flex; gap: 20px; margin: 16px 0; }
         .columns > .column { flex: 1 1 0; min-width: 0; }
+        .columns > .column[style*="width"] { flex: 0 1 auto; }
         @media (max-width: 600px) { .columns { display: block; } .columns > .column { width: auto !important; } }
         div[class]:not(.columns):not(.column):not(.callout):not(.mermaid):not(.base-view):not(.embed):not(.dataview):not(.callout-title):not(.callout-content) {
             margin: 12px 0; }
@@ -129,6 +130,12 @@ enum ReadingRender {
         .mermaid-source, .base-source { text-align: left; }
         .base-view { border: 1px solid \(outline); border-radius: 10px; padding: 8px; background: \(sunken); }
         .block-id { display: none; }
+        pre.code { display: flex; gap: 14px; }
+        pre.code > code { flex: 1 1 auto; min-width: 0; white-space: pre; }
+        pre.code > .ln { display: none; flex-direction: column; flex: none; text-align: end; color: \(muted); user-select: none; -webkit-user-select: none; }
+        pre.code > .ln > span { display: block; }
+        body.code-ln pre.code > .ln { display: flex; }
+        body.code-wrap pre.code > code { white-space: pre-wrap; overflow-wrap: anywhere; }
         """
     }
 }

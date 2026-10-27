@@ -9,3 +9,7 @@ build/
 DerivedData/
 *.xcresult
 xcuserdata/
+
+# Written by XcodeGen from the entitlements properties in project.yml
+Inkstead/Inkstead.entitlements
+InksteadWidgets/InksteadWidgets.entitlements
