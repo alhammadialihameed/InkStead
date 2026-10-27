@@ -1125,6 +1125,13 @@ impl Library {
             fs::rename(&from, &to).at(&to)?;
         }
         crate::document::move_companions(&from, &to)?;
+        let lower = from_rel.to_lowercase();
+        if lower.ends_with(".pdf") || lower.ends_with(".epub") {
+            // What the core last wrote to `File.pdf.md` goes along, so an
+            // edit made to it after the move is still told apart.
+            self.cache
+                .move_files(&format!("{from_rel}.md"), &format!("{to_rel}.md"))?;
+        }
         Ok(())
     }
 

@@ -152,6 +152,11 @@ pub fn diff_sequential(old: &str, new: &str) -> Vec<Edit> {
 /// both changed the same text, the internal text stays and the external
 /// text is inserted in front of it.
 pub fn three_way(base: &str, external: &str, internal: &str) -> Vec<Edit> {
+    // The file already holds the note as it is (written by the core just
+    // now): nothing to take in. Merging would insert the change twice.
+    if external == internal {
+        return Vec::new();
+    }
     if internal == base {
         return diff(base, external);
     }
@@ -265,5 +270,7 @@ mod tests {
             &three_way("one two three", "one three", "one two three!"),
         );
         assert_eq!(merged, "one three!");
+        // The file already is the note: no edits (not the change twice).
+        assert!(three_way(base, internal, internal).is_empty());
     }
 }

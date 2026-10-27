@@ -94,9 +94,12 @@ Within a PDF page, units go from top to bottom, and at equal height (within 2 pt
 
 ### Reading changes made elsewhere
 
+- Only what changed in the file since the core last wrote (or read) it counts as an edit. The core remembers that text in the cache (`mat_files`, like note files, moved along with the PDF or EPUB); a file equal to it is not read back at all. Each value (note, free text, section text, front matter) is merged three-way: it is taken from the file when the file differs from that base and the document still holds the base's value. When the document changed since (in the app, or from another device), the document wins. So a file the core wrote from an older state (for example before an update from another device arrived) never undoes newer changes. Read-back and writing are serialized per document.
 - A changed note becomes the annotation's note (a `Y.Text`, changed with the smallest edit).
 - Changed quote, link, callout or anchor fields are ignored and rewritten.
-- A unit removed together with its anchor deletes the annotation, unless the annotation was created after the file's `modified` time (it came from another device since).
+- A unit removed together with its anchor deletes the annotation when the unit was in the base and its note was not changed elsewhere since. A unit that was never in a file this device wrote is never deleted by its absence.
+- When nothing is remembered about the file (written by an older build, or the cache was rebuilt), a read-back only fills in values that are empty in the document; it never clears a note or deletes an annotation.
+- A conflict (the same note changed in the file and elsewhere since the base) keeps the document's version.
 - Text under a heading before the first unit is kept per section (`page:N`, `chapter:<href>`, `notfound`); text above the first `##` is the free text; extra front matter keys are kept.
 - An anchor whose JSON cannot be read is treated as text and reported (`Parsed::broken_anchors`, line numbers from 1).
 - Not done yet: relocating highlights by their quote anchor after the PDF is replaced (the `## Not found` section is written, the search is not).
