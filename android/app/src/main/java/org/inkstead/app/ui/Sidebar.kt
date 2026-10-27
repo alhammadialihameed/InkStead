@@ -82,7 +82,8 @@ fun ColumnScope.Sidebar(
     onOpenSync: () -> Unit = onOpenSettings,
     onAddDevice: () -> Unit = onOpenSync,
 ) {
-    var folders by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    // Null while the first read runs: "No folders yet" only once the library said so (C8).
+    var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
     var trashCount by remember { mutableStateOf(0) }
     LaunchedEffect(repository.revision) {
@@ -114,7 +115,10 @@ fun ColumnScope.Sidebar(
         SidebarItem(SidebarDestination.AllNotes, place, onPlace)
 
         SectionHeader(stringResource(R.string.folders))
-        if (folders.isEmpty()) {
+        val shown = folders
+        if (shown == null) {
+            Spacer(Modifier.size(Spacing.s6))
+        } else if (shown.isEmpty()) {
             Text(
                 text = stringResource(R.string.no_folders),
                 style = MaterialTheme.typography.bodyMedium,
@@ -122,7 +126,7 @@ fun ColumnScope.Sidebar(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
             )
         } else {
-            folders.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace) }
+            shown.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace) }
         }
         Spacer(Modifier.size(Spacing.s2))
 

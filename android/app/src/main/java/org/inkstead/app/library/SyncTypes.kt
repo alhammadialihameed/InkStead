@@ -234,6 +234,24 @@ object SyncText {
     /** The groups of a recovery or pairing code, for showing them in rows. */
     fun groups(code: String): List<String> = code.split('-', ' ').filter { it.isNotEmpty() }
 
+    /**
+     * How long after start (or coming back to the foreground) the core's Offline is read as
+     * "still connecting": the first connection takes a moment and saying Offline then is wrong.
+     */
+    const val CONNECT_WINDOW_MS = 15_000L
+
+    /** True when the core reached the server, gave up with an error, or sync is off. */
+    fun connected(status: SyncStatus): Boolean = status.state != SyncState.Offline && status.state != SyncState.Connecting
+
+    /**
+     * The status to show: Offline becomes Connecting while the first connection since
+     * [connectingSince] is being made, unless the device has no network at all.
+     */
+    fun shown(status: SyncStatus, connectingSince: Long?, nowMs: Long, networkDown: Boolean): SyncStatus {
+        if (status.state != SyncState.Offline || connectingSince == null || networkDown) return status
+        return if (nowMs - connectingSince in 0 until CONNECT_WINDOW_MS) status.copy(state = SyncState.Connecting) else status
+    }
+
     /** What the status line says, before translation. */
     enum class Line { Off, UpToDate, Syncing, Connecting, Offline, OfflineWaiting, Attention }
 

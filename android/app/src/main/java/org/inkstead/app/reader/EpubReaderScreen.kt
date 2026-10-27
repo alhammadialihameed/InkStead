@@ -72,6 +72,7 @@ import org.inkstead.app.R
 import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.document.HighlightEdits
 import org.inkstead.app.document.DocHit
 import org.inkstead.app.document.DocumentHandle
 import org.inkstead.app.document.EpubCfi
@@ -337,7 +338,8 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
                         },
                         onHighlight = { h ->
                             locatorOf(book.publication, h)?.let { navigator?.go(it) }
-                            editing = h
+                            // The note as it is now, also when another device changed it.
+                            scope.launch { editing = withContext(Dispatchers.IO) { HighlightEdits.fresh(book.doc, h) } }
                         },
                         modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(320.dp),
                     )
@@ -402,8 +404,12 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
             onSave = { color, note ->
                 editing = null
                 scope.launch {
-                    withContext(Dispatchers.IO) { runCatching { book.doc.updateHighlight(h.id, color, note); book.doc.save() } }
-                    highlights = highlights.map { if (it.id == h.id) it.copy(color = color, note = note) else it }
+                    // Only the fields changed here are written; the rest stay as the document has
+                    // them now, so a note changed on another device is not put back.
+                    val saved = withContext(Dispatchers.IO) {
+                        runCatching { HighlightEdits.save(book.doc, h, color, note).also { book.doc.save() } }.getOrNull()
+                    }
+                    if (saved != null) highlights = highlights.map { if (it.id == h.id) saved else it }
                 }
             },
             onCopy = { copyText(context, h.quote) },

@@ -149,4 +149,23 @@ class SyncTypesTest {
         assertEquals("Samsung", DeviceNames.friendly(null, "samsung", " "))
         assertEquals("Android", DeviceNames.friendly(null, null, null))
     }
+
+    @Test
+    fun firstConnectionSaysConnectingNotOffline() {
+        val offline = SyncStatus.Off.copy(state = SyncState.Offline)
+        // Just started: the core has not reached the server yet.
+        assertEquals(SyncState.Connecting, SyncText.shown(offline, 1_000, 2_000, networkDown = false).state)
+        assertEquals(SyncText.Line.Connecting, SyncText.line(SyncText.shown(offline, 1_000, 2_000, networkDown = false)))
+        // No network at all: that is offline.
+        assertEquals(SyncState.Offline, SyncText.shown(offline, 1_000, 2_000, networkDown = true).state)
+        // The window is over, or the server was reached once: offline is offline.
+        assertEquals(SyncState.Offline, SyncText.shown(offline, 1_000, 1_000 + SyncText.CONNECT_WINDOW_MS, networkDown = false).state)
+        assertEquals(SyncState.Offline, SyncText.shown(offline, null, 2_000, networkDown = false).state)
+        // Other states are shown as they are.
+        val online = offline.copy(state = SyncState.Online)
+        assertEquals(online, SyncText.shown(online, 1_000, 2_000, networkDown = false))
+        assertTrue(SyncText.connected(online))
+        assertTrue(SyncText.connected(offline.copy(state = SyncState.Error)))
+        assertFalse(SyncText.connected(offline))
+    }
 }

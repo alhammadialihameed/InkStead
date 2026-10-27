@@ -5,6 +5,7 @@ package org.inkstead.app.ui
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -103,12 +106,65 @@ import org.inkstead.app.ui.sync.rememberNow
 @Composable
 fun InksteadApp() {
     val context = LocalContext.current
-    val repository = remember { InkRepository.forApp(context) }
-    val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
-    CompositionLocalProvider(LocalInkRepository provides repository) {
-        AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+    // Loading the core and opening the library happen off the main thread; until they are done
+    // the app shows a quiet loading screen, never an error (C8).
+    // Always handed over by the effect, never read in composition straight from
+    // sharedOrNull(): the start thread may make the repository while a composition runs, and
+    // state made after that composition's snapshot cannot be read in it.
+    val made by produceState<InkRepository?>(null) {
+        val ready = InkRepository.sharedOrNull()
+        if (ready != null) {
+            value = ready
+        } else {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            value = withContext(Dispatchers.IO) { InkRepository.shared(context) }
+            android.util.Log.i("InksteadPerf", "core load ms=${android.os.SystemClock.elapsedRealtime() - t0}")
+        }
+    }
+    val repository = made
+    val scope = rememberCoroutineScope()
+    if (repository != null) LaunchedEffect(repository) { repository.start() }
+    when {
+        repository == null || (!repository.ready && !repository.openFailed) -> StartupScreen()
+        !repository.ready -> StartupScreen(onRetry = { scope.launch { repository.start() } })
+        else -> {
+            val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
+            CompositionLocalProvider(LocalInkRepository provides repository) {
+                AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+            }
+        }
     }
 }
+
+/**
+ * What the app shows while the library opens: the plain background, and a spinner only when
+ * opening takes a while. With [onRetry] the library could not be opened, also after retrying.
+ */
+@Composable
+internal fun StartupScreen(onRetry: (() -> Unit)? = null) {
+    val ink = LocalInkColors.current
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(STARTUP_SPINNER_MS)
+        slow = true
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize().background(ink.surface).testTag("startup"),
+    ) {
+        if (onRetry != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.library_error), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                androidx.compose.material3.TextButton(onClick = onRetry) { Text(stringResource(R.string.library_retry)) }
+            }
+        } else if (slow) {
+            androidx.compose.material3.CircularProgressIndicator(color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** The loading screen stays empty this long; most libraries open before. */
+private const val STARTUP_SPINNER_MS = 600L
 
 /**
  * The shared frame: a permanent sidebar on tablets, a drawer and a bottom bar on phones, the
@@ -280,6 +336,14 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
 
     val focus = remember { FocusRequester() }
     LaunchedEffect(doc, showSettings) { if (doc == null) runCatching { focus.requestFocus() } }
+    // An editor that closed held back touches (TouchGate); they go to the library once it has
+    // been laid out, a frame after it was composed.
+    LaunchedEffect(doc == null) {
+        if (doc == null) {
+            withFrameNanos { }
+            TouchGate.release()
+        }
+    }
     val shortcuts = Modifier
         .focusRequester(focus)
         .focusable()

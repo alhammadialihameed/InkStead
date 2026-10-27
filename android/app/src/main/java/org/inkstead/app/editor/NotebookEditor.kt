@@ -69,6 +69,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.ui.KeyNavigation
+import org.inkstead.app.ui.guardActivationKeys
+import org.inkstead.app.ui.trackKeyNavigation
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -129,14 +132,20 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
             toast = null
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // The editor holds the keyboard focus (also after a sheet closes), so Enter never presses Back.
+    val keyNav = remember { KeyNavigation() }
+    LaunchedEffect(paper) {
+        keyNav.navigated = false
+        if (paper == null) runCatching { focus.requestFocus() }
+    }
+    val exit = rememberCanvasExit(onBack)
 
     BackHandler {
         when {
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
             panelOpen -> panelOpen = false
-            else -> onBack()
+            else -> exit.close()
         }
     }
 
@@ -177,6 +186,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .focusRequester(focus)
             .focusable()
+            .trackKeyNavigation(keyNav)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return@onPreviewKeyEvent false
                 when {
@@ -194,7 +204,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                 state = state,
                 compact = compact,
                 panelOpen = panelOpen,
-                onBack = onBack,
+                onBack = exit::close,
                 onTogglePanel = { panelOpen = !panelOpen },
                 onUndo = { guarded { controller.undo() } },
                 onRedo = { guarded { controller.redo() } },
@@ -203,6 +213,7 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                 onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex) },
                 onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
+                keyNav = keyNav,
             )
             HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
@@ -217,16 +228,20 @@ fun NotebookEditorScreen(controller: EditorController, onBack: () -> Unit, modif
                 if (!(compact && panelOpen)) {
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         AndroidView(
-                            factory = { ctx -> InkSurfaceView(ctx, penSettings).apply { bind(controller) } },
+                            factory = { ctx -> InkSurfaceView(ctx, penSettings).apply { bind(controller); exit.view = this } },
                             update = { view ->
                                 view.bind(controller)
                                 view.setColors(canvasColors)
                             },
-                            onRelease = { view -> view.bind(null) },
+                            onRelease = { view ->
+                                view.bind(null)
+                                exit.view = null
+                            },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
+                        CanvasExitCover(exit, ink.surfaceSunken)
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -318,6 +333,7 @@ private fun TitleBar(
     onChangePaper: () -> Unit,
     onDuplicatePage: () -> Unit,
     onDeletePage: () -> Unit,
+    keyNav: KeyNavigation = remember { KeyNavigation() },
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -328,7 +344,8 @@ private fun TitleBar(
             .fillMaxWidth()
             .height(60.dp)
             .background(ink.surface)
-            .padding(horizontal = Spacing.s3),
+            .padding(horizontal = Spacing.s3)
+            .guardActivationKeys(keyNav),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack)
         BarButton(R.drawable.ic_sidebar, R.string.editor_pages_panel, pressed = panelOpen, onClick = onTogglePanel, tag = "togglePanel")

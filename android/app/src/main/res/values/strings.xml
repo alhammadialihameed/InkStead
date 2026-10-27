@@ -25,7 +25,7 @@
     <string name="quick_open">Quick open</string>
     <string name="expand">Expand</string>
     <string name="collapse">Collapse</string>
-    <string name="sync_status_up_to_date">Synced, up to date</string>
+    <string name="sync_status_up_to_date">Up to date</string>
     <string name="no_folders">No folders yet</string>
     <string name="placeholder_empty">Nothing here yet</string>
 
@@ -61,6 +61,7 @@
     <string name="kind_note">Markdown note</string>
     <string name="kind_file">File</string>
     <string name="library_error">The library could not be opened.</string>
+    <string name="library_retry">Try again</string>
     <string name="empty_library">Nothing here yet. Start writing.</string>
     <string name="empty_folder">This folder is empty.</string>
     <string name="empty_recent">Notes you open show up here.</string>
@@ -265,7 +266,7 @@
     <string name="sync_line_up_to_date">Up to date</string>
     <string name="sync_line_up_to_date_detail">Everything sent and received, %1$s</string>
     <string name="sync_line_syncing">Syncing</string>
-    <string name="sync_line_connecting">Connecting</string>
+    <string name="sync_line_connecting">Connecting…</string>
     <string name="sync_line_connecting_detail">Reaching %1$s</string>
     <string name="sync_line_offline">Offline</string>
     <string name="sync_line_offline_detail">Changes are kept here and sent later</string>
@@ -285,10 +286,10 @@
     <string name="sync_this_device">This device</string>
     <string name="sync_last_seen">last seen %1$s</string>
     <string name="sync_state_off">Off</string>
-    <string name="sync_state_connecting">Connecting</string>
+    <string name="sync_state_connecting">Connecting…</string>
     <string name="sync_state_online">Online</string>
     <string name="sync_state_offline">Offline</string>
-    <string name="sync_state_error">Error</string>
+    <string name="sync_state_error">Needs attention</string>
     <string name="sync_off_intro">Keep this library in step on your tablets and phone. Notes are encrypted on this device before they leave it: the server only sees locked pieces.</string>
     <string name="sync_turn_on">Turn on sync</string>
     <string name="sync_server_label">Server address</string>
