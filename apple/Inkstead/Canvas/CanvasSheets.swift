@@ -630,7 +630,7 @@ struct CropSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(CanvasL10n.tr("Done")) {
-                        model.updateObject(objectID, ["crop": [crop.minX, crop.minY, crop.width, crop.height].map { Double($0) }])
+                        model.cropImage(objectID, to: crop)
                         dismiss()
                     }
                 }

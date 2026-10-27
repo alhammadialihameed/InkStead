@@ -8,7 +8,8 @@ import UIKit
 final class TextBoxEditorView: UITextView, UITextViewDelegate {
     var onEdit: ((NSRange, String) -> Void)?
     var onEnd: (() -> Void)?
-    /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol.
+    /// Table actions from the accessory bar: insertRow, insertCol, deleteRow, deleteCol;
+    /// nextCell and previousCell from Tab and Shift-Tab.
     var onTableAction: ((String) -> Void)?
 
     private var lastText: String
@@ -32,10 +33,13 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         textContainerInset = UIEdgeInsets(top: padding, left: padding, bottom: padding, right: padding)
         textContainer.lineFragmentPadding = 0
         let direction = style["dir"] as? String ?? "auto"
-        if direction == "rtl" || (direction == "auto" && rightToLeft) {
+        // `auto` follows the text's first strong letter, as the rendered box
+        // does; an empty box follows the app's language.
+        let autoRightToLeft = text.isEmpty ? rightToLeft : MarkdownStyler.startsRightToLeft(text)
+        if direction == "rtl" || (direction == "auto" && autoRightToLeft) {
             textAlignment = .right
             semanticContentAttribute = .forceRightToLeft
-        } else if direction == "ltr" {
+        } else if direction == "ltr" || !text.isEmpty {
             textAlignment = .left
             semanticContentAttribute = .forceLeftToRight
         } else {
@@ -77,6 +81,22 @@ final class TextBoxEditorView: UITextView, UITextViewDelegate {
         super.didMoveToSuperview()
         if superview != nil { grow() }
     }
+
+    // MARK: Keyboard
+
+    /// In a table cell, Tab and Shift-Tab move between cells instead of typing a tab.
+    override var keyCommands: [UIKeyCommand]? {
+        guard isCell else { return super.keyCommands }
+        let next = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(nextCell))
+        let previous = UIKeyCommand(input: "\t", modifierFlags: .shift, action: #selector(previousCell))
+        next.wantsPriorityOverSystemBehavior = true
+        previous.wantsPriorityOverSystemBehavior = true
+        return [next, previous] + (super.keyCommands ?? [])
+    }
+
+    @objc private func nextCell() { onTableAction?("nextCell") }
+
+    @objc private func previousCell() { onTableAction?("previousCell") }
 
     // MARK: Formatting bar
 

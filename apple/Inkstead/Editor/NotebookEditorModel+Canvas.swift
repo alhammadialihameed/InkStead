@@ -257,8 +257,13 @@ extension NotebookEditorModel {
         }
     }
 
+    /// At most 64 layers per notebook (Q-PEN-6); the core does not check it.
+    static let maxLayers = 64
+
+    var canAddLayer: Bool { layers.filter { !$0.isDeleted }.count < Self.maxLayers }
+
     func addLayer() {
-        guard let notebookCanvas, let pageID = currentPage?.id else { return }
+        guard let notebookCanvas, let pageID = currentPage?.id, canAddLayer else { return }
         let number = layers.filter { !$0.isDeleted }.count + 1
         let above = CanvasSettings.shared.newLayerAboveActive ? activeLayerID : layers.filter { !$0.isDeleted }.last?.id
         do {
@@ -857,6 +862,27 @@ extension NotebookEditorModel {
         updateObject(object.id, [key: !(object.bool(key) ?? false)])
     }
 
+    /// Crops an image to `crop` (x, y, w, h as fractions of the image). The box
+    /// shrinks or grows with the crop, so the picture keeps its scale and stays
+    /// where it was, as on Android.
+    func cropImage(_ id: String, to crop: CGRect) {
+        guard let object = canvas?.pageView.object(id), crop.width > 0, crop.height > 0 else { return }
+        var old = CGRect(x: 0, y: 0, width: 1, height: 1)
+        if let values = object.fields["crop"] as? [NSNumber], values.count == 4, values.allSatisfy({ $0.doubleValue <= 1 }),
+           values[2].doubleValue > 0, values[3].doubleValue > 0 {
+            old = CGRect(x: values[0].doubleValue, y: values[1].doubleValue, width: values[2].doubleValue, height: values[3].doubleValue)
+        }
+        let fullWidth = CGFloat(object.w) / old.width
+        let fullHeight = CGFloat(object.h) / old.height
+        updateObject(id, [
+            "crop": [crop.minX, crop.minY, crop.width, crop.height].map { Double($0) },
+            "x": Double(CGFloat(object.x) + (crop.minX - old.minX) * fullWidth),
+            "y": Double(CGFloat(object.y) + (crop.minY - old.minY) * fullHeight),
+            "w": Double(crop.width * fullWidth),
+            "h": Double(crop.height * fullHeight),
+        ])
+    }
+
     // MARK: Stickers (PAG-18)
 
     func placeSticker(_ sticker: InkSticker, packID: String) {
@@ -946,6 +972,10 @@ extension NotebookEditorModel {
                 column = c
             }
         }
+        if op == "nextCell" || op == "previousCell" {
+            moveToCell(from: (row, column), forward: op == "nextCell", in: object)
+            return
+        }
         var op = op
         let index: Int
         var to = 0
@@ -964,6 +994,32 @@ extension NotebookEditorModel {
         }
         canvas?.endTextEditing()
         run { try board.tableEdit(id, op: op, index: index, to: to) }
+    }
+
+    /// Tab and Shift-Tab in a cell, as on Android: the next or previous cell,
+    /// row by row; Tab in the last cell adds a row.
+    private func moveToCell(from cell: (row: Int, column: Int), forward: Bool, in table: InkObject) {
+        guard let board else { return }
+        let layout = TableLayout(table)
+        guard !layout.columns.isEmpty else { return }
+        var row = cell.row
+        var column = cell.column + (forward ? 1 : -1)
+        if column >= layout.columns.count {
+            column = 0
+            row += 1
+        } else if column < 0 {
+            column = layout.columns.count - 1
+            row -= 1
+        }
+        if let key = layout.cellKey(row: row, column: column) {
+            beginEditing(table, cell: key)
+        } else if forward {
+            canvas?.endTextEditing()
+            run { try board.tableEdit(table.id, op: "insertRow", index: layout.rows.count, to: 0) }
+            if let updated = canvas?.pageView.object(table.id), let key = TableLayout(updated).cellKey(row: row, column: 0) {
+                beginEditing(updated, cell: key)
+            }
+        }
     }
 
     func copyTable(_ object: InkObject, markdown: Bool) {

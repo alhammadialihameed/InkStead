@@ -367,10 +367,14 @@ enum CanvasRenderer {
             ctx.addPath(CGPath(roundedRect: rect, cornerWidth: min(radius, rect.width / 2), cornerHeight: min(radius, rect.height / 2), transform: nil))
             ctx.clip()
         }
-        if object.bool("flip") == true {
-            ctx.translateBy(x: rect.midX, y: 0)
-            ctx.scaleBy(x: -1, y: 1)
-            ctx.translateBy(x: -rect.midX, y: 0)
+        // The apps write `flipH` and `flipV` (Flip in the image menu); the core
+        // toggles `flip` when a mirror transform hits the image.
+        let flipH = (object.bool("flipH") == true) != (object.bool("flip") == true)
+        let flipV = object.bool("flipV") == true
+        if flipH || flipV {
+            ctx.translateBy(x: rect.midX, y: rect.midY)
+            ctx.scaleBy(x: flipH ? -1 : 1, y: flipV ? -1 : 1)
+            ctx.translateBy(x: -rect.midX, y: -rect.midY)
         }
         drawImage(image, crop: object.fields["crop"] as? [NSNumber], in: rect, ctx: ctx)
         ctx.restoreGState()
@@ -819,7 +823,33 @@ enum TextBoxLayout {
             if marker.hasPrefix("☐") || marker.hasPrefix("☑") || marker.hasPrefix("•") { continue }
             text.deleteCharacters(in: range)
         }
+        resolveDirection(in: text, object: object)
         return text
+    }
+
+    /// `dir` `auto` (the default): each paragraph takes its direction from its
+    /// first strong letter, left to right when there is none, as Android's
+    /// FIRSTSTRONG_LTR does. `.natural` would follow the app's language instead,
+    /// so an English box drew right-aligned in the Arabic app.
+    private static func resolveDirection(in text: NSMutableAttributedString, object: InkObject) {
+        let style = object.fields["style"] as? [String: Any] ?? [:]
+        let dir = style["dir"] as? String ?? "auto"
+        guard dir != "rtl", dir != "ltr" else { return }
+        let align = style["align"] as? String ?? "start"
+        let string = text.string as NSString
+        string.enumerateSubstrings(in: NSRange(location: 0, length: string.length), options: [.byParagraphs, .substringNotRequired]) { _, _, enclosing, _ in
+            guard enclosing.length > 0,
+                  let current = text.attribute(.paragraphStyle, at: enclosing.location, effectiveRange: nil) as? NSParagraphStyle,
+                  let paragraph = current.mutableCopy() as? NSMutableParagraphStyle else { return }
+            let rtl = MarkdownStyler.startsRightToLeft(string.substring(with: enclosing))
+            paragraph.baseWritingDirection = rtl ? .rightToLeft : .leftToRight
+            switch align {
+            case "center", "justify": break
+            case "end": paragraph.alignment = rtl ? .left : .right
+            default: paragraph.alignment = rtl ? .right : .left
+            }
+            text.addAttribute(.paragraphStyle, value: paragraph, range: enclosing)
+        }
     }
 
     private static func withTraits(_ font: UIFont, size: CGFloat? = nil, bold: Bool = false, italic: Bool = false) -> UIFont {
@@ -1019,7 +1049,14 @@ final class ObjectImageCache {
 
     func image(atPath path: String) -> UIImage? {
         if let image = images.object(forKey: path as NSString) { return image }
-        guard let image = UIImage(contentsOfFile: path) else { return nil }
+        guard var image = UIImage(contentsOfFile: path) else { return nil }
+        // An original photo keeps its EXIF orientation; the renderer draws the
+        // CGImage, so turn it upright once here (crop fractions are of the upright image).
+        if image.imageOrientation != .up {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = image.scale
+            image = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
+        }
         let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
         images.setObject(image, forKey: path as NSString, cost: cost)
         return image

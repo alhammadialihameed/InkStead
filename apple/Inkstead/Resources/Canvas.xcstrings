@@ -554,6 +554,29 @@
         }
       }
     },
+    "A notebook has at most 64 layers." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي الدفتر على 64 طبقة على الأكثر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A notebook has at most 64 layers."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een notitieboek heeft hoogstens 64 lagen."
+          }
+        }
+      }
+    },
     "A notebook keeps at least one layer" : {
       "extractionState" : "manual",
       "localizations" : {
