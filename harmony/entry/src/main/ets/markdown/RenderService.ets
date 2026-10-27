@@ -302,7 +302,7 @@ export class RenderService {
     const h = Math.max(1, Math.ceil(r.height) + PAD * 2);
     try {
       this.controller.webPageSnapshot({ id: p.job.id, size: { width: w, height: h } },
-        (error: BusinessError, result: SnapshotResult) => {
+        (error: BusinessError, result: webview.SnapshotResult) => {
           if (error === undefined || error === null || error.code === 0) {
             const pixels = result.imagePixelMap;
             if (pixels !== undefined) {
