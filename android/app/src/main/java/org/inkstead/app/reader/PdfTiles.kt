@@ -14,52 +14,76 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import org.inkstead.app.document.DocRect
+import org.inkstead.app.document.DocSize
 import org.inkstead.app.document.DocumentHandle
 import org.inkstead.app.document.FieldKind
 import org.inkstead.app.document.FormField
 import org.inkstead.app.document.Highlight
+import org.inkstead.app.document.RenderQueue
 import org.inkstead.app.document.SizedLru
 import org.inkstead.app.document.TileGrid
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.ViewTransform
-import java.util.concurrent.Executors
-import java.util.concurrent.LinkedBlockingDeque
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
 
 /**
  * Renders PDF pages through the core (pdfium) in 512-pixel tiles (DOC-14). A low-resolution
  * preview of the whole page comes first, then the visible tiles at the zoom on screen. Bitmaps
  * live in an LRU cache with a byte budget of a quarter of the available memory (at most
- * 512 MB), halved on a low-memory warning. Requests run on one background thread, newest first,
- * and requests for tiles no longer on screen are skipped.
+ * 512 MB), halved on a low-memory warning.
+ *
+ * Requests run on one background thread in a [RenderQueue]: the preview of the page on screen
+ * first, then its tiles, then the previews of the pages before and after it, so a page turn
+ * usually finds its preview ready. Sharp tiles wait until a page has been on screen for
+ * [SETTLE_MS], so quick page turns do not queue tiles for pages already left behind (each
+ * render holds PDFium's lock, which every other core call on the document waits for). Requests
+ * for pages no longer wanted are dropped. Nothing here renders or decodes on the main thread.
  */
-class PdfTiles(context: Context, private val doc: DocumentHandle) : ComponentCallbacks2 {
+class PdfTiles(
+    context: Context,
+    private val doc: DocumentHandle,
+    private val pageCount: Int = Int.MAX_VALUE,
+    /** Page sizes known without a core call, for previews of the neighbouring pages. */
+    private val knownSize: (Int) -> DocSize? = { null },
+) : ComponentCallbacks2 {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
     private sealed interface Key {
-        data class Preview(val page: Int) : Key
-        data class Part(val tile: TileGrid.Tile) : Key
+        val page: Int
+
+        data class Preview(override val page: Int) : Key
+        data class Part(val tile: TileGrid.Tile) : Key {
+            override val page: Int get() = tile.page
+        }
     }
 
+    // All guarded by `this`.
     private val cache = SizedLru<Key, Bitmap>(budget(app)) { it.allocationByteCount.toLong() }
-    private val pending = HashSet<Key>()
+    private val queue = RenderQueue<Key>()
+    private val dims = HashMap<Key, DocSize>()
+    private var wanted: Set<Key> = emptySet()
+    private var prefetchWanted: Set<Key> = emptySet()
+    private var shownPage = -1
+    private var shownAt = 0L
 
     @Volatile
-    private var wanted: Set<Key> = emptySet()
+    private var closed = false
 
-    // LIFO: the tiles asked for last are the ones on screen now.
-    private val worker = ThreadPoolExecutor(
-        1, 1, 30, TimeUnit.SECONDS, LinkedBlockingDeque<Runnable>().let { q -> LifoQueue(q) },
-    ) { r -> Thread(r, "inkstead-pdf-tiles").apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true } }
+    private val settleCheck = Runnable { onReady() }
+
+    private val worker = Thread(::loop, "inkstead-pdf-tiles").apply {
+        priority = Thread.NORM_PRIORITY - 1
+        isDaemon = true
+    }
 
     /** Called on the main thread when new bitmaps are ready. */
     var onReady: () -> Unit = {}
 
     init {
         app.registerComponentCallbacks(this)
+        worker.start()
     }
 
     /**
@@ -82,49 +106,99 @@ class PdfTiles(context: Context, private val doc: DocumentHandle) : ComponentCal
         val level = TileGrid.levelFor(transform.scale)
         val tiles = TileGrid.visibleTiles(page, level, pdfWidth, pdfHeight, visible)
         val previewKey = Key.Preview(page)
-        val want = LinkedHashSet<Key>()
-        want += previewKey
-        tiles.mapTo(want) { Key.Part(it) }
+        val size = DocSize(pdfWidth, pdfHeight)
+        val now = SystemClock.uptimeMillis()
         val preview: Bitmap?
         val ready = ArrayList<Pair<DocRect, Bitmap>>()
+        var waitMs = 0L
         synchronized(this) {
+            if (page != shownPage) {
+                shownPage = page
+                shownAt = now
+            }
+            val want = LinkedHashSet<Key>()
+            want += previewKey
+            tiles.mapTo(want) { Key.Part(it) }
             wanted = want
+            prefetchWanted = listOf(page + 1, page - 1).filter { it in 0 until pageCount }.mapTo(LinkedHashSet()) { Key.Preview(it) }
+            // Jobs for pages left behind would only hold up the ones on screen.
+            queue.retain { it in wanted || it in prefetchWanted }
             preview = cache[previewKey]
             for (t in tiles) {
                 val b = cache[Key.Part(t)]
                 if (b != null) ready += TileGrid.clipped(t, pdfWidth, pdfHeight) to b
             }
             // The preview first, so a jump shows something within a moment (DOC-14).
-            if (preview == null) request(previewKey, pdfWidth, pdfHeight)
-            // A level is only worth tiles when it is sharper than the preview.
+            if (preview == null) request(previewKey, size, RenderQueue.Priority.Preview)
+            // A level is only worth tiles when it is sharper than the preview, and only once the
+            // page stays on screen.
             if (preview == null || TileGrid.scaleOf(level) > previewScale(pdfWidth, pdfHeight)) {
-                for (t in tiles) if (!cache.containsKey(Key.Part(t))) request(Key.Part(t), pdfWidth, pdfHeight)
+                val settledIn = SETTLE_MS - (now - shownAt)
+                if (settledIn <= 0) {
+                    for (t in tiles) if (!cache.containsKey(Key.Part(t))) request(Key.Part(t), size, RenderQueue.Priority.Tile)
+                } else {
+                    waitMs = settledIn
+                }
+            }
+            for (k in prefetchWanted) {
+                if (!cache.containsKey(k)) request(k, knownSize(k.page), RenderQueue.Priority.Prefetch)
             }
         }
+        main.removeCallbacks(settleCheck)
+        if (waitMs > 0) main.postDelayed(settleCheck, waitMs)
         return { canvas -> draw(canvas, pdfWidth, pdfHeight, preview, ready, look) }
     }
 
     private fun previewScale(w: Float, h: Float) = TileGrid.previewScale(w, h, PREVIEW_PX)
 
-    private fun request(key: Key, pdfWidth: Float, pdfHeight: Float) {
-        if (!pending.add(key)) return
-        worker.execute {
-            if (key !in wanted) {
-                synchronized(this) { pending -= key }
-                return@execute
-            }
-            val bitmap = runCatching {
-                val png = when (key) {
-                    is Key.Preview -> doc.renderPage(key.page, previewScale(pdfWidth, pdfHeight))
-                    is Key.Part -> doc.renderTile(key.tile.page, key.tile.scale, TileGrid.clipped(key.tile, pdfWidth, pdfHeight))
-                }
-                BitmapFactory.decodeByteArray(png, 0, png.size)
-            }.getOrNull()
+    /** Queues [key]; [size] is the page size when known (else the worker asks the core). Under the lock. */
+    private fun request(key: Key, size: DocSize?, priority: RenderQueue.Priority) {
+        if (size != null) dims[key] = size
+        queue.push(key, priority)
+        (this as Object).notifyAll()
+    }
+
+    private fun loop() {
+        while (!closed) {
+            var key: Key? = null
+            var size: DocSize? = null
             synchronized(this) {
-                pending -= key
-                if (bitmap != null) cache.put(key, bitmap)
+                while (!closed && queue.isEmpty()) {
+                    try {
+                        (this as Object).wait()
+                    } catch (e: InterruptedException) {
+                        return
+                    }
+                }
+                if (closed) return
+                val next = queue.pop()
+                size = next?.let { dims.remove(it) }
+                if (next != null && (next in wanted || next in prefetchWanted) && !cache.containsKey(next)) key = next
             }
-            if (bitmap != null) main.post { onReady() }
+            val job = key ?: continue
+            render(job, size)
+        }
+    }
+
+    private fun render(key: Key, size: DocSize?) {
+        val tr = ReaderTrace.now()
+        val bitmap = runCatching {
+            val (w, h) = (size ?: doc.pageSize(key.page)).let { it.width to it.height }
+            val png = when (key) {
+                is Key.Preview -> doc.renderPage(key.page, previewScale(w, h))
+                is Key.Part -> doc.renderTile(key.tile.page, key.tile.scale, TileGrid.clipped(key.tile, w, h))
+            }
+            BitmapFactory.decodeByteArray(png, 0, png.size)
+        }.getOrNull()
+        if (key is Key.Preview) ReaderTrace.log("preview ${key.page} ms=${ReaderTrace.now() - tr}")
+        val show: Boolean
+        synchronized(this) {
+            if (bitmap != null && !closed) cache.put(key, bitmap)
+            show = bitmap != null && key in wanted
+        }
+        if (show) main.post {
+            if (key is Key.Preview) ReaderTrace.firstPage()
+            onReady()
         }
     }
 
@@ -174,10 +248,13 @@ class PdfTiles(context: Context, private val doc: DocumentHandle) : ComponentCal
 
     fun close() {
         app.unregisterComponentCallbacks(this)
-        worker.shutdownNow()
+        main.removeCallbacks(settleCheck)
         synchronized(this) {
+            closed = true
+            queue.clear()
+            dims.clear()
             cache.clear()
-            pending.clear()
+            (this as Object).notifyAll()
         }
     }
 
@@ -195,6 +272,9 @@ class PdfTiles(context: Context, private val doc: DocumentHandle) : ComponentCal
 
     companion object {
         private const val PREVIEW_PX = 900
+
+        /** How long a page stays on screen before its sharp tiles are rendered. */
+        const val SETTLE_MS = 180L
         private const val HIGHLIGHT_ALPHA = 0x8C
 
         private fun budget(context: Context): Long {
@@ -291,11 +371,4 @@ class PageLook(
         const val LINE_INSET = 12f
         const val NOTE_MARK = 9f
     }
-}
-
-/** Turns a blocking deque into a stack for the executor: last in, first out. */
-private class LifoQueue(private val inner: LinkedBlockingDeque<Runnable>) : java.util.concurrent.BlockingQueue<Runnable> by inner {
-    override fun offer(e: Runnable): Boolean = inner.offerFirst(e)
-    override fun add(element: Runnable): Boolean = inner.offerFirst(element)
-    override fun put(e: Runnable) = inner.putFirst(e)
 }

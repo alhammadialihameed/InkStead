@@ -10,6 +10,7 @@ import org.inkstead.app.ink.PageChange
 import org.inkstead.app.ink.PageSummary
 import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.StrokeView
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A PDF seen as a notebook, so the notebook editor's controller, pens, eraser, lasso, undo and
@@ -25,17 +26,86 @@ class DocumentNotebook(private val doc: DocumentHandle) : InkNotebookHandle {
     override val title: String = doc.title()
 
     private val count = doc.pageCount()
-    private val sizes = HashMap<Int, DocSize>()
-    private val margins = HashMap<Int, Float>()
 
-    @Synchronized
-    fun pageSize(page: Int): DocSize = sizes.getOrPut(page) { runCatching { doc.pageSize(page) }.getOrDefault(DEFAULT_SIZE) }
+    // Filled from any thread. Core calls happen outside any lock: the core holds PDFium's own lock
+    // while it renders, and the main thread must never wait on that behind a Kotlin monitor.
+    private val sizes = ConcurrentHashMap<Int, DocSize>()
+    private val margins = ConcurrentHashMap<Int, Float>()
 
-    @Synchronized
-    fun margin(page: Int): Float = margins.getOrPut(page) { runCatching { doc.margin(page) }.getOrDefault(0f).coerceAtLeast(0f) }
+    /** Ink pages opened ahead of time off the main thread ([prefetchPage]), taken by [openPage]. */
+    private val prefetched = ConcurrentHashMap<Int, InkPageHandle>()
 
-    /** Sets the margin of [pages] to [fraction] of each page's width, capped at 2,000 points. */
-    @Synchronized
+    val pageCount: Int get() = count
+
+    /** The size of [page]; asks the core (PDFium) the first time. Not for the main thread then. */
+    fun pageSize(page: Int): DocSize =
+        sizes[page] ?: (runCatching { doc.pageSize(page) }.getOrNull()?.also { sizes[page] = it } ?: DEFAULT_SIZE)
+
+    /** The size of [page] when it is known, without asking the core. */
+    fun knownSize(page: Int): DocSize? = sizes[page]
+
+    /** For layout on the main thread: the size when known, else the first page's or A4. */
+    fun sizeOrGuess(page: Int): DocSize = sizes[page] ?: sizes[0] ?: DEFAULT_SIZE
+
+    fun margin(page: Int): Float =
+        margins[page] ?: runCatching { doc.margin(page) }.getOrDefault(0f).coerceAtLeast(0f).also { margins[page] = it }
+
+    /** True when every page size is known (from the core or from [preloadSizes]). */
+    val allSizesKnown: Boolean get() = sizes.size >= count
+
+    /** All page sizes in order, once they are all known; for the size cache. */
+    fun sizesInOrder(): List<DocSize>? = if (!allSizesKnown) null else (0 until count).map { sizes.getValue(it) }
+
+    /** Page sizes read earlier (the app's size cache), so a long PDF opens without reading every page. */
+    fun preloadSizes(known: List<DocSize>) {
+        if (known.size != count) return
+        known.forEachIndexed { i, s -> sizes.putIfAbsent(i, s) }
+    }
+
+    /**
+     * Reads every page size that is not known yet, a page at a time, until [stop] says so. Off
+     * the main thread: on a long PDF this takes seconds (PDFium loads each page).
+     */
+    fun fillAll(stop: () -> Boolean = { false }) {
+        for (p in 0 until count) {
+            if (stop()) return
+            if (!sizes.containsKey(p)) pageSize(p)
+        }
+    }
+
+    /**
+     * Opens the ink page of [page] ahead of time, with its size and margin, so turning to it
+     * does no core call on the main thread. Off the main thread.
+     */
+    fun prefetchPage(page: Int) {
+        if (page !in 0 until count || prefetched.containsKey(page)) return
+        pageSize(page)
+        margin(page)
+        val handle = runCatching { doc.openInkPage(page) }.getOrNull() ?: return
+        prefetched.putIfAbsent(page, DocInkPage(handle) { summary(page) })
+    }
+
+    /**
+     * The page as a notebook page. [pages] builds these for every page, so it does not ask the
+     * core: an unknown size is guessed from the first page and corrected once it is read.
+     */
+    fun summary(page: Int, guess: Boolean = false): PageSummary {
+        val size = if (guess) sizes[page] ?: firstSize() else pageSize(page)
+        val extra = if (guess) margins[page] ?: 0f else margin(page)
+        return PageSummary(
+            id = pageId(page),
+            index = page,
+            template = "blank",
+            width = size.width + extra,
+            height = size.height,
+            bookmarked = false,
+            modifiedMs = 0L,
+        )
+    }
+
+    private fun firstSize(): DocSize = sizes[0] ?: pageSize(0)
+
+    /** Margins for [pages] at [fraction] of each page's width, capped at 2,000 points. */
     fun setMargin(pages: Iterable<Int>, fraction: Float) {
         for (p in pages) {
             val width = Margins.widthFor(pageSize(p).width, fraction)
@@ -44,20 +114,7 @@ class DocumentNotebook(private val doc: DocumentHandle) : InkNotebookHandle {
         }
     }
 
-    fun summary(page: Int): PageSummary {
-        val size = pageSize(page)
-        return PageSummary(
-            id = pageId(page),
-            index = page,
-            template = "blank",
-            width = size.width + margin(page),
-            height = size.height,
-            bookmarked = false,
-            modifiedMs = 0L,
-        )
-    }
-
-    override fun pages(): List<PageSummary> = (0 until count).map(::summary)
+    override fun pages(): List<PageSummary> = (0 until count).map { summary(it, guess = true) }
 
     override fun addPage(at: Int, template: String): PageSummary = summary(at.coerceIn(0, count - 1))
 
@@ -73,6 +130,7 @@ class DocumentNotebook(private val doc: DocumentHandle) : InkNotebookHandle {
 
     override fun openPage(pageId: String): InkPageHandle {
         val page = pageOf(pageId)
+        prefetched.remove(page)?.let { return it }
         return DocInkPage(doc.openInkPage(page)) { summary(page) }
     }
 
@@ -86,6 +144,33 @@ class DocumentNotebook(private val doc: DocumentHandle) : InkNotebookHandle {
 
         /** The page index of an id from [pageId]. */
         fun pageOf(pageId: String): Int = pageId.removePrefix("p").toIntOrNull()?.minus(1)?.coerceAtLeast(0) ?: 0
+    }
+}
+
+/** Page sizes as bytes, for the app's cache of them: a count, then width and height per page. */
+object PageSizes {
+    private const val MAGIC = 0x50534331 // "PSC1"
+
+    fun encode(sizes: List<DocSize>): ByteArray {
+        val buf = java.nio.ByteBuffer.allocate(8 + sizes.size * 8)
+        buf.putInt(MAGIC).putInt(sizes.size)
+        for (s in sizes) buf.putFloat(s.width).putFloat(s.height)
+        return buf.array()
+    }
+
+    /** The sizes in [bytes], or null when they are not [count] valid sizes. */
+    fun decode(bytes: ByteArray, count: Int): List<DocSize>? {
+        if (bytes.size != 8 + count * 8) return null
+        val buf = java.nio.ByteBuffer.wrap(bytes)
+        if (buf.int != MAGIC || buf.int != count) return null
+        val out = ArrayList<DocSize>(count)
+        repeat(count) {
+            val w = buf.float
+            val h = buf.float
+            if (!(w > 0f && h > 0f && w.isFinite() && h.isFinite())) return null
+            out += DocSize(w, h)
+        }
+        return out
     }
 }
 

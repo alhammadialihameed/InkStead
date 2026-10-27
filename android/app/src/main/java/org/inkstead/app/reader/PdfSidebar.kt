@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -166,7 +167,7 @@ private fun PageGrid(session: PdfSession, item: LibraryItem) {
         itemsIndexed((0 until session.pageCount).toList()) { _, page ->
             val on = page == session.currentPage
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { session.goToPage(page) }) {
-                val size = session.notebook.pageSize(page)
+                val size = session.notebook.sizeOrGuess(page)
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -262,8 +263,24 @@ private fun SearchPanel(session: PdfSession) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3).testTag("docSearchField"),
         )
         val hits = session.hits
+        // A long document is searched in stages: hits show as they come, with a spinner until
+        // the search is done (DOC-04).
+        if (session.searching) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("docSearchProgress"),
+            ) {
+                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(Spacing.s2))
+                Text(
+                    stringResource(R.string.doc_searching),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                )
+            }
+        }
         when {
-            session.searching -> PanelEmpty(stringResource(R.string.doc_searching))
+            session.searching && hits.isEmpty() -> Unit
             hits.isEmpty() && query.isNotBlank() -> PanelEmpty(stringResource(R.string.doc_no_matches))
             else -> LazyColumn(Modifier.fillMaxSize().testTag("docSearchResults")) {
                 items(hits.size) { i ->

@@ -15,11 +15,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.WebMeta
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.json.JSONTokener
 import java.io.File
+import java.time.Instant
 import kotlin.coroutines.resume
 
 /**
@@ -44,7 +46,12 @@ object WebClipper {
                 ensureWebFolder(repository)
                 try {
                     if (printed) {
-                        repository.library.importFile(pdf.absolutePath, DocFiles.WEB_FOLDER)
+                        val item = repository.library.importFile(pdf.absolutePath, DocFiles.WEB_FOLDER)
+                        // Where the PDF came from, in its `.pdf.md`, like the core's own route.
+                        runCatching {
+                            DocumentBridge.documents.setDocumentMeta(repository.library, item.path, WebMeta.forPage(url, loaded.html, Instant.now()))
+                        }
+                        item
                     } else {
                         DocumentBridge.documents.importWebPage(repository.library, url, loaded.html, DocFiles.WEB_FOLDER)
                     }

@@ -69,6 +69,7 @@ import org.inkstead.app.editor.PenPrefs
 import org.inkstead.app.editor.ToolTray
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.ViewTransform
+import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 
@@ -86,15 +87,25 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
     LaunchedEffect(item.path) {
         val opened = runCatching {
             withContext(Dispatchers.IO) {
+                val t0 = ReaderTrace.now()
                 val doc = DocumentBridge.documents.openDocument(repository.library, item.path)
-                // Reading every page size takes a moment on a long PDF, so it happens here.
-                val notebook = DocumentNotebook(doc).also { it.pages() }
+                val notebook = DocumentNotebook(doc)
+                // Page sizes from the cache when this PDF was opened before; otherwise they are
+                // guessed from the first page and read in the background (PdfSession).
+                PageSizeCache.read(context, item, notebook.pageCount)?.let(notebook::preloadSizes)
                 // A `#page=N` link wins; otherwise the last reading position (DOC-01).
-                Triple(doc, notebook, startPage ?: runCatching { doc.readingPage() }.getOrNull() ?: 0)
+                val page = (startPage ?: runCatching { doc.readingPage() }.getOrNull() ?: 0).coerceIn(0, maxOf(0, notebook.pageCount - 1))
+                // The ink pages the editor opens first, so it does not wait for them on the main thread.
+                notebook.prefetchPage(0)
+                notebook.prefetchPage(page)
+                ReaderTrace.log("open ms=${ReaderTrace.now() - t0} sizesCached=${notebook.allSizesKnown}")
+                Triple(doc, notebook, page)
             }
         }
         opened.onSuccess { (doc, notebook, page) ->
-            session = PdfSession(context, repository, doc, notebook, page)
+            val t2 = ReaderTrace.now()
+            session = PdfSession(context, repository, doc, notebook, page, item.takeIf { it.kind == ItemKind.File })
+            ReaderTrace.log("session ms=${ReaderTrace.now() - t2}")
         }.onFailure { failed = true }
     }
     DisposableEffect(item.path) {
@@ -146,6 +157,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableIntStateOf(0) }
     var view by remember { mutableStateOf<InkSurfaceView?>(null) }
+    var overflow by remember { mutableStateOf(false) }
 
     fun show(text: String) {
         toast = text
@@ -273,25 +285,44 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         stringResource(R.string.doc_page_of, pageNumber + 1, session.pageCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { sheet = Sheet.GoTo }.testTag("pageIndicator"),
                     )
                 }
-                if (!compact) {
-                    ReaderButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo) { guarded { controller.undo() } }
-                    ReaderButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo) { guarded { controller.redo() } }
-                }
-                ReaderButton(R.drawable.ic_highlighter, R.string.doc_tool_select, pressed = session.tool == ReaderTool.Select, tag = "toolSelect") {
-                    session.tool = if (session.tool == ReaderTool.Select) ReaderTool.Ink else ReaderTool.Select
-                }
-                ReaderButton(R.drawable.ic_scissors, R.string.doc_tool_excerpt, pressed = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt") {
-                    session.tool = if (session.tool == ReaderTool.Excerpt) ReaderTool.Ink else ReaderTool.Excerpt
-                }
-                ReaderButton(R.drawable.ic_search, R.string.search) {
+                val toggleSelect = { session.tool = if (session.tool == ReaderTool.Select) ReaderTool.Ink else ReaderTool.Select }
+                val toggleExcerpt = { session.tool = if (session.tool == ReaderTool.Excerpt) ReaderTool.Ink else ReaderTool.Excerpt }
+                val openSearch = {
                     sidebarTab = PdfPanel.Search
                     sidebar = true
                 }
-                ReaderButton(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginButton") { sheet = Sheet.Margin }
-                ReaderButton(R.drawable.ic_share, R.string.doc_export_title, tag = "exportOpen") { sheet = Sheet.Export }
+                if (compact) {
+                    // On a phone the title needs the room: search stays, the rest goes in a menu.
+                    ReaderButton(R.drawable.ic_search, R.string.search, tag = "pdfSearchButton", onClick = openSearch)
+                    Box {
+                        ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton") { overflow = true }
+                        ReaderOverflowMenu(
+                            expanded = overflow,
+                            onDismiss = { overflow = false },
+                            items = listOf(
+                                OverflowItem(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, tag = "menuUndo") { guarded { controller.undo() } },
+                                OverflowItem(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, tag = "menuRedo") { guarded { controller.redo() } },
+                                OverflowItem(R.drawable.ic_highlighter, R.string.doc_tool_select, checked = session.tool == ReaderTool.Select, tag = "toolSelect", onClick = toggleSelect),
+                                OverflowItem(R.drawable.ic_scissors, R.string.doc_tool_excerpt, checked = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt", onClick = toggleExcerpt),
+                                OverflowItem(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginButton") { sheet = Sheet.Margin },
+                                OverflowItem(R.drawable.ic_share, R.string.doc_export_title, tag = "exportOpen") { sheet = Sheet.Export },
+                            ),
+                        )
+                    }
+                } else {
+                    ReaderButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo) { guarded { controller.undo() } }
+                    ReaderButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo) { guarded { controller.redo() } }
+                    ReaderButton(R.drawable.ic_highlighter, R.string.doc_tool_select, pressed = session.tool == ReaderTool.Select, tag = "toolSelect", onClick = toggleSelect)
+                    ReaderButton(R.drawable.ic_scissors, R.string.doc_tool_excerpt, pressed = session.tool == ReaderTool.Excerpt, tag = "toolExcerpt", onClick = toggleExcerpt)
+                    ReaderButton(R.drawable.ic_search, R.string.search, tag = "pdfSearchButton", onClick = openSearch)
+                    ReaderButton(R.drawable.ic_margin, R.string.doc_margin_title, tag = "marginButton") { sheet = Sheet.Margin }
+                    ReaderButton(R.drawable.ic_share, R.string.doc_export_title, tag = "exportOpen") { sheet = Sheet.Export }
+                }
             }
             HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {

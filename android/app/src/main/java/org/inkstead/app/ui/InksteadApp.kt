@@ -190,6 +190,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     fun open(item: LibraryItem, line: Int? = null) {
+        org.inkstead.app.reader.ReaderTrace.opened()
         when (item.kind) {
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
@@ -255,8 +256,9 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // A link shared from a browser becomes a PDF in Web/ and opens (DOC-12).
     val sharedUrl = PendingShare.url
     LaunchedEffect(sharedUrl) {
-        val url = sharedUrl ?: return@LaunchedEffect
-        PendingShare.url = null
+        if (sharedUrl == null) return@LaunchedEffect
+        // Read again: another screen may have taken it already.
+        val url = PendingShare.claim() ?: return@LaunchedEffect
         // Clearing the pending link restarts this effect, which would cancel the saving, so it
         // runs in the frame's scope.
         scope.launch {

@@ -50,6 +50,12 @@ object NativeDocuments : DocumentSupport {
         val item = ffi(library).importWebPage(url, html, parent)
         return library.item(item.path)
     }
+
+    override fun setDocumentMeta(library: InkLibraryHandle, path: String, meta: Map<String, String>) {
+        if (meta.isEmpty()) return
+        val entries = meta.entries.toList()
+        ffi(library).setDocumentMeta(path, entries.map { it.key }, entries.map { it.value })
+    }
 }
 
 private class NativeDocument(override val path: String, private val doc: InkDocument) : DocumentHandle {
