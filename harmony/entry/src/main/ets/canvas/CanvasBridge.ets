@@ -1,12 +1,4 @@
-import {
-  adjustShape as coreAdjustShape,
-  fragmentSvg as coreFragmentSvg,
-  InkPoint,
-  panelShape as corePanelShape,
-  Rect,
-  recognizeShape as coreRecognizeShape,
-  snapRulerAngle as coreSnapRulerAngle
-} from 'libinkstead_ohos.so';
+import inkstead, { InkPoint, Rect } from 'libinkstead_ohos.so';
 import { PenStyle, ShapeFit } from './CanvasApi';
 import { stubAdjust, stubFragmentSvg, stubPanelShape, stubRecognize } from './StubShapes';
 import { snapAngleLocal } from './ToolsMath';
@@ -16,8 +8,14 @@ import { snapAngleLocal } from './ToolsMath';
 // fails, the app-side versions in StubShapes and ToolsMath answer instead, so the shape tools keep
 // working everywhere.
 
+// The default import, as in CoreBridge: undefined when the library is not packaged (and in the
+// local unit tests), where named imports of the module functions would fail to link.
+function core(): boolean {
+  return inkstead !== undefined && inkstead !== null;
+}
+
 function native(): boolean {
-  return typeof coreRecognizeShape === 'function';
+  return core() && typeof inkstead.recognizeShape === 'function';
 }
 
 /** True when the native core recognizes shapes itself. */
@@ -28,7 +26,7 @@ export function hasNativeShapes(): boolean {
 export function recognizeShape(style: PenStyle, points: InkPoint[], always: boolean): ShapeFit | undefined {
   if (native()) {
     try {
-      const fit = coreRecognizeShape(style, points, always);
+      const fit = inkstead.recognizeShape(style, points, always);
       return fit === null ? undefined : fit;
     } catch (e) {
       // fall through to the app-side recognizer
@@ -38,9 +36,9 @@ export function recognizeShape(style: PenStyle, points: InkPoint[], always: bool
 }
 
 export function adjustShape(fit: ShapeFit, x: number, y: number): ShapeFit {
-  if (typeof coreAdjustShape === 'function') {
+  if (core() && typeof inkstead.adjustShape === 'function') {
     try {
-      return coreAdjustShape(fit, x, y);
+      return inkstead.adjustShape(fit, x, y);
     } catch (e) {
       // fall through
     }
@@ -49,9 +47,9 @@ export function adjustShape(fit: ShapeFit, x: number, y: number): ShapeFit {
 }
 
 export function panelShape(kind: string, rect: Rect): ShapeFit {
-  if (typeof corePanelShape === 'function') {
+  if (core() && typeof inkstead.panelShape === 'function') {
     try {
-      return corePanelShape(kind, rect);
+      return inkstead.panelShape(kind, rect);
     } catch (e) {
       // fall through
     }
@@ -60,9 +58,9 @@ export function panelShape(kind: string, rect: Rect): ShapeFit {
 }
 
 export function snapRulerAngle(deg: number): number {
-  if (typeof coreSnapRulerAngle === 'function') {
+  if (core() && typeof inkstead.snapRulerAngle === 'function') {
     try {
-      return coreSnapRulerAngle(deg);
+      return inkstead.snapRulerAngle(deg);
     } catch (e) {
       // fall through
     }
@@ -72,9 +70,9 @@ export function snapRulerAngle(deg: number): number {
 
 /** The selection as SVG for the pasteboard ("Copy as SVG"). */
 export function fragmentSvg(fragment: string): string {
-  if (typeof coreFragmentSvg === 'function') {
+  if (core() && typeof inkstead.fragmentSvg === 'function') {
     try {
-      return coreFragmentSvg(fragment);
+      return inkstead.fragmentSvg(fragment);
     } catch (e) {
       // fall through
     }

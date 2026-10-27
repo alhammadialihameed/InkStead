@@ -5,8 +5,10 @@ import { InkNotebook, InkPage, InkPoint, PageChange, Rect, StrokeView } from 'li
 import {
   allKinds,
   CanvasNotebook,
+  canvasNotebookOf,
   CanvasObject,
   CanvasPage,
+  canvasPageOf,
   changeM4,
   emptySelection,
   filterActive,
@@ -86,10 +88,10 @@ class Fixture {
     const library = samples ? StubLibrary.withSamples() : new StubLibrary();
     const created = library.createNotebook('Canvas');
     this.book = library.openNotebook(created.id);
-    this.canvasBook = this.book;
+    this.canvasBook = canvasNotebookOf(this.book) as CanvasNotebook;
     this.pageId = this.book.pages()[0].id;
     this.ink = this.book.openPage(this.pageId);
-    this.page = this.ink;
+    this.page = canvasPageOf(this.ink) as CanvasPage;
   }
 }
 

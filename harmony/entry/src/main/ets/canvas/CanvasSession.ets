@@ -3,8 +3,10 @@
 import { Affine, CoreBytes, InkNotebook, InkPage, InkPoint, PageChange, PageSummary, Rect } from 'libinkstead_ohos.so';
 import {
   CanvasNotebook,
+  canvasNotebookOf,
   CanvasObject,
   CanvasPage,
+  canvasPageOf,
   changeM4,
   CommitOptions,
   CommitResult,
@@ -63,14 +65,14 @@ export class CanvasSession {
   }
 
   attachBook(book: InkNotebook | undefined): void {
-    this.book = book;
+    this.book = canvasNotebookOf(book);
     this.readMode = this.call('read mode', () => this.book !== undefined && this.book.openInRead(), false);
     this.reloadOutline();
   }
 
   /** A page was opened: objects, layers and the page's lock and kind. */
   attachPage(page: InkPage | undefined, summary: PageSummary | undefined): void {
-    this.page = page;
+    this.page = canvasPageOf(page);
     this.pageId = summary === undefined ? '' : summary.id;
     const s = summary as PageSummaryM4 | undefined;
     this.pageLocked = s !== undefined && s.locked === true;

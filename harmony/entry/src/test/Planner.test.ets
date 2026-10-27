@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { CanvasLibrary, CanvasNotebook } from '../main/ets/canvas/CanvasApi';
+import { CanvasLibrary, CanvasNotebook, canvasNotebookOf } from '../main/ets/canvas/CanvasApi';
 import { StubLibrary } from '../main/ets/core/StubCore';
 import {
   addMonths, AGENDA_DEFAULT_MS, agendaEvents, dayKey, defaultPlanner, EventChip, eventText, layoutDay, monthsBetween,
@@ -63,7 +63,7 @@ export default function plannerTest() {
       const spec = defaultPlanner(new Date(2027, 0, 1), 'Planner', 'en');
       spec.pages = ['month'];
       const item = lib.createPlanner('', spec);
-      const book: CanvasNotebook = library.openNotebook(item.notebookId as string);
+      const book = canvasNotebookOf(library.openNotebook(item.notebookId as string)) as CanvasNotebook;
       const page = book.plannerPage(todayKey(spec, new Date(2027, 4, 20)));
       expect(page !== undefined && page !== null).assertTrue();
     });
