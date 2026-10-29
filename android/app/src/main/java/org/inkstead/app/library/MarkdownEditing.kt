@@ -258,6 +258,10 @@ object MarkdownEditing {
         val line = text.substring(start, end)
         for (m in Regex("!?\\[\\[([^\\[\\]\\n]+)]]").findAll(line)) {
             if (offset - start in m.range.first..m.range.last + 1) {
+                // A time link to a recording keeps its `#t=` moment (AUD-02); the target alone
+                // would open the audio file instead of playing from there.
+                val inner = m.groupValues[1].substringBefore('|')
+                if (TIME_FRAGMENT.containsMatchIn(inner)) return inner.trim()
                 return StubMarkdown.linkTarget(m.groupValues[1]).ifEmpty { null }
             }
         }
@@ -273,4 +277,6 @@ object MarkdownEditing {
         }
 
     data class Heading(val text: String, val level: Int, val offset: Int)
+
+    private val TIME_FRAGMENT = Regex("\\.(m4a|aac)#t=", RegexOption.IGNORE_CASE)
 }
