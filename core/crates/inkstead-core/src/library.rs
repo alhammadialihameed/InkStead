@@ -242,6 +242,8 @@ pub struct Library {
     pub(crate) staged: Mutex<HashMap<PathBuf, crate::materialize::Staged>>,
     /// One `write_tree` at a time, so two never copy the same file.
     pub(crate) writing_tree: Mutex<()>,
+    /// This device's recording (M5, AUD-01).
+    pub(crate) recorder: crate::audio::Recorder,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -322,6 +324,7 @@ impl Library {
             sync: crate::sync::SyncSlot::default(),
             staged: Mutex::default(),
             writing_tree: Mutex::default(),
+            recorder: crate::audio::Recorder::default(),
         };
         lib.startup()?;
         Ok(lib)
@@ -594,6 +597,11 @@ impl Library {
     }
 
     /// A synced setting (SYN-10): a JSON string, or `None` when not set.
+    /// The synced settings document.
+    pub(crate) fn settings(&self) -> Result<Arc<crate::penbox::Settings>> {
+        self.settings.get(&self.log)
+    }
+
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         Ok(self.settings.get(&self.log)?.value(key))
     }
@@ -681,6 +689,7 @@ impl Library {
         if settings.positions() != before {
             self.notify(ChangeKind::Handoff, None);
         }
+        self.write_playback_mirror();
         self.notify(ChangeKind::Settings, None);
         Ok(())
     }
@@ -710,7 +719,9 @@ impl Library {
     /// [`Library::open_notebook_shared`], which updates from other devices
     /// reach.
     pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
-        Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)
+        let mut book = Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)?;
+        book.recorder = Some(self.recorder.clone());
+        Ok(book)
     }
 
     /// Opens a notebook by id, sharing one instance while it is open.

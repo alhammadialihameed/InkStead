@@ -20,6 +20,7 @@
 //! order is: layers by their `order`, then within a layer highlights first
 //! (PEN-07), then `z`, then id.
 
+pub mod audio;
 pub mod canvas;
 pub mod erase;
 pub mod fragment;
@@ -288,6 +289,11 @@ pub struct PageEditor {
     /// The text last typed into (object, cell, time), so a run of typing
     /// is one undo step.
     pub(crate) last_typing: Option<(String, Option<String>, i64)>,
+    /// The recording new items take their time from (M5).
+    pub(crate) audio_source: Option<(crate::audio::Recorder, crate::ids::NotebookId)>,
+    /// The tap index over stamped items, built on the first tap after a
+    /// change (AUD-02).
+    pub(crate) audio_index: Option<crate::audio::HitIndex>,
 }
 
 impl PageEditor {
@@ -311,6 +317,8 @@ impl PageEditor {
             external: PageChange::default(),
             originals: HashMap::new(),
             last_typing: None,
+            audio_source: None,
+            audio_index: None,
         };
         editor.reload();
         editor
@@ -397,6 +405,7 @@ impl PageEditor {
     /// Rebuilds the caches from the document, for example after updates
     /// from another device were applied. Undo history is kept.
     pub fn reload(&mut self) {
+        self.audio_index = None;
         self.entries = self
             .page
             .strokes()
@@ -682,7 +691,8 @@ impl PageEditor {
         self.check_active_layer()?;
         let layer = self.active_layer.clone();
         let z = self.top_z(&layer)?;
-        let stroke = self.new_stroke(&layer, z, style, points);
+        let mut stroke = self.new_stroke(&layer, z, style, points);
+        self.stamp_stroke(&mut stroke);
         let id = stroke.id.clone();
         self.commit(Vec::new(), vec![stroke]);
         Ok(self.entries[&id].view.clone())
@@ -905,6 +915,7 @@ impl PageEditor {
         obj_from: &[ObjectJson],
         obj_to: &[ObjectJson],
     ) -> PageChange {
+        self.audio_index = None;
         if !from.is_empty() || !to.is_empty() {
             self.page.apply_diff(from, to);
         }

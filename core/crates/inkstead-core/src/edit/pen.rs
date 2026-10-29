@@ -245,6 +245,7 @@ impl PageEditor {
         };
         Self::apply_extras(&mut stroke, extras);
         self.anchor_new_stroke(&mut stroke);
+        self.stamp_stroke(&mut stroke);
         let length_pt = match stroke.shape() {
             Some(m) => length_of(&render::approximation(m)),
             None => length_of(&raw),
@@ -312,6 +313,7 @@ impl PageEditor {
         let z = self.top_z(&layer)?;
         let mut s = self.shape_stroke(&layer, z, style, &params, &[]);
         Self::apply_extras(&mut s, extras);
+        self.stamp_stroke(&mut s);
         Ok(self.commit(Vec::new(), vec![s]))
     }
 

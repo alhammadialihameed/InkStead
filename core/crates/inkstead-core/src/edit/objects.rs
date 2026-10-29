@@ -92,7 +92,8 @@ impl PageEditor {
     pub fn add_object(&mut self, json: &str) -> Result<CanvasObject> {
         self.check_unlocked()?;
         self.check_active_layer()?;
-        let o = self.new_object(parse_object(json)?)?;
+        let mut o = self.new_object(parse_object(json)?)?;
+        self.stamp_object(&mut o);
         let id = obj::id_of(&o).unwrap_or_default().to_owned();
         self.commit_all(Vec::new(), Vec::new(), Vec::new(), vec![o]);
         self.object_view(&id)

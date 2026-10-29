@@ -127,8 +127,11 @@ pub(crate) struct NotebookAssets {
     /// Library-relative path of the notebook folder.
     pub(crate) path: String,
     pub(crate) dir: PathBuf,
-    /// Blob references by `src` (`assets/<hash>.<ext>`).
+    /// Blob references by `src` (`assets/<hash>.<ext>`, or
+    /// `audio/r_<ULID>.m4a` since M5).
     pub(crate) refs: std::collections::BTreeMap<String, crate::manifest::BlobRef>,
+    /// Deleted assets (recordings in the trash): never given a reference.
+    pub(crate) gone: std::collections::BTreeSet<String>,
 }
 
 /// The sync engine of a library, when sync is on.
@@ -633,6 +636,7 @@ impl Library {
                 path: path.clone(),
                 dir: crate::paths::fs_path(self.root(), path),
                 refs: self.manifest.assets(id),
+                gone: self.manifest.gone_assets(id),
             });
         }
         out

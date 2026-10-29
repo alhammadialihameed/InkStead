@@ -9,6 +9,7 @@
 //! `.inkstead/crdt/`.
 
 pub mod assets;
+pub mod audio;
 pub mod bases;
 pub mod book;
 pub mod cache;
