@@ -266,10 +266,16 @@ pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
     out.into_values().collect()
 }
 
+/// A file in a notebook folder that syncs as a blob: a picture or sticker
+/// in `assets/`, or a recording in `audio/` (M5).
+fn is_notebook_blob(src: &str) -> bool {
+    crate::assets::is_asset_src(src) || crate::audio::is_audio_src(src)
+}
+
 /// A notebook asset reference worth syncing: an asset name, a blob id and
 /// a size within the limit.
 fn asset_ref_ok(src: &str, blob: &BlobRef) -> bool {
-    crate::assets::is_asset_src(src) && valid_id(&blob.id) && blob.size <= MAX_BLOB
+    is_notebook_blob(src) && valid_id(&blob.id) && blob.size <= MAX_BLOB
 }
 
 /// Blobs this device may be able to give: the manifest names them and the
@@ -331,7 +337,7 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
     }
     for book in lib.notebook_assets() {
         for (src, blob) in &book.refs {
-            if blob.id != id || !crate::assets::is_asset_src(src) {
+            if blob.id != id || !is_notebook_blob(src) {
                 continue;
             }
             if let Ok(bytes) = fs::read(book.dir.join(src))
@@ -377,35 +383,41 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
         lib.set_blobs(&refs)?;
         changed = true;
     }
-    // Notebook assets (images, sticker art) on disk without a reference.
+    // Notebook assets (images, sticker art, recordings) on disk without a
+    // reference.
     for book in lib.notebook_assets() {
-        let dir = book.dir.join(crate::assets::DIR);
-        let Ok(files) = fs::read_dir(&dir) else {
-            continue;
-        };
         let mut new_refs = Vec::new();
-        for file in files.filter_map(|f| f.ok()) {
-            let Some(name) = file.file_name().to_str().map(str::to_owned) else {
+        for folder in [crate::assets::DIR, crate::audio::DIR] {
+            let dir = book.dir.join(folder);
+            let Ok(files) = fs::read_dir(&dir) else {
                 continue;
             };
-            let src = format!("{}/{name}", crate::assets::DIR);
-            if !crate::assets::is_asset_src(&src) || book.refs.contains_key(&src) {
-                continue;
+            for file in files.filter_map(|f| f.ok()) {
+                let Some(name) = file.file_name().to_str().map(str::to_owned) else {
+                    continue;
+                };
+                let src = format!("{folder}/{name}");
+                if !is_notebook_blob(&src)
+                    || book.refs.contains_key(&src)
+                    || book.gone.contains(&src)
+                {
+                    continue;
+                }
+                let Ok(meta) = file.metadata() else { continue };
+                if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_BLOB {
+                    continue;
+                }
+                let Ok(bytes) = fs::read(file.path()) else {
+                    continue;
+                };
+                new_refs.push((
+                    src,
+                    BlobRef {
+                        id: blob_id(keys, &bytes),
+                        size: bytes.len() as u64,
+                    },
+                ));
             }
-            let Ok(meta) = file.metadata() else { continue };
-            if !meta.is_file() || meta.len() == 0 || meta.len() > MAX_BLOB {
-                continue;
-            }
-            let Ok(bytes) = fs::read(file.path()) else {
-                continue;
-            };
-            new_refs.push((
-                src,
-                BlobRef {
-                    id: blob_id(keys, &bytes),
-                    size: bytes.len() as u64,
-                },
-            ));
         }
         if !new_refs.is_empty() {
             lib.set_asset_refs(&book.item, &new_refs)?;

@@ -714,6 +714,18 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
             .as_deref()
             == Some(photo.as_slice())
     });
+    // And a recording.
+    let src = tempfile::tempdir().unwrap();
+    let file = src.path().join("memo.aac");
+    fs::write(&file, include_bytes!("fixtures/tone.aac")).unwrap();
+    let id = inkstead_core::NotebookId::parse(&summary.id).unwrap();
+    let r = a.lib.import_recording(&id, &file, "").unwrap();
+    a.lib.sync_now();
+    let rel = format!("Lab.ink/audio/{}", r.file);
+    wait_until("the recording on B", 30_000, || {
+        fs::read(b.lib.root().join(&rel)).ok().as_deref()
+            == Some(include_bytes!("fixtures/tone.aac").as_slice())
+    });
     if provider == CloudProvider::Dropbox {
         big_file_resumes(&a, &b, fake);
     }
