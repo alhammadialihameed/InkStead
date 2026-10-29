@@ -262,6 +262,7 @@ pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
             out.insert(blob.id.clone(), blob.clone());
         }
     }
+    super::derived::wanted(lib, &mut out);
     out.into_values().collect()
 }
 
@@ -300,6 +301,7 @@ pub(crate) fn local_refs(lib: &Library) -> Vec<BlobRef> {
             }
         }
     }
+    super::derived::local_refs(lib, &mut out);
     out.into_values().collect()
 }
 
@@ -339,7 +341,7 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
             }
         }
     }
-    None
+    super::derived::source(lib, keys, id)
 }
 
 /// Gives every file item without a blob reference one, from its content.
@@ -410,6 +412,7 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
             changed = true;
         }
     }
+    changed |= super::derived::assign_refs(lib, keys)?;
     Ok(changed)
 }
 
@@ -518,6 +521,7 @@ pub(crate) fn keep(lib: &Library, id: &str, plain: &[u8]) -> Result<()> {
 pub(crate) async fn arrived(lib: Arc<Library>) {
     let _ = tokio::task::spawn_blocking(move || {
         place_assets(&lib);
+        super::derived::place(&lib);
         lib.write_tree()
     })
     .await;
@@ -549,7 +553,10 @@ pub(crate) fn place_assets(lib: &Library) {
         }
         if placed {
             trace::event("asset_placed", format_args!("notebook={}", book.path));
-            lib.notify(crate::library::ChangeKind::Document, Some(book.path.clone()));
+            lib.notify(
+                crate::library::ChangeKind::Document,
+                Some(book.path.clone()),
+            );
         }
     }
 }

@@ -25,6 +25,7 @@ mod inkblock;
 mod knowledge;
 mod library;
 mod planner;
+mod recognize;
 mod slides;
 mod sync;
 mod tasks;
@@ -36,6 +37,7 @@ pub use ink::*;
 pub use inkblock::*;
 pub use library::*;
 pub use planner::*;
+pub use recognize::*;
 pub use sync::*;
 pub use transport::*;
 

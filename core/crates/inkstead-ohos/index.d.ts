@@ -135,6 +135,13 @@ export class InkLibrary {
   documentThumbnail(path: string, maxPx: number): Uint8Array;
   /** Reader-view Markdown of a web page. */
   webPageMarkdown(url: string, html: string): string;
+  /** Stores the words found on a page rendered as 8-bit gray pixels in <file>.ocr.json. */
+  finishOcrPage(input: OcrInput, pixels: Uint8Array, engine: RecognizerInfo, words: RecognizerWord[],
+    langs: string[]): OcrPageText;
+  /** Pages still to recognize, open page first; textLayer lists pages with their own text. */
+  ocrPlan(path: string, pageCount: number, openPage: number, textLayer: number[]): number[];
+  ocrProgress(path: string, pageCount: number, textLayer: number[]): OcrProgress;
+  ocrText(path: string, page: number): OcrPageText | null;
 }
 
 export type SyncState = 'off' | 'connecting' | 'online' | 'offline' | 'error';
@@ -288,6 +295,8 @@ export class InkNotebook {
   openPage(pageId: string): InkPage;
   /** The saved SVG preview, for thumbnails. */
   pageSvg(pageId: string): string;
+  /** Pages whose recognized text is missing or stale. */
+  pagesToRecognize(ignoreMarks: boolean): string[];
 }
 
 export class InkPage {
@@ -310,6 +319,12 @@ export class InkPage {
   save(): void;
   /** M2b. Applies changes from other devices since the last call; returns what to redraw. */
   takeRemoteChange(): PageChange;
+  /** "To text" on a lasso selection. Nothing is stored. */
+  prepareSelection(ids: string[], input: RecognizerInput, settings: RecognizeSettings): TextRecognition;
+  /** Background recognition for search; null when the stored result is current. */
+  prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null;
+  /** The stored result ("Show recognized text"), or null. */
+  recognizedText(ignoreMarks: boolean): RecognizedText | null;
 }
 
 /** Outline of the stroke being drawn, from the points so far. */
@@ -1245,3 +1260,99 @@ export const panelShape: (kind: string, rect: Rect) => ShapeFit;
 export const snapRulerAngle: (deg: number) => number;
 export const fragmentSvg: (fragment: string) => string;
 // --- end M4 ---
+
+// Text recognition (M5, AUD-12 and AUD-13). Core Vision Kit answers with a promise, so it runs in
+// two steps: prepare the input, run textRecognition.recognizeText on it, then finish with the words.
+
+export type RecognizerInput = 'image' | 'ink';
+
+/** The engine that read the input, for example id "harmony-vision". */
+export interface RecognizerInfo {
+  id: string;
+  version: string;
+}
+
+/** pt on the page; tMs in Unix milliseconds. */
+export interface RecognizerPoint {
+  x: number;
+  y: number;
+  tMs: number;
+}
+
+export interface RecognizerTrace {
+  points: RecognizerPoint[];
+}
+
+/** A word as the engine reports it. rect in image pixels for an image, pt for ink. */
+export interface RecognizerWord {
+  text: string;
+  alt: string[];
+  conf: number;
+  rect?: Rect;
+  line?: number;
+}
+
+/** langs are BCP 47 tags in order of preference; context is the text before the selection. */
+export interface RecognizeSettings {
+  langs: string[];
+  ignoreMarks: boolean;
+  context?: string;
+}
+
+/** rect in pt on the page (or in the file's unit for OCR); strokes empty for OCR. */
+export interface RecognizedWord {
+  text: string;
+  alt: string[];
+  conf: number;
+  lowConfidence: boolean;
+  rect: Rect;
+  line: number;
+  strokes: string[];
+}
+
+/** text: lines joined by newlines, words by spaces. current is false when the page changed since. */
+export interface RecognizedText {
+  engine: string;
+  engineVersion: string;
+  langs: string[];
+  words: RecognizedWord[];
+  text: string;
+  looksLikeMath: boolean;
+  current: boolean;
+}
+
+/** Input for the engine: image() is 8-bit gray, imageWidth by imageHeight; or traces() for ink. */
+export class TextRecognition {
+  readonly isEmpty: boolean;
+  readonly imageWidth: number;
+  readonly imageHeight: number;
+  image(): Uint8Array | null;
+  traces(): RecognizerTrace[];
+  /** The result; for background recognition also stored next to the page. */
+  finish(engine: RecognizerInfo, words: RecognizerWord[]): RecognizedText;
+}
+
+/** page from 0 (0 for an image); handwritten offers the handwriting route. */
+export interface OcrPageText {
+  page: number;
+  engine: string;
+  words: RecognizedWord[];
+  text: string;
+  handwritten: boolean;
+}
+
+/** path is the item path of the PDF or image; unit 'pt' for a PDF page, 'px' for an image. */
+export interface OcrInput {
+  path: string;
+  page: number;
+  unit: string;
+  width: number;
+  height: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
+export interface OcrProgress {
+  done: number;
+  total: number;
+}

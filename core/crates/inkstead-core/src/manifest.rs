@@ -40,6 +40,9 @@ pub const MANIFEST_DOC: &str = "manifest";
 /// Prefix of the entry fields that hold a notebook asset's blob reference.
 const ASSET_PREFIX: &str = "asset:";
 
+/// Prefix of the entry fields that hold a derived file's blob reference.
+const DERIVED_PREFIX: &str = "derived:";
+
 /// A file's content on the sync server (SYN-18).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BlobRef {
@@ -311,6 +314,52 @@ impl Manifest {
         }
     }
 
+    /// M5: blob references of files derived from an item (recognized text
+    /// next to a page, PDF or image), by file name relative to the folder
+    /// that holds them. One field per file, `derived:<name>`; unlike
+    /// assets, a newer result replaces the reference.
+    pub(crate) fn derived(&self, id: &ItemId) -> BTreeMap<String, BlobRef> {
+        let txn = self.state.doc.transact();
+        let mut out = BTreeMap::new();
+        let Some(Out::YMap(m)) = self.entries.get(&txn, id.as_str()) else {
+            return out;
+        };
+        for (key, value) in m.iter(&txn) {
+            let Some(name) = key.strip_prefix(DERIVED_PREFIX) else {
+                continue;
+            };
+            if let Out::Any(Any::Map(map)) = value
+                && let Some(Any::String(blob)) = map.get("id")
+            {
+                let size = match map.get("size") {
+                    Some(Any::Number(n)) => n.as_f64().unwrap_or(0.0) as u64,
+                    _ => 0,
+                };
+                out.insert(
+                    name.to_owned(),
+                    BlobRef {
+                        id: blob.to_string(),
+                        size,
+                    },
+                );
+            }
+        }
+        out
+    }
+
+    pub(crate) fn set_derived(
+        &self,
+        id: &ItemId,
+        refs: &[(String, BlobRef)],
+        origin_name: &str,
+    ) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            for (name, blob) in refs {
+                m.insert(txn, format!("{DERIVED_PREFIX}{name}"), blob_any(blob));
+            }
+        })
+    }
+
     pub(crate) fn set_notebook(&self, id: &ItemId, notebook: &str, origin_name: &str) -> bool {
         self.update(id, origin_name, |m, txn| {
             if get_str(m, txn, "notebook").as_deref() != Some(notebook) {
@@ -351,14 +400,25 @@ impl Manifest {
                     Some(Any::Number(n)) => n.as_f64().unwrap_or(0.0) as u64,
                     _ => 0,
                 };
-                out.insert(src.to_owned(), BlobRef { id: blob.to_string(), size });
+                out.insert(
+                    src.to_owned(),
+                    BlobRef {
+                        id: blob.to_string(),
+                        size,
+                    },
+                );
             }
         }
         out
     }
 
     /// Sets the blob references of assets of the notebook item `id`.
-    pub(crate) fn set_assets(&self, id: &ItemId, refs: &[(String, BlobRef)], origin_name: &str) -> bool {
+    pub(crate) fn set_assets(
+        &self,
+        id: &ItemId,
+        refs: &[(String, BlobRef)],
+        origin_name: &str,
+    ) -> bool {
         self.update(id, origin_name, |m, txn| {
             for (src, blob) in refs {
                 m.insert(txn, format!("{ASSET_PREFIX}{src}"), blob_any(blob));

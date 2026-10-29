@@ -513,7 +513,10 @@ fn notebook_assets_travel_as_blobs() {
         "Phone",
     );
     wait_until("the asset from before pairing on B", 20_000, || {
-        fs::read(b.root().join("Pictures.ink").join(&before)).ok().as_deref() == Some(photo.as_slice())
+        fs::read(b.root().join("Pictures.ink").join(&before))
+            .ok()
+            .as_deref()
+            == Some(photo.as_slice())
     });
 
     // One added later arrives too, and the same bytes in a second notebook
@@ -528,12 +531,69 @@ fn notebook_assets_travel_as_blobs() {
     assert_eq!(copies.add_asset(&photo, "jpg").unwrap(), before);
     a.lib.sync_now();
     wait_until("the later asset and the copy on B", 20_000, || {
-        fs::read(b.root().join("Pictures.ink").join(&later)).ok().as_deref() == Some(art.as_slice())
-            && fs::read(b.root().join("Copies.ink").join(&before)).ok().as_deref()
+        fs::read(b.root().join("Pictures.ink").join(&later))
+            .ok()
+            .as_deref()
+            == Some(art.as_slice())
+            && fs::read(b.root().join("Copies.ink").join(&before))
+                .ok()
+                .as_deref()
                 == Some(photo.as_slice())
     });
     let (server_fetches, _, _, _) = b.lib.blob_stats_for_test();
     assert_eq!(server_fetches, 2, "the photo is fetched once");
+    settle(&[&a, &b]);
+}
+
+/// Recognized text (M5) travels with its page or file, and a page
+/// recognized again on the other device replaces the older result.
+#[test]
+fn recognized_text_travels_as_blobs() {
+    let server = start_server();
+    let a = first_device(&server);
+    let summary = a.lib.create_notebook("Biology").unwrap();
+    let book = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap();
+    let page = book.pages()[0].id.clone();
+    let text_name = format!("{}.text.json", page.as_str());
+    let first = "{\"format\": \"inkstead-text/1\", \"words\": [\"celkern\"]}\n";
+    fs::write(book.dir().join(&text_name), first).unwrap();
+    let src = tempfile::tempdir().unwrap();
+    fs::write(src.path().join("Scan.pdf"), b"%PDF-1.7 scan").unwrap();
+    a.lib
+        .import_file(src.path().join("Scan.pdf").to_str().unwrap(), "")
+        .unwrap();
+    let ocr = "{\"format\": \"inkstead-ocr/1\", \"pages\": []}\n";
+    fs::write(a.root().join("Scan.pdf.ocr.json"), ocr).unwrap();
+
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    let b_text = b.root().join("Biology.ink").join(&text_name);
+    wait_until("the recognized page and scan on B", 20_000, || {
+        fs::read_to_string(&b_text).ok().as_deref() == Some(first)
+            && fs::read_to_string(b.root().join("Scan.pdf.ocr.json"))
+                .ok()
+                .as_deref()
+                == Some(ocr)
+    });
+
+    // B recognizes the page again: A gets the newer result.
+    let second = "{\"format\": \"inkstead-text/1\", \"words\": [\"celkern\", \"wand\"]}\n";
+    fs::write(&b_text, second).unwrap();
+    b.lib.sync_now();
+    wait_until("the newer result on A", 20_000, || {
+        a.lib.sync_now();
+        fs::read_to_string(book.dir().join(&text_name))
+            .ok()
+            .as_deref()
+            == Some(second)
+    });
     settle(&[&a, &b]);
 }
 
@@ -558,9 +618,14 @@ fn handwriting_blocks_reach_the_other_device() {
     {
         let editor = a.lib.open_ink_block(&info.inkj_path).unwrap();
         let mut ed = editor.lock().unwrap();
-        let points = (0..20).map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8)).collect();
-        ed.add_stroke(StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0), points)
-            .unwrap();
+        let points = (0..20)
+            .map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8))
+            .collect();
+        ed.add_stroke(
+            StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0),
+            points,
+        )
+        .unwrap();
         ed.save().unwrap();
     }
     a.lib.sync_now();
