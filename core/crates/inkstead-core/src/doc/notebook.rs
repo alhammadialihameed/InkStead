@@ -24,7 +24,7 @@
 //! - `outline` (map): outline item id to a nested map with `title`,
 //!   `page`, `y`, `parent` and `order` (an array in `book.json`).
 //!
-//! M5 adds a root `audio`:
+//! M5 adds `meta.audioReplay` (AUD-03, in `book.json`) and a root `audio`:
 //! recording id to a nested map with the fields of `audio/r_<ULID>.json`
 //! (see [`crate::audio`]).
 
@@ -959,7 +959,7 @@ fn import_top_level(
     txn: &mut TransactionMut,
     extra: &mut serde_json::Map<String, serde_json::Value>,
 ) {
-    for key in ["view", "planner"] {
+    for key in ["view", "planner", crate::audio::store::REPLAY_KEY] {
         match extra.remove(key) {
             Some(v) => {
                 meta.insert(txn, key, crate::util::json_to_any(&v));
@@ -997,7 +997,7 @@ fn read_top_level<T: yrs::ReadTxn>(
     txn: &T,
     extra: &mut serde_json::Map<String, serde_json::Value>,
 ) {
-    for key in ["view", "planner"] {
+    for key in ["view", "planner", crate::audio::store::REPLAY_KEY] {
         if let Some(any) = get_any(meta, txn, key) {
             extra.insert(key.into(), any_to_json(&any));
         }

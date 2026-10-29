@@ -291,6 +291,9 @@ pub struct PageEditor {
     pub(crate) last_typing: Option<(String, Option<String>, i64)>,
     /// The recording new items take their time from (M5).
     pub(crate) audio_source: Option<(crate::audio::Recorder, crate::ids::NotebookId)>,
+    /// The tap index over stamped items, built on the first tap after a
+    /// change (AUD-02).
+    pub(crate) audio_index: Option<crate::audio::HitIndex>,
 }
 
 impl PageEditor {
@@ -315,6 +318,7 @@ impl PageEditor {
             originals: HashMap::new(),
             last_typing: None,
             audio_source: None,
+            audio_index: None,
         };
         editor.reload();
         editor
@@ -401,6 +405,7 @@ impl PageEditor {
     /// Rebuilds the caches from the document, for example after updates
     /// from another device were applied. Undo history is kept.
     pub fn reload(&mut self) {
+        self.audio_index = None;
         self.entries = self
             .page
             .strokes()
@@ -910,6 +915,7 @@ impl PageEditor {
         obj_from: &[ObjectJson],
         obj_to: &[ObjectJson],
     ) -> PageChange {
+        self.audio_index = None;
         if !from.is_empty() || !to.is_empty() {
             self.page.apply_diff(from, to);
         }
