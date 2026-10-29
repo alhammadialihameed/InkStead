@@ -1,10 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { common } from '@kit.AbilityKit';
+import { common, abilityAccessCtrl } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
+import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import BuildProfile from 'BuildProfile';
-import { InkLibrary, LinkRef, PageSummary, PenPreset, PenTool, Rect } from 'libinkstead_ohos.so';
+import {
+  AudioHit,
+  InkLibrary,
+  LinkRef,
+  PageMoment,
+  PageSummary,
+  PenPreset,
+  PenTool,
+  RecordingInfo,
+  Rect,
+  ReplayMode,
+  ReplaySettings,
+  StampedItem
+} from 'libinkstead_ohos.so';
 import {
   CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
@@ -48,6 +62,19 @@ import {
   penIndex
 } from './PenState';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
+import { AudioRecorder } from '../audio/AudioRecorder';
+import { AudioPlayer } from '../audio/AudioPlayer';
+import { RecordingCapsule } from '../audio/RecordingCapsule';
+import { AudioPanel } from '../audio/AudioPanel';
+import {
+  audioTimeLink,
+  DEFAULT_BITRATE,
+  DEFAULT_LEAD_IN_S,
+  defaultReplay,
+  followPage,
+  leadInMs
+} from '../audio/AudioModel';
+import { formatDateTime, lastSegment } from '../common/Format';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -56,6 +83,14 @@ const REMOTE_POLL_MS = 1000;
 const CHECKBOX_SIZE_PT = 18;
 /** The pack that stickers made from a selection go into (PAG-18). */
 const MY_STICKERS = 'my-stickers';
+/** The audio panel's width in vp, on the right side of the editor. */
+const AUDIO_PANEL_WIDTH = 360;
+
+/** The title of an imported recording: its file name without the extension (AUD-06). */
+function titleOfAudio(name: string): string {
+  const i = name.lastIndexOf('.');
+  return i > 0 ? name.substring(0, i) : name;
+}
 
 /**
  * The notebook editor (flow 2): title bar, the sidebar with pages, outline and layers, the page and the
@@ -143,12 +178,42 @@ export struct NotebookEditor {
   @State editW: number = 240;
   @State viewW: number = 400;
 
+  // Audio (M5, AUD-01 to AUD-06)
+  @State audioPanelOpen: boolean = false;
+  @State recordings: RecordingInfo[] = [];
+  @State selectedRec: string = '';
+  @State audioPlaying: boolean = false;
+  @State audioPositionMs: number = 0;
+  @State audioDurationMs: number = 0;
+  @State audioSpeed: number = 1;
+  @State replay: ReplaySettings = defaultReplay();
+  @State recording: boolean = false;
+  @State recordingPaused: boolean = false;
+  @State recordingElapsed: number = 0;
+  @State recordingLevel: number = 0;
+  /** Stamped strokes, shown with a dotted underline while the panel is open. */
+  @State stampedIds: string[] = [];
+  /** The audio long-press menu: the hit and where to show it (view vp). */
+  @State audioMenuHit: AudioHit | undefined = undefined;
+  @State audioMenuX: number = 0;
+  @State audioMenuY: number = 0;
+  @State audioMenuOpen: boolean = false;
+  /** Lead-in before a tapped stroke, in seconds (AUD-02). */
+  @State leadInS: number = DEFAULT_LEAD_IN_S;
+  /** Bumped when the recorder or player refreshes, to re-render the audio UI. */
+  @State audioRev: number = 0;
+
   private paperPageId: string = '';
   private templates: string[] = builtinTemplates();
   private settings: ToolSettings = new ToolSettings();
   private handle: CanvasHandle = new CanvasHandle();
   private promptLayer: LayerInfo | undefined = undefined;
   private promptOutline: OutlineItem | undefined = undefined;
+  private recorder: AudioRecorder | undefined = undefined;
+  private player: AudioPlayer | undefined = undefined;
+  private moments: PageMoment[] = [];
+  private askingMic: boolean = false;
+  private audioPromptRec: string = '';
 
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
@@ -168,6 +233,7 @@ export struct NotebookEditor {
     this.canvasTools = c.canvas.available;
     this.syncState();
     this.reloadPresets();
+    this.initAudio();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
       if (concerns(path, this.notebookPath)) {
         this.controller?.pullRemote();
@@ -188,6 +254,9 @@ export struct NotebookEditor {
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
     clearInterval(this.remotePoll);
+    // A recording keeps going with the continuous task; the notebook closing only releases the
+    // editor-side player, not the recorder (it may be bound to a recovered notebook elsewhere).
+    this.player?.close();
     this.controller?.close();
   }
 
@@ -200,6 +269,450 @@ export struct NotebookEditor {
     }
   }
 
+  // Audio (M5)
+
+  private initAudio(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const library = this.library;
+    if (library === undefined) {
+      return;
+    }
+    const recorder = new AudioRecorder(library, context);
+    recorder.onState = () => {
+      this.recording = recorder.isRecording();
+      this.recordingPaused = recorder.paused;
+      this.recordingElapsed = recorder.elapsedMs;
+      this.recordingLevel = recorder.level;
+      this.audioRev++;
+    };
+    recorder.onStopped = () => {
+      this.reloadRecordings();
+      this.toast($r('app.string.audio_stopped'));
+    };
+    recorder.onError = (message: string) => this.toast(message);
+    this.recorder = recorder;
+
+    const player = new AudioPlayer();
+    player.onState = () => this.onPlayerState();
+    player.onError = (message: string) => this.toast(message);
+    this.player = player;
+
+    this.reloadRecordings();
+    this.reloadReplay();
+  }
+
+  private reloadReplay(): void {
+    try {
+      const r = this.controller?.notebook?.audioReplay();
+      if (r !== undefined) {
+        this.replay = r;
+      }
+    } catch (e) {
+      // Keep the defaults.
+    }
+  }
+
+  private reloadRecordings(): void {
+    const book = this.controller?.notebook;
+    if (book === undefined) {
+      this.recordings = [];
+      return;
+    }
+    try {
+      this.recordings = book.recordings();
+    } catch (e) {
+      this.recordings = [];
+    }
+    if (this.selectedRec.length === 0 && this.recordings.length > 0) {
+      this.selectedRec = this.recordings[0].id;
+    }
+  }
+
+  private onPlayerState(): void {
+    const p = this.player;
+    if (p === undefined) {
+      return;
+    }
+    this.audioPlaying = p.playing;
+    this.audioPositionMs = p.positionMs;
+    this.audioDurationMs = p.durationMs;
+    this.audioSpeed = p.speed;
+    // The dry layer follows the position while a recording plays (AUD-03).
+    if (p.playing && p.currentRec.length > 0 && this.replay.mode !== 'off') {
+      this.canvasRev++;
+    }
+    // "Follow page" turns to the page of the current moment.
+    if (p.playing && this.replay.followPage && this.moments.length > 0) {
+      const pageId = followPage(this.moments, p.positionMs);
+      if (pageId !== null && pageId.length > 0 && pageId !== this.currentPageId()) {
+        this.controller?.openPageById(pageId);
+      }
+    }
+    this.audioRev++;
+  }
+
+  /** The microphone button: asks for permission the first time, then starts the recording. */
+  private async onMicPress(): Promise<void> {
+    const recorder = this.recorder;
+    if (recorder === undefined || recorder.isRecording()) {
+      return;
+    }
+    if (!await this.ensureMicPermission()) {
+      return;
+    }
+    if (!DeviceSettings.micNoticeShown()) {
+      DeviceSettings.markMicNoticeShown();
+      this.toast($r('app.string.audio_let_others_know'));
+    }
+    const title = this.defaultTitle();
+    const ok = await recorder.start(this.notebookId, title, DEFAULT_BITRATE, this.currentPageId());
+    if (ok) {
+      this.recording = true;
+      this.reloadRecordings();
+    }
+  }
+
+  private async ensureMicPermission(): Promise<boolean> {
+    if (this.askingMic) {
+      return false;
+    }
+    this.askingMic = true;
+    try {
+      const atManager = abilityAccessCtrl.createAtManager();
+      const result = await atManager.requestPermissionsFromUser(getContext(this) as common.UIAbilityContext,
+        ['ohos.permission.MICROPHONE']);
+      const granted = result.authResults.length > 0 && result.authResults[0] === 0;
+      if (!granted) {
+        this.toast($r('app.string.audio_permission_denied'));
+      }
+      return granted;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'mic permission: %{public}s', (e as Error).message);
+      return false;
+    } finally {
+      this.askingMic = false;
+    }
+  }
+
+  private defaultTitle(): string {
+    const when = formatDateTime(Date.now(), AppSettings.localeTag());
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.audio_default_title').id, when);
+    } catch (e) {
+      return `Recording ${when}`;
+    }
+  }
+
+  private togglePause(): void {
+    const recorder = this.recorder;
+    if (recorder === undefined) {
+      return;
+    }
+    if (recorder.paused) {
+      recorder.resume();
+    } else {
+      recorder.pause();
+    }
+  }
+
+  private markMoment(): void {
+    this.recorder?.mark('');
+  }
+
+  private async stopRecording(): Promise<void> {
+    await this.recorder?.stop();
+    this.recording = false;
+  }
+
+  /** A page turn while recording logs a `page` event (AUD-01 step 5). */
+  private reportPageTurn(): void {
+    this.recorder?.pageTurned(this.currentPageId());
+  }
+
+  /** A finger tap with the panel open: find a stamped stroke and play from its moment (AUD-02). */
+  private onAudioTap(x: number, y: number): void {
+    if (!this.audioPanelOpen || this.controller === undefined) {
+      return;
+    }
+    const hit = this.audioHitAt(x, y);
+    if (hit !== null) {
+      this.playAt(hit);
+    }
+  }
+
+  /** A finger long press: show the "Play from here / Copy time link" menu. */
+  private onAudioLongPress(x: number, y: number): void {
+    if (!this.audioPanelOpen || this.controller === undefined) {
+      return;
+    }
+    const hit = this.audioHitAt(x, y);
+    if (hit === null) {
+      return;
+    }
+    this.audioMenuHit = hit;
+    // The long-press arrives in page points; the menu is positioned in the canvas view.
+    const view = this.canvasViewOf(x, y);
+    this.audioMenuX = view[0];
+    this.audioMenuY = view[1];
+    this.audioMenuOpen = true;
+  }
+
+  private audioHitAt(x: number, y: number): AudioHit | null {
+    const page = this.controller?.page;
+    if (page === undefined) {
+      return null;
+    }
+    try {
+      return page.audioHit(x, y, leadInMs(this.leadInS));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The page point as view vp, using the canvas's current fit. */
+  private canvasViewOf(x: number, y: number): number[] {
+    return this.handle.toView(x, y);
+  }
+
+  private playAt(hit: AudioHit): void {
+    if (this.controller === undefined) {
+      return;
+    }
+    if (this.selectedRec === hit.rec) {
+      this.player?.seek(hit.playFromMs);
+      this.player?.play();
+      return;
+    }
+    this.openRecording(hit.rec, hit.playFromMs);
+  }
+
+  /** Loads a recording into the player and plays from `atMs` ('' keeps the position). */
+  private openRecording(rec: string, atMs: number): void {
+    const book = this.controller?.notebook;
+    const context = getContext(this) as common.UIAbilityContext;
+    if (book === undefined || this.player === undefined) {
+      return;
+    }
+    const info = this.recordings.find((r: RecordingInfo) => r.id === rec);
+    if (info === undefined) {
+      return;
+    }
+    try {
+      const path = book.audioPath(rec);
+      this.selectedRec = rec;
+      this.moments = book.recordingMoments(rec);
+      this.player.open(path, rec, info.title, context).then(() => {
+        this.player?.seek(atMs);
+        this.player?.play();
+      });
+    } catch (e) {
+      this.toast($r('app.string.audio_fetching'));
+    }
+  }
+
+  private togglePlay(): void {
+    if (this.player?.playing) {
+      this.savePosition();
+    }
+    this.player?.toggle();
+  }
+
+  private skip(deltaMs: number): void {
+    this.player?.skip(deltaMs);
+    this.savePosition();
+  }
+
+  private setSpeed(speed: number): void {
+    this.player?.setSpeed(speed);
+  }
+
+  private seek(ms: number): void {
+    this.player?.seek(ms);
+    this.savePosition();
+  }
+
+  /** Remembers where the selected recording left off, synced through the settings (AUD-05). */
+  private savePosition(): void {
+    const rec = this.selectedRec;
+    const position = this.player?.positionMs;
+    if (rec.length > 0 && position !== undefined) {
+      try {
+        this.library?.setPlaybackPosition(rec, position);
+      } catch (e) {
+        // The position is best effort.
+      }
+    }
+  }
+
+  /** The position the recording last reached on any device, or null. */
+  private lastPosition(rec: string): number | null {
+    try {
+      return this.library?.playbackPosition(rec) ?? null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** Copies a time link to the pasteboard (AUD-02 step 8). */
+  private copyTimeLink(): void {
+    const hit = this.audioMenuHit;
+    if (hit === undefined) {
+      return;
+    }
+    const info = this.recordings.find((r: RecordingInfo) => r.id === hit.rec);
+    const ext = info !== undefined && info.file.endsWith('.aac') ? 'aac' : 'm4a';
+    const link = audioTimeLink(this.notebookPath, hit.rec, ext, hit.atMs);
+    this.closeAudioMenu();
+    if (copyText(link)) {
+      this.toast($r('app.string.audio_link_copied'));
+    } else {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private closeAudioMenu(): void {
+    this.audioMenuOpen = false;
+    this.audioMenuHit = undefined;
+  }
+
+  private setReplayMode(mode: ReplayMode): void {
+    const next: ReplaySettings = {
+      mode: mode,
+      followPage: this.replay.followPage,
+      futureOpacity: this.replay.futureOpacity,
+      highlightMs: this.replay.highlightMs,
+      showUntimestamped: this.replay.showUntimestamped
+    };
+    this.replay = next;
+    try {
+      this.controller?.notebook?.setAudioReplay(next);
+    } catch (e) {
+      // Keep the local choice.
+    }
+  }
+
+  private setFollowPage(on: boolean): void {
+    const next: ReplaySettings = {
+      mode: this.replay.mode,
+      followPage: on,
+      futureOpacity: this.replay.futureOpacity,
+      highlightMs: this.replay.highlightMs,
+      showUntimestamped: this.replay.showUntimestamped
+    };
+    this.replay = next;
+    try {
+      this.controller?.notebook?.setAudioReplay(next);
+    } catch (e) {
+      // Keep the local choice.
+    }
+  }
+
+  private importAudio(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const options = new picker.DocumentSelectOptions();
+    options.maxSelectNumber = 1;
+    options.fileSuffixFilters = ['m4a', 'aac', 'mp4', 'mp3', 'wav', 'flac', 'ogg', 'opus'];
+    const documentPicker = new picker.DocumentViewPicker(context);
+    documentPicker.select(options).then((uris: string[]) => {
+      if (uris.length === 0) {
+        return;
+      }
+      const uri = uris[0];
+      const name = decodeURIComponent(lastSegment(uri));
+      const tmp = `${context.cacheDir}/import-${Date.now()}`;
+      try {
+        const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+        fs.copyFileSync(file.fd, tmp);
+        fs.closeSync(file);
+        const info = this.library?.importRecording(this.notebookId, tmp, titleOfAudio(name));
+        if (info !== undefined) {
+          this.reloadRecordings();
+          this.selectedRec = info.id;
+          this.toast($r('app.string.audio_imported'));
+        }
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'import audio: %{public}s', (e as Error).message);
+        this.toast($r('app.string.audio_import_unsupported'));
+      }
+    }).catch((e: Error) => {
+      hilog.warn(0x0000, 'Inkstead', 'import audio cancelled: %{public}s', e.message);
+    });
+  }
+
+  private renameRecording(rec: string): void {
+    const info = this.recordings.find((r: RecordingInfo) => r.id === rec);
+    if (info === undefined) {
+      return;
+    }
+    this.audioPromptRec = rec;
+    this.startPrompt('audioRename', info.title);
+  }
+
+  private deleteRecording(rec: string): void {
+    const info = this.recordings.find((r: RecordingInfo) => r.id === rec);
+    if (info === undefined) {
+      return;
+    }
+    try {
+      this.library?.deleteRecording(this.notebookId, rec, false);
+      this.reloadRecordings();
+      if (this.selectedRec === rec) {
+        this.selectedRec = this.recordings.length > 0 ? this.recordings[0].id : '';
+        if (this.selectedRec.length === 0) {
+          this.player?.close();
+        }
+      }
+      this.toast($r('app.string.audio_deleted'));
+    } catch (e) {
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
+  private selectRecording(rec: string): void {
+    if (rec === this.selectedRec) {
+      return;
+    }
+    const book = this.controller?.notebook;
+    const info = this.recordings.find((r: RecordingInfo) => r.id === rec);
+    const context = getContext(this) as common.UIAbilityContext;
+    if (book === undefined || info === undefined || this.player === undefined) {
+      return;
+    }
+    try {
+      const path = book.audioPath(rec);
+      this.selectedRec = rec;
+      this.moments = book.recordingMoments(rec);
+      this.player.open(path, rec, info.title, context).then(() => {
+        const saved = this.lastPosition(rec);
+        if (saved !== null && saved > 0) {
+          this.player?.seek(saved);
+        }
+      });
+    } catch (e) {
+      this.toast($r('app.string.audio_fetching'));
+    }
+  }
+
+  private toggleAudioPanel(): void {
+    this.audioPanelOpen = !this.audioPanelOpen;
+    if (this.audioPanelOpen) {
+      this.reloadRecordings();
+      this.refreshStamped();
+    } else {
+      this.stampedIds = [];
+      this.closeAudioMenu();
+    }
+  }
+
+  private refreshStamped(): void {
+    try {
+      const items = this.controller?.page?.stampedItems();
+      this.stampedIds = items === undefined ? [] : items.map((i: StampedItem) => i.id);
+    } catch (e) {
+      this.stampedIds = [];
+    }
+  }
+
   onBackground(): void {
     this.controller?.saveNow();
   }
@@ -209,6 +722,24 @@ export struct NotebookEditor {
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
+
+        if (this.recording) {
+          Column() {
+            RecordingCapsule({
+              elapsedMs: this.recordingElapsed,
+              level: this.recordingLevel,
+              paused: this.recordingPaused,
+              onMark: () => this.markMoment(),
+              onTogglePause: () => this.togglePause(),
+              onStop: () => {
+                this.stopRecording();
+              }
+            })
+          }
+          .width('100%')
+          .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+          Divider().color(this.c().outline)
+        }
 
         Row() {
           if (this.usesPanel() && this.panelOpen) {
@@ -238,7 +769,14 @@ export struct NotebookEditor {
                 onPointerDown: () => this.closePanels(),
                 onOpenObject: (o: CanvasObject, view: Rect) => this.openObject(o, view),
                 onFollowLink: (target: string) => this.followLink(target),
-                onSelectionAction: (action: string) => this.selectionAction(action)
+                onSelectionAction: (action: string) => this.selectionAction(action),
+                onAudioTap: (x: number, y: number) => this.onAudioTap(x, y),
+                onAudioLongPress: (x: number, y: number) => this.onAudioLongPress(x, y),
+                replayActive: this.audioPlaying && this.selectedRec.length > 0 && this.replay.mode !== 'off',
+                replayRec: this.selectedRec,
+                replayMs: this.audioPositionMs,
+                replaySettings: this.replay,
+                stampedIds: this.audioPanelOpen ? this.stampedIds : []
               })
             } else {
               Text($r('app.string.notebook_open_failed'))
@@ -311,6 +849,34 @@ export struct NotebookEditor {
           .onAreaChange((oldArea: Area, newArea: Area) => {
             this.viewW = newArea.width as number;
           })
+
+          if (this.audioPanelOpen) {
+            Divider().vertical(true).color(this.c().outline)
+            Column() {
+              AudioPanel({
+                recordings: this.recordings,
+                selectedRec: this.selectedRec,
+                playing: this.audioPlaying,
+                positionMs: this.audioPositionMs,
+                durationMs: this.audioDurationMs,
+                speed: this.audioSpeed,
+                replay: this.replay,
+                onSelect: (rec: string) => this.selectRecording(rec),
+                onTogglePlay: () => this.togglePlay(),
+                onSkip: (deltaMs: number) => this.skip(deltaMs),
+                onSpeed: (speed: number) => this.setSpeed(speed),
+                onSeek: (ms: number) => this.seek(ms),
+                onImport: () => this.importAudio(),
+                onRename: (rec: string) => this.renameRecording(rec),
+                onDelete: (rec: string) => this.deleteRecording(rec),
+                onReplayMode: (mode: ReplayMode) => this.setReplayMode(mode),
+                onFollowPage: (on: boolean) => this.setFollowPage(on),
+                onClose: () => this.toggleAudioPanel()
+              })
+            }
+            .width(AUDIO_PANEL_WIDTH)
+            .height('100%')
+          }
         }
         .layoutWeight(1)
         .width('100%')
@@ -354,6 +920,15 @@ export struct NotebookEditor {
             this.scratchOpen = false;
           }
         })
+      }
+
+      if (this.audioMenuOpen) {
+        Button()
+          .width(1)
+          .height(1)
+          .backgroundColor(Color.Transparent)
+          .position({ x: this.audioMenuX, y: this.audioMenuY })
+          .bindMenu(this.audioMenu())
       }
     }
     .width('100%')
@@ -399,6 +974,12 @@ export struct NotebookEditor {
       }
       if (this.plannerDate.length > 0) {
         this.barButton(IconPaths.today, $r('app.string.planner_today'), 'plannerToday', () => this.plannerToday())
+      }
+      if (this.controller !== undefined && this.library !== undefined) {
+        this.barButton(IconPaths.mic, $r('app.string.audio_record'), 'audioRecord', () => {
+          this.onMicPress();
+        })
+        this.barButton(IconPaths.waveform, $r('app.string.audio_panel_title'), 'audioPanel', () => this.toggleAudioPanel())
       }
       this.barButton(IconPaths.undo, $r('app.string.undo'), 'undo', () => this.undo())
       this.barButton(IconPaths.redo, $r('app.string.redo'), 'redo', () => this.redo())
@@ -545,6 +1126,24 @@ export struct NotebookEditor {
       .selected(DeviceSettings.fingerDrawing() === mode)
       .selectIcon(true)
       .onClick(() => DeviceSettings.setFingerDrawing(mode))
+  }
+
+  // The audio long-press menu (AUD-02 step 7): "Play from here" and "Copy time link".
+
+  @Builder
+  audioMenu() {
+    Menu() {
+      MenuItem({ content: $r('app.string.audio_play_from_here') })
+        .onClick(() => {
+          const hit = this.audioMenuHit;
+          this.closeAudioMenu();
+          if (hit !== undefined) {
+            this.playAt(hit);
+          }
+        })
+      MenuItem({ content: $r('app.string.audio_copy_time_link') })
+        .onClick(() => this.copyTimeLink())
+    }
   }
 
   // Sidebar: pages, outline and layers (PAG-11, PEN-20).
@@ -1155,6 +1754,8 @@ export struct NotebookEditor {
         return $r('app.string.outline_add');
       case 'sticker':
         return $r('app.string.canvas_save_sticker');
+      case 'audioRename':
+        return $r('app.string.audio_rename_title');
       default:
         return $r('app.string.rename');
     }
@@ -1192,6 +1793,15 @@ export struct NotebookEditor {
       this.canvasRev++;
     } else if (mode === 'sticker') {
       this.saveSticker(title);
+    } else if (mode === 'audioRename' && this.audioPromptRec.length > 0) {
+      const rec = this.audioPromptRec;
+      this.audioPromptRec = '';
+      try {
+        this.controller?.notebook?.renameRecording(rec, title);
+        this.reloadRecordings();
+      } catch (e) {
+        this.toast($r('app.string.toast_failed'));
+      }
     }
   }
 
@@ -1349,6 +1959,12 @@ export struct NotebookEditor {
     if (id === 'readMode') {
       return this.readMode;
     }
+    if (id === 'audioRecord') {
+      return this.recording;
+    }
+    if (id === 'audioPanel') {
+      return this.audioPanelOpen;
+    }
     return id === 'bookmark' && this.isBookmarked();
   }
 
@@ -1405,6 +2021,10 @@ export struct NotebookEditor {
     if (page !== undefined && page.id !== this.reportedPage) {
       this.reportedPage = page.id;
       SyncCenter.setPosition(this.notebookPath, page.id);
+      this.reportPageTurn();
+      if (this.audioPanelOpen) {
+        this.refreshStamped();
+      }
       if (this.backIndex === this.pageIndex) {
         this.backIndex = -1;
       }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { Rect } from 'libinkstead_ohos.so';
+import { ItemReplay, Rect } from 'libinkstead_ohos.so';
 import { ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint } from '../editor/DarkPages';
 import { canvasColor } from '../editor/InkGeometry';
@@ -42,6 +42,10 @@ export class RenderEnv {
   paths: Map<string, Path2D> = new Map();
   hidden: Set<string> = new Set();
   tape: TapeState = new TapeState();
+  /** Replay visibility, opacity and highlight per item while playing (AUD-03). */
+  replay: Map<string, ItemReplay> = new Map();
+  /** Timestamped strokes, shown with a faint dotted underline while the panel is open. */
+  stamped: Set<string> = new Set();
   drawImage: ImageDrawer = () => false;
   /** Text box being edited: drawn by the editor overlay instead. */
   editing: string = '';
@@ -83,19 +87,28 @@ function polyline(ctx: CanvasRenderingContext2D, pts: number[]): void {
   }
 }
 
-/** Draws the items in order, with layer opacity. */
+/** Draws the items in order, with layer opacity and the replay state (AUD-03). */
 export function drawItems(ctx: CanvasRenderingContext2D, items: DrawItem[], env: RenderEnv): void {
   for (const item of items) {
     const opacity = layerOpacity(env.layers, item.layer);
     if (opacity <= 0) {
       continue;
     }
-    ctx.globalAlpha = opacity;
     const s = item.stroke;
     const o = item.object;
     if (s !== undefined && !env.hidden.has(s.id)) {
+      const rp = env.replay.get(s.id);
+      if (rp !== undefined && !rp.visible) {
+        continue;
+      }
+      ctx.globalAlpha = opacity * (rp === undefined ? 1 : rp.opacity);
       drawStroke(ctx, s, env);
     } else if (o !== undefined && !env.hidden.has(o.id) && o.id !== env.editing) {
+      const rp = env.replay.get(o.id);
+      if (rp !== undefined && !rp.visible) {
+        continue;
+      }
+      ctx.globalAlpha = opacity * (rp === undefined ? 1 : rp.opacity);
       drawObject(ctx, o, env);
     }
   }
@@ -108,6 +121,7 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
     drawTape(ctx, s, env);
     return;
   }
+  const rp = env.replay.get(s.id);
   const fillColor = s.fillColor;
   if (fillColor !== undefined && fillColor !== null && s.fillOutline !== undefined && s.fillOutline.length >= 6) {
     ctx.fillStyle = inkDisplayColor(fillColor, 1, 'fill', env.paint, env.colors);
@@ -118,8 +132,50 @@ export function drawStroke(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: 
     path = outlinePath(s.outline);
     env.paths.set(s.id, path);
   }
-  ctx.fillStyle = inkDisplayColor(s.style.color, s.opacity, tool, env.paint, env.colors);
-  ctx.fill(path);
+  const outline = rp !== undefined && rp.outline;
+  const color = inkDisplayColor(s.style.color, s.opacity, tool, env.paint, env.colors);
+  if (outline) {
+    // Highlighter under text during replay: an outline, not a fill, so the text stays readable.
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(env.hair(), s.style.width * 0.6);
+    ctx.stroke(path);
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill(path);
+  }
+  if (rp !== undefined && rp.highlight > 0) {
+    // Follow mode: ink written recently lights up in the accent color, then fades (AUD-03).
+    ctx.save();
+    ctx.globalAlpha *= rp.highlight;
+    if (tool === 'highlighter' || rp.outline) {
+      ctx.strokeStyle = env.colors.accent;
+      ctx.lineWidth = Math.max(env.hair(), s.style.width * 0.6);
+      ctx.stroke(path);
+    } else {
+      ctx.fillStyle = env.colors.accent;
+      ctx.fill(path);
+    }
+    ctx.restore();
+  }
+  if (env.stamped.has(s.id)) {
+    drawStampedUnderline(ctx, s, env);
+  }
+}
+
+/** A faint dotted underline under a timestamped stroke, while the audio panel is open (AUD-02). */
+function drawStampedUnderline(ctx: CanvasRenderingContext2D, s: StrokeViewM4, env: RenderEnv): void {
+  const b = s.bbox;
+  const y = b.y + b.height + 2;
+  ctx.save();
+  ctx.strokeStyle = env.colors.outlineStrong;
+  ctx.lineWidth = env.hair();
+  ctx.setLineDash([2 * env.hair(), 2 * env.hair()]);
+  ctx.beginPath();
+  ctx.moveTo(b.x, y);
+  ctx.lineTo(b.x + b.width, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
 }
 
 /** Tape (PEN-22): the strip with its pattern; an open tape shows only a faint outline. */

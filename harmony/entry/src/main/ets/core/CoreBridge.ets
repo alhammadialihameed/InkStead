@@ -380,6 +380,18 @@ export function refreshIndex(lib: InkLibrary): IndexStatus {
   }
 }
 
+/** Repairs recordings a crash left behind, at launch (AUD-01). Returns how many. */
+export function repairRecordings(lib: InkLibrary): number {
+  if (typeof lib.repairRecordings === 'function') {
+    try {
+      return lib.repairRecordings().length;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: repairRecordings failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return 0;
+}
+
 /** 'InlineCode', 'inline_code' and 'inlinecode' all become 'inlinecode'. */
 export function normalizeKind(kind: string): string {
   return kind.replace(/[_\-\s]/g, '').toLowerCase();
