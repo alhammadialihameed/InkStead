@@ -100,6 +100,21 @@ import {
   TemplateResult
 } from 'libinkstead_ohos.so';
 import { StubKnowledge } from '../knowledge/StubKnowledge';
+// M5
+import {
+  AudioHit,
+  AudioStamp,
+  AudioUsage,
+  ItemReplay,
+  PageMoment,
+  RecordingInfo,
+  RecordingSize,
+  RecordingStart,
+  RecordingStatus,
+  RepairedRecording,
+  ReplaySettings,
+  StampedItem
+} from 'libinkstead_ohos.so';
 
 /** The front matter keys setDocumentMeta keeps; the core ignores the others too. */
 export const DOCUMENT_META_KEYS: string[] =
@@ -1901,6 +1916,20 @@ class StubPage implements InkPage, CanvasPage {
     }
     return false;
   }
+
+  // Audio (M5): the stub records no audio, so nothing is stamped and a tap never hits.
+
+  stampedItems(): StampedItem[] {
+    return [];
+  }
+
+  audioHit(x: number, y: number, leadMs: number): AudioHit | null {
+    return null;
+  }
+
+  audioReplay(rec: string, tMs: number, settings: ReplaySettings): ItemReplay[] {
+    return [];
+  }
 }
 
 const PEN_TOOLS_STUB: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
@@ -2423,6 +2452,43 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
       throw new Error(`no page ${pageId}`);
     }
     return index;
+  }
+
+  // Audio (M5): the stub keeps no recordings, so the lists are empty and playback never starts.
+
+  recordings(): RecordingInfo[] {
+    return [];
+  }
+
+  recordingSizes(): RecordingSize[] {
+    return [];
+  }
+
+  audioPath(rec: string): string {
+    return '';
+  }
+
+  renameRecording(rec: string, title: string): RecordingInfo {
+    throw new Error('This build of the core has no audio recordings.');
+  }
+
+  labelMark(rec: string, atMs: number, label: string): RecordingInfo {
+    throw new Error('This build of the core has no audio recordings.');
+  }
+
+  audioReplay(): ReplaySettings {
+    return { mode: 'follow', followPage: true, futureOpacity: 0.2, highlightMs: 3000, showUntimestamped: true };
+  }
+
+  setAudioReplay(settings: ReplaySettings): void {
+  }
+
+  clearAudioTimestamps(rec: string): number {
+    return 0;
+  }
+
+  recordingMoments(rec: string): PageMoment[] {
+    return [];
   }
 }
 
@@ -3455,6 +3521,90 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return this.m6().slides(notePath, text);
   }
   // --- end M6 ---
+
+  // Audio (M5): the stub does not record, so the calls no-op or report no active recording.
+
+  startRecording(notebookId: string, title: string, bitrate: number, pageId: string | null): RecordingStart {
+    throw new Error('This build of the core cannot record audio.');
+  }
+
+  pauseRecording(): RecordingStatus {
+    throw new Error('No recording is running.');
+  }
+
+  resumeRecording(): RecordingStatus {
+    throw new Error('No recording is running.');
+  }
+
+  recordingStatus(): RecordingStatus | null {
+    return null;
+  }
+
+  markRecording(label: string): number {
+    return 0;
+  }
+
+  labelRecordingMark(atMs: number, label: string): void {
+  }
+
+  recordingPage(pageId: string): number {
+    return 0;
+  }
+
+  interruptRecording(reason: string): RecordingStatus {
+    throw new Error('No recording is running.');
+  }
+
+  recordingRouteChange(to: string): number {
+    return 0;
+  }
+
+  nextRecordingChunk(): string {
+    return '';
+  }
+
+  stopRecording(): RecordingInfo {
+    throw new Error('No recording is running.');
+  }
+
+  cancelRecording(): void {
+  }
+
+  repairRecordings(): RepairedRecording[] {
+    return [];
+  }
+
+  audioStamp(notebookId: string, durationMs: number): AudioStamp | null {
+    return null;
+  }
+
+  startWriteAlong(notebookId: string, rec: string, positionMs: number): void {
+  }
+
+  updateWriteAlong(positionMs: number, playing: boolean, rate: number): void {
+  }
+
+  stopWriteAlong(): void {
+  }
+
+  deleteRecording(notebookId: string, rec: string, removeTimestamps: boolean): TrashEntry {
+    throw new Error('Recording not found.');
+  }
+
+  importRecording(notebookId: string, path: string, title: string): RecordingInfo {
+    throw new Error('This build of the core cannot import audio.');
+  }
+
+  audioUsage(): AudioUsage[] {
+    return [];
+  }
+
+  playbackPosition(rec: string): number | null {
+    return null;
+  }
+
+  setPlaybackPosition(rec: string, atMs: number): void {
+  }
 }
 
 /**
