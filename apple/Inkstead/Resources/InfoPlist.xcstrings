@@ -97,6 +97,30 @@
         }
       }
     },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يسجّل Inkstead المحاضرات والاجتماعات أثناء كتابتك، لتنقر على ملاحظاتك لاحقًا وتسمع تلك اللحظة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead records lectures and meetings while you write, so you can tap your notes later to hear that moment."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead neemt colleges en vergaderingen op terwijl je schrijft, zodat je later op je aantekeningen tikt om dat moment te horen."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryAddUsageDescription" : {
       "comment" : "Permission prompt",
       "extractionState" : "manual",

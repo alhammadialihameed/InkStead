@@ -75,6 +75,7 @@ struct SettingsView: View {
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()
+                AudioSettingsSection()
                 Section {
                     NavigationLink {
                         AboutView()

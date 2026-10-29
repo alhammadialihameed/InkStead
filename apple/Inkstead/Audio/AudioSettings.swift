@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Observation
+import SwiftUI
+
+/// Strings of the audio features (M5), from `Resources/Audio.xcstrings`, in
+/// the app's language. Keys are the English text.
+enum AudioL10n {
+    static let table = "Audio"
+
+    static func tr(_ key: String) -> String {
+        AppSettings.shared.stringsBundle.localizedString(forKey: key, value: key, table: table)
+    }
+
+    /// A key with `%@` or `%lld` placeholders, filled in the app's locale.
+    static func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: tr(key), locale: AppSettings.shared.locale, arguments: arguments)
+    }
+}
+
+extension Text {
+    /// An audio string as a `Text`.
+    init(audio key: String) {
+        self.init(verbatim: AudioL10n.tr(key))
+    }
+}
+
+/// Recording quality (AUD-01): always mono, 48 kHz.
+enum AudioQuality: String, CaseIterable, Identifiable {
+    case speech, standard, high
+
+    var id: String { rawValue }
+
+    var bitrate: UInt32 {
+        switch self {
+        case .speech: 48_000
+        case .standard: 64_000
+        case .high: 128_000
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .speech: AudioL10n.tr("Speech (48 kbps)")
+        case .standard: AudioL10n.tr("Standard (64 kbps)")
+        case .high: AudioL10n.tr("High (128 kbps)")
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .speech: AudioL10n.tr("Speech quality")
+        case .standard: AudioL10n.tr("Standard quality")
+        case .high: AudioL10n.tr("High quality")
+        }
+    }
+}
+
+/// What happens after a recording stops (AUD-01). Transcription comes with
+/// AUD-08; until then the choice is only kept.
+enum AfterStopChoice: String, CaseIterable, Identifiable {
+    case ask, always, never
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ask: AudioL10n.tr("Ask to transcribe")
+        case .always: AudioL10n.tr("Always transcribe")
+        case .never: AudioL10n.tr("Never transcribe")
+        }
+    }
+}
+
+/// The recording and playback settings, kept on this device (AUD-01 to
+/// AUD-05). Speed and skip step are synced in the spec; they stay on the
+/// device until the synced settings document carries them.
+@Observable
+final class AudioSettings {
+    static let shared = AudioSettings()
+
+    /// The playback speeds every platform supports (AUD-05).
+    static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3]
+    static let leadIns: [Int] = [0, 1, 2, 3, 5, 10]
+    static let skipSteps: [Int] = [5, 10, 15, 30]
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        func bool(_ key: String, _ fallback: Bool) -> Bool {
+            defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key)
+        }
+        func int(_ key: String, _ fallback: Int) -> Int {
+            defaults.object(forKey: key) == nil ? fallback : defaults.integer(forKey: key)
+        }
+        quality = AudioQuality(rawValue: defaults.string(forKey: "audio.quality") ?? "") ?? .standard
+        afterStop = AfterStopChoice(rawValue: defaults.string(forKey: "audio.afterStop") ?? "") ?? .ask
+        showsNotice = bool("audio.notice", true)
+        noticeShown = bool("audio.noticeShown", false)
+        autoResume = bool("audio.autoResume", true)
+        askAfterHours = int("audio.askAfterHours", 4)
+        leadInSeconds = int("audio.leadIn", 2)
+        let speed = defaults.object(forKey: "audio.defaultSpeed") == nil ? 1 : defaults.float(forKey: "audio.defaultSpeed")
+        defaultSpeed = Self.speeds.contains(speed) ? speed : 1
+        skipSeconds = int("audio.skipStep", 15)
+        keepPlaying = bool("audio.keepPlaying", true)
+    }
+
+    var quality: AudioQuality { didSet { defaults.set(quality.rawValue, forKey: "audio.quality") } }
+    var afterStop: AfterStopChoice { didSet { defaults.set(afterStop.rawValue, forKey: "audio.afterStop") } }
+    /// "Let others know you are recording", once per install.
+    var showsNotice: Bool { didSet { defaults.set(showsNotice, forKey: "audio.notice") } }
+    var noticeShown: Bool { didSet { defaults.set(noticeShown, forKey: "audio.noticeShown") } }
+    /// Resume automatically after a call or another app took the microphone (AUD-04).
+    var autoResume: Bool { didSet { defaults.set(autoResume, forKey: "audio.autoResume") } }
+    /// 2 or 4; 0 for never (AUD-04).
+    var askAfterHours: Int { didSet { defaults.set(askAfterHours, forKey: "audio.askAfterHours") } }
+    var leadInSeconds: Int { didSet { defaults.set(leadInSeconds, forKey: "audio.leadIn") } }
+    var defaultSpeed: Float { didSet { defaults.set(defaultSpeed, forKey: "audio.defaultSpeed") } }
+    var skipSeconds: Int { didSet { defaults.set(skipSeconds, forKey: "audio.skipStep") } }
+    var keepPlaying: Bool { didSet { defaults.set(keepPlaying, forKey: "audio.keepPlaying") } }
+
+    /// Recordings stop on their own after 8 hours (AUD-04).
+    static let maximumMs: UInt64 = 8 * 3_600_000
+
+    var leadInMs: UInt64 { UInt64(max(0, leadInSeconds)) * 1000 }
+    var skipMs: UInt64 { UInt64(max(1, skipSeconds)) * 1000 }
+
+    /// The speed after `speed` when the speed button is tapped.
+    static func nextSpeed(after speed: Float) -> Float {
+        guard let index = speeds.firstIndex(of: speed) else { return 1 }
+        return speeds[(index + 1) % speeds.count]
+    }
+
+    /// `1×`, `1.25×` in the app's locale.
+    static func speedLabel(_ speed: Float) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = AppSettings.shared.locale
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = 2
+        return (formatter.string(from: NSNumber(value: speed)) ?? "\(speed)") + "×"
+    }
+
+    /// The default title of a new recording, "Recording Oct 25, 2026, 09:14"
+    /// in the app's language (AUD-01 point 9).
+    static func defaultTitle(at date: Date = Date(), locale: Locale = AppSettings.shared.locale) -> String {
+        let day = DateFormatter()
+        day.locale = locale
+        day.setLocalizedDateFormatFromTemplate("yMMMd")
+        let time = DateFormatter()
+        time.locale = locale
+        time.setLocalizedDateFormatFromTemplate("HHmm")
+        let comma = locale.language.characterDirection == .rightToLeft ? "، " : ", "
+        // Right-to-left formatting wraps the date in isolation marks; a
+        // stored title should not carry them.
+        return AudioL10n.format("Recording %@", day.string(from: date) + comma + time.string(from: date))
+            .replacingOccurrences(of: "\u{2068}", with: "")
+            .replacingOccurrences(of: "\u{2069}", with: "")
+    }
+}

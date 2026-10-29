@@ -123,6 +123,12 @@ struct ReadingView: UIViewRepresentable {
             switch url.host() {
             case "open":
                 if let path = items.first(where: { $0.name == "path" })?.value {
+                    // A time link into a recording (AUD-02) keeps its moment.
+                    if let anchor = items.first(where: { $0.name == "anchor" })?.value, anchor.hasPrefix("t="),
+                       let link = WikiLink(source: "\(path)#\(anchor)") {
+                        onOpenLink(.wiki(link))
+                        return
+                    }
                     onOpenPath(path)
                 } else if let name = items.first(where: { $0.name == "create" })?.value,
                           let link = WikiLink(source: name) {

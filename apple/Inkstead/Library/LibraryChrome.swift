@@ -37,6 +37,7 @@ private struct LibraryChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
             .handoffBanner(store)
             .environment(store)
             .task { store.load() }
