@@ -152,6 +152,14 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                     )
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
+                // M5: recording and playback (AUD-01 to AUD-06).
+                org.inkstead.app.audio.AudioSettingsSection(
+                    androidx.compose.runtime.remember {
+                        org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
+                            runCatching { org.inkstead.app.audio.AudioBridge.support?.library(repo.library) }.getOrNull()
+                        }
+                    },
+                )
                 Group(title = stringResource(R.string.settings_about)) {
                     SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
                     HorizontalDivider(color = ink.outline)

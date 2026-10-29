@@ -174,6 +174,28 @@ class InkSurfaceView(
     /** A tap with the pen while writing; [onTap] when not set (the "follow links with the pen" setting, PAG-12). */
     var onPenTap: ((Float, Float) -> Boolean)? = null
 
+    /** Playback with a replay mode (AUD-03); null draws the page as it is. */
+    var replay: ReplayFrame? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            rebuildDry(force = true)
+        }
+
+    /** The mark under stamped ink while the player is open (AUD-02). */
+    var tapMarks: TapMarksFrame? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            rebuildDry(force = true)
+        }
+
+    /**
+     * A long press with a finger, in page pt: the menu of stamped ink (AUD-02). Returns true
+     * when it was used; otherwise the press selects an object as before.
+     */
+    var onFingerLongPress: ((Float, Float) -> Boolean)? = null
+
     /** Extra things the screen draws on the dry layer (the zoom window's frame). */
     var extraGuides: (() -> Overlay)? = null
 
@@ -494,6 +516,8 @@ class InkSurfaceView(
             density = density,
             backdrop = backdrop?.frame(transform, width, height),
             canvas = canvasLayer(c),
+            replay = replay,
+            tapMarks = tapMarks,
         )
         if (reportedTransform != transform) {
             reportedTransform = transform
@@ -778,6 +802,9 @@ class InkSurfaceView(
                     holdStartAt = e.eventTime
                     removeCallbacks(holdCheck)
                     postDelayed(holdCheck, HOLD_POLL_MS)
+                    // A finger that writes can still hold still on stamped ink for its menu.
+                    removeCallbacks(fingerHold)
+                    if (isFinger && onFingerLongPress != null) postDelayed(fingerHold, LONG_PRESS_MS)
                 }
                 updateWet(c)
             }
@@ -788,6 +815,16 @@ class InkSurfaceView(
                 renderWet(WetFrame(transform, colors = colors, density = density, overlay = g.down(tool, pageX(sx), pageY(sy), e.eventTime)))
             }
             Mode.None -> Unit
+        }
+    }
+
+    private val fingerHold: Runnable = Runnable {
+        if (mode != Mode.Ink || !penIsFinger || penPointerId == NO_POINTER) return@Runnable
+        val pts = input.points
+        if (pts.isEmpty() || StrokeInput.length(pts) * transform.scale >= TAP_SLOP_DP * density) return@Runnable
+        if (onFingerLongPress?.invoke(pts.first().x, pts.first().y) == true) {
+            abandonPen()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
     }
 
@@ -866,6 +903,7 @@ class InkSurfaceView(
 
     private fun penUp(c: EditorController, e: MotionEvent, i: Int) {
         removeCallbacks(holdCheck)
+        removeCallbacks(fingerHold)
         if (mode == Mode.Canvas) {
             val g = gestures
             mode = Mode.None
@@ -953,6 +991,7 @@ class InkSurfaceView(
     private fun abandonPen() {
         if (penPointerId == NO_POINTER) return
         removeCallbacks(holdCheck)
+        removeCallbacks(fingerHold)
         gestures?.inkCancel()
         gestures?.cancel()
         mode = Mode.None
@@ -1110,9 +1149,12 @@ class InkSurfaceView(
                     3 -> c.redo()
                 }
             } else if (!gestureMoved && gestureMaxFingers == 1 && SystemClock.uptimeMillis() - gestureStart >= LONG_PRESS_MS) {
+                // A long press on stamped ink opens its menu while the player is open (AUD-02).
                 // A long press on a locked item unlocks it (PAG-19).
                 // A long press on any other object selects it.
-                if (canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true || c.selectObjectAt(pageX(startCx), pageY(startCy))) {
+                if (onFingerLongPress?.invoke(pageX(startCx), pageY(startCy)) == true ||
+                    canvasController?.unlockAt(pageX(startCx), pageY(startCy)) == true || c.selectObjectAt(pageX(startCx), pageY(startCy))
+                ) {
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 }
             }

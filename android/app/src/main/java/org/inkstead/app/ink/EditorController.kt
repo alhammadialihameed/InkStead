@@ -179,6 +179,9 @@ class EditorController(
 
     val notebookId: String get() = notebook.id
 
+    /** The notebook's core handle, for the audio side (M5). */
+    val notebookHandle: InkNotebookHandle get() = notebook
+
     /** The full style for the next stroke; the canvas controller adds line style, nib and fill. */
     var penStyleFor: (StrokeStyle) -> PenStyle = { PenStyle.of(it) }
 
@@ -212,6 +215,9 @@ class EditorController(
 
     /** Called with the page id each time a page comes on screen, for "continue where you left off". */
     var onPageShown: (String) -> Unit = {}
+
+    /** Also called with the page id each time a page comes on screen: page turns while recording (AUD-01). */
+    var onPageTurned: (String) -> Unit = {}
 
     init {
         val presets = runCatching { library.penPresets() }.getOrDefault(PenDefaults.presets)
@@ -282,6 +288,7 @@ class EditorController(
         update { it.copy(currentIndex = index, selection = null, canUndo = c?.canUndo() ?: handle.canUndo(), canRedo = c?.canRedo() ?: handle.canRedo()) }
         sceneChanged()
         onPageShown(summary.id)
+        onPageTurned(summary.id)
     }
 
     // Tools and pens

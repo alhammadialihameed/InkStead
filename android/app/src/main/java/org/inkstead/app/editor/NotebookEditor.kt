@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.ui.KeyNavigation
 import org.inkstead.app.ui.guardActivationKeys
 import org.inkstead.app.ui.trackKeyNavigation
@@ -128,6 +129,9 @@ fun NotebookEditorScreen(
         toast = text
         toastSerial++
     }
+    // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
+    val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
+    var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { state = it }
@@ -198,6 +202,12 @@ fun NotebookEditorScreen(
 
     BackHandler {
         when {
+            audio?.menu != null -> audio.menu = null
+            audio != null && (audio.optionsOpen || audio.listOpen || audio.recCardOpen) -> {
+                audio.optionsOpen = false
+                audio.listOpen = false
+                audio.recCardOpen = false
+            }
             cv?.state?.editing != null -> cv.canvas.stopEditing()
             cv?.dialog == CanvasDialog.InkBlockScratch -> cv.dialog = CanvasDialog.None
             reading -> cv?.canvas?.setReadMode(false)
@@ -293,7 +303,14 @@ fun NotebookEditorScreen(
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
                 keyNav = keyNav,
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
-                moreItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
+                moreItems = { close ->
+                    if (audio != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
+                    }
+                    cv?.let { screen -> CanvasMoreItems(screen, close) }
+                },
+                recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
+                micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
             )
             if (!reading) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
@@ -322,10 +339,16 @@ fun NotebookEditorScreen(
                                 InkSurfaceView(ctx, penSettings).apply {
                                     bind(controller)
                                     exit.view = this
+                                    surface = this
+                                    // With the player open, a finger on stamped ink plays it (AUD-02); the pen keeps writing.
+                                    if (audio != null) {
+                                        onTap = { x, y -> audio.tap(x, y) }
+                                        onFingerLongPress = { x, y -> audio.longPress(x, y) }
+                                    }
                                     cv?.let { screen ->
                                         bindCanvas(screen.canvas)
                                         screen.view = this
-                                        onTap = { x, y -> canvasTap(screen, x, y, pen = false) }
+                                        onTap = { x, y -> audio?.tap(x, y) == true || canvasTap(screen, x, y, pen = false) }
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
                                         extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
@@ -347,6 +370,7 @@ fun NotebookEditorScreen(
                                 view.bindCanvas(null)
                                 view.bind(null)
                                 exit.view = null
+                                surface = null
                                 cv?.view = null
                             },
                             modifier = Modifier
@@ -488,6 +512,8 @@ fun NotebookEditorScreen(
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                             )
                         }
+                        // Over the pen tray, so the long-press menu near the bottom stays readable.
+                        if (audio != null && !reading) AudioOverlays(audio, surface, cv?.transform, compact)
                     }
                 }
             }
@@ -538,6 +564,10 @@ private fun TitleBar(
     canvasActions: (@Composable () -> Unit)? = null,
     /** The M4 entries of the More menu; they get a function that closes the menu. */
     moreItems: (@Composable (() -> Unit) -> Unit)? = null,
+    /** The recording capsule (M5, A3), before undo. */
+    recordCapsule: (@Composable () -> Unit)? = null,
+    /** The microphone button (M5), after redo. */
+    micButton: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
@@ -569,9 +599,14 @@ private fun TitleBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        recordCapsule?.invoke()
         canvasActions?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
+        if (micButton != null) {
+            BarDivider()
+            micButton()
+        }
         if (!compact) {
             BarDivider()
             BarButton(

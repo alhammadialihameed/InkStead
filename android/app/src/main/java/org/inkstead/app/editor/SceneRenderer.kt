@@ -31,6 +31,19 @@ data class CanvasColors(
     val handleFill: Int,
 )
 
+/**
+ * How the page looks at a moment of playback (AUD-03): per item visibility, opacity and
+ * highlight from the core, and the outlines of strokes drawn only up to that moment.
+ */
+class ReplayFrame(
+    val items: Map<String, org.inkstead.app.audio.ItemReplay>,
+    val partial: Map<String, Path> = emptyMap(),
+    val accent: Int,
+)
+
+/** The mark under stamped ink while the player is open (AUD-02), page pt. */
+class TapMarksFrame(val lines: List<org.inkstead.app.audio.TapLines.Line>, val glow: Boolean, val accent: Int)
+
 /** A committed stroke with its outline already turned into a Path (page coordinates). */
 class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val highlighter: Boolean)
 
@@ -63,6 +76,9 @@ class DrySnapshot(
     val backdrop: ((Canvas) -> Unit)? = null,
     /** The M4 canvas (layers, objects, tape, guides); null draws [strokes] as in M1. */
     val canvas: CanvasLayer? = null,
+    /** Playback with a replay mode (AUD-03); null draws the page as it is. */
+    val replay: ReplayFrame? = null,
+    val tapMarks: TapMarksFrame? = null,
 )
 
 /** The wet layer: the stroke being written, a lasso loop or the eraser circle, in page coordinates. */
@@ -168,12 +184,16 @@ object SceneRenderer {
         val movingMatrix = if (s.movingIds.isNotEmpty()) s.moving.toMatrix() else null
         if (cv != null) {
             for (l in cv.layers) {
-                CanvasPainter.drawLayer(canvas, l, cv, s.transform.scale, s.density, s.hidden, s.movingIds, movingMatrix, p.highlighter, layer >= 0)
+                CanvasPainter.drawLayer(canvas, l, cv, s.transform.scale, s.density, s.hidden, s.movingIds, movingMatrix, p.highlighter, layer >= 0, s.replay)
             }
         }
-        if (cv == null) for (r in s.strokes) {
+        if (cv == null) for (stroke in s.strokes) {
+            val rp = s.replay?.items?.get(stroke.view.id)
+            if (rp != null && !rp.visible) continue
+            val r = s.replay?.partial?.get(stroke.view.id)?.let { RenderStroke(stroke.view, it, stroke.argb, stroke.highlighter) } ?: stroke
             val paint = if (r.highlighter && layer < 0) p.highlighter else p.fill
             var color = r.argb
+            if (rp != null && rp.opacity < 0.999f) color = ((((color ushr 24) * rp.opacity).toInt()) shl 24) or (color and 0xFFFFFF)
             if (r.view.id in s.hidden) color = (((color ushr 24) / 4) shl 24) or (color and 0xFFFFFF)
             paint.color = color
             if (movingMatrix != null && r.view.id in s.movingIds) {
@@ -190,6 +210,8 @@ object SceneRenderer {
             canvas.drawPath(s.eraseTrail!!, p.clear)
             canvas.restoreToCount(layer)
         }
+
+        s.tapMarks?.let { CanvasPainter.drawTapMarks(canvas, it, s.transform.scale, s.density) }
 
         if (cv != null) {
             CanvasPainter.drawEvents(canvas, cv.events, s.colors.accent)

@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -214,6 +215,19 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
     // rotation change (a new activity) leaves sync running.
     LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository) }
+    // Recordings repaired at launch (AUD-01): say which ones.
+    val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
+    LaunchedEffect(repaired) {
+        val list = repaired
+        if (list.isEmpty()) return@LaunchedEffect
+        org.inkstead.app.audio.AudioRecorder.consumeRepaired()
+        val text = if (list.size == 1) {
+            context.getString(R.string.audio_repaired_one, list[0].recording.title, list[0].notebookPath.substringAfterLast('/').removeSuffix(".ink"))
+        } else {
+            context.getString(R.string.audio_repaired_many, list.size)
+        }
+        snackbar.showSnackbar(text, withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Long)
+    }
     // Cold start to the library on screen (C8): `adb logcat -s InksteadPerf`, and "Fully drawn"
     // in the ActivityManager log.
     LaunchedEffect(Unit) {
