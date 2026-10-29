@@ -20,6 +20,7 @@
 //! order is: layers by their `order`, then within a layer highlights first
 //! (PEN-07), then `z`, then id.
 
+pub mod audio;
 pub mod canvas;
 pub mod erase;
 pub mod fragment;
@@ -288,6 +289,8 @@ pub struct PageEditor {
     /// The text last typed into (object, cell, time), so a run of typing
     /// is one undo step.
     pub(crate) last_typing: Option<(String, Option<String>, i64)>,
+    /// The recording new items take their time from (M5).
+    pub(crate) audio_source: Option<(crate::audio::Recorder, crate::ids::NotebookId)>,
 }
 
 impl PageEditor {
@@ -311,6 +314,7 @@ impl PageEditor {
             external: PageChange::default(),
             originals: HashMap::new(),
             last_typing: None,
+            audio_source: None,
         };
         editor.reload();
         editor
@@ -682,7 +686,8 @@ impl PageEditor {
         self.check_active_layer()?;
         let layer = self.active_layer.clone();
         let z = self.top_z(&layer)?;
-        let stroke = self.new_stroke(&layer, z, style, points);
+        let mut stroke = self.new_stroke(&layer, z, style, points);
+        self.stamp_stroke(&mut stroke);
         let id = stroke.id.clone();
         self.commit(Vec::new(), vec![stroke]);
         Ok(self.entries[&id].view.clone())

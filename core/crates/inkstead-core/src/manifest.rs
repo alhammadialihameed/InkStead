@@ -412,6 +412,31 @@ impl Manifest {
         out
     }
 
+    /// Marks an asset of the notebook item `id` deleted (a recording in
+    /// the trash, M5): its field holds `{gone: <Unix ms>}` instead of a
+    /// reference.
+    pub(crate) fn set_asset_gone(
+        &self,
+        id: &ItemId,
+        src: &str,
+        at: i64,
+        origin_name: &str,
+    ) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            let mut map = HashMap::new();
+            map.insert("gone".to_owned(), Any::from(at as f64));
+            m.insert(txn, format!("{ASSET_PREFIX}{src}"), Any::Map(Arc::new(map)));
+        })
+    }
+
+    /// Removes an asset's field, so the blob pass gives it a reference
+    /// again (a restored recording).
+    pub(crate) fn clear_asset(&self, id: &ItemId, src: &str, origin_name: &str) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            m.remove(txn, &format!("{ASSET_PREFIX}{src}"));
+        })
+    }
+
     /// Sets the blob references of assets of the notebook item `id`.
     pub(crate) fn set_assets(
         &self,

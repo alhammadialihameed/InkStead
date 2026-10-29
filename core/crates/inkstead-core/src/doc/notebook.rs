@@ -23,6 +23,10 @@
 //! - `meta`: `view` (`{ "openIn": "read" }`) and `planner`;
 //! - `outline` (map): outline item id to a nested map with `title`,
 //!   `page`, `y`, `parent` and `order` (an array in `book.json`).
+//!
+//! M5 adds a root `audio`:
+//! recording id to a nested map with the fields of `audio/r_<ULID>.json`
+//! (see [`crate::audio`]).
 
 use std::collections::HashMap;
 use std::fs;
@@ -87,6 +91,11 @@ pub struct Notebook {
     pub(crate) editors: Mutex<HashMap<PageId, Weak<Mutex<PageEditor>>>>,
     /// Outline items (M4, PAG-13).
     pub(crate) outline: MapRef,
+    /// Recordings (M5, AUD-01).
+    pub(crate) audio: MapRef,
+    /// The device's recorder, when opened through the library; editors
+    /// stamp new items with it.
+    pub(crate) recorder: Option<crate::audio::Recorder>,
 }
 
 impl Notebook {
@@ -98,9 +107,10 @@ impl Notebook {
                 doc.get_or_insert_map("layers"),
                 doc.get_or_insert_map("pages"),
                 doc.get_or_insert_map("outline"),
+                doc.get_or_insert_map("audio"),
             ));
         })?;
-        let Some((meta, layers, pages, outline)) = roots else {
+        let Some((meta, layers, pages, outline, audio)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(Notebook {
@@ -113,6 +123,8 @@ impl Notebook {
             pages,
             editors: Mutex::new(HashMap::new()),
             outline,
+            audio,
+            recorder: None,
         })
     }
 
@@ -151,6 +163,7 @@ impl Notebook {
         if notebook.state.is_new() {
             notebook.import(&book);
         }
+        notebook.import_recordings();
         Ok(notebook)
     }
 
@@ -641,6 +654,9 @@ impl Notebook {
             PageEditor::new(page, entry.template.as_deref().unwrap_or(""), self.is_rtl());
         new_editor.set_layers(self.layer_states(id));
         new_editor.set_locked(self.page_locked(id));
+        if let Some(recorder) = &self.recorder {
+            new_editor.set_audio_source(recorder.clone(), self.id.clone());
+        }
         let editor = Arc::new(Mutex::new(new_editor));
         editors.insert(id.clone(), Arc::downgrade(&editor));
         Ok(editor)
@@ -717,7 +733,7 @@ impl Notebook {
         let json = self.to_book().to_json();
         write_if_changed(&path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
-        Ok(())
+        self.write_recordings()
     }
 
     /// State vector for sync (Yrs v1 encoding).
