@@ -159,8 +159,16 @@ fn dir_size(dir: &Path) -> u64 {
 
 /// True for a PDF or EPUB companion (`X.pdf.md`, `X.pdf.ink/`) whose
 /// document `X.pdf` sits next to it, or is a library item whose file has
-/// not arrived from sync yet. Those belong to the document (M3).
+/// not arrived from sync yet. Those belong to the document (M3). Since M5
+/// also the recognized text of any file, `X.<ext>.ocr.json`, which syncs
+/// with its file.
 fn is_companion(lib: &Library, dir: &Path, rel: &str, name: &str) -> bool {
+    if let Some(stem) = name.strip_suffix(crate::recognize::files::OCR_SUFFIX)
+        && !stem.is_empty()
+    {
+        let stem_rel = paths::join(paths::parent(rel), stem);
+        return dir.join(stem).is_file() || lib.tree().id_at(&stem_rel).is_some();
+    }
     let stem = name
         .strip_suffix(".md")
         .or_else(|| name.strip_suffix(".ink"))
