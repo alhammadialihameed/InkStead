@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// Recording in the notebook's title bar (AUD-01, flow 5 variant A3): a red
+// capsule with the time and the level that opens a card with Mark, Pause and
+// Stop and the timeline so far. In right-to-left layouts SwiftUI mirrors the
+// row, so Stop sits on the left and the time on the right.
+
+/// The capsule in the title bar while recording.
+struct RecordingCapsule: View {
+    let recorder: RecordingController
+    var compact = false
+    let action: () -> Void
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                PulsingDot(color: .white, size: 8, pulses: !recorder.isPaused && !reduceMotion)
+                Text(verbatim: AudioTime.clock(recorder.elapsedMs))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                if !compact {
+                    LevelBars(levels: Array(recorder.levels.suffix(8)), color: .white.opacity(0.9), width: 2, maxHeight: 16, minHeight: 4)
+                        .frame(height: 16)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.leading, 10)
+            .padding(.trailing, 12)
+            .frame(height: 36)
+            .background(Capsule().fill(recorder.isPaused ? colors.outlineStrong : colors.danger))
+            .contentShape(Capsule())
+            .fixedSize()
+        }
+        .buttonStyle(.plain)
+        .layoutPriority(1)
+        .accessibilityLabel(Text(audio: recorder.isPaused ? "Recording paused. Show controls" : "Recording. Show controls"))
+        .accessibilityValue(Text(verbatim: AudioTime.clock(recorder.elapsedMs)))
+        .accessibilityIdentifier("audio.capsule")
+    }
+}
+
+/// A dot that pulses while recording.
+struct PulsingDot: View {
+    let color: Color
+    let size: CGFloat
+    let pulses: Bool
+
+    @State private var dim = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: size, height: size)
+            .opacity(pulses && dim ? 0.45 : 1)
+            .scaleEffect(pulses && dim ? 0.82 : 1)
+            .animation(pulses ? .easeInOut(duration: 0.7).repeatForever(autoreverses: true) : .default, value: dim)
+            .onAppear { dim = pulses }
+            .onChange(of: pulses) { _, on in dim = on }
+    }
+}
+
+/// Bars for the microphone level, newest last.
+struct LevelBars: View {
+    let levels: [Float]
+    let color: Color
+    let width: CGFloat
+    let maxHeight: CGFloat
+    let minHeight: CGFloat
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 2) {
+            ForEach(Array(levels.enumerated()), id: \.offset) { _, level in
+                RoundedRectangle(cornerRadius: width)
+                    .fill(color)
+                    .frame(width: width, height: minHeight + (maxHeight - minHeight) * CGFloat(level))
+            }
+        }
+        .animation(.linear(duration: 0.08), value: levels)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The card under the capsule: time, level, Mark, Pause, Stop and the
+/// timeline so far.
+struct RecordingCard: View {
+    let recorder: RecordingController
+    let onStop: () -> Void
+    let onClose: () -> Void
+
+    @State private var naming: RecordingController.Mark?
+    @State private var newMark = false
+    @State private var name = ""
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                PulsingDot(color: colors.danger, size: 10, pulses: !recorder.isPaused)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: recorder.status?.title ?? "")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Text(verbatim: stateLine)
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "chevron.up")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(audio: "Hide"))
+            }
+            .padding([.horizontal, .top], 4)
+            .padding(.bottom, 12)
+
+            HStack(spacing: 12) {
+                Text(verbatim: AudioTime.clock(recorder.elapsedMs))
+                    .font(.system(size: 26, weight: .semibold))
+                    .monospacedDigit()
+                    .frame(minWidth: 76, alignment: .leading)
+                    .accessibilityIdentifier("audio.elapsed")
+                LevelBars(levels: recorder.levels, color: colors.danger.opacity(0.45), width: 3, maxHeight: 34, minHeight: 6)
+                    .frame(height: 34)
+                    .opacity(recorder.isPaused ? 0.3 : 1)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.surface))
+
+            HStack(spacing: Tokens.Spacing.s2) {
+                cardButton(AudioL10n.tr("Mark"), icon: "flag.fill", fill: colors.dangerContainer, ink: colors.danger, id: "audio.mark") {
+                    _ = recorder.mark()
+                }
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    name = ""
+                    newMark = true
+                })
+                cardButton(
+                    AudioL10n.tr(recorder.isPaused ? "Resume" : "Pause"), icon: recorder.isPaused ? "record.circle" : "pause.fill",
+                    fill: colors.surfaceSunken, ink: colors.onSurface, id: "audio.pause"
+                ) {
+                    recorder.isPaused ? recorder.resume() : recorder.pause()
+                }
+                cardButton(AudioL10n.tr("Stop"), icon: "stop.fill", fill: colors.danger, ink: colors.onDanger, id: "audio.stop", action: onStop)
+                    .disabled(recorder.isStopping)
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 10)
+
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(audio: "Timeline so far")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.6)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.vertical, 4)
+                timelineRow(time: 0, label: AudioL10n.tr("Recording started"), weight: .regular, color: colors.onSurface)
+                ForEach(recorder.marks) { mark in
+                    Button {
+                        name = mark.label
+                        naming = mark
+                    } label: {
+                        timelineRow(
+                            time: mark.atMs, label: mark.label.isEmpty ? AudioL10n.tr("Marked moment") : mark.label,
+                            weight: .semibold, color: colors.danger
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text(audio: "Rename"))
+                }
+                timelineRow(
+                    time: recorder.elapsedMs, label: AudioL10n.tr(recorder.isPaused ? "Paused" : "Now"), weight: .semibold,
+                    color: colors.danger
+                )
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 8)
+        }
+        .padding(14)
+        .frame(width: 380)
+        .alert(Text(audio: "Name this moment"), isPresented: Binding(get: { naming != nil || newMark }, set: { if !$0 { naming = nil; newMark = false } })) {
+            TextField(AudioL10n.tr("Name"), text: $name)
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+            Button(AudioL10n.tr("Save")) {
+                let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let mark = naming {
+                    recorder.rename(mark, to: label)
+                } else {
+                    _ = recorder.mark(label: label)
+                }
+            }
+        }
+    }
+
+    private var stateLine: String {
+        if recorder.isPaused {
+            return AudioL10n.tr(recorder.interrupted ? "Paused by another app · tap Resume to go on" : "Paused · tap Resume to go on")
+        }
+        return "\(recorder.routeTitle) · \(recorder.quality.shortTitle)"
+    }
+
+    private func cardButton(
+        _ title: String, icon: String, fill: Color, ink: Color, id: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(ink)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    private func timelineRow(time: UInt64, label: String, weight: Font.Weight, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Text(verbatim: AudioTime.clock(time))
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 44, alignment: .leading)
+            Text(verbatim: label)
+                .font(.subheadline.weight(weight))
+                .foregroundStyle(color)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 32)
+        .contentShape(Rectangle())
+    }
+}

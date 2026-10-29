@@ -122,7 +122,11 @@ struct NotebookEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
-        .onDisappear { model.saveNow() }
+        .onDisappear {
+            model.saveNow()
+            model.audioEditorClosed()
+        }
+        .modifier(EditorAudioModifiers(model: model))
         .onChange(of: model.currentPage?.id, initial: true) { _, id in
             store?.notePosition(pageID: id)
         }
@@ -148,6 +152,9 @@ struct NotebookEditorView: View {
         .onAppear {
             model.notebookPath = store?.presentedPath ?? ""
             model.refreshBacklinks()
+            model.reloadRecordings()
+            model.refreshAudioMarks()
+            model.playPendingLink()
         }
         .onChange(of: model.openRequest) { _, request in
             guard let request else { return }
@@ -168,6 +175,7 @@ struct NotebookEditorView: View {
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
+            EditorAudioOverlay(model: model, isCompact: isCompact)
             if model.isPlanner {
                 PlannerTodayButton(model: model)
                     .padding(Tokens.Spacing.s3)
@@ -254,6 +262,7 @@ struct InkCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
+        view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
         view.updateFingerMode()
     }
@@ -296,6 +305,21 @@ private struct EditorTitleBar: View {
 
             Spacer(minLength: Tokens.Spacing.s2)
 
+            if model.hasAudio, recorder.isRecording(in: model.notebookID) {
+                RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .popover(isPresented: $model.audio.showsRecordingCard) {
+                        RecordingCard(
+                            recorder: recorder,
+                            onStop: { Task { await model.stopRecording() } },
+                            onClose: { model.audio.showsRecordingCard = false }
+                        )
+                        .presentationCompactAdaptation(.popover)
+                        .inkThemed()
+                    }
+                    .padding(.trailing, Tokens.Spacing.s1)
+            }
+
             if !isCompact {
                 BarButton(label: "Previous page", id: "editor.previousPage", action: { model.go(to: model.currentIndex - 1) }) {
                     Image(systemName: "chevron.up")
@@ -317,6 +341,17 @@ private struct EditorTitleBar: View {
             .disabled(!model.canRedo)
             .keyboardShortcut("z", modifiers: [.command, .shift])
             if !isCompact { divider }
+            if model.hasAudio {
+                // On a phone the capsule stands in for the microphone while recording.
+                if !(isCompact && recorder.isRecording(in: model.notebookID)) {
+                    recordButton
+                }
+                if !isCompact {
+                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.panelOpen, action: model.toggleAudioPanel) {
+                        Image(systemName: "waveform")
+                    }
+                }
+            }
             BarButton(
                 label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
                 id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
@@ -333,6 +368,30 @@ private struct EditorTitleBar: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(colors.outline).frame(height: 1)
         }
+    }
+
+    private var recorder: RecordingController { .shared }
+
+    /// The microphone (AUD-01): starts a recording, or opens its card.
+    private var recordButton: some View {
+        let here = recorder.isRecording(in: model.notebookID)
+        return Button {
+            if here {
+                model.audio.showsRecordingCard.toggle()
+            } else {
+                Task { await model.startRecording() }
+            }
+        } label: {
+            Image(systemName: here ? "mic.fill" : "mic")
+                .foregroundStyle(here ? colors.danger : colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(here ? colors.dangerContainer : .clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(audio: here ? "Recording controls" : "Record"))
+        .accessibilityAddTraits(here ? .isSelected : [])
+        .accessibilityIdentifier("editor.record")
     }
 
     private var pageLine: String {
@@ -357,6 +416,11 @@ private struct EditorTitleBar: View {
 
     private var moreMenu: some View {
         Menu {
+            if isCompact, model.hasAudio {
+                Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
+                    .accessibilityIdentifier("editor.audio")
+                Divider()
+            }
             Button("Add page", systemImage: "plus", action: onAddPage)
                 .accessibilityIdentifier("editor.addPage")
             if model.hasCanvas {

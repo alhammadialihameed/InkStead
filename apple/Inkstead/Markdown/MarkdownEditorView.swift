@@ -399,6 +399,7 @@ struct MarkdownEditorView: View {
                 return
             }
             model.saveNow()
+            if openTimeLink(link) { return }
             guard let path = model.targetPath(for: link) else { return }
             store.changed()
             openPath(path, heading: link.heading)
@@ -844,5 +845,29 @@ private struct PropertiesStrip: View {
         .onTapGesture(perform: onOpen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Properties"))
+    }
+}
+
+extension MarkdownEditorView {
+    /// `[[Book.ink/audio/r_….m4a#t=754|12:34]]` opens the notebook and plays
+    /// from that moment (AUD-02 point 8).
+    func openTimeLink(_ link: WikiLink) -> Bool {
+        guard let library = model.library as? AudioLibraryBackend, link.target.contains("/audio/r_") else { return false }
+        var source = link.target + "#" + (link.heading ?? "t=0")
+        if link.heading == nil, let written = Self.timeLink(to: link.target, in: model.text) {
+            // The reading view gets links it can't resolve without their
+            // fragment; the note's text still has it.
+            source = written
+        }
+        guard let target = library.parseAudioTimeLink(source) else { return false }
+        store.open(timeLink: target, from: model.title)
+        return true
+    }
+
+    /// The first `[[target#t=…]]` in `text`.
+    static func timeLink(to target: String, in text: String) -> String? {
+        guard let start = text.range(of: "[[" + target + "#t="),
+              let end = text.range(of: "]]", range: start.upperBound..<text.endIndex) else { return nil }
+        return String(text[start.lowerBound..<end.upperBound])
     }
 }

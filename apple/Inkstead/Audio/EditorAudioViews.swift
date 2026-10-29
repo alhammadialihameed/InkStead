@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UIKit
+
+/// The player under the title bar, the pill when it is hidden, and the
+/// long-press menu on stamped ink, over the notebook's page.
+struct EditorAudioOverlay: View {
+    @Bindable var model: NotebookEditorModel
+    let isCompact: Bool
+
+    private var player: AudioPlayer { .shared }
+    private var recorder: RecordingController { .shared }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .top) {
+                if let menu = model.audio.menu {
+                    Color.black.opacity(0.001)
+                        .ignoresSafeArea()
+                        .onTapGesture { model.audio.menu = nil }
+                    StrokeAudioMenu(menu: menu, onPlay: model.playFromMenu, onCopyLink: model.copyTimeLink)
+                        .position(
+                            x: min(max(menu.point.x, 150), max(150, geo.size.width - 150)),
+                            y: min(menu.point.y + 70, max(80, geo.size.height - 120))
+                        )
+                        .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+                }
+                VStack(spacing: 0) {
+                    if model.audio.panelOpen {
+                        AudioPlayerBar(model: model, player: player, compact: isCompact)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    } else if model.playerRecording != nil, !model.isRecordingHere {
+                        AudioMiniPill(player: player) { model.openAudioPanel() }
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .padding(.top, 10)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .frame(maxWidth: .infinity)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        }
+        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.audio.panelOpen)
+        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short), value: model.audio.menu)
+    }
+}
+
+/// Alerts and sheets of recording and playback in the editor.
+struct EditorAudioModifiers: ViewModifier {
+    @Bindable var model: NotebookEditorModel
+
+    @Environment(\.openURL) private var openURL
+
+    private var recorder: RecordingController { .shared }
+    private var player: AudioPlayer { .shared }
+
+    func body(content: Content) -> some View {
+        content
+            .alert(Text(audio: "Microphone access is off"), isPresented: $model.audio.showsPermissionAlert) {
+                Button(AudioL10n.tr("Open Settings")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button(L10n.tr("Cancel"), role: .cancel) {}
+            } message: {
+                Text(audio: "Inkstead needs the microphone to record while you write. You can turn it on in Settings.")
+            }
+            .alert(
+                Text(audio: "Keep recording?"),
+                isPresented: Binding(get: { recorder.asksToContinue && recorder.isRecording(in: model.notebookID) }, set: { recorder.asksToContinue = $0 })
+            ) {
+                Button(AudioL10n.tr("Keep recording")) { recorder.asksToContinue = false }
+                Button(AudioL10n.tr("Stop"), role: .destructive) { Task { await model.stopRecording() } }
+            } message: {
+                Text(verbatim: AudioL10n.format("This recording has been running for %lld hours.", AudioSettings.shared.askAfterHours))
+            }
+            .sheet(isPresented: Binding(get: { model.audio.exportURL != nil }, set: { if !$0 { model.audio.exportURL = nil } })) {
+                if let url = model.audio.exportURL {
+                    ShareSheet(items: [url])
+                        .presentationDetents([.medium, .large])
+                }
+            }
+            .onChange(of: recorder.notice) { _, notice in
+                guard let notice else { return }
+                recorder.notice = nil
+                model.toast = EditorToast(message: notice)
+            }
+            .onChange(of: recorder.isRecording) { _, recording in
+                // A recording that stopped on its own (8 hours, storage) shows up in the list.
+                if !recording { model.reloadRecordings() }
+            }
+            .onChange(of: player.pendingLink) { _, link in
+                if link != nil { model.playPendingLink() }
+            }
+    }
+}
+
+/// The player at the bottom of the library while a recording plays on after
+/// its notebook closed (AUD-05 point 6).
+struct LibraryMiniPlayer: View {
+    let store: LibraryStore
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var player: AudioPlayer { .shared }
+
+    var body: some View {
+        if let recording = player.recording, !player.notebookPath.isEmpty {
+            HStack(spacing: Tokens.Spacing.s2) {
+                Button {
+                    store.open(path: player.notebookPath)
+                } label: {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        Image(systemName: "waveform")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(colors.accentContainer.opacity(0.6)))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: recording.title)
+                                .font(.footnote.weight(.semibold))
+                                .lineLimit(1)
+                            Text(verbatim: "\(player.notebookTitle) · \(AudioTime.clock(player.positionMs)) / \(AudioTime.clock(player.durationMs))")
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(1)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(audio: "Open the notebook"))
+                Spacer(minLength: Tokens.Spacing.s2)
+                Button(action: player.toggle) {
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                        .foregroundStyle(colors.onAccent)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(colors.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(audio: player.isPlaying ? "Pause" : "Play"))
+                Button { player.stop(save: true) } label: {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(audio: "Close player"))
+            }
+            .foregroundStyle(colors.onSurface)
+            .padding(.leading, 8)
+            .padding(.trailing, 6)
+            .frame(height: 52)
+            .frame(maxWidth: 420)
+            .background(Capsule().fill(colors.surfaceRaised))
+            .overlay(Capsule().strokeBorder(colors.outline))
+            .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.bottom, sizeClass == .compact ? 64 : Tokens.Spacing.s6)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("audio.libraryPlayer")
+        }
+    }
+}
