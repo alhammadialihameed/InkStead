@@ -319,8 +319,8 @@ impl Notebook {
     }
 
     /// When the pages change during recording `rec`, for "Follow page":
-    /// the `page` events and, per page, the first item stamped after
-    /// another page's, sorted by time.
+    /// from the `page` events and the stamped items of every page, sorted
+    /// by time, a moment wherever the page differs from the one before.
     pub fn recording_moments(&self, rec: &str) -> Result<Vec<PageMoment>> {
         let r = self.found(rec)?;
         let mut all: Vec<(u64, u8, PageId)> = Vec::new();

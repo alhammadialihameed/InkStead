@@ -177,6 +177,14 @@ These fields are optional and sit next to the M1 fields. A core that does not kn
 
 A shape type this core does not know is drawn from its points.
 
+## Fields added in M5
+
+| Field | Type | Meaning |
+|---|---|---|
+| `audio` | object | `{ "rec": "r_<ULID>", "at": 754120 }`: the stroke was drawn while recording `rec` of this notebook (AUD-01). `at` is the time of the first point in ms within the recording, pauses left out; point times stay relative to the stroke start. |
+
+Text boxes, shapes and other objects added while recording get the same field. Strokes and objects without it are written exactly as before. Moving, scaling or recoloring keeps it; the pieces of a precise erase and "Convert to shape" keep the original's. In the page document a stroke's `audio` is part of its `extra` value and an object's is its own key. Recordings are described in [audio-format.md](audio-format.md).
+
 ## Objects
 
 `objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21). Every object has these base fields:
