@@ -33,6 +33,7 @@ Inkstead/
   Sync/                  sync (M2b): status card and details, Sync and devices, turn on sync, recovery
                          code, Add a device (QR), Join a library (camera or typed code), restore,
                          diagnostics, "Continue where you left off", replacing the library on join
+  Audio/                 recording, playback, import and their settings (M5)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -292,6 +293,59 @@ PDF on import; the original is kept next to it. OpenDocument files are imported 
 
 Without the core, every PDF is a fake three-page document with blank pages; highlights, margins, form values
 and ink stay in memory for the run of the app.
+
+## Audio with the pen (M5)
+
+The microphone in the notebook's title bar records into the open notebook (AUD-01); the waveform button opens the
+player (on iPhone it is in the More menu). The design is flow 5, variant A3: a red capsule in the title bar with
+the time and the level, which opens a card with Mark, Pause, Stop and the timeline so far. Code: `Inkstead/Audio/`,
+the editor's part in `Editor/NotebookEditorModel+Audio.swift`, the core seam in `Core/AudioTypes.swift`.
+
+- **Recording.** `AVAudioSession` `.playAndRecord`, an `AVAudioEngine` tap on the input, converted to 48 kHz mono
+  and encoded to AAC-LC with `AVAudioConverter` (`AACEncoder`). Every frame goes to the core's chunk file with a
+  7-byte ADTS header (`ADTSWriter`), so a crash keeps everything up to the last frame. The engine starts before
+  the core's clock, and frames are written only from the moment the clock runs, so the stamps and the audio line
+  up. After `chunkMs` of audio the encoder moves on to `nextRecordingChunk()`. The core stamps new ink itself.
+  Page changes call `recordingPage`. A long press on Mark names the moment.
+- **Background and interruptions (AUD-04).** `UIBackgroundModes` `audio`. A call or another app taking the
+  microphone calls `interruptRecording("call")`; with "Resume after a call" on, recording goes on when the system
+  says it may. Route changes are logged as `built-in`, `bluetooth`, `usb` or `headset`. The app asks after 2 or
+  4 hours and stops at 8. Below 200 MB free it warns, below 50 MB it stops and keeps the file. There is no Live
+  Activity yet; the system's microphone indicator shows that recording is on.
+- **Repair.** When the library opens, `repairRecordings()` finishes what a crash left behind and the library
+  shows which recordings it repaired.
+- **Playback (AUD-02, AUD-03, AUD-05).** `AVPlayer` with `audioTimePitchAlgorithm = .timeDomain` at the speed
+  steps 0.5 to 3x; back and forward by the skip step; the timeline shows marks and page turns. While the player is
+  open, a finger tap on stamped ink plays from its time minus the lead-in, and a long press opens Play from here
+  and Copy time link; the pen keeps drawing. Stamped ink gets a dotted underline. Replay (Follow, Dim future,
+  Build up, Off) comes from the core's `audioReplay` per frame: hidden and faded items are drawn into the page
+  bitmap, the Follow highlight is a layer above it. Follow page turns to the page of `followPage`. The position is
+  saved through the core every 5 seconds and on pause. `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` give
+  the lock screen, Control Center and headphone controls. After the notebook closes, playback goes on and a mini
+  player sits at the bottom of the library (setting).
+- **Time links.** `[[Book.ink/audio/r_….m4a#t=754|12:34]]` in a Markdown note opens the notebook and plays from
+  that moment, from the editor and from the reading view.
+- **Import and export (AUD-06).** M4A and AAC go to the core as they are; other formats (MP3, WAV, FLAC, ...) are
+  converted with `AVAssetExportSession` (Apple M4A preset) first, and imported under their original file name.
+  The list in the player renames, exports (share sheet), deletes with or without timestamps (Undo restores from
+  the trash), and turns on "Write along" for imports. Settings › Audio has quality, after stop (kept until
+  transcription exists), the notice, long recordings, playback and the space per notebook.
+
+API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseRecording()`, `resumeRecording()`,
+`recordingStatus()`, `markRecording(label:)`, `labelRecordingMark(atMs:label:)`, `recordingPage(pageId:)`,
+`interruptRecording(reason:)`, `recordingRouteChange(to:)`, `nextRecordingChunk()`, `stopRecording()`,
+`cancelRecording()`, `repairRecordings()`, `startWriteAlong`, `updateWriteAlong`, `stopWriteAlong()`,
+`deleteRecording(notebookId:rec:removeTimestamps:)`, `importRecording(notebookId:path:title:)`, `audioUsage()`,
+`playbackPosition(rec:)`, `setPlaybackPosition(rec:atMs:)`; `InkNotebook.recordings()`, `recordingSizes()`,
+`audioPath(rec:)`, `renameRecording(rec:title:)`, `labelMark(rec:atMs:label:)`, `audioReplay()`,
+`setAudioReplay(settings:)`, `clearAudioTimestamps(rec:)`, `recordingMoments(rec:)`; `InkPage.stampedItems()`,
+`audioHit(x:y:leadMs:)`, `audioReplay(rec:tMs:settings:)`; the free functions `audioTimeLink`,
+`parseAudioTimeLink(link:)` and `followPage(moments:tMs:)`. App-side names start with `Ink` (`InkRecording`,
+`InkReplaySettings`, ...) so they never clash with the UniFFI records.
+
+To check on a device: the stroke-to-audio offset with clicks and pen taps (under 100 ms), pen latency while
+recording, a three-hour recording with the screen off, a phone call during a recording, a Bluetooth microphone
+dropping out, and the lock screen controls.
 
 ## Design tokens
 

@@ -148,6 +148,13 @@ final class NotebookEditorModel {
     var viewport: CGRect = .zero
     @ObservationIgnored var newTextBoxID: String?
 
+    // M5 audio state (NotebookEditorModel+Audio.swift).
+    var audio = EditorAudioState()
+    @ObservationIgnored var audioMoments: [InkPageMoment] = []
+    @ObservationIgnored var audioMomentsRec: String?
+    @ObservationIgnored var replayLink: CADisplayLink?
+    @ObservationIgnored var lastReplayKey: String?
+
     @ObservationIgnored let library: LibraryBackend
     @ObservationIgnored let notebook: NotebookBackend
     @ObservationIgnored var page: PageBackend?
@@ -214,6 +221,7 @@ final class NotebookEditorModel {
         showCurrentPage()
         canvas.rulerChanged()
         canvas.mirrorChanged()
+        refreshAudioMarks()
     }
 
     func updateAppearance(_ appearance: CanvasAppearance) {
@@ -400,6 +408,7 @@ final class NotebookEditorModel {
         page = try notebook.openPage(id: pages[currentIndex].id)
         UserDefaults.standard.set(pages[currentIndex].id, forKey: lastPageKey)
         showCurrentPage()
+        pageDidOpen()
     }
 
     func go(to index: Int) {

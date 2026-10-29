@@ -57,6 +57,21 @@ protocol InkCanvasDelegate: AnyObject {
     func canvasTextEditingEnded(_ id: String, cell: String?)
     func canvasTableAction(_ op: String, id: String, cell: String)
     func canvasEventTapped(_ event: PlannerEventChip)
+
+    // M5 (AUD-02). While the audio panel is open, a finger taps stamped ink
+    // to play it and long-presses it for a menu; the pen keeps drawing.
+
+    var canvasAudioTaps: Bool { get }
+    /// A finger tap at a page point. True when it played something.
+    func canvasAudioTap(at point: CGPoint) -> Bool
+    /// A finger long press at a page point; `viewPoint` is in the canvas view.
+    func canvasAudioPress(at point: CGPoint, viewPoint: CGPoint) -> Bool
+}
+
+extension InkCanvasDelegate {
+    var canvasAudioTaps: Bool { false }
+    func canvasAudioTap(at point: CGPoint) -> Bool { false }
+    func canvasAudioPress(at point: CGPoint, viewPoint: CGPoint) -> Bool { false }
 }
 
 /// The short menu over a selection (UIEditMenuInteraction); the lasso bar has the rest.
@@ -296,7 +311,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// Pen-only versus finger drawing: in finger drawing one finger draws, so
     /// scrolling takes two. In read mode one finger always scrolls.
     func updateFingerMode() {
-        let draws = (delegate?.fingerDraws ?? false) && !(delegate?.canvasReadOnly ?? false)
+        let draws = (delegate?.fingerDraws ?? false) && !(delegate?.canvasReadOnly ?? false) && !(delegate?.canvasAudioTaps ?? false)
         scrollView.panGestureRecognizer.minimumNumberOfTouches = draws ? 2 : 1
     }
 
@@ -576,6 +591,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Layers, bottom to top. All but the content layer live in page points.
     private let contentLayer = CALayer()
     private let dryLayer = CALayer()
+    /// M5: dotted underlines under stamped ink and the Follow highlight (AUD-02, AUD-03).
+    private let audioLayer = CALayer()
+    private let audioMarksLayer = CAShapeLayer()
     private let eventsLayer = CALayer()
     private let selectionContentLayer = CALayer()
     private let guidesLayer = CAShapeLayer()
@@ -606,6 +624,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private(set) var renderContext = CanvasRenderContext()
     private var hiddenIDs: Set<String> = []
     private(set) var events: [PlannerEventChip] = []
+    // M5 replay (AUD-03): items hidden or faded at the playback time, and the
+    // ids of stamped ink that gets a dotted underline.
+    private var replayHidden: Set<String> = []
+    private var replayLooks: [String: InkItemReplay] = [:]
+    private var audioMarkIDs: [String] = []
+    var audioAccent: UIColor = UIColor(red: 0, green: 0.408, blue: 0.478, alpha: 1)
 
     // The dry bitmap and the page rect it covers.
     private var dryContext: CGContext?
@@ -689,7 +713,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+        for sublayer in [dryLayer, audioLayer, audioMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer] {
             sublayer.anchorPoint = .zero
@@ -698,6 +722,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             contentLayer.addSublayer(sublayer)
         }
         dryLayer.contentsGravity = .resize
+        audioMarksLayer.fillColor = nil
+        audioMarksLayer.lineWidth = 1.5
+        audioMarksLayer.lineDashPattern = [1.5, 3]
+        audioMarksLayer.lineCap = .round
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
         trailLayer.fillColor = nil
@@ -812,6 +840,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         renderContext = render
         hiddenIDs = []
         events = []
+        replayHidden = []
+        replayLooks = [:]
+        renderContext.replayOpacity = [:]
+        audioMarkIDs = []
+        audioLayer.sublayers = nil
+        audioMarksLayer.path = nil
         renderRect = whiteboard ? .zero : CGRect(origin: .zero, size: size)
         applyLayerColors()
         layoutLayers()
@@ -887,12 +921,13 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         if !selection.isEmpty, selection.ids.contains(where: { removed.contains($0) || removedObjects.contains($0) }) {
             clearSelection(notify: true)
         }
-        if canDrawOnTop(change, topZ: topZ), let ctx = dryContext {
+        if canDrawOnTop(change, topZ: topZ), replayHidden.isEmpty, renderContext.replayOpacity.isEmpty, let ctx = dryContext {
             for stroke in change.added { CanvasRenderer.drawStroke(stroke, in: ctx, context: renderContext) }
             commitDryImage()
         } else {
             renderAll()
         }
+        if !audioMarkIDs.isEmpty { drawAudioMarks() }
         updateAccessibility()
     }
 
@@ -1043,7 +1078,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: AppSettings.shared.isRightToLeft)
         }
         if let art { CanvasRenderer.drawArt(art, in: ctx) }
-        let groups = CanvasRenderer.groups(strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs)
+        let groups = CanvasRenderer.groups(
+            strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
+        )
         CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
         drawnAssets = Set(objects.values.compactMap { object in
             object.string("src").map { renderContext.assetPath($0) }.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil }
@@ -1141,7 +1178,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         case .direct:
             // Palm: large touches never draw (PEN-04). Fingers also wait out the
             // 300 ms after the pencil lifts.
-            guard delegate?.fingerDraws == true, delegate?.canvasReadOnly != true, touch.majorRadius < Self.palmRadius else { return false }
+            guard delegate?.fingerDraws == true, delegate?.canvasReadOnly != true, delegate?.canvasAudioTaps != true,
+                  touch.majorRadius < Self.palmRadius else { return false }
             return touch.timestamp - lastPencilUp > 0.3
         default:
             return false
@@ -1814,8 +1852,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     @objc private func fingerTapped(_ tap: UITapGestureRecognizer) {
         guard tap.state == .ended, gesture == .none, let delegate else { return }
-        guard !delegate.fingerDraws || delegate.canvasReadOnly else { return }
         let point = pagePoint(fromView: tap.location(in: self))
+        if delegate.canvasAudioTaps, delegate.canvasAudioTap(at: point) { return }
+        guard !delegate.fingerDraws || delegate.canvasReadOnly || delegate.canvasAudioTaps else { return }
         if handleTap(at: point) { return }
         guard !delegate.canvasReadOnly else { return }
         switch delegate.activeTool {
@@ -1834,7 +1873,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     @objc private func fingerPressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, gesture == .none, delegate?.canvasReadOnly == false else { return }
+        guard press.state == .began, gesture == .none else { return }
+        if let delegate, delegate.canvasAudioTaps, let canvas,
+           delegate.canvasAudioPress(at: pagePoint(fromView: press.location(in: self)), viewPoint: press.location(in: canvas)) {
+            return
+        }
+        guard delegate?.canvasReadOnly == false else { return }
         let point = press.location(in: self)
         if !selection.isEmpty, selectionBounds.applying(selectionTransform).contains(pagePoint(fromView: point)) {
             showEditMenu(at: pagePoint(fromView: point))
@@ -2305,5 +2349,109 @@ enum RulerLabels {
     static func decimal(_ value: Double, eastern: Bool) -> String {
         let text = value.rounded() == value ? String(Int(value)) : String(format: "%.1f", value)
         return digits(text, eastern: eastern)
+    }
+}
+
+// MARK: - Audio (M5)
+
+extension InkPageView {
+    /// Dotted underlines under stamped ink while the audio panel is open
+    /// (AUD-02). Items on one line share one underline.
+    func setAudioMarks(_ ids: [String]) {
+        audioMarkIDs = ids
+        drawAudioMarks()
+    }
+
+    private func drawAudioMarks() {
+        var boxes: [CGRect] = []
+        for id in audioMarkIDs where !replayHidden.contains(id) {
+            if let stroke = strokes[id] {
+                boxes.append(stroke.bbox)
+            } else if let object = objects[id] {
+                boxes.append(itemBounds(of: object))
+            }
+        }
+        let lines = Self.underlines(boxes)
+        guard !lines.isEmpty else {
+            audioMarksLayer.path = nil
+            return
+        }
+        let path = CGMutablePath()
+        for line in lines {
+            path.move(to: CGPoint(x: line.minX, y: line.maxY + 3))
+            path.addLine(to: CGPoint(x: line.maxX, y: line.maxY + 3))
+        }
+        audioMarksLayer.strokeColor = audioAccent.withAlphaComponent(0.55).cgColor
+        audioMarksLayer.lineWidth = 1.5 / max(zoom, 0.5)
+        audioMarksLayer.path = path
+    }
+
+    /// Joins boxes that sit on one line of writing: they overlap vertically
+    /// by half the smaller height and are at most a word gap apart.
+    static func underlines(_ boxes: [CGRect]) -> [CGRect] {
+        var lines: [CGRect] = []
+        for box in boxes.sorted(by: { $0.minX < $1.minX }) where box.width > 0 || box.height > 0 {
+            if let index = lines.firstIndex(where: { line in
+                let overlap = min(line.maxY, box.maxY) - max(line.minY, box.minY)
+                let gap = box.minX - line.maxX
+                return overlap >= min(line.height, box.height) * 0.5 && gap < max(24, line.height * 1.5)
+            }) {
+                lines[index] = lines[index].union(box)
+            } else {
+                lines.append(box)
+            }
+        }
+        return lines
+    }
+
+    /// How items look at the playback time (AUD-03), or nil to show the page as it is.
+    func setReplay(_ looks: [InkItemReplay]?) {
+        let list = looks ?? []
+        let hidden = Set(list.filter { !$0.visible }.map(\.id))
+        var opacity: [String: Float] = [:]
+        for look in list where look.visible && look.opacity < 0.999 { opacity[look.id] = look.opacity }
+        if hidden != replayHidden || opacity != renderContext.replayOpacity {
+            let hiddenChanged = hidden != replayHidden
+            replayHidden = hidden
+            renderContext.replayOpacity = opacity
+            renderAll()
+            if hiddenChanged, !audioMarkIDs.isEmpty { drawAudioMarks() }
+        }
+        replayLooks = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        drawHighlights(list.filter { $0.visible && $0.highlight > 0.01 })
+    }
+
+    private func drawHighlights(_ looks: [InkItemReplay]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        var layers: [CALayer] = []
+        for look in looks {
+            let shape = CAShapeLayer()
+            shape.anchorPoint = .zero
+            shape.position = .zero
+            let alpha = CGFloat(min(1, max(0, look.highlight)))
+            if let stroke = strokes[look.id], stroke.outline.count >= 6 {
+                shape.path = InkGeometry.path(outline: stroke.outline)
+                if look.outline {
+                    shape.fillColor = nil
+                    shape.strokeColor = audioAccent.withAlphaComponent(alpha).cgColor
+                    shape.lineWidth = 1.5
+                } else {
+                    shape.fillColor = audioAccent.withAlphaComponent(alpha).cgColor
+                    shape.fillRule = .nonZero
+                }
+            } else if let object = objects[look.id] {
+                let box = itemBounds(of: object).insetBy(dx: -3, dy: -3)
+                shape.path = CGPath(roundedRect: box, cornerWidth: 4, cornerHeight: 4, transform: nil)
+                shape.fillColor = audioAccent.withAlphaComponent(alpha * 0.12).cgColor
+                shape.strokeColor = audioAccent.withAlphaComponent(alpha).cgColor
+                shape.lineWidth = 1.5
+            } else {
+                continue
+            }
+            layers.append(shape)
+        }
+        audioLayer.sublayers = layers.isEmpty ? nil : layers
+        CATransaction.commit()
     }
 }

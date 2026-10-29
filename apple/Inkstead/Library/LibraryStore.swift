@@ -158,6 +158,7 @@ final class LibraryStore {
             isLoaded = true
             attachIndex()
             startSync()
+            repairRecordings()
         } catch {
             errorMessage = error.userMessage
         }
@@ -469,5 +470,34 @@ enum DemoContent {
         let note = try backend.openNote(entry.path)
         try note.setText(text)
         try note.save()
+    }
+}
+
+// MARK: - Recordings (M5)
+
+extension LibraryStore {
+    /// Finishes recordings a crash or a killed app left behind and says so
+    /// (AUD-01, AUD-04). Runs once per library open, off the main thread.
+    func repairRecordings() {
+        guard let library = backend as? AudioLibraryBackend, !RecordingController.shared.isRecording else { return }
+        Task.detached(priority: .utility) {
+            let repaired = (try? library.repairRecordings()) ?? []
+            guard !repaired.isEmpty else { return }
+            await MainActor.run {
+                if repaired.count == 1, let first = repaired.first {
+                    self.show(AudioL10n.format(
+                        "“%@” in %@ was cut off and has been repaired.", first.recording.title, LibraryPath.stem(first.notebookPath)
+                    ))
+                } else {
+                    self.show(AudioL10n.format("%lld recordings were cut off and have been repaired.", repaired.count))
+                }
+            }
+        }
+    }
+
+    /// Opens the notebook of a time link and plays from its moment (AUD-02 point 8).
+    func open(timeLink link: InkTimeLink, from origin: String? = nil) {
+        AudioPlayer.shared.pendingLink = link
+        open(path: link.notebook, from: origin)
     }
 }

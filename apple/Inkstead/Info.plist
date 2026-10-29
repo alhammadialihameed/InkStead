@@ -39,9 +39,11 @@
 	<array>
 		<string>org.inkstead.app.reminders</string>
 	</array>
+	<!-- fetch: task reminders (M6). audio: a recording keeps going with the screen off (AUD-04). -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>audio</string>
 	</array>
 	<!-- Own cloud sync (SYN-29). Filled from build settings, empty by default; see README. -->
 	<key>InksteadGoogleClientID</key>
