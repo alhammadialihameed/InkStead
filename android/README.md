@@ -301,6 +301,52 @@ inkstead.syncUrl=https://sync.example.org
 - Background polling with WorkManager (SYN-29) is not done yet: the cloud is only polled while
   the app is open.
 
+## Audio recorded with the pen (M5, AUD-01 to AUD-06)
+
+The `audio/` package; `src/nativeaudio/kotlin/NativeAudio` adapts the core's M5 calls and is only
+compiled when the bindings have them (`startRecording`, `audioHit`, `partialOutline`, ...).
+Without it the editor has no microphone button.
+
+- Recording (flow 5, A3): the microphone button in the title bar asks for `RECORD_AUDIO`, shows
+  the one-time "Let others know you are recording" notice, and starts `AudioRecorder`. While
+  recording, a red capsule with the time and level sits in the title bar; it opens the card with
+  Mark (long press names the mark), Pause, Stop and the timeline so far. `MicEncoder` reads
+  `AudioRecord` (`UNPROCESSED` when the device supports it, otherwise `VOICE_RECOGNITION`, 48 kHz
+  mono), encodes AAC-LC with `MediaCodec` and writes each frame with its ADTS header straight to
+  the chunk file the core names, moving on to the next chunk after the core's `chunk_ms`. Page
+  turns go to `recording_page`; the core stamps new strokes and objects itself. The default title
+  is "Recording <date, time>" in the UI language.
+- Background (AUD-04): `RecordingService` is a foreground service of type `microphone` with an
+  ongoing notification (time, Pause or Resume, Stop). `AudioManager.AudioRecordingCallback`
+  (`isClientSilenced`) pauses for a call or another app and resumes when the setting says so;
+  routing changes are logged as `route-change`. Under 50 MB free the recording stops cleanly.
+  At launch `AppSync` calls `repair_recordings` and the library says which recordings it finished.
+- Playback (AUD-02, AUD-05): the audio capsule under the title bar (back and forward by the skip
+  step, play, title and time, a timeline with marks and page turns, speed in the fixed steps,
+  the options and hide); hidden, it is a small pill. `AudioPlayer` is one ExoPlayer for the
+  process; `PlaybackService` puts a Media3 session on it for the notification, lock screen and
+  headset buttons. Positions are saved through `set_playback_position`.
+- With the capsule open, a finger tap on stamped ink plays from its time minus the lead-in (core
+  hit test); stamped lines get a dotted line (or a faint wash, or nothing). A long press opens
+  "Play from here" and "Copy time link". Tapping a `#t=` link in a note opens the notebook and
+  plays from there.
+- Replay (AUD-03): the options popover sets Follow, Dim future, Build up or Off and Follow page,
+  saved per notebook in `book.json`. The canvas draws the core's `audio_replay` per item
+  (opacity, accent highlight, hidden ink, and `partial_outline` for a stroke being written).
+- The recordings popover (tap the title) lists name, date, length and size, imports audio
+  (M4A/AAC kept as they are, other formats decoded with `MediaExtractor`/`MediaCodec` and encoded
+  to AAC-LC first), and per recording renames, exports (Storage Access Framework), starts
+  "Write along" for imports and deletes, keeping the ink's times or removing them. Settings has
+  an Audio section with quality, microphone, noise suppression, the notice, resuming, lead-in,
+  tappable marks, skip step, default speed and the space per notebook.
+- Tests: `AudioLogicTest` (ADTS headers, times and digits, speed steps, chunk turnover, timeline
+  marks, follow page, skips, line grouping), `RecordingSessionTest` (clock and microphone in
+  step, pauses, marks, page turns, calls, routes, stop order) and `AudioBridgeTest`.
+- Not done yet: recording in a Markdown note (no core support), Skip silence (needs VAD),
+  "Show in transcript" and "Make flashcard", the double-tap option for playing with the capsule
+  closed, the mini player in the library, and asking after 2 or 4 hours of recording. Speed and
+  skip step are device settings, not synced ones.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

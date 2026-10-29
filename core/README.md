@@ -241,7 +241,7 @@ Times are milliseconds within a recording, pauses left out. The app owns the mic
 | `audio_usage()`, `playback_position(rec)`, `set_playback_position(rec, at_ms)` | AUD-06 manage, AUD-05 positions (synced with the settings). |
 | `InkNotebook.recordings`, `recording_sizes`, `audio_path(rec)`, `rename_recording`, `label_mark` | The notebook's recordings. |
 | `audio_replay`, `set_audio_replay(settings)`, `recording_moments(rec)`, `clear_audio_timestamps(rec)` | AUD-03 settings (`audioReplay` in `book.json`), page turns for "Follow page", removing stamps. |
-| `InkPage.stamped_items`, `audio_hit(x, y, lead_ms)`, `audio_replay(rec, t_ms, settings)` | AUD-02 tap within 12 pt; AUD-03 per-item visibility, opacity, highlight and points to draw. |
+| `InkPage.stamped_items`, `audio_hit(x, y, lead_ms)`, `audio_replay(rec, t_ms, settings)`, `partial_outline(stroke_id, points)` | AUD-02 tap within 12 pt; AUD-03 per-item visibility, opacity, highlight and points to draw, and the outline of a stroke drawn up to that point. |
 | `audio_time_link(notebook_path, rec, ext, at_ms)`, `parse_audio_time_link(link)`, `follow_page(moments, t_ms)` | Time links (`[[Biology.ink/audio/r_….m4a#t=754\|12:34]]`) and the page at a time. |
 
 ## Building for the apps

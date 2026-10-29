@@ -58,7 +58,15 @@ object AppSync {
      */
     fun prepareOnce(repository: InkRepository) {
         if (!prepared.add(repository)) return
-        scope.launch { repository.prepare(firstTime = true) }
+        scope.launch {
+            repository.prepare(firstTime = true)
+            // Recordings a crash or a killed app cut off are finished now, once per process (AUD-01).
+            runCatching {
+                repository.io {
+                    org.inkstead.app.audio.AudioBridge.support?.library(this)?.let { org.inkstead.app.audio.AudioRecorder.repair(it) }
+                }
+            }
+        }
     }
 
     /**
