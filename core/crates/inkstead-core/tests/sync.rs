@@ -513,7 +513,10 @@ fn notebook_assets_travel_as_blobs() {
         "Phone",
     );
     wait_until("the asset from before pairing on B", 20_000, || {
-        fs::read(b.root().join("Pictures.ink").join(&before)).ok().as_deref() == Some(photo.as_slice())
+        fs::read(b.root().join("Pictures.ink").join(&before))
+            .ok()
+            .as_deref()
+            == Some(photo.as_slice())
     });
 
     // One added later arrives too, and the same bytes in a second notebook
@@ -528,8 +531,13 @@ fn notebook_assets_travel_as_blobs() {
     assert_eq!(copies.add_asset(&photo, "jpg").unwrap(), before);
     a.lib.sync_now();
     wait_until("the later asset and the copy on B", 20_000, || {
-        fs::read(b.root().join("Pictures.ink").join(&later)).ok().as_deref() == Some(art.as_slice())
-            && fs::read(b.root().join("Copies.ink").join(&before)).ok().as_deref()
+        fs::read(b.root().join("Pictures.ink").join(&later))
+            .ok()
+            .as_deref()
+            == Some(art.as_slice())
+            && fs::read(b.root().join("Copies.ink").join(&before))
+                .ok()
+                .as_deref()
                 == Some(photo.as_slice())
     });
     let (server_fetches, _, _, _) = b.lib.blob_stats_for_test();
@@ -558,9 +566,14 @@ fn handwriting_blocks_reach_the_other_device() {
     {
         let editor = a.lib.open_ink_block(&info.inkj_path).unwrap();
         let mut ed = editor.lock().unwrap();
-        let points = (0..20).map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8)).collect();
-        ed.add_stroke(StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0), points)
-            .unwrap();
+        let points = (0..20)
+            .map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8))
+            .collect();
+        ed.add_stroke(
+            StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0),
+            points,
+        )
+        .unwrap();
         ed.save().unwrap();
     }
     a.lib.sync_now();

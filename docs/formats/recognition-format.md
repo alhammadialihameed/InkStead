@@ -38,7 +38,7 @@ A word:
 | `conf` | Confidence from 0 to 1, rounded to two decimals. Words under 0.6 are shown underlined in the preview. |
 | `bbox` | `[min_x, min_y, max_x, max_y]` in pt on the page, rounded to 1/100 pt. When strokes are assigned, this is the box of those strokes; otherwise the box the engine reported. |
 | `line` | Line number, from 0, in reading order. |
-| `strokes` | Ids of the strokes that make up the word. A stroke belongs to at most one word. Omitted when empty. |
+| `strokes` | Ids of the strokes that make up the word, sorted. A stroke belongs to at most one word: the word whose box covers most of the stroke's box. Engines that report no boxes (ML Kit Digital Ink) get the strokes split into words at gaps wider than half the line height; when that gives a different number of words, the words get no strokes and the box of the whole selection. Omitted when empty. |
 
 ### Which strokes are recognized
 
@@ -50,7 +50,7 @@ The hash is BLAKE3 over the recognized strokes sorted by id. For each stroke, in
 
 ### Lines and direction
 
-The core groups words into lines by vertical overlap. Each line gets a direction from the first strong character of its text (Unicode bidi rules): right to left for Arabic or Hebrew, otherwise left to right. Within a line, words are ordered by `bbox` in that direction. The plain text of a page is the words of each line joined by spaces, and lines joined by newlines.
+The core groups words into lines by vertical overlap; for handwriting it does this in the picture, after tilted writing was turned level. When the engine numbers the lines itself, its numbering is kept. A line reads right to left when more of its words start with a right-to-left letter (Arabic, Hebrew) than with a left-to-right one, using the Unicode bidi classes. Within a line, words are ordered by `bbox` in that direction. The plain text of a page is the words of each line joined by spaces, and lines joined by newlines.
 
 ## OCR: `<file>.ocr.json`
 

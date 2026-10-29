@@ -351,14 +351,25 @@ impl Manifest {
                     Some(Any::Number(n)) => n.as_f64().unwrap_or(0.0) as u64,
                     _ => 0,
                 };
-                out.insert(src.to_owned(), BlobRef { id: blob.to_string(), size });
+                out.insert(
+                    src.to_owned(),
+                    BlobRef {
+                        id: blob.to_string(),
+                        size,
+                    },
+                );
             }
         }
         out
     }
 
     /// Sets the blob references of assets of the notebook item `id`.
-    pub(crate) fn set_assets(&self, id: &ItemId, refs: &[(String, BlobRef)], origin_name: &str) -> bool {
+    pub(crate) fn set_assets(
+        &self,
+        id: &ItemId,
+        refs: &[(String, BlobRef)],
+        origin_name: &str,
+    ) -> bool {
         self.update(id, origin_name, |m, txn| {
             for (src, blob) in refs {
                 m.insert(txn, format!("{ASSET_PREFIX}{src}"), blob_any(blob));
