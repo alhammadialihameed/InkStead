@@ -203,6 +203,25 @@ The text PDF of `import_web_page` (`pdf/layout.rs`, `pdf/font.rs`): A4 pages in 
 
 PDFium: `scripts/fetch-pdfium.sh` downloads bblanchon/pdfium-binaries `chromium/7881` (checksums pinned). `build-android.sh` copies `libpdfium.so` into each ABI folder next to `libinkstead_ffi.so`; `build-apple.sh` also writes `target/apple/PDFium.xcframework` (a dynamic framework to embed; the core loads `@rpath/PDFium.framework/PDFium`). The OHOS build leaves the `pdfium` feature off. PDF tests: `scripts/fetch-pdfium.sh && INKSTEAD_PDFIUM=$PWD/target/pdfium/linux-x64/lib/libpdfium.so cargo test --features inkstead-core/pdfium`; without the library they print SKIPPED.
 
+## API added in M5 (handwriting and OCR)
+
+The platform engine (Vision on iPad, ML Kit on Android) comes in as the callback interface `TextRecognizerAdapter`: `info()` (engine id such as `apple-vision`, version, and whether it reads an `Image` or `Ink`), `languages()`, and `recognize_image(width, height, pixels, langs, context, printed)` (8-bit gray, row by row) or `recognize_ink(traces, langs, context)` (points in pt with Unix milliseconds). Both return `RecognizerOutput { words, error }`; word boxes are image pixels or page pt. The core draws the strokes, turns tilted writing level, maps the words back to page boxes and strokes and orders them per line and direction. Formats: [recognition-format.md](../docs/formats/recognition-format.md).
+
+| Call | What it does |
+|---|---|
+| `InkPage.recognize_selection(ids, platform, settings) -> RecognizedText` | AUD-12 "To text" on a lasso selection. Nothing is stored. |
+| `InkPage.recognize_for_search(platform, settings)` | Background recognition of the whole page; stores `p-<ULID>.text.json` unless the stored result is current. |
+| `InkPage.recognized_text(ignore_marks)` | The stored result, with `current` false when the page changed since. |
+| `InkNotebook.pages_to_recognize(ignore_marks)` | Pages whose result is missing or stale, for the background queue. |
+| `InkLibrary.ocr_page(path, page, unit, width, height, image_width, image_height, pixels, platform, settings)` | AUD-13 OCR of a page the app rendered (`pt` for a PDF page, `px` for an image); stores `<file>.ocr.json`. |
+| `ocr_plan(path, page_count, open_page, text_layer)`, `ocr_progress(...)`, `ocr_text(path, page)` | Pages still to do (open page first), "12 of 40 pages", and a page's text. |
+
+`RecognizeSettings { langs, ignore_marks, core_only, context }`. Every call that recognizes blocks until the engine answers: call it off the main thread. Until the core engine (PaddleOCR) is built in with the model download of AUD-09, `core_only` gives `NotFound`, and the platform engine is used even for languages it does not list. `RecognizedText.looks_like_math` says when to offer math recognition (AUD-18); `OcrPageText.handwritten` when a scan should go the handwriting route.
+
+HarmonyOS: Core Vision Kit answers with a promise, so the calls are split. `InkPage.prepareSelection(ids, input, settings)` and `prepareForSearch(input, settings)` (null when current) return a `TextRecognition` with `image()`, `imageWidth`, `imageHeight` or `traces()`; the app runs `textRecognition.recognizeText` and calls `finish(engine, words)`. OCR: `InkLibrary.finishOcrPage(input, pixels, engine, words, langs)`; `ocrPlan`, `ocrProgress` and `ocrText` as above.
+
+Recognized text syncs as blobs (see [sync-client.md](../docs/formats/sync-client.md)); `X.<ext>.ocr.json` is hidden from listings.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

@@ -709,7 +709,10 @@ fn two_devices_sync(provider: CloudProvider, fake: &Fake) {
     let asset = book.add_asset(&photo, "png").unwrap();
     a.lib.sync_now();
     wait_until("the notebook picture on B", 30_000, || {
-        fs::read(b.lib.root().join("Lab.ink").join(&asset)).ok().as_deref() == Some(photo.as_slice())
+        fs::read(b.lib.root().join("Lab.ink").join(&asset))
+            .ok()
+            .as_deref()
+            == Some(photo.as_slice())
     });
     if provider == CloudProvider::Dropbox {
         big_file_resumes(&a, &b, fake);

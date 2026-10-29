@@ -45,6 +45,7 @@ pub mod paths;
 pub mod pdf;
 pub mod penbox;
 pub mod planner;
+pub mod recognize;
 mod relink;
 mod remote;
 pub mod render;
