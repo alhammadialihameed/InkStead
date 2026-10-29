@@ -11,7 +11,7 @@ import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { appLibrary, errorText, refreshIndex } from '../core/CoreBridge';
+import { appLibrary, errorText, refreshIndex, repairRecordings } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -74,6 +74,10 @@ struct Index {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     this.scheduleReindex();
+    // AUD-01: a recording interrupted by a crash is repaired at launch.
+    if (repairRecordings(appLibrary(getContext(this))) > 0) {
+      this.toast($r('app.string.audio_repaired'));
+    }
     if (this.intent.length > 0) {
       this.onIntent();
     } else {

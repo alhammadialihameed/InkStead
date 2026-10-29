@@ -104,4 +104,13 @@ export class IconPaths {
   static readonly server: string = 'M 4.5 4.5 L 19.5 4.5 L 19.5 10.5 L 4.5 10.5 Z M 4.5 13.5 L 19.5 13.5 L 19.5 19.5 L 4.5 19.5 Z M 7.5 7.5 L 7.6 7.5 M 7.5 16.5 L 7.6 16.5';
   // stand-in
   static readonly sparkle: string = 'M 12 3.5 L 13.6 10.4 L 20.5 12 L 13.6 13.6 L 12 20.5 L 10.4 13.6 L 3.5 12 L 10.4 10.4 Z';
+  // stand-in
+  static readonly waveform: string = 'M 4 12 L 7 12 L 9 6.5 L 12 17.5 L 15 9.5 L 17 14.5 L 20 12';
+  static readonly play: string = 'M 8 5.5 L 18 12 L 8 18.5 Z';
+  static readonly pause: string = 'M 8.5 5.5 L 11 5.5 L 11 18.5 L 8.5 18.5 Z M 13 5.5 L 15.5 5.5 L 15.5 18.5 L 13 18.5 Z';
+  static readonly stop: string = 'M 7 7 L 17 7 L 17 17 L 7 17 Z';
+  // stand-in
+  static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
+  // stand-in
+  static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
 }

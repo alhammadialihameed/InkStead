@@ -1446,3 +1446,171 @@ export interface OcrProgress {
   done: number;
   total: number;
 }
+
+// --- M5 ---
+// Audio recorded with the pen (AUD-01 to AUD-06). Times are milliseconds within a recording,
+// pauses left out. The app records ADTS-AAC (AAC-LC, 48 kHz mono) into the chunk file the core
+// names and calls nextRecordingChunk after chunkMs of audio. Methods throw an Error with a
+// readable message.
+export type ReplayMode = 'follow' | 'dimfuture' | 'buildup' | 'off';
+
+export interface RecordingSegment {
+  /** RFC 3339 UTC with milliseconds. */
+  wallStart: string;
+  fromMs: number;
+  toMs: number;
+}
+
+/** kind: 'page' | 'marker' | 'interrupted' | 'route-change' or newer; detail: page id, label, reason or route. */
+export interface RecordingEvent {
+  atMs: number;
+  kind: string;
+  detail: string;
+}
+
+export interface RecordingInfo {
+  id: string;
+  title: string;
+  /** File name in the notebook's audio/ folder. */
+  file: string;
+  sha256: string;
+  started: string;
+  durationMs: number;
+  sampleRate: number;
+  channels: number;
+  bitrate: number;
+  /** 'import' for an imported file. */
+  source: string | null;
+  originalName: string | null;
+  transcript: string | null;
+  segments: RecordingSegment[];
+  events: RecordingEvent[];
+}
+
+export interface RecordingSize {
+  recording: RecordingInfo;
+  /** 0 when the file is not on this device (yet). */
+  bytes: number;
+  local: boolean;
+}
+
+export interface RecordingStart {
+  id: string;
+  chunkPath: string;
+  chunkMs: number;
+}
+
+export interface RecordingStatus {
+  id: string;
+  notebookId: string;
+  title: string;
+  elapsedMs: number;
+  paused: boolean;
+  chunk: number;
+  chunkPath: string;
+}
+
+export interface RepairedRecording {
+  notebookId: string;
+  notebookPath: string;
+  recording: RecordingInfo;
+  droppedBytes: number;
+}
+
+export interface AudioStamp { rec: string; atMs: number; }
+export interface StampedItem { id: string; rec: string; atMs: number; }
+
+/** atMs: the item's time (a group's earliest); playFromMs: atMs minus the lead-in. */
+export interface AudioHit {
+  id: string;
+  rec: string;
+  atMs: number;
+  playFromMs: number;
+}
+
+/** audioReplay in book.json. futureOpacity 0.1..0.5, highlightMs 1000..10000. */
+export interface ReplaySettings {
+  mode: ReplayMode;
+  followPage: boolean;
+  futureOpacity: number;
+  highlightMs: number;
+  showUntimestamped: boolean;
+}
+
+/** opacity multiplies the item's own; highlight 0..1 in the accent color; points null = all. */
+export interface ItemReplay {
+  id: string;
+  visible: boolean;
+  opacity: number;
+  highlight: number;
+  outline: boolean;
+  points: number | null;
+}
+
+export interface PageMoment { atMs: number; pageId: string; }
+export interface AudioUsage { notebookId: string; path: string; recordings: number; bytes: number; }
+
+export interface TimeLink {
+  notebook: string;
+  rec: string;
+  /** 'm4a' or 'aac'. */
+  ext: string;
+  atMs: number;
+  filePath: string;
+}
+
+export interface InkLibrary {
+  /** bitrate 48000, 64000 or 128000. One recording per device. */
+  startRecording(notebookId: string, title: string, bitrate: number, pageId: string | null): RecordingStart;
+  pauseRecording(): RecordingStatus;
+  resumeRecording(): RecordingStatus;
+  recordingStatus(): RecordingStatus | null;
+  markRecording(label: string): number;
+  labelRecordingMark(atMs: number, label: string): void;
+  recordingPage(pageId: string): number;
+  /** Logs an 'interrupted' event and pauses. */
+  interruptRecording(reason: string): RecordingStatus;
+  recordingRouteChange(to: string): number;
+  nextRecordingChunk(): string;
+  /** Close the chunk file first. Joins the chunks into r_<ULID>.m4a without re-encoding. */
+  stopRecording(): RecordingInfo;
+  cancelRecording(): void;
+  /** At launch: chunks a crash left behind become recordings, up to the last whole frame. */
+  repairRecordings(): RepairedRecording[];
+  audioStamp(notebookId: string, durationMs: number): AudioStamp | null;
+  startWriteAlong(notebookId: string, rec: string, positionMs: number): void;
+  updateWriteAlong(positionMs: number, playing: boolean, rate: number): void;
+  stopWriteAlong(): void;
+  /** To the library trash; restoreTrash brings it back. */
+  deleteRecording(notebookId: string, rec: string, removeTimestamps: boolean): TrashEntry;
+  /** M4A (AAC-LC) or ADTS-AAC, kept as it is. */
+  importRecording(notebookId: string, path: string, title: string): RecordingInfo;
+  audioUsage(): AudioUsage[];
+  playbackPosition(rec: string): number | null;
+  setPlaybackPosition(rec: string, atMs: number): void;
+}
+
+export interface InkNotebook {
+  recordings(): RecordingInfo[];
+  recordingSizes(): RecordingSize[];
+  audioPath(rec: string): string;
+  renameRecording(rec: string, title: string): RecordingInfo;
+  labelMark(rec: string, atMs: number, label: string): RecordingInfo;
+  audioReplay(): ReplaySettings;
+  setAudioReplay(settings: ReplaySettings): void;
+  /** Returns how many items lost their stamp; open pages hand it out with takeRemoteChange. */
+  clearAudioTimestamps(rec: string): number;
+  recordingMoments(rec: string): PageMoment[];
+}
+
+export interface InkPage {
+  stampedItems(): StampedItem[];
+  /** A finger tap in pt; finds a stamped item within 12 pt. */
+  audioHit(x: number, y: number, leadMs: number): AudioHit | null;
+  audioReplay(rec: string, tMs: number, settings: ReplaySettings): ItemReplay[];
+}
+
+export const audioTimeLink: (notebookPath: string, rec: string, ext: string, atMs: number) => string;
+export const parseAudioTimeLink: (link: string) => TimeLink | null;
+export const followPage: (moments: PageMoment[], tMs: number) => string | null;
+// --- end M5 ---

@@ -36,6 +36,19 @@
           "abilities": ["EntryAbility"],
           "when": "inuse"
         }
+      },
+      // AUD-01: recording audio synced to the pen. MICROPHONE is asked for at runtime; the
+      // continuous task (AUD-04) keeps recording in the background.
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:audio_permission_reason",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
       }
     ],
     "abilities": [
@@ -48,6 +61,10 @@
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        // AUD-04: the recording continues while the app is in the background.
+        "backgroundModes": [
+          "audioRecording"
+        ],
         // M6: home screen shortcuts for quick capture and today's note (ORG-14).
         "metadata": [
           {
