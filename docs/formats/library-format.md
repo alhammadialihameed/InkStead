@@ -11,6 +11,8 @@ MyLibrary/
 │   ├── .inksteadignore          optional, names the library hides (see below)
 │   ├── local/
 │   │   └── device.json          this copy's device id (M0 fallback, see below)
+│   ├── state/
+│   │   └── playback.json        last playback position per recording (M5, a copy)
 │   ├── trash/
 │   │   ├── i-<ULID>/            one folder per trashed item, named by its item id
 │   │   │   └── Old note.md      the item itself, under its name
@@ -26,7 +28,9 @@ MyLibrary/
 │   ├── p-<ULID>.inkj            one file per page
 │   ├── p-<ULID>.svg             its preview (ink-format.md, "SVG preview")
 │   ├── p-<ULID>.inkj
-│   └── p-<ULID>.svg
+│   ├── p-<ULID>.svg
+│   ├── assets/                  pictures and sticker art (M4)
+│   └── audio/                   recordings and their metadata (M5)
 ├── .inksteadignore              optional, same syntax as the one in .inkstead/
 ├── Plan.md                      Markdown note
 ├── Diagram.png                  any other file is shown as a file
@@ -34,7 +38,7 @@ MyLibrary/
     └── Cells.md
 ```
 
-Planned in the architecture but not written by the M2 core: `assets/`, `audio/` and `cover.webp` inside notebooks, and `.inkstead/covers/`. Since M3 the core writes `File.pdf.ink/`, `File.pdf.md` and `Book.epub.md` next to PDFs and EPUBs; see [annotation-format.md](annotation-format.md). The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
+Planned in the architecture but not written yet: `cover.webp` inside notebooks and `.inkstead/covers/`. `assets/` arrived in M4 and `audio/` in M5 ([audio-format.md](audio-format.md)). Since M3 the core writes `File.pdf.ink/`, `File.pdf.md` and `Book.epub.md` next to PDFs and EPUBs; see [annotation-format.md](annotation-format.md). The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
 
 ## Opening a library
 
@@ -198,11 +202,17 @@ Top level:
 | `view` | object | `{ "openIn": "read" }`: the notebook opens in read mode. |
 | `planner` | object | The notebook is a planner: `{ from, to, pages, weekStart, locale, hijri, style, paper, weekLayout }`, see [Planners](#planners). |
 
+M5 adds `audioReplay` (object): the stroke replay setting during playback (AUD-03), see [audio-format.md](audio-format.md#in-the-notebook-document). It is a key of `meta` in the CRDT document.
+
 In the notebook's CRDT document, `outline` is a map of item id to a nested map, layers keep `deletedAt` and `hiddenOn` as their own keys, pages keep `locked` and `plannerDate` as their own keys, and `view` and `planner` are keys of `meta`. Two devices can rename and move the same item or layer at once; a delete beats a concurrent rename (a deleted layer keeps the new name and its content, ready to restore).
 
 ### Assets
 
 Pictures and stickers placed on pages are stored in `Name.ink/assets/<first 16 hex digits of the SHA-256>.<ext>`, once per notebook however often they are used. Objects point at them with `src: "assets/..."`.
+
+### Recordings
+
+Audio recorded while writing, and imported audio, lives in `Name.ink/audio/` as `r_<ULID>.m4a` (or `.aac`) with `r_<ULID>.json`; the metadata is kept in the notebook document's root map `audio`. See [audio-format.md](audio-format.md).
 
 ### Planners
 
@@ -257,6 +267,7 @@ The pen presets (PEN-09), synced app settings (SYN-10) and each device's last po
 | `penbox` | preset id → map `name`, `order` (order key), `style` (the same value as a stroke's `style` in a page document: `tool`, `brush`, `color`, `width`, ...) |
 | `values` | setting key → a JSON value as a string (`theme`, `language`, `darkPages`, `editor.mode`, ...); written by `set_setting`, read by `setting` |
 | `positions` | device id → map `item` (item id), `path` (item path when written), `page` (page id or `""`), `at` (Unix ms), `device` (device name) |
+| `playback` | recording id → last playback position in ms (M5, AUD-05), copied to `.inkstead/state/playback.json` |
 
 `handoff()` returns the newest position of another device when it is newer than this device's own, with the item's current path (found by item id, so it survives renames).
 
@@ -312,7 +323,7 @@ Open notes are saved before a rename or move and follow it. Links in other notes
 
 ## Trash
 
-`trash_item(path)` marks the item trashed in the manifest (`trashedAt`, `trashedBy`, `originalParent`, `trashedSv`), then moves it into `.inkstead/trash/<id>/<name>`, where `<id>` is the item id (`i-` and a ULID) and `<name>` the item's file or folder name, and writes `.inkstead/trash/<id>.json` next to that folder. Other devices do the same when the manifest change reaches them. Libraries from M2 may still hold `t-<ULID>` entries; they are listed and restored as before.
+`trash_item(path)` marks the item trashed in the manifest (`trashedAt`, `trashedBy`, `originalParent`, `trashedSv`), then moves it into `.inkstead/trash/<id>/<name>`, where `<id>` is the item id (`i-` and a ULID) and `<name>` the item's file or folder name, and writes `.inkstead/trash/<id>.json` next to that folder. Other devices do the same when the manifest change reaches them. Libraries from M2 may still hold `t-<ULID>` entries; they are listed and restored as before. A deleted recording (M5) is an entry `a-<ULID>` that holds its audio files and names its notebook; see [audio-format.md](audio-format.md#deleting).
 
 ```json
 {
@@ -417,12 +428,12 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 
 | Document id | Root types |
 |---|---|
-| `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`) |
+| `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`), `outline` (M4), `audio` (M5: recording id → map of the fields of `r_<ULID>.json` and `deletedAt`) |
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
 | `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`) |
 | `ann:<item-id>` | Annotations of a PDF or EPUB (M3), see [annotation-format.md](annotation-format.md#crdt-document-annitem-id) |
 | `manifest` | `meta`, `entries`, see [Manifest](#manifest) |
-| `settings` | `meta`, `penbox`, `values`, `positions`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
+| `settings` | `meta`, `penbox`, `values`, `positions`, `playback`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
 
 `schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a document (and changes made outside Inkstead), `rename` for link updates. Note undo tracks only `local-ui`.
 

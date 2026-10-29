@@ -369,6 +369,9 @@ pub mod fields {
     pub const ANCHOR: &str = "anchor";
     /// Set on the pieces of a precise erase (PEN-10).
     pub const FROM: &str = "from";
+    /// The stroke's time in a recording (M5, AUD-01):
+    /// `{ "rec": "r_<ULID>", "at": ms }`. Objects have the same field.
+    pub const AUDIO: &str = "audio";
 }
 
 impl Stroke {
@@ -405,6 +408,16 @@ impl Stroke {
     pub fn anchor(&self) -> Option<(&str, &str)> {
         let a = self.extra.get(fields::ANCHOR)?.as_object()?;
         Some((a.get("object")?.as_str()?, a.get("cell")?.as_str()?))
+    }
+
+    /// The stroke's time in a recording, when it was drawn while
+    /// recording.
+    pub fn audio(&self) -> Option<crate::audio::Stamp> {
+        crate::audio::Stamp::from_value(self.extra.get(fields::AUDIO)?)
+    }
+
+    pub fn set_audio(&mut self, stamp: Option<&crate::audio::Stamp>) {
+        self.set_field(fields::AUDIO, stamp.map(crate::audio::Stamp::to_value));
     }
 
     /// Sets or removes one of the M4 fields.

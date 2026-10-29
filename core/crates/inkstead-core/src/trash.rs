@@ -3,6 +3,10 @@
 //! The trash (ORG-05): `.inkstead/trash/<id>/<name>` holds the trashed item
 //! and `.inkstead/trash/<id>.json` where it came from. Other apps no longer
 //! see it; the apps purge entries older than 30 days.
+//!
+//! A deleted recording (M5, AUD-06) is an entry `a-<ULID>` (the ULID of
+//! its `r_<ULID>`) holding its audio file, metadata and transcript; its
+//! JSON names the notebook, the recording and its title.
 
 use std::fs;
 use std::path::PathBuf;
@@ -58,7 +62,7 @@ struct TrashMeta {
 }
 
 fn valid_id(id: &str) -> bool {
-    (id.starts_with("t-") || id.starts_with("i-"))
+    (id.starts_with("t-") || id.starts_with("i-") || id.starts_with("a-"))
         && id.len() <= 64
         && id[2..]
             .chars()
@@ -76,7 +80,7 @@ fn days_left(trashed_ms: i64, now: i64) -> u32 {
 }
 
 impl Library {
-    fn trash_dir(&self) -> PathBuf {
+    pub(crate) fn trash_dir(&self) -> PathBuf {
         self.root().join(INKSTEAD_DIR).join(TRASH_DIR)
     }
 
@@ -88,7 +92,7 @@ impl Library {
 
     /// The entry for `id`. An entry folder without its JSON file (written by
     /// a crash in between) is still listed, as an item from the root.
-    fn trash_entry(&self, id: &str, now: i64) -> Option<(TrashEntry, PathBuf)> {
+    pub(crate) fn trash_entry(&self, id: &str, now: i64) -> Option<(TrashEntry, PathBuf)> {
         let dir = self.trash_dir().join(id);
         let meta = self.read_meta(id);
         let name = match &meta {
@@ -113,6 +117,11 @@ impl Library {
             } else {
                 ItemKind::File
             });
+        let title = meta
+            .as_ref()
+            .and_then(|m| m.extra.get("title"))
+            .and_then(|t| t.as_str())
+            .filter(|_| id.starts_with("a-"));
         let display = match kind {
             ItemKind::Note => name.strip_suffix(".md").unwrap_or(&name).to_owned(),
             ItemKind::Notebook => {
@@ -125,6 +134,7 @@ impl Library {
             }
             _ => name.clone(),
         };
+        let display = title.map_or(display, str::to_owned);
         let trashed_ms = meta
             .as_ref()
             .map(|m| m.trashed_ms)
@@ -163,6 +173,43 @@ impl Library {
         if !recents.is_empty() {
             extra.insert(RECENT_KEY.to_owned(), serde_json::json!(recents));
         }
+        self.write_meta(id, name, kind, original_parent, trashed_ms, device, extra)
+    }
+
+    /// Writes `.inkstead/trash/<id>.json` for an entry that is not a
+    /// library item (a recording), with its own fields in `extra`.
+    pub(crate) fn write_trash_meta(
+        &self,
+        id: &str,
+        name: &str,
+        kind: ItemKind,
+        original_parent: &str,
+        trashed_ms: i64,
+        extra: serde_json::Map<String, serde_json::Value>,
+    ) -> Result<()> {
+        let device = self.device_id().to_string();
+        self.write_meta(id, name, kind, original_parent, trashed_ms, &device, extra)
+    }
+
+    /// The fields of an entry's JSON this module does not use itself.
+    pub(crate) fn trash_extra(
+        &self,
+        id: &str,
+    ) -> Option<serde_json::Map<String, serde_json::Value>> {
+        self.read_meta(id).map(|m| m.extra)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_meta(
+        &self,
+        id: &str,
+        name: &str,
+        kind: ItemKind,
+        original_parent: &str,
+        trashed_ms: i64,
+        device: &str,
+        extra: serde_json::Map<String, serde_json::Value>,
+    ) -> Result<()> {
         let meta = TrashMeta {
             format: TRASH_FORMAT,
             name: name.to_owned(),
@@ -269,10 +316,13 @@ impl Library {
     /// Puts an item back in its original folder, or in the root when that
     /// folder is gone. A taken name gets " (2)", " (3)", ...
     pub fn restore_trash(&self, id: &str) -> Result<LibraryItem> {
-        let _guard = self.lock_tree();
         if !valid_id(id) {
             return Err(Error::InvalidArgument(format!("{id:?} is not a trash id")));
         }
+        if id.starts_with("a-") {
+            return self.restore_recording(id);
+        }
+        let _guard = self.lock_tree();
         if id.starts_with("t-") {
             return self.restore_legacy(id);
         }
@@ -424,6 +474,11 @@ impl Library {
         self.cache.remove_item(id)?;
         self.notify(crate::library::ChangeKind::Tree, None);
         Ok(())
+    }
+
+    /// Removes an entry's files (after a recording was restored).
+    pub(crate) fn remove_trash_entry(&self, id: &str) -> Result<()> {
+        self.remove_trash_files(id)
     }
 
     fn remove_trash_files(&self, id: &str) -> Result<()> {

@@ -20,7 +20,7 @@
 //! another both apply; two renames of the same item end with one name on
 //! every device.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use yrs::{Any, In, Map, MapPrelim, MapRef, Out, ReadTxn, Transact};
@@ -410,6 +410,48 @@ impl Manifest {
             }
         }
         out
+    }
+
+    /// Assets of a notebook that were deleted (a recording in the trash,
+    /// M5): their field holds `{gone: <Unix ms>}` instead of a reference,
+    /// so no device gives them a new one or fetches them again.
+    pub(crate) fn gone_assets(&self, id: &ItemId) -> BTreeSet<String> {
+        let txn = self.state.doc.transact();
+        let Some(Out::YMap(m)) = self.entries.get(&txn, id.as_str()) else {
+            return BTreeSet::new();
+        };
+        m.iter(&txn)
+            .filter_map(|(key, value)| {
+                let src = key.strip_prefix(ASSET_PREFIX)?;
+                match value {
+                    Out::Any(Any::Map(map)) if map.contains_key("gone") => Some(src.to_owned()),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    /// Marks an asset of the notebook item `id` deleted.
+    pub(crate) fn set_asset_gone(
+        &self,
+        id: &ItemId,
+        src: &str,
+        at: i64,
+        origin_name: &str,
+    ) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            let mut map = HashMap::new();
+            map.insert("gone".to_owned(), Any::from(at as f64));
+            m.insert(txn, format!("{ASSET_PREFIX}{src}"), Any::Map(Arc::new(map)));
+        })
+    }
+
+    /// Removes an asset's field, so the blob pass gives it a reference
+    /// again (a restored recording).
+    pub(crate) fn clear_asset(&self, id: &ItemId, src: &str, origin_name: &str) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            m.remove(txn, &format!("{ASSET_PREFIX}{src}"));
+        })
     }
 
     /// Sets the blob references of assets of the notebook item `id`.

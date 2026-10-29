@@ -625,6 +625,28 @@ fn notebook_assets_travel_over_the_lan() {
     assert_eq!(lan, 1);
 }
 
+/// A recording in a notebook reaches the other device over the LAN.
+#[test]
+fn recordings_travel_over_the_lan() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    let b = join(&net, &a, "Galaxy Tab");
+    let summary = b.lib.create_notebook("Lab").unwrap();
+    let id = inkstead_core::NotebookId::parse(&summary.id).unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let file = src.path().join("interview.aac");
+    fs::write(&file, include_bytes!("fixtures/tone.aac")).unwrap();
+    let r = b.lib.import_recording(&id, &file, "").unwrap();
+    b.lib.sync_now();
+    let rel = format!("Lab.ink/audio/{}", r.file);
+    wait_until("the recording on A", 20_000, || {
+        fs::read(a.lib.root().join(&rel)).ok().as_deref()
+            == Some(include_bytes!("fixtures/tone.aac").as_slice())
+    });
+    let on_a = a.lib.open_notebook(&id).unwrap().recordings();
+    assert_eq!(on_a, vec![r]);
+}
+
 /// A big file cut off halfway goes on from where it stopped.
 #[test]
 fn a_cut_off_file_resumes() {
