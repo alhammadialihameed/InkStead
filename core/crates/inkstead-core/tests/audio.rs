@@ -2,13 +2,14 @@
 
 //! M5: audio recorded with the pen (AUD-01 to AUD-06), through the
 //! library: stamps on new ink, stop and crash repair, the notebook
-//! document and `r_<ULID>.json`, the trash, imports and playback
-//! positions.
+//! document and `r_<ULID>.json`, the trash, imports, taps, replay and
+//! playback positions.
 
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use inkstead_core::audio::{ReplayMode, ReplaySettings, TimeLink, follow_page};
 use inkstead_core::{
     Color, InkPoint, Library, Notebook, NotebookId, PageId, StrokeId, StrokeStyle, Tool,
 };
@@ -344,6 +345,67 @@ fn write_along_stamps_with_the_playback_position() {
     assert_eq!((stamp.rec.as_str(), stamp.at), (r.id.as_str(), 60_810));
     s.lib.stop_write_along();
     assert!(s.stroke_audio(&s.draw(90.0)).is_none());
+}
+
+#[test]
+fn taps_replay_and_follow_page() {
+    let s = setup();
+    let (r, stroke) = s.record("Lecture");
+    let stamp = s.stroke_audio(&stroke).unwrap();
+    let editor = s.book.lock().unwrap().open_editor(&s.page).unwrap();
+    let mut ed = editor.lock().unwrap();
+    let hit = ed.audio_hit(60.0, 108.0, 2_000).unwrap();
+    assert_eq!(hit.id, stroke.as_str());
+    assert_eq!(hit.at_ms, stamp.at);
+    assert!(ed.audio_hit(60.0, 140.0, 2_000).is_none());
+
+    let build = ReplaySettings {
+        mode: ReplayMode::BuildUp,
+        ..ReplaySettings::default()
+    };
+    let before = ed.audio_replay(&r.id, 0, &build);
+    let after = ed.audio_replay(&r.id, stamp.at + 10_000, &build);
+    let state = |list: &[inkstead_core::audio::ItemReplay]| {
+        list.iter()
+            .find(|i| i.id == stroke.as_str())
+            .unwrap()
+            .clone()
+    };
+    if stamp.at > 0 {
+        assert!(!state(&before).visible);
+    }
+    assert!(state(&after).visible);
+    drop(ed);
+
+    let moments = s.book.lock().unwrap().recording_moments(&r.id).unwrap();
+    assert_eq!(follow_page(&moments, stamp.at), Some(&s.page));
+
+    let link = TimeLink {
+        notebook: "Biology.ink".into(),
+        rec: r.id.clone(),
+        ext: "m4a".into(),
+        at_ms: 754_120,
+    };
+    let text = link.to_markdown().unwrap();
+    assert_eq!(
+        TimeLink::parse(&text).unwrap().file_path(),
+        format!("Biology.ink/audio/{}", r.file)
+    );
+
+    // The replay setting is a field of book.json and the document.
+    let dim = ReplaySettings {
+        mode: ReplayMode::DimFuture,
+        follow_page: false,
+        ..ReplaySettings::default()
+    };
+    s.book.lock().unwrap().set_audio_replay(&dim).unwrap();
+    let book_json: Value =
+        serde_json::from_slice(&fs::read(s.dir.path().join("Biology.ink/book.json")).unwrap())
+            .unwrap();
+    assert_eq!(book_json["audioReplay"]["mode"], "dimFuture");
+    assert_eq!(book_json["audioReplay"]["followPage"], false);
+    let lib = Library::open(s.dir.path()).unwrap();
+    assert_eq!(lib.open_notebook(&s.id).unwrap().audio_replay(), dim);
 }
 
 #[test]

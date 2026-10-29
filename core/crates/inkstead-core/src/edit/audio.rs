@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Audio in the page editor (M5): new strokes, shapes and objects get the
-//! running recording's time (AUD-01).
+//! running recording's time (AUD-01), stamped items answer taps (AUD-02)
+//! and replay (AUD-03).
+
+use serde_json::Value;
 
 use super::PageEditor;
-use crate::audio::{Recorder, Stamp, clock_ms};
+use crate::audio::hit::{HitIndex, HitItem, HitShape};
+use crate::audio::replay::{self, ItemReplay, ReplayItem, ReplaySettings};
+use crate::audio::{AudioHit, Recorder, Stamp, clock_ms};
 use crate::ids::NotebookId;
-use crate::ink::{Stroke, fields};
+use crate::ink::{Stroke, Tool, fields};
 use crate::objects::ObjectJson;
 
 /// A stamped stroke or object on the page.
@@ -104,5 +109,94 @@ impl PageEditor {
             self.external.merge(change);
         }
         n
+    }
+
+    fn visible_layer(&self, layer: &crate::ids::LayerId) -> bool {
+        let l = self.layer_state(layer);
+        l.visible && !l.deleted
+    }
+
+    /// The stamped item at a finger tap (AUD-02): within 12 pt, the
+    /// closest, on a tie the earliest. Playback starts `lead_ms` before
+    /// its time. Hidden layers do not count.
+    pub fn audio_hit(&mut self, x: f64, y: f64, lead_ms: u64) -> Option<AudioHit> {
+        if self.audio_index.is_none() {
+            let mut items: Vec<HitItem> = Vec::new();
+            for e in self.entries.values() {
+                let Some(stamp) = e.stroke.audio() else {
+                    continue;
+                };
+                if !self.visible_layer(&e.stroke.layer) {
+                    continue;
+                }
+                items.push(HitItem {
+                    id: e.stroke.id.to_string(),
+                    stamp,
+                    group: e.stroke.group().map(str::to_owned),
+                    shape: HitShape::Line(e.centerline.clone(), e.half_width),
+                });
+            }
+            for (id, o) in &self.objects {
+                let Some(stamp) = object_stamp(&o.json) else {
+                    continue;
+                };
+                if !self.visible_layer(&self.object_layer(&o.view)) {
+                    continue;
+                }
+                items.push(HitItem {
+                    id: id.clone(),
+                    stamp,
+                    group: o
+                        .json
+                        .get(fields::GROUP)
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    shape: HitShape::Rect(super::view_bbox(&o.view)),
+                });
+            }
+            self.audio_index = Some(HitIndex::new(items));
+        }
+        self.audio_index.as_ref()?.hit(x, y, lead_ms)
+    }
+
+    /// How each visible stroke and object looks at time `t_ms` of `rec`
+    /// (AUD-03): strokes in drawing order, then objects by `z`.
+    pub fn audio_replay(&self, rec: &str, t_ms: u64, settings: &ReplaySettings) -> Vec<ItemReplay> {
+        let strokes: Vec<&super::Entry> = self
+            .sorted()
+            .into_iter()
+            .filter(|e| self.visible_layer(&e.stroke.layer))
+            .collect();
+        let ids: Vec<String> = strokes.iter().map(|e| e.stroke.id.to_string()).collect();
+        let stamps: Vec<Option<Stamp>> = strokes.iter().map(|e| e.stroke.audio()).collect();
+        let times: Vec<Vec<u32>> = strokes
+            .iter()
+            .map(|e| e.stroke.points.iter().map(|p| p.t.max(0) as u32).collect())
+            .collect();
+        let mut objects: Vec<(&String, &super::ObjEntry)> = self
+            .objects
+            .iter()
+            .filter(|(_, o)| self.visible_layer(&self.object_layer(&o.view)))
+            .collect();
+        objects.sort_by(|a, b| a.1.view.z.cmp(&b.1.view.z).then_with(|| a.0.cmp(b.0)));
+        let obj_stamps: Vec<Option<Stamp>> =
+            objects.iter().map(|(_, o)| object_stamp(&o.json)).collect();
+        let mut items: Vec<ReplayItem> = strokes
+            .iter()
+            .enumerate()
+            .map(|(i, e)| ReplayItem {
+                id: &ids[i],
+                stamp: stamps[i].as_ref(),
+                times: &times[i],
+                highlighter: e.stroke.style.tool == Tool::Highlighter,
+            })
+            .collect();
+        items.extend(objects.iter().enumerate().map(|(i, (id, _))| ReplayItem {
+            id: id.as_str(),
+            stamp: obj_stamps[i].as_ref(),
+            times: &[],
+            highlighter: false,
+        }));
+        replay::replay(&items, rec, t_ms, settings)
     }
 }

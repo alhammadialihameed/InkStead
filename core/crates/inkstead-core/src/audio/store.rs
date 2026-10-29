@@ -17,17 +17,19 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use yrs::{Any, In, Map as _, MapPrelim, Out, Transact};
 
-use super::{DIR, Event, Recording, adts, mp4};
+use super::{DIR, Event, Recording, ReplaySettings, Stamp, adts, mp4};
 use crate::crdt::origin;
 use crate::doc::notebook::Notebook;
 use crate::error::{Error, IoContext, Result};
-use crate::ids::NotebookId;
+use crate::ids::{NotebookId, PageId};
 use crate::library::{ChangeKind, INKSTEAD_DIR, Library};
 use crate::trash::TrashEntry;
 use crate::tree::{ItemKind, LibraryItem};
 use crate::util::{any_to_json, json_to_any, now_ms, write_atomic, write_if_changed};
 
 const DELETED: &str = "deletedAt";
+/// Key of the replay setting in the notebook's `meta` and in `book.json`.
+pub(crate) const REPLAY_KEY: &str = "audioReplay";
 
 /// A recording and the size of its audio file on this device.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,6 +38,14 @@ pub struct RecordingSize {
     /// 0 when the file is not on this device (yet).
     pub bytes: u64,
     pub local: bool,
+}
+
+/// A moment the page changes during playback (AUD-03, "Follow page"): a
+/// `page` event or the first stamped item on another page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageMoment {
+    pub at_ms: u64,
+    pub page: PageId,
 }
 
 /// Audio on disk per notebook (AUD-06, Manage).
@@ -62,6 +72,12 @@ fn read_entry<T: yrs::ReadTxn>(txn: &T, value: Out) -> Option<(Recording, Option
     let r: Recording = serde_json::from_value(Value::Object(obj)).ok()?;
     r.validate().ok()?;
     Some((r, deleted))
+}
+
+/// The page at time `t`: the last moment at or before it.
+pub fn follow_page(moments: &[PageMoment], t: u64) -> Option<&PageId> {
+    let n = moments.partition_point(|m| m.at_ms <= t);
+    n.checked_sub(1).map(|i| &moments[i].page)
 }
 
 impl Notebook {
@@ -266,6 +282,24 @@ impl Notebook {
             .collect()
     }
 
+    /// The replay mode and its settings (AUD-03).
+    pub fn audio_replay(&self) -> ReplaySettings {
+        let txn = self.state.doc.transact();
+        crate::doc::get_any(&self.meta, &txn, REPLAY_KEY)
+            .and_then(|a| serde_json::from_value::<ReplaySettings>(any_to_json(&a)).ok())
+            .unwrap_or_default()
+            .clamped()
+    }
+
+    pub fn set_audio_replay(&self, settings: &ReplaySettings) -> Result<()> {
+        let value = serde_json::to_value(settings.clone().clamped()).unwrap_or(Value::Null);
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, REPLAY_KEY, json_to_any(&value));
+        }
+        self.save()
+    }
+
     /// Removes the stamps of recording `rec` from every page (deleting a
     /// recording with its timestamps, or cleaning up after the audio is
     /// gone, AUD-02). Deleted pages keep theirs. Returns how many items
@@ -282,6 +316,49 @@ impl Notebook {
             }
         }
         Ok(count)
+    }
+
+    /// When the pages change during recording `rec`, for "Follow page":
+    /// the `page` events and, per page, the first item stamped after
+    /// another page's, sorted by time.
+    pub fn recording_moments(&self, rec: &str) -> Result<Vec<PageMoment>> {
+        let r = self.found(rec)?;
+        let mut all: Vec<(u64, u8, PageId)> = Vec::new();
+        for e in &r.events {
+            if e.kind == "page"
+                && let Ok(page) = PageId::parse(&e.detail())
+            {
+                all.push((e.at_ms, 0, page));
+            }
+        }
+        for entry in self.pages() {
+            let (strokes, objects) = match self.cached_editor(&entry.id) {
+                Some(ed) => {
+                    let ed = ed.lock().unwrap_or_else(|e| e.into_inner());
+                    (ed.page().strokes(), ed.page().objects())
+                }
+                None => {
+                    let page = self.open_page(&entry.id)?;
+                    (page.strokes(), page.objects())
+                }
+            };
+            let stamps = strokes.iter().filter_map(|s| s.audio()).chain(
+                objects
+                    .iter()
+                    .filter_map(|o| o.get("audio").and_then(Stamp::from_value)),
+            );
+            for s in stamps.filter(|s| s.rec == rec) {
+                all.push((s.at, 1, entry.id.clone()));
+            }
+        }
+        all.sort();
+        let mut out: Vec<PageMoment> = Vec::new();
+        for (at_ms, _, page) in all {
+            if out.last().is_none_or(|m| m.page != page) {
+                out.push(PageMoment { at_ms, page });
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -574,5 +651,29 @@ impl Library {
                 crate::util::to_pretty_json(&value).as_bytes(),
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn follow_page_takes_the_last_moment() {
+        let a = PageId::generate();
+        let b = PageId::generate();
+        let moments = vec![
+            PageMoment {
+                at_ms: 0,
+                page: a.clone(),
+            },
+            PageMoment {
+                at_ms: 5_000,
+                page: b.clone(),
+            },
+        ];
+        assert_eq!(follow_page(&moments, 4_999), Some(&a));
+        assert_eq!(follow_page(&moments, 5_000), Some(&b));
+        assert_eq!(follow_page(&moments[1..], 10), None);
     }
 }

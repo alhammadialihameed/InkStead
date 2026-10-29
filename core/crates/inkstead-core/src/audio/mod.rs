@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Audio recorded along with the pen (AUD-01 to AUD-06): recording
-//! metadata, the recording clock, ADTS-AAC to M4A without re-encoding and
-//! crash repair.
+//! metadata, the recording clock, ADTS-AAC to M4A without re-encoding,
+//! crash repair, the tap-a-stroke hit test, stroke replay and time links.
 //!
 //! A recording lives in `<Notebook>.ink/audio/`: `r_<ULID>.m4a` (or
 //! `.aac` when imported as such) and `r_<ULID>.json`, whose content is
@@ -10,7 +10,10 @@
 //! `docs/formats/audio-format.md`.
 
 pub mod adts;
+pub mod hit;
+pub mod link;
 pub mod mp4;
+pub mod replay;
 mod session;
 pub(crate) mod store;
 
@@ -19,10 +22,13 @@ use serde_json::{Map, Value};
 
 use crate::error::{Error, Result};
 
+pub use hit::{AudioHit, HitIndex};
+pub use link::TimeLink;
+pub use replay::{ItemReplay, ReplayItem, ReplayMode, ReplaySettings};
 pub use session::{
     Recorder, RecordingStart, RecordingStatus, RepairedRecording, StopResult, clock_ms,
 };
-pub use store::{AudioUsage, RecordingSize};
+pub use store::{AudioUsage, PageMoment, RecordingSize, follow_page};
 
 /// Value of the `format` field of `r_<ULID>.json`.
 pub const FORMAT: &str = "inkstead-audio/1";
