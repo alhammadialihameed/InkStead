@@ -8,7 +8,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::files::{OcrFile, OcrPage, ocr_path, read_ocr, write_ocr};
-use super::{EngineWord, GrayImage, Input, InputKind, Request, TextRecognizer, Word, layout};
+use super::{
+    EngineInfo, EngineWord, GrayImage, Input, InputKind, Request, TextRecognizer, Word, layout,
+};
 use crate::error::{Error, Result};
 
 /// Below this mean confidence a page is probably handwritten and goes
@@ -64,18 +66,23 @@ pub fn recognize_image(
     let found = engine
         .recognize(Input::Image(image), &request)
         .map_err(|e| Error::InvalidArgument(format!("recognizer {}: {e}", info.id)))?;
+    Ok(page_from_words(image, frame, found))
+}
+
+/// The page from the words an engine found in `image`, with boxes in image
+/// pixels. For engines that answer later (a promise in ArkTS).
+pub fn page_from_words(image: &GrayImage, frame: &PageFrame, found: Vec<EngineWord>) -> OcrPage {
     let keep_lines = !found.is_empty() && found.iter().all(|w| w.line.is_some());
-    let (sx, sy) = (
-        frame.width / f64::from(image.width),
-        frame.height / f64::from(image.height),
+    let (iw, ih) = (
+        f64::from(image.width.max(1)),
+        f64::from(image.height.max(1)),
     );
+    let (sx, sy) = (frame.width / iw, frame.height / ih);
     let mut words: Vec<Word> = found
         .into_iter()
-        .filter(|w: &EngineWord| !w.text.trim().is_empty())
+        .filter(|w| !w.text.trim().is_empty())
         .map(|w| {
-            let b = w
-                .bbox
-                .unwrap_or([0.0, 0.0, f64::from(image.width), f64::from(image.height)]);
+            let b = w.bbox.unwrap_or([0.0, 0.0, iw, ih]);
             Word {
                 text: w.text.trim().to_owned(),
                 alt: w.alt,
@@ -87,7 +94,7 @@ pub fn recognize_image(
         })
         .collect();
     layout::order(&mut words, keep_lines);
-    Ok(OcrPage {
+    OcrPage {
         page: frame.page,
         unit: frame.unit.clone(),
         width: frame.width,
@@ -96,7 +103,25 @@ pub fn recognize_image(
         engine: None,
         engine_version: None,
         words,
-    })
+    }
+}
+
+/// Stores `page`, recognized by `engine`, in `file`'s `.ocr.json`. Returns
+/// the page as stored.
+pub fn store_page(
+    file: &Path,
+    page: OcrPage,
+    engine: &EngineInfo,
+    langs: &[String],
+) -> Result<OcrPage> {
+    let path = ocr_path(file);
+    let mut ocr = read_ocr(&path)?.unwrap_or_else(|| OcrFile::new(engine, langs));
+    let index = page.page;
+    ocr.put(page, engine);
+    write_ocr(&path, &ocr)?;
+    ocr.page(index)
+        .cloned()
+        .ok_or_else(|| Error::InvalidArgument("the page was not stored".into()))
 }
 
 /// Recognizes one page of `file` (a PDF or an image) and stores it in the
@@ -109,12 +134,7 @@ pub fn recognize_file_page(
     langs: &[String],
 ) -> Result<OcrPage> {
     let page = recognize_image(image, frame, engine, langs)?;
-    let path = ocr_path(file);
-    let info = engine.info();
-    let mut ocr = read_ocr(&path)?.unwrap_or_else(|| OcrFile::new(&info, langs));
-    ocr.put(page.clone(), &info);
-    write_ocr(&path, &ocr)?;
-    Ok(ocr.page(page.page).cloned().unwrap_or(page))
+    store_page(file, page, &engine.info(), langs)
 }
 
 /// Pages of a `page_count`-page file still to recognize, in the order to

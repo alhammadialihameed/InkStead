@@ -172,37 +172,65 @@ pub fn recognizable(stroke: &Stroke, ignore_marks: bool) -> bool {
             || stroke.shape().is_some())
 }
 
-/// Recognizes `strokes` (a lasso selection or a whole page) with `engine`.
-/// Strokes the options leave out are skipped; the result's `inkHash` covers
-/// the strokes that were read.
-pub fn recognize_strokes(
-    strokes: &[Stroke],
-    engine: &dyn TextRecognizer,
-    options: &RecognizeOptions,
-) -> Result<TextFile> {
-    let kept: Vec<&Stroke> = strokes
-        .iter()
-        .filter(|s| recognizable(s, options.ignore_marks))
-        .collect();
-    let info = engine.info();
-    let mut file = TextFile::new(&info, &options.langs, files::ink_hash(&kept));
-    if kept.is_empty() {
-        return Ok(file);
+/// Recognition in two steps, for engines that answer later (a promise in
+/// ArkTS): [`Prepared::new`] makes the engine's input, [`Prepared::finish`]
+/// turns its words into the result.
+pub struct Prepared {
+    kept: Vec<Stroke>,
+    langs: Vec<String>,
+    ink_hash: String,
+    raster: Option<raster::Raster>,
+    traces: Vec<InkTrace>,
+}
+
+impl Prepared {
+    /// Prepares `strokes` (a lasso selection or a whole page) for an engine
+    /// that reads `input`. Strokes the options leave out are skipped; the
+    /// result's `inkHash` covers the strokes that are read.
+    pub fn new(strokes: &[Stroke], input: InputKind, options: &RecognizeOptions) -> Self {
+        let kept: Vec<Stroke> = strokes
+            .iter()
+            .filter(|s| recognizable(s, options.ignore_marks))
+            .cloned()
+            .collect();
+        let refs: Vec<&Stroke> = kept.iter().collect();
+        let ink_hash = files::ink_hash(&refs);
+        let (raster, traces) = match input {
+            InputKind::Image => (raster::rasterize(&refs), Vec::new()),
+            InputKind::Ink => (None, kept.iter().map(trace).collect()),
+        };
+        Prepared {
+            kept,
+            langs: options.langs.clone(),
+            ink_hash,
+            raster,
+            traces,
+        }
     }
-    let request = Request {
-        langs: &options.langs,
-        context: options.context.as_deref(),
-        printed: false,
-    };
-    let fail = |e: String| Error::InvalidArgument(format!("recognizer {}: {e}", info.id));
-    let (words, keep_lines) = match info.input {
-        InputKind::Image => {
-            let Some(raster) = raster::rasterize(&kept) else {
-                return Ok(file);
-            };
-            let mut words = engine
-                .recognize(Input::Image(&raster.image), &request)
-                .map_err(fail)?;
+
+    /// The picture for an image engine.
+    pub fn image(&self) -> Option<&GrayImage> {
+        self.raster.as_ref().map(|r| &r.image)
+    }
+
+    /// The strokes for an ink engine.
+    pub fn traces(&self) -> &[InkTrace] {
+        &self.traces
+    }
+
+    /// Nothing to recognize: the engine need not be asked.
+    pub fn is_empty(&self) -> bool {
+        self.raster.is_none() && self.traces.is_empty()
+    }
+
+    /// The result from the words `engine` found in the input. Boxes are in
+    /// the input's coordinates: image pixels or page pt.
+    pub fn finish(&self, engine: &EngineInfo, mut words: Vec<EngineWord>) -> TextFile {
+        let mut file = TextFile::new(engine, &self.langs, self.ink_hash.clone());
+        if self.is_empty() {
+            return file;
+        }
+        if let Some(raster) = &self.raster {
             // Lines are found in the picture, where tilted writing has been
             // turned level; on the page its boxes would step down.
             if words.iter().all(|w| w.line.is_none() && w.bbox.is_some()) {
@@ -214,20 +242,40 @@ pub fn recognize_strokes(
             for w in &mut words {
                 w.bbox = w.bbox.map(|b| raster.page_box(b));
             }
-            let keep = words.iter().all(|w| w.line.is_some());
-            (words, keep)
         }
-        InputKind::Ink => {
-            let traces: Vec<InkTrace> = kept.iter().map(|s| trace(s)).collect();
-            let words = engine
-                .recognize(Input::Ink(&traces), &request)
-                .map_err(fail)?;
-            let keep = !words.is_empty() && words.iter().all(|w| w.line.is_some());
-            (words, keep)
-        }
+        let keep_lines = !words.is_empty() && words.iter().all(|w| w.line.is_some());
+        let refs: Vec<&Stroke> = self.kept.iter().collect();
+        file.words = layout::place(words, &refs, keep_lines);
+        file
+    }
+}
+
+/// Recognizes `strokes` (a lasso selection or a whole page) with `engine`.
+/// Strokes the options leave out are skipped; the result's `inkHash` covers
+/// the strokes that were read.
+pub fn recognize_strokes(
+    strokes: &[Stroke],
+    engine: &dyn TextRecognizer,
+    options: &RecognizeOptions,
+) -> Result<TextFile> {
+    let info = engine.info();
+    let prepared = Prepared::new(strokes, info.input, options);
+    if prepared.is_empty() {
+        return Ok(prepared.finish(&info, Vec::new()));
+    }
+    let request = Request {
+        langs: &options.langs,
+        context: options.context.as_deref(),
+        printed: false,
     };
-    file.words = layout::place(words, &kept, keep_lines);
-    Ok(file)
+    let input = match prepared.image() {
+        Some(img) => Input::Image(img),
+        None => Input::Ink(prepared.traces()),
+    };
+    let words = engine
+        .recognize(input, &request)
+        .map_err(|e| Error::InvalidArgument(format!("recognizer {}: {e}", info.id)))?;
+    Ok(prepared.finish(&info, words))
 }
 
 fn trace(stroke: &Stroke) -> InkTrace {
