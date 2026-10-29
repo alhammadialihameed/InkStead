@@ -67,6 +67,19 @@ val hasCanvasBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M5 audio API (recording, taps on stamped ink, replay,
+ * time links and the partial outline for Build up). NativeAudio then compiles; without it the
+ * app has no audio (AudioBridge.support is null).
+ */
+val hasAudioBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("startRecording", "nextRecordingChunk", "repairRecordings", "audioHit", "audioReplay", "partialOutline", "parseAudioTimeLink").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -140,6 +153,8 @@ android {
             if (hasKnowledgeBindings) kotlin.directories += "src/nativeknowledge/kotlin"
             // NativeCanvas adapts the M4 canvas API (CanvasBridge loads it by name).
             if (hasCanvasBindings) kotlin.directories += "src/nativecanvas/kotlin"
+            // NativeAudio adapts the M5 audio API (AudioBridge loads it by name).
+            if (hasAudioBindings) kotlin.directories += "src/nativeaudio/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -193,6 +208,11 @@ dependencies {
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.webkit)
+
+    // M5: playback with speed steps that keep the pitch, and the media session for the
+    // notification, the lock screen and headset buttons (AUD-05).
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.session)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

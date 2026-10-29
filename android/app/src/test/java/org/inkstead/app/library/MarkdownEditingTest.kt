@@ -91,6 +91,11 @@ class MarkdownEditingTest {
         assertNull(MarkdownEditing.wikilinkQuery("See [[Done]] x", 14))
         assertEquals("Note", MarkdownEditing.wikilinkAt("a [[Note#Part|alias]] b", 5))
         assertNull(MarkdownEditing.wikilinkAt("a [[Note]] b", 0))
+        // A time link keeps its moment, so the note can play the recording from there (AUD-02).
+        assertEquals(
+            "Biology.ink/audio/r_01JB9W6Q3K7Z.m4a#t=754",
+            MarkdownEditing.wikilinkAt("x [[Biology.ink/audio/r_01JB9W6Q3K7Z.m4a#t=754|12:34]] y", 6),
+        )
     }
 
     @Test

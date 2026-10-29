@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.audio
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkSurfaceView
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.ViewTransform
+import java.io.File
+
+/** A time link tapped in a note (AUD-02): the notebook it opens plays from there. */
+object PendingPlayback {
+    @Volatile
+    var link: TimeLink? = null
+}
+
+/**
+ * The audio of the notebook in [controller], or null when the core has no audio (the stub).
+ * [show] puts a short message on screen.
+ */
+@Composable
+fun rememberNotebookAudio(controller: EditorController, show: (String) -> Unit): NotebookAudio? {
+    val context = LocalContext.current
+    val audio = remember(controller) {
+        val support = AudioBridge.support ?: return@remember null
+        runCatching {
+            val lib = support.library(controller.library) ?: return@runCatching null
+            val nb = support.notebook(controller.notebookHandle) ?: return@runCatching null
+            NotebookAudio(context.applicationContext, controller, lib, nb, support, show)
+        }.onFailure { android.util.Log.w("NotebookAudio", "No audio for this notebook", it) }.getOrNull()
+    }
+    if (audio == null) return null
+    DisposableEffect(audio) {
+        // Page turns while recording go to the recording (AUD-01 point 5).
+        controller.onPageTurned = { pageId -> AudioRecorder.pageShown(controller.notebookId, pageId) }
+        onDispose {
+            controller.onPageTurned = {}
+            audio.dispose()
+        }
+    }
+    LaunchedEffect(audio) {
+        PendingPlayback.link?.let { link ->
+            if (link.notebook == controller.notebookPath) {
+                PendingPlayback.link = null
+                audio.recordingOf(link.rec)?.let { audio.panelOpen = true; audio.load(it, link.atMs, play = true) }
+            }
+        }
+    }
+    val stopped by AudioRecorder.stopped.collectAsState()
+    LaunchedEffect(stopped) {
+        val s = stopped ?: return@LaunchedEffect
+        if (s.notebookId == controller.notebookId) {
+            AudioRecorder.consumeStopped()
+            audio.stopped(s)
+        }
+    }
+    return audio
+}
+
+/** The red capsule in the title bar while recording (A3); tapping it opens the recording card. */
+@Composable
+fun AudioCapsuleItem(audio: NotebookAudio) {
+    val live by AudioRecorder.live.collectAsState()
+    val level by AudioRecorder.level.collectAsState()
+    live?.let { l -> RecordingCapsule(l, level, audio::time) { audio.recCardOpen = !audio.recCardOpen } }
+}
+
+/** The microphone button for the title bar. */
+@Composable
+fun AudioMicItem(audio: NotebookAudio) {
+    val live by AudioRecorder.live.collectAsState()
+    MicButton(recordingHere = live?.notebookId == audio.controller.notebookId) { audio.onMic() }
+}
+
+/** About the height of the long-press menu (title and two rows). */
+private val MENU_HEIGHT = 130.dp
+
+private sealed interface AudioDialog {
+    data object Notice : AudioDialog
+    data object MicDenied : AudioDialog
+    data class OtherRecording(val title: String) : AudioDialog
+    data class LowStorage(val freeMb: Long) : AudioDialog
+    data class NameMark(val atMs: Long) : AudioDialog
+    data class Rename(val rec: Recording) : AudioDialog
+    data class Delete(val rec: Recording) : AudioDialog
+}
+
+private fun Context.activity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+/**
+ * Everything audio over the page (flow 5): the audio capsule under the title bar, the mini pill,
+ * the recording card, the options and recordings popovers, the long-press menu and the dialogs.
+ * Also hands the canvas its replay frame and tappable marks, and the editor its taps.
+ */
+@Composable
+fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transform: ViewTransform?, compact: Boolean) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    val prefs = remember { AudioPrefs(context) }
+    val live by AudioRecorder.live.collectAsState()
+    val stopping by AudioRecorder.stopping.collectAsState()
+    val player by AudioPlayer.state.collectAsState()
+    var dialog by remember { mutableStateOf<AudioDialog?>(null) }
+    var exporting by remember { mutableStateOf<Recording?>(null) }
+
+    fun start() {
+        if (audio.startRecording()) {
+            val first = !prefs.noticeShown
+            prefs.noticeShown = true
+            audio.show(context.getString(if (first) R.string.audio_started_first else R.string.audio_started_toast))
+        }
+    }
+
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    fun proceed() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            // The ongoing notification (AUD-04); recording works without it.
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val free = File(context.filesDir.absolutePath).usableSpace
+        when {
+            audio.settings.notice && !prefs.noticeShown -> dialog = AudioDialog.Notice
+            free < AudioChoices.WARN_FREE_BYTES -> dialog = AudioDialog.LowStorage(free / (1024 * 1024))
+            else -> start()
+        }
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) proceed() else dialog = AudioDialog.MicDenied
+    }
+
+    audio.onMic = {
+        val l = AudioRecorder.live.value
+        when {
+            l != null && l.notebookId == audio.controller.notebookId -> audio.recCardOpen = !audio.recCardOpen
+            l != null -> dialog = AudioDialog.OtherRecording(l.title)
+            AudioRecorder.stopping.value -> Unit
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> proceed()
+            prefs.micAsked && context.activity()?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false -> dialog = AudioDialog.MicDenied
+            else -> {
+                prefs.micAsked = true
+                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let { audio.import(it) } }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4")) { uri: Uri? ->
+        val rec = exporting
+        exporting = null
+        if (uri != null && rec != null) audio.export(rec, uri)
+    }
+    audio.onImport = { importer.launch(arrayOf("audio/*")) }
+
+    // The canvas follows the player: replay frame, Follow page, write-along, and the dotted marks.
+    val accent = ink.accent.toArgb()
+    LaunchedEffect(player, audio.panelOpen, audio.replaySettings, live, view) {
+        val frame = audio.replayFrame(player, accent)
+        view?.replay = frame
+        view?.tapMarks = audio.tapMarks(accent, frame)
+        audio.followPage(player)
+        audio.writeAlongTick(player)
+    }
+    val sceneVersion = remember { mutableStateOf(0) }
+    DisposableEffect(audio.controller) {
+        val l: () -> Unit = { sceneVersion.value++ }
+        audio.controller.addSceneListener(l)
+        onDispose { audio.controller.removeSceneListener(l) }
+    }
+    LaunchedEffect(sceneVersion.value, audio.panelOpen, audio.recordings, audio.settings.tapMarks, live, view) {
+        val frame = audio.replayFrame(AudioPlayer.state.value, accent)
+        view?.replay = frame
+        view?.tapMarks = audio.tapMarks(accent, frame)
+    }
+    DisposableEffect(view) {
+        onDispose {
+            view?.replay = null
+            view?.tapMarks = null
+        }
+    }
+
+    // Under the title bar: the recording card, or the audio capsule, or its pill.
+    val rec = audio.ownPlayer(player)?.recording ?: audio.selected
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = Spacing.s4).padding(top = 8.dp),
+    ) {
+        val l = live
+        if (l != null && audio.recCardOpen) {
+            RecordingCard(
+                live = l,
+                route = AudioRecorder.route,
+                time = audio::time,
+                onMark = {
+                    AudioRecorder.mark()?.let { at -> audio.show(context.getString(R.string.audio_marked, audio.time(at))) }
+                },
+                onNameMark = {
+                    val at = AudioRecorder.mark()
+                    if (at != null) dialog = AudioDialog.NameMark(at)
+                },
+                onPause = { AudioRecorder.togglePause() },
+                onStop = {
+                    audio.recCardOpen = false
+                    AudioRecorder.stop()
+                },
+                onClose = { audio.recCardOpen = false },
+                stopping = stopping,
+                modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).widthIn(max = 380.dp),
+            )
+        } else if (l == null && rec != null) {
+            if (audio.panelOpen) {
+                PlayerCapsule(
+                    rec = rec,
+                    state = audio.ownPlayer(player),
+                    speed = audio.ownPlayer(player)?.speed ?: audio.settings.defaultSpeed,
+                    skipS = audio.settings.skipS,
+                    time = audio::time,
+                    optionsOpen = audio.optionsOpen,
+                    compact = compact,
+                    onBack = { audio.skip(back = true) },
+                    onPlayPause = { audio.playPause() },
+                    onForward = { audio.skip(back = false) },
+                    onTitle = { audio.listOpen = !audio.listOpen; audio.optionsOpen = false },
+                    onSeek = { audio.seek(it) },
+                    onSpeed = { audio.cycleSpeed() },
+                    onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
+                    onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
+                )
+                if (audio.optionsOpen) {
+                    PlaybackOptions(
+                        settings = audio.replaySettings,
+                        leadInS = audio.settings.leadInS,
+                        onMode = { audio.setMode(it) },
+                        onFollowPage = { audio.setReplay(audio.replaySettings.copy(followPage = it)) },
+                        onLeadIn = { audio.setLeadIn(it) },
+                        modifier = Modifier.align(if (compact) Alignment.CenterHorizontally else Alignment.End).padding(end = if (compact) 0.dp else 40.dp),
+                    )
+                }
+                if (audio.listOpen) {
+                    RecordingsPanel(
+                        recordings = audio.recordings,
+                        selectedId = rec.id,
+                        sizes = audio.sizes,
+                        writeAlong = audio.writeAlong,
+                        time = audio::time,
+                        onPick = { r -> audio.listOpen = false; audio.load(r, null, play = false) },
+                        onImport = { audio.onImport() },
+                        onRename = { r -> dialog = AudioDialog.Rename(r) },
+                        onExport = { r -> exporting = r; exporter.launch(r.title.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim() + "." + r.ext) },
+                        onWriteAlong = { r -> if (audio.writeAlong == r.id) audio.stopWriteAlong() else audio.startWriteAlong(r) },
+                        onDelete = { r -> dialog = AudioDialog.Delete(r) },
+                        onClose = { audio.listOpen = false },
+                    )
+                }
+            } else {
+                MiniPlayerPill(rec, audio.ownPlayer(player), audio::time) { audio.panelOpen = true }
+            }
+        }
+    }
+
+    // The long-press menu next to the ink it belongs to.
+    audio.menu?.let { m ->
+        val t = transform
+        val x = t?.toScreenX(m.x) ?: 0f
+        val y = t?.toScreenY(m.y) ?: 0f
+        val title = audio.recordingOf(m.hit.rec)?.title.orEmpty()
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
+            val density = LocalDensity.current
+            val w = with(density) { maxWidth.toPx() }
+            val h = with(density) { maxHeight.toPx() }
+            val menuW = with(density) { 280.dp.toPx() }
+            val menuH = with(density) { MENU_HEIGHT.toPx() }
+            val gap = with(density) { 16.dp.toPx() }
+            // Under the ink, or above it when there is no room below (the pen tray).
+            val top = if (y + gap + menuH > h - with(density) { 110.dp.toPx() }) y - gap - menuH else y + gap
+            val left = (x - menuW / 2).coerceIn(8f, (w - menuW - 8f).coerceAtLeast(8f))
+            Box(Modifier.offset { IntOffset(left.toInt(), top.toInt().coerceAtLeast(8)) }) {
+                StrokeMenuCard(m, title, audio::time, onPlay = { audio.play(m.hit) }, onCopyLink = { audio.copyTimeLink(m.hit) })
+            }
+        }
+    }
+
+    when (val d = dialog) {
+        null -> Unit
+        AudioDialog.Notice -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.audio_notice_title)) },
+            text = { Text(stringResource(R.string.audio_notice_text)) },
+            confirmButton = { TextButton(onClick = { dialog = null; start() }, modifier = Modifier.testTag("noticeStart")) { Text(stringResource(R.string.audio_start_recording)) } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+        AudioDialog.MicDenied -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.audio_mic_denied_title)) },
+            text = { Text(stringResource(R.string.audio_mic_denied_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = null
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                    }
+                }) { Text(stringResource(R.string.audio_open_settings)) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+        is AudioDialog.OtherRecording -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.audio_other_title)) },
+            text = { Text(stringResource(R.string.audio_other_text, d.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    dialog = null
+                    AudioRecorder.stop { proceed() }
+                }) { Text(stringResource(R.string.audio_stop_and_record)) }
+            },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+        is AudioDialog.LowStorage -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.audio_low_storage_title)) },
+            text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
+            confirmButton = { TextButton(onClick = { dialog = null; start() }) { Text(stringResource(R.string.audio_record_anyway)) } },
+            dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+        is AudioDialog.NameMark -> TextDialog(
+            title = stringResource(R.string.audio_name_mark),
+            initial = "",
+            confirm = stringResource(R.string.audio_save),
+            onDismiss = { dialog = null },
+            onConfirm = { text -> dialog = null; audio.nameMark(d.atMs, text) },
+        )
+        is AudioDialog.Rename -> TextDialog(
+            title = stringResource(R.string.audio_rename),
+            initial = d.rec.title,
+            confirm = stringResource(R.string.audio_save),
+            onDismiss = { dialog = null },
+            onConfirm = { text -> dialog = null; audio.rename(d.rec, text) },
+        )
+        is AudioDialog.Delete -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text(stringResource(R.string.audio_delete_title, d.rec.title)) },
+            text = { Text(stringResource(R.string.audio_delete_text)) },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = false) }, modifier = Modifier.testTag("deleteKeepStamps")) {
+                        Text(stringResource(R.string.audio_delete_keep), color = ink.danger)
+                    }
+                    TextButton(onClick = { dialog = null; audio.delete(d.rec, removeTimestamps = true) }, modifier = Modifier.testTag("deleteWithStamps")) {
+                        Text(stringResource(R.string.audio_delete_with), color = ink.danger)
+                    }
+                    TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("audioTextField")) },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }, modifier = Modifier.testTag("audioTextConfirm")) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}

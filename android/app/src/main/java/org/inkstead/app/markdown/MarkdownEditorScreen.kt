@@ -346,8 +346,20 @@ private fun NoteEditor(
         settings.setNoteView(path, new)
     }
 
+    /**
+     * A time link (`[[Biology.ink/audio/r_….m4a#t=754|12:34]]`, AUD-02) opens its notebook,
+     * which plays from that moment. False when [target] is not one.
+     */
+    fun openTimeLink(target: String): Boolean {
+        val link = org.inkstead.app.audio.AudioBridge.support?.parseTimeLink(target) ?: return false
+        org.inkstead.app.audio.PendingPlayback.link = link
+        navigation.onOpenPath(link.notebook, null)
+        return true
+    }
+
     /** Opens a wikilink target, or makes the note in this note's folder when it is missing. */
     fun openTarget(target: String) {
+        if (openTimeLink(target)) return
         scope.launch {
             val resolved = runCatching { repository.io { resolveLink(target, path) } }.getOrNull()
             if (resolved != null) {
@@ -493,7 +505,7 @@ private fun NoteEditor(
                                 onLink = { link ->
                                     when (link) {
                                         // `[[File.pdf#page=12]]` keeps its page (Q-DOC-5).
-                                        is ReadingLink.Open -> navigation.onOpenPath(
+                                        is ReadingLink.Open -> if (link.anchor?.startsWith("t=") != true || !openTimeLink("${link.path}#${link.anchor}")) navigation.onOpenPath(
                                             if (link.anchor != null && DocFiles.isDocument(link.path)) "${link.path}#${link.anchor}" else link.path,
                                             null,
                                         )
