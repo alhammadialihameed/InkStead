@@ -616,7 +616,10 @@ fn notebook_assets_travel_over_the_lan() {
     let src = book.add_asset(&photo, "png").unwrap();
     b.lib.sync_now();
     wait_until("the picture on A", 20_000, || {
-        fs::read(a.lib.root().join("Lab.ink").join(&src)).ok().as_deref() == Some(photo.as_slice())
+        fs::read(a.lib.root().join("Lab.ink").join(&src))
+            .ok()
+            .as_deref()
+            == Some(photo.as_slice())
     });
     let (_, lan, _, _) = a.lib.blob_stats_for_test();
     assert_eq!(lan, 1);

@@ -549,7 +549,10 @@ pub(crate) fn place_assets(lib: &Library) {
         }
         if placed {
             trace::event("asset_placed", format_args!("notebook={}", book.path));
-            lib.notify(crate::library::ChangeKind::Document, Some(book.path.clone()));
+            lib.notify(
+                crate::library::ChangeKind::Document,
+                Some(book.path.clone()),
+            );
         }
     }
 }
