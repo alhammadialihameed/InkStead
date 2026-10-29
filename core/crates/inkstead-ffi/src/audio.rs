@@ -634,6 +634,29 @@ impl InkPage {
             .map(Into::into)
             .collect()
     }
+
+    /// The outline of a stroke's first `points` points, for an item that
+    /// `audio_replay` shows partly written (Build up). Same format as
+    /// `StrokeView.outline`; empty for an unknown id or a shape, which
+    /// are drawn whole.
+    pub fn partial_outline(&self, stroke_id: String, points: u32) -> Vec<f32> {
+        let Ok(id) = core::StrokeId::parse(&stroke_id) else {
+            return Vec::new();
+        };
+        let editor = self.editor();
+        let Some(stroke) = editor.stroke(&id) else {
+            return Vec::new();
+        };
+        if stroke.shape().is_some() {
+            return Vec::new();
+        }
+        let n = (points as usize).min(stroke.points.len());
+        core::ink::geometry::outline(
+            &stroke.style,
+            &stroke.points[..n],
+            stroke.transform.as_ref(),
+        )
+    }
 }
 
 #[cfg(test)]
@@ -691,6 +714,16 @@ mod tests {
         assert_eq!(hit.id, stroke.id);
         let replay = page.audio_replay(info.id.clone(), 0, book.audio_replay());
         assert_eq!(replay.len(), 1);
+        let part = page.partial_outline(stroke.id.clone(), 3);
+        assert!(!part.is_empty());
+        let part_right = part.chunks(2).map(|p| p[0]).fold(f32::MIN, f32::max);
+        let full_right = stroke
+            .outline
+            .chunks(2)
+            .map(|p| p[0])
+            .fold(f32::MIN, f32::max);
+        assert!(part_right < full_right - 20.0);
+        assert!(page.partial_outline("s-nothing".into(), 3).is_empty());
 
         let link =
             audio_time_link("Biology.ink".into(), info.id.clone(), "m4a".into(), 754_120).unwrap();
