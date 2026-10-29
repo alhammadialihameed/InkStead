@@ -48,11 +48,18 @@ final class ScreenshotUITests: XCTestCase {
         try capture("search", app: app)
 
         if !isPad {
+            // The keyboard from the search field covers the tab bar on iPhone.
+            field.typeText(XCUIKeyboardKey.return.rawValue)
             // Today has the settings button on iPhone.
             app.tabBars.buttons.element(boundBy: 0).tap()
         }
         app.buttons["settings.open"].firstMatch.tap()
         let about = app.buttons["settings.about"].firstMatch
+        // About is the last row; the list only creates it once it scrolls into view.
+        XCTAssertTrue(app.buttons["settings.language"].firstMatch.waitForExistence(timeout: 5), "Settings not shown")
+        for _ in 0..<6 where !about.exists {
+            app.swipeUp()
+        }
         XCTAssertTrue(about.waitForExistence(timeout: 5), "About row not found")
         about.tap()
         XCTAssertTrue(app.staticTexts["about.coreVersion"].firstMatch.waitForExistence(timeout: 5))
