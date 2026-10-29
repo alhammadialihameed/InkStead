@@ -112,6 +112,27 @@ export class DeviceSettings {
     DeviceSettings.write('sync.lanEnabled', enabled);
   }
 
+  /** The one-time "Let others know you are recording" notice (AUD-01), once per install. */
+  static micNoticeShown(): boolean {
+    return DeviceSettings.read('audio.noticeShown');
+  }
+
+  static markMicNoticeShown(): void {
+    DeviceSettings.write('audio.noticeShown', true);
+  }
+
+  private static read(key: string): boolean {
+    const store = DeviceSettings.store;
+    if (store === undefined) {
+      return false;
+    }
+    try {
+      return store.getSync(key, false) as boolean;
+    } catch (e) {
+      return false;
+    }
+  }
+
   private static write(key: string, value: preferences.ValueType): void {
     const store = DeviceSettings.store;
     if (store === undefined) {
