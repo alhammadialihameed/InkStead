@@ -116,6 +116,8 @@ pub(crate) struct Settings {
     penbox: MapRef,
     values: MapRef,
     positions: MapRef,
+    /// Last playback position per recording, ms (M5, AUD-05).
+    playback: MapRef,
 }
 
 /// Where a device was last (SYN-11).
@@ -138,9 +140,10 @@ impl Settings {
                 doc.get_or_insert_map("penbox"),
                 doc.get_or_insert_map("values"),
                 doc.get_or_insert_map("positions"),
+                doc.get_or_insert_map("playback"),
             ));
         })?;
-        let Some((meta, penbox, values, positions)) = roots else {
+        let Some((meta, penbox, values, positions, playback)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(Settings {
@@ -149,7 +152,35 @@ impl Settings {
             penbox,
             values,
             positions,
+            playback,
         })
+    }
+
+    /// The last playback position of every recording.
+    pub fn playback(&self) -> std::collections::BTreeMap<String, u64> {
+        let txn = self.state.doc.transact();
+        self.playback
+            .iter(&txn)
+            .filter_map(|(rec, value)| match value {
+                Out::Any(Any::Number(n)) => n
+                    .as_f64()
+                    .filter(|v| *v >= 0.0)
+                    .map(|v| (rec.to_owned(), v as u64)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn set_playback(&self, log: &CrdtLog, rec: &str, at_ms: u64) -> Result<()> {
+        if self.playback().get(rec) == Some(&at_ms) {
+            return Ok(());
+        }
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            self.playback.insert(&mut txn, rec, Any::from(at_ms as f64));
+        }
+        self.state.flush(log)
     }
 
     /// A synced setting (a JSON string), if set.
