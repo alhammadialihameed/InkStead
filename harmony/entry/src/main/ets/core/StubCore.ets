@@ -37,7 +37,16 @@ import {
   SyncStatus,
   TagCount,
   Transport,
-  TrashEntry
+  TrashEntry,
+  OcrInput,
+  OcrPageText,
+  OcrProgress,
+  RecognizeSettings,
+  RecognizedText,
+  RecognizerInfo,
+  RecognizerInput,
+  RecognizerWord,
+  TextRecognition
 } from 'libinkstead_ohos.so';
 import {
   Anchor,
@@ -507,6 +516,17 @@ function sameColor(a: string, b: string): boolean {
 }
 
 class StubPage implements InkPage, CanvasPage {
+  prepareSelection(ids: string[], input: RecognizerInput, settings: RecognizeSettings): TextRecognition {
+    throw new Error('Text recognition needs the Inkstead core.');
+  }
+
+  prepareForSearch(input: RecognizerInput, settings: RecognizeSettings): TextRecognition | null {
+    return null;
+  }
+
+  recognizedText(ignoreMarks: boolean): RecognizedText | null {
+    return null;
+  }
   private data: StubPageData;
   private book: StubNotebook;
   private undoStack: StubEdit[] = [];
@@ -1985,6 +2005,9 @@ class StubLayer {
 }
 
 class StubNotebook implements InkNotebook, CanvasNotebook {
+  pagesToRecognize(ignoreMarks: boolean): string[] {
+    return [];
+  }
   private notebookId: string;
   private notebookTitle: string;
   private list: StubPageData[] = [];
@@ -2597,6 +2620,23 @@ function isUntitled(stem: string, untitled: string): boolean {
 }
 
 export class StubLibrary implements InkLibrary, CanvasLibrary {
+  finishOcrPage(input: OcrInput, pixels: CoreBytes, engine: RecognizerInfo, words: RecognizerWord[],
+    langs: string[]): OcrPageText {
+    throw new Error('Text recognition needs the Inkstead core.');
+  }
+
+  ocrPlan(path: string, pageCount: number, openPage: number, textLayer: number[]): number[] {
+    return [];
+  }
+
+  ocrProgress(path: string, pageCount: number, textLayer: number[]): OcrProgress {
+    const progress: OcrProgress = { done: 0, total: 0 };
+    return progress;
+  }
+
+  ocrText(path: string, page: number): OcrPageText | null {
+    return null;
+  }
   private books: StubNotebook[] = [];
   /** M4: notebooks from withSamples get a sample text box and shape on every page. */
   private seedPages: boolean = false;
