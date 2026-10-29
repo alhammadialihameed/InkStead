@@ -222,6 +222,28 @@ HarmonyOS: Core Vision Kit answers with a promise, so the calls are split. `InkP
 
 Recognized text syncs as blobs (see [sync-client.md](../docs/formats/sync-client.md)); `X.<ext>.ocr.json` is hidden from listings.
 
+## API added in M5 (audio recorded with the pen)
+
+Times are milliseconds within a recording, pauses left out. The app owns the microphone and the AAC encoder (AAC-LC, 48 kHz mono) and writes ADTS frames to the chunk file the core names; the core keeps the clock, stamps new ink and turns the chunks into `r_<ULID>.m4a` on stop. Format: [audio-format.md](../docs/formats/audio-format.md).
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.start_recording(notebook_id, title, bitrate, page_id?) -> RecordingStart` | AUD-01. `bitrate` 48000, 64000 or 128000. Returns the id, the first chunk path and `chunk_ms` (30 minutes). One recording per device. |
+| `pause_recording`, `resume_recording`, `recording_status`, `interrupt_recording(reason)` | The clock; an interruption logs an `interrupted` event and pauses (AUD-04). |
+| `mark_recording(label)`, `label_recording_mark(at_ms, label)`, `recording_page(page_id)`, `recording_route_change(to)` | Events. |
+| `next_recording_chunk()` | Path of the next chunk, after `chunk_ms` of audio. |
+| `stop_recording() -> RecordingInfo`, `cancel_recording()` | Stop joins the chunks into an M4A (frames copied, not re-encoded) and writes the metadata. |
+| `repair_recordings() -> [RepairedRecording]` | At launch: leftover chunks up to the last whole frame become recordings. |
+| `audio_stamp(notebook_id, duration_ms)` | The stamp an item made now would get; page editors stamp new strokes, shapes and objects by themselves. |
+| `start_write_along`, `update_write_along(position_ms, playing, rate)`, `stop_write_along` | AUD-06: new ink gets the playback position of an imported recording. |
+| `import_recording(notebook_id, path, title)` | M4A (AAC-LC) or ADTS-AAC, kept as it is. |
+| `delete_recording(notebook_id, rec, remove_timestamps) -> TrashEntry` | To the library trash; `restore_trash` brings it back. |
+| `audio_usage()`, `playback_position(rec)`, `set_playback_position(rec, at_ms)` | AUD-06 manage, AUD-05 positions (synced with the settings). |
+| `InkNotebook.recordings`, `recording_sizes`, `audio_path(rec)`, `rename_recording`, `label_mark` | The notebook's recordings. |
+| `audio_replay`, `set_audio_replay(settings)`, `recording_moments(rec)`, `clear_audio_timestamps(rec)` | AUD-03 settings (`audioReplay` in `book.json`), page turns for "Follow page", removing stamps. |
+| `InkPage.stamped_items`, `audio_hit(x, y, lead_ms)`, `audio_replay(rec, t_ms, settings)` | AUD-02 tap within 12 pt; AUD-03 per-item visibility, opacity, highlight and points to draw. |
+| `audio_time_link(notebook_path, rec, ext, at_ms)`, `parse_audio_time_link(link)`, `follow_page(moments, t_ms)` | Time links (`[[Biology.ink/audio/r_….m4a#t=754\|12:34]]`) and the page at a time. |
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

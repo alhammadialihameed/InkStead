@@ -7,6 +7,7 @@
 
 use std::sync::{Arc, Mutex, Weak};
 
+mod audio;
 mod canvas;
 mod document;
 mod ink;
@@ -20,6 +21,7 @@ mod sync;
 mod tasks;
 mod transport;
 
+pub use audio::*;
 pub use canvas::*;
 pub use document::*;
 pub use ink::*;
