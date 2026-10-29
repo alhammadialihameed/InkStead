@@ -195,6 +195,9 @@ export class CanvasInput {
   /** A lasso tap on an empty spot (the canvas offers Paste there). */
   onEmptyTap: (x: number, y: number) => void = () => {
   };
+  /** A finger tap that hit no link, checkbox or tape; the editor checks for a stamped stroke. */
+  onAudioTap: (x: number, y: number) => void = () => {
+  };
   /** The dry layer must redraw (tape opened, hidden set changed). */
   onRedrawDry: () => void = () => {
   };
@@ -950,6 +953,7 @@ export class CanvasInput {
         return true;
       }
     }
+    this.onAudioTap(x, y);
     return false;
   }
 

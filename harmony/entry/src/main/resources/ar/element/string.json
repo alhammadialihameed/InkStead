@@ -1743,6 +1743,134 @@
     {
       "name": "web_import_empty",
       "value": "لا تحتوي الصفحة على نص لحفظه"
+    },
+    {
+      "name": "audio_panel_title",
+      "value": "الصوت"
+    },
+    {
+      "name": "audio_record",
+      "value": "تسجيل الصوت"
+    },
+    {
+      "name": "audio_permission_reason",
+      "value": "لتسجيل الصوت المتزامن مع ملاحظاتك."
+    },
+    {
+      "name": "audio_mark",
+      "value": "تحديد"
+    },
+    {
+      "name": "audio_pause",
+      "value": "إيقاف مؤقت"
+    },
+    {
+      "name": "audio_resume",
+      "value": "استئناف"
+    },
+    {
+      "name": "audio_stop",
+      "value": "إيقاف"
+    },
+    {
+      "name": "audio_default_title",
+      "value": "تسجيل %s"
+    },
+    {
+      "name": "audio_let_others_know",
+      "value": "أخبر الآخرين أنك تسجّل."
+    },
+    {
+      "name": "audio_permission_denied",
+      "value": "يلزم إذن الميكروفون للتسجيل."
+    },
+    {
+      "name": "audio_stopped",
+      "value": "تم حفظ التسجيل"
+    },
+    {
+      "name": "audio_repaired",
+      "value": "تم إصلاح تسجيل انقطع."
+    },
+    {
+      "name": "audio_empty",
+      "value": "لا توجد تسجيلات في هذا الدفتر بعد."
+    },
+    {
+      "name": "audio_import",
+      "value": "استيراد صوت"
+    },
+    {
+      "name": "audio_play",
+      "value": "تشغيل"
+    },
+    {
+      "name": "audio_back_15",
+      "value": "رجوع ١٥ ثانية"
+    },
+    {
+      "name": "audio_forward_15",
+      "value": "تقديم ١٥ ثانية"
+    },
+    {
+      "name": "audio_marks",
+      "value": "التحديدات"
+    },
+    {
+      "name": "audio_replay",
+      "value": "إعادة العرض"
+    },
+    {
+      "name": "audio_follow_page",
+      "value": "متابعة الصفحة"
+    },
+    {
+      "name": "audio_replay_follow",
+      "value": "متابعة"
+    },
+    {
+      "name": "audio_replay_dim_future",
+      "value": "تعتيم القادم"
+    },
+    {
+      "name": "audio_replay_build_up",
+      "value": "البناء تدريجيًا"
+    },
+    {
+      "name": "audio_replay_off",
+      "value": "إيقاف"
+    },
+    {
+      "name": "audio_play_from_here",
+      "value": "التشغيل من هنا"
+    },
+    {
+      "name": "audio_copy_time_link",
+      "value": "نسخ رابط الوقت"
+    },
+    {
+      "name": "audio_link_copied",
+      "value": "تم نسخ رابط الوقت"
+    },
+    {
+      "name": "audio_fetching",
+      "value": "جارٍ جلب التسجيل…"
+    },
+    {
+      "name": "audio_imported",
+      "value": "تم استيراد الصوت"
+    },
+    {
+      "name": "audio_import_unsupported",
+      "value": "تعذّر استيراد هذا الملف الصوتي."
+    },
+    {
+      "name": "audio_deleted",
+      "value": "تم حذف التسجيل"
+    },
+    {
+      "name": "audio_rename_title",
+      "value": "تسمية التسجيل"
     }
   ]
 }

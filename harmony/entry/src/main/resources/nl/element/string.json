@@ -1743,6 +1743,134 @@
     {
       "name": "web_import_empty",
       "value": "De pagina heeft geen tekst om te bewaren"
+    },
+    {
+      "name": "audio_panel_title",
+      "value": "Audio"
+    },
+    {
+      "name": "audio_record",
+      "value": "Audio opnemen"
+    },
+    {
+      "name": "audio_permission_reason",
+      "value": "Om audio op te nemen die met je notities is gesynchroniseerd."
+    },
+    {
+      "name": "audio_mark",
+      "value": "Markeren"
+    },
+    {
+      "name": "audio_pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "audio_resume",
+      "value": "Hervatten"
+    },
+    {
+      "name": "audio_stop",
+      "value": "Stoppen"
+    },
+    {
+      "name": "audio_default_title",
+      "value": "Opname %s"
+    },
+    {
+      "name": "audio_let_others_know",
+      "value": "Laat anderen weten dat je opneemt."
+    },
+    {
+      "name": "audio_permission_denied",
+      "value": "Microfoontoegang is nodig om op te nemen."
+    },
+    {
+      "name": "audio_stopped",
+      "value": "Opname opgeslagen"
+    },
+    {
+      "name": "audio_repaired",
+      "value": "Een onderbroken opname is hersteld."
+    },
+    {
+      "name": "audio_empty",
+      "value": "Nog geen opnames in dit notitieboek."
+    },
+    {
+      "name": "audio_import",
+      "value": "Audio importeren"
+    },
+    {
+      "name": "audio_play",
+      "value": "Afspelen"
+    },
+    {
+      "name": "audio_back_15",
+      "value": "15 seconden terug"
+    },
+    {
+      "name": "audio_forward_15",
+      "value": "15 seconden vooruit"
+    },
+    {
+      "name": "audio_marks",
+      "value": "Markeringen"
+    },
+    {
+      "name": "audio_replay",
+      "value": "Afspelen"
+    },
+    {
+      "name": "audio_follow_page",
+      "value": "Pagina volgen"
+    },
+    {
+      "name": "audio_replay_follow",
+      "value": "Volgen"
+    },
+    {
+      "name": "audio_replay_dim_future",
+      "value": "Toekomst dimmen"
+    },
+    {
+      "name": "audio_replay_build_up",
+      "value": "Opbouwen"
+    },
+    {
+      "name": "audio_replay_off",
+      "value": "Uit"
+    },
+    {
+      "name": "audio_play_from_here",
+      "value": "Hier afspelen"
+    },
+    {
+      "name": "audio_copy_time_link",
+      "value": "Tijdlink kopiëren"
+    },
+    {
+      "name": "audio_link_copied",
+      "value": "Tijdlink gekopieerd"
+    },
+    {
+      "name": "audio_fetching",
+      "value": "Opname ophalen…"
+    },
+    {
+      "name": "audio_imported",
+      "value": "Audio geïmporteerd"
+    },
+    {
+      "name": "audio_import_unsupported",
+      "value": "Dit audiobestand kon niet worden geïmporteerd."
+    },
+    {
+      "name": "audio_deleted",
+      "value": "Opname verwijderd"
+    },
+    {
+      "name": "audio_rename_title",
+      "value": "Geef de opname een naam"
     }
   ]
 }

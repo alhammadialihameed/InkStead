@@ -1743,6 +1743,134 @@
     {
       "name": "web_import_empty",
       "value": "The page has no text to save"
+    },
+    {
+      "name": "audio_panel_title",
+      "value": "Audio"
+    },
+    {
+      "name": "audio_record",
+      "value": "Record audio"
+    },
+    {
+      "name": "audio_permission_reason",
+      "value": "To record audio synced with your notes."
+    },
+    {
+      "name": "audio_mark",
+      "value": "Mark"
+    },
+    {
+      "name": "audio_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "audio_resume",
+      "value": "Resume"
+    },
+    {
+      "name": "audio_stop",
+      "value": "Stop"
+    },
+    {
+      "name": "audio_default_title",
+      "value": "Recording %s"
+    },
+    {
+      "name": "audio_let_others_know",
+      "value": "Let others know you are recording."
+    },
+    {
+      "name": "audio_permission_denied",
+      "value": "Microphone permission is needed to record."
+    },
+    {
+      "name": "audio_stopped",
+      "value": "Recording saved"
+    },
+    {
+      "name": "audio_repaired",
+      "value": "Repaired a recording that was interrupted."
+    },
+    {
+      "name": "audio_empty",
+      "value": "No recordings in this notebook yet."
+    },
+    {
+      "name": "audio_import",
+      "value": "Import audio"
+    },
+    {
+      "name": "audio_play",
+      "value": "Play"
+    },
+    {
+      "name": "audio_back_15",
+      "value": "Back 15 seconds"
+    },
+    {
+      "name": "audio_forward_15",
+      "value": "Forward 15 seconds"
+    },
+    {
+      "name": "audio_marks",
+      "value": "Marks"
+    },
+    {
+      "name": "audio_replay",
+      "value": "Replay"
+    },
+    {
+      "name": "audio_follow_page",
+      "value": "Follow page"
+    },
+    {
+      "name": "audio_replay_follow",
+      "value": "Follow"
+    },
+    {
+      "name": "audio_replay_dim_future",
+      "value": "Dim future"
+    },
+    {
+      "name": "audio_replay_build_up",
+      "value": "Build up"
+    },
+    {
+      "name": "audio_replay_off",
+      "value": "Off"
+    },
+    {
+      "name": "audio_play_from_here",
+      "value": "Play from here"
+    },
+    {
+      "name": "audio_copy_time_link",
+      "value": "Copy time link"
+    },
+    {
+      "name": "audio_link_copied",
+      "value": "Time link copied"
+    },
+    {
+      "name": "audio_fetching",
+      "value": "Fetching recording…"
+    },
+    {
+      "name": "audio_imported",
+      "value": "Audio imported"
+    },
+    {
+      "name": "audio_import_unsupported",
+      "value": "This audio file could not be imported."
+    },
+    {
+      "name": "audio_deleted",
+      "value": "Recording deleted"
+    },
+    {
+      "name": "audio_rename_title",
+      "value": "Name the recording"
     }
   ]
 }

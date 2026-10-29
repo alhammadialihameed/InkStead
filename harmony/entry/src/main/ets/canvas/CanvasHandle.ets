@@ -20,4 +20,6 @@ export class CanvasHandle {
   /** Fits a whiteboard's content into view. */
   fitContent: () => void = () => {
   };
+  /** A page point as view vp, for positioning overlays (the audio long-press menu). */
+  toView: (x: number, y: number) => number[] = (x: number, y: number) => [x, y];
 }

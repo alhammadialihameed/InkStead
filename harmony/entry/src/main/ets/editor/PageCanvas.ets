@@ -3,7 +3,7 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
-import { InkPoint, PenTool, Rect, StrokeView } from 'libinkstead_ohos.so';
+import { InkPoint, ItemReplay, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
 import { CanvasObject, LayerInfo, RulerPose, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
@@ -45,6 +45,8 @@ const PALM_GUARD_MS = 300;
 /** PEN-05: a two- or three-finger tap must land and lift within this time and move less. */
 const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE_VP = 10;
+/** A finger held still this long is a long press (the audio menu, AUD-02). */
+const LONG_PRESS_MS = 500;
 const DOUBLE_TAP_MS = 300;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 6;
@@ -99,6 +101,20 @@ export struct PageCanvas {
   /** Lasso menu entries the editor handles: 'sticker' and 'link'. */
   onSelectionAction: (action: string) => void = () => {
   };
+  /** A finger tap that hit no link, checkbox or tape; the editor does the audio hit test. */
+  onAudioTap: (x: number, y: number) => void = () => {
+  };
+  /** A finger long press; the editor shows the audio menu. */
+  onAudioLongPress: (x: number, y: number) => void = () => {
+  };
+  /** AUD-03: the dry layer replays these while a recording plays. */
+  @Prop replayActive: boolean = false;
+  @Prop replayRec: string = '';
+  @Prop replayMs: number = 0;
+  @Prop replaySettings: ReplaySettings = { mode: 'follow', followPage: true, futureOpacity: 0.2, highlightMs: 3000,
+    showUntimestamped: true };
+  /** Timestamped strokes, shown with a dotted underline while the panel is open (AUD-02). */
+  @Prop stampedIds: string[] = [];
 
   @State private selectionCount: number = 0;
   @State private pasteAt: number[] = [];
@@ -167,6 +183,7 @@ export struct PageCanvas {
       input.onEmptyTap = (x: number, y: number) => {
         this.pasteAt = canvasClipboard().length > 0 ? [x, y] : [];
       };
+      input.onAudioTap = (x: number, y: number) => this.onAudioTap(x, y);
       input.neighborPage = (direction: number) => c.neighborPageId(direction);
       input.onOpenPage = (pageId: string) => {
         c.openPageById(pageId);
@@ -177,6 +194,9 @@ export struct PageCanvas {
       this.handle.redraw = () => {
         this.layerList = liveLayers(c.canvas.layers);
         this.redrawAll();
+      };
+      this.handle.toView = (x: number, y: number) => {
+        return [x * this.viewScale + this.ox, y * this.viewScale + this.oy];
       };
       this.handle.fitContent = () => {
         this.fitContent();
@@ -617,6 +637,19 @@ export struct PageCanvas {
       env.tape = input.tape;
     }
     env.editing = this.editingId;
+    if (this.replayActive && this.replayRec.length > 0 && c !== undefined && c.page !== undefined) {
+      try {
+        const items: ItemReplay[] = c.page.audioReplay(this.replayRec, this.replayMs, this.replaySettings);
+        const map = new Map<string, ItemReplay>();
+        for (const r of items) {
+          map.set(r.id, r);
+        }
+        env.replay = map;
+      } catch (e) {
+        env.replay = new Map<string, ItemReplay>();
+      }
+    }
+    env.stamped = new Set<string>(this.stampedIds);
     env.drawImage = (ctx: CanvasRenderingContext2D, src: string, x: number, y: number, w: number, h: number,
       crop: number[]): boolean => this.drawImage(ctx, src, x, y, w, h, crop);
     env.unknownLabel = this.unknownLabel;
@@ -1287,8 +1320,12 @@ export struct PageCanvas {
       this.rulerGesture = false;
       return;
     }
-    const quick = Date.now() - this.tapStartMs <= TAP_MAX_MS && !this.tapMoved;
-    if (quick && this.tapMaxFingers === 1 && this.input !== undefined) {
+    const downMs = Date.now() - this.tapStartMs;
+    const quick = downMs <= TAP_MAX_MS && !this.tapMoved;
+    if (this.tapMaxFingers === 1 && !this.tapMoved && downMs >= LONG_PRESS_MS) {
+      const p = this.toPage(touch.x, touch.y);
+      this.onAudioLongPress(p.x, p.y);
+    } else if (quick && this.tapMaxFingers === 1 && this.input !== undefined) {
       const p = this.toPage(touch.x, touch.y);
       this.input.tapReach = TAP_REACH_VP / this.viewScale;
       this.input.fingerTap(p.x, p.y);
