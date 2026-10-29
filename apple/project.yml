@@ -104,6 +104,8 @@ targets:
         # "Not configured in this build". Never commit real values here. See README.md, "Own cloud sync".
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Inkstead shows your appointments on planner pages. They stay in your calendar and are never written into the notebook."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Inkstead saves pages you export to your photo library when you ask it to."
+        # M5: recording while you write (AUD-01).
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Inkstead records lectures and meetings while you write, so you can tap your notes later to hear that moment."
         INKSTEAD_GOOGLE_CLIENT_ID: "${INKSTEAD_GOOGLE_CLIENT_ID}"
         INKSTEAD_GOOGLE_REDIRECT_URI: "${INKSTEAD_GOOGLE_REDIRECT_URI}"
         INKSTEAD_DROPBOX_APP_KEY: "${INKSTEAD_DROPBOX_APP_KEY}"

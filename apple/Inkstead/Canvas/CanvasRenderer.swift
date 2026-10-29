@@ -26,6 +26,8 @@ struct CanvasRenderContext {
     var missingLinks: Set<String> = []
     /// Text boxes being edited are drawn by their editor.
     var editingObject: String?
+    /// Items faded during audio playback (AUD-03), multiplied into their opacity.
+    var replayOpacity: [String: Float] = [:]
 }
 
 enum CanvasItem {
@@ -102,9 +104,15 @@ enum CanvasRenderer {
                 ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             }
             var run: [InkStroke] = []
+            func faded(_ stroke: InkStroke) -> InkStroke {
+                guard let opacity = context.replayOpacity[stroke.id] else { return stroke }
+                var copy = stroke
+                copy.opacity *= opacity
+                return copy
+            }
             func flush() {
-                for stroke in run where stroke.style.tool == .highlighter { drawStroke(stroke, in: ctx, context: context) }
-                for stroke in run where stroke.style.tool != .highlighter { drawStroke(stroke, in: ctx, context: context) }
+                for stroke in run where stroke.style.tool == .highlighter { drawStroke(faded(stroke), in: ctx, context: context) }
+                for stroke in run where stroke.style.tool != .highlighter { drawStroke(faded(stroke), in: ctx, context: context) }
                 run.removeAll(keepingCapacity: true)
             }
             for item in group.items {
@@ -115,7 +123,16 @@ enum CanvasRenderer {
                 case .object(let object):
                     if let clip, !object.bounds.insetBy(dx: -20, dy: -20).intersects(clip) { continue }
                     flush()
-                    drawObject(object, in: ctx, context: context)
+                    if let opacity = context.replayOpacity[object.id] {
+                        ctx.saveGState()
+                        ctx.setAlpha(CGFloat(opacity))
+                        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+                        drawObject(object, in: ctx, context: context)
+                        ctx.endTransparencyLayer()
+                        ctx.restoreGState()
+                    } else {
+                        drawObject(object, in: ctx, context: context)
+                    }
                 }
             }
             flush()
