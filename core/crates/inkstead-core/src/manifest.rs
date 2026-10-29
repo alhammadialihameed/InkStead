@@ -20,7 +20,7 @@
 //! another both apply; two renames of the same item end with one name on
 //! every device.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 use yrs::{Any, In, Map, MapPrelim, MapRef, Out, ReadTxn, Transact};
@@ -412,9 +412,26 @@ impl Manifest {
         out
     }
 
-    /// Marks an asset of the notebook item `id` deleted (a recording in
-    /// the trash, M5): its field holds `{gone: <Unix ms>}` instead of a
-    /// reference.
+    /// Assets of a notebook that were deleted (a recording in the trash,
+    /// M5): their field holds `{gone: <Unix ms>}` instead of a reference,
+    /// so no device gives them a new one or fetches them again.
+    pub(crate) fn gone_assets(&self, id: &ItemId) -> BTreeSet<String> {
+        let txn = self.state.doc.transact();
+        let Some(Out::YMap(m)) = self.entries.get(&txn, id.as_str()) else {
+            return BTreeSet::new();
+        };
+        m.iter(&txn)
+            .filter_map(|(key, value)| {
+                let src = key.strip_prefix(ASSET_PREFIX)?;
+                match value {
+                    Out::Any(Any::Map(map)) if map.contains_key("gone") => Some(src.to_owned()),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    /// Marks an asset of the notebook item `id` deleted.
     pub(crate) fn set_asset_gone(
         &self,
         id: &ItemId,

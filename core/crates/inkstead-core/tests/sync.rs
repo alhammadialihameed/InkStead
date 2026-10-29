@@ -599,6 +599,73 @@ fn recognized_text_travels_as_blobs() {
 
 /// A handwriting block in a note: its page syncs as a document and its
 /// `.svg` as a file, so the note on the other device shows the drawing.
+/// A recording (AUD-01): the stamps of ink drawn while recording reach
+/// the other device at once, the audio after stop as a blob, the metadata
+/// with the notebook; a deleted recording leaves the other device too.
+#[test]
+fn recordings_travel_as_blobs() {
+    use inkstead_core::{Color, InkPoint, NotebookId, StrokeStyle, Tool};
+    let server = start_server();
+    let a = first_device(&server);
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    let summary = a.lib.create_notebook("Lectures").unwrap();
+    let id = NotebookId::parse(&summary.id).unwrap();
+    let book = a.lib.open_notebook_shared(&id).unwrap();
+    let page = book.lock().unwrap().page_summaries()[0].id.clone();
+    let start = a
+        .lib
+        .start_recording(&id, "Week 1", 64_000, Some(&page))
+        .unwrap();
+    {
+        let editor = book.lock().unwrap().open_editor(&page).unwrap();
+        let mut ed = editor.lock().unwrap();
+        let points = (0..20)
+            .map(|i| InkPoint::new(40.0 + 10.0 * f64::from(i), 80.0, i * 8))
+            .collect();
+        ed.add_stroke(
+            StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.0),
+            points,
+        )
+        .unwrap();
+        ed.save().unwrap();
+    }
+    a.lib.sync_now();
+    let inkj = b.root().join(format!("Lectures.ink/{page}.inkj"));
+    wait_until("the stamped stroke on B", 20_000, || {
+        fs::read_to_string(&inkj).is_ok_and(|t| t.contains(&start.id))
+    });
+
+    fs::write(&start.chunk_path, include_bytes!("fixtures/tone.aac")).unwrap();
+    let done = a.lib.stop_recording().unwrap().recording;
+    a.lib.sync_now();
+    let rel = format!("Lectures.ink/audio/{}", done.file);
+    let m4a = fs::read(a.root().join(&rel)).unwrap();
+    let json = b
+        .root()
+        .join(format!("Lectures.ink/audio/{}.json", done.id));
+    wait_until("the recording on B", 30_000, || {
+        fs::read(b.root().join(&rel)).ok() == Some(m4a.clone()) && json.is_file()
+    });
+    let on_b = b.lib.open_notebook(&id).unwrap().recordings();
+    assert_eq!(on_b, vec![done.clone()]);
+
+    a.lib.delete_recording(&id, &done.id, false).unwrap();
+    a.lib.sync_now();
+    wait_until("the recording gone from B", 20_000, || {
+        !b.root().join(&rel).exists() && !json.exists()
+    });
+    settle(&[&a, &b]);
+    assert!(
+        !b.root().join(&rel).exists(),
+        "B fetched the deleted recording again"
+    );
+}
+
 #[test]
 fn handwriting_blocks_reach_the_other_device() {
     use inkstead_core::{Color, InkPoint, StrokeStyle, Tool};
