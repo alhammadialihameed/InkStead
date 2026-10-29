@@ -16,6 +16,10 @@ use crate::util::write_if_changed;
 
 pub const TEXT_FORMAT: &str = "inkstead-text/1";
 pub const OCR_FORMAT: &str = "inkstead-ocr/1";
+/// Added to a file's name for its OCR result.
+pub const OCR_SUFFIX: &str = ".ocr.json";
+/// Added to a page id for its handwriting result.
+pub const TEXT_SUFFIX: &str = ".text.json";
 
 fn is_empty<T>(v: &[T]) -> bool {
     v.is_empty()
@@ -100,7 +104,7 @@ impl TextFile {
 
 /// `Name.ink/p-<ULID>.text.json`.
 pub fn text_path(notebook_dir: &Path, page: &PageId) -> PathBuf {
-    notebook_dir.join(format!("{}.text.json", page.as_str()))
+    notebook_dir.join(format!("{}{TEXT_SUFFIX}", page.as_str()))
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path, format: &str) -> Result<Option<T>> {
@@ -252,7 +256,7 @@ impl OcrFile {
 /// `Chapter3.pdf` → `Chapter3.pdf.ocr.json`.
 pub fn ocr_path(file: &Path) -> PathBuf {
     let mut name = file.file_name().unwrap_or_default().to_os_string();
-    name.push(".ocr.json");
+    name.push(OCR_SUFFIX);
     file.with_file_name(name)
 }
 

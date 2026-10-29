@@ -16,6 +16,7 @@ pub(crate) mod blobs;
 pub(crate) mod cloud;
 pub(crate) mod config;
 pub(crate) mod crypto;
+pub(crate) mod derived;
 pub(crate) mod engine;
 pub(crate) mod http;
 pub(crate) mod lan;
