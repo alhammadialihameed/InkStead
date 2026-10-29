@@ -287,29 +287,91 @@ object CanvasPainter {
         movingMatrix: android.graphics.Matrix?,
         highlighter: Paint,
         eraseLayer: Boolean,
+        replay: ReplayFrame? = null,
     ) {
         val saved = if (layer.opacity < 0.999f) canvas.saveLayerAlpha(null, (layer.opacity * 255).toInt()) else -1
         for (item in layer.items) {
             val id = if (item is RenderStroke) item.view.id else (item as CanvasObject).id
+            val rp = replay?.items?.get(id)
+            if (rp != null && !rp.visible) continue
             val moved = movingMatrix != null && id in movingIds
             if (moved) { canvas.save(); canvas.concat(movingMatrix) }
+            val k = rp?.opacity ?: 1f
+            // Objects fade as a whole; strokes through their paint, which is far cheaper on a full page.
+            val faded = if (item is CanvasObject && k < 0.999f) canvas.saveLayerAlpha(null, (k * 255).toInt().coerceIn(0, 255)) else -1
+            if (rp != null && rp.highlight > 0f && replay != null) drawGlow(canvas, item, rp.highlight, replay.accent, scale)
             when (item) {
-                is RenderStroke -> drawStroke(canvas, item, c, id in hidden, highlighter, eraseLayer, scale)
+                is RenderStroke -> {
+                    val shown = replay?.partial?.get(id)?.let { RenderStroke(item.view, it, item.argb, item.highlighter) } ?: item
+                    drawStroke(canvas, shown, c, id in hidden, highlighter, eraseLayer, scale, k)
+                    if (rp != null && rp.highlight > 0f && replay != null) drawHighlight(canvas, shown, rp, replay.accent, scale)
+                }
                 is CanvasObject -> drawObject(canvas, item, c, scale, density)
             }
+            if (faded >= 0) canvas.restoreToCount(faded)
             if (moved) canvas.restore()
         }
         if (saved >= 0) canvas.restoreToCount(saved)
     }
 
-    fun drawStroke(canvas: Canvas, r: RenderStroke, c: CanvasLayer, faded: Boolean, highlighter: Paint, eraseLayer: Boolean, scale: Float) {
+    /** A faint accent wash behind ink written in the last seconds (Follow, AUD-03). */
+    private fun drawGlow(canvas: Canvas, item: Any, k: Float, accent: Int, scale: Float) {
+        val p = paints.get()!!
+        val pad = 4f
+        val r = when (item) {
+            is RenderStroke -> item.view.bbox.let { RectF(it.x - pad, it.y - pad, it.right + pad, it.bottom + pad) }
+            is CanvasObject -> RectF(item.x - pad, item.y - pad, item.x + item.w + pad, item.y + item.h + pad)
+            else -> return
+        }
+        p.fill.color = alpha(accent, 0.12f * k)
+        canvas.drawRoundRect(r, 6f, 6f, p.fill)
+    }
+
+    /**
+     * Ink being heard draws in the accent color, as strongly as [rp] says; highlighter ink gets
+     * an accent outline instead, so text under it stays readable.
+     */
+    private fun drawHighlight(canvas: Canvas, r: RenderStroke, rp: org.inkstead.app.audio.ItemReplay, accent: Int, scale: Float) {
+        val p = paints.get()!!
+        if (rp.outline || r.highlighter) {
+            p.line.color = alpha(accent, rp.highlight)
+            p.line.strokeWidth = 1.5f / scale
+            canvas.drawPath(r.path, p.line)
+        } else {
+            p.fill.color = alpha(accent, rp.highlight)
+            canvas.drawPath(r.path, p.fill)
+        }
+    }
+
+    /** A dotted line, or a faint wash, under each line of tappable ink (AUD-02). */
+    fun drawTapMarks(canvas: Canvas, marks: TapMarksFrame, scale: Float, density: Float) {
+        val p = paints.get()!!
+        if (marks.glow) {
+            p.fill.color = alpha(marks.accent, 0.08f)
+            for (l in marks.lines) canvas.drawRoundRect(l.left - 4f, l.top - 3f, l.right + 4f, l.bottom + 3f, 6f, 6f, p.fill)
+            return
+        }
+        val w = 1.6f * density / scale
+        p.line.color = alpha(marks.accent, 0.5f)
+        p.line.strokeWidth = w
+        p.line.pathEffect = DashPathEffect(floatArrayOf(0.01f, w * 2.2f), 0f)
+        for (l in marks.lines) {
+            val y = l.bottom + 3f
+            canvas.drawLine(l.left, y, l.right, y, p.line)
+        }
+        p.line.pathEffect = null
+    }
+
+    fun drawStroke(canvas: Canvas, r: RenderStroke, c: CanvasLayer, faded: Boolean, highlighter: Paint, eraseLayer: Boolean, scale: Float, opacity: Float = 1f) {
         val p = paints.get()!!
         val v = r.view
         var color = r.argb
         if (faded) color = alpha(color, 0.25f)
+        if (opacity < 0.999f) color = alpha(color, opacity)
         // A closed shape's fill sits under its outline (PEN-19).
         if (v.fillOutline.size >= 6 && v.fillColor != null) {
-            p.fill.color = if (faded) alpha(InkColor.toArgb(v.fillColor!!), 0.25f) else InkColor.toArgb(v.fillColor!!)
+            val fill = InkColor.toArgb(v.fillColor!!)
+            p.fill.color = alpha(fill, (if (faded) 0.25f else 1f) * opacity)
             canvas.drawPath(SceneRenderer.pathOf(v.fillOutline), p.fill)
         }
         when (v.style.tool) {
