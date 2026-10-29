@@ -25,6 +25,10 @@ final class SmokeUITests: XCTestCase {
         settings.tap()
 
         let about = app.buttons["settings.about"].firstMatch
+        // About is the last row; on shorter screens it starts below the fold.
+        if !about.waitForExistence(timeout: 3) {
+            app.swipeUp()
+        }
         XCTAssertTrue(about.waitForExistence(timeout: 5), "About row not found")
         about.tap()
 
