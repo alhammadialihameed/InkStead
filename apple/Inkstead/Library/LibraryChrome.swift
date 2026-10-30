@@ -53,7 +53,7 @@ private struct LibraryChrome: ViewModifier {
                         if let backend = store.backend {
                             NotebookEditorScreen(
                                 notebook: notebook, library: backend, origin: store.presentedOrigin,
-                                startPageID: store.requestedPageID
+                                startPageID: store.requestedPageID, searchBoxes: store.requestedSearchBoxes
                             ) {
                                 store.closePresented()
                             }
