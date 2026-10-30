@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.core
+
+import java.util.concurrent.ConcurrentHashMap
+import org.inkstead.app.ai.AdapterInfo
+import org.inkstead.app.ai.AiCancel
+import org.inkstead.app.ai.AiChat
+import org.inkstead.app.ai.AiFailure
+import org.inkstead.app.ai.AiFeature
+import org.inkstead.app.ai.AiPlan
+import org.inkstead.app.ai.AiService
+import org.inkstead.app.ai.AiSupport
+import org.inkstead.app.ai.AiValues
+import org.inkstead.app.ai.Anchor
+import org.inkstead.app.ai.AnchorKind
+import org.inkstead.app.ai.AskScope
+import org.inkstead.app.ai.ConsentMode
+import org.inkstead.app.ai.EngineConfig
+import org.inkstead.app.ai.EngineInfo
+import org.inkstead.app.ai.EngineKind
+import org.inkstead.app.ai.ExcludeRules
+import org.inkstead.app.ai.ExcludedItem
+import org.inkstead.app.ai.Finish
+import org.inkstead.app.ai.LogEntry
+import org.inkstead.app.ai.Notice
+import org.inkstead.app.ai.Outcome
+import org.inkstead.app.ai.Part
+import org.inkstead.app.ai.PartStyle
+import org.inkstead.app.ai.Passage
+import org.inkstead.app.ai.SourceKind
+import org.inkstead.app.ai.SummaryFormat
+import org.inkstead.app.ai.Turn
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.core.AiAnchorKind as FfiAnchorKind
+import org.inkstead.core.AiAssistant as FfiAssistant
+import org.inkstead.core.AiCancel as FfiCancel
+import org.inkstead.core.AiChat as FfiChat
+import org.inkstead.core.AiConsentMode as FfiConsent
+import org.inkstead.core.AiDecision as FfiDecision
+import org.inkstead.core.AiEngineConfig as FfiEngineConfig
+import org.inkstead.core.AiEngineInfo as FfiEngineInfo
+import org.inkstead.core.AiEngineKind as FfiEngineKind
+import org.inkstead.core.AiException
+import org.inkstead.core.AiExcludeRules as FfiExcludeRules
+import org.inkstead.core.AiFeature as FfiFeature
+import org.inkstead.core.AiFinish as FfiFinish
+import org.inkstead.core.AiNotice as FfiNotice
+import org.inkstead.core.AiOutcome as FfiOutcome
+import org.inkstead.core.AiPartStyle as FfiPartStyle
+import org.inkstead.core.AiPassage as FfiPassage
+import org.inkstead.core.AiPlan as FfiPlan
+import org.inkstead.core.AiScope as FfiScope
+import org.inkstead.core.AiSettings as FfiSettings
+import org.inkstead.core.AiSourceKind as FfiSourceKind
+import org.inkstead.core.AiStreamObserver
+import org.inkstead.core.AiSummaryFormat as FfiFormat
+import org.inkstead.core.aiKeyId as ffiAiKeyId
+
+/**
+ * The M5 AI API of the bindings (AUD-15 to AUD-17, AUD-20) adapted to [AiSupport]. Compiled
+ * only when the bindings have it; AiBridge loads it by name. One assistant per library.
+ */
+object NativeAi : AiSupport {
+    private val services = ConcurrentHashMap<String, NativeAiService>()
+
+    override fun service(library: InkLibraryHandle): AiService? {
+        val lib = (library as? NativeLibrary)?.lib ?: return null
+        return services.getOrPut(lib.id()) { NativeAiService(lib.aiAssistant()) }
+    }
+}
+
+private fun EngineKind.ffi(): FfiEngineKind = when (this) {
+    EngineKind.Local -> FfiEngineKind.LOCAL
+    EngineKind.System -> FfiEngineKind.SYSTEM
+    EngineKind.OwnKey -> FfiEngineKind.OPENAI_COMPATIBLE
+    EngineKind.OwnServer -> FfiEngineKind.OWN_SERVER
+    EngineKind.Off -> FfiEngineKind.OFF
+}
+
+private fun FfiEngineKind.app(): EngineKind = when (this) {
+    FfiEngineKind.LOCAL -> EngineKind.Local
+    FfiEngineKind.SYSTEM -> EngineKind.System
+    FfiEngineKind.OPENAI_COMPATIBLE -> EngineKind.OwnKey
+    FfiEngineKind.OWN_SERVER -> EngineKind.OwnServer
+    FfiEngineKind.OFF -> EngineKind.Off
+}
+
+private fun AiFeature.ffi(): FfiFeature = when (this) {
+    AiFeature.Summarize -> FfiFeature.SUMMARIZE
+    AiFeature.Ask -> FfiFeature.ASK
+    AiFeature.Quiz -> FfiFeature.QUIZ
+    AiFeature.Transcribe -> FfiFeature.TRANSCRIBE
+}
+
+private fun SummaryFormat.ffi(): FfiFormat = when (this) {
+    SummaryFormat.Short -> FfiFormat.SHORT
+    SummaryFormat.KeyPoints -> FfiFormat.KEY_POINTS
+    SummaryFormat.Detailed -> FfiFormat.DETAILED
+    SummaryFormat.ActionItems -> FfiFormat.ACTION_ITEMS
+}
+
+private fun FfiFormat.app(): SummaryFormat = when (this) {
+    FfiFormat.SHORT -> SummaryFormat.Short
+    FfiFormat.KEY_POINTS -> SummaryFormat.KeyPoints
+    FfiFormat.DETAILED -> SummaryFormat.Detailed
+    FfiFormat.ACTION_ITEMS -> SummaryFormat.ActionItems
+}
+
+private fun AskScope.ffi(): FfiScope = when (this) {
+    AskScope.Note -> FfiScope.NOTE
+    AskScope.Folder -> FfiScope.FOLDER
+    AskScope.Library -> FfiScope.LIBRARY
+}
+
+private fun FfiScope.app(): AskScope = when (this) {
+    FfiScope.NOTE -> AskScope.Note
+    FfiScope.FOLDER -> AskScope.Folder
+    FfiScope.LIBRARY -> AskScope.Library
+}
+
+private fun ConsentMode.ffi(): FfiConsent = when (this) {
+    ConsentMode.Request -> FfiConsent.REQUEST
+    ConsentMode.Session -> FfiConsent.SESSION
+    ConsentMode.Note -> FfiConsent.NOTE
+}
+
+private fun FfiConsent.app(): ConsentMode = when (this) {
+    FfiConsent.REQUEST -> ConsentMode.Request
+    FfiConsent.SESSION -> ConsentMode.Session
+    FfiConsent.NOTE -> ConsentMode.Note
+}
+
+private fun EngineConfig.ffi() = FfiEngineConfig(engine.ffi(), name, baseUrl, model, adapter)
+
+private fun FfiEngineConfig.app() = EngineConfig(engine.app(), name, baseUrl, model, adapter)
+
+private fun FfiEngineInfo.app() = EngineInfo(engine, name, baseUrl, model, external, contextTokens.toInt())
+
+private fun FfiPassage.app(): Passage {
+    val a = anchor
+    val kind = when (a.kind) {
+        FfiAnchorKind.LINE -> AnchorKind.Line
+        FfiAnchorKind.PAGE -> AnchorKind.Page
+        FfiAnchorKind.DOC_PAGE -> AnchorKind.DocPage
+        FfiAnchorKind.TIME -> AnchorKind.Time
+        FfiAnchorKind.SELECTION -> AnchorKind.Selection
+    }
+    val source = when (this.kind) {
+        FfiSourceKind.NOTE -> SourceKind.Note
+        FfiSourceKind.HANDWRITING -> SourceKind.Handwriting
+        FfiSourceKind.PDF -> SourceKind.Pdf
+        FfiSourceKind.OCR -> SourceKind.Ocr
+        FfiSourceKind.TRANSCRIPT -> SourceKind.Transcript
+        FfiSourceKind.SELECTION -> SourceKind.Selection
+    }
+    return Passage(
+        id = id,
+        n = n.toInt(),
+        path = path,
+        kind = source,
+        anchor = Anchor(kind, a.line.toInt(), a.heading, a.pageId, a.page.toInt(), a.recording, a.atMs, a.link),
+        label = label,
+        text = text,
+        tokens = tokens.toInt(),
+        included = included,
+    )
+}
+
+private fun FfiOutcome.app() = Outcome(
+    text = text,
+    parts = parts.map { p ->
+        Part(
+            text = p.text,
+            style = when (p.style) {
+                FfiPartStyle.PARAGRAPH -> PartStyle.Paragraph
+                FfiPartStyle.HEADING -> PartStyle.Heading
+                FfiPartStyle.BULLET -> PartStyle.Bullet
+                FfiPartStyle.TASK -> PartStyle.Task
+            },
+            refs = p.refs.map { it.toInt() },
+        )
+    },
+    sources = sources.map { it.app() },
+    droppedRefs = droppedRefs.toInt(),
+    notFound = notFound,
+    noSource = noSource,
+    finish = when (finish) {
+        FfiFinish.DONE -> Finish.Done
+        FfiFinish.STOPPED -> Finish.Stopped
+        FfiFinish.INTERRUPTED -> Finish.Interrupted
+    },
+    tokensIn = tokensIn.toInt(),
+    tokensOut = tokensOut.toInt(),
+    engine = engine.app(),
+)
+
+/** Runs a core call and turns its error into an [AiFailure]. */
+private inline fun <T> ai(body: () -> T): T =
+    try {
+        body()
+    } catch (e: AiException) {
+        throw when (e) {
+            is AiException.NotAvailable -> AiFailure(AiFailure.Kind.NotAvailable, e.detail)
+            is AiException.Http -> AiFailure(AiFailure.Kind.Http, e.detail, e.status.toInt())
+            is AiException.Network -> AiFailure(AiFailure.Kind.Network, e.detail)
+            is AiException.Blocked -> AiFailure(AiFailure.Kind.Blocked, e.detail)
+            is AiException.NoConsent -> AiFailure(AiFailure.Kind.NoConsent, e.detail)
+            is AiException.NoText -> AiFailure(AiFailure.Kind.NoText, e.detail)
+            is AiException.BadResponse -> AiFailure(AiFailure.Kind.Other, e.detail)
+            is AiException.Invalid -> AiFailure(AiFailure.Kind.Other, e.detail)
+            is AiException.Library -> AiFailure(AiFailure.Kind.Other, e.detail)
+        }
+    }
+
+private class NativePlan(val plan: FfiPlan) : AiPlan {
+    override val engine: EngineInfo get() = plan.engine().app()
+    override val needsConsent: Boolean get() = plan.needsConsent()
+    override val passages: List<Passage> get() = plan.passages().map { it.app() }
+    override val notices: List<Notice>
+        get() = plan.notices().map { n ->
+            when (n) {
+                is FfiNotice.ShortText -> Notice.ShortText
+                is FfiNotice.KeywordsOnly -> Notice.KeywordsOnly
+                is FfiNotice.Excluded -> Notice.Excluded(n.count.toInt())
+                is FfiNotice.InParts -> Notice.InParts(n.parts.toInt())
+            }
+        }
+    override val excluded: List<ExcludedItem> get() = plan.excluded().map { ExcludedItem(it.path, it.tag, it.folder) }
+    override val preview: String get() = plan.preview()
+    override val tokensToSend: Int get() = plan.tokensToSend().toInt()
+
+    override fun setIncluded(id: String, included: Boolean) = plan.setIncluded(id, included)
+}
+
+private class NativeChat : AiChat {
+    val chat = FfiChat()
+
+    override val turns: List<Turn> get() = chat.turns().map { Turn(it.question, it.outcome.app()) }
+
+    override fun clear() = chat.clear()
+}
+
+private class NativeCancel : AiCancel {
+    val token = FfiCancel()
+
+    override fun cancel() = token.cancel()
+}
+
+private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int, Int) -> Unit) : AiStreamObserver {
+    override fun onText(text: String) = onTextBlock(text)
+
+    override fun onPhase(done: UInt, total: UInt) = onPhaseBlock(done.toInt(), total.toInt())
+}
+
+private class NativeAiService(private val assistant: FfiAssistant) : AiService {
+    override val settings: AiValues
+        get() {
+            val s = assistant.settings()
+            return AiValues(
+                consent = s.consent.app(),
+                temperature = s.temperature,
+                contextTokens = s.contextTokens.toInt(),
+                summaryFormat = s.summaryFormat.app(),
+                summaryLanguage = s.summaryLanguage,
+                showSourceRefs = s.showSourceRefs,
+                askScope = s.askScope.app(),
+                askChunks = s.askChunks.toInt(),
+                saveChats = s.saveChats,
+                logContent = s.logContent,
+                logDays = s.logDays.toInt(),
+                privateLocal = s.privateLocal,
+            )
+        }
+
+    override fun setSettings(values: AiValues) = ai {
+        assistant.setSettings(
+            FfiSettings(
+                consent = values.consent.ffi(),
+                temperature = values.temperature,
+                contextTokens = values.contextTokens.toUInt(),
+                summaryFormat = values.summaryFormat.ffi(),
+                summaryLanguage = values.summaryLanguage,
+                showSourceRefs = values.showSourceRefs,
+                askScope = values.askScope.ffi(),
+                askChunks = values.askChunks.toUInt(),
+                saveChats = values.saveChats,
+                logContent = values.logContent,
+                logDays = values.logDays.toUInt(),
+                privateLocal = values.privateLocal,
+            ),
+        )
+    }
+
+    override fun engineConfig(feature: AiFeature?): EngineConfig = assistant.engineConfig(feature?.ffi()).app()
+
+    override fun setEngineConfig(feature: AiFeature?, config: EngineConfig?) = ai {
+        assistant.setEngineConfig(feature?.ffi(), config?.ffi())
+    }
+
+    override fun adapters(): List<AdapterInfo> = assistant.adapters().map { AdapterInfo(it.name, it.label, it.custom, it.embeddings) }
+
+    override val excludeRules: ExcludeRules
+        get() = assistant.excludeRules().let { ExcludeRules(it.tags, it.folders) }
+
+    override fun setExcludeRules(rules: ExcludeRules) = ai { assistant.setExcludeRules(FfiExcludeRules(rules.tags, rules.folders)) }
+
+    override fun setExternalAllowed(allowed: Boolean) = assistant.setExternalAllowed(allowed)
+
+    override val localAvailable: Boolean get() = assistant.localAvailable()
+
+    override fun appBackgrounded() = assistant.appBackgrounded()
+
+    override fun keyId(config: EngineConfig): String = ffiAiKeyId(config.ffi())
+
+    override fun testConnection(config: EngineConfig, key: String?): String = ai { assistant.testConnection(config.ffi(), key) }
+
+    override fun prepareSummary(path: String, pages: IntRange?, format: SummaryFormat?, key: String?): AiPlan = ai {
+        NativePlan(
+            assistant.prepareSummary(
+                path,
+                pages?.first?.coerceAtLeast(0)?.toUInt(),
+                pages?.last?.coerceAtLeast(0)?.toUInt(),
+                format?.ffi(),
+                key,
+            ),
+        )
+    }
+
+    override fun prepareSummaryOfSelection(path: String, text: String, format: SummaryFormat?, key: String?): AiPlan = ai {
+        NativePlan(assistant.prepareSummaryOfSelection(path, text, format?.ffi(), key))
+    }
+
+    override fun newChat(): AiChat = NativeChat()
+
+    override fun prepareAsk(chat: AiChat, question: String, scope: AskScope, path: String, key: String?): AiPlan = ai {
+        val native = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        NativePlan(assistant.prepareAsk(native.chat, question, scope.ffi(), path, key))
+    }
+
+    override fun newCancel(): AiCancel = NativeCancel()
+
+    override fun run(plan: AiPlan, send: Boolean, cancel: AiCancel, onText: (String) -> Unit, onPhase: (Int, Int) -> Unit): Outcome = ai {
+        val p = plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a core plan")
+        val c = cancel as? NativeCancel ?: throw AiFailure(AiFailure.Kind.Other, "not a core cancel")
+        assistant.run(p.plan, if (send) FfiDecision.SEND else FfiDecision.CANCEL, Observer(onText, onPhase), c.token).app()
+    }
+
+    override fun summaryMarkdown(plan: AiPlan, title: String, links: Boolean): String? =
+        (plan as? NativePlan)?.plan?.summaryMarkdown(title, links)
+
+    override fun insertSummary(plan: AiPlan, notePath: String, title: String) = ai {
+        val p = plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a core plan")
+        assistant.insertSummary(p.plan, notePath, title)
+    }
+
+    override fun summaryNote(plan: AiPlan, sourcePath: String, title: String): String = ai {
+        val p = plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a core plan")
+        assistant.summaryNote(p.plan, sourcePath, title)
+    }
+
+    override fun saveChat(chat: AiChat, title: String, notFound: String): String = ai {
+        val c = chat as? NativeChat ?: throw AiFailure(AiFailure.Kind.Other, "not a core chat")
+        assistant.saveChat(c.chat, title, notFound)
+    }
+
+    override fun logEntries(): List<LogEntry> = assistant.logEntries().map {
+        LogEntry(
+            time = it.time,
+            timeMs = it.timeMs,
+            connection = it.connection,
+            url = it.url,
+            feature = it.feature,
+            tokensIn = it.tokensIn?.toInt(),
+            tokensOut = it.tokensOut?.toInt(),
+            audioSeconds = it.audioSeconds?.toInt(),
+            bytes = it.bytes?.toLong(),
+            sources = it.sources,
+            status = it.status,
+            model = it.model,
+            content = it.content,
+        )
+    }
+
+    override fun clearLog() = ai { assistant.clearLog() }
+}
