@@ -17,7 +17,8 @@ import {
   Rect,
   ReplayMode,
   ReplaySettings,
-  StampedItem
+  StampedItem,
+  AiPassage
 } from 'libinkstead_ohos.so';
 import {
   CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
@@ -40,6 +41,9 @@ import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
+import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
+import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
@@ -164,6 +168,9 @@ export struct NotebookEditor {
   /** sticker, link, linkedFrom, pdf, table or calendar */
   @State sheet: string = '';
   @State sheetOpen: boolean = false;
+  /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
+  @State aiSheet: boolean = false;
+  @State aiMode: string = 'summary';
   @State backlinks: LinkRef[] = [];
   /** layer, outline, outlineAdd or sticker: the name prompt that is open. */
   @State prompt: string = '';
@@ -942,6 +949,43 @@ export struct NotebookEditor {
         this.sheet = '';
       }
     })
+    .bindSheet($$this.aiSheet, this.aiSheetContent(), {
+      height: SheetSize.LARGE,
+      dragBar: true,
+      backgroundColor: this.c().surfaceRaised,
+      onDisappear: () => {
+        this.aiSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  aiSheetContent() {
+    Scroll() {
+      AiPanel({
+        mode: this.aiMode,
+        path: this.notebookPath,
+        folder: parentOf(this.notebookPath),
+        canInsert: false,
+        onOpen: (p: AiPassage) => {
+          this.aiSheet = false;
+          const t: SourceTarget = targetOf(p);
+          this.openPath(t.path, t.pageId);
+        },
+        onClose: () => {
+          this.aiSheet = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .align(Alignment.Top)
+  }
+
+  private openAi(mode: string): void {
+    this.controller?.saveNow();
+    this.aiMode = mode;
+    this.aiSheet = true;
   }
 
   // Title bar: back, sidebar, context line and title; undo, redo, bookmark, insert, add page, more.
@@ -1105,6 +1149,14 @@ export struct NotebookEditor {
         }
         MenuItem({ content: $r('app.string.export_pdf') })
           .onClick(() => this.openSheet('pdf'))
+      }
+      if (this.notebookPath.length > 0 && aiIsOn(aiOf(this.library))) {
+        MenuItem({ content: $r('app.string.ai_summarize') })
+          .onClick(() => this.openAi('summary'))
+          .id('aiSummarize')
+        MenuItem({ content: $r('app.string.ai_ask_notebook') })
+          .onClick(() => this.openAi('ask'))
+          .id('aiAsk')
       }
       MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
         this.fingerItem($r('app.string.finger_auto'), 'auto')
