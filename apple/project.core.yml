@@ -25,6 +25,11 @@ targets:
     dependencies:
       - framework: Frameworks/InksteadFFI.xcframework
         embed: false
+      # whisper.cpp, built into the core with INKSTEAD_WHISPER=1 (AUD-08), is C++
+      # and runs on Metal with Accelerate on the CPU. Without it these go unused.
+      - sdk: libc++.tbd
+      - sdk: Metal.framework
+      - sdk: Accelerate.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.core
