@@ -27,6 +27,7 @@ import { IntentOutcome, runIntent } from '../capture/IntentRouter';
 import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
+import { SpeechCenter } from '../speech/SpeechCenter';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -77,6 +78,10 @@ struct Index {
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));
+    }
+    // AUD-07: the same for voice notes; then the transcription queue starts.
+    if (SpeechCenter.repair(getContext(this), appLibrary(getContext(this))) > 0) {
+      this.toast($r('app.string.voice_repaired'));
     }
     if (this.intent.length > 0) {
       this.onIntent();
