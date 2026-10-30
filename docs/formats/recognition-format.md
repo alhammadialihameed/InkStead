@@ -107,3 +107,18 @@ Image engines get the strokes drawn by the core, so every platform feeds the sam
 ## Sync
 
 Both files travel as blobs, like notebook assets (see [sync-client.md](sync-client.md)), so other devices do not have to recognize the same page again. They do not go into the notebook CRDT.
+
+## Search
+
+The search index (AUD-14) reads these files, the text of PDFs and the WebVTT transcripts of AUD-08 and keeps nothing else, so it can always be rebuilt without recognizing again (`core/crates/inkstead-core/src/index/sources.rs`):
+
+| Source | Read from | A hit has |
+|---|---|---|
+| `handwriting` | `Name.ink/p-<ULID>.text.json`; handwriting on a PDF from `File.pdf.ink/p-doc-…-NNNNN.text.json` | the page (from 0) and page id, the boxes of the matched words |
+| `scan` | `File.pdf.ocr.json`, `photo.jpg.ocr.json`, `Name.ink/assets/<file>.ocr.json` | the PDF page or the image, the word boxes (pt for a PDF, px for an image) |
+| `pdf` | the PDF's own text, in builds with PDFium | the page, the word boxes |
+| `transcript` | `Name.ink/audio/r_<ULID>.vtt`; `<stem>.vtt` next to an audio file (voice notes) | the recording id (in a notebook), when the first matched word was said, the cue's end and speaker |
+
+Each page, scanned page, PDF page or transcript cue is one piece of text. Words are compared folded (case, accents, Arabic harakat and letter variants, as for typed text). A word's `alt` readings are searched too, at a lower weight; a hit found that way, or through a word inside a longer word ("kern" in "celkern"), is marked as a likely reading. Word times in a transcript come from its inline timestamps (`<00:12:34.300>`); without them every word has the cue's start. Speakers come from `<v Name>`.
+
+A notebook page counts as "still being recognized" while it has ink and no `.text.json`, or one older than the page whose `inkHash` no longer matches.

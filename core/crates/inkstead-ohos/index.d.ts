@@ -1523,6 +1523,433 @@ export const audioTimeLink: (notebookPath: string, rec: string, ext: string, atM
 export const parseAudioTimeLink: (link: string) => TimeLink | null;
 export const followPage: (moments: PageMoment[], tMs: number) => string | null;
 // --- end M5 ---
+
+// --- M5 speech ---
+// Voice notes (AUD-07), transcription on the device (AUD-08), speech models (AUD-09), speakers
+// (AUD-10) and transcripts (AUD-11). Recordings are named by their library path:
+// 'Courses/Biology.ink/audio/r_….m4a' or 'Voice notes/audio/2026-10-25 091402.m4a'. Times are
+// milliseconds within the recording. The speech engine is the core's own whisper.cpp (built with
+// the 'whisper' feature); runSpeechJob, downloadSpeechModel and refreshSpeechManifest run on a
+// worker thread and return Promises. Methods throw an Error with a readable message.
+
+export interface VoiceConversation {
+  /** Library path of the conversation's Markdown note. */
+  path: string;
+  title: string;
+  messages: number;
+  /** Newest message, Unix ms (0 when empty). */
+  lastMs: number;
+}
+
+export type VoiceMessageKind = 'voice' | 'text' | 'photo';
+
+export type TranscriptState =
+  'notstarted' | 'queued' | 'running' | 'waitingmodel' | 'paused' | 'nospeech' | 'done' | 'failed';
+
+export interface VoiceMessage {
+  id: string;
+  kind: VoiceMessageKind;
+  /** Unix ms. */
+  atMs: number;
+  /** The local time when it was made, 'Oct 25, 2026, 09:14'. */
+  heading: string;
+  audioPath: string | null;
+  photoPath: string | null;
+  durationMs: number;
+  lang: string;
+  model: string;
+  /** The transcript, the typed text or the caption. */
+  text: string;
+  transcript: TranscriptState;
+  /** Audio transcribed so far. */
+  doneMs: number;
+  /** Why transcription failed. */
+  message: string;
+}
+
+export interface VoiceNoteStart {
+  id: string;
+  /** Write ADTS-AAC frames here (AAC-LC, mono), as for a notebook recording. */
+  chunkPath: string;
+}
+
+export interface TranscriptWord {
+  text: string;
+  atMs: number;
+  /** 0 to 1. */
+  conf: number;
+  /** Under 0.5: a dotted underline. */
+  lowConfidence: boolean;
+}
+
+export interface TranscriptCue {
+  index: number;
+  startMs: number;
+  endMs: number;
+  /** Speaker key ('S1', ...), null when speakers are not labelled. */
+  speaker: string | null;
+  speakerName: string | null;
+  lang: string | null;
+  /** Word times spread evenly, not measured. */
+  approximate: boolean;
+  /** Starts a paragraph (a pause or a change of speaker). */
+  newParagraph: boolean;
+  words: TranscriptWord[];
+}
+
+export interface TranscriptSpeaker {
+  key: string;
+  name: string;
+}
+
+export interface TranscriptInfo {
+  audioPath: string;
+  /** 'local' or 'api:<connection>'. */
+  engine: string;
+  model: string;
+  lang: string;
+  created: string;
+  /** False while it is being made; doneMs tells how far. */
+  complete: boolean;
+  doneMs: number;
+  durationMs: number;
+  cues: TranscriptCue[];
+  speakers: TranscriptSpeaker[];
+  /** Segments left out as likely repetition loops. */
+  filtered: number;
+}
+
+export interface TranscriptMatch {
+  cue: number;
+  word: number;
+  len: number;
+  atMs: number;
+}
+
+export type TranscriptFormat = 'markdown' | 'text' | 'webvtt' | 'srt';
+
+export type SpeechJobState =
+  'queued' | 'waitingmodel' | 'running' | 'paused' | 'done' | 'nospeech' | 'failed';
+
+export interface SpeechJobOptions {
+  /** 'auto' or a Whisper language code. */
+  lang: string;
+  /** Model id; '' for the default (small-q5_1). */
+  model: string;
+  translate: boolean;
+  /** "Use vocabulary from the note". */
+  vocabulary: boolean;
+  /** "Identify speakers". */
+  speakers: boolean;
+  /** 0 for automatic. */
+  speakerCount: number;
+  /** 0 for automatic. */
+  threads: number;
+  /** Only label the speakers of the transcript there is. */
+  speakersOnly: boolean;
+  /** "Transcribe again". */
+  again: boolean;
+}
+
+export interface SpeechJob {
+  id: string;
+  audioPath: string;
+  state: SpeechJobState;
+  doneMs: number;
+  durationMs: number;
+  message: string;
+  user: boolean;
+  options: SpeechJobOptions;
+}
+
+export interface SpeechJobInput {
+  /** The recording to decode. */
+  audioFile: string;
+  /** Write 16 kHz mono signed 16-bit little-endian PCM here, no header. */
+  pcmFile: string;
+  fromMs: number;
+  sampleRate: number;
+}
+
+export type SpeechModelTier = 'veryfast' | 'fast' | 'standard' | 'accurate' | 'veryaccurate' | 'english';
+
+export interface SpeechModel {
+  id: string;
+  tier: SpeechModelTier;
+  file: string;
+  /** Approximate download size and memory use. */
+  sizeMb: number;
+  ramMb: number;
+  englishOnly: boolean;
+  recommended: boolean;
+  /** The device has enough memory for it. */
+  fits: boolean;
+  /** In the verified model list, so it can be downloaded. */
+  available: boolean;
+  installed: boolean;
+  downloadBytes: number;
+  version: string | null;
+  newerVersion: string | null;
+  lastUsedMs: number;
+  /** Unused for 90 days: suggest deleting it. */
+  unused: boolean;
+  license: string;
+}
+
+export type ModelDownloadState = 'downloading' | 'verifying' | 'done' | 'stopped' | 'failed';
+
+export interface ModelDownload {
+  id: string;
+  bytes: number;
+  total: number;
+  state: ModelDownloadState;
+  message: string;
+}
+
+export interface TimeRange {
+  fromMs: number;
+  toMs: number;
+}
+
+export interface InkLibrary {
+  /** The Inbox, made the first time. Returns its path. */
+  voiceInbox(): string;
+  /** Inbox first, then the most recent. */
+  voiceConversations(): VoiceConversation[];
+  createVoiceConversation(title: string): VoiceConversation;
+  /** Oldest first. */
+  voiceMessages(conversation: string): VoiceMessage[];
+  /** One recording per device, notebook recording or voice note. */
+  startVoiceNote(conversation: string): VoiceNoteStart;
+  /** Close the chunk file first. Null for a note under half a second. */
+  finishVoiceNote(): VoiceMessage | null;
+  cancelVoiceNote(): void;
+  voiceNoteRecording(): boolean;
+  /** At launch, with repairRecordings. */
+  repairVoiceNotes(): VoiceMessage[];
+  addVoiceText(conversation: string, text: string): VoiceMessage;
+  /** Copies the picture into 'Voice notes/photos/'. */
+  addVoicePhoto(conversation: string, sourcePath: string, caption: string): VoiceMessage;
+  /** "Edit transcript" (or the text or caption); word times stay. */
+  editVoiceMessage(conversation: string, id: string, text: string): VoiceMessage;
+  /** Its audio or picture goes to the trash. */
+  deleteVoiceMessage(conversation: string, id: string): void;
+  /** "Move to note": to the end of notePath, or of a new note named newTitle when null. */
+  moveVoiceMessage(conversation: string, id: string, notePath: string | null, newTitle: string): string;
+
+  /** pauseMs: a new paragraph after a longer pause (1000, 2000 or 4000). */
+  transcript(audioPath: string, pauseMs: number): TranscriptInfo | null;
+  editTranscriptCue(audioPath: string, cue: number, text: string, pauseMs: number): TranscriptInfo;
+  /** An empty name goes back to 'Speaker 1'. */
+  renameTranscriptSpeaker(audioPath: string, key: string, name: string, pauseMs: number): TranscriptInfo;
+  /** An empty key makes a new speaker. */
+  assignTranscriptSpeaker(audioPath: string, cue: number, key: string, pauseMs: number): TranscriptInfo;
+  searchTranscript(audioPath: string, query: string): TranscriptMatch[];
+  exportTranscript(audioPath: string, format: TranscriptFormat, pauseMs: number): string;
+  deleteTranscript(audioPath: string): void;
+
+  /** user: started by the user, goes first. */
+  queueTranscription(audioPath: string, options: SpeechJobOptions, user: boolean): SpeechJob;
+  speechJobs(): SpeechJob[];
+  speechJobFor(audioPath: string): SpeechJob | null;
+  /** Null while paused or when nothing can run. */
+  nextSpeechJob(): SpeechJob | null;
+  /** Where to write the decoded audio before runSpeechJob. */
+  speechJobInput(id: string): SpeechJobInput;
+  /** Rejects when the audio was not decoded; resolves to the job as it ended otherwise. */
+  runSpeechJob(id: string): Promise<SpeechJob>;
+  /** Heat or low battery: the running job stops after its piece. */
+  pauseSpeechJobs(): void;
+  resumeSpeechJobs(): void;
+  speechJobsPaused(): boolean;
+  cancelSpeechJob(id: string): void;
+
+  /** ramMb: the device's memory, 0 when not known. */
+  speechModels(ramMb: number): SpeechModel[];
+  /** Fetches the signed model list; resolves to its version. */
+  refreshSpeechManifest(baseUrl: string | null): Promise<number>;
+  setSpeechManifest(json: string, signature: string): number;
+  /** Downloads, checks and installs a model, going on from a partial download; resolves to its size. */
+  downloadSpeechModel(id: string, ramMb: number, baseUrl: string | null): Promise<number>;
+  installSpeechModel(id: string, path: string): void;
+  speechModelDownload(id: string): ModelDownload | null;
+  /** Pauses a download; the next one goes on from there. */
+  stopSpeechModelDownload(id: string): void;
+  deleteSpeechModel(id: string): void;
+  speechModelsDir(): string;
+}
+
+export interface InkPage {
+  /** When the items ids were written in recording rec (a lasso highlights what was said). */
+  transcriptRange(ids: string[], rec: string): TimeRange | null;
+}
+
+export const speechEngineBuiltIn: () => boolean;
+/** The three models suggested for the device, best first. */
+export const recommendedSpeechModels: (ramMb: number) => string[];
+export const smallerSpeechModel: (id: string, ramMb: number) => string | null;
+// --- end M5 speech ---
+
+// --- M5: search in handwriting and transcripts (AUD-14), math (AUD-18) and graphs (AUD-19) ---
+
+/** Where a hit was found: an item's name, typed text, handwriting, a scan, PDF text or speech. */
+export type HitSource = 'title' | 'text' | 'handwriting' | 'scan' | 'pdf' | 'transcript';
+
+/**
+ * One hit; matches in snippet sit between U+0002 and U+0003. page counts from 0; pageId opens a
+ * notebook page; target is a recording id (r_...) or a notebook image (assets/...); atMs is when
+ * the first matched word was said; boxes are the matched words on the page in pt (px for an image);
+ * likely means found through another reading of a word or inside a longer word.
+ */
+export interface SourceHit {
+  path: string;
+  title: string;
+  kind: ItemKind;
+  source: HitSource;
+  snippet: string;
+  line: number;
+  page?: number;
+  pageId?: string;
+  target?: string;
+  atMs?: number;
+  endMs?: number;
+  speaker?: string;
+  boxes: Rect[];
+  likely: boolean;
+}
+
+/** pendingPages: notebook pages with ink that are not recognized yet. */
+export interface SearchResults {
+  hits: SourceHit[];
+  pendingPages: number;
+}
+
+export interface InkLibrary {
+  /** Typed text, names, handwriting, scans, PDF text and transcripts; in:handwriting, in:scan,
+   *  in:pdf, in:audio, in:text and in:title pick one source. Best first. */
+  searchAll(query: string, limit: number): SearchResults;
+  /** "Search this book": the hits in one notebook, PDF or file, in page order. */
+  searchIn(path: string, query: string, limit: number): SearchResults;
+  /** Call after writing a .text.json, .ocr.json or .vtt; path may be that file. */
+  refreshSearchSources(path: string): void;
+  searchPendingPages(): number;
+}
+
+/** separator: '.', ',' or the Arabic decimal separator. */
+export interface MathSettings {
+  decimals: number;
+  degrees: boolean;
+  separator: string;
+}
+
+/** code: syntax, unsupported, unknowns, too-many-unknowns, no-unknown, undefined, no-solution,
+ *  always-true. detail is English. */
+export interface MathFailure {
+  code: string;
+  detail: string;
+}
+
+export interface MathAnswer {
+  value: number;
+  text: string;
+  latex: string;
+  error?: MathFailure;
+}
+
+export interface MathSolution {
+  variable: string;
+  values: number[];
+  texts: string[];
+  exact: boolean;
+  error?: MathFailure;
+}
+
+export interface MathText {
+  text: string;
+  error?: MathFailure;
+}
+
+export interface MathAbilities {
+  evaluate: boolean;
+  solve: boolean;
+  graph: boolean;
+  unknowns: string[];
+  error?: MathFailure;
+}
+
+/** A recognized word from TextRecognition.finish. */
+export interface MathWord {
+  text: string;
+  alt: string[];
+  conf: number;
+}
+
+export interface MathCandidate {
+  latex: string;
+  conf: number;
+}
+
+/** candidates: best guess first, then up to two alternatives. */
+export interface MathRecognition {
+  candidates: MathCandidate[];
+  engine: string;
+  fromText: boolean;
+}
+
+export interface GraphPoint {
+  x: number;
+  y: number;
+}
+
+/** segments: polylines [x0, y0, x1, y1, ...] in graph coordinates, drawn one by one; points: table
+ *  points; style: solid, dashed or dotted; error: why the series is empty. */
+export interface GraphCurve {
+  segments: number[][];
+  points: number[];
+  color: string;
+  style: string;
+  error?: string;
+  label: string;
+}
+
+export interface GraphPlot {
+  xmin: number;
+  xmax: number;
+  ymin: number;
+  ymax: number;
+  xTicks: number[];
+  yTicks: number[];
+  curves: GraphCurve[];
+}
+
+/** kind: zero, minimum, maximum or intersection. */
+export interface GraphFeature {
+  kind: string;
+  x: number;
+  y: number;
+  series: number;
+  other?: number;
+}
+
+export const mathEvaluate: (formula: string, settings: MathSettings) => MathAnswer;
+export const mathSolve: (formula: string, settings: MathSettings, from: number, to: number) => MathSolution;
+export const mathLatex: (formula: string, settings: MathSettings) => MathText;
+export const mathDisplayText: (formula: string, settings: MathSettings) => MathText;
+export const mathAbilities: (formula: string, settings: MathSettings) => MathAbilities;
+export const mathFormatNumber: (value: number, settings: MathSettings) => string;
+/** False for now: handwritten formulas are read through the text recognizer and mathFromWords. */
+export const mathEngineAvailable: () => boolean;
+export const mathObjectJson: (latex: string, x: number, y: number, fromStrokes: string[]) => string;
+export const mathFromWords: (words: MathWord[], engine: string, settings: MathSettings) => MathRecognition;
+export const graphPlot: (objectJson: string, widthPx: number, heightPx: number, settings: MathSettings) => GraphPlot;
+export const graphFeatures: (objectJson: string, settings: MathSettings) => GraphFeature[];
+export const graphTrace: (objectJson: string, series: number, x: number, y: number,
+  settings: MathSettings) => GraphPoint | null;
+export const graphObjectJson: (exprs: string[], x: number, y: number, settings: MathSettings) => string;
+export const graphSeriesPatch: (objectJson: string, exprs: string[], settings: MathSettings) => string;
+export const graphParameters: (exprs: string[], settings: MathSettings) => string[];
+// --- end M5 search and math ---
+
 // --- M5 AI ---
 // Summaries, questions, consent and the AI log (AUD-15 to AUD-17, AUD-20). Prepare a plan, show
 // the consent sheet from it when needsConsent, then run it. The API key comes from the Asset Store
