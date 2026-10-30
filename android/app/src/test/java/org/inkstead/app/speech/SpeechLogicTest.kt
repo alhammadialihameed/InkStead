@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.speech
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+class SpeechLogicTest {
+    private fun w(text: String, at: Long, conf: Float = 0.9f) = TranscriptWord(text, at, conf, conf < 0.5f)
+
+    private val cues = listOf(
+        TranscriptCue(0, 0, 1_500, null, null, null, false, true, listOf(w("Goedemorgen", 0), w("allemaal", 800, 0.3f))),
+        TranscriptCue(1, 1_600, 2_400, null, null, null, false, false, listOf(w("vandaag", 1_600))),
+        TranscriptCue(2, 3_000, 5_000, "S1", "Speaker 1", "ar", false, true, listOf(w("صباح", 3_000), w("الخير", 3_600))),
+    )
+
+    @Test
+    fun plainTextKeepsParagraphs() {
+        assertEquals("Goedemorgen allemaal vandaag\n\nصباح الخير", SpeechLogic.plainText(cues))
+    }
+
+    @Test
+    fun positionIsTheLastWordStartedSoFar() {
+        assertNull(SpeechLogic.position(cues.drop(2), 100))
+        assertEquals(0 to 1, SpeechLogic.position(cues, 900))
+        assertEquals(1 to 0, SpeechLogic.position(cues, 2_000))
+        assertEquals(2 to 1, SpeechLogic.position(cues, 9_000))
+    }
+
+    @Test
+    fun wordsBetweenALassoStretch() {
+        assertEquals(listOf("allemaal", "vandaag", "صباح"), SpeechLogic.wordsBetween(cues, 700, 3_100).map { it.text })
+        assertTrue(SpeechLogic.wordsBetween(cues, 6_000, 7_000).isEmpty())
+    }
+
+    @Test
+    fun paragraphsSplitOnNewParagraphCues() {
+        assertEquals(listOf(0..1, 2..2), SpeechLogic.paragraphs(cues))
+        assertTrue(SpeechLogic.paragraphs(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun directionFollowsTheFirstStrongCharacter() {
+        assertTrue(SpeechLogic.isRtl("صباح الخير, Ali"))
+        assertFalse(SpeechLogic.isRtl("12 Goedemorgen صباح"))
+        assertFalse(SpeechLogic.isRtl("123"))
+    }
+
+    private fun message(id: String, atMs: Long) = VoiceMessage(id, VoiceMessageKind.Text, atMs, "", null, null, 0, "", "", id, TranscriptState.NotStarted, 0, "")
+
+    @Test
+    fun messagesAreGroupedByLocalDay() {
+        val day = LocalDate.of(2026, 10, 25).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val days = SpeechLogic.days(listOf(message("b", day + 3_600_000), message("c", day + 86_400_000), message("a", day)), ZoneId.of("UTC"))
+        assertEquals(2, days.size)
+        assertEquals(LocalDate.of(2026, 10, 25), days[0].first)
+        assertEquals(listOf("a", "b"), days[0].second.map { it.id })
+        assertEquals(listOf("c"), days[1].second.map { it.id })
+    }
+
+    @Test
+    fun slidingCancelsOrLocks() {
+        assertEquals(SpeechLogic.Press.Keep, SpeechLogic.press(-40f, -20f, rtl = false))
+        assertEquals(SpeechLogic.Press.Cancel, SpeechLogic.press(-120f, 0f, rtl = false))
+        assertEquals(SpeechLogic.Press.Lock, SpeechLogic.press(0f, -80f, rtl = false))
+        // In right-to-left the start is on the right: sliding right cancels.
+        assertEquals(SpeechLogic.Press.Cancel, SpeechLogic.press(120f, 0f, rtl = true))
+        assertEquals(SpeechLogic.Press.Keep, SpeechLogic.press(-120f, 0f, rtl = true))
+    }
+
+    private fun model(id: String, recommended: Boolean, installed: Boolean) =
+        SpeechModel(id, SpeechModelTier.Standard, "ggml-$id.bin", 190, 700, false, recommended, true, true, installed, 0, null, null, 0, false, "MIT")
+
+    @Test
+    fun defaultModelPrefersAnInstalledRecommendedOne() {
+        val models = listOf(model("tiny", true, false), model("small", true, true), model("large", false, true))
+        assertEquals("small", SpeechLogic.effectiveModel("", models))
+        assertEquals("large", SpeechLogic.effectiveModel("large", models))
+        assertEquals("tiny", SpeechLogic.effectiveModel("", models.map { it.copy(installed = false) }))
+        assertEquals("", SpeechLogic.effectiveModel("", emptyList()))
+    }
+
+    @Test
+    fun resampleAndDownmix() {
+        val stereo = shortArrayOf(100, 300, -100, -300)
+        assertEquals(listOf<Short>(200, -200), SpeechLogic.downmix(stereo, 2).toList())
+        val second = ShortArray(48_000) { 1000 }
+        val out = SpeechLogic.resample(second, 48_000, 16_000)
+        assertEquals(16_000, out.size)
+        assertTrue(out.all { it.toInt() == 1000 })
+        assertEquals(3, SpeechLogic.resample(shortArrayOf(1, 2, 3), 16_000, 16_000).size)
+    }
+
+    @Test
+    fun exportNamesAndTaskText() {
+        assertEquals("Lecture 3 - cells.vtt", SpeechLogic.exportName("Lecture 3 - cells", TranscriptFormat.WebVtt))
+        assertEquals("a b.md", SpeechLogic.exportName("a/b", TranscriptFormat.Markdown))
+        assertEquals("Transcript.txt", SpeechLogic.exportName("  ", TranscriptFormat.Text))
+        assertEquals("Buy milk tomorrow", SpeechLogic.taskText(message("Buy milk\ntomorrow ", 0)))
+    }
+
+    @Test
+    fun settingsMakeJobOptions() {
+        val s = SpeechSettings(language = "nl", model = "small-q5_1", translate = true)
+        val o = s.jobOptions(again = true)
+        assertEquals("nl", o.lang)
+        assertEquals("small-q5_1", o.model)
+        assertTrue(o.translate && o.again)
+        assertEquals("ar", s.jobOptions(lang = "ar").lang)
+        assertEquals(2_000L, SpeechSettings().pauseMs)
+    }
+
+    @Test
+    fun missingAdapterMeansNoSpeech() {
+        assertNull(SpeechBridge.load("org.inkstead.app.core.NoSuchSpeech"))
+        assertNull(SpeechBridge.load("java.lang.String"))
+    }
+
+    @Test
+    fun notebookRecordingPaths() {
+        val rec = org.inkstead.app.audio.Recording(id = "r_1", title = "Lecture", file = "r_1.m4a", started = "", durationMs = 1)
+        assertEquals("Courses/Biology.ink/audio/r_1.m4a", audioLibraryPath("Courses/Biology.ink", rec))
+        assertEquals("audio/r_1.m4a", audioLibraryPath("", rec))
+    }
+}

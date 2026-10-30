@@ -80,6 +80,44 @@ val hasAudioBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M5 speech API (voice notes, the transcription queue,
+ * transcripts and speech models). NativeSpeech then compiles; without it Voice notes shows its
+ * placeholder (SpeechBridge.support is null).
+ */
+val hasSpeechBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("voiceInbox", "startVoiceNote", "runSpeechJob", "speechModels", "transcriptRange").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M5 search and math API (search in handwriting, scans,
+ * PDF text and transcripts; formulas and graphs). NativeSearchMath then compiles; without it
+ * search finds typed text only and the formula and graph tools stay hidden.
+ */
+val hasSearchMathBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("searchAll", "refreshSearchSources", "mathEvaluate", "mathSolve", "graphPlot", "graphTrace").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry the M5 AI API (engines, summaries, questions, consent and
+ * the AI log). NativeAi then compiles; without it the app has no AI (AiBridge.support is null).
+ */
+val hasAiBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("aiAssistant", "prepareSummary", "prepareAsk", "aiKeyId").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -155,6 +193,12 @@ android {
             if (hasCanvasBindings) kotlin.directories += "src/nativecanvas/kotlin"
             // NativeAudio adapts the M5 audio API (AudioBridge loads it by name).
             if (hasAudioBindings) kotlin.directories += "src/nativeaudio/kotlin"
+            // NativeSpeech adapts the M5 speech API (SpeechBridge loads it by name).
+            if (hasSpeechBindings) kotlin.directories += "src/nativespeech/kotlin"
+            // NativeSourceSearch and NativeMath adapt the M5 search and math API (SearchMathBridge).
+            if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
+            // NativeAi adapts the M5 AI API (AiBridge loads it by name).
+            if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

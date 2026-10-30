@@ -1789,3 +1789,347 @@ export const speechEngineBuiltIn: () => boolean;
 export const recommendedSpeechModels: (ramMb: number) => string[];
 export const smallerSpeechModel: (id: string, ramMb: number) => string | null;
 // --- end M5 speech ---
+
+// --- M5: search in handwriting and transcripts (AUD-14), math (AUD-18) and graphs (AUD-19) ---
+
+/** Where a hit was found: an item's name, typed text, handwriting, a scan, PDF text or speech. */
+export type HitSource = 'title' | 'text' | 'handwriting' | 'scan' | 'pdf' | 'transcript';
+
+/**
+ * One hit; matches in snippet sit between U+0002 and U+0003. page counts from 0; pageId opens a
+ * notebook page; target is a recording id (r_...) or a notebook image (assets/...); atMs is when
+ * the first matched word was said; boxes are the matched words on the page in pt (px for an image);
+ * likely means found through another reading of a word or inside a longer word.
+ */
+export interface SourceHit {
+  path: string;
+  title: string;
+  kind: ItemKind;
+  source: HitSource;
+  snippet: string;
+  line: number;
+  page?: number;
+  pageId?: string;
+  target?: string;
+  atMs?: number;
+  endMs?: number;
+  speaker?: string;
+  boxes: Rect[];
+  likely: boolean;
+}
+
+/** pendingPages: notebook pages with ink that are not recognized yet. */
+export interface SearchResults {
+  hits: SourceHit[];
+  pendingPages: number;
+}
+
+export interface InkLibrary {
+  /** Typed text, names, handwriting, scans, PDF text and transcripts; in:handwriting, in:scan,
+   *  in:pdf, in:audio, in:text and in:title pick one source. Best first. */
+  searchAll(query: string, limit: number): SearchResults;
+  /** "Search this book": the hits in one notebook, PDF or file, in page order. */
+  searchIn(path: string, query: string, limit: number): SearchResults;
+  /** Call after writing a .text.json, .ocr.json or .vtt; path may be that file. */
+  refreshSearchSources(path: string): void;
+  searchPendingPages(): number;
+}
+
+/** separator: '.', ',' or the Arabic decimal separator. */
+export interface MathSettings {
+  decimals: number;
+  degrees: boolean;
+  separator: string;
+}
+
+/** code: syntax, unsupported, unknowns, too-many-unknowns, no-unknown, undefined, no-solution,
+ *  always-true. detail is English. */
+export interface MathFailure {
+  code: string;
+  detail: string;
+}
+
+export interface MathAnswer {
+  value: number;
+  text: string;
+  latex: string;
+  error?: MathFailure;
+}
+
+export interface MathSolution {
+  variable: string;
+  values: number[];
+  texts: string[];
+  exact: boolean;
+  error?: MathFailure;
+}
+
+export interface MathText {
+  text: string;
+  error?: MathFailure;
+}
+
+export interface MathAbilities {
+  evaluate: boolean;
+  solve: boolean;
+  graph: boolean;
+  unknowns: string[];
+  error?: MathFailure;
+}
+
+/** A recognized word from TextRecognition.finish. */
+export interface MathWord {
+  text: string;
+  alt: string[];
+  conf: number;
+}
+
+export interface MathCandidate {
+  latex: string;
+  conf: number;
+}
+
+/** candidates: best guess first, then up to two alternatives. */
+export interface MathRecognition {
+  candidates: MathCandidate[];
+  engine: string;
+  fromText: boolean;
+}
+
+export interface GraphPoint {
+  x: number;
+  y: number;
+}
+
+/** segments: polylines [x0, y0, x1, y1, ...] in graph coordinates, drawn one by one; points: table
+ *  points; style: solid, dashed or dotted; error: why the series is empty. */
+export interface GraphCurve {
+  segments: number[][];
+  points: number[];
+  color: string;
+  style: string;
+  error?: string;
+  label: string;
+}
+
+export interface GraphPlot {
+  xmin: number;
+  xmax: number;
+  ymin: number;
+  ymax: number;
+  xTicks: number[];
+  yTicks: number[];
+  curves: GraphCurve[];
+}
+
+/** kind: zero, minimum, maximum or intersection. */
+export interface GraphFeature {
+  kind: string;
+  x: number;
+  y: number;
+  series: number;
+  other?: number;
+}
+
+export const mathEvaluate: (formula: string, settings: MathSettings) => MathAnswer;
+export const mathSolve: (formula: string, settings: MathSettings, from: number, to: number) => MathSolution;
+export const mathLatex: (formula: string, settings: MathSettings) => MathText;
+export const mathDisplayText: (formula: string, settings: MathSettings) => MathText;
+export const mathAbilities: (formula: string, settings: MathSettings) => MathAbilities;
+export const mathFormatNumber: (value: number, settings: MathSettings) => string;
+/** False for now: handwritten formulas are read through the text recognizer and mathFromWords. */
+export const mathEngineAvailable: () => boolean;
+export const mathObjectJson: (latex: string, x: number, y: number, fromStrokes: string[]) => string;
+export const mathFromWords: (words: MathWord[], engine: string, settings: MathSettings) => MathRecognition;
+export const graphPlot: (objectJson: string, widthPx: number, heightPx: number, settings: MathSettings) => GraphPlot;
+export const graphFeatures: (objectJson: string, settings: MathSettings) => GraphFeature[];
+export const graphTrace: (objectJson: string, series: number, x: number, y: number,
+  settings: MathSettings) => GraphPoint | null;
+export const graphObjectJson: (exprs: string[], x: number, y: number, settings: MathSettings) => string;
+export const graphSeriesPatch: (objectJson: string, exprs: string[], settings: MathSettings) => string;
+export const graphParameters: (exprs: string[], settings: MathSettings) => string[];
+// --- end M5 search and math ---
+
+// --- M5 AI ---
+// Summaries, questions, consent and the AI log (AUD-15 to AUD-17, AUD-20). Prepare a plan, show
+// the consent sheet from it when needsConsent, then run it. The API key comes from the Asset Store
+// for every call and is never kept by the core. Failures throw an Error whose message is
+// '<kind>|<detail>', kind one of 'notAvailable', 'http', 'network', 'blocked', 'noConsent',
+// 'noText', 'badResponse', 'invalid', 'library' (for 'http' the detail starts with the status).
+export type AiEngineKind = 'local' | 'system' | 'openai-compatible' | 'own-server' | 'off';
+export type AiFeature = 'summarize' | 'ask' | 'quiz' | 'transcribe';
+export type AiConsentMode = 'request' | 'session' | 'note';
+export type AiSummaryFormat = 'short' | 'key-points' | 'detailed' | 'action-items';
+export type AiScope = 'note' | 'folder' | 'library';
+
+/** As it syncs, without the key. adapter: '' (OpenAI-compatible), 'anthropic' or a custom name. */
+export interface AiEngineConfig {
+  engine: AiEngineKind;
+  name: string;
+  baseUrl: string;
+  model: string;
+  adapter: string;
+}
+
+/** summaryLanguage: 'source', 'nl', 'en' or 'ar'. askChunks 4, 8 or 16. */
+export interface AiSettings {
+  consent: AiConsentMode;
+  temperature: number;
+  contextTokens: number;
+  summaryFormat: AiSummaryFormat;
+  summaryLanguage: string;
+  showSourceRefs: boolean;
+  askScope: AiScope;
+  askChunks: number;
+  saveChats: boolean;
+  logContent: boolean;
+  logDays: number;
+  privateLocal: boolean;
+}
+
+export interface AiExcludeRules { tags: string[]; folders: string[]; }
+export interface AiAdapterInfo { name: string; label: string; custom: boolean; embeddings: boolean; }
+
+/** external: text leaves the device (show the cloud icon). */
+export interface AiEngineInfo {
+  engine: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  external: boolean;
+  contextTokens: number;
+}
+
+/** kind: 'line' | 'page' | 'docPage' | 'time' | 'selection'. link opens the spot (Biology#Cells). */
+export interface AiAnchor {
+  kind: string;
+  line: number;
+  heading?: string | null;
+  pageId?: string | null;
+  page: number;
+  rect?: Rect | null;
+  recording?: string | null;
+  atMs: number;
+  link: string;
+}
+
+/** kind: 'note' | 'handwriting' | 'pdf' | 'ocr' | 'transcript' | 'selection'; n is the cited number. */
+export interface AiPassage {
+  id: string;
+  n: number;
+  path: string;
+  kind: string;
+  anchor: AiAnchor;
+  label: string;
+  text: string;
+  tokens: number;
+  included: boolean;
+}
+
+/** kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts). */
+export interface AiNotice { kind: string; count: number; }
+export interface AiExcludedItem { path: string; tag?: string | null; folder?: string | null; }
+/** style: 'paragraph' | 'heading' | 'bullet' | 'task'. */
+export interface AiPart { text: string; style: string; refs: number[]; }
+
+/** finish: 'done' | 'stopped' | 'interrupted'. */
+export interface AiOutcome {
+  text: string;
+  parts: AiPart[];
+  sources: AiPassage[];
+  droppedRefs: number;
+  notFound: boolean;
+  noSource: boolean;
+  finish: string;
+  tokensIn: number;
+  tokensOut: number;
+  engine: AiEngineInfo;
+}
+
+/** status: '200', '401', 'incomplete', 'stopped'. */
+export interface AiLogEntry {
+  time: string;
+  timeMs: number;
+  connection: string;
+  url: string;
+  feature: string;
+  tokensIn?: number | null;
+  tokensOut?: number | null;
+  audioSeconds?: number | null;
+  bytes?: number | null;
+  sources: string[];
+  status: string;
+  model?: string | null;
+  content?: string | null;
+}
+
+export interface AiIndexReport { updated: number; removed: number; chunks: number; vectors: number; }
+export interface AiTurn { question: string; outcome: AiOutcome; }
+
+export interface AiPlan {
+  engine(): AiEngineInfo;
+  readonly needsConsent: boolean;
+  passages(): AiPassage[];
+  setIncluded(id: string, included: boolean): void;
+  excluded(): AiExcludedItem[];
+  notices(): AiNotice[];
+  /** The text that will be sent. */
+  preview(): string;
+  tokensToSend(): number;
+  sourcePaths(): string[];
+  /** decision 'send' or 'cancel'; with needsConsent only 'send' sends anything. */
+  run(decision: string, onText: ((text: string) => void) | null): Promise<AiOutcome>;
+  stop(): void;
+  summaryMarkdown(title: string, links: boolean): string | null;
+  insertSummary(notePath: string, title: string): void;
+  /** Returns the new note's path. */
+  summaryNote(sourcePath: string, title: string): string;
+}
+
+export interface AiChat {
+  /** scope 'note' | 'folder' | 'library'; path is the note or folder. */
+  prepare(question: string, scope: string, path: string, key: string | null): Promise<AiPlan>;
+  clear(): void;
+  turns(): AiTurn[];
+  /** Saves in 'AI chats/'; returns the note's path. */
+  save(title: string, notFound: string): string;
+}
+
+export interface AiAssistant {
+  settings(): AiSettings;
+  setSettings(settings: AiSettings): void;
+  engineConfig(feature: AiFeature | null): AiEngineConfig;
+  hasOwnEngine(feature: AiFeature): boolean;
+  setEngineConfig(feature: AiFeature | null, config: AiEngineConfig | null): void;
+  /** The Asset Store alias of the connection's key, the same on every device. */
+  keyId(config: AiEngineConfig): string;
+  adapters(): AiAdapterInfo[];
+  setCustomAdapter(json: string): AiAdapterInfo;
+  removeCustomAdapter(name: string): void;
+  excludeRules(): AiExcludeRules;
+  setExcludeRules(rules: AiExcludeRules): void;
+  /** The managed setting: false refuses external engines. */
+  setExternalAllowed(allowed: boolean): void;
+  externalAllowed(): boolean;
+  localAvailable(): boolean;
+  appBackgrounded(): void;
+  testConnection(config: AiEngineConfig, key: string | null): Promise<string>;
+  prepareSummary(path: string, pageFrom: number | null, pageTo: number | null,
+    format: AiSummaryFormat | null, key: string | null): AiPlan;
+  prepareSummaryOfSelection(path: string, text: string, format: AiSummaryFormat | null,
+    key: string | null): AiPlan;
+  newChat(): AiChat;
+  logEntries(): AiLogEntry[];
+  clearLog(): void;
+  logDownload(url: string, bytes: number, status: number): void;
+  updateIndex(): Promise<AiIndexReport>;
+}
+
+export interface InkLibrary {
+  /** Keep one per open library. */
+  aiAssistant(): AiAssistant;
+}
+
+export const aiEstimateTokens: (text: string) => number;
+export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
+// --- end M5 AI ---

@@ -7,10 +7,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -70,10 +73,16 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
-import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SearchSyntax
 import org.inkstead.app.library.Snippets
 import org.inkstead.app.library.SwitcherRows
+import org.inkstead.app.math.SearchMathBridge
+import org.inkstead.app.search.HitPlace
+import org.inkstead.app.search.HitSource
+import org.inkstead.app.search.SearchGroup
+import org.inkstead.app.search.SearchTab
+import org.inkstead.app.search.SourceHit
+import org.inkstead.app.search.SourceResults
 
 /** Results update while typing, after this pause (ORG-09). */
 private const val DEBOUNCE_MS = 80L
@@ -98,12 +107,16 @@ fun snippetText(snippet: String): AnnotatedString {
 
 /**
  * The search query and its last results. The app frame keeps it, so leaving Search (for another
- * place or a note opened from a hit) and coming back shows the same query and results.
+ * place or a note opened from a hit) and coming back shows the same query, tab and results.
  */
 @Stable
 class SearchState(query: String = "") {
     var query by mutableStateOf(query)
-    var hits by mutableStateOf<List<SearchHit>?>(null)
+    var results by mutableStateOf<SourceResults?>(null)
+    var tab by mutableStateOf(SearchTab.All)
+
+    /** Items whose hits are all shown ("N more" tapped). */
+    var expanded by mutableStateOf<Set<String>>(emptySet())
 
     companion object {
         /** Only the query is saved; the results are searched again after process death. */
@@ -115,20 +128,23 @@ class SearchState(query: String = "") {
 fun rememberSearchState(): SearchState = rememberSaveable(saver = SearchState.Saver) { SearchState() }
 
 /**
- * Search everything (ORG-09, 10): one field with query syntax, kind chips that write the same
- * syntax, results with highlighted snippets, and recent items for an empty query.
+ * Search everything (ORG-09, 10, AUD-14, design flow 5): one field with query syntax, source
+ * tabs with counts (All, Handwriting, Audio, PDF, Typed, Scans), kind chips that write the same
+ * syntax, results grouped per item with where each hit is, and recent items for an empty query.
+ * Without the M5 core it finds typed text and names only.
  */
 @Composable
 fun SearchScreen(
     repository: InkRepository,
     state: SearchState,
-    onOpenHit: (SearchHit) -> Unit,
+    onOpenHit: (SourceHit) -> Unit,
     onOpen: (LibraryItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
+    val everywhere = SearchMathBridge.search != null
     var query by state::query
-    var hits by state::hits
+    var results by state::results
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     val focus = remember { FocusRequester() }
     // The field keeps its own selection; coming back to Search puts the cursor at the end.
@@ -139,12 +155,18 @@ fun SearchScreen(
 
     LaunchedEffect(query, repository.revision) {
         if (query.isBlank()) {
-            hits = null
+            results = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
-        hits = runCatching { repository.io { search(query, SEARCH_LIMIT) } }.getOrDefault(emptyList())
+        results = runCatching {
+            repository.io {
+                SearchMathBridge.search?.search(this)?.searchAll(query, SEARCH_LIMIT)
+                    ?: SourceResults.fromTextHits(search(query, SEARCH_LIMIT))
+            }
+        }.getOrDefault(SourceResults.Empty)
+        state.expanded = emptySet()
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -156,7 +178,7 @@ fun SearchScreen(
                 query = it.text
             },
             singleLine = true,
-            placeholder = { Text(stringResource(R.string.search_placeholder)) },
+            placeholder = { Text(stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -174,6 +196,10 @@ fun SearchScreen(
                 .focusRequester(focus)
                 .testTag("searchField"),
         )
+        val found = results
+        if (everywhere && found != null && found.hits.isNotEmpty()) {
+            SourceTabs(found.hits, state.tab) { state.tab = it }
+        }
         KindChips(query) { query = it }
         repository.indexStatus?.takeIf { !it.ready }?.let { status ->
             Text(
@@ -183,39 +209,109 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
+        if (found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
         HorizontalDivider(color = ink.outline)
-        val results = hits
+        val all = found?.hits.orEmpty()
+        val shown = state.tab.filter(all)
         when {
-            results == null && recent.isEmpty() -> EmptyState(stringResource(R.string.search_hint))
-            results == null -> LazyColumn(Modifier.fillMaxSize()) {
+            found == null && recent.isEmpty() -> EmptyState(stringResource(if (everywhere) R.string.search_hint_everywhere else R.string.search_hint))
+            found == null -> LazyColumn(Modifier.fillMaxSize()) {
                 item { SectionLabel(stringResource(R.string.recent)) }
                 items(recent, key = { it.path }) { item ->
                     ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true)
                 }
             }
-            results.isEmpty() -> EmptyState(
-                stringResource(R.string.search_nothing_found, isolate(query.trim())),
-                secondary = if (SearchSyntax.kindOf(query) != null) {
-                    stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
-                } else {
-                    null
+            shown.isEmpty() -> EmptyState(
+                if (all.isNotEmpty()) stringResource(R.string.search_nothing_in_tab) else stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                secondary = when {
+                    all.isNotEmpty() -> stringResource(R.string.search_tab_all) to { state.tab = SearchTab.All }
+                    SearchSyntax.kindOf(query) != null -> stringResource(R.string.search_clear_filters) to { query = SearchSyntax.toggleKind(query, SearchSyntax.kindOf(query)!!) }
+                    else -> null
                 },
             )
-            else -> LazyColumn(Modifier.fillMaxSize().testTag("searchResults")) {
-                item {
-                    Text(
-                        pluralStringResource(R.plurals.search_result_count, results.size, results.size),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-                    )
-                }
-                items(results, key = { "${it.path}:${it.line}" }) { hit ->
-                    HitRow(hit, onClick = { onOpenHit(hit) })
-                    HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+            else -> {
+                val groups = SearchGroup.group(shown)
+                LazyColumn(Modifier.fillMaxSize().testTag("searchResults")) {
+                    item {
+                        Text(
+                            pluralStringResource(R.plurals.search_result_count, shown.size, shown.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+                        )
+                    }
+                    items(groups, key = { it.path }) { group ->
+                        GroupRows(
+                            group,
+                            expanded = group.path in state.expanded,
+                            onMore = { state.expanded = state.expanded + group.path },
+                            onOpenHit = onOpenHit,
+                        )
+                        HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
+                    }
                 }
             }
         }
+    }
+}
+
+/** The source tabs of flow 5, each with its count; tabs without hits are dimmed. */
+@Composable
+private fun SourceTabs(hits: List<SourceHit>, current: SearchTab, onTab: (SearchTab) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.s4)
+            .padding(bottom = Spacing.s2)
+            .testTag("sourceTabs"),
+    ) {
+        SearchTab.entries.forEach { tab ->
+            val count = tab.count(hits)
+            FilterChip(
+                selected = current == tab,
+                onClick = { onTab(tab) },
+                label = { Text(stringResource(R.string.search_tab_count, stringResource(tabLabel(tab)), count)) },
+                enabled = count > 0 || tab == SearchTab.All || current == tab,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = ink.accentContainer,
+                    selectedLabelColor = ink.onAccentContainer,
+                ),
+                modifier = Modifier.testTag("tab-${tab.name}"),
+            )
+        }
+    }
+}
+
+private fun tabLabel(tab: SearchTab): Int = when (tab) {
+    SearchTab.All -> R.string.search_tab_all
+    SearchTab.Handwriting -> R.string.search_tab_handwriting
+    SearchTab.Audio -> R.string.search_tab_audio
+    SearchTab.Pdf -> R.string.search_tab_pdf
+    SearchTab.Typed -> R.string.search_tab_typed
+    SearchTab.Scans -> R.string.search_tab_scans
+}
+
+@Composable
+private fun PendingBanner(pages: Int) {
+    val ink = LocalInkColors.current
+    Surface(
+        color = ink.surfaceSunken,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.s4)
+            .padding(bottom = Spacing.s2)
+            .testTag("pendingBanner"),
+    ) {
+        Text(
+            pluralStringResource(R.plurals.search_pending_pages, pages, pages),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2),
+        )
     }
 }
 
@@ -250,28 +346,68 @@ private fun KindChips(query: String, onQuery: (String) -> Unit) {
     }
 }
 
+/** One item: its name and folder, then up to three hits with where each one is, then "N more". */
 @Composable
-private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
+private fun GroupRows(group: SearchGroup, expanded: Boolean, onMore: () -> Unit, onOpenHit: (SourceHit) -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val shown = if (expanded) group.hits else group.hits.take(SearchGroup.SHOWN)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = { onOpenHit(group.hits[0]) })
+                .padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3, bottom = Spacing.s1)
+                .testTag("hit-${group.title}"),
+        ) {
+            Icon(painterResource(iconFor(group.kind, group.path)), contentDescription = null, tint = ink.onSurfaceMuted)
+            Column(Modifier.weight(1f)) {
+                Text(group.title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    folderLabel(context, LibraryPaths.parentOf(group.path)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                )
+            }
+        }
+        for (hit in shown) {
+            if (hit.source == HitSource.Title && hit.snippet.isBlank()) continue
+            HitLine(hit) { onOpenHit(hit) }
+        }
+        val more = group.hits.size - shown.size
+        if (more > 0) {
+            Text(
+                pluralStringResource(R.plurals.search_more, more, more),
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.accent,
+                modifier = Modifier
+                    .padding(start = 56.dp)
+                    .clickable(role = Role.Button, onClick = onMore)
+                    .padding(vertical = Spacing.s2, horizontal = Spacing.s1)
+                    .testTag("more-${group.title}"),
+            )
+        }
+        Spacer(Modifier.height(Spacing.s2))
+    }
+}
+
+@Composable
+private fun HitLine(hit: SourceHit, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-            .testTag("hit-${hit.title}"),
+            .padding(start = 56.dp, end = Spacing.s4, top = Spacing.s1, bottom = Spacing.s1),
     ) {
-        Icon(painterResource(iconFor(hit.kind, hit.path)), contentDescription = null, tint = ink.onSurfaceMuted)
+        Icon(painterResource(sourceIcon(hit)), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp).padding(top = 2.dp))
         Column(Modifier.weight(1f)) {
-            Text(hit.title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                folderLabel(context, LibraryPaths.parentOf(hit.path)),
-                style = MaterialTheme.typography.bodySmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-            )
+            Text(placeLabel(hit), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1)
             if (hit.snippet.isNotBlank()) {
                 Text(
                     snippetText(hit.snippet),
@@ -279,11 +415,33 @@ private fun HitRow(hit: SearchHit, onClick: () -> Unit) {
                     color = ink.onSurface,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = Spacing.s1),
                 )
+            }
+            if (hit.likely) {
+                Text(stringResource(R.string.search_likely_reading), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
             }
         }
     }
+}
+
+private fun sourceIcon(hit: SourceHit): Int = when (hit.source) {
+    HitSource.Handwriting -> R.drawable.ic_kb_pen
+    HitSource.Transcript -> R.drawable.ic_waveform
+    HitSource.Pdf -> R.drawable.ic_pdf
+    HitSource.Scan -> R.drawable.ic_camera
+    HitSource.Text -> R.drawable.ic_text
+    HitSource.Title -> iconFor(hit.kind, hit.path)
+}
+
+/** "Handwriting, p. 3", "Audio, 16:44", "Scan, photo", "PDF, p. 113", "Text, line 14". */
+@Composable
+private fun placeLabel(hit: SourceHit): String = when (val place = HitPlace.of(hit)) {
+    is HitPlace.Handwriting -> place.page?.let { stringResource(R.string.search_place_handwriting_page, it) } ?: stringResource(R.string.search_tab_handwriting)
+    is HitPlace.Scan -> place.page?.let { stringResource(R.string.search_place_scan_page, it) } ?: stringResource(R.string.search_place_scan_photo)
+    is HitPlace.Pdf -> place.page?.let { stringResource(R.string.search_place_pdf_page, it) } ?: stringResource(R.string.search_tab_pdf)
+    is HitPlace.Audio -> stringResource(R.string.search_place_audio, place.time)
+    is HitPlace.Text -> stringResource(R.string.search_place_text_line, place.line)
+    HitPlace.Title -> stringResource(R.string.search_place_name)
 }
 
 /**

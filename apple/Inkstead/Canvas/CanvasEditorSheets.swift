@@ -58,6 +58,12 @@ struct CanvasEditorSheets: ViewModifier {
                     case .altText(let id):
                         AltTextSheet(model: model, objectID: id)
                             .presentationDetents([.medium])
+                    case .math(let source):
+                        MathSheet(model: model, source: source)
+                            .presentationDetents([.medium, .large])
+                    case .graph(let id, let isNew):
+                        GraphSheet(model: model, objectID: id, isNew: isNew)
+                            .presentationDetents([.large])
                     case .files:
                         EmptyView()
                     }
