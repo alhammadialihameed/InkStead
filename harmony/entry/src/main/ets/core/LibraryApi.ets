@@ -5,8 +5,11 @@ import {
   InkLibrary,
   LibraryItem,
   LinkRef,
+  Rect,
   SearchHit,
+  SearchResults,
   SortOrder,
+  SourceHit,
   TagCount,
   TrashEntry
 } from 'libinkstead_ohos.so';
@@ -29,6 +32,38 @@ export function normItem(i: LibraryItem): LibraryItem {
     childCount: Number(i.childCount),
     notebookId: id === undefined || id === null ? undefined : id
   };
+}
+
+function optNum(v: number | undefined | null): number | undefined {
+  return v === undefined || v === null ? undefined : Number(v);
+}
+
+function optStr(v: string | undefined | null): string | undefined {
+  return v === undefined || v === null ? undefined : v;
+}
+
+/** A search hit with plain numbers and a normalized kind (M5). */
+export function normSourceHit(h: SourceHit): SourceHit {
+  const hit: SourceHit = {
+    path: h.path,
+    title: h.title,
+    kind: itemKindOf(h.kind),
+    source: h.source,
+    snippet: h.snippet,
+    line: Number(h.line),
+    page: optNum(h.page),
+    pageId: optStr(h.pageId),
+    target: optStr(h.target),
+    atMs: optNum(h.atMs),
+    endMs: optNum(h.endMs),
+    speaker: optStr(h.speaker),
+    boxes: h.boxes.map((b: Rect): Rect => {
+      const r: Rect = { x: Number(b.x), y: Number(b.y), width: Number(b.width), height: Number(b.height) };
+      return r;
+    }),
+    likely: h.likely === true
+  };
+  return hit;
 }
 
 function normItems(list: LibraryItem[]): LibraryItem[] {
@@ -132,6 +167,51 @@ export class LibraryApi {
         line: Number(h.line)
       };
     });
+  }
+
+  /**
+   * M5 (AUD-14): typed text, names, handwriting, scans, PDF text and transcripts, with where each
+   * hit is. A core without the M5 search answers with its text hits.
+   */
+  searchAll(query: string, limit: number): SearchResults {
+    let found: SearchResults | undefined = undefined;
+    try {
+      found = this.lib.searchAll(query, limit);
+    } catch (e) {
+      // An older core has no searchAll; its text search still works.
+      found = undefined;
+    }
+    if (found === undefined || found === null) {
+      const hits: SourceHit[] = this.search(query, limit).map((h: SearchHit): SourceHit => {
+        const hit: SourceHit = {
+          path: h.path,
+          title: h.title,
+          kind: h.kind,
+          source: h.snippet.length > 0 ? 'text' : 'title',
+          snippet: h.snippet,
+          line: h.line,
+          boxes: [],
+          likely: false
+        };
+        return hit;
+      });
+      const fallback: SearchResults = { hits: hits, pendingPages: 0 };
+      return fallback;
+    }
+    const out: SearchResults = {
+      hits: found.hits.map((h: SourceHit): SourceHit => normSourceHit(h)),
+      pendingPages: Number(found.pendingPages)
+    };
+    return out;
+  }
+
+  /** Reads the item that path belongs to into the index again; quiet on an older core. */
+  refreshSearchSources(path: string): void {
+    try {
+      this.lib.refreshSearchSources(path);
+    } catch (e) {
+      // Nothing to refresh without the M5 index.
+    }
   }
 
   quickSwitch(query: string, limit: number): LibraryItem[] {
