@@ -160,14 +160,26 @@ fn dir_size(dir: &Path) -> u64 {
 /// True for a PDF or EPUB companion (`X.pdf.md`, `X.pdf.ink/`) whose
 /// document `X.pdf` sits next to it, or is a library item whose file has
 /// not arrived from sync yet. Those belong to the document (M3). Since M5
-/// also the recognized text of any file, `X.<ext>.ocr.json`, which syncs
-/// with its file.
+/// also the recognized text of any file, `X.<ext>.ocr.json`, and the
+/// transcript of an audio file, which sync with their file.
 fn is_companion(lib: &Library, dir: &Path, rel: &str, name: &str) -> bool {
     if let Some(stem) = name.strip_suffix(crate::recognize::files::OCR_SUFFIX)
         && !stem.is_empty()
     {
         let stem_rel = paths::join(paths::parent(rel), stem);
         return dir.join(stem).is_file() || lib.tree().id_at(&stem_rel).is_some();
+    }
+    // M5: the transcript of an audio file, `X.vtt` and `X.transcript.json`
+    // next to `X.m4a`.
+    let audio = crate::speech::sidecar::audio_names_for(name);
+    if !audio.is_empty() {
+        return audio.iter().any(|a| {
+            dir.join(a).is_file()
+                || lib
+                    .tree()
+                    .id_at(&paths::join(paths::parent(rel), a))
+                    .is_some()
+        });
     }
     let stem = name
         .strip_suffix(".md")

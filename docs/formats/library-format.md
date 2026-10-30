@@ -546,6 +546,10 @@ A daily note is `<daily.folder>/<date in daily.format>.md` (defaults `Daily note
 
 `daily.dayStart` (hours, default 0) moves the start of the day for "today", for people who write after midnight. `daily.lang` sets the language of month and day names.
 
+### Voice notes
+
+Voice notes (M5, AUD-07) live in `Voice notes/`: one Markdown note per conversation (`Inbox.md` is made the first time, with an item id derived from its path as for daily notes, and the folder too), the audio in `Voice notes/audio/` and photos in `Voice notes/photos/`. Each message is a block of the note that starts with an `<!-- inkstead:voice … -->` comment. Transcripts sit next to their audio as `.vtt` and `.transcript.json` and are hidden from listings. See [transcript-format.md](transcript-format.md).
+
 ### Quick capture
 
 Quick capture makes a note or notebook in `quickCapture.folder` (default `Inbox`, made again when it was deleted) named with `quickCapture.nameFormat` (default `YYYY-MM-DD HH.mm`). The manifest entry gets the key `capturedVia`, the way it was made: `widget`, `shortcut`, `tile` or `lockscreen`.
