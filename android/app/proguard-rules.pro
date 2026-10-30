@@ -38,6 +38,9 @@
 -keep class org.inkstead.app.core.NativeAudio { *; }
 -keep class org.inkstead.app.core.NativeSpeech { *; }
 -keep class org.inkstead.app.knowledge.NativeKnowledge { *; }
+# M5: SearchMathBridge loads these by name too.
+-keep class org.inkstead.app.core.NativeSourceSearch { *; }
+-keep class org.inkstead.app.core.NativeMath { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 
