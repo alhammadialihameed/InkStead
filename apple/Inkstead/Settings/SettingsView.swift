@@ -76,7 +76,8 @@ struct SettingsView: View {
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()
                 AudioSettingsSection()
-                SpeechSettingsSection()
+                // Speech sits inside Speech and AI (AUD-08, AUD-20).
+                AISettingsSection()
                 Section {
                     NavigationLink {
                         AboutView()

@@ -3,8 +3,8 @@
 import Network
 import SwiftUI
 
-/// Settings › Speech: voice notes, transcription and the speech models
-/// (AUD-07 to AUD-09).
+/// Settings › Speech and AI › Speech: voice notes, transcription and the
+/// speech models (AUD-07 to AUD-09). The first row of Speech and AI.
 struct SpeechSettingsSection: View {
     var body: some View {
         Section {
