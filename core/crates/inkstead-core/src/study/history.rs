@@ -17,6 +17,11 @@
 //! - `quizResults` (array, LRN-08): one map per finished quiz: `quiz` (the
 //!   quiz file or `deck:<deck>`), `t` (Unix ms), `score`, `of`, `wrong`
 //!   (the questions answered wrong), `dev`.
+//! - `timer` (map, LRN-09): the running study timer, one per library: see
+//!   [`super::timer`].
+//! - `sessions` (array, LRN-09): one map per finished timer block:
+//!   `subject`, `start` (Unix ms), `min`, `kind` (`focus` or `stopwatch`),
+//!   `dev`.
 //!
 //! Files: `reviews-<year>.jsonl` (one line per event, the only study file
 //! that cannot be rebuilt, so it is in every backup) and `fsrs.json`.
@@ -313,6 +318,8 @@ pub(crate) struct StudyDoc {
     reviews: ArrayRef,
     presets: MapRef,
     quiz_results: ArrayRef,
+    pub(crate) timer: MapRef,
+    sessions: ArrayRef,
 }
 
 impl StudyDoc {
@@ -324,9 +331,11 @@ impl StudyDoc {
                 doc.get_or_insert_array("reviews"),
                 doc.get_or_insert_map("presets"),
                 doc.get_or_insert_array("quizResults"),
+                doc.get_or_insert_map("timer"),
+                doc.get_or_insert_array("sessions"),
             ));
         })?;
-        let Some((meta, reviews, presets, quiz_results)) = roots else {
+        let Some((meta, reviews, presets, quiz_results, timer, sessions)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(StudyDoc {
@@ -335,6 +344,8 @@ impl StudyDoc {
             reviews,
             presets,
             quiz_results,
+            timer,
+            sessions,
         })
     }
 
@@ -460,6 +471,62 @@ impl StudyDoc {
             let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
             self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
             self.quiz_results.push_back(&mut txn, json_to_any(result));
+        }
+        self.state.flush(log)
+    }
+
+    /// The timer as JSON (`{}` when none ever ran).
+    pub fn timer(&self) -> Value {
+        let txn = self.state.doc.transact();
+        let mut m = serde_json::Map::new();
+        for (k, v) in self.timer.iter(&txn) {
+            if let Out::Any(a) = v {
+                m.insert(k.to_owned(), any_to_json(&a));
+            }
+        }
+        Value::Object(m)
+    }
+
+    /// Replaces the timer's fields.
+    pub fn set_timer(&self, log: &CrdtLog, value: &Value) -> Result<()> {
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            let keys: Vec<String> = self.timer.keys(&txn).map(str::to_owned).collect();
+            for k in keys {
+                if value.get(&k).is_none() {
+                    self.timer.remove(&mut txn, &k);
+                }
+            }
+            if let Some(o) = value.as_object() {
+                for (k, v) in o {
+                    self.timer.insert(&mut txn, k.as_str(), json_to_any(v));
+                }
+            }
+        }
+        self.state.flush(log)
+    }
+
+    /// Every finished timer block, oldest first.
+    pub fn sessions(&self) -> Vec<Value> {
+        let txn = self.state.doc.transact();
+        let mut out: Vec<Value> = self
+            .sessions
+            .iter(&txn)
+            .filter_map(|v| match v {
+                Out::Any(a) => Some(any_to_json(&a)),
+                _ => None,
+            })
+            .collect();
+        out.sort_by_key(|v| v.get("start").and_then(Value::as_i64).unwrap_or(0));
+        out
+    }
+
+    pub fn push_session(&self, log: &CrdtLog, session: &Value) -> Result<()> {
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            self.sessions.push_back(&mut txn, json_to_any(session));
         }
         self.state.flush(log)
     }
