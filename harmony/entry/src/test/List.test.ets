@@ -16,6 +16,7 @@ import syncTest from './Sync.test';
 import audioTest from './Audio.test';
 import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
+import aiTest from './Ai.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -34,4 +35,5 @@ export default function testsuite() {
   audioTest();
   speechTest();
   searchMathTest();
+  aiTest();
 }

@@ -16,6 +16,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
+import { AiSettingsSection } from '../ai/AiSettingsSection';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -140,6 +141,9 @@ export struct SettingsView {
           KnowledgeSettingsSection()
           // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
           SpeechSettingsSection()
+
+          // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+          AiSettingsSection()
 
           Column() {
             Row() {

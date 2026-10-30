@@ -141,6 +141,12 @@ entry/
     design/TokensAPI.md             what the app expects from Tokens.ets
     design/Theme.ets, IconPaths.ets
     speech/                         voice notes, the transcription queue, transcripts, speech models (M5)
+
+    ai/                             summaries, questions and the AI log (M5):
+      AiPanel.ets                     the sheet: summary, chat, consent step, answer and sources
+      AiSettingsSection.ets           Settings › Speech and AI, with the log sheet
+      AiDevice.ets                    the library's assistant, API keys in the Asset Store
+      AiModel.ets                     failures, insert position, right to left, sources (pure, tested)
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
   src/test/                       local unit tests (hypium)
@@ -523,3 +529,41 @@ suite ran in Node. Check:
 4. A handwriting hit opens its page with yellow boxes on the matched words; an audio hit plays
    from two seconds before the word.
 5. Tests: the SearchMath suite next to the others.
+
+## Summaries, questions and the AI log (M5, AUD-15 to AUD-17, AUD-20)
+
+The `ai/` folder. The core does the work (sources, chunks, the question index, prompts, HTTP,
+the log; see `docs/formats/ai-format.md`); the app shows it. `InkLibrary.aiAssistant()` comes
+from the "M5 AI" block of `index.d.ts`. The stub core has no AI, so without the native library
+every AI entry point stays hidden.
+
+- Engine (AUD-15): Settings › Speech and AI, after the M6 sections: Off, Local model, Own API key
+  (OpenAI-compatible or Anthropic, or a custom adapter from the library) and Own server. The
+  connection syncs; the key does not. `AiKeys` keeps it in the Asset Store under the core's
+  `ai-key-…` alias (`DEVICE_FIRST_UNLOCKED`, this device only) and hands it to each call.
+- Summaries (AUD-16): "Summarize" in the More menu of a note or notebook opens the AI sheet with
+  the engine chip, the format, the streamed text, Stop, Copy, Insert (notes; one undoable edit
+  after the front matter and title) and "Insert as new note".
+- Questions (AUD-17): "Ask about this note/notebook" opens the chat with This note, This folder
+  and Everything; source numbers and cards open the spot, "Not in your notes." when nothing
+  fits, and "Save as note".
+- Privacy (AUD-20): before text leaves the device the sheet shows the consent step (tokens,
+  passages that can be left out, the exact text; Send or Cancel). Consent per request, session
+  or note; `#private` and the tags and folders in Settings never leave the device; the AI log
+  sheet lists every external request on this device and clears it.
+- Strings: `resources/{base,nl,ar}/element/string_ai.json`. Answers in Arabic are laid out right
+  to left.
+- Tests: the `AiModel` suite (failures, insert position, right to left, names, exclusion fields,
+  where sources open).
+- Not done yet: the local model and a system model ("Local model" says it is not available),
+  the embedding model (keywords only, and the sheet says so), the managed setting that turns
+  external engines off (the core call `setExternalAllowed` is there; no enterprise policy is
+  read yet), and "Do it locally" on the consent step (disabled until there is a local model).
+
+## To check in DevEco Studio (M5 AI)
+
+Written without a compiler or a device. Check that ArkTS accepts the `bindSheet` of the AI panel
+in both editors, the Asset Store calls (`asset.addSync`, `querySync`, `removeSync` with
+`Tag.ALIAS`, `Tag.SECRET`, `Accessibility.DEVICE_FIRST_UNLOCKED`, `SyncType.THIS_DEVICE`), the
+`onText` callback of `AiPlan.run` updating the sheet while text streams, and that the napi names
+match the M5 AI block of `index.d.ts`.

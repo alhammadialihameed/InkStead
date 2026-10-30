@@ -1,0 +1,608 @@
+{
+  "string": [
+    {
+      "name": "ai_30_days",
+      "value": "30 dagen"
+    },
+    {
+      "name": "ai_90_days",
+      "value": "90 dagen"
+    },
+    {
+      "name": "ai_about_tokens",
+      "value": "Ongeveer %d tokens"
+    },
+    {
+      "name": "ai_action_items",
+      "value": "Actiepunten"
+    },
+    {
+      "name": "ai_answered_external",
+      "value": "Beantwoord door je externe engine"
+    },
+    {
+      "name": "ai_answered_local",
+      "value": "Beantwoord op dit apparaat"
+    },
+    {
+      "name": "ai_api_key",
+      "value": "API-sleutel"
+    },
+    {
+      "name": "ai_arabic",
+      "value": "Arabisch"
+    },
+    {
+      "name": "ai_ask",
+      "value": "Vragen"
+    },
+    {
+      "name": "ai_ask_intro",
+      "value": "Stel vragen over je notities. Antwoorden komen alleen uit je notities en laten zien waar ze vandaan komen."
+    },
+    {
+      "name": "ai_ask_note",
+      "value": "Vraag over deze notitie"
+    },
+    {
+      "name": "ai_ask_notebook",
+      "value": "Vraag over dit notitieboek"
+    },
+    {
+      "name": "ai_ask_notes",
+      "value": "Vraag over je notities"
+    },
+    {
+      "name": "ai_ask_question",
+      "value": "Stel een vraag"
+    },
+    {
+      "name": "ai_audio_seconds",
+      "value": "%d s audio"
+    },
+    {
+      "name": "ai_base_url",
+      "value": "Basis-URL, zoals https://api.example.com/v1"
+    },
+    {
+      "name": "ai_cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "ai_cant_reach",
+      "value": "De engine is niet bereikbaar: %s"
+    },
+    {
+      "name": "ai_chat",
+      "value": "Chat"
+    },
+    {
+      "name": "ai_clear_log",
+      "value": "Log wissen"
+    },
+    {
+      "name": "ai_clear_log_q",
+      "value": "Het AI-log op dit apparaat wissen?"
+    },
+    {
+      "name": "ai_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "ai_connection",
+      "value": "Verbinding"
+    },
+    {
+      "name": "ai_connection_name",
+      "value": "Naam van de verbinding"
+    },
+    {
+      "name": "ai_consent_external",
+      "value": "Toestemming voor externe engines"
+    },
+    {
+      "name": "ai_consent_intro",
+      "value": "Deze tekst gaat naar je engine. Er verlaat niets het apparaat tenzij je Versturen kiest."
+    },
+    {
+      "name": "ai_consent_note",
+      "value": "Eén keer per notitie vragen"
+    },
+    {
+      "name": "ai_consent_request",
+      "value": "Bij elk verzoek vragen"
+    },
+    {
+      "name": "ai_consent_session",
+      "value": "Eén keer per sessie vragen"
+    },
+    {
+      "name": "ai_copied",
+      "value": "Gekopieerd"
+    },
+    {
+      "name": "ai_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "ai_default_format",
+      "value": "Standaardvorm"
+    },
+    {
+      "name": "ai_default_scope",
+      "value": "Standaardbereik"
+    },
+    {
+      "name": "ai_detailed",
+      "value": "Uitgebreid"
+    },
+    {
+      "name": "ai_do_locally",
+      "value": "Lokaal doen"
+    },
+    {
+      "name": "ai_dutch",
+      "value": "Nederlands"
+    },
+    {
+      "name": "ai_engine",
+      "value": "Engine"
+    },
+    {
+      "name": "ai_engine_answered",
+      "value": "De engine antwoordde: %s"
+    },
+    {
+      "name": "ai_engine_footer",
+      "value": "Opnemen, transcriberen, herkennen en zoeken werken offline. Tekst verlaat het apparaat alleen met je eigen sleutel of server, nadat je akkoord gaat."
+    },
+    {
+      "name": "ai_english",
+      "value": "Engels"
+    },
+    {
+      "name": "ai_error_status",
+      "value": "Fout %s"
+    },
+    {
+      "name": "ai_everything",
+      "value": "Alles"
+    },
+    {
+      "name": "ai_folders",
+      "value": "Mappen, gescheiden door komma's"
+    },
+    {
+      "name": "ai_format",
+      "value": "Vorm"
+    },
+    {
+      "name": "ai_gathering",
+      "value": "Tekst verzamelen"
+    },
+    {
+      "name": "ai_http_error",
+      "value": "De engine gaf fout %d: %s"
+    },
+    {
+      "name": "ai_http_footer",
+      "value": "Gewone http:// werkt alleen voor servers in je eigen netwerk."
+    },
+    {
+      "name": "ai_in_parts",
+      "value": "De tekst is lang, dus die wordt eerst in %d delen samengevat."
+    },
+    {
+      "name": "ai_incomplete",
+      "value": "Onvolledig"
+    },
+    {
+      "name": "ai_insert",
+      "value": "Invoegen"
+    },
+    {
+      "name": "ai_insert_new",
+      "value": "Invoegen als nieuwe notitie"
+    },
+    {
+      "name": "ai_interrupted",
+      "value": "Onderbroken"
+    },
+    {
+      "name": "ai_is_off",
+      "value": "AI staat uit. Kies een engine in Instellingen › Spraak en AI."
+    },
+    {
+      "name": "ai_keep_log",
+      "value": "Log bewaren"
+    },
+    {
+      "name": "ai_key_footer",
+      "value": "De sleutel blijft in de sleutelhanger van dit apparaat en synchroniseert nooit. Voer hem op elk apparaat in."
+    },
+    {
+      "name": "ai_key_footer_device",
+      "value": "De sleutel blijft versleuteld op dit apparaat en synchroniseert nooit. Voer hem op elk apparaat in."
+    },
+    {
+      "name": "ai_key_points",
+      "value": "Hoofdpunten"
+    },
+    {
+      "name": "ai_key_saved",
+      "value": "Sleutel bewaard op dit apparaat"
+    },
+    {
+      "name": "ai_keywords_only",
+      "value": "Zoeken op betekenis is nog niet klaar, dus dit gebruikt alleen trefwoorden."
+    },
+    {
+      "name": "ai_language_model",
+      "value": "Taalmodel"
+    },
+    {
+      "name": "ai_leaves_device",
+      "value": "Verlaat dit apparaat"
+    },
+    {
+      "name": "ai_local_hint",
+      "value": "Draait op dit apparaat en werkt offline."
+    },
+    {
+      "name": "ai_local_model",
+      "value": "Lokaal model"
+    },
+    {
+      "name": "ai_local_unavailable",
+      "value": "Nog niet beschikbaar op dit apparaat; gebruik je eigen server of API-sleutel."
+    },
+    {
+      "name": "ai_log",
+      "value": "Log"
+    },
+    {
+      "name": "ai_log_empty",
+      "value": "Er is geen verzoek van dit apparaat vertrokken."
+    },
+    {
+      "name": "ai_log_footer",
+      "value": "Het log toont elk verzoek aan een externe engine op dit apparaat. Het wordt niet gesynchroniseerd."
+    },
+    {
+      "name": "ai_managed_off",
+      "value": "Je organisatie heeft externe engines op dit apparaat uitgezet."
+    },
+    {
+      "name": "ai_may_charge",
+      "value": "Je aanbieder kan kosten rekenen voor deze tokens."
+    },
+    {
+      "name": "ai_model_download",
+      "value": "Model downloaden"
+    },
+    {
+      "name": "ai_model_name",
+      "value": "Modelnaam"
+    },
+    {
+      "name": "ai_more",
+      "value": "Meer"
+    },
+    {
+      "name": "ai_never_send",
+      "value": "Nooit naar externe engines sturen"
+    },
+    {
+      "name": "ai_never_send_footer",
+      "value": "Notities met deze tags en notities in deze mappen verlaten het apparaat nooit, ook niet als bron van een antwoord."
+    },
+    {
+      "name": "ai_new_chat",
+      "value": "Nieuwe chat"
+    },
+    {
+      "name": "ai_no_action_items",
+      "value": "Geen actiepunten gevonden."
+    },
+    {
+      "name": "ai_no_local",
+      "value": "Nog geen lokaal model op dit apparaat, dus dit kan niet lokaal."
+    },
+    {
+      "name": "ai_no_source",
+      "value": "Dit antwoord noemt niets uit je notities. Controleer het voordat je erop vertrouwt."
+    },
+    {
+      "name": "ai_no_summary",
+      "value": "Er kwam geen samenvatting terug."
+    },
+    {
+      "name": "ai_not_in_notes",
+      "value": "Staat niet in je notities."
+    },
+    {
+      "name": "ai_nothing_sent",
+      "value": "Er is niets verstuurd."
+    },
+    {
+      "name": "ai_nothing_to_insert",
+      "value": "Nog niets om in te voegen"
+    },
+    {
+      "name": "ai_off",
+      "value": "Uit"
+    },
+    {
+      "name": "ai_off_hint",
+      "value": "Alle AI-functies zijn verborgen."
+    },
+    {
+      "name": "ai_ok",
+      "value": "OK"
+    },
+    {
+      "name": "ai_one_year",
+      "value": "1 jaar"
+    },
+    {
+      "name": "ai_open_library",
+      "value": "Open een bibliotheek om AI in te stellen."
+    },
+    {
+      "name": "ai_open_log",
+      "value": "Log openen"
+    },
+    {
+      "name": "ai_open_settings",
+      "value": "Instellingen openen"
+    },
+    {
+      "name": "ai_opens_spot",
+      "value": "Opent de plek in je notities"
+    },
+    {
+      "name": "ai_own_key",
+      "value": "Eigen API-sleutel"
+    },
+    {
+      "name": "ai_own_key_hint",
+      "value": "Elke aanbieder met je eigen sleutel. Tekst gaat pas weg als je akkoord gaat."
+    },
+    {
+      "name": "ai_own_server",
+      "value": "Eigen server"
+    },
+    {
+      "name": "ai_own_server_hint",
+      "value": "Een OpenAI-compatibele server in je eigen netwerk, zoals de llama.cpp-server."
+    },
+    {
+      "name": "ai_page_of_name",
+      "value": "%s, pagina %d"
+    },
+    {
+      "name": "ai_part_of",
+      "value": "Deel %d van %d"
+    },
+    {
+      "name": "ai_passages",
+      "value": "Passages"
+    },
+    {
+      "name": "ai_passages_per_question",
+      "value": "Passages per vraag"
+    },
+    {
+      "name": "ai_pct_stays",
+      "value": "%s blijft op dit apparaat."
+    },
+    {
+      "name": "ai_privacy",
+      "value": "Privacy"
+    },
+    {
+      "name": "ai_private_left_out",
+      "value": "%d privé-items blijven op dit apparaat en worden overgeslagen."
+    },
+    {
+      "name": "ai_private_local",
+      "value": "Deze notities gebruiken met het lokale model"
+    },
+    {
+      "name": "ai_protocol",
+      "value": "Protocol"
+    },
+    {
+      "name": "ai_question",
+      "value": "Vraag"
+    },
+    {
+      "name": "ai_questions",
+      "value": "Vragen"
+    },
+    {
+      "name": "ai_quiz",
+      "value": "Toetsvragen"
+    },
+    {
+      "name": "ai_received",
+      "value": "%d ontvangen"
+    },
+    {
+      "name": "ai_remove_key",
+      "value": "Sleutel verwijderen"
+    },
+    {
+      "name": "ai_restriction_description",
+      "value": "Notities verlaten het apparaat nooit voor AI. Lokale functies blijven werken."
+    },
+    {
+      "name": "ai_restriction_title",
+      "value": "Externe AI-engines uitzetten"
+    },
+    {
+      "name": "ai_same_as_source",
+      "value": "Zelfde als de bron"
+    },
+    {
+      "name": "ai_save_as_note",
+      "value": "Bewaren als notitie"
+    },
+    {
+      "name": "ai_save_chats",
+      "value": "Chats automatisch bewaren"
+    },
+    {
+      "name": "ai_save_key",
+      "value": "Sleutel bewaren"
+    },
+    {
+      "name": "ai_saved_as",
+      "value": "Bewaard als %s"
+    },
+    {
+      "name": "ai_saved_chats_footer",
+      "value": "Bewaarde chats komen als notities in de map ‘AI chats’."
+    },
+    {
+      "name": "ai_scope",
+      "value": "Bereik"
+    },
+    {
+      "name": "ai_send",
+      "value": "Versturen"
+    },
+    {
+      "name": "ai_send_q",
+      "value": "Naar je engine sturen?"
+    },
+    {
+      "name": "ai_sent_text",
+      "value": "Verstuurde tekst"
+    },
+    {
+      "name": "ai_session_footer",
+      "value": "‘Eén keer per sessie’ geldt tot Inkstead naar de achtergrond gaat."
+    },
+    {
+      "name": "ai_short",
+      "value": "Kort"
+    },
+    {
+      "name": "ai_short_text",
+      "value": "Deze notitie is kort, dus een samenvatting voegt weinig toe."
+    },
+    {
+      "name": "ai_show_refs",
+      "value": "Bronverwijzingen tonen"
+    },
+    {
+      "name": "ai_show_text",
+      "value": "Tekst tonen"
+    },
+    {
+      "name": "ai_source_n",
+      "value": "Bron %d"
+    },
+    {
+      "name": "ai_sources",
+      "value": "Bronnen"
+    },
+    {
+      "name": "ai_speech_and_ai",
+      "value": "Spraak en AI"
+    },
+    {
+      "name": "ai_stop",
+      "value": "Stoppen"
+    },
+    {
+      "name": "ai_stopped",
+      "value": "Gestopt"
+    },
+    {
+      "name": "ai_store_content",
+      "value": "Inhoud in log bewaren"
+    },
+    {
+      "name": "ai_summaries",
+      "value": "Samenvattingen"
+    },
+    {
+      "name": "ai_summarize",
+      "value": "Samenvatten"
+    },
+    {
+      "name": "ai_summary",
+      "value": "Samenvatting"
+    },
+    {
+      "name": "ai_summary_language",
+      "value": "Taal van de samenvatting"
+    },
+    {
+      "name": "ai_summary_of",
+      "value": "Samenvatting van %s"
+    },
+    {
+      "name": "ai_system_hint",
+      "value": "Het model van het besturingssysteem. Resultaten kunnen per apparaat verschillen."
+    },
+    {
+      "name": "ai_system_model",
+      "value": "Systeemmodel"
+    },
+    {
+      "name": "ai_tags_hint",
+      "value": "Tags, zoals #private"
+    },
+    {
+      "name": "ai_test_connection",
+      "value": "Verbinding testen"
+    },
+    {
+      "name": "ai_test_footer",
+      "value": "Stuurt ‘Reply with OK’ en toont het antwoord. Het verzoek staat in het log."
+    },
+    {
+      "name": "ai_this_folder",
+      "value": "Deze map"
+    },
+    {
+      "name": "ai_this_note",
+      "value": "Deze notitie"
+    },
+    {
+      "name": "ai_tokens",
+      "value": "%d tokens"
+    },
+    {
+      "name": "ai_tokens_sent",
+      "value": "%d tokens verstuurd"
+    },
+    {
+      "name": "ai_transcription",
+      "value": "Transcriptie"
+    },
+    {
+      "name": "ai_try_again",
+      "value": "Opnieuw proberen"
+    },
+    {
+      "name": "ai_try_locally",
+      "value": "Lokaal proberen?"
+    },
+    {
+      "name": "ai_waiting",
+      "value": "Wachten op je antwoord"
+    },
+    {
+      "name": "ai_went_wrong",
+      "value": "Er ging iets mis"
+    },
+    {
+      "name": "ai_writing",
+      "value": "Samenvatting schrijven"
+    }
+  ]
+}
