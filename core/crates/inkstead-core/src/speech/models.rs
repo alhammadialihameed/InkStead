@@ -39,6 +39,10 @@ pub const MANIFEST_FORMAT: &str = "inkstead-model-manifest/1";
 const REGISTRY_FORMAT: &str = "inkstead-models/1";
 /// The default transcription model (Q-AUD-2).
 pub const DEFAULT_MODEL: &str = "small-q5_1";
+/// The model id of a platform's own speech recognizer, offered as an
+/// option where the platform has one on the device (Q-AUD-6). It needs no
+/// model file; jobs with it run only with an engine from the app.
+pub const SYSTEM_MODEL: &str = "system";
 /// Where the manifest is published: the project's own mirror first.
 pub const MANIFEST_URLS: &[&str] = &[
     "https://github.com/alhammadialihameed/inkstead/releases/download/speech-models/manifest.json",

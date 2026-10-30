@@ -271,6 +271,7 @@ The speech engine is an adapter (`speech::SpeechEngine`): whisper.cpp built into
 | `speech_models(ram_mb) -> [SpeechModel]`, `recommended_speech_models(ram_mb)`, `smaller_speech_model(id, ram_mb)` | AUD-09. Every supported model with size, memory, whether it fits the device, is suggested, available (in the verified model list), installed, last used, unused for 90 days, a newer version. |
 | `refresh_speech_manifest(base_url?)`, `set_speech_manifest(json, signature)` | The signed model list from the mirror (or a managed address), or one the app fetched. Blocking. |
 | `download_speech_model(id, ram_mb, base_url?)`, `speech_model_download(id)`, `stop_speech_model_download(id)` | Blocking download that resumes with HTTP Range and falls through the addresses in the list; checked against the SHA-256 and deleted when it does not match. Poll the progress from another thread. A model that needs more memory is refused. |
+| model `system` | The platform's own recognizer (Q-AUD-6): a job with `options.model = "system"` needs no model file and runs only with an engine adapter, which gets an empty `model_path`. |
 | `install_speech_model(id, path)`, `delete_speech_model(id)`, `speech_models_dir()` | A file the app downloaded itself (background `URLSession`, WorkManager, `request.agent`), deleting, and the folder to exclude from backups. |
 
 HarmonyOS: there is no engine callback (ArkTS cannot answer a core thread synchronously); `runSpeechJob(id)`, `downloadSpeechModel(...)` and `refreshSpeechManifest(...)` return Promises, see `crates/inkstead-ohos/index.d.ts`.

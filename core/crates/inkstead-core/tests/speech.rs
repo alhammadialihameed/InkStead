@@ -118,7 +118,11 @@ impl SpeechEngine for FakeEngine {
         request: &SpeechRequest<'_>,
     ) -> Result<Vec<EngineSegment>, String> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        assert!(request.model_path.ends_with("ggml-small-q5_1.bin"));
+        // Empty for the system recognizer, which needs no model file.
+        assert!(
+            request.model_path.as_os_str().is_empty()
+                || request.model_path.ends_with("ggml-small-q5_1.bin")
+        );
         let len = samples.len() as u64 / 16;
         let half = len / 2;
         let mut out = vec![
@@ -624,4 +628,30 @@ fn models_follow_the_device_and_need_a_manifest() {
             .join("models/whisper/ggml-small-q5_1.bin")
             .exists()
     );
+}
+
+#[test]
+fn the_system_recognizer_needs_no_model_file() {
+    let s = setup();
+    let inbox = s.lib.voice_inbox().unwrap();
+    let audio = s.voice_note(&inbox, TONE).unwrap().audio.unwrap();
+    let system = || JobOptions {
+        model: "system".into(),
+        ..JobOptions::default()
+    };
+    let job = s.lib.queue_transcription(&audio, system(), true).unwrap();
+    assert_eq!(job.state, JobState::Queued);
+    s.decode(&job.id);
+    // Only the app can run it.
+    let failed = s.lib.run_speech_job(&job.id, None, None).unwrap();
+    assert_eq!(failed.state, JobState::Failed);
+    let job = s.lib.queue_transcription(&audio, system(), true).unwrap();
+    s.decode(&job.id);
+    let done = s
+        .lib
+        .run_speech_job(&job.id, Some(&engine()), None)
+        .unwrap();
+    assert_eq!(done.state, JobState::Done, "{}", done.message);
+    let t = s.lib.transcript(&audio).unwrap().unwrap();
+    assert_eq!(t.transcript.meta.model, "system");
 }

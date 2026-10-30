@@ -341,7 +341,9 @@ impl Library {
     fn refresh_job(&self, mut job: Job) -> Job {
         let wanted = match job.state {
             JobState::Queued | JobState::WaitingModel if !job.options.speakers_only => {
-                if self.speech_model_file(job.model()).is_some() {
+                if job.model() == super::models::SYSTEM_MODEL
+                    || self.speech_model_file(job.model()).is_some()
+                {
                     JobState::Queued
                 } else {
                     JobState::WaitingModel
@@ -616,9 +618,20 @@ impl Library {
             job.state = JobState::Done;
             return Ok(());
         }
-        let Some(model_path) = self.speech_model_file(job.model()) else {
-            job.state = JobState::WaitingModel;
+        let system = job.model() == super::models::SYSTEM_MODEL;
+        if system && engine.is_none() {
+            job.state = JobState::Failed;
+            job.message = "the system speech recognizer runs only in the app".into();
             return Ok(());
+        }
+        let model_path = if system {
+            PathBuf::new()
+        } else {
+            let Some(path) = self.speech_model_file(job.model()) else {
+                job.state = JobState::WaitingModel;
+                return Ok(());
+            };
+            path
         };
         let built_in = if engine.is_none() {
             self.built_in_speech_engine(&model_path)
