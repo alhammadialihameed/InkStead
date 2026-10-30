@@ -284,6 +284,72 @@ Transcripts sync as derived blobs, and `X.vtt` and `X.transcript.json` next to a
 
 Not in this core yet: live transcripts while recording, the own-API-key engine (it needs the AUD-15 connections and AUD-20 consent), sherpa-onnx diarization in the core, the Core ML encoder for the iPad, and merging transcript edits from two devices word by word (the last result to sync is kept).
 
+## API added in M5 (search in handwriting and transcripts)
+
+AUD-14 and ORG-09: one query over names, typed text, handwriting, scans, PDF text and transcripts. The index reads `.text.json`, `.ocr.json`, PDF text and `.vtt` transcripts into one piece of text per page or cue, with the place of every word (`index/sources.rs`; files in [recognition-format.md](../docs/formats/recognition-format.md#search)). Index schema 2: an index from M2 is rebuilt once.
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.search_all(query, limit) -> SearchResults` | Best first. `SearchResults { hits, pending_pages }`; `pending_pages` is the notebook pages with ink that are not recognized yet ("3 pages are still being recognized"). |
+| `search_in(path, query, limit)` | "Search this book": the hits in one notebook, PDF or file, in page order. |
+| `refresh_search_sources(path)` | Reads the item `path` belongs to again. The transcript work calls it after writing or editing a `.vtt`; recognition after writing a `.text.json` or `.ocr.json`. A reindex finds such changes too. |
+| `search_pending_pages()` | As `pending_pages`. |
+
+`SourceHit { path, title, kind, source, snippet, line, page, page_id, target, at_ms, end_ms, speaker, boxes, likely }`. `source` is `Title`, `Text`, `Handwriting`, `Scan`, `Pdf` or `Transcript` (the apps show a pen, scan or waveform icon). `page` counts from 0; `page_id` opens a notebook page; `boxes` are the matched words on the page in pt (px for an image) to draw a box around; `target` is the recording id of a transcript in a notebook, or a notebook image; `at_ms` is when the first matched word was said (start playback about 2 s before). `likely` marks a hit found through an engine's other reading of a word or inside a longer word. Typed hits keep `line` as in `search`.
+
+Query syntax as for `search`, plus `in:handwriting`, `in:scan`, `in:pdf`, `in:audio`, `in:text`, `in:title` (Dutch `bron:`, `handschrift`, `tekst`, `titel` too). Ranking follows ORG-08: PDF text 0.8, OCR and transcripts 0.7 of typed text. The synced settings `search.handwriting`, `search.transcripts` and `search.alternatives` (default `true`) turn sources and engine alternatives off; `in:` still asks for one. Arabic folding treats ة as ه, as for typed text (ORG-08); AUD-14's setting to keep them apart is not there yet.
+
+## API added in M5 (math and graphs)
+
+AUD-18 and AUD-19, with our own parser, evaluator and solver (`math/`). Formulas are typed or LaTeX (`\frac{3}{4}+2^5` and `3/4 + 2^5` read the same): numbers, + − × ÷, fractions, powers, roots, parentheses, sin, cos, tan and their inverses, log, ln, π, e, absolute value. Sums, integrals and inequalities are recognized and rendered, not evaluated (`unsupported`).
+
+| Call | What it does |
+|---|---|
+| `math_evaluate(formula, settings) -> MathAnswer` | "Evaluate": `value`, `text` (formatted), `latex`. A trailing `=` is fine. |
+| `math_solve(formula, settings, from, to) -> MathSolution` | "Solve" for one unknown: linear and quadratic exactly (`exact`), else numerically between `from` and `to`, every solution found. |
+| `math_latex(formula, settings)`, `math_display_text(formula, settings)` | Clean LaTeX for "Copy LaTeX" and inserting; one line of text (`3/4 + 2⁵`) as a formula object shows it on the page. |
+| `math_abilities(formula, settings)` | Which of Evaluate, Solve and Graph to offer, and the unknowns. |
+| `math_format_number(value, settings)`, `math_object_json(latex, x, y, from_strokes)` | A number as shown; the JSON for `add_object` of a formula object. |
+| `InkPage.recognize_math(ids, platform, settings, math_settings) -> MathRecognition` | "Math" on a lasso selection: the best LaTeX and up to two alternatives. |
+| `math_engine_available()` | False: see below. |
+| `graph_plot(object_json, width_px, height_px, settings) -> GraphPlot` | Samples a graph object for its view: per series, polylines in graph coordinates (broken at jumps and asymptotes, nothing outside the domain, at most 4,000 points), table points, color, style, an error for the input line; grid ticks. |
+| `graph_features(object_json, settings)`, `graph_trace(object_json, series, x, y, settings)` | Zeros, minima, maxima and crossings in the view; the point of a series nearest a tap. |
+| `graph_object_json(exprs, x, y, settings)`, `graph_series_patch(object_json, exprs, settings)`, `graph_parameters(exprs, settings)` | A new graph object; a merge patch for `update_object` that changes the series and keeps the sliders in step; the parameters that get sliders. |
+
+`MathSettings { decimals, degrees, separator }` (AUD-18 defaults 4, radians, the language's separator: `.`, `,` or `٫`, which is also read as the decimal mark). Swift and Kotlin get `MathError.Failed(code, detail)` with `code` one of `syntax`, `unsupported`, `unknowns`, `too-many-unknowns`, `no-unknown`, `undefined`, `no-solution`, `always-true`; ArkTS gets the same in an `error` field. Formula and graph objects are page objects (`math`, `graph`, see [ink-format.md](../docs/formats/ink-format.md#objects)); the canvas reports them as `Unknown` kind with their `type` in the JSON, so older app code keeps compiling, and they can be moved, resized and edited.
+
+Math recognition is an adapter (`math::recognize::MathRecognizer`) for an image-to-LaTeX model run on the device. No such model is bundled or downloadable yet, so the core engine is a stub and `math_engine_available()` is false; until then the strokes are read by the platform's text recognizer and the words become LaTeX through the parser, which handles formulas written on one line, not stacked fractions or drawn roots. HarmonyOS reads the words with `prepareSelection` and `finish` and calls `mathFromWords(words, engine, settings)`.
+
+## API added in M5 (summaries, questions and the AI log)
+
+AUD-15 to AUD-17 and AUD-20. Format: [ai-format.md](../docs/formats/ai-format.md). The app keeps one `AiAssistant` per open library (`InkLibrary.ai_assistant()`). A request runs in two steps: `prepare_summary` or `prepare_ask` gathers the text and returns an `AiPlan` (the engine, every passage with its token count, `needs_consent`), the app shows the consent sheet from it when needed, and `run` sends it. With `needs_consent` only `AiDecision::Send` sends anything; `Cancel` sends nothing. The API key comes from the platform's secure storage with every call; the core never writes it.
+
+| Call | What it does |
+|---|---|
+| `AiAssistant.settings`, `set_settings`, `engine_config(feature?)`, `set_engine_config(feature?, config?)`, `has_own_engine` | The synced `ai.settings` and `ai.engine` (`ai.engine.<fn>` for a feature's own engine). |
+| `adapters`, `set_custom_adapter(json)`, `remove_custom_adapter` | `openai-compatible`, `anthropic` and custom adapters. |
+| `exclude_rules`, `set_exclude_rules` | `ai.exclude`: `#private` and folders never go out. |
+| `set_external_allowed(bool)` | The managed setting: `false` refuses external engines. |
+| `set_system_model`, `set_local_model`, `set_embedder` | Engines the app runs, as the callback interface `LanguageModelAdapter`. |
+| `app_backgrounded()` | Consent "per session" ends. |
+| `test_connection(config, key)` | Sends "Reply with OK" (logged as `test`). Blocking. |
+| `prepare_summary(path, page_from?, page_to?, format?, key)`, `prepare_summary_of_selection(path, text, format?, key)` | AUD-16. Notes, handwriting, PDF text and OCR through the core's text sources. |
+| `prepare_ask(chat, question, scope, path, key)` | AUD-17. Updates the question index of the scope first; blocking. |
+| `run(plan, decision, observer?, cancel)` | Streams to `AiStreamObserver.on_text`; returns `AiOutcome` with the lines, their checked source numbers and the cited passages. A question's answer joins its `AiChat`. Blocking. |
+| `AiPlan.passages`, `set_included`, `preview`, `tokens_to_send`, `notices`, `excluded`, `summary_markdown(title, links)` | The consent sheet; the callout "Insert" writes. |
+| `insert_summary(plan, note_path, title)`, `summary_note(plan, source_path, title)`, `save_chat(chat, title, not_found)` | Insert, Insert as new note, save a chat in `AI chats/`. |
+| `log_entries`, `clear_log`, `log_download(url, bytes, status)` | `.inkstead/ai/log-<device-id>.jsonl`. |
+| `update_index(cancel)` | The question index in `vectors.sqlite`, for the background. |
+| `ai_key_id(config)`, `ai_default_engine(ram, local_available)`, `ai_model_classes(ram)`, `ai_estimate_tokens(text)` | Free functions. |
+
+`AiCancel` and `AiChat` have constructors. Errors are `AiError` (`AiException` in Kotlin): `NotAvailable`, `Http { status, detail }`, `Network`, `Blocked`, `NoConsent`, `NoText`, `BadResponse`, `Invalid`, `Library`.
+
+Text for summaries and questions comes from `TextSource`s (`ai/sources.rs`): Markdown (paragraphs under their heading), recognized handwriting (`p-<ULID>.text.json`, line by line), the PDF text layer and OCR (`.ocr.json`). Transcripts (AUD-08) plug in as one more source with `Anchor::Time`, through `Assistant::add_source` or `standard_sources()`.
+
+Not built in yet: the local model. llama.cpp (through `llama-cpp-2`) needs a C++ build per platform and a model download from the signed manifest of AUD-09; until then `local` reports "Not available on this device; use your own server or API key", and an app can provide a model through `set_local_model`. The same goes for the system models (Foundation Models, ML Kit GenAI) and the embedding model; without an embedding model questions use keywords only and say so. Vectors are compared in Rust instead of through `sqlite-vec`.
+
+HarmonyOS: the same API with string values for the enums. `AiPlan.run(decision, onText)`, `AiChat.prepare(question, scope, path, key)`, `testConnection` and `updateIndex` return Promises; failures throw an `Error` whose message is `<kind>|<detail>`. See `crates/inkstead-ohos/index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
