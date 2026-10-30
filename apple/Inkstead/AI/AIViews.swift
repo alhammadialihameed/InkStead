@@ -751,6 +751,7 @@ struct AIAskSheet: View {
 
 /// Opens the spot a source points to: the line of a note, the page of a
 /// notebook or PDF, the notebook of a recording.
+@MainActor
 enum AISourceOpener {
     static func open(_ passage: AIPassage, store: LibraryStore) {
         let path = passage.path
