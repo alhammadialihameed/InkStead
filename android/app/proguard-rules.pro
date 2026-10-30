@@ -35,6 +35,8 @@
 -keep class org.inkstead.app.core.NativeDocuments { *; }
 -keep class org.inkstead.app.core.NativeCanvas { *; }
 -keep class org.inkstead.app.knowledge.NativeKnowledge { *; }
+# AiBridge loads the M5 AI adapter the same way.
+-keep class org.inkstead.app.core.NativeAi { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 
