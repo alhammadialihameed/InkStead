@@ -93,7 +93,7 @@ export struct AiSettingsSection {
   @State privateLocal: boolean = true;
   @State tags: string = '#private';
   @State folders: string = '';
-  @State key: string = '';
+  @State apiKey: string = '';
   @State hasKey: boolean = false;
   @State testResult: string = '';
   @State testing: boolean = false;
@@ -306,10 +306,10 @@ export struct AiSettingsSection {
         this.choices($r('app.string.ai_protocol'), this.adapterOpts(), this.config.adapter,
           (id: string) => this.saveConfig(this.config.name, this.config.baseUrl, this.config.model, id))
       }
-      TextInput({ text: this.key, placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key') })
+      TextInput({ text: this.apiKey, placeholder: this.hasKey ? $r('app.string.ai_key_saved') : $r('app.string.ai_api_key') })
         .type(InputType.Password)
         .onChange((v: string) => {
-          this.key = v;
+          this.apiKey = v;
         })
         .id('aiKey')
       Row({ space: Spacing.s2 }) {
@@ -317,8 +317,8 @@ export struct AiSettingsSection {
           .fontSize(TypeSize.subhead)
           .fontColor(this.c().onAccent)
           .backgroundColor(this.c().accent)
-          .enabled(this.key.trim().length > 0)
-          .opacity(this.key.trim().length > 0 ? 1 : 0.5)
+          .enabled(this.apiKey.trim().length > 0)
+          .opacity(this.apiKey.trim().length > 0 ? 1 : 0.5)
           .onClick(() => this.saveKey())
         if (this.hasKey) {
           Button($r('app.string.ai_remove_key'))
@@ -580,8 +580,8 @@ export struct AiSettingsSection {
       return;
     }
     const id = ai.keyId(this.config);
-    if (AiKeys.setKey(id, this.key.trim())) {
-      this.key = '';
+    if (AiKeys.setKey(id, this.apiKey.trim())) {
+      this.apiKey = '';
       this.hasKey = true;
       promptAction.showToast({ message: $r('app.string.ai_key_saved'), duration: 1500 });
     } else {
@@ -605,7 +605,7 @@ export struct AiSettingsSection {
     }
     this.testing = true;
     this.testResult = '';
-    const typed = this.key.trim();
+    const typed = this.apiKey.trim();
     const key = typed.length > 0 ? typed : AiKeys.key(ai.keyId(this.config));
     const rm = getContext(this).resourceManager;
     ai.testConnection(this.config, key).then((answer: string) => {
