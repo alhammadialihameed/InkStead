@@ -14,6 +14,7 @@ pub mod history;
 mod identity;
 pub mod ink;
 pub mod occlusion;
+pub mod quiz;
 pub mod schedule;
 mod session;
 pub mod sr;

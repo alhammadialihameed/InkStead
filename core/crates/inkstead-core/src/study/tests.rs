@@ -793,3 +793,205 @@ mod ink_cards {
         assert_eq!(o.lines, 4..12);
     }
 }
+
+mod quizzes {
+    use super::*;
+    use crate::study::quiz::*;
+
+    #[test]
+    fn answers_are_compared_loosely() {
+        let ok = |g: &str, a: &str| check_answer(g, &[a.to_owned()]);
+        assert_eq!(ok("  mitochondrion. ", "Mitochondrion"), Verdict::Right);
+        assert_eq!(ok("Ecole", "École"), Verdict::Right);
+        assert_eq!(ok("mitocondrion", "Mitochondrion"), Verdict::Almost);
+        assert_eq!(ok("cat", "car"), Verdict::Wrong);
+        assert_eq!(ok("", "x"), Verdict::Wrong);
+        // Arabic: harakat, hamza forms and teh marbuta fold like search.
+        assert_eq!(ok("مكتبه", "مَكْتَبَة"), Verdict::Right);
+        assert_eq!(ok("احمد", "أحمد"), Verdict::Right);
+        assert_eq!(
+            check_answer("بغداد", &["Baghdad".into(), "بغداد".into()]),
+            Verdict::Right
+        );
+    }
+
+    #[test]
+    fn quiz_files_parse() {
+        let text = "---\ntags: [quiz]\nquiz: { shuffle: true, timeLimit: 600 }\n---\n## Which organelle makes ATP?\n- [ ] Ribosome\n- [x] Mitochondrion\n- [ ] Golgi apparatus\n\n## The nucleus contains DNA.\n- [x] True\n- [ ] False\n\n## What is the capital of Iraq?\n> Answer: Baghdad | بغداد\n\n## No answer at all\n";
+        let (qs, shuffle, limit) = parse_quiz_file(text);
+        assert!(shuffle);
+        assert_eq!(limit, 600);
+        assert_eq!(qs.len(), 3);
+        assert_eq!(qs[0].kind, CHOICE);
+        assert_eq!(qs[0].correct, [1]);
+        assert_eq!(qs[1].options, ["True", "False"]);
+        assert_eq!(qs[2].kind, TYPE);
+        assert_eq!(qs[2].accepted, ["Baghdad", "بغداد"]);
+    }
+
+    fn deck(lib: &Library) {
+        let mut text = String::from("#flashcards/history\n\n");
+        let cards = [
+            ("Fall of the Berlin Wall", "1989"),
+            ("Moon landing", "1969"),
+            ("End of World War II", "1945"),
+            ("French Revolution", "1789"),
+            ("Capital of Iraq", "Baghdad"),
+            ("Capital of France", "Paris"),
+            ("Capital of Egypt", "Cairo"),
+            ("Capital of Japan", "Tokyo"),
+            ("Boiling point of water", "100"),
+            ("Freezing point of water", "0"),
+        ];
+        for (q, a) in cards {
+            text.push_str(&format!("{q}::{a}\n\n"));
+        }
+        write(lib, "", "History", &text);
+    }
+
+    #[test]
+    fn quizzes_from_a_deck() {
+        let (_d, _a, lib) = lib();
+        deck(&lib);
+        let opts = QuizOptions {
+            seed: 7,
+            kinds: vec![CHOICE.into()],
+            ..QuizOptions::default()
+        };
+        let quiz = lib.quiz_from_deck("history", &opts, NOW).unwrap();
+        assert_eq!(quiz.questions.len(), 10);
+        for q in &quiz.questions {
+            assert_eq!(q.options.len(), 4);
+            assert_eq!(q.correct.len(), 1);
+            let right = &q.options[q.correct[0] as usize];
+            // Distractors of the same kind: years with years.
+            if right.len() == 4 && right.chars().all(|c| c.is_ascii_digit()) {
+                let years = q
+                    .options
+                    .iter()
+                    .filter(|o| o.len() == 4 && o.chars().all(|c| c.is_ascii_digit()))
+                    .count();
+                assert_eq!(years, 4, "{q:?}");
+            }
+        }
+        // The same seed gives the same quiz.
+        assert_eq!(lib.quiz_from_deck("history", &opts, NOW).unwrap(), quiz);
+        // Every type mixed, with one mix and match of 4 to 6 pairs.
+        let mixed = lib
+            .quiz_from_deck(
+                "",
+                &QuizOptions {
+                    seed: 3,
+                    kinds: vec![MATCH.into(), TRUE_FALSE.into(), TYPE.into()],
+                    count: 5,
+                    ..QuizOptions::default()
+                },
+                NOW,
+            )
+            .unwrap();
+        let m = mixed.questions.iter().find(|q| q.kind == MATCH).unwrap();
+        assert!((4..=6).contains(&m.left.len()));
+        assert_eq!(m.cards.len(), m.left.len());
+        let mut seen = m.pair_of.clone();
+        seen.sort_unstable();
+        assert_eq!(seen, (0..m.left.len() as u32).collect::<Vec<_>>());
+        assert!(
+            mixed
+                .questions
+                .iter()
+                .any(|q| q.kind == TRUE_FALSE && q.statement.is_some())
+        );
+        // A small deck gets no multiple choice.
+        let (_d2, _a2, small) = super::lib();
+        write(&small, "", "Tiny", "#flashcards\n\nA::1\n\nB::2\n");
+        let q = small.quiz_from_deck("", &opts, NOW).unwrap();
+        assert!(
+            q.questions
+                .iter()
+                .all(|q| q.kind == TYPE || q.kind == TRUE_FALSE)
+        );
+        assert!(
+            small
+                .quiz_from_deck(
+                    "",
+                    &QuizOptions {
+                        hard_only: true,
+                        ..opts.clone()
+                    },
+                    NOW
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn results_and_reviews() {
+        let (_d, _a, lib) = lib();
+        deck(&lib);
+        let quiz = lib
+            .quiz_from_deck(
+                "history",
+                &QuizOptions {
+                    kinds: vec![TYPE.into()],
+                    count: 3,
+                    ..QuizOptions::default()
+                },
+                NOW,
+            )
+            .unwrap();
+        let answers: Vec<QuizAnswer> = quiz
+            .questions
+            .iter()
+            .enumerate()
+            .map(|(i, q)| QuizAnswer {
+                question: q.prompt.clone(),
+                cards: vec![q.id.clone()],
+                right: i != 1,
+            })
+            .collect();
+        // Without "counts as review" the schedule stays.
+        let r = lib.quiz_finish(&quiz.source, &answers, false, NOW).unwrap();
+        assert_eq!((r.score, r.of, r.wrong.len()), (2, 3, 1));
+        assert_eq!(
+            lib.study_card_state(&quiz.questions[0].id, NOW)
+                .unwrap()
+                .ratings,
+            0
+        );
+        lib.quiz_finish(&quiz.source, &answers, true, NOW + 1)
+            .unwrap();
+        let s = lib
+            .study_card_state(&quiz.questions[1].id, NOW + 2)
+            .unwrap();
+        assert_eq!(s.ratings, 1);
+        assert_eq!(lib.quiz_results(&quiz.source).unwrap().len(), 2);
+        assert_eq!(lib.quiz_results("other").unwrap().len(), 0);
+        let file =
+            std::fs::read_to_string(lib.root().join(".inkstead/study/quiz-results.jsonl")).unwrap();
+        assert_eq!(file.lines().count(), 2);
+        assert!(file.contains("\"quiz\":\"deck:history\""));
+    }
+
+    #[test]
+    fn html_export_works_offline() {
+        let (_d, _a, lib) = lib();
+        let png = lib.root().join("dot.png");
+        std::fs::write(&png, [0x89, b'P', b'N', b'G', 0, 1, 2]).unwrap();
+        let path = write(
+            &lib,
+            "",
+            "Quiz",
+            "---\ntags: [quiz]\n---\n## Which is it? </script><b>\n![[dot.png]]\n- [x] This\n- [ ] That\n\n## Capital of Iraq?\n> Answer: Baghdad | بغداد\n",
+        );
+        let quiz = lib.quiz_from_file(&path, &QuizOptions::default()).unwrap();
+        let html = lib.quiz_html(&quiz, "ar").unwrap();
+        assert!(html.starts_with("<!doctype html>"));
+        assert!(html.contains("dir=\"rtl\""));
+        assert!(html.contains("data:image/png;base64,"));
+        assert!(!html.contains("http://") && !html.contains("https://"));
+        // The script element is not closed early by the question text.
+        assert_eq!(html.matches("</script>").count(), 2);
+        assert!(html.contains("بغداد"));
+        assert!(html.len() < 2_000_000);
+    }
+}

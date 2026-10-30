@@ -1114,6 +1114,30 @@ impl AiAssistant {
         Ok(result)
     }
 
+    /// Quiz questions from a note (LRN-08), to save with
+    /// [`Self::save_quiz_draft`] after running the plan.
+    pub fn prepare_quiz(
+        &self,
+        path: String,
+        count: u32,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let p = self.inner.prepare_quiz(&path, count, key)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// Saves the questions of `plan`'s last answer as a draft quiz file;
+    /// returns its path.
+    pub fn save_quiz_draft(&self, plan: Arc<AiPlan>, source: String) -> Result<String, AiError> {
+        let text = lock(&plan.outcome)
+            .as_ref()
+            .map(|o| o.text.clone())
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to save yet".into(),
+            })?;
+        Ok(self.inner.save_quiz_draft(&source, &text)?)
+    }
+
     /// "Insert": the last answer of `plan` at the top of the note at
     /// `note_path`, in a callout.
     pub fn insert_summary(

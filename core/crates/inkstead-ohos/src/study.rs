@@ -10,6 +10,7 @@
 use core::study as s;
 use core::study::ink as si;
 use core::study::occlusion as so;
+use core::study::quiz as sq;
 use inkstead_core as core;
 use napi_derive_ohos::napi;
 use napi_ohos::Result;
@@ -216,6 +217,157 @@ pub struct NewOcclusionCard {
 #[napi]
 pub fn occlusion_freeform_path(points: Vec<InkPoint>, width: f64, height: f64) -> String {
     so::freeform_path(&crate::ink::path_points(&points), width, height)
+}
+
+/// One question of a quiz (LRN-08).
+#[napi(object)]
+pub struct QuizQuestion {
+    pub id: String,
+    /// `choice`, `true-false`, `type`, `write` or `match`.
+    pub kind: String,
+    pub prompt: String,
+    pub options: Vec<String>,
+    /// Choice: the right options. True or false: `[0]` true, `[1]` false.
+    pub correct: Vec<u32>,
+    pub statement: Option<String>,
+    pub accepted: Vec<String>,
+    pub left: Vec<String>,
+    pub right: Vec<String>,
+    /// Match: `right[pair_of[i]]` belongs to `left[i]`.
+    pub pair_of: Vec<u32>,
+    pub cards: Vec<String>,
+    pub image_answer: bool,
+}
+
+#[napi(object)]
+pub struct Quiz {
+    /// The quiz file, or `deck:<deck>`.
+    pub source: String,
+    pub title: String,
+    pub questions: Vec<QuizQuestion>,
+    /// Seconds, 0 for none.
+    pub time_limit: u32,
+}
+
+#[napi(object)]
+pub struct QuizOptions {
+    pub count: u32,
+    pub kinds: Vec<String>,
+    pub hard_only: bool,
+    pub shuffle: bool,
+    pub time_limit: u32,
+    pub seed: f64,
+}
+
+#[napi(object)]
+pub struct QuizAnswer {
+    pub question: String,
+    pub cards: Vec<String>,
+    pub right: bool,
+}
+
+#[napi(object)]
+pub struct QuizResult {
+    pub quiz: String,
+    pub t_ms: i64,
+    pub score: u32,
+    pub of: u32,
+    pub wrong: Vec<String>,
+}
+
+fn quiz_out(q: sq::Quiz) -> Quiz {
+    Quiz {
+        source: q.source,
+        title: q.title,
+        questions: q
+            .questions
+            .into_iter()
+            .map(|x| QuizQuestion {
+                id: x.id,
+                kind: x.kind,
+                prompt: x.prompt,
+                options: x.options,
+                correct: x.correct,
+                statement: x.statement,
+                accepted: x.accepted,
+                left: x.left,
+                right: x.right,
+                pair_of: x.pair_of,
+                cards: x.cards,
+                image_answer: x.image_answer,
+            })
+            .collect(),
+        time_limit: q.time_limit,
+    }
+}
+
+fn quiz_in(q: Quiz) -> sq::Quiz {
+    sq::Quiz {
+        source: q.source,
+        title: q.title,
+        questions: q
+            .questions
+            .into_iter()
+            .map(|x| sq::QuizQuestion {
+                id: x.id,
+                kind: x.kind,
+                prompt: x.prompt,
+                options: x.options,
+                correct: x.correct,
+                statement: x.statement,
+                accepted: x.accepted,
+                left: x.left,
+                right: x.right,
+                pair_of: x.pair_of,
+                cards: x.cards,
+                image_answer: x.image_answer,
+            })
+            .collect(),
+        time_limit: q.time_limit,
+    }
+}
+
+fn options_in(o: QuizOptions) -> sq::QuizOptions {
+    sq::QuizOptions {
+        count: o.count,
+        kinds: o.kinds,
+        hard_only: o.hard_only,
+        shuffle: o.shuffle,
+        time_limit: o.time_limit,
+        seed: o.seed.max(0.0) as u64,
+    }
+}
+
+fn result_out(r: sq::QuizResult) -> QuizResult {
+    QuizResult {
+        quiz: r.quiz,
+        t_ms: r.t,
+        score: r.score,
+        of: r.of,
+        wrong: r.wrong,
+    }
+}
+
+/// The default quiz settings: 10 questions of multiple choice, type and
+/// mix and match, shuffled.
+#[napi]
+pub fn default_quiz_options() -> QuizOptions {
+    let o = sq::QuizOptions::default();
+    QuizOptions {
+        count: o.count,
+        kinds: o.kinds,
+        hard_only: o.hard_only,
+        shuffle: o.shuffle,
+        time_limit: o.time_limit,
+        seed: o.seed as f64,
+    }
+}
+
+/// Compares a typed or recognized answer: `right`, `almost` (one letter
+/// off: "count it?") or `wrong`.
+#[napi]
+pub fn check_quiz_answer(given: String, accepted: Vec<String>) -> String {
+    sq::check_answer(&given, &accepted).as_str().to_owned()
 }
 
 impl From<s::StudyCard> for StudyCard {
@@ -883,5 +1035,67 @@ impl InkLibrary {
                 .map(Into::into)
                 .map_err(to_js_error)
         })
+    }
+
+    #[napi]
+    pub fn quiz_from_deck(&self, deck: String, options: QuizOptions, now_ms: i64) -> Result<Quiz> {
+        let o = options_in(options);
+        self.with(|lib| {
+            lib.quiz_from_deck(&deck, &o, now_ms)
+                .map(quiz_out)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn quiz_from_file(&self, path: String, options: QuizOptions) -> Result<Quiz> {
+        let o = options_in(options);
+        self.with(|lib| {
+            lib.quiz_from_file(&path, &o)
+                .map(quiz_out)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Records a finished quiz; with `counts_as_review` the cards asked are
+    /// rated Good or Again.
+    #[napi]
+    pub fn quiz_finish(
+        &self,
+        quiz: String,
+        answers: Vec<QuizAnswer>,
+        counts_as_review: bool,
+        now_ms: i64,
+    ) -> Result<QuizResult> {
+        let answers: Vec<sq::QuizAnswer> = answers
+            .into_iter()
+            .map(|a| sq::QuizAnswer {
+                question: a.question,
+                cards: a.cards,
+                right: a.right,
+            })
+            .collect();
+        self.with(|lib| {
+            lib.quiz_finish(&quiz, &answers, counts_as_review, now_ms)
+                .map(result_out)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Finished quizzes of a quiz file or deck (`""` for all).
+    #[napi]
+    pub fn quiz_results(&self, quiz: String) -> Result<Vec<QuizResult>> {
+        self.with(|lib| {
+            lib.quiz_results(&quiz)
+                .map(|l| l.into_iter().map(result_out).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    /// "Export as HTML": one file that runs offline in any browser.
+    #[napi]
+    pub fn quiz_html(&self, quiz: Quiz, lang: String) -> Result<String> {
+        let q = quiz_in(quiz);
+        self.with(|lib| lib.quiz_html(&q, &lang).map_err(to_js_error))
     }
 }

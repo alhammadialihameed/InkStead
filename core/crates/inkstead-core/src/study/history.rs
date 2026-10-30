@@ -14,6 +14,9 @@
 //!   (the card's ratings before this one, to tell whether `due` was worked
 //!   out from the same history), for `bury` `until` (Unix ms).
 //! - `presets` (map): preset name to its JSON (see [`Preset`]).
+//! - `quizResults` (array, LRN-08): one map per finished quiz: `quiz` (the
+//!   quiz file or `deck:<deck>`), `t` (Unix ms), `score`, `of`, `wrong`
+//!   (the questions answered wrong), `dev`.
 //!
 //! Files: `reviews-<year>.jsonl` (one line per event, the only study file
 //! that cannot be rebuilt, so it is in every backup) and `fsrs.json`.
@@ -309,6 +312,7 @@ pub(crate) struct StudyDoc {
     meta: MapRef,
     reviews: ArrayRef,
     presets: MapRef,
+    quiz_results: ArrayRef,
 }
 
 impl StudyDoc {
@@ -319,9 +323,10 @@ impl StudyDoc {
                 doc.get_or_insert_map("meta"),
                 doc.get_or_insert_array("reviews"),
                 doc.get_or_insert_map("presets"),
+                doc.get_or_insert_array("quizResults"),
             ));
         })?;
-        let Some((meta, reviews, presets)) = roots else {
+        let Some((meta, reviews, presets, quiz_results)) = roots else {
             unreachable!("roots are created by DocState::load");
         };
         Ok(StudyDoc {
@@ -329,6 +334,7 @@ impl StudyDoc {
             meta,
             reviews,
             presets,
+            quiz_results,
         })
     }
 
@@ -434,6 +440,30 @@ impl StudyDoc {
         self.state.flush(log)
     }
 
+    /// Every finished quiz, oldest first.
+    pub fn quiz_results(&self) -> Vec<Value> {
+        let txn = self.state.doc.transact();
+        let mut out: Vec<Value> = self
+            .quiz_results
+            .iter(&txn)
+            .filter_map(|v| match v {
+                Out::Any(a) => Some(any_to_json(&a)),
+                _ => None,
+            })
+            .collect();
+        out.sort_by_key(|v| v.get("t").and_then(Value::as_i64).unwrap_or(0));
+        out
+    }
+
+    pub fn push_quiz_result(&self, log: &CrdtLog, result: &Value) -> Result<()> {
+        {
+            let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+            self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
+            self.quiz_results.push_back(&mut txn, json_to_any(result));
+        }
+        self.state.flush(log)
+    }
+
     pub fn apply_logged(&self, update: &[u8]) -> Result<()> {
         self.state.apply_logged(update)
     }
@@ -484,6 +514,19 @@ pub(crate) fn append_files(root: &Path, events: &[ReviewEvent]) {
         if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&path) {
             let _ = writeln!(f, "{}", e.to_line());
         }
+    }
+}
+
+/// Adds one line to a file in `.inkstead/study/`.
+pub(crate) fn append_line(root: &Path, name: &str, line: &str) {
+    let dir = root.join(STUDY_DIR);
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut f) = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join(name))
+    {
+        let _ = writeln!(f, "{line}");
     }
 }
 
