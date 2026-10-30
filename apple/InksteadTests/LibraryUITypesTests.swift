@@ -134,11 +134,12 @@ final class LibraryUITypesTests: XCTestCase {
     }
 
     func testHitLabelsSayWhereTheHitIs() {
-        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .handwriting, page: 2)), "Handwriting, p. 3")
-        XCTAssertEqual(SearchHitLabel.text(sourceHit("C.pdf", .pdf, page: 112)), "PDF, p. 113")
-        XCTAssertEqual(SearchHitLabel.text(sourceHit("D.jpg", .scan)), "Scan, photo")
-        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .transcript, atMs: 1_004_600)), "Audio, 16:44")
-        XCTAssertEqual(SearchHitLabel.text(sourceHit("A.md", .text, line: 13)), "Text, line 14")
+        // Compared with the app's own strings, so the test passes in every app language.
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .handwriting, page: 2)), SearchL10n.format("Handwriting, p. %lld", Int64(3)))
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("C.pdf", .pdf, page: 112)), SearchL10n.format("PDF, p. %lld", Int64(113)))
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("D.jpg", .scan)), SearchL10n.tr("Scan, photo"))
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .transcript, atMs: 1_004_600)), SearchL10n.format("Audio, %@", AudioTime.clock(1_004_600)))
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("A.md", .text, line: 13)), SearchL10n.format("Text, line %lld", Int64(14)))
     }
 
     func testStubSearchFindsNamesAndText() throws {
