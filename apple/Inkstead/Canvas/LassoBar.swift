@@ -173,6 +173,7 @@ struct LassoBar: View {
             if !model.canvasSelection.strokes.isEmpty {
                 Button(CanvasL10n.tr("Straighten"), systemImage: "line.diagonal") { model.straightenSelection() }
                 Button(CanvasL10n.tr("Convert to shape"), systemImage: "square.on.circle") { model.convertSelectionToShapes() }
+                Button(MathL10n.tr("Math"), systemImage: "function") { model.openMathForSelection() }
                 Button(CanvasL10n.tr("Reflow"), systemImage: "text.justify.leading") { model.reflowSelection() }
                 Button(CanvasL10n.tr("Restyle…"), systemImage: "wand.and.stars") { model.canvasSheet = .restyle }
                 Button(CanvasL10n.tr("Restore original"), systemImage: "arrow.uturn.backward") { model.restorOriginalSelection() }
@@ -226,6 +227,13 @@ struct LassoBar: View {
         } else if let text = model.selectedObject(of: .text) {
             barButton(CanvasL10n.tr("Edit text"), symbol: "character.cursor.ibeam", id: "selection.editText") {
                 model.beginEditing(text, cell: nil)
+            }
+        } else if let math = model.selectedMathObject {
+            barButton(
+                math.isGraph ? MathL10n.tr("Edit graph") : MathL10n.tr("Edit formula"),
+                symbol: math.isGraph ? "chart.xyaxis.line" : "function", id: "selection.editMath"
+            ) {
+                model.openMath(for: math)
             }
         }
     }

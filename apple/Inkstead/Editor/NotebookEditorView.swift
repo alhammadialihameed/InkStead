@@ -11,6 +11,8 @@ struct NotebookEditorScreen: View {
     var origin: String?
     /// A page to open instead of the one last used here ("Continue", SYN-11).
     var startPageID: String?
+    /// Words to box on that page, from a search hit (AUD-14).
+    var searchBoxes: [CGRect] = []
     let onClose: () -> Void
 
     @State private var model: NotebookEditorModel?
@@ -41,7 +43,10 @@ struct NotebookEditorScreen: View {
             guard model == nil, failure == nil else { return }
             do {
                 let opened = try NotebookEditorModel(library: library, notebookID: notebook.id)
-                if let startPageID { opened.go(toPage: startPageID) }
+                if let startPageID {
+                    opened.go(toPage: startPageID)
+                    if !searchBoxes.isEmpty { opened.showSearchBoxes(pageID: startPageID, boxes: searchBoxes) }
+                }
                 model = opened
             } catch {
                 failure = error.userMessage
