@@ -131,6 +131,8 @@ fun NotebookEditorScreen(
     }
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
+    // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
     DisposableEffect(controller) {
@@ -308,6 +310,7 @@ fun NotebookEditorScreen(
                         DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
                     }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
+                    org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
@@ -351,7 +354,11 @@ fun NotebookEditorScreen(
                                         onTap = { x, y -> audio?.tap(x, y) == true || canvasTap(screen, x, y, pen = false) }
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
-                                        extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
+                                        extraGuides = {
+                                            (screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty) +
+                                                // The words a search hit found on this page (AUD-14).
+                                                org.inkstead.app.search.searchMarksOverlay(controller.state.currentPage.id)
+                                        }
                                         onSideButtonClick = {
                                             // A click of the side button (PEN-06): the lasso, or back to the previous tool.
                                             when (screen.state.prefs.sideButtonClick) {
@@ -457,6 +464,8 @@ fun NotebookEditorScreen(
                                             onEditText = sel.objects.singleOrNull()?.takeIf { id ->
                                                 controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
                                             }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
+                                            onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
+                                            editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
                                         ),
                                     )
                                 } else {
@@ -523,6 +532,7 @@ fun NotebookEditorScreen(
         }
         cv?.let { screen ->
             CanvasDialogs(screen) { show(it) }
+            org.inkstead.app.math.MathSheets(screen) { show(it) }
             if (screen.dialog == CanvasDialog.InkBlockScratch) {
                 org.inkstead.app.inkblock.InkBlockScratch(controller.libraryHandle, onBack = { screen.dialog = CanvasDialog.None })
             }
@@ -542,6 +552,12 @@ fun NotebookEditorScreen(
                 },
             )
         }
+        org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->
+            // A page of this notebook opens here; anything else goes to the app.
+            val target = org.inkstead.app.ai.AiLogic.linkOf(p)
+            val here = target.kind == "page" && target.path == controller.notebookPath
+            if (here) target.pageId?.let { id -> guarded { controller.goToPageId(id) } } else onOpenLink(target)
+        })
     }
 }
 

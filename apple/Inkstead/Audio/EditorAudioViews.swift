@@ -92,6 +92,13 @@ struct EditorAudioModifiers: ViewModifier {
             .onChange(of: player.pendingLink) { _, link in
                 if link != nil { model.playPendingLink() }
             }
+            // M5: the transcript as an inspector column, a sheet on phones (AUD-11).
+            .inspector(isPresented: $model.audio.showsTranscript) {
+                TranscriptPanel(model: model)
+                    .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+                    .presentationDetents([.medium, .large])
+                    .inkThemed()
+            }
     }
 }
 

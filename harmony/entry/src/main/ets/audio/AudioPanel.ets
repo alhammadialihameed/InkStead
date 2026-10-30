@@ -7,6 +7,8 @@ import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { IconPaths } from '../design/IconPaths';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { recordingAudioPath } from '../speech/SpeechModel';
+import { TranscriptView } from '../speech/TranscriptView';
 import { mmss, REPLAY_MODES, speedLabel, SPEED_STEPS } from './AudioModel';
 
 // The audio panel (AUD-01, AUD-02, AUD-05, AUD-06): the list of a notebook's recordings and, for
@@ -33,6 +35,8 @@ export struct AudioPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop recordings: RecordingInfo[] = [];
   @Prop selectedRec: string = '';
+  /** M5: the notebook's library path, for the recording's transcript (AUD-11). */
+  @Prop notebookPath: string = '';
   @Prop playing: boolean = false;
   @Prop positionMs: number = 0;
   @Prop durationMs: number = 0;
@@ -106,6 +110,15 @@ export struct AudioPanel {
           Scroll() {
             Column() {
               this.playerSection()
+              if (this.selectedAudioPath().length > 0) {
+                TranscriptView({
+                  audioPath: this.selectedAudioPath(),
+                  positionMs: this.positionMs,
+                  playing: this.playing,
+                  onSeek: (ms: number) => this.onSeek(ms)
+                })
+                  .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s4 })
+              }
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)
@@ -145,6 +158,12 @@ export struct AudioPanel {
     .backgroundColor(rec.id === this.selectedRec ? this.c().accentContainer : Color.Transparent)
     .id(`recording-${rec.id}`)
     .onClick(() => this.onSelect(rec.id))
+  }
+
+  /** The library path of the selected recording's audio, '' when none is selected. */
+  private selectedAudioPath(): string {
+    const rec = this.recordings.find((r: RecordingInfo) => r.id === this.selectedRec);
+    return rec === undefined || this.notebookPath.length === 0 ? '' : recordingAudioPath(this.notebookPath, rec.file);
   }
 
   private recordingSubtitle(rec: RecordingInfo): string {

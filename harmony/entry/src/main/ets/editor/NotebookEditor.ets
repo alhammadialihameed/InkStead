@@ -884,6 +884,7 @@ export struct NotebookEditor {
               AudioPanel({
                 recordings: this.recordings,
                 selectedRec: this.selectedRec,
+                notebookPath: this.notebookPath,
                 playing: this.audioPlaying,
                 positionMs: this.audioPositionMs,
                 durationMs: this.audioDurationMs,

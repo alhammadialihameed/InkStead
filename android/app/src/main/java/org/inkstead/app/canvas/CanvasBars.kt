@@ -74,6 +74,10 @@ class SelectionActions(
     val onEditText: (() -> Unit)?,
     /** Opens the crop sheet for an image (PAG-17). */
     val onCrop: ((String) -> Unit)? = null,
+    /** "Math" on selected strokes (AUD-18); null without the M5 core. */
+    val onMath: (() -> Unit)? = null,
+    /** Edit formula or Edit graph, with its label, when one such object is selected. */
+    val editMath: Pair<Int, () -> Unit>? = null,
 )
 
 /**
@@ -110,6 +114,7 @@ fun CanvasSelectionBar(
             BarIcon(R.drawable.ic_scissors, R.string.cv_cut, actions.onCut)
             BarIcon(R.drawable.ic_duplicate, R.string.cv_duplicate) { canvas.duplicate() }
             actions.onEditText?.let { BarIcon(R.drawable.ic_text, R.string.cv_edit_text, it) }
+            actions.editMath?.let { (label, edit) -> BarIcon(R.drawable.ic_text, label, edit) }
             Box {
                 BarIcon(R.drawable.ic_cv_arrange, R.string.cv_arrange) { menu = "arrange" }
                 DropdownMenu(expanded = menu == "arrange", onDismissRequest = { menu = null }) {
@@ -143,6 +148,7 @@ fun CanvasSelectionBar(
                     Item(R.string.cv_lock) { menu = null; canvas.setLocked(true) }
                     Item(R.string.cv_straighten) { menu = null; canvas.straighten() }
                     Item(R.string.cv_convert_shapes) { menu = null; canvas.convertToShapes() }
+                    actions.onMath?.let { math -> Item(R.string.math_math) { menu = null; math() } }
                     Item(R.string.cv_reflow) { menu = null; canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) }
                     Item(R.string.cv_restyle) { menu = null; canvas.startRestyle() }
                     if (canvas.canRestoreOriginal) Item(R.string.cv_restore_original) { menu = null; canvas.restoreOriginal() }

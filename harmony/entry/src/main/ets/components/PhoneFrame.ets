@@ -71,7 +71,7 @@ export struct PhoneFrame {
                   this.currentTab = NOTES_TAB;
                 }
               })
-              if (tab.id === 'today' || tab.id === 'tasks') {
+              if (tab.id === 'today' || tab.id === 'tasks' || tab.id === 'voice') {
                 PlaceContent({
                   place: tab.id,
                   folderPath: $folderPath,

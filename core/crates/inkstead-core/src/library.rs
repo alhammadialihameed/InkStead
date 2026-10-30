@@ -244,6 +244,9 @@ pub struct Library {
     pub(crate) writing_tree: Mutex<()>,
     /// This device's recording (M5, AUD-01).
     pub(crate) recorder: crate::audio::Recorder,
+    /// Voice notes, transcription jobs and model downloads (M5, AUD-07 to
+    /// AUD-11).
+    pub(crate) speech: crate::speech::Speech,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -325,6 +328,7 @@ impl Library {
             staged: Mutex::default(),
             writing_tree: Mutex::default(),
             recorder: crate::audio::Recorder::default(),
+            speech: crate::speech::Speech::default(),
         };
         lib.startup()?;
         Ok(lib)

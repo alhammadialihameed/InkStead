@@ -77,6 +77,8 @@ struct FolderScreen: View {
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
+    // M5: questions about the folder or the library (AUD-17).
+    @State private var asking: AISheet?
 
     init(path: String) {
         self.path = path
@@ -138,6 +140,14 @@ struct FolderScreen: View {
                     .inkThemed()
             }
             .modifier(CanvasLibrarySheets(path: path))
+            .sheet(item: $asking) { sheet in
+                AISheetHost(sheet: sheet, onOpen: { passage in
+                    asking = nil
+                    AISourceOpener.open(passage, store: store)
+                })
+                .environment(store)
+                .inkThemed()
+            }
     }
 
     @ViewBuilder
@@ -233,6 +243,15 @@ struct FolderScreen: View {
             }
             .keyboardShortcut("o", modifiers: .command)
             .accessibilityIdentifier("library.quickSwitcher")
+
+            if let service = (store.backend as? AILibraryBackend)?.ai, service.isOn {
+                Button {
+                    asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
+                } label: {
+                    Label { Text(ai: "Ask about your notes") } icon: { Image(systemName: "questionmark.bubble") }
+                }
+                .accessibilityIdentifier("library.ask")
+            }
 
             Menu {
                 Picker(selection: $options.sort.key) {
