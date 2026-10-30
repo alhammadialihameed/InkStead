@@ -18,6 +18,8 @@ pub mod transcript;
 pub mod vad;
 pub mod voice;
 pub mod voicefile;
+#[cfg(feature = "whisper")]
+pub mod whisper;
 
 use std::collections::HashSet;
 use std::sync::Mutex;
@@ -46,6 +48,8 @@ pub(crate) struct Speech {
     /// The voice note being recorded.
     pub(crate) voice: Mutex<Option<voice::VoiceSession>>,
     pub(crate) downloads: models::Downloads,
+    #[cfg(feature = "whisper")]
+    pub(crate) whisper: Mutex<Option<(std::path::PathBuf, std::sync::Arc<whisper::Whisper>)>>,
 }
 
 /// True for the library path of a recording a transcript can belong to:
