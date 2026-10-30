@@ -1,0 +1,1259 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Summaries, questions, consent and the AI log (AUD-15 to AUD-17,
+//! AUD-20). The app keeps one `AiAssistant` per open library. Requests
+//! run in two steps: `prepare_summary` or `prepare_ask` gives an `AiPlan`
+//! the consent sheet is built from; `run` sends it. The API key comes
+//! from the platform's secure storage for every call and is never kept.
+
+use std::sync::{Arc, Mutex};
+
+use crate::ink::{Rect, lock};
+use crate::{InkLibrary, core};
+use core::ai::{self, ask, config, exclude, index, plan};
+
+/// Errors of the AI features. Show `detail`.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum AiError {
+    /// The engine cannot run here: AI is off, no local model, no key, a
+    /// managed setting.
+    #[error("{detail}")]
+    NotAvailable { detail: String },
+    /// The engine answered with an error: the HTTP status and the error
+    /// field of the response.
+    #[error("HTTP {status}: {detail}")]
+    Http { status: u16, detail: String },
+    /// The engine could not be reached, or the connection dropped.
+    #[error("{detail}")]
+    Network { detail: String },
+    /// A private note, an excluded folder or a managed setting keeps the
+    /// text on the device.
+    #[error("{detail}")]
+    Blocked { detail: String },
+    /// The plan needed consent and got "Cancel".
+    #[error("{detail}")]
+    NoConsent { detail: String },
+    /// "No text found to summarize."
+    #[error("{detail}")]
+    NoText { detail: String },
+    #[error("{detail}")]
+    BadResponse { detail: String },
+    #[error("{detail}")]
+    Invalid { detail: String },
+    /// Reading or writing the library failed.
+    #[error("{detail}")]
+    Library { detail: String },
+}
+
+impl From<ai::AiError> for AiError {
+    fn from(e: ai::AiError) -> Self {
+        let detail = e.to_string();
+        match e {
+            ai::AiError::NotAvailable(_) => AiError::NotAvailable { detail },
+            ai::AiError::Http { status, message } => AiError::Http {
+                status,
+                detail: message,
+            },
+            ai::AiError::Network(_) => AiError::Network { detail },
+            ai::AiError::Blocked(_) => AiError::Blocked { detail },
+            ai::AiError::NoConsent => AiError::NoConsent { detail },
+            ai::AiError::NoText(_) => AiError::NoText { detail },
+            ai::AiError::BadResponse(_) => AiError::BadResponse { detail },
+            ai::AiError::Invalid(_) => AiError::Invalid { detail },
+            ai::AiError::Library(_) => AiError::Library { detail },
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiEngineKind {
+    /// A GGUF model on this device (not built in yet).
+    Local,
+    /// The operating system's model.
+    System,
+    /// Own API key: OpenAI-compatible or a custom adapter.
+    OpenaiCompatible,
+    /// An OpenAI-compatible server on your own network, no key.
+    OwnServer,
+    Off,
+}
+
+impl From<config::EngineKind> for AiEngineKind {
+    fn from(k: config::EngineKind) -> Self {
+        match k {
+            config::EngineKind::Local => AiEngineKind::Local,
+            config::EngineKind::System => AiEngineKind::System,
+            config::EngineKind::OpenaiCompatible => AiEngineKind::OpenaiCompatible,
+            config::EngineKind::OwnServer => AiEngineKind::OwnServer,
+            config::EngineKind::Off => AiEngineKind::Off,
+        }
+    }
+}
+
+impl From<AiEngineKind> for config::EngineKind {
+    fn from(k: AiEngineKind) -> Self {
+        match k {
+            AiEngineKind::Local => config::EngineKind::Local,
+            AiEngineKind::System => config::EngineKind::System,
+            AiEngineKind::OpenaiCompatible => config::EngineKind::OpenaiCompatible,
+            AiEngineKind::OwnServer => config::EngineKind::OwnServer,
+            AiEngineKind::Off => config::EngineKind::Off,
+        }
+    }
+}
+
+/// The engine settings as they sync, without the key.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiEngineConfig {
+    pub engine: AiEngineKind,
+    /// The connection name.
+    pub name: String,
+    pub base_url: String,
+    pub model: String,
+    /// Empty for OpenAI-compatible, `anthropic`, or a custom adapter.
+    pub adapter: String,
+}
+
+impl From<config::EngineConfig> for AiEngineConfig {
+    fn from(c: config::EngineConfig) -> Self {
+        AiEngineConfig {
+            engine: c.engine.into(),
+            name: c.name,
+            base_url: c.base_url,
+            model: c.model,
+            adapter: c.adapter,
+        }
+    }
+}
+
+impl From<AiEngineConfig> for config::EngineConfig {
+    fn from(c: AiEngineConfig) -> Self {
+        config::EngineConfig {
+            engine: c.engine.into(),
+            name: c.name,
+            base_url: c.base_url,
+            model: c.model,
+            adapter: c.adapter,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiFeature {
+    Summarize,
+    Ask,
+    Quiz,
+    Transcribe,
+}
+
+impl From<AiFeature> for config::Feature {
+    fn from(f: AiFeature) -> Self {
+        match f {
+            AiFeature::Summarize => config::Feature::Summarize,
+            AiFeature::Ask => config::Feature::Ask,
+            AiFeature::Quiz => config::Feature::Quiz,
+            AiFeature::Transcribe => config::Feature::Transcribe,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiConsentMode {
+    /// Ask on every request (default).
+    Request,
+    /// Until the app goes to the background.
+    Session,
+    /// Once per note.
+    Note,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiSummaryFormat {
+    Short,
+    KeyPoints,
+    Detailed,
+    ActionItems,
+}
+
+impl From<AiSummaryFormat> for config::SummaryFormat {
+    fn from(f: AiSummaryFormat) -> Self {
+        match f {
+            AiSummaryFormat::Short => config::SummaryFormat::Short,
+            AiSummaryFormat::KeyPoints => config::SummaryFormat::KeyPoints,
+            AiSummaryFormat::Detailed => config::SummaryFormat::Detailed,
+            AiSummaryFormat::ActionItems => config::SummaryFormat::ActionItems,
+        }
+    }
+}
+
+impl From<config::SummaryFormat> for AiSummaryFormat {
+    fn from(f: config::SummaryFormat) -> Self {
+        match f {
+            config::SummaryFormat::Short => AiSummaryFormat::Short,
+            config::SummaryFormat::KeyPoints => AiSummaryFormat::KeyPoints,
+            config::SummaryFormat::Detailed => AiSummaryFormat::Detailed,
+            config::SummaryFormat::ActionItems => AiSummaryFormat::ActionItems,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiScope {
+    Note,
+    Folder,
+    Library,
+}
+
+/// `ai.settings`, synced.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiSettings {
+    pub consent: AiConsentMode,
+    pub temperature: f32,
+    /// Local context length, 2,048 to 32,768.
+    pub context_tokens: u32,
+    pub summary_format: AiSummaryFormat,
+    /// `source`, `nl`, `en` or `ar`.
+    pub summary_language: String,
+    pub show_source_refs: bool,
+    pub ask_scope: AiScope,
+    /// 4, 8 or 16.
+    pub ask_chunks: u32,
+    pub save_chats: bool,
+    /// "Store content in log".
+    pub log_content: bool,
+    pub log_days: u32,
+    /// Let a local engine use `#private` notes.
+    pub private_local: bool,
+}
+
+impl From<config::AiSettings> for AiSettings {
+    fn from(s: config::AiSettings) -> Self {
+        AiSettings {
+            consent: match s.consent {
+                config::ConsentMode::Request => AiConsentMode::Request,
+                config::ConsentMode::Session => AiConsentMode::Session,
+                config::ConsentMode::Note => AiConsentMode::Note,
+            },
+            temperature: s.temperature,
+            context_tokens: s.context_tokens,
+            summary_format: s.summary_format.into(),
+            summary_language: s.summary_language,
+            show_source_refs: s.show_source_refs,
+            ask_scope: match s.ask_scope {
+                config::AskScope::Note => AiScope::Note,
+                config::AskScope::Folder => AiScope::Folder,
+                config::AskScope::Library => AiScope::Library,
+            },
+            ask_chunks: s.ask_chunks,
+            save_chats: s.save_chats,
+            log_content: s.log_content,
+            log_days: s.log_days,
+            private_local: s.private_local,
+        }
+    }
+}
+
+impl From<AiSettings> for config::AiSettings {
+    fn from(s: AiSettings) -> Self {
+        config::AiSettings {
+            consent: match s.consent {
+                AiConsentMode::Request => config::ConsentMode::Request,
+                AiConsentMode::Session => config::ConsentMode::Session,
+                AiConsentMode::Note => config::ConsentMode::Note,
+            },
+            temperature: s.temperature,
+            context_tokens: s.context_tokens,
+            summary_format: s.summary_format.into(),
+            summary_language: s.summary_language,
+            show_source_refs: s.show_source_refs,
+            ask_scope: match s.ask_scope {
+                AiScope::Note => config::AskScope::Note,
+                AiScope::Folder => config::AskScope::Folder,
+                AiScope::Library => config::AskScope::Library,
+            },
+            ask_chunks: s.ask_chunks,
+            save_chats: s.save_chats,
+            log_content: s.log_content,
+            log_days: s.log_days,
+            private_local: s.private_local,
+        }
+    }
+}
+
+/// `ai.exclude`: tags without `#` and folder paths.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiExcludeRules {
+    pub tags: Vec<String>,
+    pub folders: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiAdapterInfo {
+    /// `openai-compatible`, `anthropic` or a custom name.
+    pub name: String,
+    pub label: String,
+    pub custom: bool,
+    pub embeddings: bool,
+}
+
+fn adapter_info(a: &ai::AdapterSpec) -> AiAdapterInfo {
+    AiAdapterInfo {
+        name: a.name.clone(),
+        label: if a.label.is_empty() {
+            a.name.clone()
+        } else {
+            a.label.clone()
+        },
+        custom: a.name != ai::adapter::OPENAI && a.name != ai::adapter::ANTHROPIC,
+        embeddings: a.embeddings.is_some(),
+    }
+}
+
+/// What an engine is, for the consent sheet.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiEngineInfo {
+    pub engine: String,
+    /// The connection name.
+    pub name: String,
+    /// Empty for engines on this device.
+    pub base_url: String,
+    pub model: String,
+    /// Text leaves the device: show the cloud icon.
+    pub external: bool,
+    pub context_tokens: u32,
+}
+
+impl From<ai::ModelInfo> for AiEngineInfo {
+    fn from(i: ai::ModelInfo) -> Self {
+        AiEngineInfo {
+            engine: i.engine,
+            name: i.name,
+            base_url: i.base_url,
+            model: i.model,
+            external: i.external,
+            context_tokens: i.context_tokens,
+        }
+    }
+}
+
+impl From<AiEngineInfo> for ai::ModelInfo {
+    fn from(i: AiEngineInfo) -> Self {
+        ai::ModelInfo {
+            engine: i.engine,
+            name: i.name,
+            base_url: i.base_url,
+            model: i.model,
+            external: i.external,
+            context_tokens: i.context_tokens,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiSourceKind {
+    Note,
+    Handwriting,
+    Pdf,
+    Ocr,
+    Transcript,
+    Selection,
+}
+
+impl From<ai::SourceKind> for AiSourceKind {
+    fn from(k: ai::SourceKind) -> Self {
+        match k {
+            ai::SourceKind::Note => AiSourceKind::Note,
+            ai::SourceKind::Handwriting => AiSourceKind::Handwriting,
+            ai::SourceKind::PdfText => AiSourceKind::Pdf,
+            ai::SourceKind::Ocr => AiSourceKind::Ocr,
+            ai::SourceKind::Transcript => AiSourceKind::Transcript,
+            ai::SourceKind::Selection => AiSourceKind::Selection,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiAnchorKind {
+    /// A line of a note: `line`, `heading`.
+    Line,
+    /// A handwritten page: `page_id`, `page`, `rect` in pt.
+    Page,
+    /// A PDF or picture page: `page`, `rect`.
+    DocPage,
+    /// A recording: `recording`, `at_ms`.
+    Time,
+    Selection,
+}
+
+/// Where a passage is. Only the fields of its `kind` are set.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiAnchor {
+    pub kind: AiAnchorKind,
+    /// From 0.
+    pub line: u32,
+    pub heading: Option<String>,
+    pub page_id: Option<String>,
+    /// From 0.
+    pub page: u32,
+    pub rect: Option<Rect>,
+    /// Item path of the `.m4a`.
+    pub recording: Option<String>,
+    pub at_ms: i64,
+    /// The Markdown link target that opens the spot, such as
+    /// `Biology#Cells` or `Chapter3.pdf#page=4`.
+    pub link: String,
+}
+
+fn rect_of(b: Option<[f64; 4]>) -> Option<Rect> {
+    b.map(|b| Rect {
+        x: b[0] as f32,
+        y: b[1] as f32,
+        width: (b[2] - b[0]) as f32,
+        height: (b[3] - b[1]) as f32,
+    })
+}
+
+fn anchor_of(a: &ai::Anchor, path: &str) -> AiAnchor {
+    let mut out = AiAnchor {
+        kind: AiAnchorKind::Selection,
+        line: 0,
+        heading: None,
+        page_id: None,
+        page: 0,
+        rect: None,
+        recording: None,
+        at_ms: 0,
+        link: a.link(path),
+    };
+    match a {
+        ai::Anchor::Line { line, heading } => {
+            out.kind = AiAnchorKind::Line;
+            out.line = *line;
+            out.heading = heading.clone();
+        }
+        ai::Anchor::Page {
+            page_id,
+            index,
+            bbox,
+        } => {
+            out.kind = AiAnchorKind::Page;
+            out.page_id = Some(page_id.clone());
+            out.page = *index;
+            out.rect = rect_of(*bbox);
+        }
+        ai::Anchor::DocPage { page, bbox } => {
+            out.kind = AiAnchorKind::DocPage;
+            out.page = *page;
+            out.rect = rect_of(*bbox);
+        }
+        ai::Anchor::Time { recording, ms } => {
+            out.kind = AiAnchorKind::Time;
+            out.recording = Some(recording.clone());
+            out.at_ms = *ms;
+        }
+        ai::Anchor::Selection => {}
+    }
+    out
+}
+
+/// A passage of a plan, or a source of an answer.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiPassage {
+    pub id: String,
+    /// The number the answer cites, from 1.
+    pub n: u32,
+    pub path: String,
+    pub kind: AiSourceKind,
+    pub anchor: AiAnchor,
+    /// English, for logs; build a translated one from `anchor`.
+    pub label: String,
+    pub text: String,
+    pub tokens: u32,
+    pub included: bool,
+}
+
+fn passage_of(p: &plan::PlanItem) -> AiPassage {
+    AiPassage {
+        id: p.id.clone(),
+        n: p.n,
+        path: p.path.clone(),
+        kind: p.kind.into(),
+        anchor: anchor_of(&p.anchor, &p.path),
+        label: p.label.clone(),
+        text: p.text.clone(),
+        tokens: p.tokens,
+        included: p.included,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiNotice {
+    /// Under 100 words: a summary adds little.
+    ShortText,
+    /// Search by meaning is not ready: keywords only.
+    KeywordsOnly,
+    /// Passages of this many items stay on the device.
+    Excluded { count: u32 },
+    /// Summarized in this many parts.
+    InParts { parts: u32 },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiExcludedItem {
+    pub path: String,
+    /// The tag (without `#`) or the folder.
+    pub tag: Option<String>,
+    pub folder: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiPartStyle {
+    Paragraph,
+    Heading,
+    Bullet,
+    Task,
+}
+
+/// One line of an answer: show `refs` as small numbers after it.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiPart {
+    pub text: String,
+    pub style: AiPartStyle,
+    pub refs: Vec<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiFinish {
+    Done,
+    /// "Stop".
+    Stopped,
+    /// Cut off: show "Interrupted".
+    Interrupted,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiOutcome {
+    /// The answer with valid source numbers, for copying.
+    pub text: String,
+    pub parts: Vec<AiPart>,
+    /// The cited passages, by `n`.
+    pub sources: Vec<AiPassage>,
+    /// Source numbers the model made up, removed.
+    pub dropped_refs: u32,
+    /// "Not in your notes" (questions) or "No action items" (summaries).
+    pub not_found: bool,
+    /// The answer cites no source: show a warning.
+    pub no_source: bool,
+    pub finish: AiFinish,
+    pub tokens_in: u32,
+    pub tokens_out: u32,
+    pub engine: AiEngineInfo,
+}
+
+fn outcome_of(o: &plan::Outcome) -> AiOutcome {
+    AiOutcome {
+        text: o.text.clone(),
+        parts: o
+            .parts
+            .iter()
+            .map(|p| AiPart {
+                text: p.text.clone(),
+                style: match p.style {
+                    plan::PartStyle::Paragraph => AiPartStyle::Paragraph,
+                    plan::PartStyle::Heading => AiPartStyle::Heading,
+                    plan::PartStyle::Bullet => AiPartStyle::Bullet,
+                    plan::PartStyle::Task => AiPartStyle::Task,
+                },
+                refs: p.refs.clone(),
+            })
+            .collect(),
+        sources: o.sources.iter().map(passage_of).collect(),
+        dropped_refs: o.dropped_refs,
+        not_found: o.not_found,
+        no_source: o.warning == Some(plan::Warning::NoSource),
+        finish: match o.finish {
+            ai::Finish::Done => AiFinish::Done,
+            ai::Finish::Stopped => AiFinish::Stopped,
+            ai::Finish::Interrupted => AiFinish::Interrupted,
+        },
+        tokens_in: o.tokens_in,
+        tokens_out: o.tokens_out,
+        engine: o.engine.clone().into(),
+    }
+}
+
+/// One line of the AI log.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiLogEntry {
+    /// UTC, `2026-10-25T10:12:03Z`.
+    pub time: String,
+    /// Unix milliseconds, 0 when unreadable.
+    pub time_ms: i64,
+    pub connection: String,
+    pub url: String,
+    /// `summarize`, `ask`, `quiz`, `transcribe`, `test`, `download`.
+    pub feature: String,
+    pub tokens_in: Option<u32>,
+    pub tokens_out: Option<u32>,
+    pub audio_seconds: Option<u32>,
+    pub bytes: Option<u64>,
+    pub sources: Vec<String>,
+    /// `200`, `401`, `incomplete`, `stopped`.
+    pub status: String,
+    pub model: Option<String>,
+    pub content: Option<String>,
+}
+
+fn log_of(e: ai::log::LogEntry) -> AiLogEntry {
+    AiLogEntry {
+        time_ms: e.time_ms().unwrap_or(0),
+        time: e.t,
+        connection: e.conn,
+        url: e.url,
+        feature: e.feature,
+        tokens_in: e.tokens_in,
+        tokens_out: e.tokens_out,
+        audio_seconds: e.audio_sec,
+        bytes: e.bytes,
+        sources: e.sources,
+        status: e.status_text(),
+        model: e.model,
+        content: e.content,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiIndexReport {
+    pub updated: u32,
+    pub removed: u32,
+    pub chunks: u32,
+    pub vectors: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AiDecision {
+    Send,
+    Cancel,
+}
+
+/// A message for a platform engine.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiMessage {
+    /// `system`, `user` or `assistant`.
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AiAdapterReply {
+    pub text: String,
+    /// Set when the engine failed.
+    pub error: Option<String>,
+}
+
+/// A model the platform runs: the system model (Foundation Models, ML Kit
+/// GenAI) or a local runtime the app links. Called off the main thread.
+#[uniffi::export(callback_interface)]
+pub trait LanguageModelAdapter: Send + Sync {
+    fn info(&self) -> AiEngineInfo;
+    fn chat(&self, messages: Vec<AiMessage>, temperature: f32, max_tokens: u32) -> AiAdapterReply;
+    /// Vectors for search by meaning; empty when the engine has none.
+    fn embed(&self, texts: Vec<String>) -> Vec<Vec<f32>>;
+}
+
+struct PlatformModel(Box<dyn LanguageModelAdapter>);
+
+impl ai::LanguageModel for PlatformModel {
+    fn info(&self) -> ai::ModelInfo {
+        self.0.info().into()
+    }
+
+    fn chat(
+        &self,
+        request: &ai::ChatRequest,
+        on_text: &mut dyn FnMut(&str),
+        cancel: &ai::Cancel,
+    ) -> Result<ai::ChatReply, ai::AiError> {
+        if cancel.is_cancelled() {
+            return Ok(ai::ChatReply {
+                text: String::new(),
+                tokens_in: None,
+                tokens_out: None,
+                finish: ai::Finish::Stopped,
+                status: None,
+            });
+        }
+        let messages = request
+            .messages
+            .iter()
+            .map(|m| AiMessage {
+                role: m.role.as_str().to_owned(),
+                content: m.content.clone(),
+            })
+            .collect();
+        let reply = self
+            .0
+            .chat(messages, request.temperature, request.max_tokens);
+        if let Some(e) = reply.error {
+            return Err(ai::AiError::NotAvailable(e));
+        }
+        on_text(&reply.text);
+        Ok(ai::ChatReply {
+            text: reply.text,
+            tokens_in: None,
+            tokens_out: None,
+            finish: ai::Finish::Done,
+            status: None,
+        })
+    }
+
+    fn embed(&self, texts: &[String], _cancel: &ai::Cancel) -> Result<Vec<Vec<f32>>, ai::AiError> {
+        let out = self.0.embed(texts.to_vec());
+        if out.len() != texts.len() {
+            return Err(ai::AiError::NotAvailable(
+                "this engine has no embedding model".into(),
+            ));
+        }
+        Ok(out)
+    }
+}
+
+fn platform(adapter: Option<Box<dyn LanguageModelAdapter>>) -> Option<Arc<dyn ai::LanguageModel>> {
+    adapter.map(|a| Arc::new(PlatformModel(a)) as Arc<dyn ai::LanguageModel>)
+}
+
+/// Receives an answer as it streams in. Called on the thread that called
+/// `run`.
+#[uniffi::export(callback_interface)]
+pub trait AiStreamObserver: Send + Sync {
+    fn on_text(&self, text: String);
+    /// A summary in parts: `done` of `total` parts.
+    fn on_phase(&self, done: u32, total: u32);
+}
+
+/// The "Stop" button.
+#[derive(uniffi::Object)]
+pub struct AiCancel {
+    inner: ai::Cancel,
+}
+
+#[uniffi::export]
+impl AiCancel {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(AiCancel {
+            inner: ai::Cancel::new(),
+        })
+    }
+
+    pub fn cancel(&self) {
+        self.inner.cancel();
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.inner.is_cancelled()
+    }
+}
+
+/// A chat with earlier questions; "New chat" makes a new one or calls
+/// `clear`.
+#[derive(uniffi::Object)]
+pub struct AiChat {
+    inner: Mutex<ask::Conversation>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AiTurn {
+    pub question: String,
+    pub outcome: AiOutcome,
+}
+
+#[uniffi::export]
+impl AiChat {
+    #[uniffi::constructor]
+    pub fn new() -> Arc<Self> {
+        Arc::new(AiChat {
+            inner: Mutex::default(),
+        })
+    }
+
+    pub fn clear(&self) {
+        lock(&self.inner).clear();
+    }
+
+    pub fn turns(&self) -> Vec<AiTurn> {
+        lock(&self.inner)
+            .turns
+            .iter()
+            .map(|t| AiTurn {
+                question: t.question.clone(),
+                outcome: outcome_of(&t.outcome),
+            })
+            .collect()
+    }
+}
+
+/// A prepared request: what the consent sheet shows.
+#[derive(uniffi::Object)]
+pub struct AiPlan {
+    inner: Mutex<plan::Plan>,
+    chat: Option<Arc<AiChat>>,
+    outcome: Mutex<Option<plan::Outcome>>,
+}
+
+#[uniffi::export]
+impl AiPlan {
+    pub fn engine(&self) -> AiEngineInfo {
+        lock(&self.inner).engine.clone().into()
+    }
+
+    /// Show the consent sheet before `run`.
+    pub fn needs_consent(&self) -> bool {
+        lock(&self.inner).needs_consent
+    }
+
+    pub fn passages(&self) -> Vec<AiPassage> {
+        lock(&self.inner).items.iter().map(passage_of).collect()
+    }
+
+    /// Unchecks or checks a passage on the consent sheet.
+    pub fn set_included(&self, id: String, included: bool) {
+        lock(&self.inner).set_included(&id, included);
+    }
+
+    pub fn excluded(&self) -> Vec<AiExcludedItem> {
+        lock(&self.inner)
+            .excluded
+            .iter()
+            .map(|(path, why)| AiExcludedItem {
+                path: path.clone(),
+                tag: match why {
+                    exclude::Exclusion::Tag(t) => Some(t.clone()),
+                    exclude::Exclusion::Folder(_) => None,
+                },
+                folder: match why {
+                    exclude::Exclusion::Folder(f) => Some(f.clone()),
+                    exclude::Exclusion::Tag(_) => None,
+                },
+            })
+            .collect()
+    }
+
+    pub fn notices(&self) -> Vec<AiNotice> {
+        lock(&self.inner)
+            .notices
+            .iter()
+            .map(|n| match n {
+                plan::Notice::ShortText => AiNotice::ShortText,
+                plan::Notice::KeywordsOnly => AiNotice::KeywordsOnly,
+                plan::Notice::Excluded(count) => AiNotice::Excluded { count: *count },
+                plan::Notice::InParts(parts) => AiNotice::InParts { parts: *parts },
+            })
+            .collect()
+    }
+
+    /// The text that will be sent, expandable on the consent sheet.
+    pub fn preview(&self) -> String {
+        lock(&self.inner).preview()
+    }
+
+    /// For the cost estimate.
+    pub fn tokens_to_send(&self) -> u32 {
+        lock(&self.inner).tokens_to_send()
+    }
+
+    pub fn source_paths(&self) -> Vec<String> {
+        lock(&self.inner).source_paths()
+    }
+
+    /// The last answer of `run`, as Markdown for "Insert": a
+    /// `> [!summary]` callout with a provenance comment.
+    pub fn summary_markdown(&self, title: String, links: bool) -> Option<String> {
+        lock(&self.outcome)
+            .as_ref()
+            .map(|o| ai::summary::summary_markdown(o, &title, &ai::summary::today(), links))
+    }
+}
+
+/// The AI features of one library on this device.
+#[derive(uniffi::Object)]
+pub struct AiAssistant {
+    inner: ai::Assistant,
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// The AI features for this library. Keep one per open library.
+    pub fn ai_assistant(&self) -> Arc<AiAssistant> {
+        Arc::new(AiAssistant {
+            inner: ai::Assistant::new(Arc::clone(&self.inner)),
+        })
+    }
+}
+
+fn scope_of(scope: AiScope, path: String) -> index::Scope {
+    match scope {
+        AiScope::Note => index::Scope::Item(path),
+        AiScope::Folder => index::Scope::Folder(path),
+        AiScope::Library => index::Scope::Library,
+    }
+}
+
+impl AiAssistant {
+    fn plan(&self, p: plan::Plan, chat: Option<Arc<AiChat>>) -> Arc<AiPlan> {
+        Arc::new(AiPlan {
+            inner: Mutex::new(p),
+            chat,
+            outcome: Mutex::new(None),
+        })
+    }
+}
+
+#[uniffi::export]
+impl AiAssistant {
+    pub fn settings(&self) -> AiSettings {
+        self.inner.settings().into()
+    }
+
+    pub fn set_settings(&self, settings: AiSettings) -> Result<(), AiError> {
+        Ok(self.inner.set_settings(&settings.into())?)
+    }
+
+    /// The engine of `feature` (its own, else the shared one), or the
+    /// shared one for `None`.
+    pub fn engine_config(&self, feature: Option<AiFeature>) -> AiEngineConfig {
+        self.inner.engine_config(feature.map(Into::into)).into()
+    }
+
+    pub fn has_own_engine(&self, feature: AiFeature) -> bool {
+        self.inner.has_own_engine(feature.into())
+    }
+
+    /// Sets the shared engine (`feature` `None`) or a feature's own one;
+    /// `config` `None` makes the feature use the shared one again.
+    pub fn set_engine_config(
+        &self,
+        feature: Option<AiFeature>,
+        config: Option<AiEngineConfig>,
+    ) -> Result<(), AiError> {
+        let cfg: Option<config::EngineConfig> = config.map(Into::into);
+        Ok(self
+            .inner
+            .set_engine_config(feature.map(Into::into), cfg.as_ref())?)
+    }
+
+    pub fn adapters(&self) -> Vec<AiAdapterInfo> {
+        self.inner.adapters().iter().map(adapter_info).collect()
+    }
+
+    /// Adds a custom adapter from its JSON (see docs/formats/ai-format.md).
+    pub fn set_custom_adapter(&self, json: String) -> Result<AiAdapterInfo, AiError> {
+        Ok(adapter_info(&self.inner.set_custom_adapter(&json)?))
+    }
+
+    pub fn remove_custom_adapter(&self, name: String) -> Result<(), AiError> {
+        Ok(self.inner.remove_custom_adapter(&name)?)
+    }
+
+    pub fn exclude_rules(&self) -> AiExcludeRules {
+        let r = self.inner.exclude_rules();
+        AiExcludeRules {
+            tags: r.tags,
+            folders: r.folders,
+        }
+    }
+
+    pub fn set_exclude_rules(&self, rules: AiExcludeRules) -> Result<(), AiError> {
+        Ok(self.inner.set_exclude_rules(&exclude::ExcludeRules {
+            tags: rules.tags,
+            folders: rules.folders,
+        })?)
+    }
+
+    /// The managed setting (schools, companies): `false` refuses external
+    /// engines; hide "Own API key" and "Own server".
+    pub fn set_external_allowed(&self, allowed: bool) {
+        self.inner.set_external_allowed(allowed);
+    }
+
+    pub fn external_allowed(&self) -> bool {
+        self.inner.external_allowed()
+    }
+
+    pub fn set_system_model(&self, adapter: Option<Box<dyn LanguageModelAdapter>>) {
+        self.inner.set_system_model(platform(adapter));
+    }
+
+    pub fn set_local_model(&self, adapter: Option<Box<dyn LanguageModelAdapter>>) {
+        self.inner.set_local_model(platform(adapter));
+    }
+
+    /// A local embedding model; an external one is ignored.
+    pub fn set_embedder(&self, adapter: Option<Box<dyn LanguageModelAdapter>>) {
+        self.inner.set_embedder(platform(adapter));
+    }
+
+    pub fn local_available(&self) -> bool {
+        self.inner.local_available()
+    }
+
+    pub fn system_available(&self) -> bool {
+        self.inner.system_available()
+    }
+
+    /// Call when the app goes to the background: consent "per session"
+    /// ends.
+    pub fn app_backgrounded(&self) {
+        self.inner.app_backgrounded();
+    }
+
+    /// "Test connection": sends "Reply with OK" and returns the answer.
+    /// Blocking: call it off the main thread.
+    pub fn test_connection(
+        &self,
+        config: AiEngineConfig,
+        key: Option<String>,
+    ) -> Result<String, AiError> {
+        Ok(self.inner.test_connection(&config.into(), key)?)
+    }
+
+    /// "Summarize" a note, notebook, PDF or picture; `page_from` and
+    /// `page_to` (from 0, both included) limit it to a chapter.
+    pub fn prepare_summary(
+        &self,
+        path: String,
+        page_from: Option<u32>,
+        page_to: Option<u32>,
+        format: Option<AiSummaryFormat>,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let pages = match (page_from, page_to) {
+            (Some(a), Some(b)) => Some((a.min(b), a.max(b))),
+            (Some(a), None) => Some((a, u32::MAX)),
+            (None, Some(b)) => Some((0, b)),
+            (None, None) => None,
+        };
+        let target = plan::SummaryTarget::Item { path, pages };
+        let p = self
+            .inner
+            .prepare_summary(&target, format.map(Into::into), key)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// "Summarize" on a selection: `text` from the item at `path`.
+    pub fn prepare_summary_of_selection(
+        &self,
+        path: String,
+        text: String,
+        format: Option<AiSummaryFormat>,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let target = plan::SummaryTarget::Selection { path, text };
+        let p = self
+            .inner
+            .prepare_summary(&target, format.map(Into::into), key)?;
+        Ok(self.plan(p, None))
+    }
+
+    /// "Ask": finds the passages for `question` in the note, folder
+    /// (`path`) or library. Blocking (it updates the index of the scope):
+    /// call it off the main thread.
+    pub fn prepare_ask(
+        &self,
+        chat: Arc<AiChat>,
+        question: String,
+        scope: AiScope,
+        path: String,
+        key: Option<String>,
+    ) -> Result<Arc<AiPlan>, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        let p = self
+            .inner
+            .prepare_ask(&conversation, &question, &scope_of(scope, path), key)?;
+        Ok(self.plan(p, Some(chat)))
+    }
+
+    /// Sends the plan. With `needs_consent`, only `Send` sends anything.
+    /// A question's answer is added to its chat. Blocking: call it off the
+    /// main thread; `observer` hears the text as it streams in.
+    pub fn run(
+        &self,
+        plan: Arc<AiPlan>,
+        decision: AiDecision,
+        observer: Option<Box<dyn AiStreamObserver>>,
+        cancel: Arc<AiCancel>,
+    ) -> Result<AiOutcome, AiError> {
+        let decision = match decision {
+            AiDecision::Send => ai::Decision::Send,
+            AiDecision::Cancel => ai::Decision::Cancel,
+        };
+        let outcome = {
+            let p = lock(&plan.inner);
+            let mut on_text = |s: &str| {
+                if let Some(o) = &observer {
+                    o.on_text(s.to_owned());
+                }
+            };
+            let mut on_phase = |d: u32, t: u32| {
+                if let Some(o) = &observer {
+                    o.on_phase(d, t);
+                }
+            };
+            let out = self
+                .inner
+                .run(&p, decision, &mut on_text, &mut on_phase, &cancel.inner)?;
+            if let (Some(chat), Some(question)) = (&plan.chat, p.question()) {
+                lock(&chat.inner).push(question, out.clone());
+            }
+            out
+        };
+        let result = outcome_of(&outcome);
+        *lock(&plan.outcome) = Some(outcome);
+        Ok(result)
+    }
+
+    /// "Insert": the last answer of `plan` at the top of the note at
+    /// `note_path`, in a callout.
+    pub fn insert_summary(
+        &self,
+        plan: Arc<AiPlan>,
+        note_path: String,
+        title: String,
+    ) -> Result<(), AiError> {
+        let links = self.inner.settings().show_source_refs;
+        let md = plan
+            .summary_markdown(title, links)
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to insert yet".into(),
+            })?;
+        Ok(self.inner.insert_summary(&note_path, &md)?)
+    }
+
+    /// "Insert as new note" next to `source_path`; returns its path.
+    pub fn summary_note(
+        &self,
+        plan: Arc<AiPlan>,
+        source_path: String,
+        title: String,
+    ) -> Result<String, AiError> {
+        let links = self.inner.settings().show_source_refs;
+        let md = plan
+            .summary_markdown(title.clone(), links)
+            .ok_or_else(|| AiError::Invalid {
+                detail: "nothing to insert yet".into(),
+            })?;
+        Ok(self.inner.summary_note(&source_path, &title, &md)?)
+    }
+
+    /// Saves a chat in `AI chats/`; `not_found` is the sentence for
+    /// answers that are not in the notes. Returns the note's path.
+    pub fn save_chat(
+        &self,
+        chat: Arc<AiChat>,
+        title: String,
+        not_found: String,
+    ) -> Result<String, AiError> {
+        let conversation = lock(&chat.inner).clone();
+        Ok(self.inner.save_chat(&conversation, &title, &not_found)?)
+    }
+
+    /// The AI log of this device, newest first.
+    pub fn log_entries(&self) -> Vec<AiLogEntry> {
+        self.inner.log_entries().into_iter().map(log_of).collect()
+    }
+
+    pub fn clear_log(&self) -> Result<(), AiError> {
+        Ok(self.inner.clear_log()?)
+    }
+
+    /// Logs a model download (AUD-20 step 5).
+    pub fn log_download(&self, url: String, bytes: u64, status: u16) -> Result<(), AiError> {
+        Ok(self.inner.log_download(&url, bytes, status)?)
+    }
+
+    /// Updates the question index (and its vectors with a local embedding
+    /// model). Blocking: run it in the background.
+    pub fn update_index(&self, cancel: Arc<AiCancel>) -> Result<AiIndexReport, AiError> {
+        let r = self.inner.update_index(&cancel.inner)?;
+        Ok(AiIndexReport {
+            updated: r.updated,
+            removed: r.removed,
+            chunks: r.chunks,
+            vectors: r.vectors,
+        })
+    }
+}
+
+/// Where the key of `config` lives in secure storage: the same name on
+/// every device.
+#[uniffi::export]
+pub fn ai_key_id(config: AiEngineConfig) -> String {
+    config::EngineConfig::from(config).key_id()
+}
+
+/// The engine of a device that has not chosen one (AUD-15).
+#[uniffi::export]
+pub fn ai_default_engine(ram_bytes: u64, local_available: bool) -> AiEngineKind {
+    config::default_engine(ram_bytes, local_available).into()
+}
+
+/// The local model classes a device can run: `small`, `standard`,
+/// `large`.
+#[uniffi::export]
+pub fn ai_model_classes(ram_bytes: u64) -> Vec<String> {
+    config::classes_for(ram_bytes)
+        .into_iter()
+        .map(|c| c.as_str().to_owned())
+        .collect()
+}
+
+/// An estimate of the tokens `text` takes.
+#[uniffi::export]
+pub fn ai_estimate_tokens(text: String) -> u32 {
+    ai::chunk::estimate_tokens(&text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_and_engines_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let ai = lib.ai_assistant();
+        let s = ai.settings();
+        assert_eq!(s.consent, AiConsentMode::Request);
+        assert_eq!(s.summary_format, AiSummaryFormat::KeyPoints);
+        ai.set_settings(AiSettings {
+            consent: AiConsentMode::Note,
+            ..s
+        })
+        .unwrap();
+        assert_eq!(ai.settings().consent, AiConsentMode::Note);
+        assert_eq!(ai.engine_config(None).engine, AiEngineKind::Off);
+        let cfg = AiEngineConfig {
+            engine: AiEngineKind::OwnServer,
+            name: "Laptop".into(),
+            base_url: "http://192.168.1.5:8080/v1".into(),
+            model: "qwen".into(),
+            adapter: String::new(),
+        };
+        ai.set_engine_config(None, Some(cfg.clone())).unwrap();
+        assert_eq!(ai.engine_config(Some(AiFeature::Ask)), cfg);
+        assert!(ai_key_id(cfg).starts_with("ai-key-"));
+        assert_eq!(ai.adapters().len(), 2);
+        assert!(matches!(
+            ai.prepare_summary("Missing.md".into(), None, None, None, None),
+            Err(AiError::NotAvailable { .. } | AiError::Library { .. })
+        ));
+        assert_eq!(ai_default_engine(8 << 30, false), AiEngineKind::Off);
+        assert_eq!(ai_model_classes(8 << 30), vec!["small", "standard"]);
+        assert!(ai.log_entries().is_empty());
+        let chat = AiChat::new();
+        assert!(chat.turns().is_empty());
+        let cancel = AiCancel::new();
+        cancel.cancel();
+        assert!(cancel.is_cancelled());
+    }
+}
