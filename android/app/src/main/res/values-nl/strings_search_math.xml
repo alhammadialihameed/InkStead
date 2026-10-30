@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M5: search everywhere (AUD-14), formulas (AUD-18) and graphs (AUD-19). -->
+<resources>
+    <string name="search_placeholder_everywhere">Zoeken, ook in handschrift</string>
+    <string name="search_hint_everywhere">Zoeken vindt getypte tekst, handschrift, PDF-tekst, scans en gesproken woorden. Probeer \"exacte woorden\", -woord, in:handwriting, in:audio of in:pdf.</string>
+    <string name="search_tab_all">Alles</string>
+    <string name="search_tab_handwriting">Handschrift</string>
+    <string name="search_tab_audio">Audio</string>
+    <string name="search_tab_pdf">PDF</string>
+    <string name="search_tab_typed">Getypt</string>
+    <string name="search_tab_scans">Scans</string>
+    <string name="search_tab_count">%1$s %2$d</string>
+    <string name="search_place_handwriting_page">Handschrift, p. %1$d</string>
+    <string name="search_place_scan_page">Scan, p. %1$d</string>
+    <string name="search_place_scan_photo">Scan, foto</string>
+    <string name="search_place_pdf_page">PDF, p. %1$d</string>
+    <string name="search_place_audio">Audio, %1$s</string>
+    <string name="search_place_text_line">Tekst, regel %1$d</string>
+    <string name="search_place_name">Naam</string>
+    <string name="search_likely_reading">Gevonden via een waarschijnlijke lezing</string>
+    <string name="search_nothing_in_tab">Niets gevonden in deze bron.</string>
+    <string name="math_math">Wiskunde</string>
+    <string name="math_insert_formula">Formule</string>
+    <string name="math_insert_graph">Grafiek</string>
+    <string name="math_edit_formula">Formule bewerken</string>
+    <string name="math_edit_graph">Grafiek bewerken</string>
+    <string name="math_formula">Formule</string>
+    <string name="math_reading">Handschrift lezen…</string>
+    <string name="math_no_reader">Inkstead kan op dit apparaat nog geen handschrift als formule lezen. Typ hem hier, dan komt hij onder je handschrift.</string>
+    <string name="math_not_read">Inkstead kon hier geen formule lezen. Typ hem in plaats daarvan.</string>
+    <string name="math_from_text">Er is geen wiskundemodel geïnstalleerd, dus de tekstherkenning heeft dit gelezen. Controleer het voordat je het gebruikt.</string>
+    <string name="math_type_formula">Typ een formule of LaTeX</string>
+    <string name="math_other_readings">Andere lezingen</string>
+    <string name="math_evaluate">Uitrekenen</string>
+    <string name="math_solve_for">Oplossen voor %1$s</string>
+    <string name="math_graph">Grafiek</string>
+    <string name="math_copy_latex">LaTeX kopiëren</string>
+    <string name="math_latex_copied">LaTeX gekopieerd</string>
+    <string name="math_insert_as_formula">Invoegen als formule</string>
+    <string name="math_save_formula">Formule bewaren</string>
+    <string name="math_found_between">Numeriek gevonden tussen %1$s en %2$s.</string>
+    <string name="math_decimals">Decimalen: %1$d</string>
+    <string name="math_radians">Radialen</string>
+    <string name="math_degrees">Graden</string>
+    <string name="math_undefined">Niet gedefinieerd</string>
+    <string name="math_no_solution">Geen oplossing in dit bereik</string>
+    <string name="math_always_true">Waar voor elke waarde</string>
+    <string name="math_has_unknowns">Hier staan onbekenden in. Gebruik Oplossen of Grafiek.</string>
+    <string name="math_one_unknown">Oplossen werkt met één onbekende</string>
+    <string name="math_nothing_to_solve">Er is niets om op te lossen</string>
+    <string name="math_unsupported">Inkstead kan dit tonen maar niet uitrekenen</string>
+    <string name="math_check_formula">Controleer de formule</string>
+    <string name="math_check_formula_detail">Controleer de formule: %1$s</string>
+    <string name="math_save_graph">Grafiek bewaren</string>
+    <string name="math_graph_help">Tik op een kromme om de coördinaten te zien. Sleep om de weergave te verschuiven en knijp om te zoomen.</string>
+    <string name="math_functions">Functies</string>
+    <string name="math_series_hint">y = a·x^2, x = 3, (cos t, sin t) of (1, 2), (3, 4)</string>
+    <string name="math_remove_function">Functie verwijderen</string>
+    <string name="math_add_function">Functie toevoegen</string>
+    <string name="math_sliders">Schuifregelaars</string>
+    <string name="math_grid">Raster</string>
+    <string name="math_equal_scale">Gelijke schaal voor x en y</string>
+    <string name="math_mark_points">Nulpunten, extremen en snijpunten markeren</string>
+    <string name="math_reset_view">Weergave herstellen</string>
+    <string name="math_nothing_to_mark">Niets te markeren in deze weergave</string>
+    <string name="math_zero">Nulpunt</string>
+    <string name="math_minimum">Minimum</string>
+    <string name="math_maximum">Maximum</string>
+    <string name="math_crossing">Snijpunt</string>
+    <plurals name="search_more">
+        <item quantity="one">Nog %d</item>
+        <item quantity="other">Nog %d</item>
+    </plurals>
+    <plurals name="search_pending_pages">
+        <item quantity="one">%d pagina wordt nog herkend. De resultaten vullen zich aan zodra hij klaar is.</item>
+        <item quantity="other">%d pagina\'s worden nog herkend. De resultaten vullen zich aan zodra ze klaar zijn.</item>
+    </plurals>
+</resources>

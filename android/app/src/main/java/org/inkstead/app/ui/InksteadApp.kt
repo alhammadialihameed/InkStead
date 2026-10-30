@@ -90,7 +90,6 @@ import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
-import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncedSettings
 import org.inkstead.app.markdown.MarkdownEditorScreen
@@ -296,6 +295,33 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         }
     }
 
+    /**
+     * Opens a search hit where it was found (AUD-14): a notebook page with the matched words
+     * marked, a recording two seconds before the word, a PDF page, or a note's line.
+     */
+    fun openSearchHit(hit: org.inkstead.app.search.SourceHit) {
+        when (val target = org.inkstead.app.search.SearchTarget.of(hit)) {
+            is org.inkstead.app.search.SearchTarget.Path -> openPath(target.path, target.line)
+            is org.inkstead.app.search.SearchTarget.NotebookPage -> {
+                org.inkstead.app.search.SearchMarks.set(target.pageId, target.boxes)
+                scope.launch {
+                    runCatching { repository.io { item(target.path) } }
+                        .onSuccess { item ->
+                            val id = item.notebookId
+                            if (id != null) docCode = OpenDoc.Notebook(id, item.path, target.pageId).encode() else open(item)
+                        }
+                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                }
+            }
+            is org.inkstead.app.search.SearchTarget.Recording -> {
+                org.inkstead.app.audio.PendingPlayback.link = org.inkstead.app.audio.TimeLink(
+                    target.notebook, target.rec, "m4a", target.atMs, "${target.notebook}/audio/${target.rec}.m4a",
+                )
+                openPath(target.notebook)
+            }
+        }
+    }
+
     fun newNote(folder: String) {
         val name = context.getString(R.string.new_note_name)
         if (org.inkstead.app.knowledge.KnowledgeNewFlow.newNoteFromDefault(org.inkstead.app.knowledge.KnowledgeSettings.forApp(context), folder, name)) return
@@ -462,7 +488,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
                 snackbar = snackbar,
                 search = search,
                 onOpen = { open(it) },
-                onOpenHit = { hit -> openPath(hit.path, hit.line) },
+                onOpenHit = { hit -> openSearchHit(hit) },
                 onPlace = ::go,
             )
             val handoff = repository.handoff
@@ -560,7 +586,7 @@ private fun PlaceContent(
     snackbar: SnackbarHostState,
     search: SearchState,
     onOpen: (LibraryItem) -> Unit,
-    onOpenHit: (SearchHit) -> Unit,
+    onOpenHit: (org.inkstead.app.search.SourceHit) -> Unit,
     onPlace: (Place) -> Unit,
 ) {
     when (place) {

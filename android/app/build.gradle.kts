@@ -80,6 +80,19 @@ val hasAudioBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M5 search and math API (search in handwriting, scans,
+ * PDF text and transcripts; formulas and graphs). NativeSearchMath then compiles; without it
+ * search finds typed text only and the formula and graph tools stay hidden.
+ */
+val hasSearchMathBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("searchAll", "refreshSearchSources", "mathEvaluate", "mathSolve", "graphPlot", "graphTrace").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -155,6 +168,8 @@ android {
             if (hasCanvasBindings) kotlin.directories += "src/nativecanvas/kotlin"
             // NativeAudio adapts the M5 audio API (AudioBridge loads it by name).
             if (hasAudioBindings) kotlin.directories += "src/nativeaudio/kotlin"
+            // NativeSourceSearch and NativeMath adapt the M5 search and math API (SearchMathBridge).
+            if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
