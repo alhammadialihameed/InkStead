@@ -347,6 +347,81 @@ Without it the editor has no microphone button.
   closed, the mini player in the library, and asking after 2 or 4 hours of recording. Speed and
   skip step are device settings, not synced ones.
 
+## Voice notes and transcripts (M5, AUD-07 to AUD-11)
+
+The `speech/` package; `src/nativespeech/kotlin/NativeSpeech` adapts the core's speech calls and
+is only compiled when the bindings have them (`voiceInbox`, `startVoiceNote`, `runSpeechJob`,
+`speechModels`, `transcriptRange`). Without it Voice notes shows its placeholder and the player
+has no transcript button. `SpeechLogic` holds the parts without Android (word under the playhead,
+lasso words, paragraphs and their direction, days, slide to cancel or lock, resampling).
+
+- Voice notes (AUD-07): the sidebar's Voice notes place and the phone's Voice tab show the
+  conversation's title with "N messages · a Markdown file in Voice notes/ · transcribed on this
+  device", chips for the conversations (Inbox first, + makes one) and the messages by day. Typed
+  messages are tinted bubbles in the reading font, voice notes cards with play, bars, length and
+  the transcript (a spinner while it runs, "waiting for a speech model" until one is there).
+  The 64 dp microphone records while held, slide to the start edge cancels, slide up locks, a tap
+  locks; Settings can switch to tap to start and stop. `VoiceNoteRecorder` reuses `MicEncoder`
+  (48 kbps AAC-LC in ADTS) into the core's chunk; notes under half a second are dropped. Typing
+  (the keyboard's send adds it) and a photo from the photo picker. Long press: Copy text, Edit
+  transcript, Transcribe again (the same settings or another language), Move to note (new or
+  recent), Make task (`todo.txt`), Delete. `VoicePlayer` (MediaPlayer) drives the highlight of
+  the word spoken now; a tap on a word plays from it. `AppSync` repairs voice notes at launch.
+- Queue (AUD-08): `SpeechQueue` runs one job at a time on a background-priority thread: it
+  decodes with `MediaExtractor` and `MediaCodec`, mixes to mono and resamples to the 16 kHz PCM
+  file of `speechJobInput`, then calls `runSpeechJob`. It pauses the core's queue at severe
+  thermal status or under 20 % battery while not charging, and follows "Right after recording",
+  "While charging" and "Only when I ask". Notebook recordings are queued when they stop unless
+  "Transcribe notebook recordings too" is off. The core's whisper.cpp must be in the build
+  (`INKSTEAD_WHISPER=1` for `scripts/build-core.sh`); otherwise jobs end with the core's message.
+- Transcripts (AUD-10, AUD-11): the transcript button in the player opens a sheet with the
+  cues, times and speakers, the current word during playback, tap to play from a word, edit a
+  cue, give a cue to a speaker, rename speakers, search (the first hit plays) and share as
+  Markdown with time links, text, WebVTT or SRT. With ink lassoed it shows "Written from 12:34
+  to 13:10" from `transcriptRange` and inserts those words as a text box with a `source` link.
+- Models (AUD-09): Settings has the model list from `speechModels` (recommended for this
+  device's memory, download with progress and stop, delete, update and unused hints) and Wi-Fi
+  only. Downloads are checked by the core against the signed model list; until that list is
+  published a download reports that it is not available.
+- Tests: `SpeechLogicTest` (word positions, lasso words, paragraphs, direction, days, gestures,
+  default model, resampling, export names, job options, the bridge without the adapter).
+- Not done yet: Android's own on-device recognizer as an engine (it cannot read a file before
+  Android 13 and then only through a pipe), automatic speaker labels, a live transcript while
+  recording, the widget, tile and launcher shortcut for a voice note (AUD-07 point 9), a
+  foreground service for long voice notes, and a language per conversation.
+
+## Search everywhere, formulas and graphs (M5, AUD-14, AUD-18, AUD-19)
+
+The `search/` and `math/` packages hold the logic without Android imports;
+`src/nativesearch/kotlin/NativeSearchMath` adapts the core's calls and is only compiled when the
+bindings have them (`searchAll`, `mathEvaluate`, `graphPlot`, ...). `SearchMathBridge` loads it by
+name. Without it, search finds typed text and names as before and the formula and graph tools
+are hidden.
+
+- Search (flow 5): the core's `searchAll` finds typed text, handwriting (recognized pages and
+  their likely readings), scans, PDF text and spoken words in transcripts. The screen shows
+  source tabs with counts (All, Handwriting, Audio, PDF, Typed, Scans), results grouped per item
+  with up to three hits and "N more", where each hit is ("Handwriting, p. 3", "Audio, 16:44",
+  "PDF, p. 113"), "Matched a likely reading", and a banner while pages are still being
+  recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
+  (`SearchMarks`, drawn as an overlay); an audio hit opens the recording two seconds before the
+  word; PDF hits open the page; text hits the line.
+- Formulas: the lasso's More menu has Math, and Insert has Formula. The math sheet shows the
+  formula as the core's display text with its LaTeX, and Evaluate, Solve for x, Graph, Copy LaTeX
+  and Insert as formula; decimal places and angles are set there and the decimal separator
+  follows the language. Formula objects are drawn on the page as display text (`MathPainter`).
+  Select one for Edit formula.
+- Graphs: Graph in the math sheet or Insert › Graph puts a graph object on the page and opens
+  the graph sheet: one function per line, sliders for parameters, grid, equal scale, drag to pan,
+  pinch to zoom, tap a curve for its nearest point, zeros, extrema and crossings. The core samples;
+  `GraphDrawing` draws the lines on the page and in the sheet.
+- Tests: `SourceSearchTest` (tabs, grouping, places, where hits open, the M2 fallback, search
+  marks, graph fields, pan and zoom, plot mapping, tick labels).
+- Not done yet: reading handwriting as a formula. The app has no text recognizer yet (ML Kit is
+  not in the build), so Math opens the sheet empty and says so; the formula goes under the
+  strokes. KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
+  inside a graph on the page (it pans in the graph sheet) are also not done.
+
 ## Summaries, questions and the AI log (M5, AUD-15 to AUD-17, AUD-20)
 
 The `ai/` package; `src/nativeai/kotlin/NativeAi` adapts the core's `AiAssistant` and is only

@@ -354,7 +354,11 @@ fun NotebookEditorScreen(
                                         onTap = { x, y -> audio?.tap(x, y) == true || canvasTap(screen, x, y, pen = false) }
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
-                                        extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
+                                        extraGuides = {
+                                            (screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty) +
+                                                // The words a search hit found on this page (AUD-14).
+                                                org.inkstead.app.search.searchMarksOverlay(controller.state.currentPage.id)
+                                        }
                                         onSideButtonClick = {
                                             // A click of the side button (PEN-06): the lasso, or back to the previous tool.
                                             when (screen.state.prefs.sideButtonClick) {
@@ -460,6 +464,8 @@ fun NotebookEditorScreen(
                                             onEditText = sel.objects.singleOrNull()?.takeIf { id ->
                                                 controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
                                             }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
+                                            onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
+                                            editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
                                         ),
                                     )
                                 } else {
@@ -526,6 +532,7 @@ fun NotebookEditorScreen(
         }
         cv?.let { screen ->
             CanvasDialogs(screen) { show(it) }
+            org.inkstead.app.math.MathSheets(screen) { show(it) }
             if (screen.dialog == CanvasDialog.InkBlockScratch) {
                 org.inkstead.app.inkblock.InkBlockScratch(controller.libraryHandle, onBack = { screen.dialog = CanvasDialog.None })
             }

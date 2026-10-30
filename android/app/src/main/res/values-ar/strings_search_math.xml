@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M5: search everywhere (AUD-14), formulas (AUD-18) and graphs (AUD-19). -->
+<resources>
+    <string name="search_placeholder_everywhere">ابحث، حتى في خط اليد</string>
+    <string name="search_hint_everywhere">يجد البحث النص المكتوب وخط اليد ونص PDF والمسح الضوئي والكلمات المنطوقة. جرّب \"كلمات مطابقة\" أو ‎-كلمة أو in:handwriting أو in:audio أو in:pdf.</string>
+    <string name="search_tab_all">الكل</string>
+    <string name="search_tab_handwriting">خط اليد</string>
+    <string name="search_tab_audio">الصوت</string>
+    <string name="search_tab_pdf">PDF</string>
+    <string name="search_tab_typed">مكتوب</string>
+    <string name="search_tab_scans">المسح الضوئي</string>
+    <string name="search_tab_count">%1$s %2$d</string>
+    <string name="search_place_handwriting_page">خط اليد، ص %1$d</string>
+    <string name="search_place_scan_page">مسح ضوئي، ص %1$d</string>
+    <string name="search_place_scan_photo">مسح ضوئي، صورة</string>
+    <string name="search_place_pdf_page">PDF، ص %1$d</string>
+    <string name="search_place_audio">الصوت، %1$s</string>
+    <string name="search_place_text_line">النص، السطر %1$d</string>
+    <string name="search_place_name">الاسم</string>
+    <string name="search_likely_reading">طابق قراءة محتملة</string>
+    <string name="search_nothing_in_tab">لم يُعثر على شيء في هذا المصدر.</string>
+    <string name="math_math">رياضيات</string>
+    <string name="math_insert_formula">صيغة</string>
+    <string name="math_insert_graph">رسم بياني</string>
+    <string name="math_edit_formula">حرّر الصيغة</string>
+    <string name="math_edit_graph">حرّر الرسم البياني</string>
+    <string name="math_formula">صيغة</string>
+    <string name="math_reading">جارٍ قراءة خط اليد…</string>
+    <string name="math_no_reader">لا يستطيع Inkstead بعد قراءة خط اليد كصيغة على هذا الجهاز. اكتبها هنا وستوضع تحت خط يدك.</string>
+    <string name="math_not_read">لم يستطع Inkstead قراءة صيغة هنا. اكتبها بدلًا من ذلك.</string>
+    <string name="math_from_text">لا يوجد نموذج رياضيات مثبّت، لذا قرأ هذا مُعرِّف النص. تحقق منه قبل استخدامه.</string>
+    <string name="math_type_formula">اكتب صيغة أو LaTeX</string>
+    <string name="math_other_readings">قراءات أخرى</string>
+    <string name="math_evaluate">احسب</string>
+    <string name="math_solve_for">حُلّ لإيجاد %1$s</string>
+    <string name="math_graph">رسم بياني</string>
+    <string name="math_copy_latex">انسخ LaTeX</string>
+    <string name="math_latex_copied">نُسخ LaTeX</string>
+    <string name="math_insert_as_formula">أدرج كصيغة</string>
+    <string name="math_save_formula">احفظ الصيغة</string>
+    <string name="math_found_between">وُجدت عدديًا بين %1$s و%2$s.</string>
+    <string name="math_decimals">المنازل العشرية: %1$d</string>
+    <string name="math_radians">الراديان</string>
+    <string name="math_degrees">الدرجات</string>
+    <string name="math_undefined">غير معرّف</string>
+    <string name="math_no_solution">لا حل في هذا النطاق</string>
+    <string name="math_always_true">صحيحة لكل قيمة</string>
+    <string name="math_has_unknowns">فيها مجاهيل. استخدم الحل أو الرسم البياني.</string>
+    <string name="math_one_unknown">الحل يعمل مع مجهول واحد</string>
+    <string name="math_nothing_to_solve">لا يوجد ما يُحل</string>
+    <string name="math_unsupported">يستطيع Inkstead عرض هذا لكن لا يستطيع حسابه</string>
+    <string name="math_check_formula">تحقق من الصيغة</string>
+    <string name="math_check_formula_detail">تحقق من الصيغة: %1$s</string>
+    <string name="math_save_graph">احفظ الرسم البياني</string>
+    <string name="math_graph_help">اضغط على منحنى لترى إحداثياته. اسحب لتحريك العرض وقرّب أو بعّد بإصبعين.</string>
+    <string name="math_functions">الدوال</string>
+    <string name="math_series_hint">y = a·x^2، x = 3، (cos t, sin t) أو (1, 2), (3, 4)</string>
+    <string name="math_remove_function">أزل الدالة</string>
+    <string name="math_add_function">أضف دالة</string>
+    <string name="math_sliders">أشرطة التمرير</string>
+    <string name="math_grid">الشبكة</string>
+    <string name="math_equal_scale">مقياس متساوٍ لـ x وy</string>
+    <string name="math_mark_points">علّم الأصفار والقيم القصوى ونقاط التقاطع</string>
+    <string name="math_reset_view">أعد ضبط العرض</string>
+    <string name="math_nothing_to_mark">لا شيء لتعليمه في هذا العرض</string>
+    <string name="math_zero">صفر</string>
+    <string name="math_minimum">قيمة صغرى</string>
+    <string name="math_maximum">قيمة عظمى</string>
+    <string name="math_crossing">نقطة تقاطع</string>
+    <plurals name="search_more">
+        <item quantity="zero">لا مزيد</item>
+        <item quantity="one">واحد آخر</item>
+        <item quantity="two">اثنان آخران</item>
+        <item quantity="few">%d أخرى</item>
+        <item quantity="many">%d أخرى</item>
+        <item quantity="other">%d أخرى</item>
+    </plurals>
+    <plurals name="search_pending_pages">
+        <item quantity="zero">لا صفحات قيد التعرّف.</item>
+        <item quantity="one">لا تزال صفحة واحدة قيد التعرّف. تظهر النتائج عند انتهائها.</item>
+        <item quantity="two">لا تزال صفحتان قيد التعرّف. تظهر النتائج عند انتهائهما.</item>
+        <item quantity="few">لا تزال %d صفحات قيد التعرّف. تظهر النتائج عند انتهائها.</item>
+        <item quantity="many">لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها.</item>
+        <item quantity="other">لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها.</item>
+    </plurals>
+</resources>

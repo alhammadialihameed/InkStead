@@ -80,6 +80,9 @@ class CanvasScreenState(val canvas: CanvasController) {
     var showCalendar by mutableStateOf(false)
     var shapePanel by mutableStateOf(false)
     var cropId by mutableStateOf<String?>(null)
+
+    /** The math or graph sheet that is open (M5, math/MathSheets.kt). */
+    var math by mutableStateOf<org.inkstead.app.math.MathRequest?>(null)
     var view: InkSurfaceView? = null
 
     /** The middle of what is on screen, in page coordinates: where inserted things go. */
@@ -267,6 +270,10 @@ fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Bool
         item(R.string.cv_insert_sticker) { screen.dialog = CanvasDialog.Stickers }
         item(R.string.cv_insert_checkbox) { screen.viewCentre().let { (x, y) -> canvas.addCheckbox(x, y) } }
         item(R.string.cv_insert_link) { screen.dialog = CanvasDialog.Link }
+        if (org.inkstead.app.math.SearchMathBridge.math != null) {
+            item(R.string.math_insert_formula) { screen.math = org.inkstead.app.math.MathRequest.Typed }
+            item(R.string.math_insert_graph) { org.inkstead.app.math.MathActions.insertGraph(screen, emptyList()) }
+        }
         HorizontalDivider()
         item(R.string.cv_insert_whiteboard_page) { canvas.addWhiteboardPage() }
     }

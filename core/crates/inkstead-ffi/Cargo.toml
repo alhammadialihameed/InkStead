@@ -18,5 +18,9 @@ inkstead-core = { workspace = true, features = ["pdfium"] }
 thiserror.workspace = true
 uniffi.workspace = true
 
+[features]
+# whisper.cpp in the core (M5); see scripts/build-whisper.sh.
+whisper = ["inkstead-core/whisper"]
+
 [dev-dependencies]
 tempfile.workspace = true
