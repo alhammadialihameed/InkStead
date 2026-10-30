@@ -594,6 +594,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     /// M5: dotted underlines under stamped ink and the Follow highlight (AUD-02, AUD-03).
     private let audioLayer = CALayer()
     private let audioMarksLayer = CAShapeLayer()
+    /// M5: boxes around the words a search hit found (AUD-14).
+    private let searchLayer = CAShapeLayer()
     private let eventsLayer = CALayer()
     private let selectionContentLayer = CALayer()
     private let guidesLayer = CAShapeLayer()
@@ -713,7 +715,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, audioLayer, audioMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer] {
             sublayer.anchorPoint = .zero
@@ -726,6 +728,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         audioMarksLayer.lineWidth = 1.5
         audioMarksLayer.lineDashPattern = [1.5, 3]
         audioMarksLayer.lineCap = .round
+        // The yellow highlighter of the design tokens (ink.hlYellow, #FFE14D).
+        searchLayer.fillColor = UIColor(red: 1, green: 0.882, blue: 0.302, alpha: 0.35).cgColor
+        searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor
+        searchLayer.lineWidth = 1.5
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
         trailLayer.fillColor = nil
@@ -2357,6 +2363,20 @@ enum RulerLabels {
 extension InkPageView {
     /// Dotted underlines under stamped ink while the audio panel is open
     /// (AUD-02). Items on one line share one underline.
+    /// Boxes around the words a search hit found on this page, in page
+    /// points; empty clears them (AUD-14).
+    func setSearchBoxes(_ boxes: [CGRect]) {
+        guard !boxes.isEmpty else {
+            searchLayer.path = nil
+            return
+        }
+        let path = CGMutablePath()
+        for box in boxes {
+            path.addRoundedRect(in: box.insetBy(dx: -3, dy: -2), cornerWidth: 3, cornerHeight: 3)
+        }
+        searchLayer.path = path
+    }
+
     func setAudioMarks(_ ids: [String]) {
         audioMarkIDs = ids
         drawAudioMarks()

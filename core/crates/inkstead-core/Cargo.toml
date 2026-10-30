@@ -43,10 +43,16 @@ chrono-tz.workspace = true
 rstar.workspace = true
 icu_calendar.workspace = true
 
+[build-dependencies]
+cc.workspace = true
+
 [features]
 # PDFium through pdfium-render, loaded at runtime (M3). Off for HarmonyOS,
 # where no prebuilt PDFium exists; the app uses PDF Kit there.
 pdfium = ["dep:pdfium-render", "dep:png"]
+# whisper.cpp built into the core as the speech engine (M5, AUD-08). Needs
+# the static libraries from scripts/build-whisper.sh (WHISPER_DIR).
+whisper = []
 
 [dev-dependencies]
 tempfile.workspace = true
