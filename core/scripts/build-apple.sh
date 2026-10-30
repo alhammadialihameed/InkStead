@@ -26,7 +26,9 @@ rustup target add "${targets[@]}"
 # INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
 features=()
 if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
-  eval "$(scripts/build-whisper.sh "${targets[@]}" | grep '^export ')"
+  # A failed whisper.cpp build stops here instead of later in build.rs.
+  whisper_env="$(scripts/build-whisper.sh "${targets[@]}")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
   features=(--features whisper)
 fi
 

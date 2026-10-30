@@ -89,7 +89,7 @@ pub trait TextRecognizerAdapter: Send + Sync {
     ) -> RecognizerOutput;
 }
 
-struct Adapter(Box<dyn TextRecognizerAdapter>);
+pub(crate) struct Adapter(pub(crate) Box<dyn TextRecognizerAdapter>);
 
 impl rec::TextRecognizer for Adapter {
     fn info(&self) -> rec::EngineInfo {
@@ -173,7 +173,7 @@ pub struct RecognizeSettings {
 }
 
 impl RecognizeSettings {
-    fn options(&self) -> rec::RecognizeOptions {
+    pub(crate) fn options(&self) -> rec::RecognizeOptions {
         rec::RecognizeOptions {
             langs: self.langs.clone(),
             ignore_marks: self.ignore_marks,
@@ -185,7 +185,7 @@ impl RecognizeSettings {
 /// Picks the engine. The core engine is not built in yet (its model comes
 /// with the model download of AUD-09), so only the platform engine can
 /// answer for now.
-fn engine<'a>(
+pub(crate) fn engine<'a>(
     platform: &'a Adapter,
     settings: &RecognizeSettings,
 ) -> Result<&'a dyn rec::TextRecognizer, InksteadError> {
