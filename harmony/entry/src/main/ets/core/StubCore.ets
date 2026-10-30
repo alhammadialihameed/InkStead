@@ -46,7 +46,8 @@ import {
   RecognizerInfo,
   RecognizerInput,
   RecognizerWord,
-  TextRecognition
+  TextRecognition,
+  AiAssistant
 } from 'libinkstead_ohos.so';
 import {
   Anchor,
@@ -3644,6 +3645,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   setPlaybackPosition(rec: string, atMs: number): void {
+  }
+
+  // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
+
+  aiAssistant(): AiAssistant {
+    throw new Error('notAvailable|This build of the core has no AI.');
   }
 }
 
