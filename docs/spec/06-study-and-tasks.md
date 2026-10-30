@@ -650,7 +650,7 @@ quiz: { shuffle: true, timeLimit: 600 }
 - Accessibility: the hidden toolbar stays reachable for screen readers through a rotor or menu action "Show toolbar".
 
 **Data:**
-- Settings only (synced). The previous Do Not Disturb state on Android in `.inkstead/state/focus.json` (per device, not synced).
+- Settings only (synced). The previous Do Not Disturb state on Android in `.inkstead/state/focus-<device-id>.json` (one file per device, so devices sharing a cloud folder keep their own).
 - Focus sessions count in `sessions.jsonl` when the timer runs.
 
 **Platform notes**
