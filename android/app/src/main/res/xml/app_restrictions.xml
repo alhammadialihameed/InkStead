@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Managed configuration (AUD-20). AiManaged reads disableExternalAI. -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction
+        android:key="disableExternalAI"
+        android:title="@string/ai_restriction_title"
+        android:description="@string/ai_restriction_description"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+</restrictions>
