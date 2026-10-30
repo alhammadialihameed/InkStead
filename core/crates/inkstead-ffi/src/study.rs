@@ -5,8 +5,11 @@
 //! tests and the study day stay in their hands.
 
 use core::study as s;
+use core::study::ink as si;
+use core::study::occlusion as so;
 use inkstead_core as core;
 
+use crate::ink::{InkPoint, StrokeStyle, core_points};
 use crate::{InkLibrary, InksteadError};
 
 /// A card to review: one side of a card block.
@@ -27,6 +30,214 @@ pub struct StudyCard {
     /// hint) for its gaps; the back marks them `==…==`.
     pub front: String,
     pub back: String,
+    /// Occlusion cards: the image (item path), its shapes, the mode and the
+    /// id of the shapes asked.
+    pub image: Option<String>,
+    pub masks: Vec<OcclusionMask>,
+    pub mode: String,
+    pub asked: u32,
+    /// A card made from handwriting: the link to its page.
+    pub source: Option<String>,
+}
+
+/// A shape of an occlusion card, relative to the image (0 to 1).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct OcclusionMask {
+    /// Shapes with the same id are one card.
+    pub id: u32,
+    /// `rect` or `path`.
+    pub shape: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    /// For `path`: `M0.4 0.7 L0.52 0.71 L0.5 0.8 Z`.
+    pub d: String,
+    pub label: Option<String>,
+}
+
+impl From<s::OcclusionMask> for OcclusionMask {
+    fn from(m: s::OcclusionMask) -> Self {
+        OcclusionMask {
+            id: m.id,
+            shape: m.shape,
+            x: m.rect[0],
+            y: m.rect[1],
+            width: m.rect[2],
+            height: m.rect[3],
+            d: m.d,
+            label: m.label,
+        }
+    }
+}
+
+impl From<OcclusionMask> for s::OcclusionMask {
+    fn from(m: OcclusionMask) -> Self {
+        s::OcclusionMask {
+            id: m.id,
+            shape: m.shape,
+            rect: [m.x, m.y, m.width, m.height],
+            d: m.d,
+            label: m.label,
+        }
+    }
+}
+
+/// Part of a page picked with the lasso.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct InkSelection {
+    pub notebook: String,
+    pub page: String,
+    pub strokes: Vec<String>,
+    /// `[x0, y0, x1, y1]`, pt.
+    pub bbox: Vec<f64>,
+    /// The app's picture when the selection holds a PDF or a picture.
+    pub png: Option<Vec<u8>>,
+}
+
+fn bbox4(v: &[f64]) -> [f64; 4] {
+    let g = |i: usize| v.get(i).copied().unwrap_or(0.0);
+    [g(0), g(1), g(2), g(3)]
+}
+
+impl From<InkSelection> for si::InkSelection {
+    fn from(x: InkSelection) -> Self {
+        si::InkSelection {
+            notebook: x.notebook,
+            page: x.page,
+            strokes: x.strokes,
+            bbox: bbox4(&x.bbox),
+            png: x.png,
+        }
+    }
+}
+
+impl From<si::InkSelection> for InkSelection {
+    fn from(x: si::InkSelection) -> Self {
+        InkSelection {
+            notebook: x.notebook,
+            page: x.page,
+            strokes: x.strokes,
+            bbox: x.bbox.to_vec(),
+            png: x.png,
+        }
+    }
+}
+
+/// A stroke written in the card panel.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct WrittenStroke {
+    pub style: StrokeStyle,
+    pub points: Vec<InkPoint>,
+}
+
+/// One side of a new card from handwriting.
+#[derive(Clone, Debug, PartialEq, uniffi::Enum)]
+pub enum InkSide {
+    /// Lassoed; with `text`, the recognized text goes on the card.
+    Selection {
+        selection: InkSelection,
+        text: Option<String>,
+    },
+    Text {
+        text: String,
+    },
+    Written {
+        strokes: Vec<WrittenStroke>,
+    },
+}
+
+impl InkSide {
+    fn into_core(self) -> Result<si::InkSide, InksteadError> {
+        Ok(match self {
+            InkSide::Selection { selection, text } => si::InkSide::Selection {
+                selection: selection.into(),
+                text,
+            },
+            InkSide::Text { text } => si::InkSide::Text(text),
+            InkSide::Written { strokes } => si::InkSide::Written(
+                strokes
+                    .into_iter()
+                    .map(|w| Ok((w.style.to_core()?, core_points(w.points))))
+                    .collect::<Result<_, InksteadError>>()?,
+            ),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct NewInkCard {
+    pub question: InkSide,
+    pub answer: InkSide,
+    /// Empty for the notebook's deck file.
+    pub deck_file: String,
+    pub both_ways: bool,
+    pub include_background: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MadeCard {
+    pub deck_file: String,
+    pub block: String,
+    pub line: u32,
+}
+
+impl From<si::MadeCard> for MadeCard {
+    fn from(m: si::MadeCard) -> Self {
+        MadeCard {
+            deck_file: m.deck_file,
+            block: m.block,
+            line: m.line,
+        }
+    }
+}
+
+/// A card made from strokes on a page, for its icon there.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct PageCardMark {
+    pub deck_file: String,
+    pub block: String,
+    /// `question` or `answer`.
+    pub side: String,
+    pub bbox: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct CornellBlock {
+    pub question: InkSelection,
+    pub answer: InkSelection,
+}
+
+/// The picture of an occlusion card.
+#[derive(Clone, Debug, PartialEq, uniffi::Enum)]
+pub enum OcclusionImage {
+    Png {
+        png: Vec<u8>,
+    },
+    Selection {
+        selection: InkSelection,
+    },
+    /// An image in the library, by item path.
+    Existing {
+        path: String,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct NewOcclusionCard {
+    pub image: OcclusionImage,
+    pub masks: Vec<OcclusionMask>,
+    /// `hide-all-guess-one` or `hide-one-guess-one`.
+    pub mode: String,
+    pub deck_file: String,
+    pub notebook: Option<String>,
+}
+
+/// A freeform shape: the outline (image coordinates) as a closed path
+/// relative to an image of `width` × `height`.
+#[uniffi::export]
+pub fn occlusion_freeform_path(points: Vec<InkPoint>, width: f64, height: f64) -> String {
+    so::freeform_path(&crate::ink::path_points(points), width, height)
 }
 
 impl From<s::StudyCard> for StudyCard {
@@ -41,6 +252,11 @@ impl From<s::StudyCard> for StudyCard {
             side: c.side,
             front: c.front,
             back: c.back,
+            image: c.image,
+            masks: c.masks.into_iter().map(Into::into).collect(),
+            mode: c.mode,
+            asked: c.asked,
+            source: c.source,
         }
     }
 }
@@ -546,5 +762,129 @@ impl InkLibrary {
 
     pub fn study_reset_parameters(&self, preset: String) -> Result<(), InksteadError> {
         self.with(|lib| Ok(lib.study_reset_parameters(&preset)?))
+    }
+
+    /// Makes a card from handwriting and adds it to its deck file.
+    pub fn make_ink_card(&self, card: NewInkCard) -> Result<MadeCard, InksteadError> {
+        let c = si::NewInkCard {
+            question: card.question.into_core()?,
+            answer: card.answer.into_core()?,
+            deck_file: card.deck_file,
+            both_ways: card.both_ways,
+            include_background: card.include_background,
+        };
+        self.with(|lib| Ok(lib.make_ink_card(&c)?.into()))
+    }
+
+    /// The deck file a notebook's cards go to by default.
+    pub fn default_deck_file(&self, notebook: String) -> Result<String, InksteadError> {
+        self.with(|lib| Ok(lib.default_deck_file(&notebook)?))
+    }
+
+    /// "Update from source": draws a card's images again from its strokes.
+    pub fn update_ink_card(&self, deck_file: String, block: String) -> Result<(), InksteadError> {
+        self.with(|lib| Ok(lib.update_ink_card(&deck_file, &block)?))
+    }
+
+    /// Cards made from strokes on a page, for their icons.
+    pub fn page_card_marks(
+        &self,
+        notebook: String,
+        page: String,
+    ) -> Result<Vec<PageCardMark>, InksteadError> {
+        self.with(|lib| {
+            Ok(lib
+                .page_card_marks(&notebook, &page)?
+                .into_iter()
+                .map(|m| PageCardMark {
+                    deck_file: m.deck_file,
+                    block: m.block,
+                    side: m.side,
+                    bbox: m.bbox.to_vec(),
+                })
+                .collect())
+        })
+    }
+
+    /// The cards a Cornell page gives; `cue` is the cue column's share of
+    /// the width, `summary` where the summary starts (share of the height).
+    pub fn cornell_cards(
+        &self,
+        notebook: String,
+        page: String,
+        cue: f64,
+        summary: f64,
+    ) -> Result<Vec<CornellBlock>, InksteadError> {
+        self.with(|lib| {
+            Ok(lib
+                .cornell_cards(&notebook, &page, cue, summary)?
+                .into_iter()
+                .map(|b| CornellBlock {
+                    question: b.question.into(),
+                    answer: b.answer.into(),
+                })
+                .collect())
+        })
+    }
+
+    pub fn make_occlusion_card(&self, card: NewOcclusionCard) -> Result<MadeCard, InksteadError> {
+        let c = so::NewOcclusionCard {
+            image: match card.image {
+                OcclusionImage::Png { png } => so::OcclusionImage::Png(png),
+                OcclusionImage::Selection { selection } => {
+                    so::OcclusionImage::Selection(selection.into())
+                }
+                OcclusionImage::Existing { path } => so::OcclusionImage::Existing(path),
+            },
+            masks: card.masks.into_iter().map(Into::into).collect(),
+            mode: card.mode,
+            deck_file: card.deck_file,
+            notebook: card.notebook,
+        };
+        self.with(|lib| Ok(lib.make_occlusion_card(&c)?.into()))
+    }
+
+    pub fn set_occlusion_masks(
+        &self,
+        deck_file: String,
+        block: String,
+        masks: Vec<OcclusionMask>,
+        mode: String,
+    ) -> Result<(), InksteadError> {
+        let masks: Vec<s::OcclusionMask> = masks.into_iter().map(Into::into).collect();
+        self.with(|lib| Ok(lib.set_occlusion_masks(&deck_file, &block, &masks, &mode)?))
+    }
+
+    /// The tape strips on a page as shapes, relative to `area`
+    /// (`[x0, y0, x1, y1]`; empty for the whole page).
+    pub fn page_tape_masks(
+        &self,
+        notebook: String,
+        page: String,
+        area: Vec<f64>,
+    ) -> Result<Vec<OcclusionMask>, InksteadError> {
+        let area = (area.len() == 4).then(|| bbox4(&area));
+        self.with(|lib| {
+            Ok(lib
+                .page_tape_masks(&notebook, &page, area)?
+                .into_iter()
+                .map(Into::into)
+                .collect())
+        })
+    }
+
+    /// "Make occlusion cards from tape" for a whole page.
+    pub fn occlusion_from_tape(
+        &self,
+        notebook: String,
+        page: String,
+        deck_file: String,
+        png: Option<Vec<u8>>,
+    ) -> Result<MadeCard, InksteadError> {
+        self.with(|lib| {
+            Ok(lib
+                .occlusion_from_tape(&notebook, &page, &deck_file, png)?
+                .into())
+        })
     }
 }
