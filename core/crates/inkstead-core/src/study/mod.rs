@@ -12,6 +12,8 @@
 pub mod cards;
 pub mod history;
 mod identity;
+pub mod ink;
+pub mod occlusion;
 pub mod schedule;
 mod session;
 pub mod sr;
@@ -28,7 +30,9 @@ use crate::paths;
 use crate::templates::{setting_bool, setting_json, setting_str};
 use crate::tree::ItemKind;
 
-pub use cards::{CardForm, CardSyntax, CardWarning, ClozeGap, ParsedBlock, ParsedFile};
+pub use cards::{
+    CardForm, CardSyntax, CardWarning, ClozeGap, OcclusionMask, ParsedBlock, ParsedFile,
+};
 pub use history::{EventKind, Preset, ReviewEvent};
 pub use schedule::{CardState, Phase};
 pub use session::{DeckCount, RatingPreview, StudyOverview, StudyQueue, StudySummary};
@@ -50,9 +54,19 @@ pub struct StudyCard {
     pub form: CardForm,
     /// Side of the block (from 0).
     pub side: u32,
-    /// Front and back, as Markdown.
+    /// Front and back, as Markdown. For an occlusion card the front is the
+    /// image line and the back the asked shapes' labels.
     pub front: String,
     pub back: String,
+    /// Occlusion cards (LRN-07): the image's item path, the shapes, the
+    /// mode and the id of the shapes asked.
+    pub image: Option<String>,
+    pub masks: Vec<cards::OcclusionMask>,
+    pub mode: String,
+    pub asked: u32,
+    /// For a card made from handwriting: the link to its page
+    /// (`Biology.ink#page=p-…`).
+    pub source: Option<String>,
 }
 
 /// A card block of a note, for the editor's margin (LRN-03).
@@ -337,6 +351,13 @@ impl Library {
             for (b, a) in cards.parsed.blocks.iter().zip(&cards.ids) {
                 for side in 0..b.sides() {
                     let (front, back) = b.side(side);
+                    let image = (b.form == CardForm::Occlusion)
+                        .then(|| cards::embed_target(&b.question))
+                        .flatten()
+                        .map(|t| {
+                            self.embed_path(&path, &t, b.question.starts_with("![["))
+                                .unwrap_or(t)
+                        });
                     out.push(CardEntry {
                         card: StudyCard {
                             id: side_id(b, &a.id, side),
@@ -348,6 +369,15 @@ impl Library {
                             side,
                             front,
                             back,
+                            image,
+                            masks: b.masks.clone(),
+                            mode: b.mode.clone(),
+                            source: b.source.clone(),
+                            asked: if b.form == CardForm::Occlusion {
+                                b.groups().get(side as usize).copied().unwrap_or(0)
+                            } else {
+                                0
+                            },
                         },
                         sm2: b.schedule.get(side as usize).cloned(),
                         aliases: a.aliases.iter().map(|al| side_id(b, al, side)).collect(),

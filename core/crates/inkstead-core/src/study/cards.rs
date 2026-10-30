@@ -92,8 +92,38 @@ pub struct ParsedBlock {
     /// rather than on its own line.
     pub schedule_inline: bool,
     pub gaps: Vec<ClozeGap>,
+    /// The shapes of an occlusion card (LRN-07).
+    pub masks: Vec<OcclusionMask>,
+    /// The link target of a card made from handwriting, from its last
+    /// line `[[Biology.ink#page=p-…|Source: …]]` (LRN-06), which is left
+    /// out of the answer.
+    pub source: Option<String>,
+    /// `hide-all-guess-one` or `hide-one-guess-one` for occlusion cards.
+    pub mode: String,
     pub warning: Option<CardWarning>,
 }
+
+/// A shape over an image of an occlusion card, in coordinates relative to
+/// the image (0 to 1), so it scales with the image (LRN-07).
+#[derive(Clone, Debug, PartialEq)]
+pub struct OcclusionMask {
+    /// Shapes with the same id are one card.
+    pub id: u32,
+    /// `rect` or `path`.
+    pub shape: String,
+    /// For `rect`: `[x, y, width, height]`.
+    pub rect: [f64; 4],
+    /// For `path`: `M0.40 0.70 L0.52 0.71 L0.50 0.80 Z`.
+    pub d: String,
+    pub label: Option<String>,
+}
+
+/// Info string of the code block that holds an occlusion card's shapes.
+pub const OCCLUSION_FENCE: &str = "inkstead-occlusion";
+
+/// The two modes of an occlusion card.
+pub const HIDE_ALL: &str = "hide-all-guess-one";
+pub const HIDE_ONE: &str = "hide-one-guess-one";
 
 impl ParsedBlock {
     /// Number of cards the block gives: 2 for two-way cards, one per gap
@@ -109,8 +139,15 @@ impl ParsedBlock {
         }
     }
 
-    /// The cloze groups in order of first appearance.
+    /// The cloze groups in order of first appearance; for occlusion cards
+    /// the mask ids in order.
     pub fn groups(&self) -> Vec<u32> {
+        if self.form == CardForm::Occlusion {
+            let mut ids: Vec<u32> = self.masks.iter().map(|m| m.id).collect();
+            ids.sort_unstable();
+            ids.dedup();
+            return ids;
+        }
         let mut out: Vec<u32> = Vec::new();
         for g in &self.gaps {
             if !out.contains(&g.group) {
@@ -154,6 +191,17 @@ impl ParsedBlock {
                 front.push_str(&self.question[pos..]);
                 back.push_str(&self.question[pos..]);
                 (front, back)
+            }
+            CardForm::Occlusion => {
+                let groups = self.groups();
+                let id = groups.get(side as usize).copied().unwrap_or(0);
+                let labels: Vec<&str> = self
+                    .masks
+                    .iter()
+                    .filter(|m| m.id == id)
+                    .filter_map(|m| m.label.as_deref())
+                    .collect();
+                (self.question.clone(), labels.join(", "))
             }
             _ => (self.question.clone(), self.answer.clone()),
         }
@@ -546,6 +594,19 @@ pub fn parse(path: &str, text: &str, syntax: &CardSyntax) -> ParsedFile {
             continue;
         }
         let trimmed = line.text.trim();
+        if fence.is_none()
+            && let Some(f) = is_fence(trimmed)
+            && trimmed[f.1..].trim() == OCCLUSION_FENCE
+            && let Some(&img) = para.last()
+            && is_image_embed(lines[img].text)
+            && let Some((block, next)) = read_occlusion(text, &lines, img, i, f, &deck)
+        {
+            para.pop();
+            finish(&mut para, &mut blocks, &deck);
+            blocks.push(block);
+            i = next;
+            continue;
+        }
         if let Some(f) = is_fence(trimmed) {
             fence = match fence {
                 None => {
@@ -665,7 +726,14 @@ fn read_paragraph(
             s.trim().to_owned()
         };
         let question = join(&idx[..sep_pos]);
-        let answer = join(&idx[sep_pos + 1..]);
+        let mut answer = join(&idx[sep_pos + 1..]);
+        let mut source = None;
+        if let Some((rest, last)) = answer.rsplit_once('\n')
+            && let Some(target) = source_link(last)
+        {
+            source = Some(target);
+            answer = rest.trim_end().to_owned();
+        }
         let first = idx[0];
         let last = *idx.last().unwrap_or(&first);
         let mut end = line_end(last);
@@ -692,6 +760,9 @@ fn read_paragraph(
             schedule_range,
             schedule_inline: inline,
             gaps: Vec::new(),
+            masks: Vec::new(),
+            source,
+            mode: String::new(),
             warning,
         });
         return;
@@ -750,6 +821,9 @@ fn read_paragraph(
                 schedule_range,
                 schedule_inline: inline,
                 gaps: Vec::new(),
+                masks: Vec::new(),
+                mode: String::new(),
+                source: None,
                 warning,
             });
         } else {
@@ -825,10 +899,185 @@ fn read_cloze(
             schedule_range,
             schedule_inline: inline,
             gaps,
+            masks: Vec::new(),
+            source: None,
+            mode: String::new(),
             warning: None,
         });
     }
     out.sort_by_key(|b| b.range.start);
+}
+
+/// The target of a source link line `[[target|Source: …]]` (LRN-06).
+fn source_link(line: &str) -> Option<String> {
+    let inner = line.trim().strip_prefix("[[")?.strip_suffix("]]")?;
+    let (target, label) = inner.split_once('|')?;
+    label
+        .starts_with("Source:")
+        .then(|| target.trim().to_owned())
+}
+
+/// True for a line that is only an image embed (`![[…]]` or `![…](…)`).
+pub(crate) fn is_image_embed(line: &str) -> bool {
+    let t = line.trim();
+    (t.starts_with("![[") && t.ends_with("]]") && t.matches("]]").count() == 1)
+        || (t.starts_with("![") && t.ends_with(')') && t.contains("]("))
+}
+
+/// The target of an image embed line: `_media/heart.png`.
+pub fn embed_target(line: &str) -> Option<String> {
+    let t = line.trim();
+    if let Some(inner) = t.strip_prefix("![[").and_then(|r| r.strip_suffix("]]")) {
+        return Some(inner.split('|').next().unwrap_or(inner).trim().to_owned());
+    }
+    let open = t.find("](")?;
+    let inner = t[open + 2..].strip_suffix(')')?;
+    Some(crate::text::percent_decode(
+        inner.split(' ').next().unwrap_or(inner),
+    ))
+}
+
+/// Reads an occlusion card: the image on line `img`, its code block from
+/// line `open` (fence `fence`). Returns the block and the line after it
+/// (and after its schedule comment).
+fn read_occlusion(
+    text: &str,
+    lines: &[Line<'_>],
+    img: usize,
+    open: usize,
+    fence: (char, usize),
+    deck: &str,
+) -> Option<(ParsedBlock, usize)> {
+    let close = (open + 1..lines.len()).find(|&j| {
+        let t = lines[j].text.trim();
+        is_fence(t).is_some_and(|f| f.0 == fence.0 && f.1 >= fence.1)
+            && t.trim_start_matches(fence.0).trim().is_empty()
+    })?;
+    let yaml_start = lines[open + 1].start.min(lines[close].start);
+    let yaml = &text[yaml_start..lines[close].start];
+    let (mode, masks) = parse_masks(yaml);
+    let end = lines[close].start + lines[close].text.len();
+    let mut next = close + 1;
+    let mut schedule_range = None;
+    let mut schedule = Vec::new();
+    if let Some(l) = lines.get(close + 1)
+        && let Some(r) = schedule_in(l.text)
+        && l.text[..r.start].trim().is_empty()
+    {
+        let range = l.start + r.start..l.start + r.end;
+        schedule = sr::parse_comment(&text[range.clone()]);
+        schedule_range = Some(range);
+        next += 1;
+    }
+    let warning = masks.is_empty().then_some(CardWarning::NoAnswer);
+    Some((
+        ParsedBlock {
+            form: CardForm::Occlusion,
+            question: lines[img].text.trim().to_owned(),
+            answer: String::new(),
+            deck: deck.to_owned(),
+            lines: img as u32..close as u32,
+            range: lines[img].start..end,
+            schedule,
+            schedule_range,
+            schedule_inline: false,
+            gaps: Vec::new(),
+            masks,
+            source: None,
+            mode,
+            warning,
+        },
+        next,
+    ))
+}
+
+/// The mode and shapes in an occlusion code block.
+pub fn parse_masks(yaml: &str) -> (String, Vec<OcclusionMask>) {
+    use yaml_rust2::Yaml;
+    let Ok(docs) = yaml_rust2::YamlLoader::load_from_str(yaml) else {
+        return (HIDE_ALL.into(), Vec::new());
+    };
+    let Some(doc) = docs.first() else {
+        return (HIDE_ALL.into(), Vec::new());
+    };
+    let mode = match doc["mode"].as_str() {
+        Some(m) if m == HIDE_ONE => HIDE_ONE.to_owned(),
+        _ => HIDE_ALL.to_owned(),
+    };
+    let num = |y: &Yaml| match y {
+        Yaml::Real(r) => r.parse::<f64>().ok(),
+        Yaml::Integer(i) => Some(*i as f64),
+        _ => None,
+    };
+    let mut masks = Vec::new();
+    if let Some(list) = doc["masks"].as_vec() {
+        for m in list {
+            let Some(id) = m["id"].as_i64().filter(|i| *i > 0) else {
+                continue;
+            };
+            let shape = m["shape"].as_str().unwrap_or("rect").to_owned();
+            let mut rect = [0.0; 4];
+            if let Some(b) = m["box"].as_vec() {
+                for (k, v) in b.iter().take(4).enumerate() {
+                    rect[k] = num(v).unwrap_or(0.0).clamp(0.0, 1.0);
+                }
+            }
+            let d = m["d"].as_str().unwrap_or_default().to_owned();
+            if shape == "path" && d.is_empty() {
+                continue;
+            }
+            masks.push(OcclusionMask {
+                id: id as u32,
+                shape,
+                rect,
+                d,
+                label: m["label"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .filter(|l| !l.trim().is_empty()),
+            });
+        }
+    }
+    (mode, masks)
+}
+
+/// Writes an occlusion card: the image line, the code block and nothing
+/// else (the schedule comment is added on review).
+pub fn format_occlusion(image: &str, mode: &str, masks: &[OcclusionMask]) -> String {
+    let n = |v: f64| {
+        let s = format!("{:.4}", v);
+        let s = s.trim_end_matches('0').trim_end_matches('.').to_owned();
+        if s.is_empty() || s == "-0" {
+            "0".to_owned()
+        } else {
+            s
+        }
+    };
+    let mut out = format!("{image}\n```{OCCLUSION_FENCE}\nmode: {mode}\nmasks:\n");
+    for m in masks {
+        out.push_str(&format!(
+            "  - {{ id: {}, shape: {}",
+            m.id,
+            if m.shape == "path" { "path" } else { "rect" }
+        ));
+        if m.shape == "path" {
+            out.push_str(&format!(", d: \"{}\"", m.d.replace('"', "")));
+        } else {
+            out.push_str(&format!(
+                ", box: [{}, {}, {}, {}]",
+                n(m.rect[0]),
+                n(m.rect[1]),
+                n(m.rect[2]),
+                n(m.rect[3])
+            ));
+        }
+        if let Some(l) = &m.label {
+            out.push_str(&format!(", label: {}", serde_json::Value::from(l.as_str())));
+        }
+        out.push_str(" }\n");
+    }
+    out.push_str("```");
+    out
 }
 
 fn mark_duplicates(blocks: &mut [ParsedBlock]) {
