@@ -1523,3 +1523,186 @@ export const audioTimeLink: (notebookPath: string, rec: string, ext: string, atM
 export const parseAudioTimeLink: (link: string) => TimeLink | null;
 export const followPage: (moments: PageMoment[], tMs: number) => string | null;
 // --- end M5 ---
+// --- M5 AI ---
+// Summaries, questions, consent and the AI log (AUD-15 to AUD-17, AUD-20). Prepare a plan, show
+// the consent sheet from it when needsConsent, then run it. The API key comes from the Asset Store
+// for every call and is never kept by the core. Failures throw an Error whose message is
+// '<kind>|<detail>', kind one of 'notAvailable', 'http', 'network', 'blocked', 'noConsent',
+// 'noText', 'badResponse', 'invalid', 'library' (for 'http' the detail starts with the status).
+export type AiEngineKind = 'local' | 'system' | 'openai-compatible' | 'own-server' | 'off';
+export type AiFeature = 'summarize' | 'ask' | 'quiz' | 'transcribe';
+export type AiConsentMode = 'request' | 'session' | 'note';
+export type AiSummaryFormat = 'short' | 'key-points' | 'detailed' | 'action-items';
+export type AiScope = 'note' | 'folder' | 'library';
+
+/** As it syncs, without the key. adapter: '' (OpenAI-compatible), 'anthropic' or a custom name. */
+export interface AiEngineConfig {
+  engine: AiEngineKind;
+  name: string;
+  baseUrl: string;
+  model: string;
+  adapter: string;
+}
+
+/** summaryLanguage: 'source', 'nl', 'en' or 'ar'. askChunks 4, 8 or 16. */
+export interface AiSettings {
+  consent: AiConsentMode;
+  temperature: number;
+  contextTokens: number;
+  summaryFormat: AiSummaryFormat;
+  summaryLanguage: string;
+  showSourceRefs: boolean;
+  askScope: AiScope;
+  askChunks: number;
+  saveChats: boolean;
+  logContent: boolean;
+  logDays: number;
+  privateLocal: boolean;
+}
+
+export interface AiExcludeRules { tags: string[]; folders: string[]; }
+export interface AiAdapterInfo { name: string; label: string; custom: boolean; embeddings: boolean; }
+
+/** external: text leaves the device (show the cloud icon). */
+export interface AiEngineInfo {
+  engine: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+  external: boolean;
+  contextTokens: number;
+}
+
+/** kind: 'line' | 'page' | 'docPage' | 'time' | 'selection'. link opens the spot (Biology#Cells). */
+export interface AiAnchor {
+  kind: string;
+  line: number;
+  heading?: string | null;
+  pageId?: string | null;
+  page: number;
+  rect?: Rect | null;
+  recording?: string | null;
+  atMs: number;
+  link: string;
+}
+
+/** kind: 'note' | 'handwriting' | 'pdf' | 'ocr' | 'transcript' | 'selection'; n is the cited number. */
+export interface AiPassage {
+  id: string;
+  n: number;
+  path: string;
+  kind: string;
+  anchor: AiAnchor;
+  label: string;
+  text: string;
+  tokens: number;
+  included: boolean;
+}
+
+/** kind: 'shortText' | 'keywordsOnly' | 'excluded' (count items stay here) | 'inParts' (count parts). */
+export interface AiNotice { kind: string; count: number; }
+export interface AiExcludedItem { path: string; tag?: string | null; folder?: string | null; }
+/** style: 'paragraph' | 'heading' | 'bullet' | 'task'. */
+export interface AiPart { text: string; style: string; refs: number[]; }
+
+/** finish: 'done' | 'stopped' | 'interrupted'. */
+export interface AiOutcome {
+  text: string;
+  parts: AiPart[];
+  sources: AiPassage[];
+  droppedRefs: number;
+  notFound: boolean;
+  noSource: boolean;
+  finish: string;
+  tokensIn: number;
+  tokensOut: number;
+  engine: AiEngineInfo;
+}
+
+/** status: '200', '401', 'incomplete', 'stopped'. */
+export interface AiLogEntry {
+  time: string;
+  timeMs: number;
+  connection: string;
+  url: string;
+  feature: string;
+  tokensIn?: number | null;
+  tokensOut?: number | null;
+  audioSeconds?: number | null;
+  bytes?: number | null;
+  sources: string[];
+  status: string;
+  model?: string | null;
+  content?: string | null;
+}
+
+export interface AiIndexReport { updated: number; removed: number; chunks: number; vectors: number; }
+export interface AiTurn { question: string; outcome: AiOutcome; }
+
+export interface AiPlan {
+  engine(): AiEngineInfo;
+  readonly needsConsent: boolean;
+  passages(): AiPassage[];
+  setIncluded(id: string, included: boolean): void;
+  excluded(): AiExcludedItem[];
+  notices(): AiNotice[];
+  /** The text that will be sent. */
+  preview(): string;
+  tokensToSend(): number;
+  sourcePaths(): string[];
+  /** decision 'send' or 'cancel'; with needsConsent only 'send' sends anything. */
+  run(decision: string, onText: ((text: string) => void) | null): Promise<AiOutcome>;
+  stop(): void;
+  summaryMarkdown(title: string, links: boolean): string | null;
+  insertSummary(notePath: string, title: string): void;
+  /** Returns the new note's path. */
+  summaryNote(sourcePath: string, title: string): string;
+}
+
+export interface AiChat {
+  /** scope 'note' | 'folder' | 'library'; path is the note or folder. */
+  prepare(question: string, scope: string, path: string, key: string | null): Promise<AiPlan>;
+  clear(): void;
+  turns(): AiTurn[];
+  /** Saves in 'AI chats/'; returns the note's path. */
+  save(title: string, notFound: string): string;
+}
+
+export interface AiAssistant {
+  settings(): AiSettings;
+  setSettings(settings: AiSettings): void;
+  engineConfig(feature: AiFeature | null): AiEngineConfig;
+  hasOwnEngine(feature: AiFeature): boolean;
+  setEngineConfig(feature: AiFeature | null, config: AiEngineConfig | null): void;
+  /** The Asset Store alias of the connection's key, the same on every device. */
+  keyId(config: AiEngineConfig): string;
+  adapters(): AiAdapterInfo[];
+  setCustomAdapter(json: string): AiAdapterInfo;
+  removeCustomAdapter(name: string): void;
+  excludeRules(): AiExcludeRules;
+  setExcludeRules(rules: AiExcludeRules): void;
+  /** The managed setting: false refuses external engines. */
+  setExternalAllowed(allowed: boolean): void;
+  externalAllowed(): boolean;
+  localAvailable(): boolean;
+  appBackgrounded(): void;
+  testConnection(config: AiEngineConfig, key: string | null): Promise<string>;
+  prepareSummary(path: string, pageFrom: number | null, pageTo: number | null,
+    format: AiSummaryFormat | null, key: string | null): AiPlan;
+  prepareSummaryOfSelection(path: string, text: string, format: AiSummaryFormat | null,
+    key: string | null): AiPlan;
+  newChat(): AiChat;
+  logEntries(): AiLogEntry[];
+  clearLog(): void;
+  logDownload(url: string, bytes: number, status: number): void;
+  updateIndex(): Promise<AiIndexReport>;
+}
+
+export interface InkLibrary {
+  /** Keep one per open library. */
+  aiAssistant(): AiAssistant;
+}
+
+export const aiEstimateTokens: (text: string) => number;
+export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
+// --- end M5 AI ---
