@@ -21,6 +21,7 @@ import {
   TableModel,
   textStyleOf
 } from './CanvasObjects';
+import { drawMathObject } from '../math/MathModel';
 import { layoutMarkdown, TextLine, TextRun } from './TextLayout';
 import { tapeBandColor, TapeState } from './ToolsMath';
 
@@ -293,7 +294,11 @@ export function drawObject(ctx: CanvasRenderingContext2D, o: CanvasObject, env: 
       withRotation(ctx, o, r, () => drawCheckbox(ctx, r, checkboxOf(json).checked, env));
       break;
     default:
-      drawUnknown(ctx, r, env);
+      // Formulas and graphs (M5) come from the canvas API as unknown kinds.
+      if (!drawMathObject(ctx, json, r.x, r.y, r.width, r.height,
+        inkDisplayColor('#1A1A1AFF', 1, 'text', env.paint, env.colors), env.hair())) {
+        drawUnknown(ctx, r, env);
+      }
       break;
   }
   if (o.link !== undefined && o.link !== null && o.link.length > 0 && o.kind !== 'link') {

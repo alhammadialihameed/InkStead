@@ -455,6 +455,26 @@ fn write_object(out: &mut String, o: &CanvasObject) {
                 &dir,
             );
         }
+        ObjectKind::Math => {
+            let latex = m.get("latex").and_then(|v| v.as_str()).unwrap_or("");
+            let text = crate::math::display_text(latex, &crate::math::MathSettings::default())
+                .unwrap_or_else(|_| latex.to_owned());
+            write_lines(
+                out,
+                o.x + 4.0,
+                o.y + 4.0,
+                o.w - 8.0,
+                size,
+                &color,
+                &text,
+                "ltr",
+            );
+        }
+        ObjectKind::Graph => {
+            let spec = crate::math::graph::GraphSpec::from_object(&m);
+            let settings = crate::math::MathSettings::default();
+            out.push_str(&crate::math::graph::svg(&spec, o.x, o.y, o.w, h, &settings));
+        }
         ObjectKind::Unknown => {}
     }
     out.push_str("</g>\n");

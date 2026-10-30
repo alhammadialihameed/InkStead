@@ -173,6 +173,35 @@
           "value": "%d نتيجة"
         }
       ]
+    },
+    {
+      "name": "voice_message_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا رسائل"
+        },
+        {
+          "quantity": "one",
+          "value": "رسالة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "رسالتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d رسائل"
+        },
+        {
+          "quantity": "many",
+          "value": "%d رسالة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d رسالة"
+        }
+      ]
     }
   ]
 }

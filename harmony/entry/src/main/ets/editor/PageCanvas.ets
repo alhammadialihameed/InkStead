@@ -29,6 +29,8 @@ import { DeviceSettings } from '../common/DeviceSettings';
 import { strokeOutline } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { hasNativeMath } from '../math/MathModel';
+import { drawSearchMarks } from '../search/SearchModel';
 import { inkDisplayColor, PagePaint, pagePaint } from './DarkPages';
 import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
@@ -364,6 +366,10 @@ export struct PageCanvas {
         .onClick(() => this.onSelectionAction('sticker'))
       MenuItem({ content: $r('app.string.canvas_add_link') })
         .onClick(() => this.onSelectionAction('link'))
+      if (hasNativeMath()) {
+        MenuItem({ content: $r('app.string.math_math') })
+          .onClick(() => this.onSelectionAction('math'))
+      }
       MenuItem({ content: $r('app.string.canvas_arrange'), builder: (): void => this.arrangeMenu() })
       MenuItem({ content: $r('app.string.canvas_align'), builder: (): void => this.alignMenu() })
       MenuItem({ content: $r('app.string.canvas_move_to_layer'), builder: (): void => this.layerMenu() })
@@ -700,6 +706,8 @@ export struct PageCanvas {
     }
     const strokes = c.strokes.map((s: StrokeView) => s as StrokeViewM4);
     drawItems(ctx, drawOrder(strokes, c.canvas.objects, c.canvas.layers), env);
+    // The words a search hit found on this page (AUD-14).
+    drawSearchMarks(ctx, c.currentPage?.id ?? '', hair);
     ctx.restore();
     this.dropStalePaths(strokes);
   }

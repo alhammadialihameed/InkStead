@@ -1,0 +1,268 @@
+{
+  "string": [
+    {
+      "name": "search_placeholder_everywhere",
+      "value": "ابحث، حتى في خط اليد"
+    },
+    {
+      "name": "search_hint_everywhere",
+      "value": "يجد البحث النص المكتوب وخط اليد ونص PDF والمسح الضوئي والكلمات المنطوقة. جرّب \"كلمات مطابقة\" أو ‎-كلمة أو in:handwriting أو in:audio أو in:pdf."
+    },
+    {
+      "name": "search_tab_all",
+      "value": "الكل"
+    },
+    {
+      "name": "search_tab_handwriting",
+      "value": "خط اليد"
+    },
+    {
+      "name": "search_tab_audio",
+      "value": "الصوت"
+    },
+    {
+      "name": "search_tab_pdf",
+      "value": "PDF"
+    },
+    {
+      "name": "search_tab_typed",
+      "value": "مكتوب"
+    },
+    {
+      "name": "search_tab_scans",
+      "value": "المسح الضوئي"
+    },
+    {
+      "name": "search_tab_count",
+      "value": "%s %d"
+    },
+    {
+      "name": "search_place_handwriting_page",
+      "value": "خط اليد، ص %d"
+    },
+    {
+      "name": "search_place_scan_page",
+      "value": "مسح ضوئي، ص %d"
+    },
+    {
+      "name": "search_place_scan_photo",
+      "value": "مسح ضوئي، صورة"
+    },
+    {
+      "name": "search_place_pdf_page",
+      "value": "PDF، ص %d"
+    },
+    {
+      "name": "search_place_audio",
+      "value": "الصوت، %s"
+    },
+    {
+      "name": "search_place_text_line",
+      "value": "النص، السطر %d"
+    },
+    {
+      "name": "search_place_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "search_likely_reading",
+      "value": "طابق قراءة محتملة"
+    },
+    {
+      "name": "search_nothing_in_tab",
+      "value": "لم يُعثر على شيء في هذا المصدر."
+    },
+    {
+      "name": "math_math",
+      "value": "رياضيات"
+    },
+    {
+      "name": "math_insert_formula",
+      "value": "صيغة"
+    },
+    {
+      "name": "math_insert_graph",
+      "value": "رسم بياني"
+    },
+    {
+      "name": "math_edit_formula",
+      "value": "حرّر الصيغة"
+    },
+    {
+      "name": "math_edit_graph",
+      "value": "حرّر الرسم البياني"
+    },
+    {
+      "name": "math_formula",
+      "value": "صيغة"
+    },
+    {
+      "name": "math_reading",
+      "value": "جارٍ قراءة خط اليد…"
+    },
+    {
+      "name": "math_no_reader",
+      "value": "لا يستطيع Inkstead بعد قراءة خط اليد كصيغة على هذا الجهاز. اكتبها هنا وستوضع تحت خط يدك."
+    },
+    {
+      "name": "math_not_read",
+      "value": "لم يستطع Inkstead قراءة صيغة هنا. اكتبها بدلًا من ذلك."
+    },
+    {
+      "name": "math_from_text",
+      "value": "لا يوجد نموذج رياضيات مثبّت، لذا قرأ هذا مُعرِّف النص. تحقق منه قبل استخدامه."
+    },
+    {
+      "name": "math_type_formula",
+      "value": "اكتب صيغة أو LaTeX"
+    },
+    {
+      "name": "math_other_readings",
+      "value": "قراءات أخرى"
+    },
+    {
+      "name": "math_evaluate",
+      "value": "احسب"
+    },
+    {
+      "name": "math_solve_for",
+      "value": "حُلّ لإيجاد %s"
+    },
+    {
+      "name": "math_graph",
+      "value": "رسم بياني"
+    },
+    {
+      "name": "math_copy_latex",
+      "value": "انسخ LaTeX"
+    },
+    {
+      "name": "math_latex_copied",
+      "value": "نُسخ LaTeX"
+    },
+    {
+      "name": "math_insert_as_formula",
+      "value": "أدرج كصيغة"
+    },
+    {
+      "name": "math_save_formula",
+      "value": "احفظ الصيغة"
+    },
+    {
+      "name": "math_found_between",
+      "value": "وُجدت عدديًا بين %s و%s."
+    },
+    {
+      "name": "math_decimals",
+      "value": "المنازل العشرية: %d"
+    },
+    {
+      "name": "math_radians",
+      "value": "الراديان"
+    },
+    {
+      "name": "math_degrees",
+      "value": "الدرجات"
+    },
+    {
+      "name": "math_undefined",
+      "value": "غير معرّف"
+    },
+    {
+      "name": "math_no_solution",
+      "value": "لا حل في هذا النطاق"
+    },
+    {
+      "name": "math_always_true",
+      "value": "صحيحة لكل قيمة"
+    },
+    {
+      "name": "math_has_unknowns",
+      "value": "فيها مجاهيل. استخدم الحل أو الرسم البياني."
+    },
+    {
+      "name": "math_one_unknown",
+      "value": "الحل يعمل مع مجهول واحد"
+    },
+    {
+      "name": "math_nothing_to_solve",
+      "value": "لا يوجد ما يُحل"
+    },
+    {
+      "name": "math_unsupported",
+      "value": "يستطيع Inkstead عرض هذا لكن لا يستطيع حسابه"
+    },
+    {
+      "name": "math_check_formula",
+      "value": "تحقق من الصيغة"
+    },
+    {
+      "name": "math_check_formula_detail",
+      "value": "تحقق من الصيغة: %s"
+    },
+    {
+      "name": "math_save_graph",
+      "value": "احفظ الرسم البياني"
+    },
+    {
+      "name": "math_graph_help",
+      "value": "اضغط على منحنى لترى إحداثياته. اسحب لتحريك العرض وقرّب أو بعّد بإصبعين."
+    },
+    {
+      "name": "math_functions",
+      "value": "الدوال"
+    },
+    {
+      "name": "math_series_hint",
+      "value": "y = a·x^2، x = 3، (cos t, sin t) أو (1, 2), (3, 4)"
+    },
+    {
+      "name": "math_remove_function",
+      "value": "أزل الدالة"
+    },
+    {
+      "name": "math_add_function",
+      "value": "أضف دالة"
+    },
+    {
+      "name": "math_sliders",
+      "value": "أشرطة التمرير"
+    },
+    {
+      "name": "math_grid",
+      "value": "الشبكة"
+    },
+    {
+      "name": "math_equal_scale",
+      "value": "مقياس متساوٍ لـ x وy"
+    },
+    {
+      "name": "math_mark_points",
+      "value": "علّم الأصفار والقيم القصوى ونقاط التقاطع"
+    },
+    {
+      "name": "math_reset_view",
+      "value": "أعد ضبط العرض"
+    },
+    {
+      "name": "math_nothing_to_mark",
+      "value": "لا شيء لتعليمه في هذا العرض"
+    },
+    {
+      "name": "math_zero",
+      "value": "صفر"
+    },
+    {
+      "name": "math_minimum",
+      "value": "قيمة صغرى"
+    },
+    {
+      "name": "math_maximum",
+      "value": "قيمة عظمى"
+    },
+    {
+      "name": "math_crossing",
+      "value": "نقطة تقاطع"
+    }
+  ]
+}

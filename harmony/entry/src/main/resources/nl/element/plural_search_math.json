@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "search_more",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Nog %d"
+        },
+        {
+          "quantity": "other",
+          "value": "Nog %d"
+        }
+      ]
+    },
+    {
+      "name": "search_pending_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d pagina wordt nog herkend. De resultaten vullen zich aan zodra hij klaar is."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pagina's worden nog herkend. De resultaten vullen zich aan zodra ze klaar zijn."
+        }
+      ]
+    }
+  ]
+}

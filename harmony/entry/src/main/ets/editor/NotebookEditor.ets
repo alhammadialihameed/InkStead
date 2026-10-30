@@ -9,6 +9,8 @@ import {
   AudioHit,
   InkLibrary,
   LinkRef,
+  MathCandidate,
+  MathRecognition,
   PageMoment,
   PageSummary,
   PenPreset,
@@ -17,13 +19,15 @@ import {
   Rect,
   ReplayMode,
   ReplaySettings,
-  StampedItem
+  StampedItem,
+  AiPassage
 } from 'libinkstead_ohos.so';
 import {
   CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
 } from '../canvas/CanvasApi';
 import { CanvasHandle } from '../canvas/CanvasHandle';
+import { jStr, parseJson } from '../canvas/CanvasObjects';
 import { CanvasIcons } from '../canvas/CanvasIcons';
 import { copyText, openWebUrl, pickPhoto, PickedImage, savePdf } from '../canvas/EditorKits';
 import { imageSize, newCheckbox, newFrame, newImage, newLinkArea, newLinkCard, newSticker, newTable, newTextWith, placeAt,
@@ -40,6 +44,9 @@ import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { InkIcon } from '../components/InkIcon';
 import { NamePrompt } from '../components/Overlays';
 import { appLibrary, builtinTemplates } from '../core/CoreBridge';
+import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
+import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
@@ -49,6 +56,10 @@ import { ReadingFont } from '../design/ReadingFont';
 import { InkBlockScratch } from '../inkblock/InkBlockScratch';
 import { PlannerCalendarSheet } from '../planner/PlannerCalendar';
 import { dayKey } from '../planner/PlannerModel';
+import { GraphSheet, MathSheet } from '../math/MathSheets';
+import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
+import { readFormula } from '../math/MathReader';
+import { takeSearchJump } from '../search/SearchModel';
 import { EditorController } from './EditorController';
 import { PageOverview, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
@@ -164,6 +175,22 @@ export struct NotebookEditor {
   /** sticker, link, linkedFrom, pdf, table or calendar */
   @State sheet: string = '';
   @State sheetOpen: boolean = false;
+  // M5 formulas and graphs (AUD-18, AUD-19): what the math and graph sheets open on.
+  @State mathInitial: string = '';
+  @State mathEditId: string = '';
+  @State mathReading: boolean = false;
+  @State mathCandidates: string[] = [];
+  @State mathFromText: boolean = false;
+  @State mathNotRead: boolean = false;
+  @State graphId: string = '';
+  @State graphJson: string = '';
+  // A graph made for the graph sheet; it goes away again when the sheet closes without Save.
+  private graphIsNew: boolean = false;
+  private mathStrokes: string[] = [];
+  private mathAt: number[] = [];
+  /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
+  @State aiSheet: boolean = false;
+  @State aiMode: string = 'summary';
   @State backlinks: LinkRef[] = [];
   /** layer, outline, outlineAdd or sticker: the name prompt that is open. */
   @State prompt: string = '';
@@ -224,16 +251,24 @@ export struct NotebookEditor {
   aboutToAppear(): void {
     const context = getContext(this);
     this.library = appLibrary(context);
+    MathPrefs.load(context);
     const c = new EditorController(this.library, context.cacheDir);
     c.onStateChanged = () => this.syncState();
     c.onError = (message: string) => this.toast(message);
     this.controller = c;
-    this.loaded = c.open(this.notebookId, this.initialPageId.length > 0 ? this.initialPageId : undefined);
+    // Opened from a search hit (AUD-14): its page, or its recording once audio is ready.
+    const jump = takeSearchJump(this.notebookPath);
+    const jumpPage = jump !== undefined && jump.pageId.length > 0 ? jump.pageId : undefined;
+    this.loaded = c.open(this.notebookId, this.initialPageId.length > 0 ? this.initialPageId : jumpPage);
     this.title = c.title;
     this.canvasTools = c.canvas.available;
     this.syncState();
     this.reloadPresets();
     this.initAudio();
+    if (jump !== undefined && jump.rec.length > 0) {
+      this.toggleAudioPanel();
+      this.openRecording(jump.rec, jump.atMs);
+    }
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
       if (concerns(path, this.notebookPath)) {
         this.controller?.pullRemote();
@@ -856,6 +891,7 @@ export struct NotebookEditor {
               AudioPanel({
                 recordings: this.recordings,
                 selectedRec: this.selectedRec,
+                notebookPath: this.notebookPath,
                 playing: this.audioPlaying,
                 positionMs: this.audioPositionMs,
                 durationMs: this.audioDurationMs,
@@ -942,6 +978,43 @@ export struct NotebookEditor {
         this.sheet = '';
       }
     })
+    .bindSheet($$this.aiSheet, this.aiSheetContent(), {
+      height: SheetSize.LARGE,
+      dragBar: true,
+      backgroundColor: this.c().surfaceRaised,
+      onDisappear: () => {
+        this.aiSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  aiSheetContent() {
+    Scroll() {
+      AiPanel({
+        mode: this.aiMode,
+        path: this.notebookPath,
+        folder: parentOf(this.notebookPath),
+        canInsert: false,
+        onOpen: (p: AiPassage) => {
+          this.aiSheet = false;
+          const t: SourceTarget = targetOf(p);
+          this.openPath(t.path, t.pageId);
+        },
+        onClose: () => {
+          this.aiSheet = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .align(Alignment.Top)
+  }
+
+  private openAi(mode: string): void {
+    this.controller?.saveNow();
+    this.aiMode = mode;
+    this.aiSheet = true;
   }
 
   // Title bar: back, sidebar, context line and title; undo, redo, bookmark, insert, add page, more.
@@ -1059,6 +1132,12 @@ export struct NotebookEditor {
       }
       MenuItem({ content: $r('app.string.link_title') })
         .onClick(() => this.openSheet('link'))
+      if (hasNativeMath()) {
+        MenuItem({ content: $r('app.string.math_insert_formula') })
+          .onClick(() => this.openFormula())
+        MenuItem({ content: $r('app.string.math_insert_graph') })
+          .onClick(() => this.insertGraph([]))
+      }
       MenuItem({ content: $r('app.string.add_page') })
         .onClick(() => this.openAddPage())
       MenuItem({ content: $r('app.string.canvas_add_whiteboard_page') })
@@ -1105,6 +1184,14 @@ export struct NotebookEditor {
         }
         MenuItem({ content: $r('app.string.export_pdf') })
           .onClick(() => this.openSheet('pdf'))
+      }
+      if (this.notebookPath.length > 0 && aiIsOn(aiOf(this.library))) {
+        MenuItem({ content: $r('app.string.ai_summarize') })
+          .onClick(() => this.openAi('summary'))
+          .id('aiSummarize')
+        MenuItem({ content: $r('app.string.ai_ask_notebook') })
+          .onClick(() => this.openAi('ask'))
+          .id('aiAsk')
       }
       MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
         this.fingerItem($r('app.string.finger_auto'), 'auto')
@@ -1381,9 +1468,137 @@ export struct NotebookEditor {
           onPut: (text: string) => this.putOnPage(text),
           onClose: () => this.closeSheet()
         })
+      } else if (this.sheet === 'math') {
+        MathSheet({
+          initial: this.mathInitial,
+          editing: this.mathEditId.length > 0,
+          reading: this.mathReading,
+          candidates: this.mathCandidates,
+          fromText: this.mathFromText,
+          notRead: this.mathNotRead,
+          onInsert: (latex: string) => this.insertFormula(latex),
+          onGraph: (formula: string) => this.insertGraph([formula]),
+          onCopy: (latex: string) => this.copied(copyText(latex)),
+          onClose: () => this.closeSheet()
+        })
+      } else if (this.sheet === 'graph') {
+        GraphSheet({
+          objectJson: this.graphJson,
+          onSave: (patch: string) => {
+            this.controller?.canvas.updateObject(this.graphId, patch);
+            this.graphIsNew = false;
+            this.closeSheet();
+          },
+          onClose: () => this.closeSheet()
+        })
       }
     }
     .width('100%')
+  }
+
+  // Formulas and graphs (AUD-18, AUD-19)
+
+  /** Insert › Formula: the math sheet on an empty formula. */
+  private openFormula(): void {
+    this.mathStrokes = [];
+    this.mathAt = [];
+    this.mathEditId = '';
+    this.mathInitial = '';
+    this.mathReading = false;
+    this.mathCandidates = [];
+    this.mathFromText = false;
+    this.mathNotRead = false;
+    this.openSheet('math');
+  }
+
+  /**
+   * "Math" on the lasso menu: a selected formula or graph opens to edit; strokes are read as a
+   * formula through Core Vision Kit and the core (there is no math model yet).
+   */
+  private mathForSelection(): void {
+    const c = this.controller;
+    const input = this.handle.input;
+    if (c === undefined || input === undefined) {
+      return;
+    }
+    const sel = input.selection;
+    if (sel.strokes.length === 0 && sel.objects.length === 1) {
+      const o = c.canvas.objectById(sel.objects[0]);
+      const type = o === undefined ? '' : jStr(parseJson(o.json), 'type', '');
+      if (o !== undefined && type === 'graph') {
+        this.openGraph(o.id, o.json);
+        return;
+      }
+      if (o !== undefined && type === 'math') {
+        this.openFormula();
+        this.mathEditId = o.id;
+        this.mathInitial = jStr(parseJson(o.json), 'latex', '');
+        return;
+      }
+    }
+    if (sel.strokes.length === 0) {
+      return;
+    }
+    this.openFormula();
+    this.mathStrokes = sel.strokes.slice();
+    const box = input.box;
+    this.mathAt = box === undefined ? [] : [box.x, box.y + box.height + 8];
+    const page = c.page;
+    if (page === undefined) {
+      this.mathNotRead = true;
+      return;
+    }
+    this.mathReading = true;
+    readFormula(page, this.mathStrokes).then((r: MathRecognition | undefined) => {
+      this.mathReading = false;
+      if (r === undefined || r.candidates.length === 0) {
+        this.mathNotRead = true;
+        return;
+      }
+      this.mathFromText = r.fromText;
+      this.mathCandidates = r.candidates.map((m: MathCandidate) => m.latex);
+      this.mathInitial = r.candidates[0].latex;
+    }).catch(() => {
+      this.mathReading = false;
+      this.mathNotRead = true;
+    });
+  }
+
+  private insertFormula(latex: string): void {
+    const c = this.controller;
+    this.closeSheet();
+    if (c === undefined) {
+      return;
+    }
+    if (this.mathEditId.length > 0) {
+      const patch: Record<string, string> = { 'latex': latex };
+      c.canvas.updateObject(this.mathEditId, JSON.stringify(patch));
+      return;
+    }
+    const at = this.mathAt.length === 2 ? this.mathAt : this.placeFor(160, 40);
+    c.canvas.addObject(newFormulaJson(latex, at[0], at[1], this.mathStrokes));
+  }
+
+  /** A graph with these functions in view, then the graph sheet on it. */
+  private insertGraph(exprs: string[]): void {
+    const c = this.controller;
+    this.closeSheet();
+    if (c === undefined) {
+      return;
+    }
+    const at = this.placeFor(440, 360);
+    const o = c.canvas.addObject(newGraphJson(exprs.filter((e: string) => e.trim().length > 0), at[0], at[1]));
+    if (o !== undefined) {
+      // The sheet closes first, so the next one opens fresh.
+      setTimeout(() => this.openGraph(o.id, o.json, true), 0);
+    }
+  }
+
+  private openGraph(id: string, json: string, isNew: boolean = false): void {
+    this.graphId = id;
+    this.graphIsNew = isNew;
+    this.graphJson = json;
+    this.openSheet('graph');
   }
 
   // Tools
@@ -1702,6 +1917,9 @@ export struct NotebookEditor {
       case 'mermaid':
         this.copied(copyText(c.canvas.mermaid(input.selection)));
         break;
+      case 'math':
+        this.mathForSelection();
+        break;
       default:
         break;
     }
@@ -1739,6 +1957,18 @@ export struct NotebookEditor {
   private closeSheet(): void {
     this.sheetOpen = false;
     this.sheet = '';
+    this.dropNewGraph();
+  }
+
+  /** Cancel on a new graph: no empty graph stays on the page. Not on a swipe down, whose
+   * onDisappear can come after the next sheet already opened. */
+  private dropNewGraph(): void {
+    if (!this.graphIsNew) {
+      return;
+    }
+    this.graphIsNew = false;
+    // The core's delete takes object ids as well as stroke ids.
+    this.controller?.deleteStrokes([this.graphId]);
   }
 
   private startPrompt(mode: string, initial: string): void {

@@ -8,9 +8,18 @@
 //! [`crate::text::fold`]): case, accents, Arabic harakat and letter
 //! variants do not matter. The original note text is kept for snippets and
 //! for unlinked mentions.
+//!
+//! Since M5 the index also holds what was recognized or spoken (AUD-14):
+//! `chunks` has one row per page of handwriting, scanned page, PDF page or
+//! transcript cue with its words and their places, `chunks_fts` searches
+//! them by word (the engines' alternative readings in their own column)
+//! and `chunks_tri` by trigram, for words inside longer words. See
+//! [`sources`].
 
 pub mod api;
+pub mod everywhere;
 pub mod query;
+pub mod sources;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,6 +27,7 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::Result;
+use crate::index::sources::HitSource;
 use crate::markdown::{links, props, tag_key};
 use crate::paths;
 use crate::resolve::Resolver;
@@ -26,7 +36,7 @@ use crate::tree::{ItemKind, LibraryItem};
 
 /// Version of the schema below. A database with another version is
 /// rebuilt (recents are kept).
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 /// Name of the database file inside the cache folder.
 pub const INDEX_FILE: &str = "index.sqlite";
 /// Recents kept (ORG-13).
@@ -44,9 +54,35 @@ CREATE TABLE items(
   mtime INTEGER NOT NULL,
   created INTEGER NOT NULL,
   notebook_id TEXT,
-  body TEXT
+  body TEXT,
+  sources TEXT NOT NULL DEFAULT '',
+  pending INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX items_parent ON items(parent_key);
+CREATE TABLE chunks(
+  id INTEGER PRIMARY KEY,
+  item INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  page INTEGER,
+  page_id TEXT,
+  target TEXT,
+  start_ms INTEGER,
+  end_ms INTEGER,
+  speaker TEXT,
+  words TEXT NOT NULL
+);
+CREATE INDEX chunks_item ON chunks(item);
+CREATE VIRTUAL TABLE chunks_fts USING fts5(
+  text, alt,
+  content='', contentless_delete=1,
+  tokenize='unicode61 remove_diacritics 0',
+  prefix='2 3'
+);
+CREATE VIRTUAL TABLE chunks_tri USING fts5(
+  text,
+  content='', contentless_delete=1,
+  tokenize='trigram'
+);
 CREATE VIRTUAL TABLE fts USING fts5(
   title, body, tags,
   content='', contentless_delete=1,
@@ -103,6 +139,8 @@ pub(crate) struct Content {
     pub tags: Vec<(String, String)>,
     /// Target, line, embed.
     pub links: Vec<(String, u32, bool)>,
+    /// Recognized and spoken text (M5).
+    pub sources: sources::Sources,
 }
 
 impl Content {
@@ -135,8 +173,28 @@ impl Content {
                 .filter(|l| !l.target.trim().is_empty())
                 .map(|l| (l.target, l.line, l.embed))
                 .collect(),
+            sources: sources::Sources::default(),
         }
     }
+}
+
+/// A row of `chunks` that matched, with its item.
+#[derive(Clone, Debug)]
+pub(crate) struct ChunkHit {
+    pub row: Row,
+    pub id: i64,
+    pub source: HitSource,
+    pub page: Option<u32>,
+    pub page_id: Option<String>,
+    pub target: Option<String>,
+    pub start_ms: Option<i64>,
+    pub end_ms: Option<i64>,
+    pub speaker: Option<String>,
+    pub words: Vec<sources::ChunkWord>,
+    /// bm25, lower is better.
+    pub rank: f64,
+    /// Found by trigram: the words are inside longer words.
+    pub partial: bool,
 }
 
 /// A row of `items`.
@@ -241,7 +299,9 @@ impl Index {
             }
             conn.execute_batch(
                 "DROP TABLE IF EXISTS items; DROP TABLE IF EXISTS fts;
-                 DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS links;",
+                 DROP TABLE IF EXISTS tags; DROP TABLE IF EXISTS links;
+                 DROP TABLE IF EXISTS chunks; DROP TABLE IF EXISTS chunks_fts;
+                 DROP TABLE IF EXISTS chunks_tri;",
             )?;
             conn.execute_batch(SCHEMA)?;
             conn.execute(
@@ -282,16 +342,33 @@ impl Index {
             .max(0) as u32)
     }
 
-    /// Size and modification time of every indexed item, by path.
-    pub fn stored(&self) -> Result<HashMap<String, (u64, i64)>> {
-        let mut stmt = self.conn.prepare("SELECT path, size, mtime FROM items")?;
+    /// Size, modification time and sources stamp (see
+    /// [`sources::stamp`]) of every indexed item, by path.
+    pub fn stored(&self) -> Result<HashMap<String, (u64, i64, String)>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT path, size, mtime, sources FROM items")?;
         let rows = stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
-                (r.get::<_, i64>(1)?.max(0) as u64, r.get::<_, i64>(2)?),
+                (
+                    r.get::<_, i64>(1)?.max(0) as u64,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, String>(3)?,
+                ),
             ))
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Notebook pages with ink still waiting for recognition.
+    pub fn pending_pages(&self) -> Result<u32> {
+        Ok(self
+            .conn
+            .query_row("SELECT COALESCE(SUM(pending), 0) FROM items", [], |r| {
+                r.get::<_, i64>(0)
+            })?
+            .max(0) as u32)
     }
 
     /// Adds or replaces an item.
@@ -305,12 +382,14 @@ impl Index {
     ) -> Result<()> {
         let parent_key = nfc(paths::parent(path)).to_lowercase();
         let id: i64 = self.conn.query_row(
-            "INSERT INTO items(path, path_key, parent_key, name, kind, size, mtime, created, notebook_id, body)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+            "INSERT INTO items(path, path_key, parent_key, name, kind, size, mtime, created, notebook_id, body,
+               sources, pending)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
              ON CONFLICT(path) DO UPDATE SET path_key = excluded.path_key,
                parent_key = excluded.parent_key, name = excluded.name, kind = excluded.kind,
                size = excluded.size, mtime = excluded.mtime, created = excluded.created,
-               notebook_id = excluded.notebook_id, body = excluded.body
+               notebook_id = excluded.notebook_id, body = excluded.body,
+               sources = excluded.sources, pending = excluded.pending
              RETURNING id",
             params![
                 path,
@@ -323,10 +402,13 @@ impl Index {
                 content.created,
                 content.notebook_id,
                 content.body,
+                content.sources.stamp,
+                i64::from(content.sources.pending),
             ],
             |r| r.get(0),
         )?;
         self.clear_content(id)?;
+        self.insert_chunks(id, &content.sources.chunks)?;
         let tags_text: Vec<String> = content.tags.iter().map(|(k, _)| fold(k)).collect();
         self.conn.execute(
             "INSERT INTO fts(rowid, title, body, tags) VALUES(?1, ?2, ?3, ?4)",
@@ -362,6 +444,58 @@ impl Index {
             .execute("DELETE FROM tags WHERE item = ?1", [id])?;
         self.conn
             .execute("DELETE FROM links WHERE item = ?1", [id])?;
+        let chunk_ids: Vec<i64> = {
+            let mut stmt = self.conn.prepare("SELECT id FROM chunks WHERE item = ?1")?;
+            stmt.query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        for c in chunk_ids {
+            self.conn
+                .execute("DELETE FROM chunks_fts WHERE rowid = ?1", [c])?;
+            self.conn
+                .execute("DELETE FROM chunks_tri WHERE rowid = ?1", [c])?;
+        }
+        self.conn
+            .execute("DELETE FROM chunks WHERE item = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Stores an item's recognized and spoken text (M5).
+    fn insert_chunks(&self, item: i64, chunks: &[sources::Chunk]) -> Result<()> {
+        if chunks.is_empty() {
+            return Ok(());
+        }
+        let mut stmt = self.conn.prepare(
+            "INSERT INTO chunks(item, source, page, page_id, target, start_ms, end_ms, speaker, words)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING id",
+        )?;
+        let mut fts = self
+            .conn
+            .prepare("INSERT INTO chunks_fts(rowid, text, alt) VALUES(?1, ?2, ?3)")?;
+        let mut tri = self
+            .conn
+            .prepare("INSERT INTO chunks_tri(rowid, text) VALUES(?1, ?2)")?;
+        for c in chunks {
+            let words = serde_json::to_string(&c.words).unwrap_or_else(|_| "[]".into());
+            let id: i64 = stmt.query_row(
+                params![
+                    item,
+                    c.source.as_str(),
+                    c.page,
+                    c.page_id,
+                    c.target,
+                    c.start_ms,
+                    c.end_ms,
+                    c.speaker,
+                    words
+                ],
+                |r| r.get(0),
+            )?;
+            let text = fold(&c.text());
+            let alt = fold(&c.alt());
+            tri.execute(params![id, text])?;
+            fts.execute(params![id, text, alt])?;
+        }
         Ok(())
     }
 
@@ -433,12 +567,26 @@ impl Index {
     /// Runs a parsed query; returns rows with the note text (if any), best
     /// first.
     pub fn search(&self, q: &query::Query, limit: u32) -> Result<Vec<(Row, Option<String>)>> {
+        Ok(self
+            .search_ranked(q, None, None, limit)?
+            .into_iter()
+            .map(|(row, body, _)| (row, body))
+            .collect())
+    }
+
+    /// The kind, tag and folder parts of a query as conditions on `items
+    /// i`, and one item when `item` is given. Their arguments go to `args`.
+    fn item_filters(
+        q: &query::Query,
+        item: Option<&str>,
+        args: &mut Vec<rusqlite::types::Value>,
+    ) -> Vec<String> {
         use rusqlite::types::Value;
-        if q.is_empty() {
-            return Ok(Vec::new());
-        }
-        let mut args: Vec<Value> = Vec::new();
         let mut filters: Vec<String> = Vec::new();
+        if let Some(path) = item {
+            args.push(Value::Text(path.to_owned()));
+            filters.push(format!("i.path = ?{}", args.len()));
+        }
         if !q.kinds.is_empty() {
             let codes: Vec<String> = q.kinds.iter().map(|k| kind_code(*k).to_string()).collect();
             filters.push(format!("i.kind IN ({})", codes.join(", ")));
@@ -467,6 +615,25 @@ impl Index {
             args.push(Value::Text(format!("{p}/")));
             args.push(Value::Text(format!("{p}0")));
         }
+        filters
+    }
+
+    /// [`Index::search`] with the bm25 rank of each row (lower is better;
+    /// 0 without words), optionally with the words limited to one column
+    /// (`title` or `body`) and the search to one item.
+    pub fn search_ranked(
+        &self,
+        q: &query::Query,
+        column: Option<&str>,
+        item: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<(Row, Option<String>, f64)>> {
+        use rusqlite::types::Value;
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut args: Vec<Value> = Vec::new();
+        let mut filters = Self::item_filters(q, item, &mut args);
         if let Some(excluded) = query::fts_excluded(q) {
             args.push(Value::Text(excluded));
             filters.push(format!(
@@ -474,7 +641,11 @@ impl Index {
                 args.len()
             ));
         }
-        let sql = match query::fts_match(q) {
+        let matched = match column {
+            Some(col) => query::fts_match_in(q, col),
+            None => query::fts_match(q),
+        };
+        let sql = match matched {
             Some(m) => {
                 args.push(Value::Text(m));
                 let match_arg = args.len();
@@ -482,7 +653,8 @@ impl Index {
                 let mut where_ = vec![format!("fts MATCH ?{match_arg}")];
                 where_.extend(filters);
                 format!(
-                    "SELECT {ROW_COLUMNS}, i.body FROM fts JOIN items i ON i.id = fts.rowid
+                    "SELECT {ROW_COLUMNS}, i.body, bm25(fts, 10.0, 1.0, 6.0) FROM fts
+                     JOIN items i ON i.id = fts.rowid
                      WHERE {} ORDER BY bm25(fts, 10.0, 1.0, 6.0), i.mtime DESC LIMIT ?{}",
                     where_.join(" AND "),
                     args.len()
@@ -496,7 +668,7 @@ impl Index {
                     filters.join(" AND ")
                 };
                 format!(
-                    "SELECT {ROW_COLUMNS}, i.body FROM items i WHERE {where_}
+                    "SELECT {ROW_COLUMNS}, i.body, 0.0 FROM items i WHERE {where_}
                      ORDER BY i.mtime DESC LIMIT ?{}",
                     args.len()
                 )
@@ -505,12 +677,112 @@ impl Index {
         let mut stmt = self.conn.prepare(&sql)?;
         let rows: rusqlite::Result<Vec<_>> = stmt
             .query_map(rusqlite::params_from_iter(args), |r| {
-                Ok((read_row(r)?, r.get::<_, Option<String>>(7)?))
+                Ok((
+                    read_row(r)?,
+                    r.get::<_, Option<String>>(7)?,
+                    r.get::<_, f64>(8)?,
+                ))
             })
             .and_then(|rows| rows.collect());
         match rows {
             Ok(rows) => Ok(rows),
             // A query FTS5 still cannot read finds nothing rather than failing.
+            Err(rusqlite::Error::SqliteFailure(..)) => Ok(Vec::new()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Recognized and spoken text matching `q` (M5), from the given
+    /// sources, best first: word matches, then trigram matches for words
+    /// inside longer words (`partial`).
+    pub fn search_chunks(
+        &self,
+        q: &query::Query,
+        sources: &[HitSource],
+        alternatives: bool,
+        item: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<ChunkHit>> {
+        if sources.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let Some(m) = query::chunk_match(q, alternatives) else {
+            return Ok(Vec::new());
+        };
+        let mut out = self.chunk_query(q, sources, item, "chunks_fts", &m, limit)?;
+        if let Some(t) = query::trigram_match(q) {
+            let seen: std::collections::HashSet<i64> = out.iter().map(|h| h.id).collect();
+            let more = self.chunk_query(q, sources, item, "chunks_tri", &t, limit)?;
+            out.extend(more.into_iter().filter(|h| !seen.contains(&h.id)));
+        }
+        Ok(out)
+    }
+
+    fn chunk_query(
+        &self,
+        q: &query::Query,
+        sources: &[HitSource],
+        item: Option<&str>,
+        table: &str,
+        m: &str,
+        limit: u32,
+    ) -> Result<Vec<ChunkHit>> {
+        use rusqlite::types::Value;
+        let partial = table == "chunks_tri";
+        let rank = if partial {
+            "bm25(chunks_tri)"
+        } else {
+            "bm25(chunks_fts, 1.0, 0.35)"
+        };
+        let mut args: Vec<Value> = Vec::new();
+        let mut filters = Self::item_filters(q, item, &mut args);
+        let names: Vec<String> = sources
+            .iter()
+            .map(|s| format!("'{}'", s.as_str()))
+            .collect();
+        filters.push(format!("c.source IN ({})", names.join(", ")));
+        if let Some(excluded) = query::chunk_excluded(q) {
+            args.push(Value::Text(excluded));
+            filters.push(format!(
+                "c.id NOT IN (SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ?{})",
+                args.len()
+            ));
+        }
+        args.push(Value::Text(m.to_owned()));
+        let match_arg = args.len();
+        args.push(Value::Integer(i64::from(limit)));
+        let sql = format!(
+            "SELECT {ROW_COLUMNS}, c.id, c.source, c.page, c.page_id, c.target, c.start_ms,
+               c.end_ms, c.speaker, c.words, {rank}
+             FROM {table} JOIN chunks c ON c.id = {table}.rowid JOIN items i ON i.id = c.item
+             WHERE {table} MATCH ?{match_arg} AND {}
+             ORDER BY {rank}, i.mtime DESC LIMIT ?{}",
+            filters.join(" AND "),
+            args.len()
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows: rusqlite::Result<Vec<ChunkHit>> = stmt
+            .query_map(rusqlite::params_from_iter(args), |r| {
+                let words: String = r.get(15)?;
+                let source: String = r.get(8)?;
+                Ok(ChunkHit {
+                    row: read_row(r)?,
+                    id: r.get(7)?,
+                    source: HitSource::from_name(&source).unwrap_or(HitSource::Handwriting),
+                    page: r.get::<_, Option<i64>>(9)?.map(|p| p.max(0) as u32),
+                    page_id: r.get(10)?,
+                    target: r.get(11)?,
+                    start_ms: r.get(12)?,
+                    end_ms: r.get(13)?,
+                    speaker: r.get(14)?,
+                    words: serde_json::from_str(&words).unwrap_or_default(),
+                    rank: r.get(16)?,
+                    partial,
+                })
+            })
+            .and_then(|rows| rows.collect());
+        match rows {
+            Ok(rows) => Ok(rows),
             Err(rusqlite::Error::SqliteFailure(..)) => Ok(Vec::new()),
             Err(e) => Err(e.into()),
         }

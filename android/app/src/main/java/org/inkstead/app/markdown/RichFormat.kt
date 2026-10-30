@@ -125,9 +125,17 @@ fun NaturalDateChip(date: org.inkstead.app.knowledge.NaturalDate, onApply: () ->
     }
 }
 
-/** The note's "more" menu: Insert template, Present, Export slides as PDF (MD-11, MD-20). */
+/**
+ * The note's "more" menu: Insert template, Present, Export slides as PDF (MD-11, MD-20), and
+ * the M5 Summarize and Ask items in [aiItems].
+ */
 @Composable
-fun NoteMoreMenu(onInsertTemplate: (() -> Unit)?, onPresent: () -> Unit, onExportPdf: () -> Unit) {
+fun NoteMoreMenu(
+    onInsertTemplate: (() -> Unit)?,
+    onPresent: () -> Unit,
+    onExportPdf: () -> Unit,
+    aiItems: (@Composable (close: () -> Unit) -> Unit)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
@@ -161,6 +169,7 @@ fun NoteMoreMenu(onInsertTemplate: (() -> Unit)?, onPresent: () -> Unit, onExpor
                 },
                 modifier = Modifier.testTag("exportSlides"),
             )
+            aiItems?.invoke { open = false }
         }
     }
 }
