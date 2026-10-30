@@ -362,6 +362,23 @@ impl Library {
                 }
             }
         }
+        // A file inside a notebook package (a page's .text.json, an asset)
+        // belongs to the notebook, or to the PDF the notebook annotates,
+        // even where the file on its own reads as an item.
+        let mut up = paths::parent(rel).to_owned();
+        while !up.is_empty() {
+            if let Some(doc) = up.strip_suffix(".ink") {
+                if (doc.ends_with(".pdf") || doc.ends_with(".epub")) && self.item(doc).is_ok() {
+                    return Some(doc.to_owned());
+                }
+                if let Ok(item) = self.item(&up)
+                    && item.kind == ItemKind::Notebook
+                {
+                    return Some(item.path);
+                }
+            }
+            up = paths::parent(&up).to_owned();
+        }
         // The item itself, or the notebook (or PDF) the file is inside.
         let mut p = rel.to_owned();
         loop {
