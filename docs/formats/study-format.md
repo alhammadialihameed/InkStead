@@ -77,6 +77,7 @@ Document `study`, synced like every other document:
 - `reviews` (array): one map per event, in the order they were added. Fields: `card`, `deck`, `t` (Unix ms), `kind`, `dev` (device id); for ratings also `rating` (1 Again, 2 Hard, 3 Good, 4 Easy), `elapsed` (days since the card's previous rating), `ms` (time on the card, at most 60,000), `due` (Unix ms, the due time worked out when the rating was given) and `n` (the card's number of ratings before this one); for `bury` `until` (Unix ms).
 - `presets` (map): preset name → JSON of the preset (below).
 - `quizResults` (array): one map per finished quiz (see [Quizzes](#quizzes)).
+- `timer` (map) and `sessions` (array): the study timer (see [The study timer](#the-study-timer)).
 
 `kind` is `learn` (a new or learning card), `review`, `relearn` (a forgotten card in its relearning steps), `manual` (due set by hand, as when a backlog is spread), `suspend`, `unsuspend`, `bury` or `reset`. Undo takes the event out of the array again.
 
@@ -121,6 +122,22 @@ Generated questions (opt-in, with an AI engine, Q-LRN-12) are saved as a draft, 
 Finished quizzes go into the `quizResults` array of the study document and `.inkstead/study/quiz-results.jsonl`: `{"quiz":"Quizzes/Biology Ch3.md","t":"2026-10-25T09:40:00Z","score":8,"of":10,"wrong":["…"],"dev":"d_…"}`; a quiz from a deck is `deck:<deck>`. They change the schedule only with "Counts as review": Good for a right answer, Again for a wrong one.
 
 "Export as HTML" gives one file with the questions, the checking and the score, pictures inlined, nothing loaded from the internet.
+
+## The study timer
+
+One timer runs per library, in the study document's `timer` map, so a timer started on one device shows on the others (LRN-09). It holds times, not a countdown: `phase` (`focus`, `short-break`, `long-break` or `stopwatch`), `startedAt`, `endsAt` (Unix ms; 0 for the stopwatch), `pausedAt` while paused, `durationMs`, `subject` (the notebook, folder or tag), `block` (the focus block in the cycle, from 1) and `dev`. When a phase ended without auto-continue the map holds `next` instead of `phase`. A device that restarts, or comes back after a long time, works the remaining time out from these, and settles the phases that ended in between. A copy goes to `.inkstead/state/timer.json`:
+
+```json
+{"phase":"focus","subject":"Courses/Biology.ink","block":2,"endsAt":"2026-10-25T09:40:00Z","startedAt":"2026-10-25T09:15:00Z"}
+```
+
+Settings: `study.timer.focus` (25 minutes), `study.timer.shortBreak` (5), `study.timer.longBreak` (15), `study.timer.longEvery` (4), `study.timer.autoContinue` (off), `study.timer.dailyNote` (off: a line `- 25 min Biology` in the daily note after each block), `study.timer.sound`.
+
+Finished focus blocks and stopwatch sessions of a minute or more go into the `sessions` array and `.inkstead/study/sessions.jsonl`: `{"subject":"Courses/Biology.ink","start":"2026-10-25T09:15:00Z","min":25,"kind":"focus","dev":"d_…"}`. A block recorded by two devices counts once (same start and kind).
+
+## Focus mode
+
+Focus mode's settings are synced: `study.focus.withTimer`, `study.focus.hideStatusBar`, `study.focus.stayInNote`, and on Android `study.focus.doNotDisturb` and `study.focus.pinning` (LRN-10). While it is on, `.inkstead/state/focus-<device-id>.json` holds when it started and Android's Do Not Disturb filter from before (`{"since":…,"dndBefore":1}`), one file per device so devices in a shared folder do not overwrite each other. After a crash the next launch finds it and puts Do Not Disturb back.
 
 ## Scheduling
 
