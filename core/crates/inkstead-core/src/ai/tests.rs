@@ -1242,3 +1242,46 @@ fn insert_offset_skips_front_matter_and_title() {
     assert_eq!(insert_offset("---\na: 1\n---\n# T\nx"), 17);
     assert_eq!(insert_offset("plain"), 0);
 }
+
+#[test]
+fn quiz_questions_become_a_draft() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(Arc::clone(&lib));
+    ai.set_engine_config(
+        None,
+        Some(&EngineConfig {
+            engine: EngineKind::Local,
+            ..EngineConfig::default()
+        }),
+    )
+    .unwrap();
+    let model = FakeModel::new(
+        &[
+            "Here are your questions.\n\n## Which organelle makes ATP? [1]\n- [ ] Ribosome\n- [x] Mitochondrion [1]\n- [ ] Golgi apparatus\n- [ ] Nucleus\n\n## What does the nucleus hold?\n> Answer: DNA | the DNA\n\n## A heading without an answer\n",
+        ],
+        8192,
+    );
+    ai.set_local_model(Some(model.clone()));
+    let path = write_note(&lib, "Biology", &biology());
+    let plan = ai.prepare_quiz(&path, 5, None).unwrap();
+    assert_eq!(plan.feature, Feature::Quiz);
+    let out = ai
+        .run(
+            &plan,
+            Decision::Send,
+            &mut |_| {},
+            &mut |_, _| {},
+            &Cancel::new(),
+        )
+        .unwrap();
+    let seen = model.seen.lock().unwrap();
+    assert!(seen[0].messages[0].content.contains("Write 5 questions"));
+    drop(seen);
+    let draft = ai.save_quiz_draft(&path, &out.text).unwrap();
+    assert_eq!(draft, "Quizzes/Biology (draft).md");
+    let text = std::fs::read_to_string(lib.root().join(&draft)).unwrap();
+    assert!(text.starts_with("---\ntags: [quiz]\ndraft: true\nsource: \"[[Biology.md]]\"\n---\n## Which organelle makes ATP?\n- [ ] Ribosome\n- [x] Mitochondrion\n"), "{text}");
+    assert!(text.contains("## What does the nucleus hold?\n> Answer: DNA | the DNA\n"));
+    assert!(!text.contains("without an answer"));
+    assert!(ai.save_quiz_draft(&path, "No questions here.").is_err());
+}
