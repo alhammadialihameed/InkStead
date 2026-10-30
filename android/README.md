@@ -422,6 +422,43 @@ are hidden.
   strokes. KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
   inside a graph on the page (it pans in the graph sheet) are also not done.
 
+## Summaries, questions and the AI log (M5, AUD-15 to AUD-17, AUD-20)
+
+The `ai/` package; `src/nativeai/kotlin/NativeAi` adapts the core's `AiAssistant` and is only
+compiled when the bindings have it (`aiAssistant`, `prepareSummary`, `prepareAsk`, `aiKeyId`).
+Without it, or with the engine set to Off, the menus and the settings section stay hidden.
+The core does the work (sources, chunks, the question index, prompts, HTTP, the log); the app
+shows it. The format is in `docs/formats/ai-format.md`.
+
+- Engine (AUD-15): Settings › Speech and AI, after the Audio section. Off, Local model, Own API
+  key (OpenAI-compatible or Anthropic, or a custom adapter from the library) and Own server.
+  The connection (name, base URL, model, protocol) syncs; the key does not. `AiKeyStore`
+  encrypts it with an AES-GCM key from the Android Keystore and keeps it in app-private
+  preferences under the core's `ai-key-…` name. "Test connection" sends "Reply with OK".
+- Summaries (AUD-16): "Summarize" in the More menu of a note or notebook opens a sheet with the
+  engine chip (a cloud for an engine that leaves the device), Short, Key points, Detailed or
+  Action items, the streamed text, Stop, Copy, "Insert" (at the top of a note, after the front
+  matter and title, through the editor so it is one undo step) and "Insert as new note". Long
+  text is summarized in parts first; the sheet says so.
+- Questions (AUD-17): "Ask about this note/notebook" opens a chat with This note, This folder
+  and Everything. Answers stream, cite `[n]` numbers that open the source card's spot (a line
+  of a note, a notebook page, a document page) and say "Not in your notes." when nothing fits.
+  "Save as note" writes the chat to "AI chats".
+- Privacy (AUD-20): before text goes to an external engine the consent sheet shows the
+  connection, the token count, the passages (each can be left out) and the exact text, with
+  Send, Do it locally and Cancel. Consent is per request, per session or per note. Notes tagged
+  `#private` (or other tags and folders in Settings) never leave the device. The AI log lists
+  every external request on this device and can be cleared. A managed configuration
+  (`res/xml/app_restrictions.xml`, `disableExternalAI`) turns external engines off.
+- Strings are in `res/values*/strings_ai.xml` (English, Dutch, Arabic); answers in Arabic are
+  laid out right to left.
+- Tests: `AiLogicTest` (insert position and spacing, right-to-left detection, names and clocks,
+  the exclusion fields, where source cards open, engine keys, and no AI without the adapter).
+- Not done yet: the local model (no llama.cpp build in the app; "Local model" says it is not
+  available on this device), a system model, the embedding model (the question index uses
+  keywords only, and the sheet says so), summaries of a selection or page range from the UI,
+  and voice input for questions.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

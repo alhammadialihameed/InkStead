@@ -442,6 +442,9 @@ private fun NoteEditor(
         }
     }
 
+    // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
+    val aiSheets = org.inkstead.app.ai.rememberAiSheets(repository.library)
+
     val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
     fun jump(offset: Int) {
@@ -480,6 +483,7 @@ private fun NoteEditor(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
                         onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
+                        aiItems = { close -> org.inkstead.app.ai.AiMenuItems(aiSheets, path, R.string.ai_ask_note, close) },
                     )
                 },
             )
@@ -675,6 +679,26 @@ private fun NoteEditor(
                 )
             }
         }
+        org.inkstead.app.ai.AiSheetsHost(
+            aiSheets,
+            onOpen = { p ->
+                // A spot in this note moves the cursor there; anything else opens in the app.
+                if (p.path == path && p.anchor.kind == org.inkstead.app.ai.AnchorKind.Line) {
+                    jump(MarkdownEditing.offsetOfLine(value.text, p.anchor.line))
+                } else if (p.anchor.kind == org.inkstead.app.ai.AnchorKind.DocPage) {
+                    navigation.onOpenPath("${p.path}#page=${p.anchor.page + 1}", null)
+                } else {
+                    navigation.onOpenPath(org.inkstead.app.ai.AiLogic.linkOf(p).path, p.anchor.line.takeIf { p.anchor.kind == org.inkstead.app.ai.AnchorKind.Line })
+                }
+            },
+            // "Insert" goes through the editor, so it is one undo step and saves like typing.
+            insertInEditor = { markdown ->
+                val text = value.text
+                val at = org.inkstead.app.ai.AiLogic.insertOffset(text)
+                val block = org.inkstead.app.ai.AiLogic.insertBlock(markdown, text, at)
+                apply(TextEdit(text.substring(0, at) + block + text.substring(at), at + block.length))
+            },
+        )
     }
 }
 
