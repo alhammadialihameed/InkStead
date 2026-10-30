@@ -61,8 +61,8 @@ struct PhoneRootView: View {
             }
             Tab("Voice", systemImage: LibrarySection.voiceNotes.systemImage, value: PhoneTab.voice) {
                 NavigationStack {
-                    PlaceholderScreen(section: .voiceNotes)
-                        .navigationTitle(Text("Voice"))
+                    VoiceNotesScreen()
+                        .toolbar { settingsItem }
                 }
                 .libraryToast(store)
             }

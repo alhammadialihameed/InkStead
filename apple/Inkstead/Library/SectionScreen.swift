@@ -20,6 +20,8 @@ struct SectionScreen: View {
             TrashScreen()
         case .tasks:
             KnowledgePlaceScreen(place: KnowledgePlace.tasks)
+        case .voiceNotes:
+            VoiceNotesScreen()
         default:
             PlaceholderScreen(section: section)
         }

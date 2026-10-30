@@ -159,6 +159,7 @@ final class LibraryStore {
             attachIndex()
             startSync()
             repairRecordings()
+            repairVoiceNotes()
         } catch {
             errorMessage = error.userMessage
         }
@@ -490,6 +491,23 @@ extension LibraryStore {
                     ))
                 } else {
                     self.show(AudioL10n.format("%lld recordings were cut off and have been repaired.", repaired.count))
+                }
+            }
+        }
+    }
+
+    /// Finishes voice notes a crash left behind, then starts the
+    /// transcription queue (AUD-07, AUD-08).
+    func repairVoiceNotes() {
+        guard let library = backend as? SpeechLibraryBackend, !VoiceNoteRecorder.shared.isRecording else { return }
+        Task.detached(priority: .utility) {
+            let repaired = (try? library.repairVoiceNotes()) ?? []
+            await MainActor.run {
+                SpeechQueue.shared.attach(library)
+                if repaired.count == 1 {
+                    self.show(SpeechL10n.tr("A voice note was cut off and has been repaired."))
+                } else if repaired.count > 1 {
+                    self.show(SpeechL10n.format("%lld voice notes were cut off and have been repaired.", repaired.count))
                 }
             }
         }
