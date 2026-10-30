@@ -342,25 +342,25 @@
         }
       }
     },
-    "Always mono, 48 kHz. Transcription arrives in a later version; your choice is kept until then." : {
+    "Always mono, 48 kHz. Transcripts are made on this device; see Settings › Speech." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "دائمًا أحادي، 48 كيلوهرتز. يصل التفريغ النصي في إصدار لاحق، ويُحفظ اختيارك حتى ذلك الحين."
+            "value" : "دائمًا أحادي، 48 كيلوهرتز. تُصنع النصوص المفرّغة على هذا الجهاز؛ راجع الإعدادات › الكلام."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Always mono, 48 kHz. Transcription arrives in a later version; your choice is kept until then."
+            "value" : "Always mono, 48 kHz. Transcripts are made on this device; see Settings › Speech."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altijd mono, 48 kHz. Uitschrijven komt in een latere versie; je keuze wordt tot dan bewaard."
+            "value" : "Altijd mono, 48 kHz. Transcripten worden op dit apparaat gemaakt; zie Instellingen › Spraak."
           }
         }
       }
