@@ -27,7 +27,8 @@ Inkstead/
                          breadcrumb, New and Import), Move to…, Trash, Tags, Recent, the shared store
   Markdown/              the Markdown editor: text view (TextKit 2), styling from the core's spans,
                          reading view (WKWebView), formatting bar, link picker, outline and info panels
-  Search/                search screen and quick switcher
+  Search/                search screen (all sources, source tabs, jump to the match) and quick switcher
+  Math/                  formulas and graphs (M5): math sheet, graph sheet, drawing on the page
   Phone/                 iPhone tab bar: Today, Notes, Study, Tasks, Voice
   Settings/              settings sheet: language, theme, dark pages, sync and devices, About
   Sync/                  sync (M2b): status card and details, Sync and devices, turn on sync, recovery
@@ -346,6 +347,36 @@ API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseR
 To check on a device: the stroke-to-audio offset with clicks and pen taps (under 100 ms), pen latency while
 recording, a three-hour recording with the screen off, a phone call during a recording, a Bluetooth microphone
 dropping out, and the lock screen controls.
+
+## Search everywhere, formulas and graphs (M5)
+
+- **Search (AUD-14).** The search screen asks the core's `searchAll(query:limit:)`, which finds typed text,
+  handwriting (recognized `text.json` pages and their likely readings), scans, PDF text and spoken words in
+  transcripts (`.vtt`). The design is flow 5: tabs All, Handwriting, Audio, PDF, Typed and Scans with counts,
+  results grouped per item with up to three snippets and "N more", the source and place of each hit ("Handwriting,
+  p. 3", "Audio, 16:44", "PDF, p. 113"), "Matched a likely reading", and a banner while pages are still being
+  recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
+  (`InkPageView.setSearchBoxes`); an audio hit opens the recording two seconds before the word; PDF and scan hits
+  open the page, text hits the line. `in:handwriting`, `in:audio`, `in:pdf` work in the query too. Code:
+  `Search/SearchScreen.swift`, the core seam in `Core/SearchTypes.swift`.
+- **Formulas (AUD-18).** Select handwriting with the lasso and pick Tidy › Math, or Insert › Formula in the tools
+  popover. The math sheet shows the formula rendered with KaTeX (the render service of the Markdown editor; without
+  its files, the core's display text), the LaTeX under it, other readings, and Evaluate, Solve for x, Graph, Copy
+  LaTeX and Insert as formula; decimal places and angles are set there, the decimal separator follows the
+  language. The parser, evaluator and solver are the core's (`mathEvaluate`, `mathSolve`, `mathLatex`,
+  `mathAbilities`). Reading the handwriting goes through `InkPage.recognizeMath`: there is no math model in the
+  core yet, so Vision (`VisionTextReader`, language correction off) reads the strokes as text and the core turns
+  that into LaTeX; the sheet says so. A formula object is drawn on the page with the core's display text; select
+  it and pick Edit formula to change it.
+- **Graphs (AUD-19).** Graph in the math sheet or Insert › Graph puts a graph object on the page and opens the
+  graph sheet: one function per line (`y = a·x^2`, `x = 3`, `(cos t, sin t)`, points), sliders for the
+  parameters, grid and equal scale, drag to pan, pinch to zoom, tap a curve for the nearest point, and zeros,
+  extrema and crossings to mark. Save writes the window, series and sliders to the object. The core samples
+  (`graphPlot`, `graphTrace`, `graphFeatures`, `graphParameters`, `graphObjectJson`); `Math/GraphDrawing.swift`
+  draws the lines with Core Graphics, on the page and in the sheet, so both look the same.
+
+Not yet: live evaluation after `=`, KaTeX on the page itself, hiding the strokes a formula was read from ("back
+to handwriting"), and panning a graph with two fingers on the page (it pans in the graph sheet).
 
 ## Design tokens
 
