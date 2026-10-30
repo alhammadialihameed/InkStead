@@ -713,6 +713,14 @@ impl AiAssistant {
         Ok(wrap_plan(&self.inner, p, None))
     }
 
+    /// Quiz questions from a note (LRN-08); save them with
+    /// `saveQuizDraft` on the plan after running it.
+    #[napi]
+    pub fn prepare_quiz(&self, path: String, count: u32, key: Option<String>) -> Result<AiPlan> {
+        let p = ai_result(self.inner.prepare_quiz(&path, count, key))?;
+        Ok(wrap_plan(&self.inner, p, None))
+    }
+
     /// "Summarize" on a selection.
     #[napi]
     pub fn prepare_summary_of_selection(
@@ -952,6 +960,17 @@ impl AiPlan {
         lock(&self.outcome)
             .as_ref()
             .map(|o| ai::summary::summary_markdown(o, &title, &ai::summary::today(), links))
+    }
+
+    /// Saves the questions of the last answer as a draft quiz file (a plan
+    /// from `prepareQuiz`); returns its path.
+    #[napi]
+    pub fn save_quiz_draft(&self, source: String) -> Result<String> {
+        let text = lock(&self.outcome)
+            .as_ref()
+            .map(|o| o.text.clone())
+            .ok_or_else(|| invalid("nothing to save yet"))?;
+        ai_result(self.ai.save_quiz_draft(&source, &text))
     }
 
     /// "Insert" at the top of the note at `notePath`.
