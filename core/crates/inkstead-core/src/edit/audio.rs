@@ -10,7 +10,7 @@ use super::PageEditor;
 use crate::audio::hit::{HitIndex, HitItem, HitShape};
 use crate::audio::replay::{self, ItemReplay, ReplayItem, ReplaySettings};
 use crate::audio::{AudioHit, Recorder, Stamp, clock_ms};
-use crate::ids::NotebookId;
+use crate::ids::{NotebookId, StrokeId};
 use crate::ink::{Stroke, Tool, fields};
 use crate::objects::ObjectJson;
 
@@ -55,6 +55,42 @@ impl PageEditor {
         if let Some(stamp) = self.stamp_now(0) {
             o.insert(fields::AUDIO.into(), stamp.to_value());
         }
+    }
+
+    /// When the items `ids` were written in recording `rec`: from the
+    /// earliest stamp to the end of the last stroke (AUD-11, a lasso on
+    /// strokes highlights what was said meanwhile). `None` when none of
+    /// them has a stamp in `rec`.
+    pub fn audio_span(&self, ids: &[String], rec: &str) -> Option<(u64, u64)> {
+        let mut span: Option<(u64, u64)> = None;
+        for id in ids {
+            let found = match StrokeId::parse(id).ok().and_then(|s| self.entries.get(&s)) {
+                Some(e) => e.stroke.audio().map(|stamp| {
+                    let len = e
+                        .stroke
+                        .points
+                        .iter()
+                        .map(|p| p.t.max(0) as u64)
+                        .max()
+                        .unwrap_or(0);
+                    (stamp, len)
+                }),
+                None => self
+                    .objects
+                    .get(id)
+                    .and_then(|o| object_stamp(&o.json))
+                    .map(|stamp| (stamp, 0)),
+            };
+            let Some((stamp, len)) = found.filter(|(s, _)| s.rec == rec) else {
+                continue;
+            };
+            let (from, to) = (stamp.at, stamp.at + len);
+            span = Some(match span {
+                None => (from, to),
+                Some((a, b)) => (a.min(from), b.max(to)),
+            });
+        }
+        span
     }
 
     /// Every stamped item, for marking tappable ink (AUD-02).
