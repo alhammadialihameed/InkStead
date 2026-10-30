@@ -13,7 +13,8 @@ import {
   NaturalDate,
   NoteProperty,
   TaskFields,
-  TemplateResult
+  TemplateResult,
+  AiPassage
 } from 'libinkstead_ohos.so';
 import { AppSettings, NoteView } from '../common/AppSettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -69,6 +70,9 @@ import { LiveBlocks, PictureJob } from './LiveBlocks';
 import { collectJobs, fillRendered, mermaidTheme } from './RenderJobs';
 import { RenderHost } from './RenderHost';
 import { RenderedPicture, RenderService } from './RenderService';
+import { aiIsOn, aiOf } from '../ai/AiDevice';
+import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
+import { AiPanel } from '../ai/AiPanel';
 
 const RESTYLE_DELAY_MS = 150;
 const INFO_WIDTH = 320;
@@ -206,6 +210,9 @@ export struct MarkdownEditor {
   @State presenting: boolean = false;
   @State inkSheet: boolean = false;
   @State inkRequest: InkBlockRequest = new InkBlockRequest('', '', '', 0);
+  /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
+  @State aiSheet: boolean = false;
+  @State aiMode: string = 'summary';
 
   private session: NoteSession = new NoteSession();
   private rich: RichEditorStyledStringController = new RichEditorStyledStringController();
@@ -365,6 +372,14 @@ export struct MarkdownEditor {
         backgroundColor: this.c().surface,
         onDisappear: () => {
           this.inkSheet = false;
+        }
+      })
+      .bindSheet($$this.aiSheet, this.aiSheetContent(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: this.c().surfaceRaised,
+        onDisappear: () => {
+          this.aiSheet = false;
         }
       })
 
@@ -532,7 +547,35 @@ export struct MarkdownEditor {
         })
       MenuItem({ content: $r('app.string.move_to_trash') })
         .onClick(() => this.trashNote())
+      if (aiIsOn(aiOf(appLibrary(getContext(this))))) {
+        MenuItem({ content: $r('app.string.ai_summarize') })
+          .onClick(() => this.openAi('summary'))
+          .id('aiSummarize')
+        MenuItem({ content: $r('app.string.ai_ask_note') })
+          .onClick(() => this.openAi('ask'))
+          .id('aiAsk')
+      }
     }
+  }
+
+  @Builder
+  aiSheetContent() {
+    Scroll() {
+      AiPanel({
+        mode: this.aiMode,
+        path: this.session.path,
+        folder: folderOf(this.session.path),
+        canInsert: this.mode !== 'reading',
+        onOpen: (p: AiPassage) => this.openAiSource(p),
+        onInsert: (markdown: string) => this.insertSummary(markdown),
+        onClose: () => {
+          this.aiSheet = false;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .align(Alignment.Top)
   }
 
   // Body
@@ -1511,6 +1554,31 @@ export struct MarkdownEditor {
       hilog.error(0x0000, 'Inkstead', 'ink block failed: %{public}s', errorText(e));
       this.toast($r('app.string.toast_failed'));
     }
+  }
+
+  private openAi(mode: string): void {
+    this.session.saveNow();
+    this.aiMode = mode;
+    this.aiSheet = true;
+  }
+
+  /** "Insert" (AUD-16): after the front matter and title, as one undoable edit. */
+  private insertSummary(markdown: string): void {
+    const text = this.session.text;
+    const at = insertOffset(text);
+    const block = insertBlock(markdown, text, at);
+    this.applyEdit(new LineEdit(at, 0, block, at + block.length));
+  }
+
+  /** A source card: a line of this note moves the cursor there; anything else opens in the app. */
+  private openAiSource(p: AiPassage): void {
+    this.aiSheet = false;
+    const t: SourceTarget = targetOf(p);
+    if (t.path === this.session.path && t.line >= 0) {
+      this.jumpTo(offsetOfLine(this.session.text, t.line));
+      return;
+    }
+    this.onOpenNote(t.path, t.page >= 0 ? t.page : t.line);
   }
 
   private insertTemplateResult(result: TemplateResult): void {
