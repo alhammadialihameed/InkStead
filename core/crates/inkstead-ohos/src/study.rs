@@ -8,11 +8,14 @@
 #![cfg_attr(test, allow(dead_code))]
 
 use core::study as s;
+use core::study::ink as si;
+use core::study::occlusion as so;
 use inkstead_core as core;
-
 use napi_derive_ohos::napi;
 use napi_ohos::Result;
+use napi_ohos::bindgen_prelude::Buffer;
 
+use crate::ink::{InkPoint, StrokeStyle, core_points};
 use crate::{InkLibrary, to_js_error};
 
 /// A card to review: one side of a card block.
@@ -33,6 +36,186 @@ pub struct StudyCard {
     /// hint) for its gaps; the back marks them `==…==`.
     pub front: String,
     pub back: String,
+    pub image: Option<String>,
+    pub masks: Vec<OcclusionMask>,
+    pub mode: String,
+    pub asked: u32,
+    pub source: Option<String>,
+}
+
+#[napi(object)]
+pub struct OcclusionMask {
+    pub id: u32,
+    pub shape: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub d: String,
+    pub label: Option<String>,
+}
+
+impl From<s::OcclusionMask> for OcclusionMask {
+    fn from(m: s::OcclusionMask) -> Self {
+        OcclusionMask {
+            id: m.id,
+            shape: m.shape,
+            x: m.rect[0],
+            y: m.rect[1],
+            width: m.rect[2],
+            height: m.rect[3],
+            d: m.d,
+            label: m.label,
+        }
+    }
+}
+
+impl From<OcclusionMask> for s::OcclusionMask {
+    fn from(m: OcclusionMask) -> Self {
+        s::OcclusionMask {
+            id: m.id,
+            shape: m.shape,
+            rect: [m.x, m.y, m.width, m.height],
+            d: m.d,
+            label: m.label,
+        }
+    }
+}
+
+/// Part of a page picked with the lasso. A picture of it (with a PDF or an
+/// image) is passed beside the call.
+#[napi(object)]
+pub struct InkSelection {
+    pub notebook: String,
+    pub page: String,
+    pub strokes: Vec<String>,
+    /// `[x0, y0, x1, y1]`, pt.
+    pub bbox: Vec<f64>,
+}
+
+fn bbox4(v: &[f64]) -> [f64; 4] {
+    let g = |i: usize| v.get(i).copied().unwrap_or(0.0);
+    [g(0), g(1), g(2), g(3)]
+}
+
+impl InkSelection {
+    fn to_core(&self, png: Option<Buffer>) -> si::InkSelection {
+        si::InkSelection {
+            notebook: self.notebook.clone(),
+            page: self.page.clone(),
+            strokes: self.strokes.clone(),
+            bbox: bbox4(&self.bbox),
+            png: png.map(|b| b.to_vec()),
+        }
+    }
+}
+
+impl From<si::InkSelection> for InkSelection {
+    fn from(x: si::InkSelection) -> Self {
+        InkSelection {
+            notebook: x.notebook,
+            page: x.page,
+            strokes: x.strokes,
+            bbox: x.bbox.to_vec(),
+        }
+    }
+}
+
+#[napi(object)]
+pub struct WrittenStroke {
+    pub style: StrokeStyle,
+    pub points: Vec<InkPoint>,
+}
+
+/// One side of a new card: `kind` is `selection` (with `selection` and,
+/// for recognized text, `text`), `text` or `written` (with `strokes`).
+#[napi(object)]
+pub struct InkSide {
+    pub kind: String,
+    pub selection: Option<InkSelection>,
+    pub text: Option<String>,
+    pub strokes: Option<Vec<WrittenStroke>>,
+}
+
+impl InkSide {
+    fn to_core(&self, png: Option<Buffer>) -> Result<si::InkSide> {
+        Ok(match self.kind.as_str() {
+            "selection" => si::InkSide::Selection {
+                selection: self
+                    .selection
+                    .as_ref()
+                    .ok_or_else(|| napi_ohos::Error::from_reason("selection missing"))?
+                    .to_core(png),
+                text: self.text.clone(),
+            },
+            "written" => si::InkSide::Written(
+                self.strokes
+                    .as_deref()
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|w| Ok((w.style.to_core()?, core_points(&w.points))))
+                    .collect::<Result<_>>()?,
+            ),
+            _ => si::InkSide::Text(self.text.clone().unwrap_or_default()),
+        })
+    }
+}
+
+#[napi(object)]
+pub struct NewInkCard {
+    pub question: InkSide,
+    pub answer: InkSide,
+    pub deck_file: String,
+    pub both_ways: bool,
+    pub include_background: bool,
+}
+
+#[napi(object)]
+pub struct MadeCard {
+    pub deck_file: String,
+    pub block: String,
+    pub line: u32,
+}
+
+impl From<si::MadeCard> for MadeCard {
+    fn from(m: si::MadeCard) -> Self {
+        MadeCard {
+            deck_file: m.deck_file,
+            block: m.block,
+            line: m.line,
+        }
+    }
+}
+
+#[napi(object)]
+pub struct PageCardMark {
+    pub deck_file: String,
+    pub block: String,
+    pub side: String,
+    pub bbox: Vec<f64>,
+}
+
+#[napi(object)]
+pub struct CornellBlock {
+    pub question: InkSelection,
+    pub answer: InkSelection,
+}
+
+/// A new occlusion card: the picture is `selection`, `path` (an image in
+/// the library) or a PNG passed beside the call.
+#[napi(object)]
+pub struct NewOcclusionCard {
+    pub selection: Option<InkSelection>,
+    pub path: Option<String>,
+    pub masks: Vec<OcclusionMask>,
+    pub mode: String,
+    pub deck_file: String,
+    pub notebook: Option<String>,
+}
+
+#[napi]
+pub fn occlusion_freeform_path(points: Vec<InkPoint>, width: f64, height: f64) -> String {
+    so::freeform_path(&crate::ink::path_points(&points), width, height)
 }
 
 impl From<s::StudyCard> for StudyCard {
@@ -47,6 +230,11 @@ impl From<s::StudyCard> for StudyCard {
             side: c.side,
             front: c.front,
             back: c.back,
+            image: c.image,
+            masks: c.masks.into_iter().map(Into::into).collect(),
+            mode: c.mode,
+            asked: c.asked,
+            source: c.source,
         }
     }
 }
@@ -549,5 +737,151 @@ impl InkLibrary {
     #[napi]
     pub fn study_reset_parameters(&self, preset: String) -> Result<()> {
         self.with(|lib| lib.study_reset_parameters(&preset).map_err(to_js_error))
+    }
+
+    /// Makes a card from handwriting. `question_png` and `answer_png` are
+    /// pictures of selections that hold a PDF or an image.
+    #[napi]
+    pub fn make_ink_card(
+        &self,
+        card: NewInkCard,
+        question_png: Option<Buffer>,
+        answer_png: Option<Buffer>,
+    ) -> Result<MadeCard> {
+        let c = si::NewInkCard {
+            question: card.question.to_core(question_png)?,
+            answer: card.answer.to_core(answer_png)?,
+            deck_file: card.deck_file,
+            both_ways: card.both_ways,
+            include_background: card.include_background,
+        };
+        self.with(|lib| lib.make_ink_card(&c).map(Into::into).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn default_deck_file(&self, notebook: String) -> Result<String> {
+        self.with(|lib| lib.default_deck_file(&notebook).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn update_ink_card(&self, deck_file: String, block: String) -> Result<()> {
+        self.with(|lib| lib.update_ink_card(&deck_file, &block).map_err(to_js_error))
+    }
+
+    #[napi]
+    pub fn page_card_marks(&self, notebook: String, page: String) -> Result<Vec<PageCardMark>> {
+        self.with(|lib| {
+            lib.page_card_marks(&notebook, &page)
+                .map(|l| {
+                    l.into_iter()
+                        .map(|m| PageCardMark {
+                            deck_file: m.deck_file,
+                            block: m.block,
+                            side: m.side,
+                            bbox: m.bbox.to_vec(),
+                        })
+                        .collect()
+                })
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn cornell_cards(
+        &self,
+        notebook: String,
+        page: String,
+        cue: f64,
+        summary: f64,
+    ) -> Result<Vec<CornellBlock>> {
+        self.with(|lib| {
+            lib.cornell_cards(&notebook, &page, cue, summary)
+                .map(|l| {
+                    l.into_iter()
+                        .map(|b| CornellBlock {
+                            question: b.question.into(),
+                            answer: b.answer.into(),
+                        })
+                        .collect()
+                })
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn make_occlusion_card(
+        &self,
+        card: NewOcclusionCard,
+        png: Option<Buffer>,
+    ) -> Result<MadeCard> {
+        let image = if let Some(p) = png {
+            so::OcclusionImage::Png(p.to_vec())
+        } else if let Some(sel) = &card.selection {
+            so::OcclusionImage::Selection(sel.to_core(None))
+        } else if let Some(path) = &card.path {
+            so::OcclusionImage::Existing(path.clone())
+        } else {
+            return Err(napi_ohos::Error::from_reason(
+                "an occlusion card needs a picture",
+            ));
+        };
+        let c = so::NewOcclusionCard {
+            image,
+            masks: card.masks.into_iter().map(Into::into).collect(),
+            mode: card.mode,
+            deck_file: card.deck_file,
+            notebook: card.notebook,
+        };
+        self.with(|lib| {
+            lib.make_occlusion_card(&c)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn set_occlusion_masks(
+        &self,
+        deck_file: String,
+        block: String,
+        masks: Vec<OcclusionMask>,
+        mode: String,
+    ) -> Result<()> {
+        let masks: Vec<s::OcclusionMask> = masks.into_iter().map(Into::into).collect();
+        self.with(|lib| {
+            lib.set_occlusion_masks(&deck_file, &block, &masks, &mode)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// `area` is `[x0, y0, x1, y1]`, or empty for the whole page.
+    #[napi]
+    pub fn page_tape_masks(
+        &self,
+        notebook: String,
+        page: String,
+        area: Vec<f64>,
+    ) -> Result<Vec<OcclusionMask>> {
+        let area = (area.len() == 4).then(|| bbox4(&area));
+        self.with(|lib| {
+            lib.page_tape_masks(&notebook, &page, area)
+                .map(|l| l.into_iter().map(Into::into).collect())
+                .map_err(to_js_error)
+        })
+    }
+
+    #[napi]
+    pub fn occlusion_from_tape(
+        &self,
+        notebook: String,
+        page: String,
+        deck_file: String,
+        png: Option<Buffer>,
+    ) -> Result<MadeCard> {
+        self.with(|lib| {
+            lib.occlusion_from_tape(&notebook, &page, &deck_file, png.map(|b| b.to_vec()))
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
     }
 }

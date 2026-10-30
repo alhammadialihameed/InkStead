@@ -7,7 +7,8 @@
 //! flashcards of the note: card id to a map with `at` (a sticky index in
 //! `body`, Yrs v1 encoding) and `q` (the question when the id was given),
 //! so a card keeps its id and history while the text around it changes
-//! (LRN-03). Text positions are UTF-16 code units, as in Swift, Kotlin and
+//! (LRN-03), and for cards made from handwriting `src` (JSON: which strokes
+//! of which page, LRN-06). Text positions are UTF-16 code units, as in Swift, Kotlin and
 //! ArkTS strings.
 //!
 //! The document id is `md:<item id>`, with the note's id in the manifest
@@ -45,6 +46,8 @@ pub(crate) struct CardAnchor {
     /// UTF-16 offset in the body; `None` when the anchored text is gone.
     pub at: Option<u32>,
     pub question: String,
+    /// Where a card made from handwriting came from (JSON), LRN-06.
+    pub source: Option<String>,
 }
 
 /// Called after a note is saved, with its item path and text. The library
@@ -396,10 +399,15 @@ impl Note {
                     Some(Out::Any(Any::String(s))) => s.to_string(),
                     _ => String::new(),
                 };
+                let source = match m.get(&txn, "src") {
+                    Some(Out::Any(Any::String(s))) => Some(s.to_string()),
+                    _ => None,
+                };
                 Some(CardAnchor {
                     id: id.to_owned(),
                     at,
                     question: q,
+                    source,
                 })
             })
             .collect();
@@ -438,6 +446,26 @@ impl Note {
             .transact()
             .encode_state_as_update_v1(&before);
         Ok(update)
+    }
+
+    /// Sets where a card came from (JSON, LRN-06) and writes the change to
+    /// the log. Returns the update, for an open copy of the note.
+    pub(crate) fn set_card_source(&self, id: &str, source: &str) -> Result<Vec<u8>> {
+        let inner = self.lock();
+        let cards = inner.state.doc.get_or_insert_map("cards");
+        let before = inner.state.doc.transact().state_vector();
+        {
+            let mut txn = inner.state.doc.transact_mut_with(origin::IMPORT);
+            if let Some(Out::YMap(m)) = cards.get(&txn, id) {
+                m.insert(&mut txn, "src", Any::from(source));
+            }
+        }
+        inner.state.flush(&self.log)?;
+        Ok(inner
+            .state
+            .doc
+            .transact()
+            .encode_state_as_update_v1(&before))
     }
 
     /// Applies an update made on a separate copy of this note that holds

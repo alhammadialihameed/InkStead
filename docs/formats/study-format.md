@@ -36,6 +36,39 @@ A new id is derived from the note's document id, the question and how many block
 
 The cards of a block: the block id for the first side, `<id>.r` for the other way round, `<id>.g<n>` for cloze group `n`.
 
+### Cards from handwriting
+
+A lassoed part of a notebook page becomes a side of a card (LRN-06). Ink only becomes an SVG of the strokes; a selection with a PDF or a picture behind it becomes the PNG the app made of it. Images go to `_media/` next to the deck file, named `<notebook>-p<page>-<hash>.svg`. The card is written in the multi-line form, with a link back to the page on its last line:
+
+```markdown
+![[_media/biology-p003-a1b2.svg]]
+?
+![[_media/biology-p003-c3d4.svg]]
+[[Courses/Biology.ink#page=p-01JB…|Source: Biology, p. 3]]
+```
+
+A last line `[[…|Source: …]]` is not part of the answer; the apps use it for "Open source". A side can also be typed text, or recognized text instead of the image. The default deck file of a notebook is `Flashcards/<notebook>.md`, which starts with the tag `#flashcards/<notebook>` (spaces become `-`). The card table entry of the block gets `src`: JSON with, for the question (`q`) and the answer (`a`), the notebook path (`book`), the page id, the stroke ids, the selection box and the image file. "Update from source" draws the SVG again from those strokes; when they are gone it fails and the old image stays. The same entries put a card icon on the source page.
+
+Cards from a Cornell page: each block of strokes in the cue column (separated by at least one line height, 7.1 mm, of space) is a question, and the strokes beside it in the notes column, down to the next block, its answer. On a right-to-left page the cue column is on the right. The core does the splitting for a given column width; the Cornell page template itself is not in the app yet.
+
+### Occlusion cards
+
+An image followed by an `inkstead-occlusion` code block (LRN-07):
+
+````markdown
+![[_media/heart-e5f6.png]]
+```inkstead-occlusion
+mode: hide-all-guess-one
+masks:
+  - { id: 1, shape: rect, box: [0.12, 0.3, 0.2, 0.06], label: "Left atrium" }
+  - { id: 2, shape: rect, box: [0.55, 0.32, 0.22, 0.06], label: "Right atrium" }
+  - { id: 3, shape: path, d: "M0.4 0.7 L0.52 0.71 L0.5 0.8 Z", label: "Apex" }
+```
+<!--SR:!2026-10-29,4,270!2026-10-30,5,270!2026-10-27,1,230-->
+````
+
+Coordinates are relative to the image (0 to 1): `box` is `[x, y, width, height]`, `d` a closed polygon. Shapes with the same `id` are one card; the cards come in `id` order, and so do the blocks of the schedule comment. `mode` is `hide-all-guess-one` (all shapes covered, the asked one marked) or `hide-one-guess-one`. A freeform shape is simplified to a polygon in the core. Tape on a page turns into shapes in one go: the page without its tape becomes the image (SVG, or the app's PNG when there is a PDF or picture behind it) and each strip a rectangle, numbered top to bottom and along the line (from the right on right-to-left pages).
+
 ## The study document
 
 Document `study`, synced like every other document:
