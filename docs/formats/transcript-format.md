@@ -189,6 +189,8 @@ The supported models, with the memory a device needs before one is offered:
 | `medium-q5_0` | Very accurate | 540 MB | 1.4 GB | 5 GB |
 | `base.en-q5_1`, `small.en-q5_1` | English | 60 / 190 MB | as above | as above |
 
+The model id `system` stands for the platform's own on-device recognizer where the app offers one (Q-AUD-6, labelled that results differ per device). It needs no model file and runs only with the app's engine; transcripts it made carry `model=system`.
+
 The three suggested first: from 5 GB large-v3-turbo, small and base; from 2.5 GB small, base and tiny; below that base, tiny and base.en. Models unused for 90 days are offered for deletion.
 
 ## Sync
