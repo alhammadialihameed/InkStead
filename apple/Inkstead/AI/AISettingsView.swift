@@ -3,7 +3,7 @@
 import SwiftUI
 
 /// Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20), next to
-/// Audio.
+/// Audio. Speech comes first, then the AI settings.
 struct AISettingsSection: View {
     var body: some View {
         Section {
@@ -32,6 +32,7 @@ struct AISettingsView: View {
 
     var body: some View {
         List {
+            SpeechSettingsSection()
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
                     .foregroundStyle(.secondary)

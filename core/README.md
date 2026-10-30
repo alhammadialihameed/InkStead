@@ -13,7 +13,7 @@ The Rust core shared by the iPadOS, Android and HarmonyOS apps: the library fold
 
 All four are default workspace members. `inkstead-ohos` compiles on Linux and macOS (the N-API symbols are resolved by the HarmonyOS runtime when the library is loaded), so `cargo clippy` checks it everywhere. Its test binary cannot link outside HarmonyOS, so the crate has `test = false`. Building the real `.so` needs the OpenHarmony NDK (see below).
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features). M2b added `dryoc` 2.0.0 (libsodium primitives in Rust), `blake3` 1.8.7 (pure), `zstd` 0.14.0 (no default features), `similar` 3.2.0 (text diffs), `tokio` 1.54.1, `tokio-tungstenite` 0.28.0, `rustls` 0.23.35 and `reqwest` 0.12.28 (all TLS through rustls with the `ring` provider and the webpki root list, no aws-lc and no OpenSSL), `futures-util` 0.3.31, and the path crate `inkstead-sync-proto` from `../proto`. M3 added `rustybuzz` 0.20.1 (text shaping, pure Rust, with `ttf-parser` 0.25.1) and `unicode-bidi` 0.3.18 for the core's text PDFs.
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.97.0); the minimum supported version is 1.89 (comrak and rusqlite need it). Dependencies are pinned with `=` in the workspace `Cargo.toml`, and `Cargo.lock` is committed. M2 added `comrak` 0.59.0 (Markdown, no default features), `rusqlite` 0.41.0 with `bundled` (SQLite with FTS5, compiled from C by the `cc` crate), `unicode-normalization` 0.1.26 (NFC and folding) and `yaml-rust2` 0.13.0 (front matter, no default features). M2b added `dryoc` 2.0.0 (libsodium primitives in Rust), `blake3` 1.8.7 (pure), `zstd` 0.14.0 (no default features), `similar` 3.2.0 (text diffs), `tokio` 1.54.1, `tokio-tungstenite` 0.28.0, `rustls` 0.23.35 and `reqwest` 0.12.28 (all TLS through rustls with the `ring` provider and the webpki root list, no aws-lc and no OpenSSL), `futures-util` 0.3.31, and the path crate `inkstead-sync-proto` from `../proto`. M3 added `rustybuzz` 0.20.1 (text shaping, pure Rust, with `ttf-parser` 0.25.1) and `unicode-bidi` 0.3.18 for the core's text PDFs. M5 speech added `cc` 1.10.0 as a build dependency of `inkstead-core`, used only with the `whisper` feature to compile the whisper.cpp shim (it was already in the lock file through the bundled SQLite).
 
 ## Checks
 
@@ -29,6 +29,8 @@ The tests cover stroke outlines (widths per pen, pressure simulation, tilt, loop
 M2 tests (`crates/inkstead-core/tests/m2.rs` and unit tests in the modules) cover the tree (listing, sorting, hidden and ignored entries, companions), create, rename (case only, notebook titles) and move, link updates in both link forms after renames and moves of notes and folders, the trash (restore to the original folder and to the root when it is gone, purge, entries without JSON), the query syntax, nested tags, NFC names, Markdown spans, HTML, properties, backlinks and unlinked mentions, open notes following a rename, stale CRDT history at a reused path, and that no SQLite file ever appears in the library folder.
 
 M2b tests: `tests/external.rs` (edits, renames, moves, deletes and new files made outside the app, with the app open and closed) and `tests/sync.rs`, which start the real server and cover live sync between two and three devices, offline merges (concurrent edits, rename against move, a move cycle, delete against edit, a file changed outside), pairing, revoking and recovery. `tests/sync.rs` builds the server with `cargo build --locked --manifest-path ../sync-server/Cargo.toml --target-dir target/sync-server` the first time (or uses `SYNC_SERVER_BIN`).
+
+M5 speech tests: `tests/speech.rs` records voice notes (the Markdown blocks, short and cancelled notes, crash repair, one recording at a time), queues and runs transcription with a stand-in engine and diarizer (waiting for a model, decoding first, pieces at pauses, the repetition filter, speakers, pausing, cancelling, the transcript in the message and in the recording's metadata), edits, searches and exports transcripts, and checks the model list against the device's memory; the unit tests in `src/speech/` cover WebVTT in and out, word alignment after edits, speaker turns, the speech detector, the conversation blocks and signed model lists.
 
 Benchmark (ignored by default):
 
@@ -243,6 +245,80 @@ Times are milliseconds within a recording, pauses left out. The app owns the mic
 | `audio_replay`, `set_audio_replay(settings)`, `recording_moments(rec)`, `clear_audio_timestamps(rec)` | AUD-03 settings (`audioReplay` in `book.json`), page turns for "Follow page", removing stamps. |
 | `InkPage.stamped_items`, `audio_hit(x, y, lead_ms)`, `audio_replay(rec, t_ms, settings)`, `partial_outline(stroke_id, points)` | AUD-02 tap within 12 pt; AUD-03 per-item visibility, opacity, highlight and points to draw, and the outline of a stroke drawn up to that point. |
 | `audio_time_link(notebook_path, rec, ext, at_ms)`, `parse_audio_time_link(link)`, `follow_page(moments, t_ms)` | Time links (`[[Biology.ink/audio/r_….m4a#t=754\|12:34]]`) and the page at a time. |
+
+## API added in M5 (speech: voice notes, transcripts, models)
+
+Recordings are named by their library path: `Courses/Biology.ink/audio/r_<ULID>.m4a` for a notebook recording, `Voice notes/audio/2026-10-25 091402.m4a` for a voice note. Times are milliseconds within the recording. Formats: [transcript-format.md](../docs/formats/transcript-format.md).
+
+The speech engine is an adapter (`speech::SpeechEngine`): whisper.cpp built into the core with the `whisper` feature (`src/speech/whisper.rs`, a small C layer in `csrc/whisper_shim.c`), or an engine the app brings as the callback interface `SpeechEngineAdapter` (`engine_id()`, `transcribe(samples, request) -> SpeechEngineOutput`, 16 kHz mono floats, one piece of at most 30 seconds). Speaker diarization is the same: `speech::SpeakerDiarizer`, from the app as `SpeakerDiarizerAdapter` (`diarize(samples, speakers) -> DiarizerOutput` with speaker turns). The core does everything around them: finding speech, cutting at pauses, the prompt from the note, joining tokens into words, dropping repetition loops, labelling cues from turns, writing and reading the files, the queue and the model list. The default builds do not include whisper.cpp yet (see below), so without an adapter a job ends `failed` with "on-device transcription is not part of this build"; `speech_engine_built_in()` tells the apps.
+
+| Call | What it does |
+|---|---|
+| `voice_inbox()`, `voice_conversations()`, `create_voice_conversation(title)` | AUD-07. Conversations are notes in `Voice notes/`; the Inbox is made the first time. |
+| `voice_messages(conversation)` | Messages oldest first: kind (`voice`, `text`, `photo`), time, audio or photo path, length, transcript text and state (`not_started`, `queued`, `running`, `waiting_model`, `paused`, `no_speech`, `done`, `failed`). |
+| `start_voice_note(conversation) -> VoiceNoteStart`, `finish_voice_note() -> VoiceMessage?`, `cancel_voice_note()`, `voice_note_recording()` | Record as for a notebook recording (ADTS frames into `chunk_path`); finish makes the M4A and the message, `None` under half a second. One recording per device, notebook or voice note. |
+| `repair_voice_notes()` | At launch: voice notes a crash left behind. |
+| `add_voice_text`, `add_voice_photo(conversation, source_path, caption)`, `edit_voice_message`, `delete_voice_message`, `move_voice_message(conversation, id, note_path?, new_title)` | Typing, photos, "Edit transcript" (word times stay), delete (the file goes to the trash), "Move to note". |
+| `queue_transcription(audio_path, options, user) -> SpeechJob` | AUD-08. `SpeechJobOptions { lang, model, translate, vocabulary, speakers, speaker_count, threads, speakers_only, again }`. A finished transcript is left alone unless `again`. A job waits (`waiting_model`) until its model is downloaded. |
+| `speech_jobs()`, `speech_job_for(audio_path)`, `next_speech_job()` | The queue: jobs the user started first, then the oldest; `None` while paused. |
+| `speech_job_input(id) -> SpeechJobInput` | Where the app writes the decoded audio: 16 kHz mono signed 16-bit little-endian PCM, no header (`pcm_file`), from `audio_file`. |
+| `run_speech_job(id, engine?, diarizer?) -> SpeechJob` | Blocking; off the main thread. Writes the transcript after every piece, goes on from `done_ms` after a pause or a restart, labels speakers when asked, sets `transcript` on the notebook recording or fills in the voice note. Throws only when the job is unknown or the audio was not decoded. |
+| `pause_speech_jobs()`, `resume_speech_jobs()`, `speech_jobs_paused()`, `cancel_speech_job(id)` | Heat, battery or the user; the running job stops after its piece. |
+| `transcript(audio_path, pause_ms) -> TranscriptInfo?` | AUD-11. Cues with words (time, confidence, `low_confidence` under 0.5), speaker key and name, language, `new_paragraph` after a pause of `pause_ms` or a change of speaker, `complete` and `done_ms` while it is made. |
+| `edit_transcript_cue(audio_path, cue, text, pause_ms)`, `rename_transcript_speaker(audio_path, key, name, pause_ms)`, `assign_transcript_speaker(audio_path, cue, key, pause_ms)` | Editing keeps word times; naming a speaker changes every cue; an empty key makes a new speaker. |
+| `search_transcript(audio_path, query)`, `export_transcript(audio_path, format, pause_ms)`, `delete_transcript(audio_path)` | Search without case or accents; Markdown with time links, plain text, WebVTT or SRT. |
+| `InkPage.transcript_range(ids, rec) -> TimeRange?` | When the lassoed items were written, to highlight what was said meanwhile. |
+| `speech_models(ram_mb) -> [SpeechModel]`, `recommended_speech_models(ram_mb)`, `smaller_speech_model(id, ram_mb)` | AUD-09. Every supported model with size, memory, whether it fits the device, is suggested, available (in the verified model list), installed, last used, unused for 90 days, a newer version. |
+| `refresh_speech_manifest(base_url?)`, `set_speech_manifest(json, signature)` | The signed model list from the mirror (or a managed address), or one the app fetched. Blocking. |
+| `download_speech_model(id, ram_mb, base_url?)`, `speech_model_download(id)`, `stop_speech_model_download(id)` | Blocking download that resumes with HTTP Range and falls through the addresses in the list; checked against the SHA-256 and deleted when it does not match. Poll the progress from another thread. A model that needs more memory is refused. |
+| model `system` | The platform's own recognizer (Q-AUD-6): a job with `options.model = "system"` needs no model file and runs only with an engine adapter, which gets an empty `model_path`. |
+| `install_speech_model(id, path)`, `delete_speech_model(id)`, `speech_models_dir()` | A file the app downloaded itself (background `URLSession`, WorkManager, `request.agent`), deleting, and the folder to exclude from backups. |
+
+HarmonyOS: there is no engine callback (ArkTS cannot answer a core thread synchronously); `runSpeechJob(id)`, `downloadSpeechModel(...)` and `refreshSpeechManifest(...)` return Promises, see `crates/inkstead-ohos/index.d.ts`.
+
+Transcripts sync as derived blobs, and `X.vtt` and `X.transcript.json` next to an audio file are hidden from listings (see [sync-client.md](../docs/formats/sync-client.md)).
+
+### whisper.cpp
+
+`scripts/build-whisper.sh <target>...` clones whisper.cpp v1.9.5 (MIT) into `target/whisper/` and builds it with CMake as static libraries per target: Metal for iPad and iPhone, NEON for Android and HarmonyOS, OpenMP off. It prints `export WHISPER_DIR_<target>=…`; `build.rs` compiles `csrc/whisper_shim.c` against those headers and links the libraries when the `whisper` feature is on. `INKSTEAD_WHISPER=1 scripts/build-apple.sh` (and `build-android.sh`, `build-ohos.sh`) does both steps. The default builds and CI leave it off for now: the feature was written against whisper.cpp's headers but has not been built for the app targets yet. Models are never in the app: the signed model list and the downloads come later from the project's mirror, and a build accepts a list only when it was compiled with the project's key in `INKSTEAD_MODEL_MANIFEST_KEY` (32 bytes, base64).
+
+Not in this core yet: live transcripts while recording, the own-API-key engine (it needs the AUD-15 connections and AUD-20 consent), sherpa-onnx diarization in the core, the Core ML encoder for the iPad, and merging transcript edits from two devices word by word (the last result to sync is kept).
+
+## API added in M5 (search in handwriting and transcripts)
+
+AUD-14 and ORG-09: one query over names, typed text, handwriting, scans, PDF text and transcripts. The index reads `.text.json`, `.ocr.json`, PDF text and `.vtt` transcripts into one piece of text per page or cue, with the place of every word (`index/sources.rs`; files in [recognition-format.md](../docs/formats/recognition-format.md#search)). Index schema 2: an index from M2 is rebuilt once.
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.search_all(query, limit) -> SearchResults` | Best first. `SearchResults { hits, pending_pages }`; `pending_pages` is the notebook pages with ink that are not recognized yet ("3 pages are still being recognized"). |
+| `search_in(path, query, limit)` | "Search this book": the hits in one notebook, PDF or file, in page order. |
+| `refresh_search_sources(path)` | Reads the item `path` belongs to again. The transcript work calls it after writing or editing a `.vtt`; recognition after writing a `.text.json` or `.ocr.json`. A reindex finds such changes too. |
+| `search_pending_pages()` | As `pending_pages`. |
+
+`SourceHit { path, title, kind, source, snippet, line, page, page_id, target, at_ms, end_ms, speaker, boxes, likely }`. `source` is `Title`, `Text`, `Handwriting`, `Scan`, `Pdf` or `Transcript` (the apps show a pen, scan or waveform icon). `page` counts from 0; `page_id` opens a notebook page; `boxes` are the matched words on the page in pt (px for an image) to draw a box around; `target` is the recording id of a transcript in a notebook, or a notebook image; `at_ms` is when the first matched word was said (start playback about 2 s before). `likely` marks a hit found through an engine's other reading of a word or inside a longer word. Typed hits keep `line` as in `search`.
+
+Query syntax as for `search`, plus `in:handwriting`, `in:scan`, `in:pdf`, `in:audio`, `in:text`, `in:title` (Dutch `bron:`, `handschrift`, `tekst`, `titel` too). Ranking follows ORG-08: PDF text 0.8, OCR and transcripts 0.7 of typed text. The synced settings `search.handwriting`, `search.transcripts` and `search.alternatives` (default `true`) turn sources and engine alternatives off; `in:` still asks for one. Arabic folding treats ة as ه, as for typed text (ORG-08); AUD-14's setting to keep them apart is not there yet.
+
+## API added in M5 (math and graphs)
+
+AUD-18 and AUD-19, with our own parser, evaluator and solver (`math/`). Formulas are typed or LaTeX (`\frac{3}{4}+2^5` and `3/4 + 2^5` read the same): numbers, + − × ÷, fractions, powers, roots, parentheses, sin, cos, tan and their inverses, log, ln, π, e, absolute value. Sums, integrals and inequalities are recognized and rendered, not evaluated (`unsupported`).
+
+| Call | What it does |
+|---|---|
+| `math_evaluate(formula, settings) -> MathAnswer` | "Evaluate": `value`, `text` (formatted), `latex`. A trailing `=` is fine. |
+| `math_solve(formula, settings, from, to) -> MathSolution` | "Solve" for one unknown: linear and quadratic exactly (`exact`), else numerically between `from` and `to`, every solution found. |
+| `math_latex(formula, settings)`, `math_display_text(formula, settings)` | Clean LaTeX for "Copy LaTeX" and inserting; one line of text (`3/4 + 2⁵`) as a formula object shows it on the page. |
+| `math_abilities(formula, settings)` | Which of Evaluate, Solve and Graph to offer, and the unknowns. |
+| `math_format_number(value, settings)`, `math_object_json(latex, x, y, from_strokes)` | A number as shown; the JSON for `add_object` of a formula object. |
+| `InkPage.recognize_math(ids, platform, settings, math_settings) -> MathRecognition` | "Math" on a lasso selection: the best LaTeX and up to two alternatives. |
+| `math_engine_available()` | False: see below. |
+| `graph_plot(object_json, width_px, height_px, settings) -> GraphPlot` | Samples a graph object for its view: per series, polylines in graph coordinates (broken at jumps and asymptotes, nothing outside the domain, at most 4,000 points), table points, color, style, an error for the input line; grid ticks. |
+| `graph_features(object_json, settings)`, `graph_trace(object_json, series, x, y, settings)` | Zeros, minima, maxima and crossings in the view; the point of a series nearest a tap. |
+| `graph_object_json(exprs, x, y, settings)`, `graph_series_patch(object_json, exprs, settings)`, `graph_parameters(exprs, settings)` | A new graph object; a merge patch for `update_object` that changes the series and keeps the sliders in step; the parameters that get sliders. |
+
+`MathSettings { decimals, degrees, separator }` (AUD-18 defaults 4, radians, the language's separator: `.`, `,` or `٫`, which is also read as the decimal mark). Swift and Kotlin get `MathError.Failed(code, detail)` with `code` one of `syntax`, `unsupported`, `unknowns`, `too-many-unknowns`, `no-unknown`, `undefined`, `no-solution`, `always-true`; ArkTS gets the same in an `error` field. Formula and graph objects are page objects (`math`, `graph`, see [ink-format.md](../docs/formats/ink-format.md#objects)); the canvas reports them as `Unknown` kind with their `type` in the JSON, so older app code keeps compiling, and they can be moved, resized and edited.
+
+Math recognition is an adapter (`math::recognize::MathRecognizer`) for an image-to-LaTeX model run on the device. No such model is bundled or downloadable yet, so the core engine is a stub and `math_engine_available()` is false; until then the strokes are read by the platform's text recognizer and the words become LaTeX through the parser, which handles formulas written on one line, not stacked fractions or drawn roots. HarmonyOS reads the words with `prepareSelection` and `finish` and calls `mathFromWords(words, engine, settings)`.
 
 ## API added in M5 (summaries, questions and the AI log)
 
