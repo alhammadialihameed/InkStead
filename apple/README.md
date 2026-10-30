@@ -35,6 +35,7 @@ Inkstead/
                          code, Add a device (QR), Join a library (camera or typed code), restore,
                          diagnostics, "Continue where you left off", replacing the library on join
   Audio/                 recording, playback, import and their settings (M5)
+  Speech/                voice notes, the transcription queue, the transcript panel, speech models (M5)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -329,8 +330,8 @@ the editor's part in `Editor/NotebookEditorModel+Audio.swift`, the core seam in 
 - **Import and export (AUD-06).** M4A and AAC go to the core as they are; other formats (MP3, WAV, FLAC, ...) are
   converted with `AVAssetExportSession` (Apple M4A preset) first, and imported under their original file name.
   The list in the player renames, exports (share sheet), deletes with or without timestamps (Undo restores from
-  the trash), and turns on "Write along" for imports. Settings › Audio has quality, after stop (kept until
-  transcription exists), the notice, long recordings, playback and the space per notebook.
+  the trash), and turns on "Write along" for imports. Settings › Audio has quality, after stop (transcribe,
+  ask or leave it; see below), the notice, long recordings, playback and the space per notebook.
 
 API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseRecording()`, `resumeRecording()`,
 `recordingStatus()`, `markRecording(label:)`, `labelRecordingMark(atMs:label:)`, `recordingPage(pageId:)`,
@@ -347,6 +348,63 @@ API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseR
 To check on a device: the stroke-to-audio offset with clicks and pen taps (under 100 ms), pen latency while
 recording, a three-hour recording with the screen off, a phone call during a recording, a Bluetooth microphone
 dropping out, and the lock screen controls.
+
+## Voice notes and transcripts (M5)
+
+Code: `Inkstead/Speech/`, the core seam in `Core/SpeechTypes.swift` (`CoreAdapter+Speech.swift`,
+`StubSpeech.swift`), strings in `Resources/Speech.xcstrings`.
+
+- **Voice notes (AUD-07).** The sidebar's Voice notes place and the iPhone's Voice tab show
+  `VoiceNotesScreen`: the conversation's title, "N messages · a Markdown file in Voice notes/ · transcribed on
+  this iPad", chips for the conversations (Inbox first, + makes one), messages by day. Typed messages are tinted
+  bubbles, voice notes white cards with play, waveform and length, the transcript under them (a spinner while
+  it runs, "waiting for a speech model" with a download button). The 64 pt microphone records while held,
+  slide left cancels, slide up locks, a tap starts a locked recording; Settings › Speech switches to tap to
+  start and stop. Recording reuses `AudioRecorder` (AAC-LC in ADTS) into the chunk from `startVoiceNote`;
+  `finishVoiceNote` drops notes under half a second. Typing (Enter adds), a photo from the library or the
+  camera. The long-press menu: Copy text, Edit transcript, Transcribe again (same settings or another
+  language), Move to note (a new or a recent note), Make task (a line in `todo.txt`), Delete. During playback
+  (`AVAudioPlayer`) the word spoken now is highlighted and a tap on a word plays from it; each paragraph takes
+  the direction of its first strong character. `repairVoiceNotes()` runs when the library opens.
+- **The queue (AUD-08).** `SpeechQueue` runs one job at a time at utility priority: it decodes the recording
+  with `AVAudioFile` and `AVAudioConverter` to the 16 kHz 16-bit PCM file of `speechJobInput`, then calls
+  `runSpeechJob`. With the model `system` it hands the core `SystemSpeechEngine`, Apple's `SFSpeechRecognizer`
+  with `requiresOnDeviceRecognition` (no audio leaves the device; `NSSpeechRecognitionUsageDescription`). Other
+  models use the core's whisper.cpp, which is only there when the core is built with `INKSTEAD_WHISPER=1`
+  (`speechEngineBuiltIn()`). It pauses at serious thermal state or under 20 % battery and not charging, and
+  "While charging" and "Only when I ask" hold back jobs the person did not start. After a notebook recording
+  stops, "After stop" queues it, offers Transcribe in the toast, or does nothing.
+- **Transcripts (AUD-10, AUD-11).** The player's transcript button opens `TranscriptPanel` as an inspector
+  column (a sheet on iPhone): cues with times and speakers, the current word during playback, tap to play from
+  a word, edit a cue, rename and assign speakers, search (the first hit plays), export as Markdown with time
+  links, plain text, WebVTT or SRT (share sheet). With ink lassoed it shows "Written from 12:34 to 13:10"
+  from `transcriptRange(ids:rec:)`, and "Insert as text box" adds the words as a text box with a `source`
+  pointing at the stretch (ink-format.md). Speaker labels are set by hand: no diarizer runs on Apple devices
+  in this version.
+- **Models (AUD-09).** Settings › Speech: record by, when to transcribe, language, translate, vocabulary from
+  the note, times and paragraph pause, the model list from `speechModels(ramMb:)` (recommended for this
+  device's memory, download with progress and stop, delete, update and unused hints), Apple's recognizer as
+  the first choice that needs no download, and Wi-Fi only. Downloads are checked by the core against the signed
+  model list; until that list is published, Download reports that the list is not available.
+
+API used: `InkLibrary.voiceInbox()`, `voiceConversations()`, `createVoiceConversation(title:)`,
+`voiceMessages(conversation:)`, `startVoiceNote(conversation:)`, `finishVoiceNote()`, `cancelVoiceNote()`,
+`voiceNoteRecording()`, `repairVoiceNotes()`, `addVoiceText`, `addVoicePhoto`, `editVoiceMessage`,
+`deleteVoiceMessage`, `moveVoiceMessage`, `transcript(audioPath:pauseMs:)`, `editTranscriptCue`,
+`renameTranscriptSpeaker`, `assignTranscriptSpeaker`, `searchTranscript`, `exportTranscript`,
+`queueTranscription(audioPath:options:user:)`, `speechJobs()`, `speechJobFor(audioPath:)`, `nextSpeechJob()`,
+`speechJobInput(id:)`, `runSpeechJob(id:engine:diarizer:)`, `pauseSpeechJobs()`, `resumeSpeechJobs()`,
+`cancelSpeechJob(id:)`, `speechModels(ramMb:)`, `refreshSpeechManifest(baseUrl:)`,
+`downloadSpeechModel(id:ramMb:baseUrl:)`, `speechModelDownload(id:)`, `stopSpeechModelDownload(id:)`,
+`deleteSpeechModel(id:)`, `speechModelsDir()`; `InkPage.transcriptRange(ids:rec:)`; `speechEngineBuiltIn()`;
+the callback interface `SpeechEngineAdapter`.
+
+Not here yet: the widget and Control Center shortcut for a voice note (AUD-07 point 9), a live transcript
+while recording, automatic speaker labels, the Core ML encoder for whisper.cpp, and a transcription language
+per conversation.
+
+To check on a device: release to visible message (under 200 ms), a 30-second note with the system recognizer
+and with small-q5_1, scrolling a conversation of 500 messages, and a Dutch and an Arabic note side by side.
 
 ## Search everywhere, formulas and graphs (M5)
 

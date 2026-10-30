@@ -182,6 +182,7 @@ A shape type this core does not know is drawn from its points.
 | Field | Type | Meaning |
 |---|---|---|
 | `audio` | object | `{ "rec": "r_<ULID>", "at": 754120 }`: the stroke was drawn while recording `rec` of this notebook (AUD-01). `at` is the time of the first point in ms within the recording, pauses left out; point times stay relative to the stroke start. |
+| `source` | object | On a text box taken from a transcript (AUD-11, "Insert as text box"): `{ "rec": "r_<ULID>", "fromMs": 754120, "toMs": 761800 }`, the recording and the stretch the text was said in. Written by the apps; readers that do not know it keep it. |
 
 Text boxes, shapes and other objects added while recording get the same field. Strokes and objects without it are written exactly as before. Moving, scaling or recoloring keeps it; the pieces of a precise erase and "Convert to shape" keep the original's. In the page document a stroke's `audio` is part of its `extra` value and an object's is its own key. Recordings are described in [audio-format.md](audio-format.md).
 
