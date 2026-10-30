@@ -23,8 +23,17 @@ targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios)
 # Run from core/, so this adds the targets to the pinned toolchain, not to stable.
 rustup target add "${targets[@]}"
 
+# INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
+features=()
+if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+  # A failed whisper.cpp build stops here instead of later in build.rs.
+  whisper_env="$(scripts/build-whisper.sh "${targets[@]}")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
+  features=(--features whisper)
+fi
+
 for target in "${targets[@]}"; do
-  cargo build -p inkstead-ffi --lib $flag --target "$target"
+  cargo build -p inkstead-ffi --lib $flag --target "$target" ${features[@]+"${features[@]}"}
 done
 
 rm -rf "$out"

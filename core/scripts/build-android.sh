@@ -16,8 +16,16 @@ cd "$(dirname "$0")/.."
 jni="${1:-target/android/jniLibs}"
 flag=$([ "${PROFILE:-release}" = release ] && echo --release || true)
 
+# INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
+features=()
+if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+  eval "$(scripts/build-whisper.sh aarch64-linux-android x86_64-linux-android \
+    armv7-linux-androideabi | grep '^export ')"
+  features=(--features whisper)
+fi
+
 cargo ndk -t arm64-v8a -t x86_64 -t armeabi-v7a --platform 29 -o "$jni" \
-  build -p inkstead-ffi --lib $flag
+  build -p inkstead-ffi --lib $flag ${features[@]+"${features[@]}"}
 
 scripts/fetch-pdfium.sh android-arm64 android-x64 android-arm
 for pair in arm64-v8a:android-arm64 x86_64:android-x64 armeabi-v7a:android-arm; do

@@ -8,6 +8,7 @@
 //! from it, and every change is kept in a per-device log under
 //! `.inkstead/crdt/`.
 
+pub mod ai;
 pub mod assets;
 pub mod audio;
 pub mod bases;
@@ -55,6 +56,7 @@ pub mod resolve;
 pub mod shapes;
 pub mod slides;
 pub mod smartink;
+pub mod speech;
 pub mod stickers;
 pub mod sync;
 pub mod tasks;

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M5: search everywhere (AUD-14), formulas (AUD-18) and graphs (AUD-19). -->
+<resources>
+    <string name="search_placeholder_everywhere">Search, also handwriting</string>
+    <string name="search_hint_everywhere">Search finds typed text, handwriting, PDF text, scans and spoken words. Try \"exact words\", -word, in:handwriting, in:audio or in:pdf.</string>
+    <string name="search_tab_all">All</string>
+    <string name="search_tab_handwriting">Handwriting</string>
+    <string name="search_tab_audio">Audio</string>
+    <string name="search_tab_pdf">PDF</string>
+    <string name="search_tab_typed">Typed</string>
+    <string name="search_tab_scans">Scans</string>
+    <string name="search_tab_count">%1$s %2$d</string>
+    <string name="search_place_handwriting_page">Handwriting, p. %1$d</string>
+    <string name="search_place_scan_page">Scan, p. %1$d</string>
+    <string name="search_place_scan_photo">Scan, photo</string>
+    <string name="search_place_pdf_page">PDF, p. %1$d</string>
+    <string name="search_place_audio">Audio, %1$s</string>
+    <string name="search_place_text_line">Text, line %1$d</string>
+    <string name="search_place_name">Name</string>
+    <string name="search_likely_reading">Matched a likely reading</string>
+    <string name="search_nothing_in_tab">Nothing found in this source.</string>
+    <string name="math_math">Math</string>
+    <string name="math_insert_formula">Formula</string>
+    <string name="math_insert_graph">Graph</string>
+    <string name="math_edit_formula">Edit formula</string>
+    <string name="math_edit_graph">Edit graph</string>
+    <string name="math_formula">Formula</string>
+    <string name="math_reading">Reading the handwriting…</string>
+    <string name="math_no_reader">Inkstead cannot read handwriting as a formula on this device yet. Type it here and it goes under your handwriting.</string>
+    <string name="math_not_read">Inkstead could not read a formula here. Type it instead.</string>
+    <string name="math_from_text">No math model is installed, so the text recognizer read this. Check it before you use it.</string>
+    <string name="math_type_formula">Type a formula or LaTeX</string>
+    <string name="math_other_readings">Other readings</string>
+    <string name="math_evaluate">Evaluate</string>
+    <string name="math_solve_for">Solve for %1$s</string>
+    <string name="math_graph">Graph</string>
+    <string name="math_copy_latex">Copy LaTeX</string>
+    <string name="math_latex_copied">LaTeX copied</string>
+    <string name="math_insert_as_formula">Insert as formula</string>
+    <string name="math_save_formula">Save formula</string>
+    <string name="math_found_between">Found numerically between %1$s and %2$s.</string>
+    <string name="math_decimals">Decimal places: %1$d</string>
+    <string name="math_radians">Radians</string>
+    <string name="math_degrees">Degrees</string>
+    <string name="math_undefined">Undefined</string>
+    <string name="math_no_solution">No solution in this range</string>
+    <string name="math_always_true">True for every value</string>
+    <string name="math_has_unknowns">This has unknowns. Use Solve or Graph.</string>
+    <string name="math_one_unknown">Solve works with one unknown</string>
+    <string name="math_nothing_to_solve">There is nothing to solve for</string>
+    <string name="math_unsupported">Inkstead can show this but not compute it</string>
+    <string name="math_check_formula">Check the formula</string>
+    <string name="math_check_formula_detail">Check the formula: %1$s</string>
+    <string name="math_save_graph">Save graph</string>
+    <string name="math_graph_help">Tap a curve to see its coordinates. Drag to move the view and pinch to zoom.</string>
+    <string name="math_functions">Functions</string>
+    <string name="math_series_hint">y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)</string>
+    <string name="math_remove_function">Remove function</string>
+    <string name="math_add_function">Add function</string>
+    <string name="math_sliders">Sliders</string>
+    <string name="math_grid">Grid</string>
+    <string name="math_equal_scale">Equal x and y scale</string>
+    <string name="math_mark_points">Mark zeros, extrema and crossings</string>
+    <string name="math_reset_view">Reset view</string>
+    <string name="math_nothing_to_mark">Nothing to mark in this view</string>
+    <string name="math_zero">Zero</string>
+    <string name="math_minimum">Minimum</string>
+    <string name="math_maximum">Maximum</string>
+    <string name="math_crossing">Crossing</string>
+    <plurals name="search_more">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
+    <plurals name="search_pending_pages">
+        <item quantity="one">%d page is still being recognized. Results fill in as it finishes.</item>
+        <item quantity="other">%d pages are still being recognized. Results fill in as they finish.</item>
+    </plurals>
+</resources>

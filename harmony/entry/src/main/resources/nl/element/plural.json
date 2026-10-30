@@ -77,6 +77,19 @@
           "value": "%d resultaten"
         }
       ]
+    },
+    {
+      "name": "voice_message_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d bericht"
+        },
+        {
+          "quantity": "other",
+          "value": "%d berichten"
+        }
+      ]
     }
   ]
 }

@@ -144,6 +144,30 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "comment" : "Permission prompt",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لـ Inkstead استخدام مُعرّف الكلام على هذا الجهاز لتفريغ تسجيلاتك. لا يغادر الصوت الجهاز."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead can use the speech recognizer on this device to transcribe your recordings. The audio does not leave the device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead kan de spraakherkenning op dit apparaat gebruiken om je opnames uit te schrijven. De audio verlaat het apparaat niet."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
