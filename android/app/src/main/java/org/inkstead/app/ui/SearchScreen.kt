@@ -209,7 +209,9 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        if (found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
+        // This app has no handwriting recognizer yet (ML Kit isn't in the build), so pages it
+        // counts as not recognized stay that way here: no "still being recognized" banner.
+        if (RECOGNIZES_HANDWRITING && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
         HorizontalDivider(color = ink.outline)
         val all = found?.hits.orEmpty()
         val shown = state.tab.filter(all)
@@ -293,6 +295,9 @@ private fun tabLabel(tab: SearchTab): Int = when (tab) {
     SearchTab.Typed -> R.string.search_tab_typed
     SearchTab.Scans -> R.string.search_tab_scans
 }
+
+/** Set when Android reads handwriting itself and writes the pages' recognized text. */
+private const val RECOGNIZES_HANDWRITING = false
 
 @Composable
 private fun PendingBanner(pages: Int) {

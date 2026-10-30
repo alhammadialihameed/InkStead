@@ -19,6 +19,7 @@ struct TranscriptPanel: View {
     @State private var editText = ""
     @State private var renaming: InkTranscriptSpeaker?
     @State private var newName = ""
+    @State private var openSettings = false
     @State private var exportURL: URL?
 
     private var player: AudioPlayer { .shared }
@@ -48,6 +49,10 @@ struct TranscriptPanel: View {
             }
         }
         .onChange(of: query) { _, _ in search() }
+        // "Open settings" when the transcript waits for a model: the speech models are there.
+        .sheet(isPresented: $openSettings) {
+            NavigationStack { SpeechSettingsView() }.inkThemed()
+        }
         .sheet(isPresented: Binding(get: { exportURL != nil }, set: { if !$0 { exportURL = nil } })) {
             if let exportURL {
                 ShareSheet(items: [exportURL])
@@ -123,8 +128,9 @@ struct TranscriptPanel: View {
                     }
                     Button(SpeechL10n.tr("Stop transcribing"), role: .destructive) { queue.cancel(job) }
                 case .waitingModel:
-                    Text(speech: "Transcription is waiting for a speech model. Download one in Settings › Speech.")
+                    Text(speech: "Transcription is waiting for a speech model")
                         .font(.subheadline)
+                    Button(SpeechL10n.tr("Open settings")) { openSettings = true }
                 case .noSpeech:
                     Text(speech: "No speech found in this recording.")
                         .font(.subheadline)

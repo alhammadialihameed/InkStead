@@ -51,6 +51,7 @@
     <string name="voice_moved">نُقلت إلى %1$s.</string>
     <string name="speech_waiting_model">التفريغ بانتظار نموذج كلام</string>
     <string name="speech_waiting_model_settings">التفريغ بانتظار نموذج كلام. نزّل واحدًا من الإعدادات.</string>
+    <string name="speech_open_settings">افتح الإعدادات</string>
     <string name="speech_failed">فشل التفريغ</string>
     <string name="speech_failed_reason">فشل التفريغ: %1$s</string>
     <string name="speech_language_auto">اكتشاف تلقائي</string>
