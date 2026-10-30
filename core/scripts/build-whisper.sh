@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds whisper.cpp (MIT) as static libraries for the core's `whisper`
+# feature (M5, AUD-08). Needs git, cmake and, per target, Xcode, the
+# Android NDK (ANDROID_NDK_HOME) or the OpenHarmony NDK (OHOS_NDK_HOME).
+#
+# Usage: scripts/build-whisper.sh <rust target>...   (or "host")
+#   e.g. scripts/build-whisper.sh aarch64-apple-ios aarch64-apple-ios-sim
+# Output: target/whisper/<target>/{include,lib} and, for each target, the
+# line that tells build.rs where it is:
+#   export WHISPER_DIR_<target with _>=<core>/target/whisper/<target>
+#
+# Backends: Metal on iPad and iPhone (the shaders are built into the
+# library), NEON on Android and HarmonyOS, the host CPU otherwise. OpenMP is
+# off everywhere, so nothing beyond libc++ needs to ship with the app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+version="${WHISPER_VERSION:-v1.9.5}"
+src="target/whisper/src-$version"
+if [ ! -d "$src" ]; then
+  mkdir -p target/whisper
+  git clone --depth 1 --branch "$version" https://github.com/ggml-org/whisper.cpp "$src"
+fi
+
+common=(
+  -DCMAKE_BUILD_TYPE=Release
+  -DBUILD_SHARED_LIBS=OFF
+  -DWHISPER_BUILD_TESTS=OFF
+  -DWHISPER_BUILD_EXAMPLES=OFF
+  -DWHISPER_BUILD_SERVER=OFF
+  -DWHISPER_SDL2=OFF
+  -DWHISPER_CURL=OFF
+  -DGGML_OPENMP=OFF
+  -DGGML_NATIVE=OFF
+)
+
+[ $# -gt 0 ] || set -- host
+for target in "$@"; do
+  out="$PWD/target/whisper/$target"
+  build="target/whisper/build-$target"
+  extra=()
+  case "$target" in
+    host)
+      extra=(-DGGML_NATIVE=ON)
+      ;;
+    aarch64-apple-ios)
+      extra=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64
+        -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=OFF)
+      ;;
+    aarch64-apple-ios-sim | x86_64-apple-ios)
+      arch=$([ "$target" = x86_64-apple-ios ] && echo x86_64 || echo arm64)
+      extra=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES="$arch"
+        -DCMAKE_OSX_DEPLOYMENT_TARGET=18.0 -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_BLAS=OFF)
+      ;;
+    aarch64-linux-android | x86_64-linux-android | armv7-linux-androideabi)
+      : "${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME to the Android NDK}"
+      case "$target" in
+        aarch64-*) abi=arm64-v8a ;;
+        x86_64-*) abi=x86_64 ;;
+        *) abi=armeabi-v7a ;;
+      esac
+      extra=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+        -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static)
+      ;;
+    aarch64-unknown-linux-ohos)
+      : "${OHOS_NDK_HOME:?set OHOS_NDK_HOME to the OpenHarmony native SDK folder}"
+      extra=(-DCMAKE_TOOLCHAIN_FILE="$OHOS_NDK_HOME/build/cmake/ohos.toolchain.cmake"
+        -DOHOS_ARCH=arm64-v8a -DOHOS_STL=c++_static)
+      ;;
+    *)
+      echo "unknown target $target" >&2
+      exit 1
+      ;;
+  esac
+  cmake -S "$src" -B "$build" "${common[@]}" "${extra[@]}" -DCMAKE_INSTALL_PREFIX="$out"
+  cmake --build "$build" --config Release -j
+  cmake --install "$build" --config Release
+  if [ "$target" = host ]; then
+    echo "export WHISPER_DIR=$out"
+  else
+    echo "export WHISPER_DIR_${target//-/_}=$out"
+  fi
+done
