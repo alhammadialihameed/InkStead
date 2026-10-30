@@ -461,6 +461,8 @@ fun NotebookEditorScreen(
                                             onEditText = sel.objects.singleOrNull()?.takeIf { id ->
                                                 controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
                                             }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
+                                            onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
+                                            editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
                                         ),
                                     )
                                 } else {
@@ -527,6 +529,7 @@ fun NotebookEditorScreen(
         }
         cv?.let { screen ->
             CanvasDialogs(screen) { show(it) }
+            org.inkstead.app.math.MathSheets(screen) { show(it) }
             if (screen.dialog == CanvasDialog.InkBlockScratch) {
                 org.inkstead.app.inkblock.InkBlockScratch(controller.libraryHandle, onBack = { screen.dialog = CanvasDialog.None })
             }
