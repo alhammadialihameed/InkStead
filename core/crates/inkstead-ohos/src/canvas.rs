@@ -295,7 +295,9 @@ impl From<core::objects::ObjectKind> for ObjectKind {
             K::Frame => ObjectKind::Frame,
             K::Connector => ObjectKind::Connector,
             K::Checkbox => ObjectKind::Checkbox,
-            K::Unknown => ObjectKind::Unknown,
+            // M5 formulas and graphs reach the apps as `unknown` with their
+            // `type` in the JSON, so older app code keeps compiling.
+            K::Math | K::Graph | K::Unknown => ObjectKind::Unknown,
         }
     }
 }

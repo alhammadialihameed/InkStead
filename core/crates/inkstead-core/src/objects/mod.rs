@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Page objects (PAG-12 to PAG-21): text boxes, tables, images, stickers,
-//! links, link cards, frames, connectors and checkboxes.
+//! links, link cards, frames, connectors and checkboxes, and since M5
+//! formulas and graphs (AUD-18, AUD-19).
 //!
 //! An object is a JSON object in the `.inkj` `objects` list. Every type
 //! shares the base fields of PAG-19:
 //!
 //! | Field | Meaning |
 //! |---|---|
-//! | `type` | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, or a type from a newer version |
+//! | `type` | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`, or a type from a newer version |
 //! | `id` | `o-<ULID>` |
 //! | `layer` | layer id, `l-main` when missing |
 //! | `z` | order key, shared with the strokes of the layer |
@@ -46,6 +47,12 @@ pub enum ObjectKind {
     Frame,
     Connector,
     Checkbox,
+    /// A formula (AUD-18): `latex`, and `fromStrokes` when it came from
+    /// handwriting.
+    Math,
+    /// A graph (AUD-19): `view`, `series`, `params`; see
+    /// [`crate::math::graph`].
+    Graph,
     /// A type from a newer version: shown as a gray box, kept, can only be
     /// moved.
     Unknown,
@@ -63,6 +70,8 @@ impl ObjectKind {
             "frame" => ObjectKind::Frame,
             "connector" => ObjectKind::Connector,
             "checkbox" => ObjectKind::Checkbox,
+            "math" => ObjectKind::Math,
+            "graph" => ObjectKind::Graph,
             _ => ObjectKind::Unknown,
         }
     }
@@ -78,6 +87,8 @@ impl ObjectKind {
             ObjectKind::Frame => "frame",
             ObjectKind::Connector => "connector",
             ObjectKind::Checkbox => "checkbox",
+            ObjectKind::Math => "math",
+            ObjectKind::Graph => "graph",
             ObjectKind::Unknown => "unknown",
         }
     }
@@ -348,6 +359,19 @@ pub fn normalize_new(obj: &mut ObjectJson) {
         ObjectKind::Image | ObjectKind::Sticker => {
             obj.entry("w").or_insert_with(|| json!(100));
             obj.entry("h").or_insert_with(|| json!(100));
+        }
+        ObjectKind::Math => {
+            obj.entry("latex").or_insert_with(|| json!(""));
+            obj.entry("w").or_insert_with(|| json!(160));
+            obj.entry("h").or_insert_with(|| json!(40));
+        }
+        ObjectKind::Graph => {
+            obj.entry("w").or_insert_with(|| json!(440));
+            obj.entry("h").or_insert_with(|| json!(360));
+            let spec = crate::math::graph::GraphSpec::from_object(obj);
+            for (k, v) in spec.to_fields() {
+                obj.entry(k).or_insert(v);
+            }
         }
         _ => {}
     }
