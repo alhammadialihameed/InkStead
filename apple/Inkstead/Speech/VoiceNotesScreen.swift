@@ -640,6 +640,14 @@ private struct VoiceComposer: View {
                 .focused($typing)
                 .submitLabel(.send)
                 .onSubmit(send)
+                // In a field that grows, the on-screen Return adds a line break and
+                // never submits; it adds the note here, as the hint says.
+                .onChange(of: text) { _, new in
+                    if new.hasSuffix("\n") {
+                        text = String(new.dropLast())
+                        send()
+                    }
+                }
                 .padding(.horizontal, Tokens.Spacing.s3)
                 .padding(.vertical, Tokens.Spacing.s2)
                 .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
