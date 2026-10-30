@@ -1,0 +1,930 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Voice notes (AUD-07): conversations of voice, text and photo messages,
+/// each a Markdown note in `Voice notes/`. The sidebar place on iPad and
+/// the Voice tab on iPhone.
+struct VoiceNotesScreen: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var model: VoiceNotesModel?
+
+    var body: some View {
+        Group {
+            if let model {
+                VoiceConversationView(model: model)
+            } else {
+                PlaceholderScreen(section: .voiceNotes)
+            }
+        }
+        .background(colors.surface)
+        .navigationTitle(LibrarySection.voiceNotes.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: store.backend.map { ObjectIdentifier($0) }) {
+            model = VoiceNotesModel(backend: store.backend)
+            await model?.load()
+        }
+    }
+}
+
+private struct VoiceConversationView: View {
+    @Bindable var model: VoiceNotesModel
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @State private var showsNewConversation = false
+    @State private var newTitle = ""
+    @State private var editing: InkVoiceMessage?
+    @State private var moving: InkVoiceMessage?
+    @State private var deleting: InkVoiceMessage?
+    @State private var showsSpeechSettings = false
+
+    private var queue: SpeechQueue { .shared }
+    private var recorder: VoiceNoteRecorder { .shared }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            chips
+            Divider().overlay(colors.outline)
+            messageList
+            VoiceComposer(model: model)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    newTitle = ""
+                    showsNewConversation = true
+                } label: {
+                    Label { Text(speech: "New conversation") } icon: { Image(systemName: "plus") }
+                }
+                .accessibilityIdentifier("voice.newConversation")
+            }
+        }
+        .alert(Text(speech: "New conversation"), isPresented: $showsNewConversation) {
+            TextField(SpeechL10n.tr("Name"), text: $newTitle)
+            Button(SpeechL10n.tr("Create")) { Task { await model.createConversation(newTitle) } }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(speech: "For example per course or project.")
+        }
+        .confirmationDialog(
+            Text(speech: "Delete this message?"),
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(SpeechL10n.tr("Delete"), role: .destructive) {
+                if let deleting { model.delete(deleting) }
+                deleting = nil
+            }
+        } message: {
+            Text(speech: "Its audio and transcript go to the trash.")
+        }
+        .sheet(item: $editing) { message in
+            EditMessageSheet(message: message) { model.edit(message, text: $0) }
+                .inkThemed()
+        }
+        .sheet(item: $moving) { message in
+            MoveToNoteSheet(model: model, message: message) { path in
+                store.show(SpeechL10n.format("Moved to %@.", LibraryPath.stem(path)))
+            }
+            .inkThemed()
+        }
+        .sheet(isPresented: $showsSpeechSettings) {
+            NavigationStack {
+                SpeechSettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L10n.tr("Done")) { showsSpeechSettings = false }
+                        }
+                    }
+            }
+            .environment(store)
+            .inkThemed()
+        }
+        .onChange(of: queue.revision) { _, _ in Task { await model.load() } }
+        .onChange(of: model.notice) { _, notice in
+            guard let notice else { return }
+            model.notice = nil
+            store.show(notice)
+        }
+        .onChange(of: queue.notice) { _, notice in
+            guard let notice else { return }
+            queue.notice = nil
+            store.show(notice)
+        }
+        .onDisappear { VoicePlayer.shared.stop() }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: model.currentConversation?.isInbox == false
+                ? model.currentConversation?.title ?? "" : SpeechL10n.tr("Inbox"))
+                .font(.reading(.title2, weight: .semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: subtitle)
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.top, Tokens.Spacing.s2)
+    }
+
+    private var subtitle: String {
+        let count = SpeechL10n.format("%lld messages", model.messages.count)
+        let file = SpeechL10n.tr("a Markdown file in Voice notes/")
+        let device = UIDevice.current.userInterfaceIdiom == .pad
+            ? SpeechL10n.tr("transcribed on this iPad") : SpeechL10n.tr("transcribed on this iPhone")
+        return [count, file, device].joined(separator: " · ")
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Tokens.Spacing.s2) {
+                ForEach(model.conversations) { conversation in
+                    let selected = conversation.path == model.current
+                    Button {
+                        Task { await model.select(conversation.path) }
+                    } label: {
+                        Text(verbatim: conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .frame(minHeight: 32)
+                            .background(Capsule().fill(selected ? colors.accentContainer : colors.surfaceRaised))
+                            .overlay(Capsule().strokeBorder(selected ? .clear : colors.outline))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("voice.conversation")
+                }
+            }
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s2)
+        }
+    }
+
+    // MARK: Messages
+
+    private var messageList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: Tokens.Spacing.s3) {
+                    if model.isLoaded, model.messages.isEmpty {
+                        emptyState
+                    }
+                    ForEach(model.days, id: \.day) { day in
+                        Text(verbatim: VoiceNotesModel.dayTitle(day.day))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .padding(.horizontal, Tokens.Spacing.s3)
+                            .padding(.vertical, Tokens.Spacing.s1)
+                            .background(Capsule().fill(colors.surfaceSunken))
+                            .padding(.top, Tokens.Spacing.s2)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(day.messages) { message in
+                            VoiceMessageRow(model: model, message: message, onDownloadModel: { showsSpeechSettings = true })
+                                .id(message.id)
+                                .contextMenu { menu(for: message) }
+                        }
+                    }
+                    Color.clear.frame(height: 1).id("bottom")
+                }
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s3)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: model.messages.count) { old, new in
+                guard new > old else { return }
+                withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short)) {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
+            .onChange(of: model.current) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
+            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            Image(systemName: "mic")
+                .font(.largeTitle)
+                .foregroundStyle(colors.accent)
+            Text(speech: "Say it, and it is written down")
+                .font(.reading(.title3, weight: .semibold))
+                .foregroundStyle(colors.onSurface)
+            Text(speech: "Hold the microphone to record a voice note. It is transcribed on this device; nothing leaves it.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .frame(maxWidth: 360)
+        .padding(.vertical, Tokens.Spacing.s12)
+    }
+
+    @ViewBuilder
+    private func menu(for message: InkVoiceMessage) -> some View {
+        if !message.text.isEmpty {
+            Button {
+                UIPasteboard.general.string = message.text
+            } label: {
+                Label { Text(speech: "Copy text") } icon: { Image(systemName: "doc.on.doc") }
+            }
+        }
+        Button {
+            editing = message
+        } label: {
+            Label {
+                Text(speech: message.kind == .voice ? "Edit transcript" : "Edit")
+            } icon: { Image(systemName: "pencil") }
+        }
+        if message.kind == .voice {
+            Menu {
+                Button(SpeechL10n.tr("Same settings")) { model.transcribeAgain(message) }
+                Divider()
+                ForEach(SpeechSettings.languages.filter { $0 != "auto" }, id: \.self) { code in
+                    Button(SpeechSettings.languageName(code)) { model.transcribeAgain(message, language: code) }
+                }
+            } label: {
+                Label { Text(speech: "Transcribe again") } icon: { Image(systemName: "arrow.clockwise") }
+            }
+        }
+        Button {
+            moving = message
+        } label: {
+            Label { Text(speech: "Move to note") } icon: { Image(systemName: "arrow.right.doc.on.clipboard") }
+        }
+        if !message.text.isEmpty {
+            Button {
+                if model.makeTask(message) { store.show(SpeechL10n.tr("Added to todo.txt.")) }
+            } label: {
+                Label { Text(speech: "Make task") } icon: { Image(systemName: "checkmark.square") }
+            }
+        }
+        Divider()
+        Button(role: .destructive) {
+            deleting = message
+        } label: {
+            Label { Text(speech: "Delete") } icon: { Image(systemName: "trash") }
+        }
+    }
+}
+
+// MARK: - A message
+
+private struct VoiceMessageRow: View {
+    let model: VoiceNotesModel
+    let message: InkVoiceMessage
+    let onDownloadModel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        switch message.kind {
+        case .text:
+            HStack {
+                Spacer(minLength: Tokens.Spacing.s12)
+                VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
+                    Text(verbatim: message.text)
+                        .font(.reading(.body))
+                        .foregroundStyle(colors.onAccentContainer)
+                        .multilineTextAlignment(.leading)
+                        .textSelection(.enabled)
+                    Text(verbatim: VoiceNotesModel.time(message.date))
+                        .font(.caption2)
+                        .foregroundStyle(colors.onAccentContainer.opacity(0.7))
+                }
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.accentContainer))
+            }
+            .accessibilityElement(children: .combine)
+        case .photo:
+            HStack {
+                Spacer(minLength: Tokens.Spacing.s12)
+                VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
+                    if let url = model.fileURL(message.photoPath), let image = UIImage(contentsOfFile: url.path) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 280, maxHeight: 280)
+                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
+                            .accessibilityLabel(Text(speech: "Photo"))
+                    } else {
+                        Label { Text(speech: "Photo not on this device yet") } icon: { Image(systemName: "photo") }
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    if !message.text.isEmpty {
+                        Text(verbatim: message.text).font(.reading(.body))
+                    }
+                    Text(verbatim: VoiceNotesModel.time(message.date))
+                        .font(.caption2)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(Tokens.Spacing.s2)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+            }
+        case .voice:
+            HStack {
+                VoiceBubble(model: model, message: message, onDownloadModel: onDownloadModel)
+                Spacer(minLength: Tokens.Spacing.s8)
+            }
+        }
+    }
+}
+
+private struct VoiceBubble: View {
+    let model: VoiceNotesModel
+    let message: InkVoiceMessage
+    let onDownloadModel: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    private var player: VoicePlayer { .shared }
+    private var url: URL? { model.fileURL(message.audioPath) }
+    private var isCurrent: Bool { player.messageID == message.id }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack(spacing: Tokens.Spacing.s3) {
+                Button {
+                    guard let url else { return }
+                    model.reloadTranscript(message)
+                    player.toggle(message.id, url: url)
+                } label: {
+                    Image(systemName: isCurrent && player.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.onAccent)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(url == nil ? colors.outlineStrong : colors.accent))
+                }
+                .buttonStyle(.plain)
+                .disabled(url == nil)
+                .accessibilityLabel(Text(speech: isCurrent && player.isPlaying ? "Pause" : "Play"))
+                .accessibilityIdentifier("voice.play")
+                bars
+                Text(verbatim: AudioTime.clock(isCurrent && player.positionMs > 0 ? player.positionMs : message.durationMs))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            transcript
+            Text(verbatim: meta)
+                .font(.caption2)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .padding(Tokens.Spacing.s3)
+        .frame(maxWidth: 520, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: SpeechL10n.format("Voice note, %@", AudioTime.clock(message.durationMs))))
+    }
+
+    private var bars: some View {
+        let values = url.flatMap { Waveform.shared.bars(for: message.id, path: $0.path) } ?? Array(repeating: 0.2, count: Waveform.barCount)
+        let progress = isCurrent && message.durationMs > 0 ? Double(player.positionMs) / Double(message.durationMs) : 0
+        return GeometryReader { geo in
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, value in
+                    Capsule()
+                        .fill(Double(index) / Double(values.count) < progress ? colors.accent : colors.outlineStrong.opacity(0.5))
+                        .frame(height: max(3, CGFloat(value) * geo.size.height))
+                }
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture { point in
+                guard let url, message.durationMs > 0, geo.size.width > 0 else { return }
+                let fraction = min(1, max(0, point.x / geo.size.width))
+                player.seek(message.id, url: url, to: UInt64(fraction * Double(message.durationMs)))
+            }
+        }
+        .frame(height: 28)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var transcript: some View {
+        switch message.transcript {
+        case .queued, .running, .paused:
+            HStack(spacing: Tokens.Spacing.s2) {
+                ProgressView().controlSize(.small)
+                Text(speech: UIDevice.current.userInterfaceIdiom == .pad ? "Transcribing on this iPad…" : "Transcribing on this iPhone…")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+        case .waitingModel:
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Text(speech: "Transcription is waiting for a speech model")
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                Button(SpeechL10n.tr("Download a model"), action: onDownloadModel)
+                    .font(.footnote.weight(.semibold))
+            }
+        case .noSpeech:
+            Text(speech: "No speech found")
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+        case .failed:
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                Text(verbatim: message.message.isEmpty ? SpeechL10n.tr("Transcription failed") : SpeechL10n.format("Transcription failed: %@", message.message))
+                    .font(.footnote)
+                    .foregroundStyle(colors.danger)
+                Button(SpeechL10n.tr("Try again")) { model.transcribeAgain(message) }
+                    .font(.footnote.weight(.semibold))
+            }
+        case .done, .notStarted:
+            if let audio = message.audioPath, let words = model.transcripts[audio], !words.cues.isEmpty {
+                TranscriptWords(transcript: words, positionMs: isCurrent ? player.positionMs : nil, font: .reading(.body)) { ms in
+                    if let url { player.seek(message.id, url: url, to: ms) }
+                }
+            } else if !message.text.isEmpty {
+                Text(verbatim: message.text)
+                    .font(.reading(.body))
+                    .foregroundStyle(colors.onSurface)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    private var meta: String {
+        var parts = [VoiceNotesModel.time(message.date)]
+        if !message.lang.isEmpty { parts.append(SpeechSettings.languageName(message.lang)) }
+        if message.transcript == .done { parts.append(SpeechL10n.tr("On device")) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - Words
+
+/// A transcript's words that follow playback: the word spoken now is
+/// highlighted, words under 0.5 confidence get a dotted underline, and a tap
+/// on a word plays from it (AUD-07 point 5, AUD-08).
+struct TranscriptWords: View {
+    let transcript: InkTranscript
+    let positionMs: UInt64?
+    var font: Font = .body
+    let onSeek: (UInt64) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let now = positionMs.flatMap { transcript.position(at: $0) }
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            ForEach(paragraphs, id: \.self) { range in
+                WordFlow(spacing: 4, lineSpacing: 2) {
+                    ForEach(range, id: \.self) { c in
+                        ForEach(Array(transcript.cues[c].words.enumerated()), id: \.offset) { w, word in
+                            let current = now?.cue == c && now?.word == w
+                            Text(verbatim: word.text)
+                                .font(font)
+                                .foregroundStyle(current ? colors.onAccentContainer : colors.onSurface)
+                                .underline(word.lowConfidence, pattern: .dot, color: colors.outlineStrong)
+                                .padding(.horizontal, 1)
+                                .background(RoundedRectangle(cornerRadius: 3).fill(current ? colors.accentContainer : .clear))
+                                .onTapGesture { onSeek(word.atMs) }
+                        }
+                    }
+                }
+                .environment(\.layoutDirection, Self.direction(of: transcript.cues[range.lowerBound].text))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: transcript.text))
+    }
+
+    /// Cue index ranges, one per paragraph.
+    private var paragraphs: [Range<Int>] {
+        var out: [Range<Int>] = []
+        var start = 0
+        for (i, cue) in transcript.cues.enumerated() where i > 0 && cue.newParagraph {
+            out.append(start..<i)
+            start = i
+        }
+        if start < transcript.cues.count { out.append(start..<transcript.cues.count) }
+        return out
+    }
+
+    /// Each paragraph takes the direction of its first strong character (AUD-07).
+    static func direction(of text: String) -> LayoutDirection {
+        for scalar in text.unicodeScalars {
+            switch scalar.properties.generalCategory {
+            case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .otherLetter, .modifierLetter:
+                let v = scalar.value
+                let rtl = (0x0590...0x08FF).contains(v) || (0xFB1D...0xFDFF).contains(v) || (0xFE70...0xFEFF).contains(v)
+                return rtl ? .rightToLeft : .leftToRight
+            default:
+                continue
+            }
+        }
+        return .leftToRight
+    }
+}
+
+/// Lays out words in lines, like text.
+struct WordFlow: Layout {
+    var spacing: CGFloat = 4
+    var lineSpacing: CGFloat = 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                y += line + lineSpacing
+                x = 0
+                line = 0
+            }
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            line = max(line, size.height)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + line)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += line + lineSpacing
+                x = bounds.minX
+                line = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            line = max(line, size.height)
+        }
+    }
+}
+
+// MARK: - Composer
+
+private struct VoiceComposer: View {
+    let model: VoiceNotesModel
+
+    @Environment(\.inkColors) private var colors
+    @Environment(\.openURL) private var openURL
+    @State private var text = ""
+    @State private var photo: PhotosPickerItem?
+    @State private var drag: CGSize = .zero
+    @State private var pressStarted: Date?
+    @State private var showsPermissionAlert = false
+    @State private var showsCamera = false
+    @FocusState private var typing: Bool
+
+    private var recorder: VoiceNoteRecorder { .shared }
+    private var settings: SpeechSettings { .shared }
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.s2) {
+            if recorder.isRecording, recorder.conversation == model.current {
+                recordingBar
+            } else {
+                inputRow
+            }
+            micButton
+            Text(speech: settings.recordMode == .hold ? "Hold to talk · tap to lock" : "Tap to talk · tap again to send")
+                .font(.caption)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .padding(.horizontal, Tokens.Spacing.s4)
+        .padding(.top, Tokens.Spacing.s2)
+        .padding(.bottom, Tokens.Spacing.s3)
+        .background(colors.surface)
+        .overlay(alignment: .top) { Divider().overlay(colors.outline) }
+        .alert(Text(audio: "Microphone access is off"), isPresented: $showsPermissionAlert) {
+            Button(AudioL10n.tr("Open Settings")) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button(L10n.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(speech: "Inkstead needs the microphone to record voice notes. You can turn it on in Settings.")
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+                let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+                model.addPhoto(data, ext: ext == "jpeg" ? "jpg" : ext)
+            }
+        }
+        .fullScreenCover(isPresented: $showsCamera) {
+            CameraPicker { data in
+                showsCamera = false
+                if let data { model.addPhoto(data, ext: "jpg") }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private var inputRow: some View {
+        HStack(spacing: Tokens.Spacing.s2) {
+            TextField(SpeechL10n.tr("Type a note, Enter to add"), text: $text, axis: .vertical)
+                .lineLimit(1...4)
+                .focused($typing)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+                .accessibilityIdentifier("voice.text")
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(action: send) {
+                    Image(systemName: "arrow.up")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colors.onAccent)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(colors.accent))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(speech: "Add note"))
+            }
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { showsCamera = true } label: {
+                    Image(systemName: "camera")
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                }
+                .accessibilityLabel(Text(speech: "Take a photo"))
+            }
+            PhotosPicker(selection: $photo, matching: .images) {
+                Image(systemName: "photo")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+            }
+            .accessibilityLabel(Text(speech: "Add a photo"))
+        }
+        .foregroundStyle(colors.onSurface)
+    }
+
+    private func send() {
+        model.addText(text)
+        text = ""
+    }
+
+    private var recordingBar: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Circle().fill(colors.danger).frame(width: 10, height: 10)
+            Text(verbatim: AudioTime.clock(recorder.elapsedMs))
+                .font(.body.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(colors.onSurface)
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(Array(recorder.levels.enumerated()), id: \.offset) { _, level in
+                    Capsule()
+                        .fill(colors.accent)
+                        .frame(width: 3, height: max(3, CGFloat(level) * 24))
+                }
+            }
+            .frame(height: 24)
+            .accessibilityHidden(true)
+            Spacer(minLength: 0)
+            if recorder.isLocked {
+                Button(role: .destructive) { recorder.cancel() } label: {
+                    Text(speech: "Cancel")
+                }
+                .accessibilityIdentifier("voice.cancel")
+            } else {
+                Label { Text(speech: "Slide left to cancel") } icon: { Image(systemName: "chevron.left") }
+                    .font(.footnote)
+                    .foregroundStyle(drag.width < -60 ? colors.danger : colors.onSurfaceMuted)
+                Image(systemName: "lock")
+                    .foregroundStyle(drag.height < -40 ? colors.accent : colors.onSurfaceMuted)
+                    .accessibilityLabel(Text(speech: "Slide up to lock"))
+            }
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(minHeight: 44)
+        .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(speech: "Recording a voice note"))
+    }
+
+    private var micButton: some View {
+        let recording = recorder.isRecording && recorder.conversation == model.current
+        return ZStack {
+            Circle()
+                .fill(recording ? colors.danger : colors.accent)
+                .frame(width: 64, height: 64)
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+            Image(systemName: recording && recorder.isLocked ? "arrow.up" : "mic.fill")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(recording ? colors.onDanger : colors.onAccent)
+        }
+        .scaleEffect(recording && !recorder.isLocked ? 1.15 : 1)
+        .offset(x: recording && !recorder.isLocked ? min(0, drag.width) : 0)
+        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.short), value: recording)
+        .gesture(pressGesture)
+        .accessibilityElement()
+        .accessibilityLabel(Text(speech: recording ? "Send voice note" : "Record a voice note"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { accessibilityTap() }
+        .accessibilityIdentifier("voice.mic")
+    }
+
+    /// Hold to talk, release to send; slide left to cancel, up to lock. A
+    /// short tap starts a locked recording (AUD-07 points 2 and 3).
+    private var pressGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if pressStarted == nil {
+                    pressStarted = Date()
+                    typing = false
+                    if recorder.isRecording {
+                        return
+                    }
+                    Task { await start(locked: settings.recordMode == .tap) }
+                }
+                guard recorder.isRecording, !recorder.isLocked else { return }
+                drag = value.translation
+                if value.translation.width < -110 {
+                    recorder.cancel()
+                    drag = .zero
+                } else if value.translation.height < -70 {
+                    recorder.isLocked = true
+                    drag = .zero
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                }
+            }
+            .onEnded { _ in
+                let held = pressStarted.map { Date().timeIntervalSince($0) } ?? 0
+                pressStarted = nil
+                drag = .zero
+                guard recorder.isRecording else { return }
+                if recorder.isLocked {
+                    // A tap on the button of a locked recording sends it,
+                    // unless this press is the one that started it.
+                    if held < 0.3, recorder.elapsedMs > 400 { Task { await finish() } }
+                    return
+                }
+                if held < 0.3 {
+                    recorder.isLocked = true
+                } else {
+                    Task { await finish() }
+                }
+            }
+    }
+
+    private func accessibilityTap() {
+        if recorder.isRecording {
+            Task { await finish() }
+        } else {
+            Task { await start(locked: true) }
+        }
+    }
+
+    @MainActor
+    private func start(locked: Bool) async {
+        switch await recorder.start(library: model.library, conversation: model.current, locked: locked) {
+        case nil:
+            // The finger came up before the microphone was ready: a tap,
+            // which starts a locked recording.
+            if pressStarted == nil { recorder.isLocked = true }
+        case .denied: showsPermissionAlert = true
+        case .busy: model.notice = SpeechL10n.tr("A notebook is recording. Stop it first.")
+        case .failed(let message): model.notice = message
+        }
+    }
+
+    @MainActor
+    private func finish() async {
+        guard let result = await recorder.finish() else { return }
+        switch result {
+        case .success(let message?): model.appendSent(message)
+        case .success(nil): model.notice = SpeechL10n.tr("Too short. Hold the button while you talk.")
+        case .failure(let error): model.notice = error.userMessage
+        }
+    }
+}
+
+/// The camera, for a photo message.
+private struct CameraPicker: UIViewControllerRepresentable {
+    let onDone: (Data?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onDone: (Data?) -> Void
+
+        init(onDone: @escaping (Data?) -> Void) { self.onDone = onDone }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onDone((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.85))
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            onDone(nil)
+        }
+    }
+}
+
+// MARK: - Sheets
+
+private struct EditMessageSheet: View {
+    let message: InkVoiceMessage
+    let onSave: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .font(.reading(.body))
+                .padding(Tokens.Spacing.s3)
+                .navigationTitle(Text(speech: message.kind == .voice ? "Edit transcript" : "Edit"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L10n.tr("Cancel")) { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(SpeechL10n.tr("Save")) {
+                            onSave(text)
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        .onAppear { text = message.text }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private struct MoveToNoteSheet: View {
+    let model: VoiceNotesModel
+    let message: InkVoiceMessage
+    let onMoved: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var notes: [LibraryEntry] = []
+    @State private var title = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField(SpeechL10n.tr("Name of the new note"), text: $title)
+                    Button(SpeechL10n.tr("Move to a new note")) { move(to: nil) }
+                } header: {
+                    Text(speech: "New note")
+                }
+                if !notes.isEmpty {
+                    Section {
+                        ForEach(notes) { note in
+                            Button { move(to: note.path) } label: {
+                                Label { Text(verbatim: note.name) } icon: { Image(systemName: "doc.text") }
+                            }
+                        }
+                    } header: {
+                        Text(speech: "Recent notes")
+                    } footer: {
+                        Text(speech: "The audio and its transcript are added to the end of the note.")
+                    }
+                }
+            }
+            .navigationTitle(Text(speech: "Move to note"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.tr("Cancel")) { dismiss() }
+                }
+            }
+        }
+        .onAppear {
+            notes = model.recentNotes()
+            title = message.heading
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func move(to path: String?) {
+        if let moved = model.move(message, to: path, newTitle: title) { onMoved(moved) }
+        dismiss()
+    }
+}
