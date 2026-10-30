@@ -134,7 +134,7 @@ object MathActions {
         val math = SearchMathBridge.math ?: return
         val (x, y) = screen.viewCentre()
         val o = screen.canvas.addObjectJson(math.graphObjectJson(exprs, x - 220f, y - 180f, MathPrefs.settings)) ?: return
-        screen.math = MathRequest.Graph(o.id)
+        screen.math = MathRequest.Graph(o.id, new = true)
     }
 }
 
@@ -147,7 +147,11 @@ fun MathSheets(screen: CanvasScreenState, show: (String) -> Unit) {
     val math = SearchMathBridge.math ?: return
     when (val request = screen.math) {
         null -> Unit
-        is MathRequest.Graph -> GraphSheet(screen, math, request.id, onClose = { screen.math = null })
+        is MathRequest.Graph -> GraphSheet(screen, math, request.id, onClose = { saved ->
+            // Cancel on a graph made for this sheet: no empty graph stays on the page.
+            if (request.new && !saved) screen.canvas.removeObject(request.id)
+            screen.math = null
+        })
         else -> MathSheet(screen, math, request, show, onClose = { screen.math = null })
     }
 }
@@ -400,11 +404,11 @@ private fun SettingsRow(settings: MathSettings, onChange: (MathSettings) -> Unit
  * Nothing changes on the page until Save.
  */
 @Composable
-private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String, onClose: () -> Unit) {
+private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String, onClose: (saved: Boolean) -> Unit) {
     val ink = LocalInkColors.current
     val start = remember(id) { screen.canvas.editor.scene.objectOf(id) }
     if (start == null) {
-        LaunchedEffect(id) { onClose() }
+        LaunchedEffect(id) { onClose(false) }
         return
     }
     val base = remember(id) { Json.obj(start.json).filterKeys { it != "view" && it != "series" && it != "params" } }
@@ -428,13 +432,13 @@ private fun GraphSheet(screen: CanvasScreenState, math: MathSupport, id: String,
         return "(" + math.formatNumber(p.x, settings) + between + math.formatNumber(p.y, settings) + ")"
     }
 
-    SheetFrame("graphSheet", onClose) {
+    SheetFrame("graphSheet", { onClose(false) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.math_graph), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-            TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = { onClose(false) }) { Text(stringResource(R.string.cancel)) }
             Button(onClick = {
                 screen.canvas.updateObject(id, *fields.patch().toList().toTypedArray())
-                onClose()
+                onClose(true)
             }, modifier = Modifier.testTag("graphSave")) { Text(stringResource(R.string.math_save_graph)) }
         }
         val features = if (showFeatures) runCatching { math.features(json, settings) }.getOrDefault(emptyList()) else emptyList()
