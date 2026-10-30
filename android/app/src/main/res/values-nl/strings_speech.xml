@@ -51,6 +51,7 @@
     <string name="voice_moved">Verplaatst naar %1$s.</string>
     <string name="speech_waiting_model">Uitschrijven wacht op een spraakmodel</string>
     <string name="speech_waiting_model_settings">Uitschrijven wacht op een spraakmodel. Download er een in Instellingen.</string>
+    <string name="speech_open_settings">Instellingen openen</string>
     <string name="speech_failed">Uitschrijven mislukt</string>
     <string name="speech_failed_reason">Uitschrijven mislukt: %1$s</string>
     <string name="speech_language_auto">Automatisch herkennen</string>

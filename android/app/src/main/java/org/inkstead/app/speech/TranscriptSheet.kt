@@ -62,6 +62,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.PageChange
+import org.inkstead.app.ui.SettingsRequests
 import java.io.File
 
 /**
@@ -258,7 +259,12 @@ private fun Status(job: SpeechJob?, transcript: Transcript?, heldBack: Boolean, 
             if (heldBack) Text(stringResource(R.string.transcript_held_back), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             TextButton(onClick = { onStop(job) }) { Text(stringResource(R.string.transcript_stop), color = ink.danger) }
         }
-        job?.state == SpeechJobState.WaitingModel -> Text(stringResource(R.string.speech_waiting_model_settings), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, modifier = Modifier.padding(vertical = Spacing.s2))
+        job?.state == SpeechJobState.WaitingModel -> Column(Modifier.padding(vertical = Spacing.s2)) {
+            Text(stringResource(R.string.speech_waiting_model_settings), style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+            TextButton(onClick = { SettingsRequests.open() }, modifier = Modifier.testTag("transcriptOpenSettings")) {
+                Text(stringResource(R.string.speech_open_settings))
+            }
+        }
         job?.state == SpeechJobState.NoSpeech -> Text(stringResource(R.string.transcript_no_speech), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(vertical = Spacing.s2))
         job != null && job.state == SpeechJobState.Failed -> Column(Modifier.padding(vertical = Spacing.s2)) {
             Text(
