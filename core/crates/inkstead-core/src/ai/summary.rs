@@ -84,6 +84,13 @@ fn reduce_prompt(format: SummaryFormat, language: &str) -> String {
     )
 }
 
+/// Sends one request: messages, the longest answer, and whether the
+/// answer streams to the app.
+pub type SendFn<'a> = dyn FnMut(Vec<ChatMessage>, u32, bool) -> Result<ChatReply, AiError> + 'a;
+
+/// What a summary ends with: the text, how it ended, tokens in and out.
+pub type Summarized = (String, Finish, u32, u32);
+
 /// Runs a summary of `items` with `send(messages, max_tokens, stream)`.
 /// Text that fits `budget` tokens is summarized at once; longer text is
 /// summarized per chunk first, then the summaries are combined, as often
@@ -93,9 +100,9 @@ pub fn summarize(
     format: SummaryFormat,
     language: &str,
     budget: u32,
-    send: &mut dyn FnMut(Vec<ChatMessage>, u32, bool) -> Result<ChatReply, AiError>,
+    send: &mut SendFn<'_>,
     phase: &mut dyn FnMut(u32, u32),
-) -> Result<(String, Finish, u32, u32), AiError> {
+) -> Result<Summarized, AiError> {
     let total: u32 = items.iter().map(|i| i.tokens + 12).sum();
     let mut tin = 0;
     let mut tout = 0;
@@ -235,6 +242,11 @@ pub fn summary_markdown(outcome: &Outcome, title: &str, date: &str, links: bool)
         out.push('\n');
     }
     out
+}
+
+/// Today's local date, `2026-10-25`, for the provenance comment.
+pub fn today() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
 /// Where "Insert" puts the summary in a note: after the front matter and

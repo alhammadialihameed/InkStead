@@ -203,6 +203,44 @@ pub enum AskScope {
     Library,
 }
 
+impl AskScope {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AskScope::Note => "note",
+            AskScope::Folder => "folder",
+            AskScope::Library => "library",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "note" => AskScope::Note,
+            "folder" => AskScope::Folder,
+            "library" => AskScope::Library,
+            _ => return None,
+        })
+    }
+}
+
+impl ConsentMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ConsentMode::Request => "request",
+            ConsentMode::Session => "session",
+            ConsentMode::Note => "note",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "request" => ConsentMode::Request,
+            "session" => ConsentMode::Session,
+            "note" => ConsentMode::Note,
+            _ => return None,
+        })
+    }
+}
+
 fn yes() -> bool {
     true
 }
