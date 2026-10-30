@@ -49,6 +49,10 @@ struct MoreToolsView: View {
                     tile(icon: .sticker, title: CanvasL10n.tr("Sticker"), id: "insert.sticker") { model.canvasSheet = .stickers }
                     tile(icon: .table, title: CanvasL10n.tr("Table"), id: "insert.table") { model.addTable() }
                     tile(icon: .checkbox, title: CanvasL10n.tr("Checkbox"), id: "insert.checkbox") { model.addCheckbox() }
+                    tile(icon: .text, title: MathL10n.tr("Formula"), id: "insert.formula", symbol: "function") { model.canvasSheet = .math(.typed) }
+                    tile(icon: .shapes, title: MathL10n.tr("Graph"), id: "insert.graph", symbol: "chart.xyaxis.line") {
+                        if let graph = model.insertGraph([]) { model.canvasSheet = .graph(graph.id) }
+                    }
                     if model.currentPage?.isWhiteboard == true {
                         tile(icon: .shapes, title: CanvasL10n.tr("Frame"), id: "insert.frame", symbol: "rectangle.dashed") { model.addFrame() }
                     }
