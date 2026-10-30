@@ -160,7 +160,7 @@ export struct VoiceNotesView {
           .padding(Spacing.s8)
           .justifyContent(FlexAlign.Center)
         } else {
-          List({ space: Spacing.s3, scroller: this.scroller }) {
+          List({ space: Spacing.s3, scroller: this.scroller, initialIndex: Math.max(0, this.days.length - 1) }) {
             ForEach(this.days, (d: DayGroup) => {
               ListItemGroup({ header: this.dayHeader(d) }) {
                 ForEach(d.messages, (m: VoiceMessage) => {
@@ -174,7 +174,6 @@ export struct VoiceNotesView {
           .layoutWeight(1)
           .width('100%')
           .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
-          .initialIndex(Math.max(0, this.days.length - 1))
         }
         this.composer()
       }
