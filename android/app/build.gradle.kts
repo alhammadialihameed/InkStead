@@ -105,6 +105,17 @@ val hasSearchMathBindings: Boolean = hasCoreBindings && providers
         }
     } == true
 
+/**
+ * True when the bindings also carry the M5 AI API (engines, summaries, questions, consent and
+ * the AI log). NativeAi then compiles; without it the app has no AI (AiBridge.support is null).
+ */
+val hasAiBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("aiAssistant", "prepareSummary", "prepareAsk", "aiKeyId").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
 
 /**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
@@ -186,6 +197,8 @@ android {
             if (hasSpeechBindings) kotlin.directories += "src/nativespeech/kotlin"
             // NativeSourceSearch and NativeMath adapt the M5 search and math API (SearchMathBridge).
             if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
+            // NativeAi adapts the M5 AI API (AiBridge loads it by name).
+            if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
