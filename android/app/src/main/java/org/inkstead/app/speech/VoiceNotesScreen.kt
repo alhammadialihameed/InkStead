@@ -69,6 +69,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -664,6 +670,13 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         }
     }
 
+    fun sendText() {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        text = ""
+        scope.launch { state.io { addVoiceText(state.current, t) }; state.load() }
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -679,14 +692,17 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     placeholder = { Text(stringResource(R.string.voice_type_hint)) },
                     maxLines = 4,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = {
-                        val t = text.trim()
-                        if (t.isNotEmpty()) {
-                            text = ""
-                            scope.launch { state.io { addVoiceText(state.current, t) }; state.load() }
+                    keyboardActions = KeyboardActions(onSend = { sendText() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        // A hardware Enter adds the note, as the hint says; Shift+Enter starts a
+                        // new line. Both halves of the key press stay in the field.
+                        .onPreviewKeyEvent { e ->
+                            if ((e.key != Key.Enter && e.key != Key.NumPadEnter) || e.isShiftPressed) return@onPreviewKeyEvent false
+                            if (e.type == KeyEventType.KeyDown) sendText()
+                            true
                         }
-                    }),
-                    modifier = Modifier.weight(1f).testTag("voiceText"),
+                        .testTag("voiceText"),
                 )
                 IconButton(onClick = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                     Icon(painterResource(R.drawable.ic_image), contentDescription = stringResource(R.string.voice_add_photo), tint = ink.onSurface)
