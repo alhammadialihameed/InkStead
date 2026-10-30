@@ -61,6 +61,14 @@ class NotebookAudio(
     /** The player capsule is open (taps on stamped ink play); otherwise the small pill shows. */
     var panelOpen by mutableStateOf(true)
     var optionsOpen by mutableStateOf(false)
+
+    /** M5: the transcript sheet of the selected recording (AUD-11). */
+    var transcriptOpen by mutableStateOf(false)
+
+    /** The speech side of the library; null without the native speech API. */
+    val speech: org.inkstead.app.speech.SpeechLibrary? by lazy {
+        runCatching { org.inkstead.app.speech.SpeechBridge.support?.library(controller.library) }.getOrNull()
+    }
     var listOpen by mutableStateOf(false)
     var recCardOpen by mutableStateOf(false)
     var menu by mutableStateOf<StrokeMenu?>(null)
@@ -138,6 +146,13 @@ class NotebookAudio(
             else -> show(context.getString(R.string.audio_stop_failed))
         }
         if (rec != null) selectedId = rec.id
+        // M5: transcribe it on this device when the settings say so (AUD-08).
+        val speechPrefs = org.inkstead.app.speech.SpeechPrefs(context).load()
+        val lib = speech
+        if (rec != null && lib != null && speechPrefs.afterRecording && speechPrefs.whenToRun != org.inkstead.app.speech.TranscribeWhen.Manual) {
+            org.inkstead.app.speech.SpeechQueue.attach(context, lib)
+            org.inkstead.app.speech.SpeechQueue.queue(org.inkstead.app.speech.audioLibraryPath(controller.notebookPath, rec), speechPrefs.jobOptions(), user = false)
+        }
     }
 
     // Playback

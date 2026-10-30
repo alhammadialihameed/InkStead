@@ -452,7 +452,8 @@ object CanvasPainter {
             ObjectKind.Link, ObjectKind.LinkCard -> drawLink(canvas, o, m)
             ObjectKind.Frame -> drawFrame(canvas, o, m, scale)
             ObjectKind.Connector -> drawConnector(canvas, o, m)
-            ObjectKind.Unknown -> drawUnknown(canvas, o, scale)
+            // Formulas and graphs (M5) come from the canvas API as unknown kinds.
+            ObjectKind.Unknown -> if (!MathPainter.draw(canvas, o, m, scale)) drawUnknown(canvas, o, scale)
         }
         if (o.locked) drawLockBadge(canvas, o, scale, density)
         if (rotated) canvas.restore()

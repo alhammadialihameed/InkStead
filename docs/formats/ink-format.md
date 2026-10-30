@@ -182,16 +182,17 @@ A shape type this core does not know is drawn from its points.
 | Field | Type | Meaning |
 |---|---|---|
 | `audio` | object | `{ "rec": "r_<ULID>", "at": 754120 }`: the stroke was drawn while recording `rec` of this notebook (AUD-01). `at` is the time of the first point in ms within the recording, pauses left out; point times stay relative to the stroke start. |
+| `source` | object | On a text box taken from a transcript (AUD-11, "Insert as text box"): `{ "rec": "r_<ULID>", "fromMs": 754120, "toMs": 761800 }`, the recording and the stretch the text was said in. Written by the apps; readers that do not know it keep it. |
 
 Text boxes, shapes and other objects added while recording get the same field. Strokes and objects without it are written exactly as before. Moving, scaling or recoloring keeps it; the pieces of a precise erase and "Convert to shape" keep the original's. In the page document a stroke's `audio` is part of its `extra` value and an object's is its own key. Recordings are described in [audio-format.md](audio-format.md).
 
 ## Objects
 
-`objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21). Every object has these base fields:
+`objects` holds text boxes, tables, images, stickers, links, link cards, frames, connectors and checkboxes (PAG-12 to PAG-21), and since M5 formulas and graphs (AUD-18, AUD-19). Every object has these base fields:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `type` | string | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`. Another type (from a newer version) is shown as a gray box, kept unchanged, and can only be moved. |
+| `type` | string | `text`, `table`, `image`, `sticker`, `link`, `linkcard`, `frame`, `connector`, `checkbox`, `math`, `graph`. Another type (from a newer version) is shown as a gray box, kept unchanged, and can only be moved. |
 | `id` | string | `o-<ULID>`. A reader adds an id to an object that has none. |
 | `layer` | string | Layer id. Missing reads as `l-main`. |
 | `z` | string | Order key, shared with the strokes of the layer. |
@@ -211,6 +212,8 @@ Fields per type:
 - `frame` (whiteboards): `title`. Exported and presented as a page of its own.
 - `connector`: `from` and `to`, each `{ "object": "<id>", "anchor": "<name>" }` (anchors `top`, `right`, `bottom`, `left`, `topLeft`, `topRight`, `bottomRight`, `bottomLeft`, `center`; the object may also be a shape stroke) or `{ "point": [x, y] }`; `route` (`straight`, `elbow`, `curved`), `radius`, `heads`, `waypoints`, `label` and `style` `{ color, width }`. The route is computed from the ends whenever either end moves.
 - `checkbox`: `checked`, `size`.
+- `math` (M5): `latex`, the formula, and `fromStrokes`, the ids of the handwritten strokes it was read from (they stay on the page). New formulas are 160 by 40 pt. The page SVG and the PDF export show the formula as one line of text (`3/4 + 2⁵`); the apps render the LaTeX.
+- `graph` (M5): `view` `{ xmin, xmax, ymin, ymax, grid, equal }` (`ymin` and `ymax` are a number or `"auto"`; `equal` is equal x and y scale, off when missing), `series` `[{ expr, color, style, tmin, tmax }]` and `params` `{ name: { value, min, max } }`. `expr` is `y = f(x)` (or just `f(x)`), `x = c`, `(x(t), y(t))` with optional `tmin` and `tmax`, or points (`(1, 2), (3, 5)`, or one `x y` pair per line); typed or LaTeX. `style` is `solid`, `dashed` or `dotted`. Every other letter in a series is a parameter with a slider in `params`. New graphs are 440 by 360 pt, x from -10 to 10, y automatic, grid on. The core samples the series (see `core/crates/inkstead-core/src/math/graph.rs`) and the page SVG and PDF export contain the graph as paths.
 
 Assets are files in the notebook folder, `Name.ink/assets/<first 16 hex digits of the SHA-256>.<ext>`: the same bytes are stored once, however many objects use them. A missing asset (still on its way from another device) is drawn as a gray box.
 

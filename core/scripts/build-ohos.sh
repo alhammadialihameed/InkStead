@@ -24,7 +24,16 @@ export AR_aarch64_unknown_linux_ohos="$llvm/llvm-ar"
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$llvm/clang"
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS="-Clink-arg=--target=$target -Clink-arg=--sysroot=$sysroot"
 
-cargo build -p inkstead-ohos $flag --target "$target"
+# INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
+features=()
+if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+  # A failed whisper.cpp build stops here instead of later in build.rs.
+  whisper_env="$(scripts/build-whisper.sh "$target")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
+  features=(--features whisper)
+fi
+
+cargo build -p inkstead-ohos $flag --target "$target" ${features[@]+"${features[@]}"}
 mkdir -p "$libs/arm64-v8a"
 cp "target/$target/$profile/libinkstead_ohos.so" "$libs/arm64-v8a/"
 echo "Wrote $libs/arm64-v8a/libinkstead_ohos.so"

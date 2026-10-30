@@ -90,7 +90,6 @@ import org.inkstead.app.library.Handoff
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
-import org.inkstead.app.library.SearchHit
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncedSettings
 import org.inkstead.app.markdown.MarkdownEditorScreen
@@ -214,7 +213,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // every recreated activity. Sync pauses in the background and resumes, with a rescan of the
     // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
     // rotation change (a new activity) leaves sync running.
-    LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository) }
+    LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository, context.applicationContext) }
     // Recordings repaired at launch (AUD-01): say which ones.
     val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
     LaunchedEffect(repaired) {
@@ -293,6 +292,33 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             runCatching { repository.io { item(path) } }
                 .onSuccess { open(it, line) }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+        }
+    }
+
+    /**
+     * Opens a search hit where it was found (AUD-14): a notebook page with the matched words
+     * marked, a recording two seconds before the word, a PDF page, or a note's line.
+     */
+    fun openSearchHit(hit: org.inkstead.app.search.SourceHit) {
+        when (val target = org.inkstead.app.search.SearchTarget.of(hit)) {
+            is org.inkstead.app.search.SearchTarget.Path -> openPath(target.path, target.line)
+            is org.inkstead.app.search.SearchTarget.NotebookPage -> {
+                org.inkstead.app.search.SearchMarks.set(target.pageId, target.boxes)
+                scope.launch {
+                    runCatching { repository.io { item(target.path) } }
+                        .onSuccess { item ->
+                            val id = item.notebookId
+                            if (id != null) docCode = OpenDoc.Notebook(id, item.path, target.pageId).encode() else open(item)
+                        }
+                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
+                }
+            }
+            is org.inkstead.app.search.SearchTarget.Recording -> {
+                org.inkstead.app.audio.PendingPlayback.link = org.inkstead.app.audio.TimeLink(
+                    target.notebook, target.rec, "m4a", target.atMs, "${target.notebook}/audio/${target.rec}.m4a",
+                )
+                openPath(target.notebook)
+            }
         }
     }
 
@@ -462,7 +488,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
                 snackbar = snackbar,
                 search = search,
                 onOpen = { open(it) },
-                onOpenHit = { hit -> openPath(hit.path, hit.line) },
+                onOpenHit = { hit -> openSearchHit(hit) },
                 onPlace = ::go,
             )
             val handoff = repository.handoff
@@ -560,7 +586,7 @@ private fun PlaceContent(
     snackbar: SnackbarHostState,
     search: SearchState,
     onOpen: (LibraryItem) -> Unit,
-    onOpenHit: (SearchHit) -> Unit,
+    onOpenHit: (org.inkstead.app.search.SourceHit) -> Unit,
     onPlace: (Place) -> Unit,
 ) {
     when (place) {
@@ -578,7 +604,11 @@ private fun PlaceContent(
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
         Place.Pinned -> EmptyState(stringResource(R.string.empty_pinned))
-        Place.VoiceNotes, Place.Study -> PlaceholderScreen()
+        Place.VoiceNotes -> {
+            val scope = rememberCoroutineScope()
+            org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
+        }
+        Place.Study -> PlaceholderScreen()
         Place.Tasks, is Place.Knowledge -> org.inkstead.app.knowledge.KnowledgePlaceContent(repository, place) { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) }
     }
 }
@@ -749,6 +779,8 @@ private fun PhoneFrame(
                 when (selected) {
                     PhoneTab.Notes -> content()
                     PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
+                    // M5: voice notes (AUD-07).
+                    PhoneTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(LocalInkRepository.current ?: return@Box) { text -> scope.launch { snackbar.showSnackbar(text) } }
                     else -> PlaceholderScreen()
                 }
             }

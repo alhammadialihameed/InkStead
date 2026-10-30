@@ -125,6 +125,18 @@ struct AudioPlayerBar: View {
 
     private var trailing: some View {
         HStack(spacing: 6) {
+            if model.speechLibrary != nil {
+                Button { model.toggleTranscript() } label: {
+                    Image(systemName: "text.quote")
+                        .foregroundStyle(model.audio.showsTranscript ? colors.onAccentContainer : colors.onSurface)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(model.audio.showsTranscript ? colors.accentContainer : .clear))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(speech: "Transcript"))
+                .accessibilityAddTraits(model.audio.showsTranscript ? .isSelected : [])
+                .accessibilityIdentifier("audio.transcript")
+            }
             Button { player.cycleRate() } label: {
                 Text(verbatim: AudioSettings.speedLabel(player.rate))
                     .font(.footnote.weight(.semibold))

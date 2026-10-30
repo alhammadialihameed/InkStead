@@ -55,6 +55,8 @@ chrono = { version = "=0.4.45", default-features = false, features = ["clock", "
 chrono-tz = { version = "=0.10.4", default-features = false, features = ["std"] }
 # M4: spatial index for whiteboards, hit tests and snapping (MIT or Apache-2.0).
 rstar = "=0.13.0"
+# M5 speech: builds the whisper.cpp shim with the `whisper` feature.
+cc = "=1.10.0"
 # M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 
