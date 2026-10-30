@@ -1,0 +1,608 @@
+{
+  "string": [
+    {
+      "name": "ai_30_days",
+      "value": "30 days"
+    },
+    {
+      "name": "ai_90_days",
+      "value": "90 days"
+    },
+    {
+      "name": "ai_about_tokens",
+      "value": "About %d tokens"
+    },
+    {
+      "name": "ai_action_items",
+      "value": "Action items"
+    },
+    {
+      "name": "ai_answered_external",
+      "value": "Answered by your external engine"
+    },
+    {
+      "name": "ai_answered_local",
+      "value": "Answered on this device"
+    },
+    {
+      "name": "ai_api_key",
+      "value": "API key"
+    },
+    {
+      "name": "ai_arabic",
+      "value": "Arabic"
+    },
+    {
+      "name": "ai_ask",
+      "value": "Ask"
+    },
+    {
+      "name": "ai_ask_intro",
+      "value": "Ask about your notes. Answers come only from your notes and show where they come from."
+    },
+    {
+      "name": "ai_ask_note",
+      "value": "Ask about this note"
+    },
+    {
+      "name": "ai_ask_notebook",
+      "value": "Ask about this notebook"
+    },
+    {
+      "name": "ai_ask_notes",
+      "value": "Ask about your notes"
+    },
+    {
+      "name": "ai_ask_question",
+      "value": "Ask a question"
+    },
+    {
+      "name": "ai_audio_seconds",
+      "value": "%d s of audio"
+    },
+    {
+      "name": "ai_base_url",
+      "value": "Base URL, such as https://api.example.com/v1"
+    },
+    {
+      "name": "ai_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "ai_cant_reach",
+      "value": "Can't reach the engine: %s"
+    },
+    {
+      "name": "ai_chat",
+      "value": "Chat"
+    },
+    {
+      "name": "ai_clear_log",
+      "value": "Clear log"
+    },
+    {
+      "name": "ai_clear_log_q",
+      "value": "Clear the AI log on this device?"
+    },
+    {
+      "name": "ai_close",
+      "value": "Close"
+    },
+    {
+      "name": "ai_connection",
+      "value": "Connection"
+    },
+    {
+      "name": "ai_connection_name",
+      "value": "Connection name"
+    },
+    {
+      "name": "ai_consent_external",
+      "value": "Consent for external engines"
+    },
+    {
+      "name": "ai_consent_intro",
+      "value": "This text will be sent to your engine. Nothing leaves the device unless you choose Send."
+    },
+    {
+      "name": "ai_consent_note",
+      "value": "Ask once per note"
+    },
+    {
+      "name": "ai_consent_request",
+      "value": "Ask on every request"
+    },
+    {
+      "name": "ai_consent_session",
+      "value": "Ask once per session"
+    },
+    {
+      "name": "ai_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "ai_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "ai_default_format",
+      "value": "Default format"
+    },
+    {
+      "name": "ai_default_scope",
+      "value": "Default scope"
+    },
+    {
+      "name": "ai_detailed",
+      "value": "Detailed"
+    },
+    {
+      "name": "ai_do_locally",
+      "value": "Do it locally"
+    },
+    {
+      "name": "ai_dutch",
+      "value": "Dutch"
+    },
+    {
+      "name": "ai_engine",
+      "value": "Engine"
+    },
+    {
+      "name": "ai_engine_answered",
+      "value": "The engine answered: %s"
+    },
+    {
+      "name": "ai_engine_footer",
+      "value": "Recording, transcription, recognition and search work offline. Text only leaves the device with your own key or server, after you agree."
+    },
+    {
+      "name": "ai_english",
+      "value": "English"
+    },
+    {
+      "name": "ai_error_status",
+      "value": "Error %s"
+    },
+    {
+      "name": "ai_everything",
+      "value": "Everything"
+    },
+    {
+      "name": "ai_folders",
+      "value": "Folders, separated by commas"
+    },
+    {
+      "name": "ai_format",
+      "value": "Format"
+    },
+    {
+      "name": "ai_gathering",
+      "value": "Gathering the text"
+    },
+    {
+      "name": "ai_http_error",
+      "value": "The engine answered with error %d: %s"
+    },
+    {
+      "name": "ai_http_footer",
+      "value": "Plain http:// works only for servers on your own network."
+    },
+    {
+      "name": "ai_in_parts",
+      "value": "The text is long, so it is summarized in %d parts first."
+    },
+    {
+      "name": "ai_incomplete",
+      "value": "Incomplete"
+    },
+    {
+      "name": "ai_insert",
+      "value": "Insert"
+    },
+    {
+      "name": "ai_insert_new",
+      "value": "Insert as new note"
+    },
+    {
+      "name": "ai_interrupted",
+      "value": "Interrupted"
+    },
+    {
+      "name": "ai_is_off",
+      "value": "AI is off. Choose an engine in Settings › Speech and AI."
+    },
+    {
+      "name": "ai_keep_log",
+      "value": "Keep log for"
+    },
+    {
+      "name": "ai_key_footer",
+      "value": "The key stays in this device's Keychain and never syncs. Enter it on each device."
+    },
+    {
+      "name": "ai_key_footer_device",
+      "value": "The key stays encrypted on this device and never syncs. Enter it on each device."
+    },
+    {
+      "name": "ai_key_points",
+      "value": "Key points"
+    },
+    {
+      "name": "ai_key_saved",
+      "value": "Key saved on this device"
+    },
+    {
+      "name": "ai_keywords_only",
+      "value": "Search by meaning is not ready yet, so this uses keywords only."
+    },
+    {
+      "name": "ai_language_model",
+      "value": "Language model"
+    },
+    {
+      "name": "ai_leaves_device",
+      "value": "Leaves this device"
+    },
+    {
+      "name": "ai_local_hint",
+      "value": "Runs on this device and works offline."
+    },
+    {
+      "name": "ai_local_model",
+      "value": "Local model"
+    },
+    {
+      "name": "ai_local_unavailable",
+      "value": "Not available on this device yet; use your own server or API key."
+    },
+    {
+      "name": "ai_log",
+      "value": "Log"
+    },
+    {
+      "name": "ai_log_empty",
+      "value": "No requests left this device."
+    },
+    {
+      "name": "ai_log_footer",
+      "value": "The log lists every request to an external engine on this device. It does not sync."
+    },
+    {
+      "name": "ai_managed_off",
+      "value": "Your organization turned off external engines on this device."
+    },
+    {
+      "name": "ai_may_charge",
+      "value": "Your provider may charge for these tokens."
+    },
+    {
+      "name": "ai_model_download",
+      "value": "Model download"
+    },
+    {
+      "name": "ai_model_name",
+      "value": "Model name"
+    },
+    {
+      "name": "ai_more",
+      "value": "More"
+    },
+    {
+      "name": "ai_never_send",
+      "value": "Never send to external engines"
+    },
+    {
+      "name": "ai_never_send_footer",
+      "value": "Notes with these tags and notes in these folders never leave the device, not even as a source of an answer."
+    },
+    {
+      "name": "ai_new_chat",
+      "value": "New chat"
+    },
+    {
+      "name": "ai_no_action_items",
+      "value": "No action items found."
+    },
+    {
+      "name": "ai_no_local",
+      "value": "No local model on this device yet, so this can't run locally."
+    },
+    {
+      "name": "ai_no_source",
+      "value": "This answer cites nothing from your notes. Check it before you rely on it."
+    },
+    {
+      "name": "ai_no_summary",
+      "value": "No summary came back."
+    },
+    {
+      "name": "ai_not_in_notes",
+      "value": "Not in your notes."
+    },
+    {
+      "name": "ai_nothing_sent",
+      "value": "Nothing was sent."
+    },
+    {
+      "name": "ai_nothing_to_insert",
+      "value": "Nothing to insert yet"
+    },
+    {
+      "name": "ai_off",
+      "value": "Off"
+    },
+    {
+      "name": "ai_off_hint",
+      "value": "All AI features are hidden."
+    },
+    {
+      "name": "ai_ok",
+      "value": "OK"
+    },
+    {
+      "name": "ai_one_year",
+      "value": "1 year"
+    },
+    {
+      "name": "ai_open_library",
+      "value": "Open a library to set up AI."
+    },
+    {
+      "name": "ai_open_log",
+      "value": "Open log"
+    },
+    {
+      "name": "ai_open_settings",
+      "value": "Open settings"
+    },
+    {
+      "name": "ai_opens_spot",
+      "value": "Opens the spot in your notes"
+    },
+    {
+      "name": "ai_own_key",
+      "value": "Own API key"
+    },
+    {
+      "name": "ai_own_key_hint",
+      "value": "Any provider with your own key. Text is sent only after you agree."
+    },
+    {
+      "name": "ai_own_server",
+      "value": "Own server"
+    },
+    {
+      "name": "ai_own_server_hint",
+      "value": "An OpenAI-compatible server on your own network, such as the llama.cpp server."
+    },
+    {
+      "name": "ai_page_of_name",
+      "value": "%s, page %d"
+    },
+    {
+      "name": "ai_part_of",
+      "value": "Part %d of %d"
+    },
+    {
+      "name": "ai_passages",
+      "value": "Passages"
+    },
+    {
+      "name": "ai_passages_per_question",
+      "value": "Passages per question"
+    },
+    {
+      "name": "ai_pct_stays",
+      "value": "%s stays on this device."
+    },
+    {
+      "name": "ai_privacy",
+      "value": "Privacy"
+    },
+    {
+      "name": "ai_private_left_out",
+      "value": "%d private items stay on this device and are left out."
+    },
+    {
+      "name": "ai_private_local",
+      "value": "Use these notes with the local model"
+    },
+    {
+      "name": "ai_protocol",
+      "value": "Protocol"
+    },
+    {
+      "name": "ai_question",
+      "value": "Question"
+    },
+    {
+      "name": "ai_questions",
+      "value": "Questions"
+    },
+    {
+      "name": "ai_quiz",
+      "value": "Quiz questions"
+    },
+    {
+      "name": "ai_received",
+      "value": "%d received"
+    },
+    {
+      "name": "ai_remove_key",
+      "value": "Remove key"
+    },
+    {
+      "name": "ai_restriction_description",
+      "value": "Notes never leave the device for AI. Local features keep working."
+    },
+    {
+      "name": "ai_restriction_title",
+      "value": "Turn off external AI engines"
+    },
+    {
+      "name": "ai_same_as_source",
+      "value": "Same as source"
+    },
+    {
+      "name": "ai_save_as_note",
+      "value": "Save as note"
+    },
+    {
+      "name": "ai_save_chats",
+      "value": "Save chats automatically"
+    },
+    {
+      "name": "ai_save_key",
+      "value": "Save key"
+    },
+    {
+      "name": "ai_saved_as",
+      "value": "Saved as %s"
+    },
+    {
+      "name": "ai_saved_chats_footer",
+      "value": "Saved chats go to the folder “AI chats” as notes."
+    },
+    {
+      "name": "ai_scope",
+      "value": "Scope"
+    },
+    {
+      "name": "ai_send",
+      "value": "Send"
+    },
+    {
+      "name": "ai_send_q",
+      "value": "Send to your engine?"
+    },
+    {
+      "name": "ai_sent_text",
+      "value": "Sent text"
+    },
+    {
+      "name": "ai_session_footer",
+      "value": "“Once per session” lasts until Inkstead goes to the background."
+    },
+    {
+      "name": "ai_short",
+      "value": "Short"
+    },
+    {
+      "name": "ai_short_text",
+      "value": "This note is short, so a summary adds little."
+    },
+    {
+      "name": "ai_show_refs",
+      "value": "Show source references"
+    },
+    {
+      "name": "ai_show_text",
+      "value": "Show the text"
+    },
+    {
+      "name": "ai_source_n",
+      "value": "Source %d"
+    },
+    {
+      "name": "ai_sources",
+      "value": "Sources"
+    },
+    {
+      "name": "ai_speech_and_ai",
+      "value": "Speech and AI"
+    },
+    {
+      "name": "ai_stop",
+      "value": "Stop"
+    },
+    {
+      "name": "ai_stopped",
+      "value": "Stopped"
+    },
+    {
+      "name": "ai_store_content",
+      "value": "Store content in log"
+    },
+    {
+      "name": "ai_summaries",
+      "value": "Summaries"
+    },
+    {
+      "name": "ai_summarize",
+      "value": "Summarize"
+    },
+    {
+      "name": "ai_summary",
+      "value": "Summary"
+    },
+    {
+      "name": "ai_summary_language",
+      "value": "Summary language"
+    },
+    {
+      "name": "ai_summary_of",
+      "value": "Summary of %s"
+    },
+    {
+      "name": "ai_system_hint",
+      "value": "The model of the operating system. Results may differ per device."
+    },
+    {
+      "name": "ai_system_model",
+      "value": "System model"
+    },
+    {
+      "name": "ai_tags_hint",
+      "value": "Tags, such as #private"
+    },
+    {
+      "name": "ai_test_connection",
+      "value": "Test connection"
+    },
+    {
+      "name": "ai_test_footer",
+      "value": "Sends “Reply with OK” and shows the answer. The request is in the log."
+    },
+    {
+      "name": "ai_this_folder",
+      "value": "This folder"
+    },
+    {
+      "name": "ai_this_note",
+      "value": "This note"
+    },
+    {
+      "name": "ai_tokens",
+      "value": "%d tokens"
+    },
+    {
+      "name": "ai_tokens_sent",
+      "value": "%d tokens sent"
+    },
+    {
+      "name": "ai_transcription",
+      "value": "Transcription"
+    },
+    {
+      "name": "ai_try_again",
+      "value": "Try again"
+    },
+    {
+      "name": "ai_try_locally",
+      "value": "Try locally?"
+    },
+    {
+      "name": "ai_waiting",
+      "value": "Waiting for your answer"
+    },
+    {
+      "name": "ai_went_wrong",
+      "value": "Something went wrong"
+    },
+    {
+      "name": "ai_writing",
+      "value": "Writing the summary"
+    }
+  ]
+}

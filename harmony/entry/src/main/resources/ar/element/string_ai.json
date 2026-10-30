@@ -1,0 +1,608 @@
+{
+  "string": [
+    {
+      "name": "ai_30_days",
+      "value": "30 يومًا"
+    },
+    {
+      "name": "ai_90_days",
+      "value": "90 يومًا"
+    },
+    {
+      "name": "ai_about_tokens",
+      "value": "نحو %d من الرموز"
+    },
+    {
+      "name": "ai_action_items",
+      "value": "مهام للتنفيذ"
+    },
+    {
+      "name": "ai_answered_external",
+      "value": "أجاب محركك الخارجي"
+    },
+    {
+      "name": "ai_answered_local",
+      "value": "أُجيب على هذا الجهاز"
+    },
+    {
+      "name": "ai_api_key",
+      "value": "مفتاح API"
+    },
+    {
+      "name": "ai_arabic",
+      "value": "العربية"
+    },
+    {
+      "name": "ai_ask",
+      "value": "اسأل"
+    },
+    {
+      "name": "ai_ask_intro",
+      "value": "اسأل عن ملاحظاتك. تأتي الإجابات من ملاحظاتك فقط وتُظهر مصدرها."
+    },
+    {
+      "name": "ai_ask_note",
+      "value": "اسأل عن هذه الملاحظة"
+    },
+    {
+      "name": "ai_ask_notebook",
+      "value": "اسأل عن هذا الدفتر"
+    },
+    {
+      "name": "ai_ask_notes",
+      "value": "اسأل عن ملاحظاتك"
+    },
+    {
+      "name": "ai_ask_question",
+      "value": "اطرح سؤالًا"
+    },
+    {
+      "name": "ai_audio_seconds",
+      "value": "صوت: %d ث"
+    },
+    {
+      "name": "ai_base_url",
+      "value": "عنوان URL الأساسي، مثل https://api.example.com/v1"
+    },
+    {
+      "name": "ai_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "ai_cant_reach",
+      "value": "تعذّر الوصول إلى المحرك: %s"
+    },
+    {
+      "name": "ai_chat",
+      "value": "محادثة"
+    },
+    {
+      "name": "ai_clear_log",
+      "value": "مسح السجل"
+    },
+    {
+      "name": "ai_clear_log_q",
+      "value": "هل تريد مسح سجل الذكاء الاصطناعي على هذا الجهاز؟"
+    },
+    {
+      "name": "ai_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "ai_connection",
+      "value": "الاتصال"
+    },
+    {
+      "name": "ai_connection_name",
+      "value": "اسم الاتصال"
+    },
+    {
+      "name": "ai_consent_external",
+      "value": "الموافقة على المحركات الخارجية"
+    },
+    {
+      "name": "ai_consent_intro",
+      "value": "سيُرسل هذا النص إلى محركك. لا يغادر شيء الجهاز ما لم تختر إرسال."
+    },
+    {
+      "name": "ai_consent_note",
+      "value": "اسأل مرة لكل ملاحظة"
+    },
+    {
+      "name": "ai_consent_request",
+      "value": "اسأل عند كل طلب"
+    },
+    {
+      "name": "ai_consent_session",
+      "value": "اسأل مرة لكل جلسة"
+    },
+    {
+      "name": "ai_copied",
+      "value": "تم النسخ"
+    },
+    {
+      "name": "ai_copy",
+      "value": "نسخ"
+    },
+    {
+      "name": "ai_default_format",
+      "value": "الشكل الافتراضي"
+    },
+    {
+      "name": "ai_default_scope",
+      "value": "النطاق الافتراضي"
+    },
+    {
+      "name": "ai_detailed",
+      "value": "مفصّل"
+    },
+    {
+      "name": "ai_do_locally",
+      "value": "نفّذه محليًا"
+    },
+    {
+      "name": "ai_dutch",
+      "value": "الهولندية"
+    },
+    {
+      "name": "ai_engine",
+      "value": "المحرك"
+    },
+    {
+      "name": "ai_engine_answered",
+      "value": "أجاب المحرك: %s"
+    },
+    {
+      "name": "ai_engine_footer",
+      "value": "التسجيل والنسخ والتعرف والبحث تعمل دون اتصال. لا يغادر النص الجهاز إلا بمفتاحك أو خادمك الخاص وبعد موافقتك."
+    },
+    {
+      "name": "ai_english",
+      "value": "الإنجليزية"
+    },
+    {
+      "name": "ai_error_status",
+      "value": "خطأ %s"
+    },
+    {
+      "name": "ai_everything",
+      "value": "كل شيء"
+    },
+    {
+      "name": "ai_folders",
+      "value": "المجلدات، مفصولة بفواصل"
+    },
+    {
+      "name": "ai_format",
+      "value": "الشكل"
+    },
+    {
+      "name": "ai_gathering",
+      "value": "جارٍ جمع النص"
+    },
+    {
+      "name": "ai_http_error",
+      "value": "ردّ المحرك بالخطأ %d: %s"
+    },
+    {
+      "name": "ai_http_footer",
+      "value": "لا يعمل http:// العادي إلا مع الخوادم على شبكتك."
+    },
+    {
+      "name": "ai_in_parts",
+      "value": "النص طويل، لذا يُلخَّص أولًا على أجزاء (%d)."
+    },
+    {
+      "name": "ai_incomplete",
+      "value": "غير مكتمل"
+    },
+    {
+      "name": "ai_insert",
+      "value": "إدراج"
+    },
+    {
+      "name": "ai_insert_new",
+      "value": "أدرج كملاحظة جديدة"
+    },
+    {
+      "name": "ai_interrupted",
+      "value": "توقف قبل الاكتمال"
+    },
+    {
+      "name": "ai_is_off",
+      "value": "الذكاء الاصطناعي متوقف. اختر محركًا من الإعدادات › الكلام والذكاء الاصطناعي."
+    },
+    {
+      "name": "ai_keep_log",
+      "value": "الاحتفاظ بالسجل"
+    },
+    {
+      "name": "ai_key_footer",
+      "value": "يبقى المفتاح في سلسلة مفاتيح هذا الجهاز ولا تتم مزامنته أبدًا. أدخله على كل جهاز."
+    },
+    {
+      "name": "ai_key_footer_device",
+      "value": "يبقى المفتاح مشفّرًا على هذا الجهاز ولا يُزامَن أبدًا. أدخله على كل جهاز."
+    },
+    {
+      "name": "ai_key_points",
+      "value": "النقاط الرئيسية"
+    },
+    {
+      "name": "ai_key_saved",
+      "value": "المفتاح محفوظ على هذا الجهاز"
+    },
+    {
+      "name": "ai_keywords_only",
+      "value": "البحث بالمعنى غير جاهز بعد، لذا تُستخدم الكلمات المفتاحية فقط."
+    },
+    {
+      "name": "ai_language_model",
+      "value": "النموذج اللغوي"
+    },
+    {
+      "name": "ai_leaves_device",
+      "value": "يغادر هذا الجهاز"
+    },
+    {
+      "name": "ai_local_hint",
+      "value": "يعمل على هذا الجهاز ودون اتصال."
+    },
+    {
+      "name": "ai_local_model",
+      "value": "نموذج محلي"
+    },
+    {
+      "name": "ai_local_unavailable",
+      "value": "غير متاح على هذا الجهاز بعد؛ استخدم خادمك أو مفتاح API الخاص بك."
+    },
+    {
+      "name": "ai_log",
+      "value": "السجل"
+    },
+    {
+      "name": "ai_log_empty",
+      "value": "لم يغادر أي طلب هذا الجهاز."
+    },
+    {
+      "name": "ai_log_footer",
+      "value": "يسرد السجل كل طلب إلى محرك خارجي على هذا الجهاز. لا تتم مزامنته."
+    },
+    {
+      "name": "ai_managed_off",
+      "value": "أوقفت مؤسستك المحركات الخارجية على هذا الجهاز."
+    },
+    {
+      "name": "ai_may_charge",
+      "value": "قد يفرض مزودك رسومًا على هذه الرموز."
+    },
+    {
+      "name": "ai_model_download",
+      "value": "تنزيل نموذج"
+    },
+    {
+      "name": "ai_model_name",
+      "value": "اسم النموذج"
+    },
+    {
+      "name": "ai_more",
+      "value": "المزيد"
+    },
+    {
+      "name": "ai_never_send",
+      "value": "لا تُرسل أبدًا إلى المحركات الخارجية"
+    },
+    {
+      "name": "ai_never_send_footer",
+      "value": "لا تغادر الملاحظات ذات هذه الوسوم أو الموجودة في هذه المجلدات الجهاز أبدًا، ولا حتى كمصدر لإجابة."
+    },
+    {
+      "name": "ai_new_chat",
+      "value": "محادثة جديدة"
+    },
+    {
+      "name": "ai_no_action_items",
+      "value": "لم يُعثر على مهام للتنفيذ."
+    },
+    {
+      "name": "ai_no_local",
+      "value": "لا يوجد نموذج محلي على هذا الجهاز بعد، لذا لا يمكن تنفيذ ذلك محليًا."
+    },
+    {
+      "name": "ai_no_source",
+      "value": "لا تستشهد هذه الإجابة بشيء من ملاحظاتك. تحقق منها قبل الاعتماد عليها."
+    },
+    {
+      "name": "ai_no_summary",
+      "value": "لم يصل أي ملخص."
+    },
+    {
+      "name": "ai_not_in_notes",
+      "value": "ليس في ملاحظاتك."
+    },
+    {
+      "name": "ai_nothing_sent",
+      "value": "لم يُرسل شيء."
+    },
+    {
+      "name": "ai_nothing_to_insert",
+      "value": "لا شيء للإدراج بعد"
+    },
+    {
+      "name": "ai_off",
+      "value": "متوقف"
+    },
+    {
+      "name": "ai_off_hint",
+      "value": "تُخفى كل ميزات الذكاء الاصطناعي."
+    },
+    {
+      "name": "ai_ok",
+      "value": "حسنًا"
+    },
+    {
+      "name": "ai_one_year",
+      "value": "سنة واحدة"
+    },
+    {
+      "name": "ai_open_library",
+      "value": "افتح مكتبة لإعداد الذكاء الاصطناعي."
+    },
+    {
+      "name": "ai_open_log",
+      "value": "افتح السجل"
+    },
+    {
+      "name": "ai_open_settings",
+      "value": "افتح الإعدادات"
+    },
+    {
+      "name": "ai_opens_spot",
+      "value": "يفتح الموضع في ملاحظاتك"
+    },
+    {
+      "name": "ai_own_key",
+      "value": "مفتاح API خاص"
+    },
+    {
+      "name": "ai_own_key_hint",
+      "value": "أي مزود بمفتاحك الخاص. لا يُرسل النص إلا بعد موافقتك."
+    },
+    {
+      "name": "ai_own_server",
+      "value": "خادم خاص"
+    },
+    {
+      "name": "ai_own_server_hint",
+      "value": "خادم متوافق مع OpenAI على شبكتك، مثل خادم llama.cpp."
+    },
+    {
+      "name": "ai_page_of_name",
+      "value": "%s، الصفحة %d"
+    },
+    {
+      "name": "ai_part_of",
+      "value": "الجزء %d من %d"
+    },
+    {
+      "name": "ai_passages",
+      "value": "المقاطع"
+    },
+    {
+      "name": "ai_passages_per_question",
+      "value": "المقاطع لكل سؤال"
+    },
+    {
+      "name": "ai_pct_stays",
+      "value": "يبقى %s على هذا الجهاز."
+    },
+    {
+      "name": "ai_privacy",
+      "value": "الخصوصية"
+    },
+    {
+      "name": "ai_private_left_out",
+      "value": "تبقى العناصر الخاصة (%d) على هذا الجهاز ولا تُرسل."
+    },
+    {
+      "name": "ai_private_local",
+      "value": "استخدم هذه الملاحظات مع النموذج المحلي"
+    },
+    {
+      "name": "ai_protocol",
+      "value": "البروتوكول"
+    },
+    {
+      "name": "ai_question",
+      "value": "سؤال"
+    },
+    {
+      "name": "ai_questions",
+      "value": "الأسئلة"
+    },
+    {
+      "name": "ai_quiz",
+      "value": "أسئلة الاختبار"
+    },
+    {
+      "name": "ai_received",
+      "value": "المستلم: %d"
+    },
+    {
+      "name": "ai_remove_key",
+      "value": "أزل المفتاح"
+    },
+    {
+      "name": "ai_restriction_description",
+      "value": "لا تغادر الملاحظات الجهاز أبدًا لأجل الذكاء الاصطناعي. تبقى الميزات المحلية تعمل."
+    },
+    {
+      "name": "ai_restriction_title",
+      "value": "إيقاف محركات الذكاء الاصطناعي الخارجية"
+    },
+    {
+      "name": "ai_same_as_source",
+      "value": "مثل المصدر"
+    },
+    {
+      "name": "ai_save_as_note",
+      "value": "احفظ كملاحظة"
+    },
+    {
+      "name": "ai_save_chats",
+      "value": "احفظ المحادثات تلقائيًا"
+    },
+    {
+      "name": "ai_save_key",
+      "value": "احفظ المفتاح"
+    },
+    {
+      "name": "ai_saved_as",
+      "value": "حُفظت باسم %s"
+    },
+    {
+      "name": "ai_saved_chats_footer",
+      "value": "تُحفظ المحادثات كملاحظات في المجلد «AI chats»."
+    },
+    {
+      "name": "ai_scope",
+      "value": "النطاق"
+    },
+    {
+      "name": "ai_send",
+      "value": "إرسال"
+    },
+    {
+      "name": "ai_send_q",
+      "value": "هل تريد الإرسال إلى محركك؟"
+    },
+    {
+      "name": "ai_sent_text",
+      "value": "النص المرسل"
+    },
+    {
+      "name": "ai_session_footer",
+      "value": "تستمر «مرة لكل جلسة» حتى ينتقل Inkstead إلى الخلفية."
+    },
+    {
+      "name": "ai_short",
+      "value": "قصير"
+    },
+    {
+      "name": "ai_short_text",
+      "value": "هذه الملاحظة قصيرة، لذا لا يضيف الملخص الكثير."
+    },
+    {
+      "name": "ai_show_refs",
+      "value": "إظهار إحالات المصادر"
+    },
+    {
+      "name": "ai_show_text",
+      "value": "إظهار النص"
+    },
+    {
+      "name": "ai_source_n",
+      "value": "المصدر %d"
+    },
+    {
+      "name": "ai_sources",
+      "value": "المصادر"
+    },
+    {
+      "name": "ai_speech_and_ai",
+      "value": "الكلام والذكاء الاصطناعي"
+    },
+    {
+      "name": "ai_stop",
+      "value": "إيقاف"
+    },
+    {
+      "name": "ai_stopped",
+      "value": "أُوقف"
+    },
+    {
+      "name": "ai_store_content",
+      "value": "حفظ المحتوى في السجل"
+    },
+    {
+      "name": "ai_summaries",
+      "value": "الملخصات"
+    },
+    {
+      "name": "ai_summarize",
+      "value": "لخّص"
+    },
+    {
+      "name": "ai_summary",
+      "value": "الملخص"
+    },
+    {
+      "name": "ai_summary_language",
+      "value": "لغة الملخص"
+    },
+    {
+      "name": "ai_summary_of",
+      "value": "ملخص %s"
+    },
+    {
+      "name": "ai_system_hint",
+      "value": "نموذج نظام التشغيل. قد تختلف النتائج من جهاز لآخر."
+    },
+    {
+      "name": "ai_system_model",
+      "value": "نموذج النظام"
+    },
+    {
+      "name": "ai_tags_hint",
+      "value": "الوسوم، مثل #private"
+    },
+    {
+      "name": "ai_test_connection",
+      "value": "اختبار الاتصال"
+    },
+    {
+      "name": "ai_test_footer",
+      "value": "يرسل «Reply with OK» ويعرض الإجابة. يُسجَّل الطلب في السجل."
+    },
+    {
+      "name": "ai_this_folder",
+      "value": "هذا المجلد"
+    },
+    {
+      "name": "ai_this_note",
+      "value": "هذه الملاحظة"
+    },
+    {
+      "name": "ai_tokens",
+      "value": "الرموز: %d"
+    },
+    {
+      "name": "ai_tokens_sent",
+      "value": "الرموز المرسلة: %d"
+    },
+    {
+      "name": "ai_transcription",
+      "value": "النسخ"
+    },
+    {
+      "name": "ai_try_again",
+      "value": "حاول مجددًا"
+    },
+    {
+      "name": "ai_try_locally",
+      "value": "تجربة محلية؟"
+    },
+    {
+      "name": "ai_waiting",
+      "value": "بانتظار ردك"
+    },
+    {
+      "name": "ai_went_wrong",
+      "value": "حدث خطأ ما"
+    },
+    {
+      "name": "ai_writing",
+      "value": "جارٍ كتابة الملخص"
+    }
+  ]
+}
