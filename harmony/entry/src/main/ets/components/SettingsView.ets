@@ -15,6 +15,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
+import { AiSettingsSection } from '../ai/AiSettingsSection';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -137,6 +138,9 @@ export struct SettingsView {
           .backgroundColor(this.c().surfaceRaised)
 
           KnowledgeSettingsSection()
+
+          // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+          AiSettingsSection()
 
           Column() {
             Row() {
