@@ -184,8 +184,8 @@ export struct SpeechSettingsSection {
           ForEach(choices, (ch: Choice) => {
             Text(ch.label)
               .fontSize(TypeSize.subhead)
-              .fontColor(this.valueOf(key, fallback, this.epoch) === ch.id ? this.c().onAccentContainer : this.c().onSurface)
-              .backgroundColor(this.valueOf(key, fallback, this.epoch) === ch.id ? this.c().accentContainer :
+              .fontColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().onAccentContainer : this.c().onSurface)
+              .backgroundColor(this.stored(key, fallback, this.epoch) === ch.id ? this.c().accentContainer :
                 this.c().surfaceSunken)
               .borderRadius(Radius.full)
               .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
@@ -274,16 +274,16 @@ export struct SpeechSettingsSection {
     }
   }
 
-  private valueOf(key: string, fallback: string, epoch: number): string {
+  private stored(key: string, fallback: string, epoch: number): string {
     return epoch >= 0 ? DeviceStore.get(getContext(this), key, fallback) : fallback;
   }
 
   private boolOf(key: string, fallback: boolean, epoch: number): boolean {
-    return this.valueOf(key, fallback ? 'true' : 'false', epoch) === 'true';
+    return this.stored(key, fallback ? 'true' : 'false', epoch) === 'true';
   }
 
   private chosen(epoch: number): string {
-    return effectiveModel(this.valueOf(SpeechKeys.MODEL, '', epoch), this.models);
+    return effectiveModel(this.stored(SpeechKeys.MODEL, '', epoch), this.models);
   }
 
   private detail(m: SpeechModel): string {
@@ -334,7 +334,7 @@ export struct SpeechSettingsSection {
     }, 500);
     try {
       await lib.downloadSpeechModel(m.id, this.ram, null);
-      if (this.valueOf(SpeechKeys.MODEL, '', this.epoch).length === 0) {
+      if (this.stored(SpeechKeys.MODEL, '', this.epoch).length === 0) {
         DeviceStore.put(getContext(this), SpeechKeys.MODEL, m.id);
       }
       SpeechCenter.kick(getContext(this), lib, false);
@@ -354,7 +354,7 @@ export struct SpeechSettingsSection {
     }
     try {
       lib.deleteSpeechModel(m.id);
-      if (this.valueOf(SpeechKeys.MODEL, '', this.epoch) === m.id) {
+      if (this.stored(SpeechKeys.MODEL, '', this.epoch) === m.id) {
         DeviceStore.put(getContext(this), SpeechKeys.MODEL, '');
       }
     } catch (e) {
