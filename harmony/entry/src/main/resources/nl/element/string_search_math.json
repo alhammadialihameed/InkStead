@@ -1,0 +1,268 @@
+{
+  "string": [
+    {
+      "name": "search_placeholder_everywhere",
+      "value": "Zoeken, ook in handschrift"
+    },
+    {
+      "name": "search_hint_everywhere",
+      "value": "Zoeken vindt getypte tekst, handschrift, PDF-tekst, scans en gesproken woorden. Probeer \"exacte woorden\", -woord, in:handwriting, in:audio of in:pdf."
+    },
+    {
+      "name": "search_tab_all",
+      "value": "Alles"
+    },
+    {
+      "name": "search_tab_handwriting",
+      "value": "Handschrift"
+    },
+    {
+      "name": "search_tab_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "search_tab_pdf",
+      "value": "PDF"
+    },
+    {
+      "name": "search_tab_typed",
+      "value": "Getypt"
+    },
+    {
+      "name": "search_tab_scans",
+      "value": "Scans"
+    },
+    {
+      "name": "search_tab_count",
+      "value": "%s %d"
+    },
+    {
+      "name": "search_place_handwriting_page",
+      "value": "Handschrift, p. %d"
+    },
+    {
+      "name": "search_place_scan_page",
+      "value": "Scan, p. %d"
+    },
+    {
+      "name": "search_place_scan_photo",
+      "value": "Scan, foto"
+    },
+    {
+      "name": "search_place_pdf_page",
+      "value": "PDF, p. %d"
+    },
+    {
+      "name": "search_place_audio",
+      "value": "Audio, %s"
+    },
+    {
+      "name": "search_place_text_line",
+      "value": "Tekst, regel %d"
+    },
+    {
+      "name": "search_place_name",
+      "value": "Naam"
+    },
+    {
+      "name": "search_likely_reading",
+      "value": "Gevonden via een waarschijnlijke lezing"
+    },
+    {
+      "name": "search_nothing_in_tab",
+      "value": "Niets gevonden in deze bron."
+    },
+    {
+      "name": "math_math",
+      "value": "Wiskunde"
+    },
+    {
+      "name": "math_insert_formula",
+      "value": "Formule"
+    },
+    {
+      "name": "math_insert_graph",
+      "value": "Grafiek"
+    },
+    {
+      "name": "math_edit_formula",
+      "value": "Formule bewerken"
+    },
+    {
+      "name": "math_edit_graph",
+      "value": "Grafiek bewerken"
+    },
+    {
+      "name": "math_formula",
+      "value": "Formule"
+    },
+    {
+      "name": "math_reading",
+      "value": "Handschrift lezen…"
+    },
+    {
+      "name": "math_no_reader",
+      "value": "Inkstead kan op dit apparaat nog geen handschrift als formule lezen. Typ hem hier, dan komt hij onder je handschrift."
+    },
+    {
+      "name": "math_not_read",
+      "value": "Inkstead kon hier geen formule lezen. Typ hem in plaats daarvan."
+    },
+    {
+      "name": "math_from_text",
+      "value": "Er is geen wiskundemodel geïnstalleerd, dus de tekstherkenning heeft dit gelezen. Controleer het voordat je het gebruikt."
+    },
+    {
+      "name": "math_type_formula",
+      "value": "Typ een formule of LaTeX"
+    },
+    {
+      "name": "math_other_readings",
+      "value": "Andere lezingen"
+    },
+    {
+      "name": "math_evaluate",
+      "value": "Uitrekenen"
+    },
+    {
+      "name": "math_solve_for",
+      "value": "Oplossen voor %s"
+    },
+    {
+      "name": "math_graph",
+      "value": "Grafiek"
+    },
+    {
+      "name": "math_copy_latex",
+      "value": "LaTeX kopiëren"
+    },
+    {
+      "name": "math_latex_copied",
+      "value": "LaTeX gekopieerd"
+    },
+    {
+      "name": "math_insert_as_formula",
+      "value": "Invoegen als formule"
+    },
+    {
+      "name": "math_save_formula",
+      "value": "Formule bewaren"
+    },
+    {
+      "name": "math_found_between",
+      "value": "Numeriek gevonden tussen %s en %s."
+    },
+    {
+      "name": "math_decimals",
+      "value": "Decimalen: %d"
+    },
+    {
+      "name": "math_radians",
+      "value": "Radialen"
+    },
+    {
+      "name": "math_degrees",
+      "value": "Graden"
+    },
+    {
+      "name": "math_undefined",
+      "value": "Niet gedefinieerd"
+    },
+    {
+      "name": "math_no_solution",
+      "value": "Geen oplossing in dit bereik"
+    },
+    {
+      "name": "math_always_true",
+      "value": "Waar voor elke waarde"
+    },
+    {
+      "name": "math_has_unknowns",
+      "value": "Hier staan onbekenden in. Gebruik Oplossen of Grafiek."
+    },
+    {
+      "name": "math_one_unknown",
+      "value": "Oplossen werkt met één onbekende"
+    },
+    {
+      "name": "math_nothing_to_solve",
+      "value": "Er is niets om op te lossen"
+    },
+    {
+      "name": "math_unsupported",
+      "value": "Inkstead kan dit tonen maar niet uitrekenen"
+    },
+    {
+      "name": "math_check_formula",
+      "value": "Controleer de formule"
+    },
+    {
+      "name": "math_check_formula_detail",
+      "value": "Controleer de formule: %s"
+    },
+    {
+      "name": "math_save_graph",
+      "value": "Grafiek bewaren"
+    },
+    {
+      "name": "math_graph_help",
+      "value": "Tik op een kromme om de coördinaten te zien. Sleep om de weergave te verschuiven en knijp om te zoomen."
+    },
+    {
+      "name": "math_functions",
+      "value": "Functies"
+    },
+    {
+      "name": "math_series_hint",
+      "value": "y = a·x^2, x = 3, (cos t, sin t) of (1, 2), (3, 4)"
+    },
+    {
+      "name": "math_remove_function",
+      "value": "Functie verwijderen"
+    },
+    {
+      "name": "math_add_function",
+      "value": "Functie toevoegen"
+    },
+    {
+      "name": "math_sliders",
+      "value": "Schuifregelaars"
+    },
+    {
+      "name": "math_grid",
+      "value": "Raster"
+    },
+    {
+      "name": "math_equal_scale",
+      "value": "Gelijke schaal voor x en y"
+    },
+    {
+      "name": "math_mark_points",
+      "value": "Nulpunten, extremen en snijpunten markeren"
+    },
+    {
+      "name": "math_reset_view",
+      "value": "Weergave herstellen"
+    },
+    {
+      "name": "math_nothing_to_mark",
+      "value": "Niets te markeren in deze weergave"
+    },
+    {
+      "name": "math_zero",
+      "value": "Nulpunt"
+    },
+    {
+      "name": "math_minimum",
+      "value": "Minimum"
+    },
+    {
+      "name": "math_maximum",
+      "value": "Maximum"
+    },
+    {
+      "name": "math_crossing",
+      "value": "Snijpunt"
+    }
+  ]
+}
