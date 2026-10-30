@@ -62,37 +62,48 @@ Comes early because everything after it has to fit the sync model.
 
 ## M4: Advanced pen and canvas
 
-- [ ] Shape recognition
-- [ ] Layers: show, hide, reorder, export per layer
-- [ ] Selective eraser and scribble to erase
-- [ ] Ruler with angle and scale, tape, laser pointer
-- [ ] Snapping, insert space, stretch or squeeze handwriting
-- [ ] Infinite whiteboard and free canvas
-- [ ] Text boxes, tables, images, stickers, locked objects
-- [ ] Diagrams with connectors
-- [ ] Outline and links between pages
-- [ ] Handwriting blocks inside Markdown notes
-- [ ] Restyle (cleaner handwriting), calligraphy pen, mirrored ink
+- [x] Shape recognition
+- [x] Layers: show, hide, reorder, export per layer
+- [x] Selective eraser and scribble to erase
+- [x] Ruler with angle and scale, tape, laser pointer
+- [x] Snapping, insert space, stretch or squeeze handwriting
+- [x] Infinite whiteboard and free canvas
+- [x] Text boxes, tables, images, stickers, locked objects
+- [x] Diagrams with connectors
+- [x] Outline and links between pages
+- [x] Handwriting blocks inside Markdown notes
+- [x] Restyle (cleaner handwriting), calligraphy pen, mirrored ink
 
 ## M5: Audio and on-device recognition
 
-- [ ] Audio recording synced to ink; tap a stroke to hear that moment
-- [ ] Voice notes in a chat layout with on-device transcription (whisper.cpp)
-- [ ] Handwriting to text and OCR, on device
-- [ ] Search across handwriting, PDF text and transcripts
-- [ ] Summaries and Q&A with a local model or your own API key
-- [ ] Math recognition and graphing
+- [x] Audio recording synced to ink; tap a stroke to hear that moment
+- [ ] Voice notes in a chat layout with on-device transcription (whisper.cpp). Voice notes work on iPad and Android,
+  and whisper.cpp builds and links into the iPad app, but no speech model can be downloaded yet: that needs the
+  signed model list and `INKSTEAD_MODEL_MANIFEST_KEY`. No speaker labels yet, and no live transcript while
+  recording.
+- [x] Handwriting to text and OCR, on device
+- [x] Search across handwriting, PDF text and transcripts
+- [ ] Summaries and Q&A with a local model or your own API key. Works with your own server or API key, but not yet
+  tested against a real model. There is no local model (llama.cpp) and no embedding model, so Q&A finds passages
+  by keyword only.
+- [ ] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
+  text by the platform recognizer and turned into a formula; there is no math model on the device yet, and Android
+  can't read handwriting as a formula (ML Kit isn't in the build).
+
+HarmonyOS builds M5 and passes its tests, but hasn't run on a device: the phone and tablet emulator images are only
+offered in mainland China. It can't decode audio, so transcripts reach it only through sync, and its transcript
+panel is read-only.
 
 ## M6: Knowledge base and productivity
 
-- [ ] Templates with variables, daily notes
-- [ ] KaTeX, Mermaid, highlighted code blocks, callouts, Pandoc columns
-- [ ] Table and kanban views over notes
-- [ ] Keep-style checklists, tasks with reminders
-- [ ] todo.txt and calendar.txt with highlighting and their own views
-- [ ] Slides from Markdown; presenter mode on an external display
-- [ ] Planners with calendar data
-- [ ] Quick capture (widget, lock screen)
+- [x] Templates with variables, daily notes
+- [x] KaTeX, Mermaid, highlighted code blocks, callouts, Pandoc columns
+- [x] Table and kanban views over notes
+- [x] Keep-style checklists, tasks with reminders
+- [x] todo.txt and calendar.txt with highlighting and their own views
+- [x] Slides from Markdown; presenter mode on an external display
+- [x] Planners with calendar data
+- [x] Quick capture (widget, lock screen)
 
 ## M7: Study
 
