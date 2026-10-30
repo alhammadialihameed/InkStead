@@ -1,0 +1,268 @@
+{
+  "string": [
+    {
+      "name": "search_placeholder_everywhere",
+      "value": "Search, also handwriting"
+    },
+    {
+      "name": "search_hint_everywhere",
+      "value": "Search finds typed text, handwriting, PDF text, scans and spoken words. Try \"exact words\", -word, in:handwriting, in:audio or in:pdf."
+    },
+    {
+      "name": "search_tab_all",
+      "value": "All"
+    },
+    {
+      "name": "search_tab_handwriting",
+      "value": "Handwriting"
+    },
+    {
+      "name": "search_tab_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "search_tab_pdf",
+      "value": "PDF"
+    },
+    {
+      "name": "search_tab_typed",
+      "value": "Typed"
+    },
+    {
+      "name": "search_tab_scans",
+      "value": "Scans"
+    },
+    {
+      "name": "search_tab_count",
+      "value": "%s %d"
+    },
+    {
+      "name": "search_place_handwriting_page",
+      "value": "Handwriting, p. %d"
+    },
+    {
+      "name": "search_place_scan_page",
+      "value": "Scan, p. %d"
+    },
+    {
+      "name": "search_place_scan_photo",
+      "value": "Scan, photo"
+    },
+    {
+      "name": "search_place_pdf_page",
+      "value": "PDF, p. %d"
+    },
+    {
+      "name": "search_place_audio",
+      "value": "Audio, %s"
+    },
+    {
+      "name": "search_place_text_line",
+      "value": "Text, line %d"
+    },
+    {
+      "name": "search_place_name",
+      "value": "Name"
+    },
+    {
+      "name": "search_likely_reading",
+      "value": "Matched a likely reading"
+    },
+    {
+      "name": "search_nothing_in_tab",
+      "value": "Nothing found in this source."
+    },
+    {
+      "name": "math_math",
+      "value": "Math"
+    },
+    {
+      "name": "math_insert_formula",
+      "value": "Formula"
+    },
+    {
+      "name": "math_insert_graph",
+      "value": "Graph"
+    },
+    {
+      "name": "math_edit_formula",
+      "value": "Edit formula"
+    },
+    {
+      "name": "math_edit_graph",
+      "value": "Edit graph"
+    },
+    {
+      "name": "math_formula",
+      "value": "Formula"
+    },
+    {
+      "name": "math_reading",
+      "value": "Reading the handwriting…"
+    },
+    {
+      "name": "math_no_reader",
+      "value": "Inkstead cannot read handwriting as a formula on this device yet. Type it here and it goes under your handwriting."
+    },
+    {
+      "name": "math_not_read",
+      "value": "Inkstead could not read a formula here. Type it instead."
+    },
+    {
+      "name": "math_from_text",
+      "value": "No math model is installed, so the text recognizer read this. Check it before you use it."
+    },
+    {
+      "name": "math_type_formula",
+      "value": "Type a formula or LaTeX"
+    },
+    {
+      "name": "math_other_readings",
+      "value": "Other readings"
+    },
+    {
+      "name": "math_evaluate",
+      "value": "Evaluate"
+    },
+    {
+      "name": "math_solve_for",
+      "value": "Solve for %s"
+    },
+    {
+      "name": "math_graph",
+      "value": "Graph"
+    },
+    {
+      "name": "math_copy_latex",
+      "value": "Copy LaTeX"
+    },
+    {
+      "name": "math_latex_copied",
+      "value": "LaTeX copied"
+    },
+    {
+      "name": "math_insert_as_formula",
+      "value": "Insert as formula"
+    },
+    {
+      "name": "math_save_formula",
+      "value": "Save formula"
+    },
+    {
+      "name": "math_found_between",
+      "value": "Found numerically between %s and %s."
+    },
+    {
+      "name": "math_decimals",
+      "value": "Decimal places: %d"
+    },
+    {
+      "name": "math_radians",
+      "value": "Radians"
+    },
+    {
+      "name": "math_degrees",
+      "value": "Degrees"
+    },
+    {
+      "name": "math_undefined",
+      "value": "Undefined"
+    },
+    {
+      "name": "math_no_solution",
+      "value": "No solution in this range"
+    },
+    {
+      "name": "math_always_true",
+      "value": "True for every value"
+    },
+    {
+      "name": "math_has_unknowns",
+      "value": "This has unknowns. Use Solve or Graph."
+    },
+    {
+      "name": "math_one_unknown",
+      "value": "Solve works with one unknown"
+    },
+    {
+      "name": "math_nothing_to_solve",
+      "value": "There is nothing to solve for"
+    },
+    {
+      "name": "math_unsupported",
+      "value": "Inkstead can show this but not compute it"
+    },
+    {
+      "name": "math_check_formula",
+      "value": "Check the formula"
+    },
+    {
+      "name": "math_check_formula_detail",
+      "value": "Check the formula: %s"
+    },
+    {
+      "name": "math_save_graph",
+      "value": "Save graph"
+    },
+    {
+      "name": "math_graph_help",
+      "value": "Tap a curve to see its coordinates. Drag to move the view and pinch to zoom."
+    },
+    {
+      "name": "math_functions",
+      "value": "Functions"
+    },
+    {
+      "name": "math_series_hint",
+      "value": "y = a·x^2, x = 3, (cos t, sin t) or (1, 2), (3, 4)"
+    },
+    {
+      "name": "math_remove_function",
+      "value": "Remove function"
+    },
+    {
+      "name": "math_add_function",
+      "value": "Add function"
+    },
+    {
+      "name": "math_sliders",
+      "value": "Sliders"
+    },
+    {
+      "name": "math_grid",
+      "value": "Grid"
+    },
+    {
+      "name": "math_equal_scale",
+      "value": "Equal x and y scale"
+    },
+    {
+      "name": "math_mark_points",
+      "value": "Mark zeros, extrema and crossings"
+    },
+    {
+      "name": "math_reset_view",
+      "value": "Reset view"
+    },
+    {
+      "name": "math_nothing_to_mark",
+      "value": "Nothing to mark in this view"
+    },
+    {
+      "name": "math_zero",
+      "value": "Zero"
+    },
+    {
+      "name": "math_minimum",
+      "value": "Minimum"
+    },
+    {
+      "name": "math_maximum",
+      "value": "Maximum"
+    },
+    {
+      "name": "math_crossing",
+      "value": "Crossing"
+    }
+  ]
+}

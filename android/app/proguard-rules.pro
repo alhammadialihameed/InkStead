@@ -34,7 +34,16 @@
 -keep class org.inkstead.app.core.NativeCore { *; }
 -keep class org.inkstead.app.core.NativeDocuments { *; }
 -keep class org.inkstead.app.core.NativeCanvas { *; }
+# AudioBridge and SpeechBridge (M5) load theirs the same way.
+-keep class org.inkstead.app.core.NativeAudio { *; }
+-keep class org.inkstead.app.core.NativeSpeech { *; }
 -keep class org.inkstead.app.knowledge.NativeKnowledge { *; }
+# M5: SearchMathBridge loads these by name too.
+-keep class org.inkstead.app.core.NativeSourceSearch { *; }
+-keep class org.inkstead.app.core.NativeMath { *; }
+
+# AiBridge loads the M5 AI adapter the same way.
+-keep class org.inkstead.app.core.NativeAi { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 

@@ -1,0 +1,836 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { abilityAccessCtrl, common } from '@kit.AbilityKit';
+import { promptAction } from '@kit.ArkUI';
+import { pasteboard } from '@kit.BasicServicesKit';
+import { InkLibrary, TranscriptInfo, VoiceConversation, VoiceMessage } from 'libinkstead_ohos.so';
+import { mmss } from '../audio/AudioModel';
+import { AudioPlayer } from '../audio/AudioPlayer';
+import { AppSettings } from '../common/AppSettings';
+import { edges } from '../common/Format';
+import { CanvasIcons } from '../canvas/CanvasIcons';
+import { InkIcon } from '../components/InkIcon';
+import { appLibrary, errorText, libraryRootPath } from '../core/CoreBridge';
+import { ReadingFont } from '../design/ReadingFont';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { IconPaths } from '../design/IconPaths';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { Knowledge } from '../knowledge/KnowledgeCore';
+import { hasSpeech, SpeechCenter, SpeechPrefs } from './SpeechCenter';
+import { DayGroup, groupByDay, INBOX_PATH, isRtl, positionAt, pressOf, TAP_MS, WordRef } from './SpeechModel';
+import { VoiceRecorder } from './VoiceRecorder';
+
+// Voice notes (AUD-07): the conversations of Voice notes/ as a chat of voice, text and photo
+// messages. The sidebar place on tablets and the Voice tab on phones.
+
+/** One word of a transcript as the view shows it. */
+class ShownWord {
+  key: string;
+  text: string;
+  atMs: number;
+  low: boolean;
+  here: boolean;
+
+  constructor(key: string, text: string, atMs: number, low: boolean, here: boolean) {
+    this.key = key;
+    this.text = text;
+    this.atMs = atMs;
+    this.low = low;
+    this.here = here;
+  }
+}
+
+@Component
+export struct VoiceNotesView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.speechVersion') @Watch('reload') speechVersion: number = 0;
+  @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+
+  @State conversations: VoiceConversation[] = [];
+  @State current: string = INBOX_PATH;
+  @State days: DayGroup[] = [];
+  @State count: number = 0;
+  @State input: string = '';
+  @State recording: boolean = false;
+  @State locked: boolean = false;
+  @State elapsedMs: number = 0;
+  @State level: number = 0;
+  @State playingId: string = '';
+  @State playing: boolean = false;
+  @State positionMs: number = 0;
+  @State transcript: TranscriptInfo | null = null;
+  @State available: boolean = true;
+  @State editing: string = '';
+  @State editText: string = '';
+
+  private lib: InkLibrary | undefined = undefined;
+  private recorder: VoiceRecorder | undefined = undefined;
+  private player: AudioPlayer = new AudioPlayer();
+  private downX: number = 0;
+  private downY: number = 0;
+  private downAt: number = 0;
+  private holding: boolean = false;
+  private scroller: Scroller = new Scroller();
+
+  aboutToAppear(): void {
+    const lib = appLibrary(getContext(this));
+    this.lib = lib;
+    this.available = hasSpeech(lib);
+    if (!this.available) {
+      return;
+    }
+    const recorder = new VoiceRecorder(lib, getContext(this).filesDir);
+    recorder.onState = () => {
+      this.recording = recorder.isRecording();
+      this.locked = recorder.locked;
+      this.elapsedMs = recorder.elapsedMs;
+      this.level = recorder.level;
+    };
+    this.recorder = recorder;
+    this.player.onState = () => {
+      this.playing = this.player.playing;
+      this.positionMs = this.player.positionMs;
+    };
+    this.reload();
+  }
+
+  aboutToDisappear(): void {
+    this.player.close();
+    if (this.recorder !== undefined && this.recorder.isRecording()) {
+      this.recorder.cancel();
+    }
+  }
+
+  reload(): void {
+    const lib = this.lib;
+    if (lib === undefined || !this.available) {
+      return;
+    }
+    try {
+      const inbox = lib.voiceInbox();
+      const list = lib.voiceConversations();
+      this.conversations = list;
+      if (list.findIndex((c: VoiceConversation) => c.path === this.current) < 0) {
+        this.current = inbox;
+      }
+      const messages = lib.voiceMessages(this.current);
+      this.count = messages.length;
+      this.days = groupByDay(messages);
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    if (SpeechCenter.notice.length > 0) {
+      const n = SpeechCenter.notice;
+      SpeechCenter.notice = '';
+      if (n === 'nopcm') {
+        this.toast($r('app.string.speech_no_pcm'));
+      } else {
+        this.toast(n);
+      }
+    }
+  }
+
+  build() {
+    Column() {
+      if (!this.available) {
+        Text($r('app.string.voice_unavailable'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurfaceMuted)
+          .textAlign(TextAlign.Center)
+          .padding(Spacing.s8)
+          .layoutWeight(1)
+      } else {
+        this.header()
+        this.chips()
+        Divider().color(this.c().outline)
+        if (this.count === 0) {
+          Column({ space: Spacing.s2 }) {
+            InkIcon({ path: IconPaths.mic, color: this.c().accent, iconSize: 36 })
+            Text($r('app.string.voice_empty_title'))
+              .fontSize(TypeSize.headline)
+              .fontFamily(ReadingFont.SEMIBOLD)
+              .fontColor(this.c().onSurface)
+            Text($r('app.string.voice_empty_body'))
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurfaceMuted)
+              .textAlign(TextAlign.Center)
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .padding(Spacing.s8)
+          .justifyContent(FlexAlign.Center)
+        } else {
+          List({ space: Spacing.s3, scroller: this.scroller, initialIndex: Math.max(0, this.days.length - 1) }) {
+            ForEach(this.days, (d: DayGroup) => {
+              ListItemGroup({ header: this.dayHeader(d) }) {
+                ForEach(d.messages, (m: VoiceMessage) => {
+                  ListItem() {
+                    this.message(m)
+                  }
+                }, (m: VoiceMessage) => `${m.id}:${m.transcript}:${m.text.length}`)
+              }
+            }, (d: DayGroup) => `${d.key}:${d.messages.length}`)
+          }
+          .layoutWeight(1)
+          .width('100%')
+          .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+        }
+        this.composer()
+      }
+    }
+    .width('100%')
+    .layoutWeight(1)
+    .backgroundColor(this.c().surface)
+    .id('voiceNotes')
+  }
+
+  @Builder
+  header() {
+    Row({ space: Spacing.s2 }) {
+      Column({ space: 2 }) {
+        Text(this.currentTitle())
+          .fontSize(TypeSize.title)
+          .fontFamily(ReadingFont.SEMIBOLD)
+          .fontColor(this.c().onSurface)
+        Text(this.subtitle())
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(2)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: IconPaths.plus, color: this.c().onSurface, iconSize: 22 })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .accessibilityText($r('app.string.voice_new_conversation'))
+      .onClick(() => this.newConversation())
+      .id('voiceNewConversation')
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s2, Spacing.s2, 0))
+  }
+
+  @Builder
+  chips() {
+    Scroll() {
+      Row({ space: Spacing.s2 }) {
+        ForEach(this.conversations, (c: VoiceConversation) => {
+          Text(c.path === INBOX_PATH ? $r('app.string.voice_inbox') : c.title)
+            .fontSize(TypeSize.subhead)
+            .fontWeight(c.path === this.current ? FontWeights.title : FontWeights.body)
+            .fontColor(c.path === this.current ? this.c().onAccentContainer : this.c().onSurface)
+            .padding(edges(Spacing.s3, Spacing.s3, 6, 6))
+            .borderRadius(Radius.full)
+            .backgroundColor(c.path === this.current ? this.c().accentContainer : this.c().surfaceRaised)
+            .border({ width: c.path === this.current ? 0 : 1, color: this.c().outline })
+            .onClick(() => {
+              this.player.close();
+              this.playingId = '';
+              this.current = c.path;
+              this.reload();
+            })
+            .id('voiceConversation')
+        }, (c: VoiceConversation) => c.path)
+      }
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .width('100%')
+  }
+
+  @Builder
+  dayHeader(d: DayGroup) {
+    Row() {
+      Text(this.dayTitle(d.dayMs))
+        .fontSize(TypeSize.caption)
+        .fontWeight(FontWeights.caption)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
+        .borderRadius(Radius.full)
+        .backgroundColor(this.c().surfaceSunken)
+    }
+    .width('100%')
+    .justifyContent(FlexAlign.Center)
+    .padding(edges(0, 0, Spacing.s2, Spacing.s2))
+  }
+
+  @Builder
+  message(m: VoiceMessage) {
+    Row() {
+      if (m.kind !== 'voice') {
+        Blank()
+      }
+      Column({ space: Spacing.s2 }) {
+        if (m.kind === 'voice') {
+          this.voiceBody(m)
+        } else if (m.kind === 'photo') {
+          if (m.photoPath !== null && libraryRootPath().length > 0) {
+            Image(`file://${libraryRootPath()}/${m.photoPath}`)
+              .width(240)
+              .borderRadius(Radius.m)
+              .objectFit(ImageFit.Contain)
+              .accessibilityText($r('app.string.voice_photo'))
+          }
+          if (m.text.length > 0) {
+            Text(m.text).fontSize(TypeSize.body).fontFamily(ReadingFont.REGULAR).fontColor(this.c().onSurface)
+          }
+        } else {
+          Text(m.text)
+            .fontSize(TypeSize.body)
+            .fontFamily(ReadingFont.REGULAR)
+            .fontColor(this.c().onAccentContainer)
+            .direction(isRtl(m.text) ? Direction.Rtl : Direction.Ltr)
+        }
+        Text(this.meta(m))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .constraintSize({ maxWidth: 520 })
+      .padding(Spacing.s3)
+      .borderRadius(Radius.l)
+      .backgroundColor(m.kind === 'text' ? this.c().accentContainer : this.c().surfaceRaised)
+      .border({ width: m.kind === 'text' ? 0 : 1, color: this.c().outline })
+      .bindContextMenu(this.messageMenu(m), ResponseType.LongPress)
+      .id('voiceMessage')
+      if (m.kind === 'voice') {
+        Blank()
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
+  voiceBody(m: VoiceMessage) {
+    Row({ space: Spacing.s3 }) {
+      Button({ type: ButtonType.Circle, stateEffect: true }) {
+        InkIcon({ path: this.playingId === m.id && this.playing ? IconPaths.pause : IconPaths.play,
+          color: this.c().onAccent, iconSize: 18 })
+      }
+      .width(40)
+      .height(40)
+      .backgroundColor(this.c().accent)
+      .accessibilityText(this.playingId === m.id && this.playing ? $r('app.string.voice_pause') :
+        $r('app.string.voice_play'))
+      .onClick(() => this.togglePlay(m))
+      .id('voicePlay')
+      Row({ space: 2 }) {
+        ForEach(this.bars(m), (h: number, i: number) => {
+          Column()
+            .width(3)
+            .height(4 + 24 * h)
+            .borderRadius(2)
+            .backgroundColor(this.playedBar(m, i) ? this.c().accent : this.c().outlineStrong)
+        }, (h: number, i: number) => `${i}`)
+      }
+      .height(28)
+      .alignItems(VerticalAlign.Center)
+      .accessibilityLevel('no')
+      Text(mmss(this.playingId === m.id && this.positionMs > 0 ? this.positionMs : m.durationMs))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    if (m.transcript === 'queued' || m.transcript === 'running' || m.transcript === 'paused') {
+      Row({ space: Spacing.s2 }) {
+        LoadingProgress().width(16).height(16).color(this.c().accent)
+        Text($r('app.string.voice_transcribing'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+    } else if (m.transcript === 'waitingmodel') {
+      Text($r('app.string.speech_waiting_model'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    } else if (m.transcript === 'nospeech') {
+      Text($r('app.string.voice_no_speech'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+    } else if (m.transcript === 'failed') {
+      Text(m.message.length > 0 ? m.message : this.str($r('app.string.speech_failed')))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().danger)
+    } else if (this.playingId === m.id && this.transcript !== null) {
+      // Following playback: the word spoken now, tap a word to play from it (AUD-07 point 5).
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.shownWords(), (w: ShownWord) => {
+          Text(w.text)
+            .fontSize(TypeSize.body)
+            .fontFamily(ReadingFont.REGULAR)
+            .fontColor(w.here ? this.c().onAccentContainer : this.c().onSurface)
+            .backgroundColor(w.here ? this.c().accentContainer : Color.Transparent)
+            .decoration({ type: w.low ? TextDecorationType.Underline : TextDecorationType.None,
+              color: this.c().outlineStrong })
+            .borderRadius(3)
+            .padding(edges(1, 3, 0, 0))
+            .onClick(() => this.player.seek(w.atMs))
+        }, (w: ShownWord) => `${w.key}:${w.here}`)
+      }
+      .direction(isRtl(m.text) ? Direction.Rtl : Direction.Ltr)
+    } else if (m.text.length > 0) {
+      Text(m.text)
+        .fontSize(TypeSize.body)
+        .fontFamily(ReadingFont.REGULAR)
+        .fontColor(this.c().onSurface)
+        .direction(isRtl(m.text) ? Direction.Rtl : Direction.Ltr)
+    }
+  }
+
+  @Builder
+  messageMenu(m: VoiceMessage) {
+    Menu() {
+      if (m.text.length > 0) {
+        MenuItem({ content: $r('app.string.voice_copy') }).onClick(() => this.copy(m))
+      }
+      MenuItem({ content: m.kind === 'voice' ? $r('app.string.voice_edit_transcript') : $r('app.string.voice_edit') })
+        .onClick(() => {
+          this.editing = m.id;
+          this.editText = m.text;
+        })
+      if (m.kind === 'voice' && m.audioPath !== null) {
+        MenuItem({ content: $r('app.string.voice_transcribe_again') }).onClick(() => this.transcribeAgain(m))
+      }
+      MenuItem({ content: $r('app.string.voice_move_to_note') }).onClick(() => this.moveToNewNote(m))
+      if (m.text.length > 0) {
+        MenuItem({ content: $r('app.string.voice_make_task') }).onClick(() => this.makeTask(m))
+      }
+      MenuItem({ content: $r('app.string.voice_delete') }).onClick(() => this.remove(m))
+    }
+  }
+
+  @Builder
+  composer() {
+    Column({ space: Spacing.s2 }) {
+      if (this.editing.length > 0) {
+        Row({ space: Spacing.s2 }) {
+          TextInput({ text: this.editText })
+            .layoutWeight(1)
+            .height(Size.hitTarget)
+            .onChange((v: string) => {
+              this.editText = v;
+            })
+            .onSubmit(() => this.saveEdit())
+            .id('voiceEdit')
+          Button($r('app.string.voice_save'))
+            .height(Size.hitTarget)
+            .backgroundColor(this.c().accent)
+            .fontColor(this.c().onAccent)
+            .onClick(() => this.saveEdit())
+          Button($r('app.string.cancel'))
+            .height(Size.hitTarget)
+            .backgroundColor(Color.Transparent)
+            .fontColor(this.c().onSurface)
+            .onClick(() => {
+              this.editing = '';
+            })
+        }
+        .width('100%')
+      } else if (this.recording) {
+        Row({ space: Spacing.s3 }) {
+          Circle().width(10).height(10).fill(this.c().danger)
+          Text(mmss(this.elapsedMs))
+            .fontSize(TypeSize.headline)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          Progress({ value: this.level * 100, total: 100, type: ProgressType.Linear })
+            .color(this.c().accent)
+            .layoutWeight(1)
+            .accessibilityLevel('no')
+          if (this.locked) {
+            Button($r('app.string.cancel'))
+              .height(Size.hitTarget)
+              .backgroundColor(Color.Transparent)
+              .fontColor(this.c().danger)
+              .onClick(() => this.cancelRecording())
+              .id('voiceCancel')
+          } else {
+            Text($r('app.string.voice_slide_cancel'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+            InkIcon({ path: CanvasIcons.lock, color: this.c().onSurfaceMuted, iconSize: 18 })
+          }
+        }
+        .width('100%')
+        .height(Size.hitTarget)
+        .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+        .border({ width: 1, color: this.c().outline })
+      } else {
+        Row({ space: Spacing.s2 }) {
+          TextInput({ text: this.input, placeholder: $r('app.string.voice_type_hint') })
+            .layoutWeight(1)
+            .height(Size.hitTarget)
+            .enterKeyType(EnterKeyType.Send)
+            .onChange((v: string) => {
+              this.input = v;
+            })
+            .onSubmit(() => this.addText())
+            .id('voiceText')
+        }
+        .width('100%')
+      }
+      Stack() {
+        Circle()
+          .width(64)
+          .height(64)
+          .fill(this.recording ? this.c().danger : this.c().accent)
+        InkIcon({ path: this.recording && this.locked ? IconPaths.check : IconPaths.mic,
+          color: this.recording ? this.c().onDanger : this.c().onAccent, iconSize: 28 })
+      }
+      .width(64)
+      .height(64)
+      .accessibilityText(this.recording ? $r('app.string.voice_send') : $r('app.string.voice_record'))
+      .accessibilityGroup(true)
+      .onTouch((event: TouchEvent) => this.onMicTouch(event))
+      .id('voiceMic')
+      Text(SpeechPrefs.load(getContext(this)).recordMode === 'tap' ? $r('app.string.voice_tap_hint') :
+        $r('app.string.voice_hold_hint'))
+        .fontSize(TypeSize.caption)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s3))
+    .backgroundColor(this.c().surface)
+    .border({ width: { top: 1 }, color: this.c().outline })
+  }
+
+  // The microphone (AUD-07 points 2 and 3)
+
+  private onMicTouch(event: TouchEvent): void {
+    if (event.touches.length === 0 && event.changedTouches.length === 0) {
+      return;
+    }
+    const t = event.changedTouches.length > 0 ? event.changedTouches[0] : event.touches[0];
+    if (event.type === TouchType.Down) {
+      this.downX = t.windowX;
+      this.downY = t.windowY;
+      this.downAt = Date.now();
+      if (this.recording) {
+        this.holding = false;
+        return;
+      }
+      const hold = SpeechPrefs.load(getContext(this)).recordMode !== 'tap';
+      this.holding = hold;
+      this.startRecording(!hold);
+    } else if (event.type === TouchType.Move) {
+      if (!this.holding || !this.recording || this.locked) {
+        return;
+      }
+      const rtl = AppSettings.languageTag().startsWith('ar');
+      const press = pressOf(t.windowX - this.downX, t.windowY - this.downY, rtl);
+      if (press === 'cancel') {
+        this.holding = false;
+        this.cancelRecording();
+      } else if (press === 'lock') {
+        this.holding = false;
+        this.recorder?.lock();
+      }
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      const quick = Date.now() - this.downAt < TAP_MS;
+      if (this.holding) {
+        this.holding = false;
+        if (quick) {
+          this.recorder?.lock();
+        } else {
+          this.finishRecording();
+        }
+      } else if (this.recording && this.locked && quick && this.elapsedMs > 400) {
+        this.finishRecording();
+      }
+    }
+  }
+
+  private async startRecording(locked: boolean): Promise<void> {
+    const recorder = this.recorder;
+    if (recorder === undefined) {
+      return;
+    }
+    if (!(await this.ensureMic())) {
+      this.holding = false;
+      return;
+    }
+    this.player.close();
+    this.playingId = '';
+    const ok = await recorder.begin(this.current, locked);
+    if (!ok) {
+      this.holding = false;
+      this.toast($r('app.string.voice_start_failed'));
+    } else if (!this.holding && !locked) {
+      // The finger came up before the microphone was ready: a tap, which locks.
+      recorder.lock();
+    }
+  }
+
+  private async finishRecording(): Promise<void> {
+    const recorder = this.recorder;
+    const lib = this.lib;
+    if (recorder === undefined || lib === undefined) {
+      return;
+    }
+    try {
+      const message = await recorder.finish();
+      if (message === null) {
+        this.toast($r('app.string.voice_too_short'));
+      } else if (message.audioPath !== null && SpeechPrefs.load(getContext(this)).whenToRun !== 'manual') {
+        SpeechCenter.queue(getContext(this), lib, message.audioPath, false, false, '');
+      }
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  private cancelRecording(): void {
+    this.recorder?.cancel();
+  }
+
+  private async ensureMic(): Promise<boolean> {
+    try {
+      const atManager = abilityAccessCtrl.createAtManager();
+      const result = await atManager.requestPermissionsFromUser(getContext(this) as common.UIAbilityContext,
+        ['ohos.permission.MICROPHONE']);
+      const granted = result.authResults.length > 0 && result.authResults[0] === 0;
+      if (!granted) {
+        this.toast($r('app.string.voice_mic_denied'));
+      }
+      return granted;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Playback
+
+  private async togglePlay(m: VoiceMessage): Promise<void> {
+    const lib = this.lib;
+    if (m.audioPath === null || lib === undefined) {
+      return;
+    }
+    if (this.playingId === m.id) {
+      this.player.toggle();
+      return;
+    }
+    const root = libraryRootPath();
+    if (root.length === 0) {
+      return;
+    }
+    try {
+      this.transcript = lib.transcript(m.audioPath, SpeechPrefs.load(getContext(this)).pauseMs());
+    } catch (e) {
+      this.transcript = null;
+    }
+    this.playingId = m.id;
+    await this.player.open(`${root}/${m.audioPath}`, m.id, m.heading, getContext(this) as common.UIAbilityContext);
+    await this.player.play();
+  }
+
+  private shownWords(): ShownWord[] {
+    const t = this.transcript;
+    if (t === null) {
+      return [];
+    }
+    const now: WordRef | null = this.playing || this.positionMs > 0 ? positionAt(t.cues, this.positionMs) : null;
+    const out: ShownWord[] = [];
+    for (let c = 0; c < t.cues.length; c++) {
+      const words = t.cues[c].words;
+      for (let w = 0; w < words.length; w++) {
+        const here = now !== null && now.cue === c && now.word === w;
+        out.push(new ShownWord(`${c}.${w}`, words[w].text, words[w].atMs, words[w].lowConfidence, here));
+      }
+    }
+    return out;
+  }
+
+  /** Bar heights from the id, not the audio: there is no decoder in ArkTS to read it. */
+  private bars(m: VoiceMessage): number[] {
+    const out: number[] = [];
+    let seed = 0;
+    for (let i = 0; i < m.id.length; i++) {
+      seed = (seed * 31 + m.id.charCodeAt(i)) % 100003;
+    }
+    for (let i = 0; i < 28; i++) {
+      seed = (seed * 1103 + 12345) % 100003;
+      out.push(0.25 + (seed % 1000) / 1333);
+    }
+    return out;
+  }
+
+  private playedBar(m: VoiceMessage, i: number): boolean {
+    return this.playingId === m.id && m.durationMs > 0 && i / 28 < this.positionMs / m.durationMs;
+  }
+
+  // Menu actions (AUD-07 point 7)
+
+  private copy(m: VoiceMessage): void {
+    try {
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, m.text);
+      pasteboard.getSystemPasteboard().setDataSync(data);
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+  }
+
+  private saveEdit(): void {
+    const lib = this.lib;
+    const id = this.editing;
+    this.editing = '';
+    if (lib === undefined || id.length === 0) {
+      return;
+    }
+    try {
+      lib.editVoiceMessage(this.current, id, this.editText);
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  private transcribeAgain(m: VoiceMessage): void {
+    const lib = this.lib;
+    if (lib === undefined || m.audioPath === null) {
+      return;
+    }
+    SpeechCenter.queue(getContext(this), lib, m.audioPath, true, true, '');
+    this.reload();
+  }
+
+  /** "Move to note": a new note named after the message's time. */
+  private moveToNewNote(m: VoiceMessage): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      const path = lib.moveVoiceMessage(this.current, m.id, null, m.heading);
+      this.toast(`${this.str($r('app.string.voice_moved'))} ${path}`);
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  private makeTask(m: VoiceMessage): void {
+    try {
+      Knowledge.of(getContext(this)).todoAdd('todo.txt', m.text.replace(/\n/g, ' ').trim());
+      this.toast($r('app.string.voice_task_added'));
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+  }
+
+  private remove(m: VoiceMessage): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    if (this.playingId === m.id) {
+      this.player.close();
+      this.playingId = '';
+    }
+    try {
+      lib.deleteVoiceMessage(this.current, m.id);
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  private addText(): void {
+    const lib = this.lib;
+    const text = this.input.trim();
+    if (lib === undefined || text.length === 0) {
+      return;
+    }
+    try {
+      lib.addVoiceText(this.current, text);
+      this.input = '';
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  private newConversation(): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    // Named "Conversation 2" and so on; the note can be renamed like any other.
+    const name = `${this.str($r('app.string.voice_conversation_default'))} ${this.conversations.length}`;
+    try {
+      this.current = lib.createVoiceConversation(name).path;
+    } catch (e) {
+      this.toast(errorText(e));
+    }
+    this.reload();
+  }
+
+  // Labels
+
+  private currentTitle(): ResourceStr {
+    if (this.current === INBOX_PATH) {
+      return $r('app.string.voice_inbox');
+    }
+    const c = this.conversations.find((x: VoiceConversation) => x.path === this.current);
+    return c === undefined ? '' : c.title;
+  }
+
+  private subtitle(): string {
+    const count = this.plural($r('app.plural.voice_message_count'), this.count);
+    return `${count} · ${this.str($r('app.string.voice_markdown_file'))} · ${this.str($r('app.string.voice_on_device'))}`;
+  }
+
+  private dayTitle(dayMs: number): ResourceStr {
+    const today = new Date();
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    if (dayMs === start) {
+      return $r('app.string.voice_today');
+    }
+    if (dayMs === start - 86400000) {
+      return $r('app.string.voice_yesterday');
+    }
+    return new Date(dayMs).toLocaleDateString(AppSettings.localeTag());
+  }
+
+  private meta(m: VoiceMessage): string {
+    const d = new Date(m.atMs);
+    const time = `${d.getHours()}:${d.getMinutes() < 10 ? '0' : ''}${d.getMinutes()}`;
+    const parts: string[] = [time];
+    if (m.lang.length > 0) {
+      parts.push(m.lang);
+    }
+    if (m.transcript === 'done') {
+      parts.push(this.str($r('app.string.voice_meta_on_device')));
+    }
+    return parts.join(' · ');
+  }
+
+  private str(r: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private plural(r: Resource, n: number): string {
+    try {
+      return getContext(this).resourceManager.getPluralStringValueSync(r.id, n);
+    } catch (e) {
+      return `${n}`;
+    }
+  }
+
+  private toast(message: ResourceStr): void {
+    promptAction.showToast({ message: message });
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "search_more",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d more"
+        },
+        {
+          "quantity": "other",
+          "value": "%d more"
+        }
+      ]
+    },
+    {
+      "name": "search_pending_pages",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d page is still being recognized. Results fill in as it finishes."
+        },
+        {
+          "quantity": "other",
+          "value": "%d pages are still being recognized. Results fill in as they finish."
+        }
+      ]
+    }
+  ]
+}

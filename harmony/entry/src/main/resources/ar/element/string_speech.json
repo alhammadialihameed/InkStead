@@ -1,0 +1,308 @@
+{
+  "string": [
+    {
+      "name": "speech_delete",
+      "value": "حذف"
+    },
+    {
+      "name": "speech_download",
+      "value": "تنزيل"
+    },
+    {
+      "name": "speech_downloaded",
+      "value": "تم التنزيل"
+    },
+    {
+      "name": "speech_failed",
+      "value": "فشل التفريغ"
+    },
+    {
+      "name": "speech_language_auto",
+      "value": "اكتشاف تلقائي"
+    },
+    {
+      "name": "speech_models_footer",
+      "value": "نماذج Whisper من OpenAI بترخيص MIT، تُفحص مقابل قائمة موقّعة قبل الاستخدام. النماذج الأكبر أدق وأبطأ."
+    },
+    {
+      "name": "speech_no_pcm",
+      "value": "لا يمكن فك ترميز هذا التسجيل على هذا الجهاز. يأتي نصه المفرّغ من أجهزتك الأخرى."
+    },
+    {
+      "name": "speech_recommended",
+      "value": "مُوصى به"
+    },
+    {
+      "name": "speech_record_hold",
+      "value": "اضغط مطولًا للتحدث"
+    },
+    {
+      "name": "speech_record_tap",
+      "value": "انقر للبدء والإيقاف"
+    },
+    {
+      "name": "speech_set_language",
+      "value": "اللغة"
+    },
+    {
+      "name": "speech_set_record",
+      "value": "التسجيل عبر"
+    },
+    {
+      "name": "speech_set_times",
+      "value": "إظهار وقت كل مقطع"
+    },
+    {
+      "name": "speech_set_translate",
+      "value": "الترجمة إلى الإنجليزية"
+    },
+    {
+      "name": "speech_set_vocabulary",
+      "value": "استخدام كلمات من الملاحظة"
+    },
+    {
+      "name": "speech_set_when",
+      "value": "التفريغ"
+    },
+    {
+      "name": "speech_set_wifi",
+      "value": "تنزيل النماذج عبر Wi-Fi فقط"
+    },
+    {
+      "name": "speech_settings_models",
+      "value": "نماذج الكلام"
+    },
+    {
+      "name": "speech_settings_transcription",
+      "value": "التفريغ"
+    },
+    {
+      "name": "speech_settings_voice",
+      "value": "الملاحظات الصوتية"
+    },
+    {
+      "name": "speech_stop",
+      "value": "إيقاف"
+    },
+    {
+      "name": "speech_tier_accurate",
+      "value": "دقيق"
+    },
+    {
+      "name": "speech_tier_english",
+      "value": "الإنجليزية، قياسي"
+    },
+    {
+      "name": "speech_tier_english_fast",
+      "value": "الإنجليزية، سريع"
+    },
+    {
+      "name": "speech_tier_fast",
+      "value": "سريع"
+    },
+    {
+      "name": "speech_tier_standard",
+      "value": "قياسي"
+    },
+    {
+      "name": "speech_tier_very_accurate",
+      "value": "دقيق جدًا"
+    },
+    {
+      "name": "speech_tier_very_fast",
+      "value": "سريع جدًا"
+    },
+    {
+      "name": "speech_too_big",
+      "value": "يحتاج ذاكرة أكثر مما في هذا الجهاز"
+    },
+    {
+      "name": "speech_transcription_footer",
+      "value": "يجري كل شيء على هذا الجهاز. تُفرَّغ الملاحظات الصوتية المسجلة هنا على هذا الجهاز؛ وتحصل تسجيلات الدفاتر على نصها من جهاز يستطيع فك ترميزها."
+    },
+    {
+      "name": "speech_unused",
+      "value": "لم يُستخدم منذ 90 يومًا"
+    },
+    {
+      "name": "speech_update",
+      "value": "يتوفر تحديث"
+    },
+    {
+      "name": "speech_waiting_model",
+      "value": "التفريغ بانتظار نموذج كلام"
+    },
+    {
+      "name": "speech_when_charging",
+      "value": "أثناء الشحن"
+    },
+    {
+      "name": "speech_when_manual",
+      "value": "فقط عندما أطلب"
+    },
+    {
+      "name": "speech_when_now",
+      "value": "مباشرة بعد التسجيل"
+    },
+    {
+      "name": "speech_wifi_needed",
+      "value": "اتصل بشبكة Wi-Fi لتنزيل نموذج، أو أوقف «تنزيل النماذج عبر Wi-Fi فقط»."
+    },
+    {
+      "name": "transcript_elsewhere",
+      "value": "لا نص مفرّغ بعد. تُفرَّغ التسجيلات على جهاز يستطيع فك ترميزها، ويصل النص إلى هنا عبر المزامنة."
+    },
+    {
+      "name": "transcript_search",
+      "value": "البحث في النص المفرّغ"
+    },
+    {
+      "name": "transcript_title",
+      "value": "النص المفرّغ"
+    },
+    {
+      "name": "voice_conversation_default",
+      "value": "محادثة"
+    },
+    {
+      "name": "voice_copy",
+      "value": "نسخ النص"
+    },
+    {
+      "name": "voice_delete",
+      "value": "حذف"
+    },
+    {
+      "name": "voice_edit",
+      "value": "تحرير"
+    },
+    {
+      "name": "voice_edit_transcript",
+      "value": "تحرير النص المفرّغ"
+    },
+    {
+      "name": "voice_empty_body",
+      "value": "اضغط مطولًا على الميكروفون لتسجيل ملاحظة صوتية. تُفرَّغ على هذا الجهاز ولا يغادره شيء."
+    },
+    {
+      "name": "voice_empty_title",
+      "value": "قلها، وتُكتب"
+    },
+    {
+      "name": "voice_hold_hint",
+      "value": "اضغط مطولًا للتحدث · انقر للقفل"
+    },
+    {
+      "name": "voice_inbox",
+      "value": "الوارد"
+    },
+    {
+      "name": "voice_make_task",
+      "value": "إنشاء مهمة"
+    },
+    {
+      "name": "voice_markdown_file",
+      "value": "ملف Markdown في Voice notes/"
+    },
+    {
+      "name": "voice_meta_on_device",
+      "value": "على الجهاز"
+    },
+    {
+      "name": "voice_mic_denied",
+      "value": "لتسجيل الملاحظات الصوتية، اسمح لـ Inkstead باستخدام الميكروفون من الإعدادات."
+    },
+    {
+      "name": "voice_move_to_note",
+      "value": "نقل إلى ملاحظة جديدة"
+    },
+    {
+      "name": "voice_moved",
+      "value": "نُقلت إلى"
+    },
+    {
+      "name": "voice_new_conversation",
+      "value": "محادثة جديدة"
+    },
+    {
+      "name": "voice_no_speech",
+      "value": "لم يُعثر على كلام"
+    },
+    {
+      "name": "voice_on_device",
+      "value": "يُفرَّغ على هذا الجهاز"
+    },
+    {
+      "name": "voice_pause",
+      "value": "إيقاف مؤقت"
+    },
+    {
+      "name": "voice_photo",
+      "value": "صورة"
+    },
+    {
+      "name": "voice_play",
+      "value": "تشغيل"
+    },
+    {
+      "name": "voice_record",
+      "value": "تسجيل ملاحظة صوتية"
+    },
+    {
+      "name": "voice_repaired",
+      "value": "انقطعت ملاحظة صوتية وتم إصلاحها."
+    },
+    {
+      "name": "voice_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "voice_send",
+      "value": "إرسال الملاحظة الصوتية"
+    },
+    {
+      "name": "voice_slide_cancel",
+      "value": "اسحب للإلغاء"
+    },
+    {
+      "name": "voice_start_failed",
+      "value": "تعذّر بدء الملاحظة الصوتية. هل يجري تسجيل في دفتر؟"
+    },
+    {
+      "name": "voice_tap_hint",
+      "value": "انقر للتحدث · انقر مجددًا للإرسال"
+    },
+    {
+      "name": "voice_task_added",
+      "value": "أُضيف إلى todo.txt."
+    },
+    {
+      "name": "voice_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "voice_too_short",
+      "value": "قصيرة جدًا. اضغط مطولًا على الزر أثناء التحدث."
+    },
+    {
+      "name": "voice_transcribe_again",
+      "value": "التفريغ مرة أخرى"
+    },
+    {
+      "name": "voice_transcribing",
+      "value": "جارٍ التفريغ على هذا الجهاز…"
+    },
+    {
+      "name": "voice_type_hint",
+      "value": "اكتب ملاحظة، ثم Enter للإضافة"
+    },
+    {
+      "name": "voice_unavailable",
+      "value": "تحتاج الملاحظات الصوتية إلى نواة تدعم واجهة الكلام."
+    },
+    {
+      "name": "voice_yesterday",
+      "value": "أمس"
+    }
+  ]
+}

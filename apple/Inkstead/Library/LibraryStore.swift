@@ -95,6 +95,8 @@ final class LibraryStore {
     var presentedPath: String?
     /// A page to open once the notebook editor is up (from "Continue").
     var requestedPageID: String?
+    /// Words to box on that page, in page points (from search, AUD-14).
+    var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
     var isSwitchingLibrary = false
     @ObservationIgnored var eventSubscription: LibraryEventSubscription?
@@ -159,6 +161,7 @@ final class LibraryStore {
             attachIndex()
             startSync()
             repairRecordings()
+            repairVoiceNotes()
         } catch {
             errorMessage = error.userMessage
         }
@@ -237,12 +240,16 @@ final class LibraryStore {
 
     /// Opens an item; `origin` names the screen it was opened from, for Back.
     /// `pageID` is a page to start at (a page index for PDFs).
-    func open(_ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil, pageID: String? = nil) {
+    func open(
+        _ entry: LibraryEntry, line: Int? = nil, from origin: String? = nil, pageID: String? = nil,
+        searchBoxes: [CGRect] = []
+    ) {
         guard let backend else { return }
         if entry.kind != .folder {
             presentedOrigin = origin
             presentedPath = entry.path
             requestedPageID = pageID
+            requestedSearchBoxes = searchBoxes
             notePosition(path: entry.path)
             dismissHandoff()
         }
@@ -280,12 +287,15 @@ final class LibraryStore {
         withTransaction(transaction) { presented = nil }
     }
 
-    func open(path: String, line: Int? = nil, from origin: String? = nil, pageID: String? = nil) {
+    func open(
+        path: String, line: Int? = nil, from origin: String? = nil, pageID: String? = nil,
+        searchBoxes: [CGRect] = []
+    ) {
         guard let backend, let entry = try? backend.item(path) else {
             show(L10n.tr("This item is no longer in the library"))
             return
         }
-        open(entry, line: line, from: origin, pageID: pageID)
+        open(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
     }
 
     // MARK: Changes
@@ -490,6 +500,23 @@ extension LibraryStore {
                     ))
                 } else {
                     self.show(AudioL10n.format("%lld recordings were cut off and have been repaired.", repaired.count))
+                }
+            }
+        }
+    }
+
+    /// Finishes voice notes a crash left behind, then starts the
+    /// transcription queue (AUD-07, AUD-08).
+    func repairVoiceNotes() {
+        guard let library = backend as? SpeechLibraryBackend, !VoiceNoteRecorder.shared.isRecording else { return }
+        Task.detached(priority: .utility) {
+            let repaired = (try? library.repairVoiceNotes()) ?? []
+            await MainActor.run {
+                SpeechQueue.shared.attach(library)
+                if repaired.count == 1 {
+                    self.show(SpeechL10n.tr("A voice note was cut off and has been repaired."))
+                } else if repaired.count > 1 {
+                    self.show(SpeechL10n.format("%lld voice notes were cut off and have been repaired.", repaired.count))
                 }
             }
         }

@@ -154,6 +154,8 @@ final class NotebookEditorModel {
     @ObservationIgnored var audioMomentsRec: String?
     @ObservationIgnored var replayLink: CADisplayLink?
     @ObservationIgnored var lastReplayKey: String?
+    /// M5 search: the words to box on one page (NotebookEditorModel+Search.swift).
+    @ObservationIgnored var searchBoxes: (pageID: String, boxes: [CGRect])?
 
     @ObservationIgnored let library: LibraryBackend
     @ObservationIgnored let notebook: NotebookBackend
@@ -222,6 +224,7 @@ final class NotebookEditorModel {
         canvas.rulerChanged()
         canvas.mirrorChanged()
         refreshAudioMarks()
+        refreshSearchBoxes()
     }
 
     func updateAppearance(_ appearance: CanvasAppearance) {
@@ -409,6 +412,7 @@ final class NotebookEditorModel {
         UserDefaults.standard.set(pages[currentIndex].id, forKey: lastPageKey)
         showCurrentPage()
         pageDidOpen()
+        refreshSearchBoxes()
     }
 
     func go(to index: Int) {

@@ -47,6 +47,9 @@ import {
   RecognizerInput,
   RecognizerWord,
   TextRecognition,
+  HitSource,
+  SearchResults,
+  SourceHit,
   AiAssistant
 } from 'libinkstead_ohos.so';
 import {
@@ -110,6 +113,21 @@ import {
   TemplateResult
 } from 'libinkstead_ohos.so';
 import { StubKnowledge } from '../knowledge/StubKnowledge';
+import {
+  ModelDownload,
+  SpeechJob,
+  SpeechJobInput,
+  SpeechJobOptions,
+  SpeechModel,
+  TimeRange,
+  TranscriptFormat,
+  TranscriptInfo,
+  TranscriptMatch,
+  VoiceConversation,
+  VoiceMessage,
+  VoiceNoteStart
+} from 'libinkstead_ohos.so';
+import { StubSpeech } from './StubSpeech';
 // M5
 import {
   AudioHit,
@@ -1951,6 +1969,12 @@ class StubPage implements InkPage, CanvasPage {
   audioReplay(rec: string, tMs: number, settings: ReplaySettings): ItemReplay[] {
     return [];
   }
+
+  // Speech (M5): nothing is stamped, so no ink has a stretch of a recording.
+
+  transcriptRange(ids: string[], rec: string): TimeRange | null {
+    return null;
+  }
 }
 
 const PEN_TOOLS_STUB: string[] = ['ballpoint', 'fountain', 'pencil', 'highlighter'];
@@ -2620,7 +2644,44 @@ function isUntitled(stem: string, untitled: string): boolean {
   return u.length > 0 && (s === u || (s.startsWith(u + ' (') && /^ \(\d+\)$/.test(s.substring(u.length))));
 }
 
+/** The stub has no recognized text or transcripts: its hits are names and typed text. */
+function stubSearchResults(hits: SearchHit[]): SearchResults {
+  const out: SourceHit[] = hits.map((h: SearchHit): SourceHit => {
+    const source: HitSource = h.kind === 'note' ? 'text' : 'title';
+    const hit: SourceHit = {
+      path: h.path,
+      title: h.title,
+      kind: h.kind,
+      source: source,
+      snippet: h.snippet,
+      line: h.line,
+      boxes: [],
+      likely: false
+    };
+    return hit;
+  });
+  const results: SearchResults = { hits: out, pendingPages: 0 };
+  return results;
+}
+
 export class StubLibrary implements InkLibrary, CanvasLibrary {
+  searchAll(query: string, limit: number): SearchResults {
+    return stubSearchResults(this.tree.search(query, limit));
+  }
+
+  searchIn(path: string, query: string, limit: number): SearchResults {
+    const hits: SearchHit[] = this.tree.search(query, limit).filter((h: SearchHit) => h.path === path);
+    return stubSearchResults(hits);
+  }
+
+  refreshSearchSources(path: string): void {
+    // Nothing is indexed apart from what search reads directly.
+  }
+
+  searchPendingPages(): number {
+    return 0;
+  }
+
   finishOcrPage(input: OcrInput, pixels: CoreBytes, engine: RecognizerInfo, words: RecognizerWord[],
     langs: string[]): OcrPageText {
     throw new Error('Text recognition needs the Inkstead core.');
@@ -3645,6 +3706,163 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   setPlaybackPosition(rec: string, atMs: number): void {
+  }
+
+  // Speech (M5): typed voice notes in memory; recording and transcription need the core.
+
+  private speechStub: StubSpeech = new StubSpeech();
+
+  voiceInbox(): string {
+    return this.speechStub.voiceInbox();
+  }
+
+  voiceConversations(): VoiceConversation[] {
+    return this.speechStub.voiceConversations();
+  }
+
+  createVoiceConversation(title: string): VoiceConversation {
+    return this.speechStub.createVoiceConversation(title);
+  }
+
+  voiceMessages(conversation: string): VoiceMessage[] {
+    return this.speechStub.voiceMessages(conversation);
+  }
+
+  startVoiceNote(conversation: string): VoiceNoteStart {
+    return this.speechStub.startVoiceNote(conversation);
+  }
+
+  finishVoiceNote(): VoiceMessage | null {
+    return null;
+  }
+
+  cancelVoiceNote(): void {
+  }
+
+  voiceNoteRecording(): boolean {
+    return false;
+  }
+
+  repairVoiceNotes(): VoiceMessage[] {
+    return [];
+  }
+
+  addVoiceText(conversation: string, text: string): VoiceMessage {
+    return this.speechStub.addVoiceText(conversation, text);
+  }
+
+  addVoicePhoto(conversation: string, sourcePath: string, caption: string): VoiceMessage {
+    return this.speechStub.addVoicePhoto(conversation, sourcePath, caption);
+  }
+
+  editVoiceMessage(conversation: string, id: string, text: string): VoiceMessage {
+    return this.speechStub.editVoiceMessage(conversation, id, text);
+  }
+
+  deleteVoiceMessage(conversation: string, id: string): void {
+    this.speechStub.deleteVoiceMessage(conversation, id);
+  }
+
+  moveVoiceMessage(conversation: string, id: string, notePath: string | null, newTitle: string): string {
+    return this.speechStub.moveVoiceMessage(conversation, id, notePath, newTitle);
+  }
+
+  transcript(audioPath: string, pauseMs: number): TranscriptInfo | null {
+    return null;
+  }
+
+  editTranscriptCue(audioPath: string, cue: number, text: string, pauseMs: number): TranscriptInfo {
+    return this.speechStub.noTranscript();
+  }
+
+  renameTranscriptSpeaker(audioPath: string, key: string, name: string, pauseMs: number): TranscriptInfo {
+    return this.speechStub.noTranscript();
+  }
+
+  assignTranscriptSpeaker(audioPath: string, cue: number, key: string, pauseMs: number): TranscriptInfo {
+    return this.speechStub.noTranscript();
+  }
+
+  searchTranscript(audioPath: string, query: string): TranscriptMatch[] {
+    return this.speechStub.searchTranscript(audioPath, query);
+  }
+
+  exportTranscript(audioPath: string, format: TranscriptFormat, pauseMs: number): string {
+    return this.speechStub.exportTranscript(audioPath, format, pauseMs);
+  }
+
+  deleteTranscript(audioPath: string): void {
+  }
+
+  queueTranscription(audioPath: string, options: SpeechJobOptions, user: boolean): SpeechJob {
+    return this.speechStub.queueTranscription(audioPath, options, user);
+  }
+
+  speechJobs(): SpeechJob[] {
+    return [];
+  }
+
+  speechJobFor(audioPath: string): SpeechJob | null {
+    return null;
+  }
+
+  nextSpeechJob(): SpeechJob | null {
+    return null;
+  }
+
+  speechJobInput(id: string): SpeechJobInput {
+    return this.speechStub.speechJobInput(id);
+  }
+
+  runSpeechJob(id: string): Promise<SpeechJob> {
+    return this.speechStub.runSpeechJob(id);
+  }
+
+  pauseSpeechJobs(): void {
+  }
+
+  resumeSpeechJobs(): void {
+  }
+
+  speechJobsPaused(): boolean {
+    return false;
+  }
+
+  cancelSpeechJob(id: string): void {
+  }
+
+  speechModels(ramMb: number): SpeechModel[] {
+    return this.speechStub.speechModels(ramMb);
+  }
+
+  refreshSpeechManifest(baseUrl: string | null): Promise<number> {
+    return this.speechStub.refreshSpeechManifest(baseUrl);
+  }
+
+  setSpeechManifest(json: string, signature: string): number {
+    throw new Error('The model list needs the Inkstead core.');
+  }
+
+  downloadSpeechModel(id: string, ramMb: number, baseUrl: string | null): Promise<number> {
+    return this.speechStub.downloadSpeechModel(id, ramMb, baseUrl);
+  }
+
+  installSpeechModel(id: string, path: string): void {
+    throw new Error('Installing models needs the Inkstead core.');
+  }
+
+  speechModelDownload(id: string): ModelDownload | null {
+    return this.speechStub.speechModelDownload(id);
+  }
+
+  stopSpeechModelDownload(id: string): void {
+  }
+
+  deleteSpeechModel(id: string): void {
+  }
+
+  speechModelsDir(): string {
+    return '';
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
