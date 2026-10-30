@@ -77,6 +77,19 @@
           "value": "%d matches"
         }
       ]
+    },
+    {
+      "name": "voice_message_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d message"
+        },
+        {
+          "quantity": "other",
+          "value": "%d messages"
+        }
+      ]
     }
   ]
 }

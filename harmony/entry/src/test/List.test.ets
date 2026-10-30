@@ -14,6 +14,7 @@ import libraryTest from './Library.test';
 import markdownTest from './Markdown.test';
 import syncTest from './Sync.test';
 import audioTest from './Audio.test';
+import speechTest from './Speech.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -30,4 +31,5 @@ export default function testsuite() {
   inkBlockTest();
   plannerTest();
   audioTest();
+  speechTest();
 }

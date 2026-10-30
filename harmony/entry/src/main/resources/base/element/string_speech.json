@@ -1,0 +1,308 @@
+{
+  "string": [
+    {
+      "name": "speech_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "speech_download",
+      "value": "Download"
+    },
+    {
+      "name": "speech_downloaded",
+      "value": "Downloaded"
+    },
+    {
+      "name": "speech_failed",
+      "value": "Transcription failed"
+    },
+    {
+      "name": "speech_language_auto",
+      "value": "Detect automatically"
+    },
+    {
+      "name": "speech_models_footer",
+      "value": "Whisper models from OpenAI, MIT licensed, checked against a signed list before use. Bigger models are more accurate and slower."
+    },
+    {
+      "name": "speech_no_pcm",
+      "value": "This recording cannot be decoded on this device. Its transcript comes from your other devices."
+    },
+    {
+      "name": "speech_recommended",
+      "value": "Recommended"
+    },
+    {
+      "name": "speech_record_hold",
+      "value": "Hold to talk"
+    },
+    {
+      "name": "speech_record_tap",
+      "value": "Tap to start and stop"
+    },
+    {
+      "name": "speech_set_language",
+      "value": "Language"
+    },
+    {
+      "name": "speech_set_record",
+      "value": "Record by"
+    },
+    {
+      "name": "speech_set_times",
+      "value": "Show the time of every cue"
+    },
+    {
+      "name": "speech_set_translate",
+      "value": "Translate to English"
+    },
+    {
+      "name": "speech_set_vocabulary",
+      "value": "Use words from the note"
+    },
+    {
+      "name": "speech_set_when",
+      "value": "Transcribe"
+    },
+    {
+      "name": "speech_set_wifi",
+      "value": "Download models on Wi-Fi only"
+    },
+    {
+      "name": "speech_settings_models",
+      "value": "Speech models"
+    },
+    {
+      "name": "speech_settings_transcription",
+      "value": "Transcription"
+    },
+    {
+      "name": "speech_settings_voice",
+      "value": "Voice notes"
+    },
+    {
+      "name": "speech_stop",
+      "value": "Stop"
+    },
+    {
+      "name": "speech_tier_accurate",
+      "value": "Accurate"
+    },
+    {
+      "name": "speech_tier_english",
+      "value": "English, standard"
+    },
+    {
+      "name": "speech_tier_english_fast",
+      "value": "English, fast"
+    },
+    {
+      "name": "speech_tier_fast",
+      "value": "Fast"
+    },
+    {
+      "name": "speech_tier_standard",
+      "value": "Standard"
+    },
+    {
+      "name": "speech_tier_very_accurate",
+      "value": "Very accurate"
+    },
+    {
+      "name": "speech_tier_very_fast",
+      "value": "Very fast"
+    },
+    {
+      "name": "speech_too_big",
+      "value": "Needs more memory than this device has"
+    },
+    {
+      "name": "speech_transcription_footer",
+      "value": "Everything runs on this device. Voice notes recorded here are transcribed here; notebook recordings get their transcript from a device that can decode them."
+    },
+    {
+      "name": "speech_unused",
+      "value": "Not used for 90 days"
+    },
+    {
+      "name": "speech_update",
+      "value": "Update available"
+    },
+    {
+      "name": "speech_waiting_model",
+      "value": "Transcription is waiting for a speech model"
+    },
+    {
+      "name": "speech_when_charging",
+      "value": "While charging"
+    },
+    {
+      "name": "speech_when_manual",
+      "value": "Only when I ask"
+    },
+    {
+      "name": "speech_when_now",
+      "value": "Right after recording"
+    },
+    {
+      "name": "speech_wifi_needed",
+      "value": "Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only”."
+    },
+    {
+      "name": "transcript_elsewhere",
+      "value": "No transcript yet. Recordings are transcribed on a device that can decode them, and the transcript arrives here through sync."
+    },
+    {
+      "name": "transcript_search",
+      "value": "Search the transcript"
+    },
+    {
+      "name": "transcript_title",
+      "value": "Transcript"
+    },
+    {
+      "name": "voice_conversation_default",
+      "value": "Conversation"
+    },
+    {
+      "name": "voice_copy",
+      "value": "Copy text"
+    },
+    {
+      "name": "voice_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "voice_edit",
+      "value": "Edit"
+    },
+    {
+      "name": "voice_edit_transcript",
+      "value": "Edit transcript"
+    },
+    {
+      "name": "voice_empty_body",
+      "value": "Hold the microphone to record a voice note. It is transcribed on this device; nothing leaves it."
+    },
+    {
+      "name": "voice_empty_title",
+      "value": "Say it, and it is written down"
+    },
+    {
+      "name": "voice_hold_hint",
+      "value": "Hold to talk · tap to lock"
+    },
+    {
+      "name": "voice_inbox",
+      "value": "Inbox"
+    },
+    {
+      "name": "voice_make_task",
+      "value": "Make task"
+    },
+    {
+      "name": "voice_markdown_file",
+      "value": "a Markdown file in Voice notes/"
+    },
+    {
+      "name": "voice_meta_on_device",
+      "value": "On device"
+    },
+    {
+      "name": "voice_mic_denied",
+      "value": "To record voice notes, allow the microphone for Inkstead in Settings."
+    },
+    {
+      "name": "voice_move_to_note",
+      "value": "Move to a new note"
+    },
+    {
+      "name": "voice_moved",
+      "value": "Moved to"
+    },
+    {
+      "name": "voice_new_conversation",
+      "value": "New conversation"
+    },
+    {
+      "name": "voice_no_speech",
+      "value": "No speech found"
+    },
+    {
+      "name": "voice_on_device",
+      "value": "transcribed on this device"
+    },
+    {
+      "name": "voice_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "voice_photo",
+      "value": "Photo"
+    },
+    {
+      "name": "voice_play",
+      "value": "Play"
+    },
+    {
+      "name": "voice_record",
+      "value": "Record a voice note"
+    },
+    {
+      "name": "voice_repaired",
+      "value": "A voice note was cut off and has been repaired."
+    },
+    {
+      "name": "voice_save",
+      "value": "Save"
+    },
+    {
+      "name": "voice_send",
+      "value": "Send voice note"
+    },
+    {
+      "name": "voice_slide_cancel",
+      "value": "Slide to cancel"
+    },
+    {
+      "name": "voice_start_failed",
+      "value": "Could not start the voice note. Is a notebook recording?"
+    },
+    {
+      "name": "voice_tap_hint",
+      "value": "Tap to talk · tap again to send"
+    },
+    {
+      "name": "voice_task_added",
+      "value": "Added to todo.txt."
+    },
+    {
+      "name": "voice_today",
+      "value": "Today"
+    },
+    {
+      "name": "voice_too_short",
+      "value": "Too short. Hold the button while you talk."
+    },
+    {
+      "name": "voice_transcribe_again",
+      "value": "Transcribe again"
+    },
+    {
+      "name": "voice_transcribing",
+      "value": "Transcribing on this device…"
+    },
+    {
+      "name": "voice_type_hint",
+      "value": "Type a note, Enter to add"
+    },
+    {
+      "name": "voice_unavailable",
+      "value": "Voice notes need a core with the speech API."
+    },
+    {
+      "name": "voice_yesterday",
+      "value": "Yesterday"
+    }
+  ]
+}
