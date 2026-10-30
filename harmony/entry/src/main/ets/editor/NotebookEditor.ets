@@ -180,6 +180,8 @@ export struct NotebookEditor {
   @State mathNotRead: boolean = false;
   @State graphId: string = '';
   @State graphJson: string = '';
+  // A graph made for the graph sheet; it goes away again when the sheet closes without Save.
+  private graphIsNew: boolean = false;
   private mathStrokes: string[] = [];
   private mathAt: number[] = [];
   @State backlinks: LinkRef[] = [];
@@ -1431,6 +1433,7 @@ export struct NotebookEditor {
           objectJson: this.graphJson,
           onSave: (patch: string) => {
             this.controller?.canvas.updateObject(this.graphId, patch);
+            this.graphIsNew = false;
             this.closeSheet();
           },
           onClose: () => this.closeSheet()
@@ -1534,12 +1537,13 @@ export struct NotebookEditor {
     const o = c.canvas.addObject(newGraphJson(exprs.filter((e: string) => e.trim().length > 0), at[0], at[1]));
     if (o !== undefined) {
       // The sheet closes first, so the next one opens fresh.
-      setTimeout(() => this.openGraph(o.id, o.json), 0);
+      setTimeout(() => this.openGraph(o.id, o.json, true), 0);
     }
   }
 
-  private openGraph(id: string, json: string): void {
+  private openGraph(id: string, json: string, isNew: boolean = false): void {
     this.graphId = id;
+    this.graphIsNew = isNew;
     this.graphJson = json;
     this.openSheet('graph');
   }
@@ -1900,6 +1904,18 @@ export struct NotebookEditor {
   private closeSheet(): void {
     this.sheetOpen = false;
     this.sheet = '';
+    this.dropNewGraph();
+  }
+
+  /** Cancel on a new graph: no empty graph stays on the page. Not on a swipe down, whose
+   * onDisappear can come after the next sheet already opened. */
+  private dropNewGraph(): void {
+    if (!this.graphIsNew) {
+      return;
+    }
+    this.graphIsNew = false;
+    // The core's delete takes object ids as well as stroke ids.
+    this.controller?.deleteStrokes([this.graphId]);
   }
 
   private startPrompt(mode: string, initial: string): void {
