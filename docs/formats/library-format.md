@@ -13,6 +13,9 @@ MyLibrary/
 │   │   └── device.json          this copy's device id (M0 fallback, see below)
 │   ├── state/
 │   │   └── playback.json        last playback position per recording (M5, a copy)
+│   ├── study/                   review history and FSRS presets (M7, study-format.md)
+│   │   ├── reviews-2026.jsonl   one line per review, a year per file; not rebuildable
+│   │   └── fsrs.json            FSRS presets (a copy)
 │   ├── trash/
 │   │   ├── i-<ULID>/            one folder per trashed item, named by its item id
 │   │   │   └── Old note.md      the item itself, under its name
@@ -430,10 +433,11 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 |---|---|
 | `book:<notebook-id>` | `meta` (map: `schema`, `title`, `direction`, `created`, `extra`), `layers` (map: layer id → map `name`, `order`, `visible`, `locked`, `opacity`, `extra`), `pages` (map: page id → map `order`, `size`, `orientation`, `template`, `bookmark`, `deletedAt`, `extra`), `outline` (M4), `audio` (M5: recording id → map of the fields of `r_<ULID>.json` and `deletedAt`) |
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
-| `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`) |
+| `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`), `cards` (M7: card id → map `at`, `q`, see [study-format.md](study-format.md#card-ids)) |
 | `ann:<item-id>` | Annotations of a PDF or EPUB (M3), see [annotation-format.md](annotation-format.md#crdt-document-annitem-id) |
 | `manifest` | `meta`, `entries`, see [Manifest](#manifest) |
 | `settings` | `meta`, `penbox`, `values`, `positions`, `playback`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
+| `study` | `meta`, `reviews`, `presets` (M7), see [study-format.md](study-format.md#the-study-document) |
 
 `schema` is `1`. `extra` holds unknown fields of an imported file and is present only when there are any. Text positions in `body` are UTF-16 code units. Every transaction is tagged with an origin: `local-ui` for edits, `remote` for updates from other devices and from the log, `import` for files read into a document (and changes made outside Inkstead), `rename` for link updates. Note undo tracks only `local-ui`.
 
