@@ -214,7 +214,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // every recreated activity. Sync pauses in the background and resumes, with a rescan of the
     // folder, in front (SYN-02); AppSync does that for the whole app, so a language, theme or
     // rotation change (a new activity) leaves sync running.
-    LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository) }
+    LaunchedEffect(repository) { org.inkstead.app.sync.AppSync.prepareOnce(repository, context.applicationContext) }
     // Recordings repaired at launch (AUD-01): say which ones.
     val repaired by org.inkstead.app.audio.AudioRecorder.repaired.collectAsState()
     LaunchedEffect(repaired) {
@@ -578,7 +578,11 @@ private fun PlaceContent(
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
         Place.Pinned -> EmptyState(stringResource(R.string.empty_pinned))
-        Place.VoiceNotes, Place.Study -> PlaceholderScreen()
+        Place.VoiceNotes -> {
+            val scope = rememberCoroutineScope()
+            org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
+        }
+        Place.Study -> PlaceholderScreen()
         Place.Tasks, is Place.Knowledge -> org.inkstead.app.knowledge.KnowledgePlaceContent(repository, place) { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) }
     }
 }
@@ -749,6 +753,8 @@ private fun PhoneFrame(
                 when (selected) {
                     PhoneTab.Notes -> content()
                     PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
+                    // M5: voice notes (AUD-07).
+                    PhoneTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(LocalInkRepository.current ?: return@Box) { text -> scope.launch { snackbar.showSnackbar(text) } }
                     else -> PlaceholderScreen()
                 }
             }
