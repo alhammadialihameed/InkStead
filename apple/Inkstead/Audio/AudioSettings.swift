@@ -57,8 +57,8 @@ enum AudioQuality: String, CaseIterable, Identifiable {
     }
 }
 
-/// What happens after a recording stops (AUD-01). Transcription comes with
-/// AUD-08; until then the choice is only kept.
+/// What happens after a recording stops (AUD-01): the transcription queue
+/// of AUD-08 takes it, offers it or leaves it.
 enum AfterStopChoice: String, CaseIterable, Identifiable {
     case ask, always, never
 

@@ -613,6 +613,9 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
     fun addCheckbox(x: Float, y: Float): CanvasObject? =
         add(Json.write(linkedMapOf("type" to "checkbox", "x" to x, "y" to y, "w" to 18, "h" to 18, "rot" to 0, "checked" to false, "label" to emptyList<String>())))
 
+    /** An object from the core's JSON (formulas and graphs, M5). */
+    fun addObjectJson(json: String): CanvasObject? = add(json)
+
     /** Stores the image once and places it (PAG-17); the caller has already scaled and stripped it. */
     fun addImage(bytes: ByteArray, ext: String, rect: InkRect, alt: String = ""): CanvasObject? {
         val nb = notebook ?: return null
@@ -702,6 +705,12 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
 
     fun updateObject(id: String, vararg fields: Pair<String, Any?>) {
         apply(guarded { page?.updateObject(id, Json.patch(*fields)) })
+    }
+
+    /** Removes an object again, such as a new graph whose sheet closed without Save. */
+    fun removeObject(id: String) {
+        if (editor.scene.objectOf(id) == null) return
+        apply(guarded { page?.delete(listOf(id)) })
     }
 
     fun toggleCheckbox(id: String) {

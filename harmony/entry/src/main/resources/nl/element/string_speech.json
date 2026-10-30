@@ -1,0 +1,308 @@
+{
+  "string": [
+    {
+      "name": "speech_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "speech_download",
+      "value": "Downloaden"
+    },
+    {
+      "name": "speech_downloaded",
+      "value": "Gedownload"
+    },
+    {
+      "name": "speech_failed",
+      "value": "Uitschrijven mislukt"
+    },
+    {
+      "name": "speech_language_auto",
+      "value": "Automatisch herkennen"
+    },
+    {
+      "name": "speech_models_footer",
+      "value": "Whisper-modellen van OpenAI, MIT-licentie, voor gebruik gecontroleerd tegen een ondertekende lijst. Grotere modellen zijn nauwkeuriger en trager."
+    },
+    {
+      "name": "speech_no_pcm",
+      "value": "Deze opname kan op dit apparaat niet worden gedecodeerd. Het transcript komt van je andere apparaten."
+    },
+    {
+      "name": "speech_recommended",
+      "value": "Aanbevolen"
+    },
+    {
+      "name": "speech_record_hold",
+      "value": "Vasthouden om te praten"
+    },
+    {
+      "name": "speech_record_tap",
+      "value": "Tik om te starten en te stoppen"
+    },
+    {
+      "name": "speech_set_language",
+      "value": "Taal"
+    },
+    {
+      "name": "speech_set_record",
+      "value": "Opnemen door"
+    },
+    {
+      "name": "speech_set_times",
+      "value": "Tijd van elk fragment tonen"
+    },
+    {
+      "name": "speech_set_translate",
+      "value": "Vertalen naar het Engels"
+    },
+    {
+      "name": "speech_set_vocabulary",
+      "value": "Woorden uit de notitie gebruiken"
+    },
+    {
+      "name": "speech_set_when",
+      "value": "Uitschrijven"
+    },
+    {
+      "name": "speech_set_wifi",
+      "value": "Modellen alleen via wifi downloaden"
+    },
+    {
+      "name": "speech_settings_models",
+      "value": "Spraakmodellen"
+    },
+    {
+      "name": "speech_settings_transcription",
+      "value": "Uitschrijven"
+    },
+    {
+      "name": "speech_settings_voice",
+      "value": "Spraaknotities"
+    },
+    {
+      "name": "speech_stop",
+      "value": "Stoppen"
+    },
+    {
+      "name": "speech_tier_accurate",
+      "value": "Nauwkeurig"
+    },
+    {
+      "name": "speech_tier_english",
+      "value": "Engels, standaard"
+    },
+    {
+      "name": "speech_tier_english_fast",
+      "value": "Engels, snel"
+    },
+    {
+      "name": "speech_tier_fast",
+      "value": "Snel"
+    },
+    {
+      "name": "speech_tier_standard",
+      "value": "Standaard"
+    },
+    {
+      "name": "speech_tier_very_accurate",
+      "value": "Zeer nauwkeurig"
+    },
+    {
+      "name": "speech_tier_very_fast",
+      "value": "Zeer snel"
+    },
+    {
+      "name": "speech_too_big",
+      "value": "Heeft meer geheugen nodig dan dit apparaat heeft"
+    },
+    {
+      "name": "speech_transcription_footer",
+      "value": "Alles gebeurt op dit apparaat. Spraaknotities van dit apparaat worden hier uitgeschreven; opnames in notitieboeken krijgen hun transcript van een apparaat dat ze kan decoderen."
+    },
+    {
+      "name": "speech_unused",
+      "value": "90 dagen niet gebruikt"
+    },
+    {
+      "name": "speech_update",
+      "value": "Update beschikbaar"
+    },
+    {
+      "name": "speech_waiting_model",
+      "value": "Uitschrijven wacht op een spraakmodel"
+    },
+    {
+      "name": "speech_when_charging",
+      "value": "Tijdens het opladen"
+    },
+    {
+      "name": "speech_when_manual",
+      "value": "Alleen als ik erom vraag"
+    },
+    {
+      "name": "speech_when_now",
+      "value": "Direct na het opnemen"
+    },
+    {
+      "name": "speech_wifi_needed",
+      "value": "Maak verbinding met wifi om een model te downloaden, of zet “Modellen alleen via wifi downloaden” uit."
+    },
+    {
+      "name": "transcript_elsewhere",
+      "value": "Nog geen transcript. Opnames worden uitgeschreven op een apparaat dat ze kan decoderen; het transcript komt hier via synchronisatie."
+    },
+    {
+      "name": "transcript_search",
+      "value": "Zoeken in het transcript"
+    },
+    {
+      "name": "transcript_title",
+      "value": "Transcript"
+    },
+    {
+      "name": "voice_conversation_default",
+      "value": "Gesprek"
+    },
+    {
+      "name": "voice_copy",
+      "value": "Tekst kopiëren"
+    },
+    {
+      "name": "voice_delete",
+      "value": "Verwijderen"
+    },
+    {
+      "name": "voice_edit",
+      "value": "Bewerken"
+    },
+    {
+      "name": "voice_edit_transcript",
+      "value": "Transcript bewerken"
+    },
+    {
+      "name": "voice_empty_body",
+      "value": "Houd de microfoon vast om een spraaknotitie op te nemen. Ze wordt op dit apparaat uitgeschreven; er gaat niets weg."
+    },
+    {
+      "name": "voice_empty_title",
+      "value": "Zeg het, en het staat op papier"
+    },
+    {
+      "name": "voice_hold_hint",
+      "value": "Vasthouden om te praten · tik om vast te zetten"
+    },
+    {
+      "name": "voice_inbox",
+      "value": "Inbox"
+    },
+    {
+      "name": "voice_make_task",
+      "value": "Taak maken"
+    },
+    {
+      "name": "voice_markdown_file",
+      "value": "een Markdown-bestand in Voice notes/"
+    },
+    {
+      "name": "voice_meta_on_device",
+      "value": "Op het apparaat"
+    },
+    {
+      "name": "voice_mic_denied",
+      "value": "Sta de microfoon toe voor Inkstead in Instellingen om spraaknotities op te nemen."
+    },
+    {
+      "name": "voice_move_to_note",
+      "value": "Naar een nieuwe notitie verplaatsen"
+    },
+    {
+      "name": "voice_moved",
+      "value": "Verplaatst naar"
+    },
+    {
+      "name": "voice_new_conversation",
+      "value": "Nieuw gesprek"
+    },
+    {
+      "name": "voice_no_speech",
+      "value": "Geen spraak gevonden"
+    },
+    {
+      "name": "voice_on_device",
+      "value": "uitgeschreven op dit apparaat"
+    },
+    {
+      "name": "voice_pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "voice_photo",
+      "value": "Foto"
+    },
+    {
+      "name": "voice_play",
+      "value": "Afspelen"
+    },
+    {
+      "name": "voice_record",
+      "value": "Spraaknotitie opnemen"
+    },
+    {
+      "name": "voice_repaired",
+      "value": "Een spraaknotitie werd afgebroken en is hersteld."
+    },
+    {
+      "name": "voice_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "voice_send",
+      "value": "Spraaknotitie versturen"
+    },
+    {
+      "name": "voice_slide_cancel",
+      "value": "Schuif om te annuleren"
+    },
+    {
+      "name": "voice_start_failed",
+      "value": "De spraaknotitie kon niet starten. Loopt er een opname in een notitieboek?"
+    },
+    {
+      "name": "voice_tap_hint",
+      "value": "Tik om te praten · tik opnieuw om te versturen"
+    },
+    {
+      "name": "voice_task_added",
+      "value": "Toegevoegd aan todo.txt."
+    },
+    {
+      "name": "voice_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "voice_too_short",
+      "value": "Te kort. Houd de knop vast terwijl je praat."
+    },
+    {
+      "name": "voice_transcribe_again",
+      "value": "Opnieuw uitschrijven"
+    },
+    {
+      "name": "voice_transcribing",
+      "value": "Wordt uitgeschreven op dit apparaat…"
+    },
+    {
+      "name": "voice_type_hint",
+      "value": "Typ een notitie, Enter om toe te voegen"
+    },
+    {
+      "name": "voice_unavailable",
+      "value": "Spraaknotities hebben een kern met de spraak-API nodig."
+    },
+    {
+      "name": "voice_yesterday",
+      "value": "Gisteren"
+    }
+  ]
+}

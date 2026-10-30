@@ -432,6 +432,9 @@ impl Library {
             r.file.clone(),
             format!("{rec}.json"),
             r.transcript.clone().unwrap_or_default(),
+            // A transcript still being made is not named yet.
+            format!("{rec}.{}", crate::speech::sidecar::VTT_EXT),
+            format!("{rec}{}", crate::speech::sidecar::JSON_SUFFIX),
         ];
         for name in names.iter().filter(|n| !n.is_empty()) {
             let from = dir.join(name);

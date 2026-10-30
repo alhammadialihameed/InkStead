@@ -521,6 +521,11 @@ impl Library {
         bitrate: u32,
         page: Option<&PageId>,
     ) -> Result<RecordingStart> {
+        if self.voice_note_recording() {
+            return Err(Error::InvalidArgument(
+                "a voice note is being recorded; finish it first".into(),
+            ));
+        }
         let dir = self.notebook_dir(notebook)?.join(DIR);
         self.recorder.start(
             notebook.clone(),
