@@ -22,7 +22,7 @@
 //! - [`plan`]: what a request will send, the consent that sending needs,
 //!   and running it. Nothing reaches an external engine without a plan the
 //!   user approved.
-//! - [`log`]: `.inkstead/ai/log-<device-id>.jsonl`.
+//! - [`log`], the AI log in `.inkstead/ai/log-<device-id>.jsonl`.
 //!
 //! The local model (llama.cpp) is not built in yet: [`EngineKind::Local`]
 //! and [`EngineKind::System`] run on a [`LanguageModel`] the app hands to
