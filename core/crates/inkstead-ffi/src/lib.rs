@@ -19,6 +19,7 @@ mod planner;
 mod recognize;
 mod search;
 mod slides;
+mod speech;
 mod sync;
 mod tasks;
 mod transport;
@@ -31,6 +32,7 @@ pub use inkblock::*;
 pub use library::*;
 pub use planner::*;
 pub use recognize::*;
+pub use speech::*;
 pub use sync::*;
 
 use inkstead_core as core;
