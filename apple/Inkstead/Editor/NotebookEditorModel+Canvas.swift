@@ -13,8 +13,9 @@ import UniformTypeIdentifiers
 enum CanvasSheet: Identifiable, Hashable {
     case shapes, stickers, photos, camera, files, link, linkedFrom, export, restyle, moveToPage, eraseAll
     case crop(String), altText(String)
-    /// M5: the math sheet and the graph sheet (Math/MathSheet.swift).
-    case math(MathSource), graph(String)
+    /// M5: the math sheet and the graph sheet (Math/MathSheet.swift). A new
+    /// graph is removed again when its sheet closes without Save.
+    case math(MathSource), graph(String, isNew: Bool = false)
 
     var id: String {
         switch self {

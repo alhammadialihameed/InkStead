@@ -76,6 +76,17 @@ extension NotebookEditorModel {
         return addObject(json)
     }
 
+    /// Removes an object again, such as a new graph whose sheet closed
+    /// without Save.
+    func removeObject(_ id: String) {
+        guard let page else { return }
+        do {
+            try apply(page.delete(ids: [id]))
+        } catch {
+            report(error)
+        }
+    }
+
     /// Saves the graph sheet's window, series and sliders.
     func saveGraph(_ id: String, fields: InkGraphFields) {
         updateObject(id, fields.patch)

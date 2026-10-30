@@ -7,10 +7,11 @@ import UIKit
 /// line, sliders for their parameters, and the plot. Drag to pan, pinch to
 /// zoom, tap a curve for the coordinates of its nearest point. Zeros,
 /// extrema and crossings can be marked. Nothing changes on the page until
-/// Save.
+/// Save; a graph inserted for this sheet goes away again without it.
 struct GraphSheet: View {
     let model: NotebookEditorModel
     let objectID: String
+    var isNew = false
 
     @State private var fields = InkGraphFields()
     @State private var base: [String: Any] = ["type": "graph"]
@@ -19,6 +20,7 @@ struct GraphSheet: View {
     @State private var traced: (point: CGPoint, series: Int)?
     @State private var gestureStart: InkGraphFields?
     @State private var settings = InkMathSettings.current
+    @State private var saved = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -49,6 +51,7 @@ struct GraphSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(MathL10n.tr("Save graph")) {
                         model.saveGraph(objectID, fields: fields)
+                        saved = true
                         dismiss()
                     }
                     .accessibilityIdentifier("graph.save")
@@ -56,6 +59,10 @@ struct GraphSheet: View {
             }
         }
         .onAppear(perform: load)
+        // Cancel or a swipe down: an empty graph would stay on the page.
+        .onDisappear {
+            if isNew, !saved { model.removeObject(objectID) }
+        }
     }
 
     // MARK: Plot
