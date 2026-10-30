@@ -6,6 +6,9 @@
 //! with Core Vision Kit through `prepareSelection` and `finish`, then
 //! `mathFromWords` turns the words into LaTeX.
 
+// The free functions are called only from ArkTS.
+#![cfg_attr(test, allow(dead_code))]
+
 use inkstead_core::math::{self, graph, recognize as mrec};
 use inkstead_core::recognize as rec;
 use napi_derive_ohos::napi;
