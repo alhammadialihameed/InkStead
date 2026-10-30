@@ -1,10 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::cards::{CardForm, CardSyntax, CardWarning, parse};
+use super::schedule::{DAY, MINUTE, Phase};
+use super::*;
+use crate::library::{Library, OpenOptions};
 
 fn syntax() -> CardSyntax {
     CardSyntax::default()
 }
+
+fn lib() -> (tempfile::TempDir, tempfile::TempDir, Library) {
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    (dir, data, lib)
+}
+
+fn write(lib: &Library, parent: &str, title: &str, text: &str) -> String {
+    let item = lib.create_note(parent, title).unwrap();
+    let note = lib.open_note(&item.path).unwrap();
+    note.set_text(text);
+    note.save().unwrap();
+    item.path
+}
+
+/// 2026-11-02 09:00 UTC.
+const NOW: i64 = 1_793_610_000_000;
 
 #[test]
 fn parses_every_card_form() {
@@ -123,6 +151,296 @@ fn code_and_edge_cases() {
     assert!(f.blocks[0].schedule_inline);
 }
 
+#[test]
+fn reviews_schedule_and_undo() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Bio", "#flashcards/bio\n\nQ1::A1\n\nQ2:::A2\n");
+    let marks = lib.card_marks(&path).unwrap();
+    assert_eq!(marks.len(), 2);
+    assert_eq!(marks[1].sides, 2);
+    let o = lib.study_overview(NOW).unwrap();
+    assert_eq!(o.decks.len(), 1);
+    assert_eq!(o.decks[0].deck, "bio");
+    // One new side of the two-way card a day.
+    assert_eq!((o.decks[0].new, o.decks[0].total), (2, 3));
+    let q = lib.study_queue("", 0, NOW).unwrap();
+    assert_eq!(q.cards.len(), 2);
+    let card = q.cards[0].clone();
+    let p = lib.study_preview(&card.id, NOW).unwrap();
+    assert_eq!(p.len(), 4);
+    assert_eq!(p[0].interval, MINUTE);
+    let s = lib.study_rate(&card.id, 3, 4000, NOW).unwrap();
+    assert_eq!((s.phase, s.step), (Phase::Learning, 1));
+    // The learning card comes back after its step; the other new one now.
+    let q = lib.study_queue("", 0, NOW + 1000).unwrap();
+    assert_eq!(q.cards.len(), 1);
+    assert_ne!(q.cards[0].id, card.id);
+    let q = lib.study_queue("", 0, NOW + 11 * MINUTE).unwrap();
+    assert_eq!(q.cards[0].id, card.id);
+    let s = lib
+        .study_rate(&card.id, 3, 70_000, NOW + 11 * MINUTE)
+        .unwrap();
+    assert_eq!(s.phase, Phase::Review);
+    // The history is in the file, with time capped at a minute.
+    let year = std::fs::read_dir(lib.root().join(".inkstead/study"))
+        .unwrap()
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().starts_with("reviews-"))
+        .unwrap();
+    let lines = std::fs::read_to_string(year.path()).unwrap();
+    assert_eq!(lines.lines().count(), 2);
+    assert!(lines.contains("\"ms\":60000"));
+    // Undo takes the last rating back.
+    assert_eq!(
+        lib.study_undo(NOW + 12 * MINUTE).unwrap(),
+        Some(card.id.clone())
+    );
+    let s = lib.study_card_state(&card.id, NOW + 12 * MINUTE).unwrap();
+    assert_eq!(s.phase, Phase::Learning);
+    let lines = std::fs::read_to_string(year.path()).unwrap();
+    assert_eq!(lines.lines().count(), 1);
+    let sum = lib.study_summary("", NOW - 1).unwrap();
+    assert_eq!((sum.cards, sum.ratings, sum.right_percent), (1, 1, 100));
+    // Suspend and bury.
+    let other = lib.study_queue("", 0, NOW + 12 * MINUTE).unwrap().cards;
+    let o_id = other.iter().find(|c| c.id != card.id).unwrap().id.clone();
+    lib.study_suspend(&o_id, true, NOW + 12 * MINUTE).unwrap();
+    assert!(lib.study_card_state(&o_id, NOW).unwrap().suspended);
+    lib.study_bury(&card.id, NOW + 13 * MINUTE).unwrap();
+    let q = lib.study_queue("", 0, NOW + 20 * MINUTE).unwrap();
+    assert!(q.cards.iter().all(|c| c.id != card.id && c.id != o_id));
+    // The streak and statistics.
+    let o = lib.study_overview(NOW + DAY).unwrap();
+    assert_eq!(o.streak, 1);
+    let stats = lib.study_stats("", 30, NOW).unwrap();
+    assert_eq!(stats.heatmap.iter().sum::<u32>(), 1);
+    assert_eq!(stats.total_cards, 3);
+    assert_eq!(stats.suspended_cards, 1);
+}
+
+#[test]
+fn without_the_plugin_notes_stay_byte_identical() {
+    let (_d, _a, lib) = lib();
+    let text = "#flashcards\n\nQ::A\n\nThe ==gap== here.\n<!--SR:!2026-10-27,1,230-->\n";
+    let path = write(&lib, "", "Cards", text);
+    let abs = lib.root().join(&path);
+    let before = std::fs::read(&abs).unwrap();
+    let mut now = NOW;
+    for _ in 0..6 {
+        let q = lib.study_queue("", 0, now).unwrap();
+        for c in q.cards {
+            lib.study_rate(&c.id, 3, 1000, now).unwrap();
+        }
+        now += 11 * MINUTE;
+    }
+    assert_eq!(std::fs::read(&abs).unwrap(), before);
+    // The imported SM-2 card was due: it was reviewed from its comment.
+    let o = lib.study_stats("", 30, now).unwrap();
+    assert!(o.ratings_period >= 3);
+}
+
+#[test]
+fn in_a_plugin_vault_comments_are_written() {
+    let (_d, _a, lib) = lib();
+    let root = lib.root().to_owned();
+    std::fs::create_dir_all(root.join(".obsidian/plugins").join(sr::PLUGIN_ID)).unwrap();
+    std::fs::write(
+        root.join(".obsidian/community-plugins.json"),
+        format!("[\"{}\"]", sr::PLUGIN_ID),
+    )
+    .unwrap();
+    let path = write(
+        &lib,
+        "",
+        "Cards",
+        "#flashcards\n\nQ::A\n\nR:::S\n<!--SR:!2026-10-27,3,250!2026-10-28,4,250-->\n",
+    );
+    assert!(lib.writes_sr_comments());
+    let q = lib.study_queue("", 0, NOW).unwrap();
+    let new = q.cards.iter().find(|c| c.front == "Q").unwrap().clone();
+    // Easy graduates at once: a comment appears under the card.
+    lib.study_rate(&new.id, 4, 1000, NOW).unwrap();
+    let text = std::fs::read_to_string(root.join(&path)).unwrap();
+    let mut lines = text.lines();
+    assert_eq!(lines.nth(2), Some("Q::A"));
+    let comment = lines.next().unwrap();
+    let s = sr::parse_comment(comment);
+    assert_eq!(s.len(), 1);
+    assert!(s[0].interval >= 1);
+    // A two-way card updates its comment in place, both blocks kept.
+    let due = q.cards.iter().find(|c| c.front == "R").unwrap().clone();
+    lib.study_rate(&due.id, 3, 1000, NOW).unwrap();
+    let text = std::fs::read_to_string(root.join(&path)).unwrap();
+    let last = text.lines().last().unwrap();
+    let s = sr::parse_comment(last);
+    assert_eq!(s.len(), 2);
+    assert_eq!(s[1].due, "2026-10-28");
+    assert_ne!(s[0].due, "2026-10-27");
+    assert_eq!(text.matches("<!--SR:").count(), 2);
+    // Turned off by the setting.
+    lib.set_setting(keys::WRITE_SR, "\"never\"").unwrap();
+    assert!(!lib.writes_sr_comments());
+}
+
+#[test]
+fn cards_keep_their_id_while_edited() {
+    let (_d, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Edits",
+        "#flashcards\n\nIntro::x\n\nQuestion 0::Answer\n",
+    );
+    let id = lib.card_marks(&path).unwrap()[1].id.clone();
+    let note = lib.open_note(&path).unwrap();
+    for i in 1..=100 {
+        let text = note.text();
+        let at = text.find("Question ").unwrap();
+        let end = text[at..].find("::").unwrap() + at;
+        let start16 = text[..at].encode_utf16().count() as u32;
+        let len16 = text[at..end].encode_utf16().count() as u32;
+        note.replace(start16, len16, &format!("Question {i}"))
+            .unwrap();
+        if i % 10 == 0 {
+            // Text added above moves the card down.
+            note.insert(0, "Line above\n\n").unwrap();
+        }
+        note.save().unwrap();
+        let marks = lib.card_marks(&path).unwrap();
+        let m = marks.iter().find(|m| m.line > 0 && m.id == id);
+        assert!(m.is_some(), "edit {i}: {marks:?}");
+    }
+    drop(note);
+    // Edited outside Inkstead: the question changes a little, the id stays.
+    let abs = lib.root().join(&path);
+    let text = std::fs::read_to_string(&abs).unwrap();
+    std::fs::write(&abs, text.replace("Question 100", "Question 100!")).unwrap();
+    let marks = lib.card_marks(&path).unwrap();
+    assert!(marks.iter().any(|m| m.id == id));
+}
+
+#[test]
+fn two_devices_merge_their_reviews() {
+    let (_d, _a, lib) = lib();
+    let _ = write(&lib, "", "Bio", "#flashcards\n\nQ::A\n");
+    let card = lib.study_queue("", 0, NOW).unwrap().cards[0].id.clone();
+    lib.study_rate(&card, 4, 1000, NOW).unwrap();
+    // A rating from another device, earlier, offline.
+    let doc = lib.study_doc().unwrap();
+    let other = ReviewEvent {
+        card: card.clone(),
+        deck: "Bio".into(),
+        t: NOW - 1000,
+        rating: 1,
+        kind: EventKind::Learn,
+        elapsed: 0.0,
+        ms: 1000,
+        dev: "d_other".into(),
+        due: None,
+        n: Some(0),
+        until: None,
+    };
+    doc.push(lib.log(), &[other]).unwrap();
+    session::forget_states(lib.id());
+    let a = lib.study_card_state(&card, NOW).unwrap();
+    // Replayed in time order: Again first, then Easy.
+    assert_eq!(a.ratings, 2);
+    assert_eq!(a.lapses, 0);
+    assert_eq!(a.phase, Phase::Review);
+    // Worked out again from scratch: the same.
+    session::forget_states(lib.id());
+    assert_eq!(lib.study_card_state(&card, NOW).unwrap(), a);
+}
+
+#[test]
+fn presets_limits_and_backlog() {
+    let (_d, _a, lib) = lib();
+    let mut text = String::from("#flashcards/lang\n\n");
+    for i in 0..30 {
+        text.push_str(&format!("w{i}::m{i}\n\n"));
+    }
+    write(&lib, "", "Words", &text);
+    assert_eq!(lib.study_queue("lang", 0, NOW).unwrap().new, 20);
+    lib.set_study_preset(
+        "Lang",
+        &Preset {
+            decks: vec!["lang".into()],
+            new_per_day: 5,
+            ..Preset::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(lib.study_queue("", 0, NOW).unwrap().new, 5);
+    assert_eq!(lib.study_queue("", 10, NOW).unwrap().new, 15);
+    let json = std::fs::read_to_string(lib.root().join(".inkstead/study/fsrs.json")).unwrap();
+    assert!(json.contains("\"Lang\""));
+    // Learn 5, come back after a long break, spread the backlog.
+    for c in lib.study_queue("", 0, NOW).unwrap().cards {
+        lib.study_rate(&c.id, 4, 1000, NOW).unwrap();
+    }
+    let later = NOW + 200 * DAY;
+    assert_eq!(lib.study_queue("", 0, later).unwrap().due, 5);
+    let moved = lib.study_spread_backlog("", 5, later).unwrap();
+    assert_eq!(moved, 4);
+    assert_eq!(lib.study_queue("", 0, later).unwrap().due, 1);
+    assert!(lib.remove_study_preset(history::DEFAULT_PRESET).is_err());
+}
+
+#[test]
+fn history_comes_back_from_the_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let study = dir.path().join(history::STUDY_DIR);
+    std::fs::create_dir_all(&study).unwrap();
+    std::fs::write(
+        study.join("reviews-2026.jsonl"),
+        "{\"card\":\"c_X\",\"deck\":\"d\",\"t\":\"2026-10-25T09:14:03Z\",\"rating\":3,\"kind\":\"review\",\"elapsed\":4.02,\"ms\":5400,\"dev\":\"d_7Q\"}\nnot json\n",
+    )
+    .unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    let doc = lib.study_doc().unwrap();
+    assert_eq!(doc.events().len(), 1);
+    assert_eq!(doc.events()[0].card, "c_X");
+}
+
+/// An Obsidian vault with 5,000 cards reviewed in the plugin keeps every
+/// card and every due date (LRN-03).
+#[test]
+fn imports_a_plugin_vault() {
+    let (_d, _a, lib) = lib();
+    let mut expected = std::collections::BTreeMap::new();
+    for f in 0..50 {
+        let mut text = format!("---\ntags: [flashcards/vault/f{f}]\n---\n");
+        for i in 0..100 {
+            let day = 1 + (f * 7 + i) % 28;
+            let due = format!("2026-11-{day:02}");
+            text.push_str(&format!(
+                "Question {f}-{i}::Answer {i}\n<!--SR:!{due},{},{}-->\n\n",
+                1 + i % 30,
+                130 + (i * 7) % 220
+            ));
+            expected.insert(format!("Question {f}-{i}"), due);
+        }
+        write(&lib, "", &format!("File {f}"), &text);
+    }
+    let st = lib.study_states(NOW).unwrap();
+    assert_eq!(st.cards.len(), 5000);
+    let days = lib.study_days();
+    for c in &st.cards {
+        let s = &st.states[&c.card.id];
+        assert_eq!(s.phase, Phase::Review);
+        let date = days.date(days.day(s.due)).format("%Y-%m-%d").to_string();
+        assert_eq!(expected[&c.card.front], date, "{}", c.card.front);
+    }
+}
+
 /// LRN-03: 50,000 cards parse in under 3 seconds (release build, run with
 /// `--ignored`).
 #[test]
@@ -136,4 +454,86 @@ fn parses_fifty_thousand_cards_quickly() {
     let f = parse("Big.md", &text, &syntax());
     assert_eq!(f.blocks.len(), 50_000);
     assert!(t.elapsed().as_secs_f64() < 3.0, "{:?}", t.elapsed());
+}
+
+/// LRN-03, LRN-05: a library of 50,000 cards in 100 notes is read and
+/// scheduled in under 3 seconds; a change in one note in under 50 ms;
+/// statistics over 100,000 reviews in under 500 ms (release build, run
+/// with `--ignored`).
+#[test]
+#[ignore]
+fn a_big_library_stays_fast() {
+    let (_d, _a, lib) = lib();
+    let mut paths = Vec::new();
+    for f in 0..100 {
+        let mut text = format!("#flashcards/big/f{f}\n\n");
+        for i in 0..500 {
+            text.push_str(&format!("Question {f} number {i}::Answer {i}\n\n"));
+        }
+        paths.push(write(&lib, "", &format!("Big {f}"), &text));
+    }
+    let t = std::time::Instant::now();
+    let st = lib.study_states(NOW).unwrap();
+    assert_eq!(st.cards.len(), 50_000);
+    let first = t.elapsed();
+    assert!(first.as_secs_f64() < 3.0, "first read {first:?}");
+    // 100,000 reviews, two per card.
+    let doc = lib.study_doc().unwrap();
+    let mut events = Vec::new();
+    for (n, c) in st.cards.iter().enumerate() {
+        for k in 0..2 {
+            events.push(ReviewEvent {
+                card: c.card.id.clone(),
+                deck: c.card.deck.clone(),
+                t: NOW - 100 * DAY + (n as i64 % 90) * DAY + k * 3 * DAY,
+                rating: if n % 9 == 0 { 1 } else { 3 },
+                kind: if k == 0 {
+                    EventKind::Learn
+                } else {
+                    EventKind::Review
+                },
+                elapsed: 0.0,
+                ms: 4000,
+                dev: "d_1".into(),
+                due: None,
+                n: Some(k as u32),
+                until: None,
+            });
+        }
+    }
+    doc.push(lib.log(), &events).unwrap();
+    session::forget_states(lib.id());
+    let t = std::time::Instant::now();
+    let n = doc.events().len();
+    eprintln!("events {n} in {:?}", t.elapsed());
+    let t = std::time::Instant::now();
+    lib.study_states(NOW).unwrap();
+    eprintln!("states {:?}", t.elapsed());
+    let t = std::time::Instant::now();
+    lib.study_overview(NOW).unwrap();
+    let replay = t.elapsed();
+    let t = std::time::Instant::now();
+    let stats = lib.study_stats("", 30, NOW).unwrap();
+    let stats_time = t.elapsed();
+    assert!(stats.ratings_period > 0);
+    assert!(stats_time.as_secs_f64() < 0.5, "stats {stats_time:?}");
+    // One note changes.
+    let note = lib.open_note(&paths[3]).unwrap();
+    note.insert(0, "Extra::card\n\n").unwrap();
+    note.save().unwrap();
+    drop(note);
+    let t = std::time::Instant::now();
+    lib.file_cards(&paths[3]).unwrap();
+    let one = t.elapsed();
+    assert!(one.as_secs_f64() < 0.05, "one note {one:?}");
+    // Rating to the next card.
+    let q = lib.study_queue("", 0, NOW).unwrap();
+    let t = std::time::Instant::now();
+    lib.study_rate(&q.cards[0].id, 3, 1000, NOW).unwrap();
+    lib.study_queue("", 0, NOW).unwrap();
+    let rate = t.elapsed();
+    eprintln!(
+        "first {first:?}, replay {replay:?}, stats {stats_time:?}, one note {one:?}, rate {rate:?}"
+    );
+    assert!(rate.as_secs_f64() < 0.1, "rating {rate:?}");
 }

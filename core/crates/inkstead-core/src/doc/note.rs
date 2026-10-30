@@ -3,8 +3,12 @@
 //! A Markdown note: a Yrs document `md:<path>` mirrored to the `.md` file.
 //!
 //! Document structure: `body` (text) holds the whole file, frontmatter
-//! included; `meta` (map) holds `schema`. Text positions are UTF-16 code
-//! units, as in Swift, Kotlin and ArkTS strings.
+//! included; `meta` (map) holds `schema`; `cards` (map, M7) holds the
+//! flashcards of the note: card id to a map with `at` (a sticky index in
+//! `body`, Yrs v1 encoding) and `q` (the question when the id was given),
+//! so a card keeps its id and history while the text around it changes
+//! (LRN-03). Text positions are UTF-16 code units, as in Swift, Kotlin and
+//! ArkTS strings.
 //!
 //! The document id is `md:<item id>`, with the note's id in the manifest
 //! (SYN-01), so it stays the same when the note is renamed or moved.
@@ -15,7 +19,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use yrs::undo::{Options as UndoOptions, UndoManager};
-use yrs::{Any, GetString, Map, Origin, ReadTxn, Text, TextRef, Transact};
+use yrs::updates::decoder::Decode;
+use yrs::updates::encoder::Encode;
+use yrs::{
+    Any, Assoc, GetString, In, IndexedSequence, Map, MapPrelim, Origin, Out, ReadTxn, StickyIndex,
+    Text, TextRef, Transact,
+};
 
 use crate::crdt::log::CrdtLog;
 use crate::crdt::{DocState, SCHEMA, origin};
@@ -27,6 +36,15 @@ use crate::util::write_if_changed;
 /// Document id of a note.
 pub fn note_doc_id(item: &ItemId) -> String {
     format!("md:{item}")
+}
+
+/// A flashcard in a note's card table (LRN-03).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CardAnchor {
+    pub id: String,
+    /// UTF-16 offset in the body; `None` when the anchored text is gone.
+    pub at: Option<u32>,
+    pub question: String,
 }
 
 /// Called after a note is saved, with its item path and text. The library
@@ -354,6 +372,78 @@ impl Note {
         let mut inner = self.lock();
         inner.relative_path = relative_path;
         inner.path = path;
+    }
+
+    /// The card table (LRN-03): every card id with the UTF-16 offset its
+    /// anchor points at now (`None` when that text is gone) and its
+    /// question.
+    pub(crate) fn card_anchors(&self) -> Vec<CardAnchor> {
+        let inner = self.lock();
+        let cards = inner.state.doc.get_or_insert_map("cards");
+        let txn = inner.state.doc.transact();
+        let mut out: Vec<CardAnchor> = cards
+            .iter(&txn)
+            .filter_map(|(id, v)| {
+                let Out::YMap(m) = v else { return None };
+                let at = match m.get(&txn, "at") {
+                    Some(Out::Any(Any::Buffer(b))) => StickyIndex::decode_v1(&b)
+                        .ok()
+                        .and_then(|s| s.get_offset(&txn))
+                        .map(|o| o.index),
+                    _ => None,
+                };
+                let q = match m.get(&txn, "q") {
+                    Some(Out::Any(Any::String(s))) => s.to_string(),
+                    _ => String::new(),
+                };
+                Some(CardAnchor {
+                    id: id.to_owned(),
+                    at,
+                    question: q,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        out
+    }
+
+    /// Adds cards to the card table, each anchored at a UTF-16 offset in
+    /// the body, and writes the change to the log. Returns the update, for
+    /// an open copy of the note.
+    pub(crate) fn add_card_anchors(&self, new: &[(String, u32, String)]) -> Result<Vec<u8>> {
+        let inner = self.lock();
+        let cards = inner.state.doc.get_or_insert_map("cards");
+        let before = inner.state.doc.transact().state_vector();
+        {
+            let mut txn = inner.state.doc.transact_mut_with(origin::IMPORT);
+            for (id, at, q) in new {
+                let Some(sticky) = inner.body.sticky_index(&txn, *at, Assoc::After) else {
+                    continue;
+                };
+                let q: String = q.chars().take(200).collect();
+                cards.insert(
+                    &mut txn,
+                    id.as_str(),
+                    MapPrelim::from_iter([
+                        ("at", In::Any(Any::Buffer(sticky.encode_v1().into()))),
+                        ("q", In::Any(Any::from(q))),
+                    ]),
+                );
+            }
+        }
+        inner.state.flush(&self.log)?;
+        let update = inner
+            .state
+            .doc
+            .transact()
+            .encode_state_as_update_v1(&before);
+        Ok(update)
+    }
+
+    /// Applies an update made on a separate copy of this note that holds
+    /// no text edits (the card table).
+    pub(crate) fn apply_own_update(&self, update: &[u8]) -> Result<()> {
+        self.lock().state.apply_logged(update)
     }
 
     /// Keeps an update from another device until the app takes it with
