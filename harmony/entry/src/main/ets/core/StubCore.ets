@@ -46,7 +46,10 @@ import {
   RecognizerInfo,
   RecognizerInput,
   RecognizerWord,
-  TextRecognition
+  TextRecognition,
+  HitSource,
+  SearchResults,
+  SourceHit
 } from 'libinkstead_ohos.so';
 import {
   Anchor,
@@ -2640,7 +2643,44 @@ function isUntitled(stem: string, untitled: string): boolean {
   return u.length > 0 && (s === u || (s.startsWith(u + ' (') && /^ \(\d+\)$/.test(s.substring(u.length))));
 }
 
+/** The stub has no recognized text or transcripts: its hits are names and typed text. */
+function stubSearchResults(hits: SearchHit[]): SearchResults {
+  const out: SourceHit[] = hits.map((h: SearchHit): SourceHit => {
+    const source: HitSource = h.kind === 'note' ? 'text' : 'title';
+    const hit: SourceHit = {
+      path: h.path,
+      title: h.title,
+      kind: h.kind,
+      source: source,
+      snippet: h.snippet,
+      line: h.line,
+      boxes: [],
+      likely: false
+    };
+    return hit;
+  });
+  const results: SearchResults = { hits: out, pendingPages: 0 };
+  return results;
+}
+
 export class StubLibrary implements InkLibrary, CanvasLibrary {
+  searchAll(query: string, limit: number): SearchResults {
+    return stubSearchResults(this.tree.search(query, limit));
+  }
+
+  searchIn(path: string, query: string, limit: number): SearchResults {
+    const hits: SearchHit[] = this.tree.search(query, limit).filter((h: SearchHit) => h.path === path);
+    return stubSearchResults(hits);
+  }
+
+  refreshSearchSources(path: string): void {
+    // Nothing is indexed apart from what search reads directly.
+  }
+
+  searchPendingPages(): number {
+    return 0;
+  }
+
   finishOcrPage(input: OcrInput, pixels: CoreBytes, engine: RecognizerInfo, words: RecognizerWord[],
     langs: string[]): OcrPageText {
     throw new Error('Text recognition needs the Inkstead core.');

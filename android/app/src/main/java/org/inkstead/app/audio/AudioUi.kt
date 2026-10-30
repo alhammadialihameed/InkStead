@@ -381,6 +381,9 @@ fun PlayerCapsule(
     onOptions: () -> Unit,
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
+    /** M5: opens the transcript (AUD-11); null hides the button. */
+    onTranscript: (() -> Unit)? = null,
+    transcriptOpen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -424,6 +427,15 @@ fun PlayerCapsule(
             Surface(onClick = onSpeed, shape = RoundedCornerShape(9.dp), color = ink.surfaceSunken, modifier = Modifier.height(32.dp).widthIn(min = 48.dp).testTag("speed")) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(PlaybackSpeeds.label(speed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
+                }
+            }
+            if (onTranscript != null) {
+                IconButton(
+                    onClick = onTranscript,
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = if (transcriptOpen) ink.accentContainer else Color.Transparent, contentColor = ink.onSurface),
+                    modifier = Modifier.size(36.dp).testTag("transcriptButton"),
+                ) {
+                    Icon(painterResource(R.drawable.ic_text), contentDescription = stringResource(R.string.transcript_title))
                 }
             }
             IconButton(

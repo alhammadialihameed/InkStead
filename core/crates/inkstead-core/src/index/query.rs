@@ -13,10 +13,12 @@
 //! | `path:Courses/Biology` | inside the folder |
 //! | `kind:note`, `kind:notebook`, `kind:file` | kind (`type:` and `md`, `ink` work too) |
 //! | `title:word` | the word in the title |
+//! | `in:handwriting`, `in:scan`, `in:pdf`, `in:audio`, `in:text`, `in:title` | only hits from that source (M5) |
 //!
 //! Anything the parser does not understand is searched as plain words, so
 //! a query never fails.
 
+use super::sources::HitSource;
 use crate::text::fold;
 use crate::tree::ItemKind;
 
@@ -38,6 +40,8 @@ pub struct Query {
     /// Folder item paths, lowercase.
     pub paths: Vec<String>,
     pub kinds: Vec<ItemKind>,
+    /// `in:` sources; empty means all.
+    pub sources: Vec<HitSource>,
 }
 
 impl Query {
@@ -175,6 +179,15 @@ pub fn parse(input: &str) -> Query {
                     title_only = true;
                     body = value;
                 }
+                "in" | "source" | "bron" | "مصدر" => {
+                    if let Some(source) = HitSource::from_filter(value) {
+                        if !q.sources.contains(&source) {
+                            q.sources.push(source);
+                        }
+                        pending_or = false;
+                        continue;
+                    }
+                }
                 _ => {}
             }
         }
@@ -238,6 +251,81 @@ pub fn fts_match(q: &Query) -> Option<String> {
     Some(groups.join(" AND "))
 }
 
+fn quoted(t: &Term) -> String {
+    let mut s = format!("\"{}\"", t.text.replace('"', "\"\""));
+    if t.prefix {
+        s.push('*');
+    }
+    s
+}
+
+fn grouped(q: &Query, term: &dyn Fn(&Term) -> String) -> String {
+    let groups: Vec<String> = q
+        .groups
+        .iter()
+        .map(|g| {
+            if g.len() == 1 {
+                term(&g[0])
+            } else {
+                let any: Vec<String> = g.iter().map(term).collect();
+                format!("({})", any.join(" OR "))
+            }
+        })
+        .collect();
+    groups.join(" AND ")
+}
+
+/// The `MATCH` expression for recognized and spoken text (M5), or `None`
+/// when there is nothing to look for there (no words, or `title:` words).
+/// Without `alternatives` the engines' other readings are left out.
+pub fn chunk_match(q: &Query, alternatives: bool) -> Option<String> {
+    if q.groups.is_empty() || q.groups.iter().flatten().any(|t| t.title_only) {
+        return None;
+    }
+    Some(grouped(q, &|t| {
+        if alternatives {
+            quoted(t)
+        } else {
+            format!("text : {}", quoted(t))
+        }
+    }))
+}
+
+/// The `MATCH` expression for the trigram table, which finds words inside
+/// longer words ("kern" in "celkern"). `None` when a word is shorter than
+/// three characters.
+pub fn trigram_match(q: &Query) -> Option<String> {
+    let mut terms = q.groups.iter().flatten();
+    if q.groups.is_empty() || terms.any(|t| t.title_only || t.text.chars().count() < 3) {
+        return None;
+    }
+    Some(grouped(q, &|t| {
+        format!("\"{}\"", t.text.replace('"', "\"\""))
+    }))
+}
+
+/// The FTS5 expression for the excluded terms, for recognized text.
+pub fn chunk_excluded(q: &Query) -> Option<String> {
+    if q.excluded.is_empty() {
+        return None;
+    }
+    let any: Vec<String> = q.excluded.iter().map(quoted).collect();
+    Some(any.join(" OR "))
+}
+
+/// The `MATCH` expression for the item table with every positive term
+/// limited to one column (`title` or `body`), for `in:title` and
+/// `in:text`.
+pub fn fts_match_in(q: &Query, column: &str) -> Option<String> {
+    if q.groups.is_empty() {
+        return None;
+    }
+    Some(grouped(q, &|t| {
+        let col = if t.title_only { "title" } else { column };
+        format!("{col} : {}", quoted(t))
+    }))
+}
+
 /// The FTS5 expression matching any excluded term.
 pub fn fts_excluded(q: &Query) -> Option<String> {
     if q.excluded.is_empty() {
@@ -284,5 +372,25 @@ mod tests {
         assert_eq!(q.kinds, [ItemKind::Notebook]);
         assert_eq!(fts_match(&q).unwrap(), r#""unknown:thing" AND "cafe""#);
         assert!(parse("   ").is_empty());
+
+        let q = parse("kern* in:handwriting in:audio cel");
+        assert_eq!(q.sources, [HitSource::Handwriting, HitSource::Transcript]);
+        assert_eq!(chunk_match(&q, true).unwrap(), r#""kern"* AND "cel""#);
+        assert_eq!(
+            chunk_match(&q, false).unwrap(),
+            r#"text : "kern"* AND text : "cel""#
+        );
+        assert_eq!(trigram_match(&q).unwrap(), r#""kern" AND "cel""#);
+        assert_eq!(trigram_match(&parse("ab cde")), None);
+        assert_eq!(chunk_match(&parse("title:plan"), true), None);
+        assert_eq!(
+            fts_match_in(&parse("cell OR wall"), "body").unwrap(),
+            r#"(body : "cell" OR body : "wall")"#
+        );
+        assert_eq!(chunk_excluded(&parse("a -exam")).unwrap(), r#""exam""#);
+        // An unknown source is searched as a word.
+        let q = parse("in:nowhere");
+        assert!(q.sources.is_empty());
+        assert_eq!(fts_match(&q).unwrap(), r#""in:nowhere""#);
     }
 }

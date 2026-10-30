@@ -27,13 +27,17 @@ Inkstead/
                          breadcrumb, New and Import), Move to…, Trash, Tags, Recent, the shared store
   Markdown/              the Markdown editor: text view (TextKit 2), styling from the core's spans,
                          reading view (WKWebView), formatting bar, link picker, outline and info panels
-  Search/                search screen and quick switcher
+  Search/                search screen (all sources, source tabs, jump to the match) and quick switcher
+  Math/                  formulas and graphs (M5): math sheet, graph sheet, drawing on the page
   Phone/                 iPhone tab bar: Today, Notes, Study, Tasks, Voice
   Settings/              settings sheet: language, theme, dark pages, sync and devices, About
   Sync/                  sync (M2b): status card and details, Sync and devices, turn on sync, recovery
                          code, Add a device (QR), Join a library (camera or typed code), restore,
                          diagnostics, "Continue where you left off", replacing the library on join
   Audio/                 recording, playback, import and their settings (M5)
+  Speech/                voice notes, the transcription queue, the transcript panel, speech models (M5)
+
+  AI/                    summaries, questions, the consent sheet, Speech and AI settings and the AI log (M5)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -328,8 +332,8 @@ the editor's part in `Editor/NotebookEditorModel+Audio.swift`, the core seam in 
 - **Import and export (AUD-06).** M4A and AAC go to the core as they are; other formats (MP3, WAV, FLAC, ...) are
   converted with `AVAssetExportSession` (Apple M4A preset) first, and imported under their original file name.
   The list in the player renames, exports (share sheet), deletes with or without timestamps (Undo restores from
-  the trash), and turns on "Write along" for imports. Settings › Audio has quality, after stop (kept until
-  transcription exists), the notice, long recordings, playback and the space per notebook.
+  the trash), and turns on "Write along" for imports. Settings › Audio has quality, after stop (transcribe,
+  ask or leave it; see below), the notice, long recordings, playback and the space per notebook.
 
 API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseRecording()`, `resumeRecording()`,
 `recordingStatus()`, `markRecording(label:)`, `labelRecordingMark(atMs:label:)`, `recordingPage(pageId:)`,
@@ -346,6 +350,138 @@ API used: `InkLibrary.startRecording(notebookId:title:bitrate:pageId:)`, `pauseR
 To check on a device: the stroke-to-audio offset with clicks and pen taps (under 100 ms), pen latency while
 recording, a three-hour recording with the screen off, a phone call during a recording, a Bluetooth microphone
 dropping out, and the lock screen controls.
+
+## Voice notes and transcripts (M5)
+
+Code: `Inkstead/Speech/`, the core seam in `Core/SpeechTypes.swift` (`CoreAdapter+Speech.swift`,
+`StubSpeech.swift`), strings in `Resources/Speech.xcstrings`.
+
+- **Voice notes (AUD-07).** The sidebar's Voice notes place and the iPhone's Voice tab show
+  `VoiceNotesScreen`: the conversation's title, "N messages · a Markdown file in Voice notes/ · transcribed on
+  this iPad", chips for the conversations (Inbox first, + makes one), messages by day. Typed messages are tinted
+  bubbles, voice notes white cards with play, waveform and length, the transcript under them (a spinner while
+  it runs, "waiting for a speech model" with a download button). The 64 pt microphone records while held,
+  slide left cancels, slide up locks, a tap starts a locked recording; Settings › Speech switches to tap to
+  start and stop. Recording reuses `AudioRecorder` (AAC-LC in ADTS) into the chunk from `startVoiceNote`;
+  `finishVoiceNote` drops notes under half a second. Typing (Enter adds), a photo from the library or the
+  camera. The long-press menu: Copy text, Edit transcript, Transcribe again (same settings or another
+  language), Move to note (a new or a recent note), Make task (a line in `todo.txt`), Delete. During playback
+  (`AVAudioPlayer`) the word spoken now is highlighted and a tap on a word plays from it; each paragraph takes
+  the direction of its first strong character. `repairVoiceNotes()` runs when the library opens.
+- **The queue (AUD-08).** `SpeechQueue` runs one job at a time at utility priority: it decodes the recording
+  with `AVAudioFile` and `AVAudioConverter` to the 16 kHz 16-bit PCM file of `speechJobInput`, then calls
+  `runSpeechJob`. With the model `system` it hands the core `SystemSpeechEngine`, Apple's `SFSpeechRecognizer`
+  with `requiresOnDeviceRecognition` (no audio leaves the device; `NSSpeechRecognitionUsageDescription`). Other
+  models use the core's whisper.cpp, which is only there when the core is built with `INKSTEAD_WHISPER=1`
+  (`speechEngineBuiltIn()`). It pauses at serious thermal state or under 20 % battery and not charging, and
+  "While charging" and "Only when I ask" hold back jobs the person did not start. After a notebook recording
+  stops, "After stop" queues it, offers Transcribe in the toast, or does nothing.
+- **Transcripts (AUD-10, AUD-11).** The player's transcript button opens `TranscriptPanel` as an inspector
+  column (a sheet on iPhone): cues with times and speakers, the current word during playback, tap to play from
+  a word, edit a cue, rename and assign speakers, search (the first hit plays), export as Markdown with time
+  links, plain text, WebVTT or SRT (share sheet). With ink lassoed it shows "Written from 12:34 to 13:10"
+  from `transcriptRange(ids:rec:)`, and "Insert as text box" adds the words as a text box with a `source`
+  pointing at the stretch (ink-format.md). Speaker labels are set by hand: no diarizer runs on Apple devices
+  in this version.
+- **Models (AUD-09).** Settings › Speech: record by, when to transcribe, language, translate, vocabulary from
+  the note, times and paragraph pause, the model list from `speechModels(ramMb:)` (recommended for this
+  device's memory, download with progress and stop, delete, update and unused hints), Apple's recognizer as
+  the first choice that needs no download, and Wi-Fi only. Downloads are checked by the core against the signed
+  model list; until that list is published, Download reports that the list is not available.
+
+API used: `InkLibrary.voiceInbox()`, `voiceConversations()`, `createVoiceConversation(title:)`,
+`voiceMessages(conversation:)`, `startVoiceNote(conversation:)`, `finishVoiceNote()`, `cancelVoiceNote()`,
+`voiceNoteRecording()`, `repairVoiceNotes()`, `addVoiceText`, `addVoicePhoto`, `editVoiceMessage`,
+`deleteVoiceMessage`, `moveVoiceMessage`, `transcript(audioPath:pauseMs:)`, `editTranscriptCue`,
+`renameTranscriptSpeaker`, `assignTranscriptSpeaker`, `searchTranscript`, `exportTranscript`,
+`queueTranscription(audioPath:options:user:)`, `speechJobs()`, `speechJobFor(audioPath:)`, `nextSpeechJob()`,
+`speechJobInput(id:)`, `runSpeechJob(id:engine:diarizer:)`, `pauseSpeechJobs()`, `resumeSpeechJobs()`,
+`cancelSpeechJob(id:)`, `speechModels(ramMb:)`, `refreshSpeechManifest(baseUrl:)`,
+`downloadSpeechModel(id:ramMb:baseUrl:)`, `speechModelDownload(id:)`, `stopSpeechModelDownload(id:)`,
+`deleteSpeechModel(id:)`, `speechModelsDir()`; `InkPage.transcriptRange(ids:rec:)`; `speechEngineBuiltIn()`;
+the callback interface `SpeechEngineAdapter`.
+
+Not here yet: the widget and Control Center shortcut for a voice note (AUD-07 point 9), a live transcript
+while recording, automatic speaker labels, the Core ML encoder for whisper.cpp, and a transcription language
+per conversation.
+
+To check on a device: release to visible message (under 200 ms), a 30-second note with the system recognizer
+and with small-q5_1, scrolling a conversation of 500 messages, and a Dutch and an Arabic note side by side.
+
+## Search everywhere, formulas and graphs (M5)
+
+- **Search (AUD-14).** The search screen asks the core's `searchAll(query:limit:)`, which finds typed text,
+  handwriting (recognized `text.json` pages and their likely readings), scans, PDF text and spoken words in
+  transcripts (`.vtt`). The design is flow 5: tabs All, Handwriting, Audio, PDF, Typed and Scans with counts,
+  results grouped per item with up to three snippets and "N more", the source and place of each hit ("Handwriting,
+  p. 3", "Audio, 16:44", "PDF, p. 113"), "Matched a likely reading", and a banner while pages are still being
+  recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
+  (`InkPageView.setSearchBoxes`); an audio hit opens the recording two seconds before the word; PDF and scan hits
+  open the page, text hits the line. `in:handwriting`, `in:audio`, `in:pdf` work in the query too. Code:
+  `Search/SearchScreen.swift`, the core seam in `Core/SearchTypes.swift`.
+- **Formulas (AUD-18).** Select handwriting with the lasso and pick Tidy › Math, or Insert › Formula in the tools
+  popover. The math sheet shows the formula rendered with KaTeX (the render service of the Markdown editor; without
+  its files, the core's display text), the LaTeX under it, other readings, and Evaluate, Solve for x, Graph, Copy
+  LaTeX and Insert as formula; decimal places and angles are set there, the decimal separator follows the
+  language. The parser, evaluator and solver are the core's (`mathEvaluate`, `mathSolve`, `mathLatex`,
+  `mathAbilities`). Reading the handwriting goes through `InkPage.recognizeMath`: there is no math model in the
+  core yet, so Vision (`VisionTextReader`, language correction off) reads the strokes as text and the core turns
+  that into LaTeX; the sheet says so. A formula object is drawn on the page with the core's display text; select
+  it and pick Edit formula to change it.
+- **Graphs (AUD-19).** Graph in the math sheet or Insert › Graph puts a graph object on the page and opens the
+  graph sheet: one function per line (`y = a·x^2`, `x = 3`, `(cos t, sin t)`, points), sliders for the
+  parameters, grid and equal scale, drag to pan, pinch to zoom, tap a curve for the nearest point, and zeros,
+  extrema and crossings to mark. Save writes the window, series and sliders to the object. The core samples
+  (`graphPlot`, `graphTrace`, `graphFeatures`, `graphParameters`, `graphObjectJson`); `Math/GraphDrawing.swift`
+  draws the lines with Core Graphics, on the page and in the sheet, so both look the same.
+
+Not yet: live evaluation after `=`, KaTeX on the page itself, hiding the strokes a formula was read from ("back
+to handwriting"), and panning a graph with two fingers on the page (it pans in the graph sheet).
+
+## Summaries, questions and the AI log (M5)
+
+Settings › Speech and AI (next to Audio) picks the engine (AUD-15): Local model, Own API key, Own server or Off.
+The core does the work (prompts, chunking, retrieval, source checks, consent, the log); the app shows it. Code:
+`Inkstead/AI/`, the core seam in `Core/AITypes.swift`, `Core/CoreAdapter+AI.swift` and `Core/StubAI.swift`.
+The design system has no AI screens yet (design/coverage.md), so the panel, the consent sheet and the log are
+built from its Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
+
+- **Engine.** Own API key takes a connection name, base URL, model and protocol (OpenAI-compatible, Anthropic
+  Messages API or a custom adapter) and "Test connection". The key goes to the Keychain
+  (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronizable) under the
+  core's `ai-key-…` name and is passed to the core for each request; the synced engine settings never hold it.
+  Own server needs no key; plain `http://` works only on the local network. The local model and the system model
+  (Foundation Models) are not there yet: Local model shows "Not available on this device yet" and cannot be
+  chosen, and System model is not offered. A managed app configuration with `disableExternalAI = true` hides Own
+  API key and Own server and makes the core refuse external requests.
+- **Summarize (AUD-16).** In the More menu of a Markdown note and a notebook (the notebook's recognized
+  handwriting). The sheet shows the engine (a cloud for an external one), the format (Short, Key points,
+  Detailed, Action items), the text as it streams, "Part 2 of 5" for long text, and the answer with numbered
+  sources; a number or a source card jumps to the line, the handwritten page or the PDF page. Insert puts the
+  callout at the top of the open note through the editor (so the text view and the core stay in step); Insert
+  as new note writes a note next to the source. Arabic answers are laid out right to left.
+- **Ask (AUD-17).** From a note or notebook (This note, This folder, Everything) and from the library toolbar
+  (folder or everything). Answers show source cards; "Not in your notes." when the core finds nothing; a warning
+  when an answer cites nothing. New chat and Save as note (`AI chats/`).
+- **Consent (AUD-20).** Before an external request the consent sheet shows the connection and base URL, the token
+  count, the passages (they can be unchecked) and the exact text, with Send, Do it locally (disabled until a local
+  model exists) and Cancel; Cancel sends nothing. "Once per session" ends when the app goes to the background.
+  Notes tagged `#private` and excluded folders never reach an external engine (set in Settings).
+- **Log.** Settings › Speech and AI › Log lists every external request (time, connection, feature, tokens,
+  sources, status) with Clear log; "Store content in log" and "Keep log for" are next to it.
+
+API used: `InkLibrary.aiAssistant()`; `AiAssistant.settings()`, `setSettings(settings:)`, `engineConfig(feature:)`,
+`setEngineConfig(feature:config:)`, `adapters()`, `excludeRules()`, `setExcludeRules(rules:)`,
+`setExternalAllowed(allowed:)`, `localAvailable()`, `appBackgrounded()`, `testConnection(config:key:)`,
+`prepareSummary(path:pageFrom:pageTo:format:key:)`, `prepareSummaryOfSelection(path:text:format:key:)`,
+`prepareAsk(chat:question:scope:path:key:)`, `run(plan:decision:observer:cancel:)`,
+`insertSummary(plan:notePath:title:)`, `summaryNote(plan:sourcePath:title:)`, `saveChat(chat:title:notFound:)`,
+`logEntries()`, `clearLog()`; `AiPlan`, `AiChat()`, `AiCancel()`, the callback `AiStreamObserver` and
+`aiKeyId(config:)`. App-side names start with `AI` (`AIOutcome`, `AIPassage`, ...).
+
+Not built: the system model and a local runtime (the core has neither yet), voice input for questions (AUD-07
+belongs to the voice notes part), turning action items into tasks beyond the `- [ ]` lines, and summarizing a
+PDF chapter from the reader (the core call takes a page range; the reader has no menu entry yet).
 
 ## Design tokens
 

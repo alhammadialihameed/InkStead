@@ -680,6 +680,55 @@ struct PageOut {
     canvas: Canvas,
 }
 
+/// A graph object (AUD-19): frame, grid, axes, curves and table points,
+/// sampled by the core as on screen.
+fn graph_ops(c: &mut Canvas, m: &serde_json::Map<String, Value>, x: f64, y: f64, w: f64, h: f64) {
+    use crate::math::graph;
+    let settings = crate::math::MathSettings::default();
+    let spec = graph::GraphSpec::from_object(m);
+    let plot = graph::plot(&spec, w.max(1.0) as u32, h.max(1.0) as u32, &settings);
+    let sx = |gx: f64| x + (gx - plot.xmin) / (plot.xmax - plot.xmin) * w;
+    let sy = |gy: f64| y + h - (gy - plot.ymin) / (plot.ymax - plot.ymin) * h;
+    c.rect(x, y, w, h, Some(("#C8C8C8FF", 0.75)), Some("#FFFFFFFF"));
+    for t in &plot.x_ticks {
+        c.line(&[(sx(*t), y), (sx(*t), y + h)], "#E3E9E9FF", 0.5);
+    }
+    for t in &plot.y_ticks {
+        c.line(&[(x, sy(*t)), (x + w, sy(*t))], "#E3E9E9FF", 0.5);
+    }
+    if (plot.xmin..=plot.xmax).contains(&0.0) {
+        c.line(&[(sx(0.0), y), (sx(0.0), y + h)], "#4B5B5DFF", 0.75);
+    }
+    if (plot.ymin..=plot.ymax).contains(&0.0) {
+        c.line(&[(x, sy(0.0)), (x + w, sy(0.0))], "#4B5B5DFF", 0.75);
+    }
+    for curve in &plot.curves {
+        let color = format!("{}FF", curve.color.get(..7).unwrap_or("#1F6FEB"));
+        match curve.style.as_str() {
+            "dashed" => c.ops.push_str("[4 3] 0 d\n"),
+            "dotted" => c.ops.push_str("[1 2] 0 d\n"),
+            _ => {}
+        }
+        for seg in graph::clip_to_view(&curve.segments, &plot) {
+            let pts: Vec<(f64, f64)> = seg.iter().map(|p| (sx(p[0]), sy(p[1]))).collect();
+            c.line(&pts, &color, 1.5);
+        }
+        c.ops.push_str("[] 0 d\n");
+        for p in &curve.points {
+            if (plot.xmin..=plot.xmax).contains(&p[0]) && (plot.ymin..=plot.ymax).contains(&p[1]) {
+                c.rect(
+                    sx(p[0]) - 2.0,
+                    sy(p[1]) - 2.0,
+                    4.0,
+                    4.0,
+                    None,
+                    Some(color.as_str()),
+                );
+            }
+        }
+    }
+}
+
 fn draw_template(c: &mut Canvas, name: &str, w: f64, h: f64, rtl: bool) {
     let color = format!("{}FF", template::SVG_LINE_COLOR);
     let steps = |start: f64, step: f64, end: f64| {
@@ -980,6 +1029,22 @@ impl Ctx<'_> {
                     &dir,
                 );
             }
+            ObjectKind::Math => {
+                let latex = m.get("latex").and_then(Value::as_str).unwrap_or("");
+                let text = crate::math::display_text(latex, &crate::math::MathSettings::default())
+                    .unwrap_or_else(|_| latex.to_owned());
+                self.glyphs.paragraph(
+                    c,
+                    o.x + 4.0,
+                    o.y + 4.0,
+                    o.w - 8.0,
+                    size,
+                    &color,
+                    &text,
+                    "ltr",
+                );
+            }
+            ObjectKind::Graph => graph_ops(c, &m, o.x, o.y, o.w, h),
             ObjectKind::Unknown => {
                 c.rect(
                     o.x,
