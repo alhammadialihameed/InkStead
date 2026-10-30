@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SearchHit } from 'libinkstead_ohos.so';
+import { LibraryItem, SearchResults, SourceHit } from 'libinkstead_ohos.so';
 import { edges, isolate, SnippetRun, snippetRuns } from '../common/Format';
 import { errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import {
+  GROUP_SHOWN,
+  groupHits,
+  HitPlace,
+  HitTarget,
+  placeOf,
+  SEARCH_TABS,
+  SearchGroup,
+  SearchTab,
+  setSearchJump,
+  tabById,
+  targetOf
+} from '../search/SearchModel';
 import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
@@ -36,21 +49,90 @@ const KIND_CHIPS: KindChip[] = [
   new KindChip('file', $r('app.string.filter_files'), 'kind:file')
 ];
 
-/** Search hit with its runs split for highlighting. */
-class HitRow {
-  hit: SearchHit;
+/** A hit with its snippet split for highlighting. */
+class HitLine {
+  hit: SourceHit;
   runs: SnippetRun[];
+  key: string;
 
-  constructor(hit: SearchHit) {
+  constructor(hit: SourceHit, index: number) {
     this.hit = hit;
     this.runs = snippetRuns(hit.snippet);
+    this.key = `${index}|${hit.source}|${hit.line}|${hit.page ?? -1}|${hit.atMs ?? -1}`;
+  }
+}
+
+/** One item's rows: its hits, the ones shown, and how many more there are. */
+class GroupRow {
+  group: SearchGroup;
+  lines: HitLine[];
+  more: number;
+
+  constructor(group: SearchGroup, expanded: boolean) {
+    this.group = group;
+    const shown = expanded ? group.hits : group.hits.slice(0, GROUP_SHOWN);
+    this.lines = shown.filter((h: SourceHit) => !(h.source === 'title' && h.snippet.length === 0))
+      .map((h: SourceHit, i: number) => new HitLine(h, i));
+    this.more = group.hits.length - shown.length;
+  }
+}
+
+function tabLabel(id: string): Resource {
+  switch (id) {
+    case 'handwriting':
+      return $r('app.string.search_tab_handwriting');
+    case 'audio':
+      return $r('app.string.search_tab_audio');
+    case 'pdf':
+      return $r('app.string.search_tab_pdf');
+    case 'typed':
+      return $r('app.string.search_tab_typed');
+    case 'scans':
+      return $r('app.string.search_tab_scans');
+    default:
+      return $r('app.string.search_tab_all');
+  }
+}
+
+/** "Handwriting, p. 3", "Audio, 16:44", "Scan, photo", "PDF, p. 113", "Text, line 14". */
+function placeLabel(hit: SourceHit): Resource {
+  const p: HitPlace = placeOf(hit);
+  switch (p.kind) {
+    case 'handwriting':
+      return p.num > 0 ? $r('app.string.search_place_handwriting_page', p.num) : $r('app.string.search_tab_handwriting');
+    case 'scan':
+      return p.num > 0 ? $r('app.string.search_place_scan_page', p.num) : $r('app.string.search_place_scan_photo');
+    case 'pdf':
+      return p.num > 0 ? $r('app.string.search_place_pdf_page', p.num) : $r('app.string.search_tab_pdf');
+    case 'audio':
+      return $r('app.string.search_place_audio', p.time);
+    case 'text':
+      return $r('app.string.search_place_text_line', p.num);
+    default:
+      return $r('app.string.search_place_name');
+  }
+}
+
+function sourceIcon(hit: SourceHit): string {
+  switch (hit.source) {
+    case 'handwriting':
+      return IconPaths.pencil;
+    case 'transcript':
+      return IconPaths.waveform;
+    case 'scan':
+      return IconPaths.scan;
+    case 'text':
+      return IconPaths.text;
+    default:
+      return iconForKind(hit.kind);
   }
 }
 
 /**
- * ORG-08 to ORG-10: full-text search over titles, text and tags, with the query syntax of the
- * core (words, "phrase", OR, -word, tag:#a/b, path:folder, kind:, title:) and kind chips.
- * Results update as you type, after a short pause.
+ * ORG-08 to ORG-10 and AUD-14 (design flow 5): one field with the query syntax of the core
+ * (words, "phrase", OR, -word, tag:, path:, kind:, title:, in:handwriting, in:audio, in:pdf),
+ * source tabs with counts, kind chips, and results grouped per item with where each hit is. A
+ * hit opens where it was found. Results update as you type, after a short pause.
  */
 @Component
 export struct SearchView {
@@ -58,9 +140,13 @@ export struct SearchView {
   @StorageProp('inkstead.libraryVersion') @Watch('runSearch') libraryVersion: number = 0;
   @State query: string = '';
   @State kind: string = 'all';
-  @State rows: HitRow[] = [];
+  @State tab: string = 'all';
+  @State hits: SourceHit[] = [];
+  @State rows: GroupRow[] = [];
+  @State pendingPages: number = 0;
   @State searched: boolean = false;
-  /** Opens the hit's item; `line` is the matched line (0-based) for notes. */
+  @State expanded: string[] = [];
+  /** Opens the hit's item; `line` is the matched line (0-based) for notes, the page for PDFs. */
   onOpenHit: (path: string, line: number) => void = () => {
   };
   private timer: number = -1;
@@ -71,7 +157,7 @@ export struct SearchView {
 
   build() {
     Column() {
-      Search({ value: this.query, placeholder: $r('app.string.search_placeholder') })
+      Search({ value: this.query, placeholder: $r('app.string.search_placeholder_everywhere') })
         .height(Size.hitTarget)
         .margin(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s2))
         .backgroundColor(this.c().surfaceSunken)
@@ -84,6 +170,33 @@ export struct SearchView {
         })
         .onSubmit(() => this.runSearch())
         .id('searchField')
+
+      if (this.hits.length > 0) {
+        Scroll() {
+          Row({ space: Spacing.s2 }) {
+            ForEach(SEARCH_TABS, (t: SearchTab) => {
+              Text($r('app.string.search_tab_count', this.tabText(t.id), t.count(this.hits)))
+                .fontSize(TypeSize.footnote)
+                .fontWeight(FontWeights.caption)
+                .fontColor(this.tab === t.id ? this.c().onAccentContainer :
+                  (t.count(this.hits) > 0 ? this.c().onSurface : this.c().outlineStrong))
+                .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1 + 2, Spacing.s1 + 2))
+                .borderRadius(Radius.full)
+                .backgroundColor(this.tab === t.id ? this.c().accentContainer : this.c().surfaceSunken)
+                .onClick(() => {
+                  this.tab = t.id;
+                  this.expanded = [];
+                  this.regroup();
+                })
+                .id(`tab-${t.id}`)
+            }, (t: SearchTab) => t.id)
+          }
+          .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .width('100%')
+      }
 
       Row({ space: Spacing.s2 }) {
         ForEach(KIND_CHIPS, (chip: KindChip) => {
@@ -103,25 +216,44 @@ export struct SearchView {
       .width('100%')
       .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
 
+      if (this.pendingPages > 0) {
+        Text($r('app.plural.search_pending_pages', this.pendingPages, this.pendingPages))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding(edges(Spacing.s3, Spacing.s3, Spacing.s2, Spacing.s2))
+          .margin(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().surfaceSunken)
+          .id('searchPending')
+      }
+
       if (this.query.trim().length === 0) {
-        EmptyState({ icon: IconPaths.search, message: $r('app.string.search_hint') })
+        EmptyState({ icon: IconPaths.search, message: $r('app.string.search_hint_everywhere') })
       } else if (this.searched && this.rows.length === 0) {
         EmptyState({
           icon: IconPaths.search,
-          message: $r('app.string.search_nothing', this.query.trim()),
-          secondaryLabel: this.kind !== 'all' ? $r('app.string.clear_filters') : '',
+          message: this.hits.length > 0 ? $r('app.string.search_nothing_in_tab') :
+            $r('app.string.search_nothing', this.query.trim()),
+          secondaryLabel: this.hits.length > 0 ? $r('app.string.search_tab_all') :
+            (this.kind !== 'all' ? $r('app.string.clear_filters') : ''),
           onSecondary: () => {
+            if (this.hits.length > 0) {
+              this.tab = 'all';
+              this.regroup();
+              return;
+            }
             this.kind = 'all';
             this.runSearch();
           }
         })
       } else {
         List() {
-          ForEach(this.rows, (row: HitRow) => {
+          ForEach(this.rows, (row: GroupRow) => {
             ListItem() {
-              this.hitRow(row)
+              this.groupRow(row)
             }
-          }, (row: HitRow) => `${row.hit.path}|${row.hit.line}|${row.hit.snippet}`)
+          }, (row: GroupRow) => `${row.group.path}|${row.lines.length}|${row.more}|${this.tab}`)
         }
         .width('100%')
         .layoutWeight(1)
@@ -134,21 +266,65 @@ export struct SearchView {
   }
 
   @Builder
-  hitRow(row: HitRow) {
-    Row({ space: Spacing.s3 }) {
-      InkIcon({ path: iconForKind(row.hit.kind), color: this.c().onSurfaceMuted })
-      Column({ space: 2 }) {
-        Text(row.hit.title)
-          .fontSize(TypeSize.body)
+  groupRow(row: GroupRow) {
+    Column({ space: Spacing.s1 }) {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: iconForKind(row.group.kind), color: this.c().onSurfaceMuted })
+        Column({ space: 2 }) {
+          Text(row.group.title)
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(isolate(row.group.path))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().outlineStrong)
+            .maxLines(1)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .onClick(() => this.open(row.group.hits[0]))
+      .id(`hit-${row.group.title}`)
+
+      ForEach(row.lines, (line: HitLine) => {
+        this.hitLine(line)
+      }, (line: HitLine) => line.key)
+
+      if (row.more > 0) {
+        Text($r('app.plural.search_more', row.more, row.more))
+          .fontSize(TypeSize.footnote)
           .fontWeight(FontWeights.headline)
-          .fontColor(this.c().onSurface)
+          .fontColor(this.c().accent)
+          .padding(edges(36, 0, Spacing.s1, Spacing.s1))
+          .onClick(() => {
+            this.expanded = this.expanded.concat([row.group.path]);
+            this.regroup();
+          })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+  }
+
+  @Builder
+  hitLine(line: HitLine) {
+    Row({ space: Spacing.s2 }) {
+      InkIcon({ path: sourceIcon(line.hit), color: this.c().onSurfaceMuted, iconSize: 16 })
+      Column({ space: 2 }) {
+        Text(placeLabel(line.hit))
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.caption)
+          .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (row.runs.length > 0) {
+        if (line.runs.length > 0) {
           Text() {
-            ForEach(row.runs, (run: SnippetRun, i: number) => {
+            ForEach(line.runs, (run: SnippetRun, i: number) => {
               Span(run.text)
-                .fontColor(run.hit ? this.c().onAccentContainer : this.c().onSurfaceMuted)
+                .fontColor(run.hit ? this.c().onAccentContainer : this.c().onSurface)
                 .fontWeight(run.hit ? FontWeights.headline : FontWeights.body)
                 .textBackgroundStyle({
                   color: run.hit ? this.c().accentContainer : Color.Transparent,
@@ -157,21 +333,37 @@ export struct SearchView {
             }, (run: SnippetRun, i: number) => `${i}`)
           }
           .fontSize(TypeSize.subhead)
-          .maxLines(2)
+          .maxLines(3)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
-        Text(isolate(row.hit.path))
-          .fontSize(TypeSize.caption)
-          .fontColor(this.c().outlineStrong)
-          .maxLines(1)
+        if (line.hit.likely) {
+          Text($r('app.string.search_likely_reading'))
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
     }
     .width('100%')
     .alignItems(VerticalAlign.Top)
-    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-    .onClick(() => this.onOpenHit(row.hit.path, row.hit.line))
+    .padding(edges(36, 0, Spacing.s1, Spacing.s1))
+    .onClick(() => this.open(line.hit))
+  }
+
+  private tabText(id: string): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(tabLabel(id).id);
+    } catch (e) {
+      return id;
+    }
+  }
+
+  /** Opens the hit where it was found; a notebook takes the jump when it opens. */
+  private open(hit: SourceHit): void {
+    const t: HitTarget = targetOf(hit);
+    setSearchJump(t.jump);
+    this.onOpenHit(t.path, t.line);
   }
 
   private schedule(): void {
@@ -179,22 +371,35 @@ export struct SearchView {
     this.timer = setTimeout(() => this.runSearch(), DEBOUNCE_MS);
   }
 
+  private regroup(): void {
+    const tab = tabById(this.tab);
+    this.rows = groupHits(tab.filter(this.hits)).map((g: SearchGroup) =>
+      new GroupRow(g, this.expanded.indexOf(g.path) >= 0));
+  }
+
   runSearch(): void {
     const q = this.query.trim();
     if (q.length === 0) {
+      this.hits = [];
       this.rows = [];
+      this.pendingPages = 0;
       this.searched = false;
       return;
     }
     const chip = KIND_CHIPS.find((k: KindChip) => k.id === this.kind);
     const full = chip !== undefined && chip.filter.length > 0 ? `${q} ${chip.filter}` : q;
     try {
-      this.rows = LibraryApi.of(getContext(this)).search(full, SEARCH_LIMIT).map((h: SearchHit) => new HitRow(h));
+      const r: SearchResults = LibraryApi.of(getContext(this)).searchAll(full, SEARCH_LIMIT);
+      this.hits = r.hits;
+      this.pendingPages = r.pendingPages;
     } catch (e) {
       // Invalid syntax falls back to plain words in the core; anything else shows as no results.
       hilog.warn(0x0000, 'Inkstead', 'search failed: %{public}s', errorText(e));
-      this.rows = [];
+      this.hits = [];
+      this.pendingPages = 0;
     }
+    this.expanded = [];
+    this.regroup();
     this.searched = true;
   }
 

@@ -1,0 +1,62 @@
+{
+  "plural": [
+    {
+      "name": "search_more",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا مزيد"
+        },
+        {
+          "quantity": "one",
+          "value": "واحد آخر"
+        },
+        {
+          "quantity": "two",
+          "value": "اثنان آخران"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أخرى"
+        },
+        {
+          "quantity": "many",
+          "value": "%d أخرى"
+        },
+        {
+          "quantity": "other",
+          "value": "%d أخرى"
+        }
+      ]
+    },
+    {
+      "name": "search_pending_pages",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا صفحات قيد التعرّف."
+        },
+        {
+          "quantity": "one",
+          "value": "لا تزال صفحة واحدة قيد التعرّف. تظهر النتائج عند انتهائها."
+        },
+        {
+          "quantity": "two",
+          "value": "لا تزال صفحتان قيد التعرّف. تظهر النتائج عند انتهائهما."
+        },
+        {
+          "quantity": "few",
+          "value": "لا تزال %d صفحات قيد التعرّف. تظهر النتائج عند انتهائها."
+        },
+        {
+          "quantity": "many",
+          "value": "لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها."
+        },
+        {
+          "quantity": "other",
+          "value": "لا تزال %d صفحة قيد التعرّف. تظهر النتائج عند انتهائها."
+        }
+      ]
+    }
+  ]
+}
