@@ -36,6 +36,8 @@ Inkstead/
                          diagnostics, "Continue where you left off", replacing the library on join
   Audio/                 recording, playback, import and their settings (M5)
   Speech/                voice notes, the transcription queue, the transcript panel, speech models (M5)
+
+  AI/                    summaries, questions, the consent sheet, Speech and AI settings and the AI log (M5)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -435,6 +437,51 @@ and with small-q5_1, scrolling a conversation of 500 messages, and a Dutch and a
 
 Not yet: live evaluation after `=`, KaTeX on the page itself, hiding the strokes a formula was read from ("back
 to handwriting"), and panning a graph with two fingers on the page (it pans in the graph sheet).
+
+## Summaries, questions and the AI log (M5)
+
+Settings › Speech and AI (next to Audio) picks the engine (AUD-15): Local model, Own API key, Own server or Off.
+The core does the work (prompts, chunking, retrieval, source checks, consent, the log); the app shows it. Code:
+`Inkstead/AI/`, the core seam in `Core/AITypes.swift`, `Core/CoreAdapter+AI.swift` and `Core/StubAI.swift`.
+The design system has no AI screens yet (design/coverage.md), so the panel, the consent sheet and the log are
+built from its Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
+
+- **Engine.** Own API key takes a connection name, base URL, model and protocol (OpenAI-compatible, Anthropic
+  Messages API or a custom adapter) and "Test connection". The key goes to the Keychain
+  (`kSecClassGenericPassword`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronizable) under the
+  core's `ai-key-…` name and is passed to the core for each request; the synced engine settings never hold it.
+  Own server needs no key; plain `http://` works only on the local network. The local model and the system model
+  (Foundation Models) are not there yet: Local model shows "Not available on this device yet" and cannot be
+  chosen, and System model is not offered. A managed app configuration with `disableExternalAI = true` hides Own
+  API key and Own server and makes the core refuse external requests.
+- **Summarize (AUD-16).** In the More menu of a Markdown note and a notebook (the notebook's recognized
+  handwriting). The sheet shows the engine (a cloud for an external one), the format (Short, Key points,
+  Detailed, Action items), the text as it streams, "Part 2 of 5" for long text, and the answer with numbered
+  sources; a number or a source card jumps to the line, the handwritten page or the PDF page. Insert puts the
+  callout at the top of the open note through the editor (so the text view and the core stay in step); Insert
+  as new note writes a note next to the source. Arabic answers are laid out right to left.
+- **Ask (AUD-17).** From a note or notebook (This note, This folder, Everything) and from the library toolbar
+  (folder or everything). Answers show source cards; "Not in your notes." when the core finds nothing; a warning
+  when an answer cites nothing. New chat and Save as note (`AI chats/`).
+- **Consent (AUD-20).** Before an external request the consent sheet shows the connection and base URL, the token
+  count, the passages (they can be unchecked) and the exact text, with Send, Do it locally (disabled until a local
+  model exists) and Cancel; Cancel sends nothing. "Once per session" ends when the app goes to the background.
+  Notes tagged `#private` and excluded folders never reach an external engine (set in Settings).
+- **Log.** Settings › Speech and AI › Log lists every external request (time, connection, feature, tokens,
+  sources, status) with Clear log; "Store content in log" and "Keep log for" are next to it.
+
+API used: `InkLibrary.aiAssistant()`; `AiAssistant.settings()`, `setSettings(settings:)`, `engineConfig(feature:)`,
+`setEngineConfig(feature:config:)`, `adapters()`, `excludeRules()`, `setExcludeRules(rules:)`,
+`setExternalAllowed(allowed:)`, `localAvailable()`, `appBackgrounded()`, `testConnection(config:key:)`,
+`prepareSummary(path:pageFrom:pageTo:format:key:)`, `prepareSummaryOfSelection(path:text:format:key:)`,
+`prepareAsk(chat:question:scope:path:key:)`, `run(plan:decision:observer:cancel:)`,
+`insertSummary(plan:notePath:title:)`, `summaryNote(plan:sourcePath:title:)`, `saveChat(chat:title:notFound:)`,
+`logEntries()`, `clearLog()`; `AiPlan`, `AiChat()`, `AiCancel()`, the callback `AiStreamObserver` and
+`aiKeyId(config:)`. App-side names start with `AI` (`AIOutcome`, `AIPassage`, ...).
+
+Not built: the system model and a local runtime (the core has neither yet), voice input for questions (AUD-07
+belongs to the voice notes part), turning action items into tasks beyond the `- [ ]` lines, and summarizing a
+PDF chapter from the reader (the core call takes a page range; the reader has no menu entry yet).
 
 ## Design tokens
 
