@@ -347,6 +347,49 @@ Without it the editor has no microphone button.
   closed, the mini player in the library, and asking after 2 or 4 hours of recording. Speed and
   skip step are device settings, not synced ones.
 
+## Voice notes and transcripts (M5, AUD-07 to AUD-11)
+
+The `speech/` package; `src/nativespeech/kotlin/NativeSpeech` adapts the core's speech calls and
+is only compiled when the bindings have them (`voiceInbox`, `startVoiceNote`, `runSpeechJob`,
+`speechModels`, `transcriptRange`). Without it Voice notes shows its placeholder and the player
+has no transcript button. `SpeechLogic` holds the parts without Android (word under the playhead,
+lasso words, paragraphs and their direction, days, slide to cancel or lock, resampling).
+
+- Voice notes (AUD-07): the sidebar's Voice notes place and the phone's Voice tab show the
+  conversation's title with "N messages · a Markdown file in Voice notes/ · transcribed on this
+  device", chips for the conversations (Inbox first, + makes one) and the messages by day. Typed
+  messages are tinted bubbles in the reading font, voice notes cards with play, bars, length and
+  the transcript (a spinner while it runs, "waiting for a speech model" until one is there).
+  The 64 dp microphone records while held, slide to the start edge cancels, slide up locks, a tap
+  locks; Settings can switch to tap to start and stop. `VoiceNoteRecorder` reuses `MicEncoder`
+  (48 kbps AAC-LC in ADTS) into the core's chunk; notes under half a second are dropped. Typing
+  (the keyboard's send adds it) and a photo from the photo picker. Long press: Copy text, Edit
+  transcript, Transcribe again (the same settings or another language), Move to note (new or
+  recent), Make task (`todo.txt`), Delete. `VoicePlayer` (MediaPlayer) drives the highlight of
+  the word spoken now; a tap on a word plays from it. `AppSync` repairs voice notes at launch.
+- Queue (AUD-08): `SpeechQueue` runs one job at a time on a background-priority thread: it
+  decodes with `MediaExtractor` and `MediaCodec`, mixes to mono and resamples to the 16 kHz PCM
+  file of `speechJobInput`, then calls `runSpeechJob`. It pauses the core's queue at severe
+  thermal status or under 20 % battery while not charging, and follows "Right after recording",
+  "While charging" and "Only when I ask". Notebook recordings are queued when they stop unless
+  "Transcribe notebook recordings too" is off. The core's whisper.cpp must be in the build
+  (`INKSTEAD_WHISPER=1` for `scripts/build-core.sh`); otherwise jobs end with the core's message.
+- Transcripts (AUD-10, AUD-11): the transcript button in the player opens a sheet with the
+  cues, times and speakers, the current word during playback, tap to play from a word, edit a
+  cue, give a cue to a speaker, rename speakers, search (the first hit plays) and share as
+  Markdown with time links, text, WebVTT or SRT. With ink lassoed it shows "Written from 12:34
+  to 13:10" from `transcriptRange` and inserts those words as a text box with a `source` link.
+- Models (AUD-09): Settings has the model list from `speechModels` (recommended for this
+  device's memory, download with progress and stop, delete, update and unused hints) and Wi-Fi
+  only. Downloads are checked by the core against the signed model list; until that list is
+  published a download reports that it is not available.
+- Tests: `SpeechLogicTest` (word positions, lasso words, paragraphs, direction, days, gestures,
+  default model, resampling, export names, job options, the bridge without the adapter).
+- Not done yet: Android's own on-device recognizer as an engine (it cannot read a file before
+  Android 13 and then only through a pipe), automatic speaker labels, a live transcript while
+  recording, the widget, tile and launcher shortcut for a voice note (AUD-07 point 9), a
+  foreground service for long voice notes, and a language per conversation.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and
