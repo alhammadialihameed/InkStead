@@ -766,14 +766,21 @@ impl Library {
 
     /// The core's own engine for `model`, when this build has one.
     fn built_in_speech_engine(&self, model: &Path) -> Option<std::sync::Arc<dyn SpeechEngine>> {
-        let _ = model;
-        None
+        #[cfg(feature = "whisper")]
+        {
+            super::whisper::shared(&self.speech, model)
+        }
+        #[cfg(not(feature = "whisper"))]
+        {
+            let _ = model;
+            None
+        }
     }
 }
 
-/// Whether this core has a speech engine of its own.
+/// Whether this core has whisper.cpp built in.
 pub fn built_in_engine() -> bool {
-    false
+    cfg!(feature = "whisper")
 }
 
 #[cfg(test)]
