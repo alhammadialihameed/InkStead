@@ -41,7 +41,7 @@ struct AudioSettingsView: View {
             } header: {
                 Text(audio: "Recording")
             } footer: {
-                Text(audio: "Always mono, 48 kHz. Transcription arrives in a later version; your choice is kept until then.")
+                Text(audio: "Always mono, 48 kHz. Transcripts are made on this device; see Settings › Speech.")
             }
 
             Section {

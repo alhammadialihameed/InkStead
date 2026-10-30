@@ -106,6 +106,8 @@ targets:
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Inkstead saves pages you export to your photo library when you ask it to."
         # M5: recording while you write (AUD-01).
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Inkstead records lectures and meetings while you write, so you can tap your notes later to hear that moment."
+        # M5: Apple's recognizer as a transcription engine, on the device only (AUD-08).
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Inkstead can use the speech recognizer on this device to transcribe your recordings. The audio does not leave the device."
         INKSTEAD_GOOGLE_CLIENT_ID: "${INKSTEAD_GOOGLE_CLIENT_ID}"
         INKSTEAD_GOOGLE_REDIRECT_URI: "${INKSTEAD_GOOGLE_REDIRECT_URI}"
         INKSTEAD_DROPBOX_APP_KEY: "${INKSTEAD_DROPBOX_APP_KEY}"
