@@ -140,6 +140,8 @@ struct MarkdownEditorView: View {
     @State private var baseSource: String?
     /// Bumped when the render service filled the cache, so the reading view is built again.
     @State private var renderRevision = 0
+    // M5: summaries and questions (AUD-16, AUD-17).
+    @State private var aiSheet: AISheet?
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -154,7 +156,10 @@ struct MarkdownEditorView: View {
                 onMove: { model.saveNow(); moving = try? model.library.item(model.path) },
                 onDelete: deleteNote,
                 onPresent: { model.saveNow(); presenting = true },
-                onTemplate: { showsTemplates = true }
+                onTemplate: { showsTemplates = true },
+                aiService: aiService,
+                onSummarize: { openAI(ask: false) },
+                onAsk: { openAI(ask: true) }
             )
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
@@ -260,6 +265,11 @@ struct MarkdownEditorView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
+        }
+        .sheet(item: $aiSheet) { sheet in
+            AISheetHost(sheet: sheet, insertInEditor: insertSummary, onOpen: openSource)
+                .environment(store)
+                .inkThemed()
         }
         .onDisappear {
             model.saveNow()
@@ -374,6 +384,42 @@ struct MarkdownEditorView: View {
         model.reveal(range)
     }
 
+    // MARK: Summaries and questions (M5)
+
+    private var aiService: AIService? { (model.library as? AILibraryBackend)?.ai }
+
+    private func openAI(ask: Bool) {
+        guard let service = aiService else { return }
+        model.saveNow()
+        aiSheet = ask
+            ? .ask(AIAskModel(service: service, notePath: model.path, folderPath: LibraryPath.parent(model.path)))
+            : .summary(AISummaryModel(service: service, path: model.path))
+    }
+
+    /// "Insert": the summary goes in through the editor, so the text view
+    /// and the core stay in step.
+    private func insertSummary(_ markdown: String) {
+        if model.mode == .reading { model.setMode(.live) }
+        let text = model.text
+        let at = AIInsert.offset(in: text)
+        model.replaceQuietly(range: NSRange(location: at, length: 0), with: AIInsert.block(markdown, in: text, at: at))
+        model.saveNow()
+    }
+
+    private func openSource(_ passage: AIPassage) {
+        aiSheet = nil
+        if passage.path == model.path, passage.anchor.kind == .line,
+           let range = MarkdownText.rangeOfLine(Int(passage.anchor.line), in: model.text as NSString) {
+            reveal(range)
+        } else if passage.path.lowercased().hasSuffix(".md") {
+            model.saveNow()
+            onOpenNote(passage.path, Int(passage.anchor.line), passage.anchor.heading)
+        } else {
+            model.saveNow()
+            AISourceOpener.open(passage, store: store)
+        }
+    }
+
     private func close() {
         model.saveNow()
         onBack()
@@ -471,6 +517,10 @@ private struct MarkdownTitleBar: View {
     let onDelete: () -> Void
     let onPresent: () -> Void
     let onTemplate: () -> Void
+    // M5
+    let aiService: AIService?
+    let onSummarize: () -> Void
+    let onAsk: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -545,6 +595,13 @@ private struct MarkdownTitleBar: View {
                 Divider()
                 Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
                 Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                if aiService?.isOn == true {
+                    Divider()
+                    Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }
+                        .accessibilityIdentifier("markdown.summarize")
+                    Button { onAsk() } label: { Label { Text(ai: "Ask about this note") } icon: { Image(systemName: "questionmark.bubble") } }
+                        .accessibilityIdentifier("markdown.ask")
+                }
                 Divider()
                 Button(role: .destructive) { onDelete() } label: { Label("Delete", systemImage: "trash") }
             } label: {

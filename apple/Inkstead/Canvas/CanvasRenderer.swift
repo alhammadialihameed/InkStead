@@ -281,7 +281,8 @@ enum CanvasRenderer {
         case .checkbox:
             drawCheckbox(object, in: ctx)
         case .unknown:
-            drawUnknown(rect, in: ctx)
+            // Formulas and graphs (M5) arrive as unknown kinds from the canvas API.
+            if !drawMathObject(object, in: ctx) { drawUnknown(rect, in: ctx) }
         }
         if object.link != nil, object.kind != .link {
             drawLinkBadge(at: CGPoint(x: rect.maxX, y: rect.minY), missing: context.missingLinks.contains(object.id), in: ctx)

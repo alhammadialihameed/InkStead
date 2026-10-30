@@ -56,7 +56,7 @@ object AppSync {
      * Purges the trash and brings the index up to date once per process (and library), not
      * again for every recreated activity. Main thread.
      */
-    fun prepareOnce(repository: InkRepository) {
+    fun prepareOnce(repository: InkRepository, context: Context? = null) {
         if (!prepared.add(repository)) return
         scope.launch {
             repository.prepare(firstTime = true)
@@ -66,6 +66,15 @@ object AppSync {
                     org.inkstead.app.audio.AudioBridge.support?.library(this)?.let { org.inkstead.app.audio.AudioRecorder.repair(it) }
                 }
             }
+            // M5: the same for voice notes, then the transcription queue starts (AUD-07, AUD-08).
+            val speech = runCatching {
+                repository.io {
+                    org.inkstead.app.speech.SpeechBridge.support?.library(this)?.also { lib ->
+                        if (!org.inkstead.app.speech.VoiceNoteRecorder.isRecording) runCatching { lib.repairVoiceNotes() }
+                    }
+                }
+            }.getOrNull()
+            if (speech != null && context != null) org.inkstead.app.speech.SpeechQueue.attach(context, speech)
         }
     }
 
