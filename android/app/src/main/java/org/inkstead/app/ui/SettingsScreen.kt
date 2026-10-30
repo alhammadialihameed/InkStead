@@ -160,6 +160,8 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         }
                     },
                 )
+                // M5: the AI engine, summaries, questions, privacy and the AI log (AUD-15 to AUD-20).
+                org.inkstead.app.ai.AiSettingsSection(androidx.compose.runtime.remember { org.inkstead.app.ai.AiBridge.shared() })
                 Group(title = stringResource(R.string.settings_about)) {
                     SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
                     HorizontalDivider(color = ink.outline)
