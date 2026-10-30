@@ -716,7 +716,14 @@ fn graph_ops(c: &mut Canvas, m: &serde_json::Map<String, Value>, x: f64, y: f64,
         c.ops.push_str("[] 0 d\n");
         for p in &curve.points {
             if (plot.xmin..=plot.xmax).contains(&p[0]) && (plot.ymin..=plot.ymax).contains(&p[1]) {
-                c.rect(sx(p[0]) - 2.0, sy(p[1]) - 2.0, 4.0, 4.0, None, Some(&color));
+                c.rect(
+                    sx(p[0]) - 2.0,
+                    sy(p[1]) - 2.0,
+                    4.0,
+                    4.0,
+                    None,
+                    Some(color.as_str()),
+                );
             }
         }
     }
