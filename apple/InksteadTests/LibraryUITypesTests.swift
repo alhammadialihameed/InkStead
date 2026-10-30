@@ -95,15 +95,59 @@ final class LibraryUITypesTests: XCTestCase {
         XCTAssertEqual(SearchKindFilter.file.apply(to: ""), "")
     }
 
+    private func sourceHit(
+        _ path: String, _ source: InkHitSource, line: Int = 0, page: Int? = nil, atMs: Int64? = nil
+    ) -> InkSourceHit {
+        InkSourceHit(
+            path: path, title: path, kind: path.hasSuffix(".md") ? .note : .notebook, source: source,
+            snippet: "a \u{2}word\u{3}", line: line, page: page, pageID: nil, target: nil, atMs: atMs,
+            endMs: nil, speaker: nil, boxes: [], likely: false
+        )
+    }
+
     func testSearchResultsAreGroupedByItem() {
         let hits = [
-            SearchResult(path: "A.md", title: "A", kind: .note, snippet: "one", line: 1),
-            SearchResult(path: "B.md", title: "B", kind: .note, snippet: "two", line: 0),
-            SearchResult(path: "A.md", title: "A", kind: .note, snippet: "three", line: 5),
+            sourceHit("A.md", .text, line: 1),
+            sourceHit("B.ink", .handwriting, page: 2),
+            sourceHit("A.md", .text, line: 5),
         ]
         let groups = SearchGroup.group(hits)
-        XCTAssertEqual(groups.map(\.path), ["A.md", "B.md"])
+        XCTAssertEqual(groups.map(\.path), ["A.md", "B.ink"])
         XCTAssertEqual(groups[0].hits.map(\.line), [1, 5])
+    }
+
+    func testSourceTabsCountTheirHits() {
+        let hits = [
+            sourceHit("A.md", .text),
+            sourceHit("A.md", .title),
+            sourceHit("B.ink", .handwriting),
+            sourceHit("B.ink", .transcript),
+            sourceHit("C.pdf", .pdf),
+            sourceHit("C.pdf", .scan),
+        ]
+        XCTAssertEqual(SearchSourceTab.all.count(in: hits), 6)
+        XCTAssertEqual(SearchSourceTab.typed.count(in: hits), 2)
+        XCTAssertEqual(SearchSourceTab.handwriting.count(in: hits), 1)
+        XCTAssertEqual(SearchSourceTab.audio.count(in: hits), 1)
+        XCTAssertEqual(SearchSourceTab.pdf.count(in: hits), 1)
+        XCTAssertEqual(SearchSourceTab.scans.count(in: hits), 1)
+    }
+
+    func testHitLabelsSayWhereTheHitIs() {
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .handwriting, page: 2)), "Handwriting, p. 3")
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("C.pdf", .pdf, page: 112)), "PDF, p. 113")
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("D.jpg", .scan)), "Scan, photo")
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("B.ink", .transcript, atMs: 1_004_600)), "Audio, 16:44")
+        XCTAssertEqual(SearchHitLabel.text(sourceHit("A.md", .text, line: 13)), "Text, line 14")
+    }
+
+    func testStubSearchFindsNamesAndText() throws {
+        let backend = StubLibraryBackend()
+        let note = try backend.createNote(in: "", title: "Damping")
+        let results = try backend.searchAll("damping", limit: 10)
+        XCTAssertEqual(results.pendingPages, 0)
+        XCTAssertTrue(results.hits.contains { $0.path == note.path })
+        XCTAssertTrue(results.hits.allSatisfy { $0.source == .text || $0.source == .title })
     }
 
     @MainActor
