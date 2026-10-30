@@ -160,6 +160,14 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         }
                     },
                 )
+                // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
+                org.inkstead.app.speech.SpeechSettingsSection(
+                    androidx.compose.runtime.remember {
+                        org.inkstead.app.editor.InkRepository.sharedOrNull()?.let { repo ->
+                            runCatching { org.inkstead.app.speech.SpeechBridge.support?.library(repo.library) }.getOrNull()
+                        }
+                    },
+                )
                 Group(title = stringResource(R.string.settings_about)) {
                     SettingRow(R.string.about_app_version, BuildConfig.VERSION_NAME)
                     HorizontalDivider(color = ink.outline)

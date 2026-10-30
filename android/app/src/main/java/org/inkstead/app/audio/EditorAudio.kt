@@ -279,7 +279,20 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
                     onSpeed = { audio.cycleSpeed() },
                     onOptions = { audio.optionsOpen = !audio.optionsOpen; audio.listOpen = false },
                     onHide = { audio.panelOpen = false; audio.optionsOpen = false; audio.listOpen = false },
+                    onTranscript = if (audio.speech != null) ({ audio.transcriptOpen = !audio.transcriptOpen }) else null,
+                    transcriptOpen = audio.transcriptOpen,
                 )
+                val speech = audio.speech
+                if (audio.transcriptOpen && speech != null) {
+                    org.inkstead.app.speech.TranscriptSheet(
+                        controller = audio.controller,
+                        lib = speech,
+                        recording = rec,
+                        onPlayFrom = { ms -> audio.load(rec, ms, play = true) },
+                        onDismiss = { audio.transcriptOpen = false },
+                        show = audio.show,
+                    )
+                }
                 if (audio.optionsOpen) {
                     PlaybackOptions(
                         settings = audio.replaySettings,

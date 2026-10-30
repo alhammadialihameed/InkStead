@@ -3,6 +3,9 @@
 //! Search in handwriting, scans, PDF text and transcripts (AUD-14), the
 //! same calls as the UniFFI bindings.
 
+// The free functions are called only from ArkTS.
+#![cfg_attr(test, allow(dead_code))]
+
 use inkstead_core::index::{everywhere, sources};
 use napi_derive_ohos::napi;
 use napi_ohos::Result;
