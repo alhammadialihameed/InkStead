@@ -707,6 +707,12 @@ class CanvasController(val editor: EditorController, prefs: CanvasPrefs = Canvas
         apply(guarded { page?.updateObject(id, Json.patch(*fields)) })
     }
 
+    /** Removes an object again, such as a new graph whose sheet closed without Save. */
+    fun removeObject(id: String) {
+        if (editor.scene.objectOf(id) == null) return
+        apply(guarded { page?.delete(listOf(id)) })
+    }
+
     fun toggleCheckbox(id: String) {
         if (editor.scene.objectOf(id) == null) return
         apply(guarded { page?.toggleCheckbox(id) })

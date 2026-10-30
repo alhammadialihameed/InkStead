@@ -119,8 +119,8 @@ sealed interface MathRequest {
     /** A formula object to edit. */
     data class Formula(val id: String) : MathRequest
 
-    /** A graph object to edit. */
-    data class Graph(val id: String) : MathRequest
+    /** A graph object to edit; a [new] one goes away again when its sheet closes without Save. */
+    data class Graph(val id: String, val new: Boolean = false) : MathRequest
 }
 
 /** The window, series and sliders of a graph object, as the graph sheet edits them. */
