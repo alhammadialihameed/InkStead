@@ -36,6 +36,7 @@ pub mod library;
 pub mod manifest;
 pub mod markdown;
 mod materialize;
+pub mod math;
 pub mod measure;
 pub mod merge;
 pub mod notetitle;
