@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { i18n } from '@kit.LocalizationKit';
+import { connection } from '@kit.NetworkKit';
+import { promptAction } from '@kit.ArkUI';
+import { hidebug } from '@kit.PerformanceAnalysisKit';
+import { InkLibrary, ModelDownload, SpeechModel, SpeechModelTier } from 'libinkstead_ohos.so';
+import { formatSize } from '../common/Format';
+import { AppSettings } from '../common/AppSettings';
+import { appLibrary, errorText } from '../core/CoreBridge';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { DeviceStore } from '../knowledge/DeviceStore';
+import { hasSpeech, SpeechCenter, SpeechKeys } from './SpeechCenter';
+import { effectiveModel, LANGUAGES } from './SpeechModel';
+
+// Settings for voice notes and transcription (AUD-07 to AUD-09): record by, when to transcribe,
+// language, translate, vocabulary, transcript times, the model list with download, progress,
+// stop and delete, and Wi-Fi only. The values live on this device.
+
+class Choice {
+  id: string;
+  label: ResourceStr;
+
+  constructor(id: string, label: ResourceStr) {
+    this.id = id;
+    this.label = label;
+  }
+}
+
+function tierLabel(m: SpeechModel): Resource {
+  const tier: SpeechModelTier = m.tier;
+  switch (tier) {
+    case 'veryfast':
+      return $r('app.string.speech_tier_very_fast');
+    case 'fast':
+      return $r('app.string.speech_tier_fast');
+    case 'accurate':
+      return $r('app.string.speech_tier_accurate');
+    case 'veryaccurate':
+      return $r('app.string.speech_tier_very_accurate');
+    case 'english':
+      return m.id.startsWith('base') ? $r('app.string.speech_tier_english_fast') : $r('app.string.speech_tier_english');
+    default:
+      return $r('app.string.speech_tier_standard');
+  }
+}
+
+/** This device's memory in MB, 0 when not known. */
+function deviceRamMb(): number {
+  try {
+    return Math.round(Number(hidebug.getSystemMemInfo().totalMem) / 1024);
+  } catch (e) {
+    return 0;
+  }
+}
+
+@Component
+export struct SpeechSettingsSection {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @State epoch: number = 0;
+  @State models: SpeechModel[] = [];
+  @State downloading: string = '';
+  @State progress: number = 0;
+  private lib: InkLibrary | undefined = undefined;
+  private ram: number = 0;
+  private timer: number = -1;
+
+  aboutToAppear(): void {
+    const lib = appLibrary(getContext(this));
+    if (!hasSpeech(lib)) {
+      return;
+    }
+    this.lib = lib;
+    this.ram = deviceRamMb();
+    this.loadModels();
+    lib.refreshSpeechManifest(null).then(() => this.loadModels()).catch(() => {
+      // Offline or no published list: the catalog still shows.
+    });
+  }
+
+  aboutToDisappear(): void {
+    this.stopPolling();
+  }
+
+  build() {
+    Column() {
+      this.groupTitle($r('app.string.speech_settings_voice'))
+      Column() {
+        this.choiceRow($r('app.string.speech_set_record'), SpeechKeys.RECORD_MODE, 'hold', [
+          new Choice('hold', $r('app.string.speech_record_hold')),
+          new Choice('tap', $r('app.string.speech_record_tap'))
+        ])
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+
+      this.groupTitle($r('app.string.speech_settings_transcription'))
+      Column() {
+        this.choiceRow($r('app.string.speech_set_when'), SpeechKeys.WHEN, 'now', [
+          new Choice('now', $r('app.string.speech_when_now')),
+          new Choice('charging', $r('app.string.speech_when_charging')),
+          new Choice('manual', $r('app.string.speech_when_manual'))
+        ])
+        Divider().color(this.c().outline)
+        this.choiceRow($r('app.string.speech_set_language'), SpeechKeys.LANGUAGE, 'auto', this.languages())
+        Divider().color(this.c().outline)
+        this.toggleRow($r('app.string.speech_set_translate'), SpeechKeys.TRANSLATE, false)
+        Divider().color(this.c().outline)
+        this.toggleRow($r('app.string.speech_set_vocabulary'), SpeechKeys.VOCABULARY, true)
+        Divider().color(this.c().outline)
+        this.toggleRow($r('app.string.speech_set_times'), SpeechKeys.SHOW_TIMES, false)
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+      Text($r('app.string.speech_transcription_footer'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
+
+      if (this.lib !== undefined) {
+        this.groupTitle($r('app.string.speech_settings_models'))
+        Column() {
+          ForEach(this.models, (m: SpeechModel, i: number) => {
+            if (i > 0) {
+              Divider().color(this.c().outline)
+            }
+            this.modelRow(m, this.epoch)
+          }, (m: SpeechModel) => `${m.id}:${m.installed}:${this.downloading === m.id}`)
+          Divider().color(this.c().outline)
+          this.toggleRow($r('app.string.speech_set_wifi'), SpeechKeys.WIFI_ONLY, true)
+        }
+        .width('100%')
+        .borderRadius(Radius.l)
+        .backgroundColor(this.c().surfaceRaised)
+        Text($r('app.string.speech_models_footer'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2 })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  groupTitle(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2, right: Spacing.s4 })
+  }
+
+  @Builder
+  toggleRow(label: Resource, key: string, fallback: boolean) {
+    Row() {
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: this.boolOf(key, fallback, this.epoch) })
+        .selectedColor(this.c().accent)
+        .onChange((on: boolean) => {
+          DeviceStore.put(getContext(this), key, on ? 'true' : 'false');
+          this.epoch++;
+        })
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  choiceRow(label: Resource, key: string, fallback: string, choices: Choice[]) {
+    Column({ space: Spacing.s2 }) {
+      Text(label)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+      Scroll() {
+        Row({ space: Spacing.s2 }) {
+          ForEach(choices, (ch: Choice) => {
+            Text(ch.label)
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.valueOf(key, fallback, this.epoch) === ch.id ? this.c().onAccentContainer : this.c().onSurface)
+              .backgroundColor(this.valueOf(key, fallback, this.epoch) === ch.id ? this.c().accentContainer :
+                this.c().surfaceSunken)
+              .borderRadius(Radius.full)
+              .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s1, bottom: Spacing.s1 })
+              .onClick(() => {
+                DeviceStore.put(getContext(this), key, ch.id);
+                this.epoch++;
+              })
+          }, (ch: Choice) => ch.id)
+        }
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  modelRow(m: SpeechModel, epoch: number) {
+    Row({ space: Spacing.s3 }) {
+      Column({ space: 2 }) {
+        Row({ space: Spacing.s2 }) {
+          Text(tierLabel(m))
+            .fontSize(TypeSize.body)
+            .fontWeight(this.chosen(epoch) === m.id ? FontWeights.title : FontWeights.body)
+            .fontColor(this.c().onSurface)
+          if (m.recommended) {
+            Text($r('app.string.speech_recommended'))
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().accent)
+          }
+        }
+        Text(this.detail(m))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+        if (this.downloading === m.id) {
+          Progress({ value: this.progress, total: 100, type: ProgressType.Linear })
+            .color(this.c().accent)
+            .width('100%')
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .onClick(() => {
+        if (m.installed) {
+          DeviceStore.put(getContext(this), SpeechKeys.MODEL, m.id);
+          this.epoch++;
+        }
+      })
+      if (this.downloading === m.id) {
+        Button($r('app.string.speech_stop'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().onSurface)
+          .onClick(() => this.lib?.stopSpeechModelDownload(m.id))
+      } else if (m.installed) {
+        Button($r('app.string.speech_delete'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().danger)
+          .onClick(() => this.remove(m))
+      } else {
+        Button($r('app.string.speech_download'))
+          .backgroundColor(Color.Transparent)
+          .fontColor(this.c().accent)
+          .enabled(m.fits && this.downloading.length === 0)
+          .onClick(() => this.download(m))
+          .id('speechDownload')
+      }
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  private languages(): Choice[] {
+    return LANGUAGES.map((code: string): Choice => new Choice(code, code === 'auto' ?
+      $r('app.string.speech_language_auto') : this.languageName(code)));
+  }
+
+  private languageName(code: string): string {
+    try {
+      return i18n.System.getDisplayLanguage(code, AppSettings.languageTag(), true);
+    } catch (e) {
+      return code;
+    }
+  }
+
+  private valueOf(key: string, fallback: string, epoch: number): string {
+    return epoch >= 0 ? DeviceStore.get(getContext(this), key, fallback) : fallback;
+  }
+
+  private boolOf(key: string, fallback: boolean, epoch: number): boolean {
+    return this.valueOf(key, fallback ? 'true' : 'false', epoch) === 'true';
+  }
+
+  private chosen(epoch: number): string {
+    return effectiveModel(this.valueOf(SpeechKeys.MODEL, '', epoch), this.models);
+  }
+
+  private detail(m: SpeechModel): string {
+    const parts: string[] = [m.id, formatSize(m.sizeMb * 1000000, AppSettings.localeTag())];
+    if (m.installed) {
+      parts.push(this.str($r('app.string.speech_downloaded')));
+      if (m.newerVersion !== null) {
+        parts.push(this.str($r('app.string.speech_update')));
+      }
+      if (m.unused) {
+        parts.push(this.str($r('app.string.speech_unused')));
+      }
+    } else if (!m.fits) {
+      parts.push(this.str($r('app.string.speech_too_big')));
+    }
+    return parts.join(' · ');
+  }
+
+  private loadModels(): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      this.models = lib.speechModels(this.ram);
+    } catch (e) {
+      this.models = [];
+    }
+    this.epoch++;
+  }
+
+  private async download(m: SpeechModel): Promise<void> {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    if (this.boolOf(SpeechKeys.WIFI_ONLY, true, this.epoch) && await this.metered()) {
+      promptAction.showToast({ message: $r('app.string.speech_wifi_needed') });
+      return;
+    }
+    this.downloading = m.id;
+    this.progress = 0;
+    this.timer = setInterval(() => {
+      const d: ModelDownload | null = lib.speechModelDownload(m.id);
+      if (d !== null && d.total > 0) {
+        this.progress = Math.round(d.bytes * 100 / d.total);
+      }
+    }, 500);
+    try {
+      await lib.downloadSpeechModel(m.id, this.ram, null);
+      if (this.valueOf(SpeechKeys.MODEL, '', this.epoch).length === 0) {
+        DeviceStore.put(getContext(this), SpeechKeys.MODEL, m.id);
+      }
+      SpeechCenter.kick(getContext(this), lib, false);
+    } catch (e) {
+      promptAction.showToast({ message: errorText(e) });
+    } finally {
+      this.stopPolling();
+      this.downloading = '';
+      this.loadModels();
+    }
+  }
+
+  private remove(m: SpeechModel): void {
+    const lib = this.lib;
+    if (lib === undefined) {
+      return;
+    }
+    try {
+      lib.deleteSpeechModel(m.id);
+      if (this.valueOf(SpeechKeys.MODEL, '', this.epoch) === m.id) {
+        DeviceStore.put(getContext(this), SpeechKeys.MODEL, '');
+      }
+    } catch (e) {
+      promptAction.showToast({ message: errorText(e) });
+    }
+    this.loadModels();
+  }
+
+  private async metered(): Promise<boolean> {
+    try {
+      const net = await connection.getDefaultNet();
+      const caps = await connection.getNetCapabilities(net);
+      return caps.bearerTypes.indexOf(connection.NetBearType.BEARER_CELLULAR) >= 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  private stopPolling(): void {
+    if (this.timer >= 0) {
+      clearInterval(this.timer);
+      this.timer = -1;
+    }
+  }
+
+  private str(r: Resource): string {
+    try {
+      return getContext(this).resourceManager.getStringSync(r.id);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
