@@ -94,9 +94,17 @@ fn created_ms(meta: &fs::Metadata) -> i64 {
         .unwrap_or_else(|| mtime_ms(meta))
 }
 
-/// Reads what the index stores about a scanned item.
-fn read_content(root: &Path, s: &Scanned) -> Content {
+/// Reads what the index stores about a scanned item, with its recognized
+/// and spoken text (M5).
+pub(super) fn read_content(root: &Path, s: &Scanned) -> Content {
     let abs = paths::fs_path(root, &s.path);
+    let mut content = read_own_content(&abs, s);
+    content.sources = super::sources::read(&abs, s.kind);
+    content
+}
+
+fn read_own_content(abs: &Path, s: &Scanned) -> Content {
+    let abs = abs.to_path_buf();
     let name = paths::name(&s.path);
     let created = fs::metadata(&abs).map(|m| created_ms(&m)).unwrap_or(0);
     match s.kind {
@@ -150,7 +158,7 @@ fn read_content(root: &Path, s: &Scanned) -> Content {
 /// A plain-text snippet of `body` around the first match of `terms` (folded), with
 /// matches wrapped in U+0002 and U+0003, and its line. Without a match: the
 /// first line with text.
-fn snippet(body: &str, terms: &[String]) -> (String, u32) {
+pub(super) fn snippet(body: &str, terms: &[String]) -> (String, u32) {
     let skip = props::front_matter(body).map_or(0, |(_, block)| block.end);
     let fm_lines = body[..skip].matches('\n').count();
     if !terms.is_empty() {
@@ -375,9 +383,10 @@ impl Library {
     }
 
     /// Brings the index up to date with the folder: items whose size or
-    /// modification time changed are read again, removed items dropped.
-    /// Safe to call from a background thread; searches keep working while
-    /// it runs.
+    /// modification time changed are read again, and since M5 also items
+    /// whose recognized text, OCR results or transcripts changed (see
+    /// [`super::sources::stamp`]); removed items are dropped. Safe to call
+    /// from a background thread; searches keep working while it runs.
     pub fn reindex(&self) -> Result<IndexStatus> {
         let _one = lock(&self.index.reindexing);
         if lock(&self.index.db).is_none() {
@@ -395,9 +404,16 @@ impl Library {
             .filter(|p| !present.contains(p.as_str()))
             .cloned()
             .collect();
+        let root = self.root();
         let todo: Vec<&Scanned> = scanned
             .iter()
-            .filter(|s| stored.get(&s.path) != Some(&(s.size, s.mtime)))
+            .filter(|s| match stored.get(&s.path) {
+                Some((size, mtime, stamp)) => {
+                    (*size, *mtime) != (s.size, s.mtime)
+                        || *stamp != super::sources::stamp(&paths::fs_path(root, &s.path), s.kind)
+                }
+                None => true,
+            })
             .collect();
         let total = scanned.len() as u32;
         let mut indexed = total - todo.len() as u32;
