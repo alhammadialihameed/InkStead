@@ -42,6 +42,7 @@ chrono.workspace = true
 chrono-tz.workspace = true
 rstar.workspace = true
 icu_calendar.workspace = true
+fsrs.workspace = true
 
 [build-dependencies]
 cc.workspace = true

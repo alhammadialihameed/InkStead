@@ -195,6 +195,13 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     var placeCode by rememberSaveable { mutableStateOf(Place.AllNotes.encode()) }
     var docCode by rememberSaveable { mutableStateOf<String?>(null) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // A sheet elsewhere in the app asked for Settings, such as the transcript waiting for a model.
+    LaunchedEffect(SettingsRequests.pending) {
+        if (SettingsRequests.pending) {
+            showSettings = true
+            SettingsRequests.consume()
+        }
+    }
     // Settings › Sync and devices: null when closed, else the page; "add" opens Add a device.
     var syncCode by rememberSaveable { mutableStateOf<String?>(null) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
@@ -407,6 +414,33 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             }
         }
 
+    syncCode?.let { code ->
+        SyncSettingsScreen(
+            repository = repository,
+            coreVersion = coreVersion().value,
+            onBack = { syncCode = null },
+            onLibraryChanged = {
+                syncCode = null
+                showSettings = false
+                docCode = null
+                go(Place.AllNotes)
+            },
+            startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
+            openAddDevice = code == "add",
+        )
+        return
+    }
+    if (showSettings) {
+        SettingsScreen(
+            settings = settings,
+            coreVersion = coreVersion(),
+            onBack = { showSettings = false },
+            onOpenSync = { syncCode = SyncPage.Main.name },
+        )
+        return
+    }
+    // An open document comes after Settings, so a sheet in the editor can open Settings
+    // (SettingsRequests); Back returns to the document.
     when (val d = doc) {
         is OpenDoc.Notebook -> {
             NotebookHost(repository, d, onClose = { docCode = null }) { t ->
@@ -450,31 +484,6 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             return
         }
         null -> Unit
-    }
-    syncCode?.let { code ->
-        SyncSettingsScreen(
-            repository = repository,
-            coreVersion = coreVersion().value,
-            onBack = { syncCode = null },
-            onLibraryChanged = {
-                syncCode = null
-                showSettings = false
-                docCode = null
-                go(Place.AllNotes)
-            },
-            startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
-            openAddDevice = code == "add",
-        )
-        return
-    }
-    if (showSettings) {
-        SettingsScreen(
-            settings = settings,
-            coreVersion = coreVersion(),
-            onBack = { showSettings = false },
-            onOpenSync = { syncCode = SyncPage.Main.name },
-        )
-        return
     }
 
     val content: @Composable () -> Unit = {

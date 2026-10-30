@@ -222,6 +222,7 @@ struct AIEngineView: View {
     let onChange: (AIEngineConfig) -> Void
 
     @Environment(LibraryStore.self) private var store: LibraryStore?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var config = AIEngineConfig()
     @State private var key = ""
     @State private var hadKey = false
@@ -292,6 +293,11 @@ struct AIEngineView: View {
             hadKey = AIKeyStore.hasKey(for: service.keyID(config))
         }
         .onDisappear(perform: commit)
+        // Leaving the app saves it too: an app that is closed from the background never
+        // sees this screen disappear.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { commit() }
+        }
     }
 
     private var connectionSection: some View {

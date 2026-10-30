@@ -51,6 +51,7 @@
     <string name="voice_moved">Moved to %1$s.</string>
     <string name="speech_waiting_model">Transcription is waiting for a speech model</string>
     <string name="speech_waiting_model_settings">Transcription is waiting for a speech model. Download one in Settings.</string>
+    <string name="speech_open_settings">Open settings</string>
     <string name="speech_failed">Transcription failed</string>
     <string name="speech_failed_reason">Transcription failed: %1$s</string>
     <string name="speech_language_auto">Detect automatically</string>
