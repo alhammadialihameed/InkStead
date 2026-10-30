@@ -1,0 +1,506 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20), next to
+/// Audio.
+struct AISettingsSection: View {
+    var body: some View {
+        Section {
+            NavigationLink {
+                AISettingsView()
+            } label: {
+                Label { Text(ai: "Speech and AI") } icon: { Image(systemName: "sparkles") }
+            }
+            .accessibilityIdentifier("settings.ai")
+        }
+    }
+}
+
+/// The settings that sync live in the core; the key lives in the Keychain.
+struct AISettingsView: View {
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var values = AISettingsValues()
+    @State private var engine = AIEngineConfig()
+    @State private var excludeTags = ""
+    @State private var excludeFolders = ""
+    @State private var errorMessage: String?
+    @State private var loaded = false
+
+    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+    private var externalAllowed: Bool { !AIManaged.externalDisabled }
+
+    var body: some View {
+        List {
+            if service == nil {
+                Text(ai: "Open a library to set up AI.")
+                    .foregroundStyle(.secondary)
+            } else {
+                engineSection
+                consentSection
+                summarySection
+                askSection
+                privacySection
+                logSection
+            }
+        }
+        .navigationTitle(Text(ai: "Speech and AI"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(
+            Text(ai: "Something went wrong"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button(role: .cancel) {} label: { Text(ai: "OK") }
+        } message: {
+            Text(verbatim: errorMessage ?? "")
+        }
+        .onAppear(perform: load)
+    }
+
+    private func load() {
+        guard let service else { return }
+        service.setExternalAllowed(externalAllowed)
+        values = service.settings
+        engine = service.engineConfig(nil)
+        let rules = service.excludeRules
+        excludeTags = rules.tags.map { "#" + $0 }.joined(separator: " ")
+        excludeFolders = rules.folders.joined(separator: ", ")
+        loaded = true
+    }
+
+    private func save(_ change: (inout AISettingsValues) -> Void) {
+        guard let service else { return }
+        var next = values
+        change(&next)
+        do {
+            try service.setSettings(next)
+            values = service.settings
+        } catch {
+            errorMessage = AIWork.message(error)
+        }
+    }
+
+    private func binding<T>(_ keyPath: WritableKeyPath<AISettingsValues, T>) -> Binding<T> {
+        Binding(get: { values[keyPath: keyPath] }, set: { value in save { $0[keyPath: keyPath] = value } })
+    }
+
+    // MARK: Engine
+
+    private var engineSection: some View {
+        Section {
+            NavigationLink {
+                AIEngineView(onChange: { engine = $0 })
+            } label: {
+                HStack {
+                    Text(ai: "Language model")
+                    Spacer()
+                    Text(verbatim: engine.engine == .off ? AIEngineKind.off.title : (engine.name.isEmpty ? engine.engine.title : engine.name))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("ai.settings.engine")
+        } header: {
+            Text(ai: "Engine")
+        } footer: {
+            Text(ai: "Recording, transcription, recognition and search work offline. Text only leaves the device with your own key or server, after you agree.")
+        }
+    }
+
+    private var consentSection: some View {
+        Section {
+            Picker(selection: binding(\.consent)) {
+                ForEach(AIConsentMode.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                Text(ai: "Consent for external engines")
+            }
+            .accessibilityIdentifier("ai.settings.consent")
+        } footer: {
+            Text(ai: "“Once per session” lasts until Inkstead goes to the background.")
+        }
+    }
+
+    private var summarySection: some View {
+        Section {
+            Picker(selection: binding(\.summaryFormat)) {
+                ForEach(AISummaryFormat.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                Text(ai: "Default format")
+            }
+            Picker(selection: binding(\.summaryLanguage)) {
+                ForEach(AILanguageChoice.all, id: \.self) { Text(verbatim: AILanguageChoice.title($0)).tag($0) }
+            } label: {
+                Text(ai: "Summary language")
+            }
+            Toggle(isOn: binding(\.showSourceRefs)) { Text(ai: "Show source references") }
+        } header: {
+            Text(ai: "Summaries")
+        }
+    }
+
+    private var askSection: some View {
+        Section {
+            Picker(selection: binding(\.askScope)) {
+                ForEach(AIScope.allCases) { Text(verbatim: $0.title).tag($0) }
+            } label: {
+                Text(ai: "Default scope")
+            }
+            Picker(selection: binding(\.askChunks)) {
+                ForEach([UInt32(4), 8, 16], id: \.self) { Text(verbatim: AIRefs.number($0)).tag($0) }
+            } label: {
+                Text(ai: "Passages per question")
+            }
+            Toggle(isOn: binding(\.saveChats)) { Text(ai: "Save chats automatically") }
+        } header: {
+            Text(ai: "Questions")
+        } footer: {
+            Text(ai: "Saved chats go to the folder “AI chats” as notes.")
+        }
+    }
+
+    private var privacySection: some View {
+        Section {
+            TextField(text: $excludeTags) { Text(ai: "Tags, such as #private") }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit(saveRules)
+                .accessibilityIdentifier("ai.settings.excludeTags")
+            TextField(text: $excludeFolders) { Text(ai: "Folders, separated by commas") }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit(saveRules)
+            Toggle(isOn: binding(\.privateLocal)) { Text(ai: "Use these notes with the local model") }
+        } header: {
+            Text(ai: "Never send to external engines")
+        } footer: {
+            Text(ai: "Notes with these tags and notes in these folders never leave the device, not even as a source of an answer.")
+        }
+    }
+
+    private var logSection: some View {
+        Section {
+            NavigationLink {
+                AILogView()
+            } label: {
+                Text(ai: "Log")
+            }
+            .accessibilityIdentifier("ai.settings.log")
+            Toggle(isOn: binding(\.logContent)) { Text(ai: "Store content in log") }
+            Picker(selection: binding(\.logDays)) {
+                Text(ai: "30 days").tag(UInt32(30))
+                Text(ai: "90 days").tag(UInt32(90))
+                Text(ai: "1 year").tag(UInt32(365))
+            } label: {
+                Text(ai: "Keep log for")
+            }
+        } header: {
+            Text(ai: "Privacy")
+        } footer: {
+            Text(ai: "The log lists every request to an external engine on this device. It does not sync.")
+        }
+    }
+
+    private func saveRules() {
+        guard let service else { return }
+        let tags = excludeTags.split(whereSeparator: { $0 == " " || $0 == "," })
+            .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: "#")) }
+            .filter { !$0.isEmpty }
+        let folders = excludeFolders.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        do {
+            try service.setExcludeRules(AIExcludeRules(tags: tags, folders: folders))
+        } catch {
+            errorMessage = AIWork.message(error)
+        }
+    }
+}
+
+/// Settings › Speech and AI › Language model: the engine, and the
+/// connection for an own key or server.
+struct AIEngineView: View {
+    let onChange: (AIEngineConfig) -> Void
+
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var config = AIEngineConfig()
+    @State private var key = ""
+    @State private var hadKey = false
+    @State private var testResult: String?
+    @State private var testFailed = false
+    @State private var testing = false
+    @State private var errorMessage: String?
+    @State private var adapters: [AIAdapterInfo] = []
+
+    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+    private var externalAllowed: Bool { !AIManaged.externalDisabled }
+    private var localAvailable: Bool { service?.localAvailable ?? false }
+
+    private var engines: [AIEngineKind] {
+        externalAllowed ? [.local, .openaiCompatible, .ownServer, .off] : [.local, .off]
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(engines) { kind in
+                    Button {
+                        select(kind)
+                    } label: {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: kind.title).foregroundStyle(.primary)
+                                Text(verbatim: kind == .local && !localAvailable
+                                    ? AIL10n.tr("Not available on this device yet; use your own server or API key.")
+                                    : kind.hint)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if config.engine == kind {
+                                Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                            }
+                        }
+                    }
+                    .disabled(kind == .local && !localAvailable)
+                    .accessibilityAddTraits(config.engine == kind ? .isSelected : [])
+                    .accessibilityIdentifier("ai.engine.\(kind.rawValue)")
+                }
+            } footer: {
+                if !externalAllowed {
+                    Text(ai: "Your organization turned off external engines on this device.")
+                }
+            }
+            if config.engine.isExternal {
+                connectionSection
+                testSection
+            }
+        }
+        .navigationTitle(Text(ai: "Language model"))
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(
+            Text(ai: "Something went wrong"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
+        ) {
+            Button(role: .cancel) {} label: { Text(ai: "OK") }
+        } message: {
+            Text(verbatim: errorMessage ?? "")
+        }
+        .onAppear {
+            guard let service else { return }
+            config = service.engineConfig(nil)
+            adapters = service.adapters()
+            hadKey = AIKeyStore.hasKey(for: service.keyID(config))
+        }
+        .onDisappear(perform: commit)
+    }
+
+    private var connectionSection: some View {
+        Section {
+            TextField(text: $config.name) { Text(ai: "Connection name") }
+                .accessibilityIdentifier("ai.connection.name")
+            TextField(text: $config.baseURL) { Text(ai: "Base URL, such as https://api.example.com/v1") }
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("ai.connection.url")
+            TextField(text: $config.model) { Text(ai: "Model name") }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("ai.connection.model")
+            if config.engine == .openaiCompatible {
+                Picker(selection: $config.adapter) {
+                    ForEach(adapters) { adapter in
+                        Text(verbatim: adapter.label).tag(adapter.name == "openai-compatible" ? "" : adapter.name)
+                    }
+                } label: {
+                    Text(ai: "Protocol")
+                }
+                SecureField(text: $key) { Text(ai: hadKey ? "Key saved on this device" : "API key") }
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("ai.connection.key")
+            }
+        } header: {
+            Text(ai: "Connection")
+        } footer: {
+            Text(ai: config.engine == .openaiCompatible
+                ? "The key stays in this device's Keychain and never syncs. Enter it on each device."
+                : "Plain http:// works only for servers on your own network.")
+        }
+    }
+
+    private var testSection: some View {
+        Section {
+            Button {
+                test()
+            } label: {
+                HStack {
+                    Text(ai: "Test connection")
+                    if testing {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(testing || config.baseURL.isEmpty || config.model.isEmpty)
+            .accessibilityIdentifier("ai.connection.test")
+            if let testResult {
+                Label {
+                    Text(verbatim: testResult)
+                } icon: {
+                    Image(systemName: testFailed ? "xmark.octagon" : "checkmark.circle")
+                }
+                .foregroundStyle(testFailed ? Color.red : Color.green)
+                .accessibilityIdentifier("ai.connection.result")
+            }
+        } footer: {
+            Text(ai: "Sends “Reply with OK” and shows the answer. The request is in the log.")
+        }
+    }
+
+    private func select(_ kind: AIEngineKind) {
+        config.engine = kind
+        if !kind.isExternal { commit() }
+    }
+
+    private func storeKey() {
+        guard let service else { return }
+        let id = service.keyID(config)
+        if !key.isEmpty {
+            AIKeyStore.setKey(key, for: id)
+            hadKey = true
+            key = ""
+        }
+    }
+
+    private func commit() {
+        guard let service else { return }
+        if config.engine.isExternal, config.baseURL.isEmpty || config.model.isEmpty { return }
+        do {
+            try service.setEngineConfig(nil, config)
+            storeKey()
+            config = service.engineConfig(nil)
+            onChange(config)
+        } catch {
+            errorMessage = AIWork.message(error)
+        }
+    }
+
+    private func test() {
+        guard let service else { return }
+        commit()
+        let config = config
+        let key = AIKeyStore.key(for: service.keyID(config))
+        testing = true
+        testResult = nil
+        Task {
+            do {
+                let answer = try await AIWork.run { try service.testConnection(config, key: key) }
+                testResult = AIL10n.format("The engine answered: %@", answer)
+                testFailed = false
+            } catch {
+                testResult = AIWork.message(error)
+                testFailed = true
+            }
+            testing = false
+        }
+    }
+}
+
+/// Settings › Speech and AI › Log (AUD-20 step 4).
+struct AILogView: View {
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var entries: [AILogEntry] = []
+    @State private var confirmsClear = false
+
+    private var service: AIService? { (store?.backend as? AILibraryBackend)?.ai }
+
+    var body: some View {
+        List {
+            if entries.isEmpty {
+                Text(ai: "No requests left this device.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("ai.log.empty")
+            }
+            ForEach(entries) { entry in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(verbatim: featureTitle(entry.feature)).font(.body.weight(.semibold))
+                        Spacer()
+                        Text(entry.date, format: .dateTime.day().month().hour().minute())
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(verbatim: entry.connection.isEmpty ? entry.url : "\(entry.connection) · \(entry.url)")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(verbatim: amounts(entry)).font(.footnote).monospacedDigit()
+                    if !entry.sources.isEmpty {
+                        Text(verbatim: entry.sources.joined(separator: ", "))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                    if let content = entry.content {
+                        DisclosureGroup {
+                            Text(verbatim: content).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+                        } label: {
+                            Text(ai: "Sent text")
+                        }
+                    }
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .navigationTitle(Text(ai: "Log"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(role: .destructive) { confirmsClear = true } label: { Text(ai: "Clear log") }
+                    .disabled(entries.isEmpty)
+                    .accessibilityIdentifier("ai.log.clear")
+            }
+        }
+        .confirmationDialog(Text(ai: "Clear the AI log on this device?"), isPresented: $confirmsClear, titleVisibility: .visible) {
+            Button(role: .destructive) {
+                try? service?.clearLog()
+                entries = service?.logEntries() ?? []
+            } label: {
+                Text(ai: "Clear log")
+            }
+        }
+        .onAppear { entries = service?.logEntries() ?? [] }
+    }
+
+    private func featureTitle(_ feature: String) -> String {
+        switch feature {
+        case "summarize": AIL10n.tr("Summary")
+        case "ask": AIL10n.tr("Question")
+        case "quiz": AIL10n.tr("Quiz questions")
+        case "transcribe": AIL10n.tr("Transcription")
+        case "test": AIL10n.tr("Test connection")
+        case "download": AIL10n.tr("Model download")
+        default: feature
+        }
+    }
+
+    private func amounts(_ e: AILogEntry) -> String {
+        var parts: [String] = []
+        if let seconds = e.audioSeconds {
+            parts.append(AIL10n.format("%lld s of audio", Int(seconds)))
+        } else if let tokens = e.tokensIn {
+            parts.append(AIL10n.format("%lld tokens sent", Int(tokens)))
+        }
+        if let out = e.tokensOut { parts.append(AIL10n.format("%lld received", Int(out))) }
+        if let bytes = e.bytes { parts.append(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)) }
+        switch e.status {
+        case "incomplete": parts.append(AIL10n.tr("Incomplete"))
+        case "stopped": parts.append(AIL10n.tr("Stopped"))
+        default:
+            if !e.isComplete { parts.append(AIL10n.format("Error %@", e.status)) }
+        }
+        return parts.joined(separator: " · ")
+    }
+}

@@ -64,6 +64,8 @@ struct NotebookEditorView: View {
 
     @State private var showsPanel = false
     @State private var paperSheet: PaperSheet?
+    // M5: summaries and questions (AUD-16, AUD-17).
+    @State private var aiSheet: AISheet?
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -80,7 +82,10 @@ struct NotebookEditorView: View {
                 onBack: onClose,
                 onPanel: { withAnimation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.long)) { showsPanel.toggle() } },
                 onAddPage: { paperSheet = .add },
-                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } }
+                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } },
+                aiService: aiService,
+                onSummarize: { openAI(ask: false) },
+                onAsk: { openAI(ask: true) }
             )
             HStack(spacing: 0) {
                 if showsPanel && !isCompact {
@@ -109,6 +114,11 @@ struct NotebookEditorView: View {
         }
         .sheet(item: $paperSheet) { sheet in
             TemplatePickerSheet(model: model, sheet: sheet)
+                .inkThemed()
+        }
+        .sheet(item: $aiSheet) { sheet in
+            AISheetHost(sheet: sheet, onOpen: openSource)
+                .environment(store)
                 .inkThemed()
         }
         .alert(
@@ -222,6 +232,31 @@ struct NotebookEditorView: View {
             .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: model.toast)
         }
     }
+
+    // MARK: Summaries and questions (M5)
+
+    private var aiService: AIService? { (model.library as? AILibraryBackend)?.ai }
+
+    /// The notebook's recognized handwriting (AUD-12) is what the core
+    /// summarizes and asks about.
+    private func openAI(ask: Bool) {
+        guard let service = aiService, !model.notebookPath.isEmpty else { return }
+        model.flushSaves()
+        let path = model.notebookPath
+        aiSheet = ask
+            ? .ask(AIAskModel(service: service, notePath: path, folderPath: LibraryPath.parent(path)))
+            : .summary(AISummaryModel(service: service, path: path))
+    }
+
+    private func openSource(_ passage: AIPassage) {
+        aiSheet = nil
+        if passage.path == model.notebookPath, let pageID = passage.anchor.pageID {
+            model.go(toPage: pageID)
+        } else if let store {
+            model.flushSaves()
+            AISourceOpener.open(passage, store: store)
+        }
+    }
 }
 
 /// Which paper sheet is open: adding a page, or changing a page's paper.
@@ -279,6 +314,10 @@ private struct EditorTitleBar: View {
     let onPanel: () -> Void
     let onAddPage: () -> Void
     let onChangePaper: () -> Void
+    // M5
+    let aiService: AIService?
+    let onSummarize: () -> Void
+    let onAsk: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -419,6 +458,13 @@ private struct EditorTitleBar: View {
             if isCompact, model.hasAudio {
                 Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
                     .accessibilityIdentifier("editor.audio")
+                Divider()
+            }
+            if aiService?.isOn == true {
+                Button(AIL10n.tr("Summarize"), systemImage: "sparkles", action: onSummarize)
+                    .accessibilityIdentifier("editor.summarize")
+                Button(AIL10n.tr("Ask about this notebook"), systemImage: "questionmark.bubble", action: onAsk)
+                    .accessibilityIdentifier("editor.ask")
                 Divider()
             }
             Button("Add page", systemImage: "plus", action: onAddPage)
