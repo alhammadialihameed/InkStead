@@ -18,6 +18,8 @@ struct EditorAudioState: Equatable {
     /// Something stamped on this page.
     var pageHasStamps = false
     var tipShown = false
+    /// The transcript next to the page (AUD-11).
+    var showsTranscript = false
 }
 
 /// The long-press menu on stamped ink (AUD-02 point 7).
@@ -306,6 +308,8 @@ extension NotebookEditorModel {
             reloadRecordings()
             if let saved = audio.recordings.first(where: { $0.id == recording.id }) { select(saved) }
             toast = EditorToast(message: AudioL10n.format("Recording saved (%@).", AudioTime.clock(recording.durationMs)))
+            // M5: transcribe it as "After stop" says (AUD-08).
+            recordingStopped(recording)
         case .failure(let error):
             report(error)
         }

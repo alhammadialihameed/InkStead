@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Math recognition (AUD-18 step 2) behind an adapter.
+//!
+//! The spec's engine is an image-to-LaTeX model run through ONNX Runtime,
+//! downloaded on demand like the speech models (AUD-09). That model is not
+//! available yet, so [`core_engine`] returns `None`. Until it is, a lasso
+//! selection is read by the text recognizer (AUD-12) and the words are
+//! turned into LaTeX by our own parser; that handles single-line formulas
+//! such as `3/4 + 2^5` or `x^2 - 4 = 0`, not stacked fractions or roots
+//! drawn as such. A platform or downloaded model plugs in through
+//! [`MathRecognizer`] without changing the apps.
+
+use super::{MathSettings, normalize_latex};
+use crate::error::{Error, Result};
+use crate::ink::Stroke;
+use crate::recognize::{self as rec, EngineInfo, GrayImage, RecognizeOptions, TextRecognizer};
+
+/// One reading of a formula.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MathCandidate {
+    pub latex: String,
+    /// 0 to 1.
+    pub conf: f64,
+}
+
+/// An image-to-LaTeX engine. Called off the main thread.
+pub trait MathRecognizer: Send + Sync {
+    fn info(&self) -> EngineInfo;
+    /// Readings of the formula in `image` (black on white, 8-bit gray).
+    fn recognize(&self, image: &GrayImage) -> std::result::Result<Vec<MathCandidate>, String>;
+}
+
+/// The core's own math engine. None yet: no on-device model can be
+/// bundled or downloaded at this point (see the module notes).
+pub fn core_engine() -> Option<&'static dyn MathRecognizer> {
+    None
+}
+
+/// Whether handwritten formulas can be read by a math engine, rather than
+/// through the text recognizer.
+pub fn math_engine_available() -> bool {
+    core_engine().is_some()
+}
+
+/// What "Math" on a lasso selection found.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MathRecognition {
+    /// The best guess first, then up to two alternatives.
+    pub candidates: Vec<MathCandidate>,
+    /// The engine that read the strokes.
+    pub engine: String,
+    /// Read through the text recognizer because no math engine is
+    /// available.
+    pub from_text: bool,
+}
+
+/// Up to this many readings.
+const MAX_CANDIDATES: usize = 3;
+
+/// LaTeX for recognized text, when it reads as a formula.
+pub fn latex_from_text(text: &str, settings: &MathSettings) -> Option<String> {
+    let line = text.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+    normalize_latex(&line, settings).ok()
+}
+
+/// Readings of a formula from text recognition: the best words, then the
+/// words with one engine alternative swapped in.
+pub fn candidates_from_text(file: &rec::TextFile, settings: &MathSettings) -> Vec<MathCandidate> {
+    let words: Vec<&str> = file.words.iter().map(|w| w.text.as_str()).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let conf = file.words.iter().map(|w| w.conf).sum::<f64>() / file.words.len() as f64;
+    let mut texts = vec![words.join(" ")];
+    for (i, w) in file.words.iter().enumerate() {
+        for alt in w.alt.iter().take(2) {
+            let mut v = words.clone();
+            v[i] = alt.as_str();
+            texts.push(v.join(" "));
+        }
+    }
+    let mut out: Vec<MathCandidate> = Vec::new();
+    for (n, t) in texts.iter().enumerate() {
+        if out.len() >= MAX_CANDIDATES {
+            break;
+        }
+        if let Some(latex) = latex_from_text(t, settings)
+            && !out.iter().any(|c| c.latex == latex)
+        {
+            // Alternatives are less likely than the best reading.
+            let c = if n == 0 { conf } else { conf * 0.8 };
+            out.push(MathCandidate {
+                latex,
+                conf: (c * 100.0).round() / 100.0,
+            });
+        }
+    }
+    if out.is_empty() {
+        // Unreadable as a formula: still show the best guess.
+        out.push(MathCandidate {
+            latex: texts[0].clone(),
+            conf: 0.0,
+        });
+    }
+    out
+}
+
+/// Reads the formula in `strokes` (a lasso selection): with `math` when
+/// given, else with the core math engine, else through `text`.
+pub fn recognize_math(
+    strokes: &[Stroke],
+    math: Option<&dyn MathRecognizer>,
+    text: Option<&dyn TextRecognizer>,
+    options: &RecognizeOptions,
+    settings: &MathSettings,
+) -> Result<MathRecognition> {
+    if let Some(engine) = math.or(core_engine()) {
+        let kept: Vec<&Stroke> = strokes
+            .iter()
+            .filter(|s| rec::recognizable(s, options.ignore_marks))
+            .collect();
+        let info = engine.info();
+        let Some(raster) = rec::raster::rasterize(&kept) else {
+            return Ok(MathRecognition {
+                candidates: Vec::new(),
+                engine: info.id,
+                from_text: false,
+            });
+        };
+        let mut candidates = engine
+            .recognize(&raster.image)
+            .map_err(|e| Error::InvalidArgument(format!("recognizer {}: {e}", info.id)))?;
+        candidates.sort_by(|a, b| b.conf.total_cmp(&a.conf));
+        candidates.truncate(MAX_CANDIDATES);
+        return Ok(MathRecognition {
+            candidates,
+            engine: info.id,
+            from_text: false,
+        });
+    }
+    let Some(text) = text else {
+        return Err(Error::NotFound("no math recognition engine".into()));
+    };
+    let file = rec::recognize_strokes(strokes, text, options)?;
+    Ok(MathRecognition {
+        candidates: candidates_from_text(&file, settings),
+        engine: file.engine,
+        from_text: true,
+    })
+}
