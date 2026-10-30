@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 struct CanvasEditorSheets: ViewModifier {
     @Bindable var model: NotebookEditorModel
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     private var sheetBinding: Binding<CanvasSheet?> {
         Binding(
             get: { model.canvasSheet.flatMap { $0 == .files ? nil : $0 } },
@@ -19,6 +21,13 @@ struct CanvasEditorSheets: ViewModifier {
         Binding(get: { model.canvasSheet == .files }, set: { if !$0 { model.canvasSheet = nil } })
     }
 
+    /// The phone's detents. On an iPad a medium sheet floated low over the pen
+    /// tray, which showed under it, and cut off the sheet's own last rows, so
+    /// there every sheet opens as a full form sheet.
+    private func detents(_ phone: Set<PresentationDetent>) -> Set<PresentationDetent> {
+        sizeClass == .compact ? phone : [.large]
+    }
+
     func body(content: Content) -> some View {
         content
             .sheet(item: sheetBinding) { sheet in
@@ -26,10 +35,10 @@ struct CanvasEditorSheets: ViewModifier {
                     switch sheet {
                     case .shapes:
                         ShapePanel(model: model)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(detents([.medium, .large]))
                     case .stickers:
                         StickerSheet(model: model)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(detents([.medium, .large]))
                     case .photos:
                         PhotoPicker { data, ext in model.insertImage(data: data, ext: ext) }
                             .ignoresSafeArea()
@@ -40,15 +49,15 @@ struct CanvasEditorSheets: ViewModifier {
                         LinkPickerSheet(model: model)
                     case .linkedFrom:
                         LinkedFromSheet(model: model)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(detents([.medium, .large]))
                     case .export:
                         ExportSheet(model: model)
                     case .restyle:
                         RestyleSheet(model: model)
-                            .presentationDetents([.medium])
+                            .presentationDetents(detents([.medium]))
                     case .moveToPage:
                         MoveToPageSheet(model: model)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(detents([.medium, .large]))
                     case .eraseAll:
                         // Large: at medium the "Erase all" button sat below the fold.
                         EraserFilterSheet(model: model)
@@ -57,10 +66,10 @@ struct CanvasEditorSheets: ViewModifier {
                         CropSheet(model: model, objectID: id)
                     case .altText(let id):
                         AltTextSheet(model: model, objectID: id)
-                            .presentationDetents([.medium])
+                            .presentationDetents(detents([.medium]))
                     case .math(let source):
                         MathSheet(model: model, source: source)
-                            .presentationDetents([.medium, .large])
+                            .presentationDetents(detents([.medium, .large]))
                     case .graph(let id, let isNew):
                         GraphSheet(model: model, objectID: id, isNew: isNew)
                             .presentationDetents([.large])
