@@ -244,6 +244,42 @@ Times are milliseconds within a recording, pauses left out. The app owns the mic
 | `InkPage.stamped_items`, `audio_hit(x, y, lead_ms)`, `audio_replay(rec, t_ms, settings)`, `partial_outline(stroke_id, points)` | AUD-02 tap within 12 pt; AUD-03 per-item visibility, opacity, highlight and points to draw, and the outline of a stroke drawn up to that point. |
 | `audio_time_link(notebook_path, rec, ext, at_ms)`, `parse_audio_time_link(link)`, `follow_page(moments, t_ms)` | Time links (`[[Biology.ink/audio/r_….m4a#t=754\|12:34]]`) and the page at a time. |
 
+## API added in M5 (search in handwriting and transcripts)
+
+AUD-14 and ORG-09: one query over names, typed text, handwriting, scans, PDF text and transcripts. The index reads `.text.json`, `.ocr.json`, PDF text and `.vtt` transcripts into one piece of text per page or cue, with the place of every word (`index/sources.rs`; files in [recognition-format.md](../docs/formats/recognition-format.md#search)). Index schema 2: an index from M2 is rebuilt once.
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.search_all(query, limit) -> SearchResults` | Best first. `SearchResults { hits, pending_pages }`; `pending_pages` is the notebook pages with ink that are not recognized yet ("3 pages are still being recognized"). |
+| `search_in(path, query, limit)` | "Search this book": the hits in one notebook, PDF or file, in page order. |
+| `refresh_search_sources(path)` | Reads the item `path` belongs to again. The transcript work calls it after writing or editing a `.vtt`; recognition after writing a `.text.json` or `.ocr.json`. A reindex finds such changes too. |
+| `search_pending_pages()` | As `pending_pages`. |
+
+`SourceHit { path, title, kind, source, snippet, line, page, page_id, target, at_ms, end_ms, speaker, boxes, likely }`. `source` is `Title`, `Text`, `Handwriting`, `Scan`, `Pdf` or `Transcript` (the apps show a pen, scan or waveform icon). `page` counts from 0; `page_id` opens a notebook page; `boxes` are the matched words on the page in pt (px for an image) to draw a box around; `target` is the recording id of a transcript in a notebook, or a notebook image; `at_ms` is when the first matched word was said (start playback about 2 s before). `likely` marks a hit found through an engine's other reading of a word or inside a longer word. Typed hits keep `line` as in `search`.
+
+Query syntax as for `search`, plus `in:handwriting`, `in:scan`, `in:pdf`, `in:audio`, `in:text`, `in:title` (Dutch `bron:`, `handschrift`, `tekst`, `titel` too). Ranking follows ORG-08: PDF text 0.8, OCR and transcripts 0.7 of typed text. The synced settings `search.handwriting`, `search.transcripts` and `search.alternatives` (default `true`) turn sources and engine alternatives off; `in:` still asks for one. Arabic folding treats ة as ه, as for typed text (ORG-08); AUD-14's setting to keep them apart is not there yet.
+
+## API added in M5 (math and graphs)
+
+AUD-18 and AUD-19, with our own parser, evaluator and solver (`math/`). Formulas are typed or LaTeX (`\frac{3}{4}+2^5` and `3/4 + 2^5` read the same): numbers, + − × ÷, fractions, powers, roots, parentheses, sin, cos, tan and their inverses, log, ln, π, e, absolute value. Sums, integrals and inequalities are recognized and rendered, not evaluated (`unsupported`).
+
+| Call | What it does |
+|---|---|
+| `math_evaluate(formula, settings) -> MathAnswer` | "Evaluate": `value`, `text` (formatted), `latex`. A trailing `=` is fine. |
+| `math_solve(formula, settings, from, to) -> MathSolution` | "Solve" for one unknown: linear and quadratic exactly (`exact`), else numerically between `from` and `to`, every solution found. |
+| `math_latex(formula, settings)`, `math_display_text(formula, settings)` | Clean LaTeX for "Copy LaTeX" and inserting; one line of text (`3/4 + 2⁵`) as a formula object shows it on the page. |
+| `math_abilities(formula, settings)` | Which of Evaluate, Solve and Graph to offer, and the unknowns. |
+| `math_format_number(value, settings)`, `math_object_json(latex, x, y, from_strokes)` | A number as shown; the JSON for `add_object` of a formula object. |
+| `InkPage.recognize_math(ids, platform, settings, math_settings) -> MathRecognition` | "Math" on a lasso selection: the best LaTeX and up to two alternatives. |
+| `math_engine_available()` | False: see below. |
+| `graph_plot(object_json, width_px, height_px, settings) -> GraphPlot` | Samples a graph object for its view: per series, polylines in graph coordinates (broken at jumps and asymptotes, nothing outside the domain, at most 4,000 points), table points, color, style, an error for the input line; grid ticks. |
+| `graph_features(object_json, settings)`, `graph_trace(object_json, series, x, y, settings)` | Zeros, minima, maxima and crossings in the view; the point of a series nearest a tap. |
+| `graph_object_json(exprs, x, y, settings)`, `graph_series_patch(object_json, exprs, settings)`, `graph_parameters(exprs, settings)` | A new graph object; a merge patch for `update_object` that changes the series and keeps the sliders in step; the parameters that get sliders. |
+
+`MathSettings { decimals, degrees, separator }` (AUD-18 defaults 4, radians, the language's separator: `.`, `,` or `٫`, which is also read as the decimal mark). Swift and Kotlin get `MathError.Failed(code, detail)` with `code` one of `syntax`, `unsupported`, `unknowns`, `too-many-unknowns`, `no-unknown`, `undefined`, `no-solution`, `always-true`; ArkTS gets the same in an `error` field. Formula and graph objects are page objects (`math`, `graph`, see [ink-format.md](../docs/formats/ink-format.md#objects)); the canvas reports them as `Unknown` kind with their `type` in the JSON, so older app code keeps compiling, and they can be moved, resized and edited.
+
+Math recognition is an adapter (`math::recognize::MathRecognizer`) for an image-to-LaTeX model run on the device. No such model is bundled or downloadable yet, so the core engine is a stub and `math_engine_available()` is false; until then the strokes are read by the platform's text recognizer and the words become LaTeX through the parser, which handles formulas written on one line, not stacked fractions or drawn roots. HarmonyOS reads the words with `prepareSelection` and `finish` and calls `mathFromWords(words, engine, settings)`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
