@@ -303,7 +303,7 @@ struct MathSheet: View {
     /// "Graph": a graph object with this formula, then the graph sheet.
     private func graph() {
         guard let object = model.insertGraph([formula]) else { return }
-        model.canvasSheet = .graph(object.id)
+        model.canvasSheet = .graph(object.id, isNew: true)
     }
 
     private func renderPreview() async {

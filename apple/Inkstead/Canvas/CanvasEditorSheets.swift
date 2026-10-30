@@ -61,8 +61,8 @@ struct CanvasEditorSheets: ViewModifier {
                     case .math(let source):
                         MathSheet(model: model, source: source)
                             .presentationDetents([.medium, .large])
-                    case .graph(let id):
-                        GraphSheet(model: model, objectID: id)
+                    case .graph(let id, let isNew):
+                        GraphSheet(model: model, objectID: id, isNew: isNew)
                             .presentationDetents([.large])
                     case .files:
                         EmptyView()
