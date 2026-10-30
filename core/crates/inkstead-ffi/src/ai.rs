@@ -605,8 +605,10 @@ pub struct AiLogEntry {
 }
 
 fn log_of(e: ai::log::LogEntry) -> AiLogEntry {
+    let time_ms = e.time_ms().unwrap_or(0);
+    let status = e.status_text();
     AiLogEntry {
-        time_ms: e.time_ms().unwrap_or(0),
+        time_ms,
         time: e.t,
         connection: e.conn,
         url: e.url,
@@ -616,7 +618,7 @@ fn log_of(e: ai::log::LogEntry) -> AiLogEntry {
         audio_seconds: e.audio_sec,
         bytes: e.bytes,
         sources: e.sources,
-        status: e.status_text(),
+        status,
         model: e.model,
         content: e.content,
     }
