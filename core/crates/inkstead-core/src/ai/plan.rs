@@ -117,6 +117,14 @@ impl Plan {
         self.items.iter().filter(|i| i.included).collect()
     }
 
+    /// The question of an "Ask" plan.
+    pub fn question(&self) -> Option<&str> {
+        match &self.task {
+            Task::Ask { question, .. } => Some(question),
+            Task::Summary { .. } => None,
+        }
+    }
+
     /// The text that will be sent, as the consent sheet shows it.
     pub fn preview(&self) -> String {
         let block = summary::passages_block(&self.included());
@@ -490,9 +498,7 @@ impl Assistant {
         config: &EngineConfig,
         key: Option<String>,
     ) -> Result<Arc<dyn LanguageModel>, AiError> {
-        let read = |slot: &std::sync::RwLock<Option<Arc<dyn LanguageModel>>>| {
-            slot.read().unwrap_or_else(|e| e.into_inner()).clone()
-        };
+        let read = |slot: &super::ModelSlot| slot.read().unwrap_or_else(|e| e.into_inner()).clone();
         match config.engine {
             EngineKind::Off => Err(AiError::NotAvailable("AI features are off".into())),
             EngineKind::Local => read(&self.local_model).ok_or_else(|| {
@@ -566,7 +572,7 @@ impl Assistant {
                     .clone();
                 let mut segs = gather(&self.lib, &sources, &item)?;
                 if let Some((from, to)) = pages {
-                    segs.retain(|s| s.anchor.page().is_none_or(|p| p >= *from && p <= *to));
+                    segs.retain(|s| s.anchor.page().is_none_or(|p| (*from..=*to).contains(&p)));
                 }
                 (item.path, segs)
             }

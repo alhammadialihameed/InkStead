@@ -324,13 +324,14 @@ fn lines_of(words: &[files::Word]) -> Vec<(String, [f64; 4])> {
     let mut out: Vec<(String, [f64; 4])> = Vec::new();
     let mut current: Option<u32> = None;
     for w in words {
-        match out.last_mut() {
-            Some((text, b)) if current == Some(w.line) => {
-                text.push(' ');
-                text.push_str(&w.text);
-                *b = union(*b, w.bbox);
-            }
-            _ => out.push((w.text.clone(), w.bbox)),
+        if current == Some(w.line) && !out.is_empty() {
+            let last = out.len() - 1;
+            let (text, b) = &mut out[last];
+            text.push(' ');
+            text.push_str(&w.text);
+            *b = union(*b, w.bbox);
+        } else {
+            out.push((w.text.clone(), w.bbox));
         }
         current = Some(w.line);
     }

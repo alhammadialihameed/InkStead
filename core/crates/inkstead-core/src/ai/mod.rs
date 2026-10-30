@@ -62,6 +62,9 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// An engine the app may or may not have provided.
+pub(crate) type ModelSlot = RwLock<Option<Arc<dyn LanguageModel>>>;
+
 /// The AI features of one open library on this device: settings, the
 /// consent given in this session, the log, the question index and the
 /// engines the app provides. Safe to share between threads.
@@ -73,10 +76,10 @@ pub struct Assistant {
     pub(crate) external_allowed: RwLock<bool>,
     /// Engines the app provides: the system model, and a local model when
     /// the app links a runtime itself.
-    pub(crate) system_model: RwLock<Option<Arc<dyn LanguageModel>>>,
-    pub(crate) local_model: RwLock<Option<Arc<dyn LanguageModel>>>,
+    pub(crate) system_model: ModelSlot,
+    pub(crate) local_model: ModelSlot,
     /// A local embedding model for search by meaning (AUD-14, AUD-17).
-    pub(crate) embedder: RwLock<Option<Arc<dyn LanguageModel>>>,
+    pub(crate) embedder: ModelSlot,
     pub(crate) sources: RwLock<Vec<Arc<dyn TextSource>>>,
     pub(crate) index: Mutex<Option<index::ChunkIndex>>,
 }

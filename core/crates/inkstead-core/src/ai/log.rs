@@ -72,6 +72,15 @@ impl LogEntry {
         }
     }
 
+    /// The status as text: `200`, `incomplete`, `stopped`.
+    pub fn status_text(&self) -> String {
+        match &self.status {
+            Value::String(s) => s.clone(),
+            Value::Null => String::new(),
+            other => other.to_string(),
+        }
+    }
+
     /// Unix milliseconds of `t`, or `None` when it cannot be read.
     pub fn time_ms(&self) -> Option<i64> {
         chrono::DateTime::parse_from_rfc3339(&self.t)
