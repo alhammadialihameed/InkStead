@@ -625,7 +625,7 @@ private struct VoiceComposer: View {
             }
         }
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker { data in
+            VoiceCameraPicker { data in
                 showsCamera = false
                 if let data { model.addPhoto(data, ext: "jpg") }
             }
@@ -814,7 +814,7 @@ private struct VoiceComposer: View {
 }
 
 /// The camera, for a photo message.
-private struct CameraPicker: UIViewControllerRepresentable {
+private struct VoiceCameraPicker: UIViewControllerRepresentable {
     let onDone: (Data?) -> Void
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
