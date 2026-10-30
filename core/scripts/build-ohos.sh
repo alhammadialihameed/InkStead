@@ -27,7 +27,9 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS="-Clink-arg=--target=$t
 # INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
 features=()
 if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
-  eval "$(scripts/build-whisper.sh "$target" | grep '^export ')"
+  # A failed whisper.cpp build stops here instead of later in build.rs.
+  whisper_env="$(scripts/build-whisper.sh "$target")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
   features=(--features whisper)
 fi
 
