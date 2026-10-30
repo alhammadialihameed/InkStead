@@ -351,7 +351,11 @@ fun NotebookEditorScreen(
                                         onTap = { x, y -> audio?.tap(x, y) == true || canvasTap(screen, x, y, pen = false) }
                                         onPenTap = { x, y -> canvasTap(screen, x, y, pen = true) }
                                         onTransformChanged = { t -> screen.transform = t; screen.viewW = width.toFloat(); screen.viewH = height.toFloat() }
-                                        extraGuides = { screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty }
+                                        extraGuides = {
+                                            (screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty) +
+                                                // The words a search hit found on this page (AUD-14).
+                                                org.inkstead.app.search.searchMarksOverlay(controller.state.currentPage.id)
+                                        }
                                         onSideButtonClick = {
                                             // A click of the side button (PEN-06): the lasso, or back to the previous tool.
                                             when (screen.state.prefs.sideButtonClick) {
