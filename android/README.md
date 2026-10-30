@@ -347,6 +347,38 @@ Without it the editor has no microphone button.
   closed, the mini player in the library, and asking after 2 or 4 hours of recording. Speed and
   skip step are device settings, not synced ones.
 
+## Search everywhere, formulas and graphs (M5, AUD-14, AUD-18, AUD-19)
+
+The `search/` and `math/` packages hold the logic without Android imports;
+`src/nativesearch/kotlin/NativeSearchMath` adapts the core's calls and is only compiled when the
+bindings have them (`searchAll`, `mathEvaluate`, `graphPlot`, ...). `SearchMathBridge` loads it by
+name. Without it, search finds typed text and names as before and the formula and graph tools
+are hidden.
+
+- Search (flow 5): the core's `searchAll` finds typed text, handwriting (recognized pages and
+  their likely readings), scans, PDF text and spoken words in transcripts. The screen shows
+  source tabs with counts (All, Handwriting, Audio, PDF, Typed, Scans), results grouped per item
+  with up to three hits and "N more", where each hit is ("Handwriting, p. 3", "Audio, 16:44",
+  "PDF, p. 113"), "Matched a likely reading", and a banner while pages are still being
+  recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
+  (`SearchMarks`, drawn as an overlay); an audio hit opens the recording two seconds before the
+  word; PDF hits open the page; text hits the line.
+- Formulas: the lasso's More menu has Math, and Insert has Formula. The math sheet shows the
+  formula as the core's display text with its LaTeX, and Evaluate, Solve for x, Graph, Copy LaTeX
+  and Insert as formula; decimal places and angles are set there and the decimal separator
+  follows the language. Formula objects are drawn on the page as display text (`MathPainter`).
+  Select one for Edit formula.
+- Graphs: Graph in the math sheet or Insert › Graph puts a graph object on the page and opens
+  the graph sheet: one function per line, sliders for parameters, grid, equal scale, drag to pan,
+  pinch to zoom, tap a curve for its nearest point, zeros, extrema and crossings. The core samples;
+  `GraphDrawing` draws the lines on the page and in the sheet.
+- Tests: `SourceSearchTest` (tabs, grouping, places, where hits open, the M2 fallback, search
+  marks, graph fields, pan and zoom, plot mapping, tick labels).
+- Not done yet: reading handwriting as a formula. The app has no text recognizer yet (ML Kit is
+  not in the build), so Math opens the sheet empty and says so; the formula goes under the
+  strokes. KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
+  inside a graph on the page (it pans in the graph sheet) are also not done.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and
