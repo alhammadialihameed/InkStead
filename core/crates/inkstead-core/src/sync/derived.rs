@@ -4,7 +4,9 @@
 //! (`p-<ULID>.text.json`), OCR of a notebook picture
 //! (`assets/<hash>.<ext>.ocr.json`) and OCR of a library file
 //! (`X.pdf.ocr.json`). Other devices get them so they need not recognize
-//! the same page again.
+//! the same page again. Transcripts are derived files too: `audio/r_<ULID>
+//! .vtt` and `.transcript.json` in a notebook, and `X.vtt` and
+//! `X.transcript.json` next to a voice note `X.m4a`.
 //!
 //! Unlike assets, a derived file changes when its page is recognized
 //! again. Each device remembers per file the content it last agreed on
@@ -46,13 +48,21 @@ struct Set {
 impl Set {
     fn name_ok(&self, name: &str) -> bool {
         match &self.file_name {
-            Some(file) => name.strip_suffix(OCR_SUFFIX) == Some(file.as_str()),
+            Some(file) => {
+                name.strip_suffix(OCR_SUFFIX) == Some(file.as_str())
+                    || crate::speech::sidecar::is_transcript_of(name, file)
+            }
             None => {
                 if let Some(page) = name.strip_suffix(TEXT_SUFFIX) {
                     // `p-` and a 26-character ULID.
                     page.len() == 28 && PageId::parse(page).is_ok()
                 } else if let Some(asset) = name.strip_suffix(OCR_SUFFIX) {
                     crate::assets::is_asset_src(asset)
+                } else if let Some(file) = name.strip_prefix("audio/") {
+                    // M5: the transcript of a recording.
+                    crate::speech::sidecar::audio_names_for(file)
+                        .iter()
+                        .any(|a| crate::audio::id_of_file(a).is_some())
                 } else {
                     false
                 }
@@ -64,13 +74,23 @@ impl Set {
     fn local(&self) -> Vec<String> {
         let mut out = Vec::new();
         if let Some(file) = &self.file_name {
-            let name = format!("{file}{OCR_SUFFIX}");
-            if self.dir.join(&name).is_file() {
-                out.push(name);
+            let mut names = vec![format!("{file}{OCR_SUFFIX}")];
+            // M5: the transcript of an audio file (a voice note).
+            if let Some(stem) = file
+                .strip_suffix(".m4a")
+                .or_else(|| file.strip_suffix(".aac"))
+            {
+                names.push(format!("{stem}.{}", crate::speech::sidecar::VTT_EXT));
+                names.push(format!("{stem}{}", crate::speech::sidecar::JSON_SUFFIX));
+            }
+            for name in names {
+                if self.dir.join(&name).is_file() {
+                    out.push(name);
+                }
             }
             return out;
         }
-        for sub in ["", crate::assets::DIR] {
+        for sub in ["", crate::assets::DIR, crate::audio::DIR] {
             let Ok(entries) = fs::read_dir(self.dir.join(sub)) else {
                 continue;
             };
@@ -347,6 +367,7 @@ mod tests {
         let d = dir.path();
         let page = PageId::generate();
         fs::create_dir_all(d.join("assets")).unwrap();
+        fs::create_dir_all(d.join("audio")).unwrap();
         for name in [
             format!("{}.text.json", page.as_str()),
             "p-bad.text.json".into(),
@@ -354,6 +375,12 @@ mod tests {
             "assets/0123456789abcdef.png.ocr.json".into(),
             "assets/notes.txt.ocr.json".into(),
             "Scan.pdf.ocr.json".into(),
+            "audio/r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.vtt".into(),
+            "audio/r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.transcript.json".into(),
+            "audio/r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.m4a".into(),
+            "audio/notes.vtt".into(),
+            "2026-10-25 091402.vtt".into(),
+            "2026-10-25 091402.transcript.json".into(),
         ] {
             fs::write(d.join(name), "{}").unwrap();
         }
@@ -361,7 +388,16 @@ mod tests {
             names_for_test(d, None),
             vec![
                 "assets/0123456789abcdef.png.ocr.json".to_owned(),
+                "audio/r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.transcript.json".to_owned(),
+                "audio/r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.vtt".to_owned(),
                 format!("{}.text.json", page.as_str()),
+            ]
+        );
+        assert_eq!(
+            names_for_test(d, Some("2026-10-25 091402.m4a")),
+            vec![
+                "2026-10-25 091402.transcript.json".to_owned(),
+                "2026-10-25 091402.vtt".to_owned(),
             ]
         );
         assert_eq!(

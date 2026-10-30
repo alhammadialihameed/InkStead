@@ -11,6 +11,8 @@ Biology.ink/
     ├── r_01JB9W6Q3K7Z8X9Y0A1B2C3D4E.json       its metadata
     ├── r_01JBA0000000000000000000000.aac       an ADTS file imported as it is
     ├── r_01JBA0000000000000000000000.json
+    ├── r_01JBA0000000000000000000000.vtt         its transcript (transcript-format.md)
+    ├── r_01JBA0000000000000000000000.transcript.json
     ├── r_01JBB1111111111111111111111.000.aac.part   while recording: chunks
     ├── r_01JBB1111111111111111111111.001.aac.part
     └── r_01JBB1111111111111111111111.part.json      while recording: metadata so far
@@ -82,7 +84,7 @@ An imported M4A with an AAC-LC track and an imported ADTS file (`.aac`) are kept
 | `events` | array | `{ atMs, type, … }`, see below. |
 | `source` | string | `import` for an imported file. |
 | `originalName` | string | The imported file's name. |
-| `transcript` | string | The transcript next to it (AUD-08, later). |
+| `transcript` | string | The transcript next to it, `<id>.vtt`, once it is complete (AUD-08, see [transcript-format.md](transcript-format.md)). |
 
 Event types: `page` (`page`: the page shown; the first one at 0 when the recording starts), `marker` (`label`, may be empty), `interrupted` (`reason`: `call`, `crash` for a repaired recording, or what the app reports) and `route-change` (`to`: `built-in`, `bluetooth`, `usb`, …). Types and fields this version does not know are kept, and so are unknown top-level fields (sorted by name after the known ones).
 

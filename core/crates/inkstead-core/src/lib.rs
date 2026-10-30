@@ -55,6 +55,7 @@ pub mod resolve;
 pub mod shapes;
 pub mod slides;
 pub mod smartink;
+pub mod speech;
 pub mod stickers;
 pub mod sync;
 pub mod tasks;
