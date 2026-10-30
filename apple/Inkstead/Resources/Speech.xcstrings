@@ -1722,6 +1722,29 @@
         }
       }
     },
+    "Open settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح الإعدادات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instellingen openen"
+          }
+        }
+      }
+    },
     "Pause" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3052,29 +3075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uitschrijven wacht op een spraakmodel"
-          }
-        }
-      }
-    },
-    "Transcription is waiting for a speech model. Download one in Settings › Speech." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "التفريغ بانتظار نموذج كلام. نزّل واحدًا من الإعدادات › الكلام."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcription is waiting for a speech model. Download one in Settings › Speech."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitschrijven wacht op een spraakmodel. Download er een in Instellingen › Spraak."
           }
         }
       }
