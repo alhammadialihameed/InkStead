@@ -38,6 +38,8 @@ export class ReviewModel {
   streak: number = 0;
   nextDueMs: number | null = null;
   failed: string = '';
+  /** Bumped when a card's pictures were drawn again, so they load anew. */
+  imageRevision: number = 0;
   private study: Study;
   private now: () => number;
   private shownAt: number;
@@ -188,6 +190,20 @@ export class ReviewModel {
       this.failed = errorText(e);
     }
     this.next();
+  }
+
+  /** "Update from source": draws a handwriting card's pictures again from its strokes. */
+  updateFromSource(): void {
+    const c = this.card;
+    if (c === undefined || c.source === null) {
+      return;
+    }
+    try {
+      this.study.updateInkCard(c.path, c.block);
+      this.imageRevision++;
+    } catch (e) {
+      this.failed = errorText(e);
+    }
   }
 
   studyMoreNew(): void {
