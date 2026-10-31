@@ -2,6 +2,9 @@
 
 import {
   Affine,
+  BackupEntry,
+  BackupSchedule,
+  BackupSettings,
   ChangeKind,
   CloudAuthRequest,
   CloudProvider,
@@ -2735,6 +2738,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private docMeta: Map<string, Map<string, string>> = new Map();
   /** When the stub last heard from its LAN peer (lanServiceFound), 0 when never. */
   private peerSeenMs: number = 0;
+  // M8: a pretend WebDAV server that keeps its backups in memory.
+  private backup: BackupSettings = {
+    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: ''
+  };
+  private backupFailedMs: number = 0;
+  private backups: BackupEntry[] = [];
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -3272,6 +3281,93 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.cloud = '';
       this.notify('status');
     }
+  }
+
+  // M8: WebDAV and Nextcloud backups. Errors carry the core's "sync: " prefix, as the core's do.
+  // The password "wrong" is refused, so the error text can be tried out.
+
+  backupSettings(): BackupSettings {
+    const s: BackupSettings = {
+      url: this.backup.url,
+      user: this.backup.user,
+      schedule: this.backup.schedule,
+      lastBackupMs: this.backup.lastBackupMs,
+      lastError: this.backup.lastError
+    };
+    return s;
+  }
+
+  connectWebdav(url: string, user: string, password: string): Promise<BackupSettings> {
+    const address = url.trim();
+    if (address.length === 0 || user.trim().length === 0) {
+      return Promise.reject(new Error('sync: enter the server address and the user name'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      return Promise.reject(new Error('sync: the server refused the user name or password (401)'));
+    }
+    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `https://${address}`;
+    this.backup.url = withScheme.endsWith('/') ? withScheme : `${withScheme}/`;
+    this.backup.user = user.trim();
+    this.backup.lastError = '';
+    return Promise.resolve(this.backupSettings());
+  }
+
+  disconnectWebdav(): void {
+    this.backup = { url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '' };
+    this.backupFailedMs = 0;
+  }
+
+  setBackupSchedule(schedule: BackupSchedule): void {
+    this.backup.schedule = schedule;
+  }
+
+  backupDue(): boolean {
+    if (this.backup.url.length === 0 || `${this.backup.schedule}` === 'off') {
+      return false;
+    }
+    const hour = 3600 * 1000;
+    const now = Date.now();
+    if (this.backupFailedMs > 0 && now - this.backupFailedMs < hour) {
+      return false;
+    }
+    const every = `${this.backup.schedule}` === 'weekly' ? 7 * 24 * hour : 24 * hour;
+    return now - this.backup.lastBackupMs >= every - hour;
+  }
+
+  backUpNow(password: string): Promise<BackupEntry> {
+    if (this.backup.url.length === 0) {
+      return Promise.reject(new Error('sync: no backup server is set up'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      this.backup.lastError = 'the server refused the user name or password (401)';
+      this.backupFailedMs = Date.now();
+      return Promise.reject(new Error(`sync: ${this.backup.lastError}`));
+    }
+    return new Promise<BackupEntry>((resolve: (entry: BackupEntry) => void) => {
+      setTimeout(() => {
+        const now = Date.now();
+        const stamp = new Date(now).toISOString().substring(0, 16).replace(':', '');
+        const entry: BackupEntry = {
+          name: `Inkstead-${this.name()}-${stamp}.zip`, library: this.name(), size: 245760 + this.backups.length * 4096,
+          createdMs: now
+        };
+        this.backups = [entry].concat(this.backups.filter((b: BackupEntry) => b.name !== entry.name));
+        this.backup.lastBackupMs = now;
+        this.backup.lastError = '';
+        this.backupFailedMs = 0;
+        resolve(entry);
+      }, 400);
+    });
+  }
+
+  listBackups(password: string): Promise<BackupEntry[]> {
+    if (this.backup.url.length === 0) {
+      return Promise.reject(new Error('sync: no backup server is set up'));
+    }
+    if (password.length === 0 || password === 'wrong') {
+      return Promise.reject(new Error('sync: the server refused the user name or password (401)'));
+    }
+    return Promise.resolve(this.backups.slice());
   }
 
   // --- M4 ---

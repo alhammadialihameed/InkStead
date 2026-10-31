@@ -245,7 +245,7 @@ export struct JoinView {
       .borderRadius(Radius.l)
       .backgroundColor(this.c().surfaceRaised)
 
-      // SYN-29: no server, the other tablet syncs through Dropbox or Google Drive.
+      // SYN-29: no server, the other tablet syncs through OneDrive, Dropbox or Google Drive.
       CloudJoinCard({ deviceName: this.deviceName })
     }
     .width('100%')

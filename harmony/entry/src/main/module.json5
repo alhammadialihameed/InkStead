@@ -81,8 +81,8 @@
               "action.system.home"
             ]
           },
-          // The OAuth redirect after signing in to Google Drive or Dropbox (SYN-29). Keep it in
-          // step with BuildConfig.OAUTH_REDIRECT_URI.
+          // The OAuth redirect after signing in to OneDrive, Dropbox or Google Drive (SYN-29). Keep
+          // it in step with BuildConfig.OAUTH_REDIRECT_URI.
           {
             "entities": [
               "entity.system.browsable"

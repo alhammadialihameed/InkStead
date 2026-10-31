@@ -1,0 +1,140 @@
+{
+  "string": [
+    {
+      "name": "settings_backup_group",
+      "value": "النسخ الاحتياطي والتصدير"
+    },
+    {
+      "name": "backup_title",
+      "value": "النسخ الاحتياطي"
+    },
+    {
+      "name": "backup_needs_core",
+      "value": "لا يستطيع هذا الإصدار من النواة إنشاء نسخ احتياطية بعد."
+    },
+    {
+      "name": "backup_intro",
+      "value": "انسخ هذه المكتبة احتياطيًا إلى خادم WebDAV الخاص بك أو إلى Nextcloud. كل نسخة احتياطية ملف ‎.zip واحد فيه ملاحظاتك وسجلّها."
+    },
+    {
+      "name": "backup_server_label",
+      "value": "عنوان الخادم"
+    },
+    {
+      "name": "backup_user_label",
+      "value": "اسم المستخدم"
+    },
+    {
+      "name": "backup_password_label",
+      "value": "كلمة مرور التطبيق"
+    },
+    {
+      "name": "backup_password_footer",
+      "value": "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى مشفّرة على هذا الجهاز اللوحي."
+    },
+    {
+      "name": "backup_connect",
+      "value": "اتصال"
+    },
+    {
+      "name": "backup_connecting",
+      "value": "جارٍ الاتصال…"
+    },
+    {
+      "name": "backup_password_missing",
+      "value": "كلمة مرور التطبيق غير موجودة على هذا الجهاز اللوحي. افصل الاتصال ثم اتصل من جديد."
+    },
+    {
+      "name": "backup_password_not_kept",
+      "value": "تعذّر حفظ كلمة مرور التطبيق على هذا الجهاز اللوحي. حاول مرة أخرى."
+    },
+    {
+      "name": "backup_server_section",
+      "value": "الخادم"
+    },
+    {
+      "name": "backup_now",
+      "value": "انسخ احتياطيًا الآن"
+    },
+    {
+      "name": "backup_running",
+      "value": "جارٍ النسخ الاحتياطي…"
+    },
+    {
+      "name": "backup_last",
+      "value": "آخر نسخة احتياطية: %s"
+    },
+    {
+      "name": "backup_none_yet",
+      "value": "لا توجد نسخة احتياطية بعد"
+    },
+    {
+      "name": "backup_automatic",
+      "value": "النسخ الاحتياطي التلقائي"
+    },
+    {
+      "name": "backup_off",
+      "value": "إيقاف"
+    },
+    {
+      "name": "backup_daily",
+      "value": "كل يوم"
+    },
+    {
+      "name": "backup_weekly",
+      "value": "كل أسبوع"
+    },
+    {
+      "name": "backup_keeps",
+      "value": "يحتفظ بآخر 7 نسخ يومية و4 أسبوعية و12 شهرية."
+    },
+    {
+      "name": "backup_restore_section",
+      "value": "الاستعادة"
+    },
+    {
+      "name": "backup_restore_entry",
+      "value": "الاستعادة من نسخة احتياطية"
+    },
+    {
+      "name": "backup_list_empty",
+      "value": "لا توجد نسخ احتياطية على الخادم بعد."
+    },
+    {
+      "name": "backup_list_failed",
+      "value": "تعذّر عرض النسخ الاحتياطية: %s"
+    },
+    {
+      "name": "backup_restore_title",
+      "value": "استعادة هذه النسخة الاحتياطية؟"
+    },
+    {
+      "name": "backup_restore_body",
+      "value": "تُفتح كمكتبة جديدة. تُحفظ المكتبة الموجودة على هذا الجهاز اللوحي جانبًا، كما عند الانضمام إلى مكتبة أخرى."
+    },
+    {
+      "name": "backup_restore_button",
+      "value": "استعادة"
+    },
+    {
+      "name": "backup_restored_toast",
+      "value": "تمت استعادة %s."
+    },
+    {
+      "name": "backup_restore_failed",
+      "value": "تعذّرت الاستعادة: %s"
+    },
+    {
+      "name": "backup_disconnect",
+      "value": "فصل"
+    },
+    {
+      "name": "backup_disconnect_title",
+      "value": "فصل الاتصال بالخادم؟"
+    },
+    {
+      "name": "backup_disconnect_body",
+      "value": "تبقى النسخ الاحتياطية عليه."
+    }
+  ]
+}
