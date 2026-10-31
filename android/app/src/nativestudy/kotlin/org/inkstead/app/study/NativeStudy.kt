@@ -3,9 +3,19 @@
 package org.inkstead.app.study
 
 import org.inkstead.app.core.NativeLibrary
+import org.inkstead.app.core.toFfi
+import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.CardStateInfo as FfiCardState
+import org.inkstead.core.InkSelection as FfiInkSelection
+import org.inkstead.core.InkSide as FfiInkSide
+import org.inkstead.core.MadeCard as FfiMadeCard
+import org.inkstead.core.NewInkCard as FfiNewInkCard
+import org.inkstead.core.NewOcclusionCard as FfiNewOcclusionCard
+import org.inkstead.core.OcclusionImage as FfiOcclusionImage
+import org.inkstead.core.OcclusionMask as FfiOcclusionMask
+import org.inkstead.core.WrittenStroke as FfiWrittenStroke
 import org.inkstead.core.StudyCard as FfiStudyCard
 
 /**
@@ -93,7 +103,49 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
         .filter { it.trainedAtMs > 0 && it.errorAfter != null }
         .maxByOrNull { it.trainedAtMs }
         ?.let { TrainedPreset(it.name, it.trainedAtMs, it.errorBefore, it.errorAfter) }
+
+    override fun defaultDeckFile(notebook: String): String = lib.defaultDeckFile(notebook)
+
+    override fun makeInkCard(card: NewInkCardInfo): MadeCardInfo =
+        lib.makeInkCard(FfiNewInkCard(card.question.toFfi(), card.answer.toFfi(), card.deckFile, card.bothWays, card.includeBackground)).toApp()
+
+    override fun updateInkCard(deckFile: String, block: String) = lib.updateInkCard(deckFile, block)
+
+    override fun pageCardMarks(notebook: String, page: String): List<PageCardMarkInfo> =
+        lib.pageCardMarks(notebook, page).map { PageCardMarkInfo(it.deckFile, it.block, it.side, it.bbox.toRect()) }
+
+    override fun makeOcclusionCard(image: InkSelectionInfo, masks: List<OcclusionShape>, mode: String, deckFile: String, notebook: String): MadeCardInfo =
+        lib.makeOcclusionCard(
+            FfiNewOcclusionCard(FfiOcclusionImage.Selection(image.toFfi()), masks.map { it.toFfi() }, mode, deckFile, notebook),
+        ).toApp()
+
+    override fun pageTapeMasks(notebook: String, page: String, area: InkRect?): List<OcclusionShape> =
+        lib.pageTapeMasks(notebook, page, area?.toList().orEmpty()).map { it.toApp() }
+
+    override fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo =
+        lib.occlusionFromTape(notebook, page, deckFile, null).toApp()
 }
+
+private fun InkRect.toList(): List<Double> = listOf(x.toDouble(), y.toDouble(), right.toDouble(), bottom.toDouble())
+
+private fun List<Double>.toRect(): InkRect {
+    val g = { i: Int -> getOrElse(i) { 0.0 }.toFloat() }
+    return InkRect(g(0), g(1), g(2) - g(0), g(3) - g(1))
+}
+
+private fun InkSelectionInfo.toFfi() = FfiInkSelection(notebook, page, strokes, bbox.toList(), png)
+
+private fun InkCardSide.toFfi(): FfiInkSide = when (this) {
+    is InkCardSide.Selection -> FfiInkSide.Selection(selection.toFfi(), text)
+    is InkCardSide.Text -> FfiInkSide.Text(text)
+    is InkCardSide.Written -> FfiInkSide.Written(strokes.map { w -> FfiWrittenStroke(w.style.toFfi(), w.points.map { it.toFfi() }) })
+}
+
+private fun FfiMadeCard.toApp() = MadeCardInfo(deckFile, block, line.toInt())
+
+private fun FfiOcclusionMask.toApp() = OcclusionShape(id.toInt(), shape, x, y, width, height, d, label)
+
+private fun OcclusionShape.toFfi() = FfiOcclusionMask(id.coerceAtLeast(0).toUInt(), shape, x, y, width, height, d, label)
 
 private fun FfiStudyCard.toApp() = Flashcard(
     id = id,
@@ -106,7 +158,7 @@ private fun FfiStudyCard.toApp() = Flashcard(
     front = front,
     back = back,
     image = image,
-    masks = masks.map { OcclusionShape(it.id.toInt(), it.shape, it.x, it.y, it.width, it.height, it.d, it.label) },
+    masks = masks.map { it.toApp() },
     mode = mode,
     asked = asked.toInt(),
     source = source,

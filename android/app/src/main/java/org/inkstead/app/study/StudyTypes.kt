@@ -153,3 +153,49 @@ data class StudyStatsInfo(
 
 /** A preset's training result, for the note under the statistics. */
 data class TrainedPreset(val name: String, val trainedAtMs: Long, val errorBefore: Float?, val errorAfter: Float?)
+
+/** Part of a page picked with the lasso: what the core needs to draw it. */
+data class InkSelectionInfo(
+    val notebook: String,
+    val page: String,
+    val strokes: List<String>,
+    val bbox: org.inkstead.app.ink.InkRect,
+    /** The app's picture when a PDF or a picture is behind the ink. */
+    val png: ByteArray? = null,
+) {
+    override fun equals(other: Any?): Boolean =
+        other is InkSelectionInfo && other.notebook == notebook && other.page == page && other.strokes == strokes && other.bbox == bbox
+
+    override fun hashCode(): Int = strokes.hashCode() * 31 + page.hashCode()
+}
+
+/** A stroke written in the card panel. */
+data class WrittenInk(val style: org.inkstead.app.ink.StrokeStyle, val points: List<org.inkstead.app.ink.InkPoint>)
+
+/** One side of a new card from handwriting. */
+sealed interface InkCardSide {
+    /** Lassoed strokes; with [text], recognized text goes on the card instead. */
+    data class Selection(val selection: InkSelectionInfo, val text: String? = null) : InkCardSide
+    data class Text(val text: String) : InkCardSide
+    data class Written(val strokes: List<WrittenInk>) : InkCardSide
+}
+
+data class NewInkCardInfo(
+    val question: InkCardSide,
+    val answer: InkCardSide,
+    /** Empty for the notebook's deck file. */
+    val deckFile: String = "",
+    val bothWays: Boolean = false,
+    val includeBackground: Boolean = false,
+)
+
+data class MadeCardInfo(val deckFile: String, val block: String, val line: Int)
+
+/** A card made from strokes on a page, for its mark there. */
+data class PageCardMarkInfo(
+    val deckFile: String,
+    val block: String,
+    /** `question` or `answer`. */
+    val side: String,
+    val bbox: org.inkstead.app.ink.InkRect,
+)
