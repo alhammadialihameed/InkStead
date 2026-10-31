@@ -2363,3 +2363,94 @@ export interface InkLibrary {
   studyResetParameters(preset: string): void;
 }
 // --- end M7 study ---
+
+// --- M7 cards from handwriting ---
+// Flashcards from a lasso (LRN-06) and occlusion cards (LRN-07). A card from handwriting is
+// written to a deck file ('Flashcards/<notebook>.md' by default) with SVG snapshots of the
+// strokes in 'Flashcards/_media/' and a link back to them; a PDF or an image under the ink is
+// passed as a PNG beside the call. Boxes are [x0, y0, x1, y1] in page points; occlusion masks are
+// relative to the picture.
+
+/** Part of a page picked with the lasso. */
+export interface InkSelection {
+  notebook: string;
+  page: string;
+  strokes: string[];
+  /** [x0, y0, x1, y1], pt. */
+  bbox: number[];
+}
+
+export interface WrittenStroke {
+  style: StrokeStyle;
+  points: InkPoint[];
+}
+
+/** One side of a new card: kind 'selection' (with selection, and text when it was recognized),
+ * 'text' (with text) or 'written' (with strokes). */
+export interface InkSide {
+  kind: string;
+  selection: InkSelection | null;
+  text: string | null;
+  strokes: WrittenStroke[] | null;
+}
+
+export interface NewInkCard {
+  question: InkSide;
+  answer: InkSide;
+  deckFile: string;
+  bothWays: boolean;
+  includeBackground: boolean;
+}
+
+export interface MadeCard {
+  deckFile: string;
+  block: string;
+  line: number;
+}
+
+/** Strokes of a page that became a card side. */
+export interface PageCardMark {
+  deckFile: string;
+  block: string;
+  /** 'question' or 'answer'. */
+  side: string;
+  bbox: number[];
+}
+
+/** A cue and its notes on a Cornell page. */
+export interface CornellBlock {
+  question: InkSelection;
+  answer: InkSelection;
+}
+
+/** A new occlusion card: the picture is the selection, an image in the library (path), or a PNG
+ * passed beside the call. mode: 'hide-all-guess-one' or 'hide-one-guess-one'. */
+export interface NewOcclusionCard {
+  selection: InkSelection | null;
+  path: string | null;
+  masks: OcclusionMask[];
+  mode: string;
+  deckFile: string;
+  notebook: string | null;
+}
+
+export interface InkLibrary {
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard;
+  /** 'Flashcards/<notebook title>.md'. */
+  defaultDeckFile(notebook: string): string;
+  /** Draws a card's pictures again from its strokes ("Update from source"). */
+  updateInkCard(deckFile: string, block: string): void;
+  pageCardMarks(notebook: string, page: string): PageCardMark[];
+  /** cue and summary: the left column's right edge and the summary's top, pt. */
+  cornellCards(notebook: string, page: string, cue: number, summary: number): CornellBlock[];
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard;
+  setOcclusionMasks(deckFile: string, block: string, masks: OcclusionMask[], mode: string): void;
+  /** Tape strips on the page as masks relative to area ([x0, y0, x1, y1]; empty for the page). */
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[];
+  /** The page with its tape as one occlusion card; deckFile '' for the notebook's deck. */
+  occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard;
+}
+
+/** A freehand shape (page points within width by height) as a relative 'M … Z' path. */
+export const occlusionFreeformPath: (points: InkPoint[], width: number, height: number) => string;
+// --- end M7 cards from handwriting ---

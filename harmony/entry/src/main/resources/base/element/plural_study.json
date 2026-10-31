@@ -79,6 +79,84 @@
       ]
     },
     {
+      "name": "study_made",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d made"
+        },
+        {
+          "quantity": "other",
+          "value": "%d made"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_made",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d card made"
+        },
+        {
+          "quantity": "other",
+          "value": "%d cards made"
+        }
+      ]
+    },
+    {
+      "name": "study_save_n",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Save %d card"
+        },
+        {
+          "quantity": "other",
+          "value": "Save %d cards"
+        }
+      ]
+    },
+    {
+      "name": "study_occlusion_saved",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d occlusion card saved"
+        },
+        {
+          "quantity": "other",
+          "value": "%d occlusion cards saved"
+        }
+      ]
+    },
+    {
+      "name": "study_from_tape",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Make %d occlusion card from tape"
+        },
+        {
+          "quantity": "other",
+          "value": "Make %d occlusion cards from tape"
+        }
+      ]
+    },
+    {
+      "name": "study_page_cards",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d card from this page"
+        },
+        {
+          "quantity": "other",
+          "value": "%d cards from this page"
+        }
+      ]
+    },
+    {
       "name": "study_seen",
       "value": [
         {

@@ -604,6 +604,30 @@ M7 block of `index.d.ts`); the stub library answers with a small sample deck fro
   and training the scheduler in the background (the core call is there; the note shows when
   another device trained it).
 
+## Cards from handwriting (M7, LRN-06 and LRN-07)
+
+- Make flashcard (lasso menu, flow 6 "Make" A1/A2): the lasso is the question, and the
+  flashcard panel opens beside the page on a tablet or over its lower part on a phone, so the
+  page stays usable. The answer is the next lasso (Select on page), typed, or written in a small
+  pad; then the deck (the notebook's own, `Flashcards/<notebook>.md`, or another deck file) and
+  one way or both. Quick mode saves a card for every two lassos and counts them. The core
+  writes the card with SVG snapshots of the strokes and a link back to them
+  (`NotebookCards.save`, `makeInkCard`).
+- Occlusion card (lasso menu, "Tape" A2/A3): the lassoed ink is the picture, and tape in the
+  lasso gives the first shapes. In the editor over the whole window, drag over a part to add a
+  shape, tap one to label or delete it, and choose Hide all, guess one or Hide one, guess one.
+  Each shape is a card.
+- The page: strokes that became a card get a small card mark at their top right corner, and the
+  page menu says how many cards came from the page and turns the page's tape into occlusion
+  cards.
+- Reviews: "Update from source" in the More menu draws a handwriting card's pictures again from
+  its strokes.
+- Tests: the StudyCards suite (a card from a lasso and a typed answer, quick mode, occlusion
+  shapes, previews and written answers).
+- Not done: a PDF or picture under the ink is not sent along as a PNG (the card shows the ink
+  only), recognized text is not added to the card, freehand occlusion shapes (rectangles only),
+  and Cornell pages.
+
 ## To check on a device (M7 study)
 
 Built with `hvigorw assembleHap` and tested with the local hypium suites; there is no tablet
@@ -614,3 +638,5 @@ image for this region, so nothing ran on a device. Check:
    the scratch area with a finger and the pen.
 3. Card pictures: handwriting snapshots (SVG) and images next to the note or in `_media/`.
 4. The cards button and menu in the Markdown editor, and the jump to a block.
+5. Make flashcard and quick mode with the pen, the panel beside the page and on a phone, the
+   card marks on the page, and the occlusion editor's drag to add a shape.

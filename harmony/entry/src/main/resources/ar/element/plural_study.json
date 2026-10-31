@@ -175,6 +175,180 @@
       ]
     },
     {
+      "name": "study_made",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "one",
+          "value": "أُنشئت واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "أُنشئت اثنتان"
+        },
+        {
+          "quantity": "few",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "many",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "other",
+          "value": "أُنشئت %d"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_made",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "أُنشئت %d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "أُنشئت بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "أُنشئت بطاقتان"
+        },
+        {
+          "quantity": "few",
+          "value": "أُنشئت %d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "أُنشئت %d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "أُنشئت %d بطاقة"
+        }
+      ]
+    },
+    {
+      "name": "study_save_n",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حفظ %d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "حفظ بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "حفظ بطاقتين"
+        },
+        {
+          "quantity": "few",
+          "value": "حفظ %d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "حفظ %d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "حفظ %d بطاقة"
+        }
+      ]
+    },
+    {
+      "name": "study_occlusion_saved",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حُفظت %d بطاقة إخفاء"
+        },
+        {
+          "quantity": "one",
+          "value": "حُفظت بطاقة إخفاء واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "حُفظت بطاقتا إخفاء"
+        },
+        {
+          "quantity": "few",
+          "value": "حُفظت %d بطاقات إخفاء"
+        },
+        {
+          "quantity": "many",
+          "value": "حُفظت %d بطاقة إخفاء"
+        },
+        {
+          "quantity": "other",
+          "value": "حُفظت %d بطاقة إخفاء"
+        }
+      ]
+    },
+    {
+      "name": "study_from_tape",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        },
+        {
+          "quantity": "one",
+          "value": "إنشاء بطاقة إخفاء واحدة من الشريط"
+        },
+        {
+          "quantity": "two",
+          "value": "إنشاء بطاقتي إخفاء من الشريط"
+        },
+        {
+          "quantity": "few",
+          "value": "إنشاء %d بطاقات إخفاء من الشريط"
+        },
+        {
+          "quantity": "many",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        },
+        {
+          "quantity": "other",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        }
+      ]
+    },
+    {
+      "name": "study_page_cards",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d بطاقة من هذه الصفحة"
+        },
+        {
+          "quantity": "one",
+          "value": "بطاقة واحدة من هذه الصفحة"
+        },
+        {
+          "quantity": "two",
+          "value": "بطاقتان من هذه الصفحة"
+        },
+        {
+          "quantity": "few",
+          "value": "%d بطاقات من هذه الصفحة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d بطاقة من هذه الصفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d بطاقة من هذه الصفحة"
+        }
+      ]
+    },
+    {
       "name": "study_seen",
       "value": [
         {
