@@ -163,6 +163,20 @@ val hasExchangeBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M8 per-file encryption API (SYN-23). NativeEncryption
+ * then compiles, and NativeCore reads the encrypted flag of library items; without it the item
+ * menu offers no encryption and Settings has no Encrypted notes row (EncryptionBridge.support is
+ * null).
+ */
+val hasEncryptionBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle", "encryptItem", "decryptItem").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -253,6 +267,13 @@ android {
             if (hasHistoryBindings) kotlin.directories += "src/nativehistory/kotlin"
             // NativeExchange adapts the M8 export and import API (ExchangeBridge loads it by name).
             if (hasExchangeBindings) kotlin.directories += "src/nativeexchange/kotlin"
+            // NativeEncryption adapts the M8 encryption API (EncryptionBridge loads it by name).
+            // Older bindings get PlainItems instead: library items without the encrypted flag.
+            if (hasEncryptionBindings) {
+                kotlin.directories += "src/nativeencryption/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativeplain/kotlin"
+            }
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

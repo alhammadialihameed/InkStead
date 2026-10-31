@@ -169,6 +169,13 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
         this.presets = presets.take(PenDefaults.MAX_PRESETS)
     }
 
+    /** M8: for StubEncryption. */
+    @Synchronized
+    internal fun setEncrypted(path: String, encrypted: Boolean): LibraryItem = itemOf(tree.setEncrypted(path, encrypted))
+
+    @Synchronized
+    internal fun encryptedPaths(kind: ItemKind): List<String> = tree.encryptedPaths(kind)
+
     @Synchronized
     override fun listFolder(path: String, sort: SortOrder): List<LibraryItem> =
         tree.list(path, sort).map(::itemOf)

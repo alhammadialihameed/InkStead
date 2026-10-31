@@ -340,6 +340,28 @@ can be tried without one.
 - The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
   data.
 
+## Encrypted notes (M8, SYN-23)
+
+The format is in `docs/formats/encryption.md`. `encryption/` holds the types, the stub
+(`StubEncryption`), the state and flows (`EncryptionModel`), the sheets and Settings ›
+Encrypted notes. `src/nativeencryption/kotlin/NativeEncryption` adapts the bindings and is
+compiled only when they have `setUpEncryption`, `lockEncryptionIfIdle` and the rest; it also
+gives NativeCore the `encrypted` flag of library items (older bindings get
+`src/nativeplain/kotlin`, which reports every item as plain). With an older native core the
+item menu has no encryption and Settings has no Encrypted notes row.
+
+- Library: a lock next to the name of an encrypted note or folder; an encrypted note's tile
+  shows a lock and "Encrypted" instead of a preview.
+- Item menu: "Encrypt…" on a Markdown note or folder, "Remove encryption" on an encrypted one,
+  with the confirms from the spec. Without a password yet the set-up sheet comes first; while
+  locked, the lock screen (`ui/LockScreen`, kept generic for the M9 app lock).
+- Opening an encrypted note while locked shows the lock screen; the note opens after unlocking.
+- Auto-lock: `AppSync` calls `lockEncryptionIfIdle(false)` every 30 seconds while the app is in
+  front and `lockEncryptionIfIdle(true)` when it goes to the background. When the library
+  locks (also reported by the core as a Settings change with the path `encryption`), an open
+  encrypted note closes and "Encrypted notes locked" shows.
+- Not done yet: biometric unlock, encrypted notebooks.
+
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 
 The `audio/` package; `src/nativeaudio/kotlin/NativeAudio` adapts the core's M5 calls and is only

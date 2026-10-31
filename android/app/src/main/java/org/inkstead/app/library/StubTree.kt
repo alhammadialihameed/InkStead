@@ -17,6 +17,8 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         var text: String = "",
         var size: Long = 0,
         val notebookId: String? = null,
+        /** M8: set by the stub's encryption on notes and folders. */
+        var encrypted: Boolean = false,
     )
 
     private class Trashed(val entry: TrashEntry, val nodes: List<Node>)
@@ -57,7 +59,32 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         size = if (n.kind == ItemKind.Note) n.text.toByteArray().size.toLong() else n.size,
         childCount = if (n.kind == ItemKind.Folder) children(n.path).size else 0,
         notebookId = n.notebookId,
+        encrypted = isEncrypted(n),
     )
+
+    /** A note is encrypted on its own or by a folder above it, as the core does for new notes. */
+    fun isEncrypted(n: Node): Boolean = when (n.kind) {
+        ItemKind.Folder -> n.encrypted
+        ItemKind.Note -> n.encrypted || LibraryPaths.ancestry(LibraryPaths.parentOf(n.path)).any { find(it)?.encrypted == true }
+        else -> false
+    }
+
+    /** The paths of the encrypted items of [kind]. */
+    fun encryptedPaths(kind: ItemKind): List<String> = nodes.values.filter { it.kind == kind && isEncrypted(it) }.map { it.path }
+
+    /**
+     * Encrypts or decrypts a note, or a folder with the notes in it. Notebooks and other files
+     * stay as they are.
+     */
+    fun setEncrypted(path: String, encrypted: Boolean): Node {
+        val n = node(path)
+        require(n.kind == ItemKind.Note || n.kind == ItemKind.Folder) { "Only notes and folders can be encrypted." }
+        n.encrypted = encrypted
+        if (n.kind == ItemKind.Folder) {
+            nodes.values.filter { it.kind == ItemKind.Note && LibraryPaths.isInside(it.path, n.path) }.forEach { it.encrypted = encrypted }
+        }
+        return n
+    }
 
     fun find(path: String): Node? = nodes[LibraryPaths.nfc(path)]
 

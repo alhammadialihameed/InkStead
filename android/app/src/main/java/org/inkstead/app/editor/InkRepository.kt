@@ -140,6 +140,13 @@ class InkRepository(
     var settingsRevision by mutableIntStateOf(0)
         private set
 
+    /**
+     * Bumped when the core reports a change to encryption (M8, SYN-23): a lock, an unlock or a
+     * setting. The core sends it as a Settings change with the path "encryption".
+     */
+    var encryptionRevision by mutableIntStateOf(0)
+        private set
+
     /** LAN sync on this device (SYN-09). The core keeps its own copy; this one is for the UI. */
     var lanEnabled by mutableStateOf(lanEnabled)
         private set
@@ -191,7 +198,7 @@ class InkRepository(
                 }
             }
             ChangeKind.Status -> refreshStatus()
-            ChangeKind.Settings -> settingsRevision++
+            ChangeKind.Settings -> if (change.path == ENCRYPTION_SETTING) encryptionRevision++ else settingsRevision++
             ChangeKind.Handoff -> refreshHandoff()
         }
     }
@@ -546,6 +553,9 @@ class InkRepository(
         private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
         private const val DOCUMENT_RELOAD_MS = 2000L
+
+        /** The path of the core's Settings change for encryption (M8). */
+        const val ENCRYPTION_SETTING = "encryption"
         private const val OPEN_ATTEMPTS = 4
         private const val OPEN_RETRY_MS = 250L
 

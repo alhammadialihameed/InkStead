@@ -48,6 +48,8 @@
 -keep class org.inkstead.app.core.NativeAi { *; }
 # BackupBridge loads the M8 backup adapter the same way.
 -keep class org.inkstead.app.core.NativeBackup { *; }
+# EncryptionBridge loads the M8 encryption adapter the same way.
+-keep class org.inkstead.app.core.NativeEncryption { *; }
 
 # HistoryBridge loads the M8 version history adapter the same way.
 -keep class org.inkstead.app.history.NativeHistory { *; }
