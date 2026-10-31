@@ -1583,6 +1583,7 @@ dependencies = [
  "icu_calendar",
  "inkstead-sync-proto",
  "pdfium-render",
+ "plist",
  "png",
  "reqwest",
  "resvg",

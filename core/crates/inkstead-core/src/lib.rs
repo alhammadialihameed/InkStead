@@ -29,6 +29,7 @@ pub mod exchange;
 pub mod hlc;
 pub mod ids;
 pub mod ignore;
+pub mod import;
 pub mod index;
 pub mod ink;
 pub mod inkblock;

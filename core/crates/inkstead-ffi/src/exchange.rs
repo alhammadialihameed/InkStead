@@ -64,7 +64,7 @@ pub enum ImportIssueKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ImportIssue {
+pub struct ExchangeIssue {
     pub kind: ImportIssueKind,
     /// The entry in the source, or for a link the item path of the note.
     pub path: String,
@@ -84,7 +84,7 @@ pub struct ImportReport {
     /// Links rewritten so they still reach the imported item.
     pub relinked: u32,
     /// At most 200; `issue_count` counts all of them.
-    pub issues: Vec<ImportIssue>,
+    pub issues: Vec<ExchangeIssue>,
     pub issue_count: u32,
     pub unresolved_links: u32,
     /// Obsidian community plugins Inkstead does not run.
@@ -108,7 +108,7 @@ impl From<ex::ImportReport> for ImportReport {
             issues: r
                 .issues
                 .into_iter()
-                .map(|i| ImportIssue {
+                .map(|i| ExchangeIssue {
                     kind: match i.kind {
                         ex::ImportIssueKind::UnsafePath => ImportIssueKind::UnsafePath,
                         ex::ImportIssueKind::Encrypted => ImportIssueKind::Encrypted,

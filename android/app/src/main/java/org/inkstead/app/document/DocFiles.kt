@@ -28,6 +28,8 @@ object DocFiles {
         "application/pdf",
         "application/epub+zip",
         "application/octet-stream",
+        // Goodnotes and Notability notebooks (M8) are zips; most file managers have no type for them.
+        "application/zip",
     )
 
     /**

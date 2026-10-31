@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Import of Goodnotes and Notability notebooks (M8). -->
+<resources>
+    <string name="nbi_title">استُورد الدفتر</string>
+    <string name="nbi_summary">«%1$s»: %2$d صفحة، %3$d خطًا</string>
+    <string name="nbi_shape_as_ink">أشكال حُوّلت إلى خطوط: %1$d</string>
+    <string name="nbi_shape_fill">تعبئة أشكال لم تُنقل: %1$d</string>
+    <string name="nbi_unknown_element">عناصر تعذّرت قراءتها: %1$d</string>
+    <string name="nbi_unreadable_stroke">خطوط تعذّرت قراءتها: %1$d</string>
+    <string name="nbi_image_format">صور بصيغة لا يعرضها Inkstead: %1$d</string>
+    <string name="nbi_missing_attachment">صور أو ملفات PDF غير موجودة في الملف: %1$d</string>
+    <string name="nbi_audio">تسجيلات لم تُستورد: %1$d</string>
+    <string name="nbi_text_style">مربعات نص بتنسيق أبسط: %1$d</string>
+    <string name="nbi_template">أوراق ملوّنة صارت بيضاء: %1$d</string>
+    <string name="nbi_pdf_split">صفحات مكتوبة على PDF، صارت في ذلك الملف: %1$d</string>
+    <string name="nbi_pdf_page_repeated">صفحات على صفحة PDF نفسها، دُمجت: %1$d</string>
+    <string name="nbi_other">أشياء أخرى لم تُستورد: %1$d</string>
+    <string name="nbi_pages">(الصفحات %1$s)</string>
+    <string name="nbi_failed">تعذّر استيراد هذه الدفاتر: %1$s</string>
+</resources>

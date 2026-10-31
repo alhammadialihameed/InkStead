@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "nbi_title",
+      "value": "Notebook imported"
+    },
+    {
+      "name": "nbi_summary",
+      "value": "“%s”: %d pages, %d strokes"
+    },
+    {
+      "name": "nbi_shape_as_ink",
+      "value": "Shapes turned into lines: %d"
+    },
+    {
+      "name": "nbi_shape_fill",
+      "value": "Shape fills left out: %d"
+    },
+    {
+      "name": "nbi_unknown_element",
+      "value": "Items that could not be read: %d"
+    },
+    {
+      "name": "nbi_unreadable_stroke",
+      "value": "Strokes that could not be read: %d"
+    },
+    {
+      "name": "nbi_image_format",
+      "value": "Pictures in a format Inkstead cannot show: %d"
+    },
+    {
+      "name": "nbi_missing_attachment",
+      "value": "Pictures or PDFs missing from the file: %d"
+    },
+    {
+      "name": "nbi_audio",
+      "value": "Recordings not imported: %d"
+    },
+    {
+      "name": "nbi_text_style",
+      "value": "Text boxes with simpler formatting: %d"
+    },
+    {
+      "name": "nbi_template",
+      "value": "Colored papers made white: %d"
+    },
+    {
+      "name": "nbi_pdf_split",
+      "value": "Pages written on a PDF, now in that PDF: %d"
+    },
+    {
+      "name": "nbi_pdf_page_repeated",
+      "value": "Pages on the same PDF page, put together: %d"
+    },
+    {
+      "name": "nbi_other",
+      "value": "Other things not imported: %d"
+    },
+    {
+      "name": "nbi_pages",
+      "value": "(pages %s)"
+    }
+  ]
+}

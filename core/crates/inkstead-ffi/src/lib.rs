@@ -12,6 +12,7 @@ mod audio;
 mod canvas;
 mod document;
 mod exchange;
+mod import;
 mod ink;
 mod inkblock;
 mod knowledge;

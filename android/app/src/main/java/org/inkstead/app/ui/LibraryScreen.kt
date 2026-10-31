@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +73,9 @@ import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.NotebookFiles
+import org.inkstead.app.library.NotebookImportBridge
+import org.inkstead.app.library.NotebookImportReport
 import org.inkstead.app.library.SortField
 
 /** The pending dialog of the folder screen. */
@@ -176,13 +180,19 @@ fun LibraryScreen(
         }
     }
 
+    // What came of a Goodnotes or Notability import (M8), shown once.
+    var notebookSummary by remember { mutableStateOf<String?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
+            val reports = mutableListOf<NotebookImportReport>()
             val imported = withContext(Dispatchers.IO) {
-                uris.count { uri -> runCatching { importUri(context, repository, uri, folder) }.isSuccess }
+                uris.count { uri -> runCatching { importUri(context, repository, uri, folder) { reports += it } }.isSuccess }
             }
             repository.changed()
+            if (reports.isNotEmpty()) {
+                notebookSummary = reports.joinToString("\n\n") { NotebookFiles.summary(context.resources, it) }
+            }
             val text = if (imported == uris.size) {
                 context.resources.getQuantityString(R.plurals.toast_imported, imported, imported)
             } else {
@@ -261,6 +271,14 @@ fun LibraryScreen(
 
     exchange?.let { ExchangeDialogs(it, onShowFolder = onFolder) }
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
+    notebookSummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { notebookSummary = null },
+            title = { Text(stringResource(R.string.nbi_title)) },
+            text = { Text(summary) },
+            confirmButton = { TextButton(onClick = { notebookSummary = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     when (val d = dialog) {
         null -> Unit
         FolderDialog.NewFolder -> NameDialog(
@@ -552,8 +570,15 @@ private val IMPORT_TYPES = DocFiles.importTypes
 /**
  * Copies a picked document to a private temporary file under its own name, then lets the core
  * copy it into the library (the core needs a file path, the picker gives a content URI).
+ * Goodnotes and Notability notebooks are converted instead (M8); their report goes to [onNotebook].
  */
-private fun importUri(context: Context, repository: InkRepository, uri: Uri, folder: String): LibraryItem {
+private fun importUri(
+    context: Context,
+    repository: InkRepository,
+    uri: Uri,
+    folder: String,
+    onNotebook: (NotebookImportReport) -> Unit,
+): LibraryItem {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
     } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
@@ -564,6 +589,12 @@ private fun importUri(context: Context, repository: InkRepository, uri: Uri, fol
         context.contentResolver.openInputStream(uri)?.use { input ->
             temp.outputStream().use { input.copyTo(it) }
         } ?: throw java.io.FileNotFoundException(uri.toString())
+        val importer = NotebookImportBridge.importer
+        if (NotebookFiles.isNotebook(safe) && importer.isNative) {
+            val report = importer.importNotebook(repository.library, temp.absolutePath, folder)
+            onNotebook(report)
+            return report.items.first()
+        }
         return repository.library.importFile(temp.absolutePath, folder)
     } finally {
         dir.deleteRecursively()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ExportFormat, ImportIssue, ImportReport, InkLibrary, ItemKind } from 'libinkstead_ohos.so';
+import { ExportFormat, ExchangeIssue, ImportReport, InkLibrary, ItemKind } from 'libinkstead_ohos.so';
 import { isNativeCore } from './CoreBridge';
 
 // M8 export and import (SYN-21, SYN-22, ORG-15, ORG-16). A native library built before M8 has
@@ -39,12 +39,12 @@ export class ImportFinding {
 }
 
 export function importFindings(report: ImportReport): ImportFinding[] {
-  const of = (kind: string): ImportIssue[] => report.issues.filter((i: ImportIssue) => i.kind === kind);
-  const paths = (list: ImportIssue[]): string[] => list.map((i: ImportIssue) => i.path);
+  const of = (kind: string): ExchangeIssue[] => report.issues.filter((i: ExchangeIssue) => i.kind === kind);
+  const paths = (list: ExchangeIssue[]): string[] => list.map((i: ExchangeIssue) => i.path);
   const out: ImportFinding[] = [];
   const links = Number(report.unresolvedLinks);
   if (links > 0) {
-    out.push(new ImportFinding('links', links, of('unresolvedLink').map((i: ImportIssue) => `${i.path}: ${i.detail}`)));
+    out.push(new ImportFinding('links', links, of('unresolvedLink').map((i: ExchangeIssue) => `${i.path}: ${i.detail}`)));
   }
   const groups: string[][] = [['unsafe', 'unsafePath'], ['encrypted', 'encrypted'], ['unreadable', 'unreadable'],
     ['settings', 'appSettings']];

@@ -59,7 +59,7 @@ pub enum ImportIssueKind {
 }
 
 #[napi(object)]
-pub struct ImportIssue {
+pub struct ExchangeIssue {
     pub kind: ImportIssueKind,
     pub path: String,
     pub detail: String,
@@ -74,7 +74,7 @@ pub struct ImportReport {
     pub files: u32,
     pub folders: u32,
     pub relinked: u32,
-    pub issues: Vec<ImportIssue>,
+    pub issues: Vec<ExchangeIssue>,
     pub issue_count: u32,
     pub unresolved_links: u32,
     pub plugins: Vec<String>,
@@ -97,7 +97,7 @@ impl From<ex::ImportReport> for ImportReport {
             issues: r
                 .issues
                 .into_iter()
-                .map(|i| ImportIssue {
+                .map(|i| ExchangeIssue {
                     kind: match i.kind {
                         ex::ImportIssueKind::UnsafePath => ImportIssueKind::UnsafePath,
                         ex::ImportIssueKind::Encrypted => ImportIssueKind::Encrypted,
