@@ -75,7 +75,8 @@ struct JoinFromCloudView: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         SyncOptionRow(
                             verbatimTitle: service.name,
-                            detail: service.isConfigured ? "Sign in with your browser" : "Not configured in this build",
+                            verbatimDetail: !service.isConfigured ? service.unavailableText
+                                : service.isFolder ? L10n.tr("Uses the iCloud account on this device") : L10n.tr("Sign in with your browser"),
                             systemImage: service.transport.systemImage
                         )
                         Spacer(minLength: Tokens.Spacing.s2)
@@ -97,6 +98,10 @@ struct JoinFromCloudView: View {
     }
 
     private func start(_ service: CloudService) {
+        if service.isFolder {
+            flow.request(.folder(service: service), store: store)
+            return
+        }
         signingIn = service
         Task {
             defer { signingIn = nil }

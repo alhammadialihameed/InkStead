@@ -17,6 +17,10 @@ include:
   # PDFium for the core's PDF code (M3), from scripts/fetch-pdfium.sh.
   - path: project.pdfium.yml
     enable: ${INKSTEAD_PDFIUM}
+  # M8: iCloud sync, only when the build names an iCloud container
+  # (INKSTEAD_ICLOUD_CONTAINER); see docs/cloud-folders.md, "For the owner".
+  - path: project.icloud.yml
+    enable: ${INKSTEAD_ICLOUD}
 
 options:
   bundleIdPrefix: org.inkstead
@@ -114,6 +118,8 @@ targets:
         INKSTEAD_DROPBOX_REDIRECT_URI: "${INKSTEAD_DROPBOX_REDIRECT_URI}"
         INKSTEAD_ONEDRIVE_CLIENT_ID: "${INKSTEAD_ONEDRIVE_CLIENT_ID}"
         INKSTEAD_ONEDRIVE_REDIRECT_URI: "${INKSTEAD_ONEDRIVE_REDIRECT_URI}"
+        # M8: the iCloud container for iCloud sync, empty unless set (README.md, "iCloud").
+        INKSTEAD_ICLOUD_CONTAINER: "${INKSTEAD_ICLOUD_CONTAINER}"
         # All UI strings live in Resources/Localizable.xcstrings (en, nl, ar).
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES

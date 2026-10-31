@@ -287,6 +287,24 @@ the core. With a server set up the page shows Back up now with the last backup t
 
 The format and the API are in `docs/formats/webdav-backup.md`.
 
+## Libraries in cloud folders and iCloud (M8)
+
+Design and the owner's steps: [docs/cloud-folders.md](../docs/cloud-folders.md).
+
+- **Settings › Library location** (`Settings/LibraryLocationView.swift`): open or make a library in a folder picked
+  with the system picker (iCloud Drive, Google Drive, OneDrive or any File Provider app), or go back to the library
+  on this iPad. The folder is kept as a bookmark (`Core/CloudFolderTypes.swift`, `LibraryPlace`); the library opens in
+  the core's cloud folder mode. `Library/CloudFolderWatcher.swift` presents the folder, does a coordinated read
+  before each `rescan()` (on changes, on foreground and every 30 seconds), asks for files not downloaded yet and
+  keeps conflict versions as copies. Joining, recovering and restoring always go to the library on this iPad.
+- **iCloud sync**: a choice under "Your own cloud" next to Google Drive, OneDrive and Dropbox. It needs the iCloud
+  container from the build: `INKSTEAD_ICLOUD_CONTAINER=iCloud.org.inkstead.app scripts/generate.sh` merges
+  `project.icloud.yml` (entitlements) and fills `InksteadICloudContainer` in Info.plist. Without it the option shows
+  "Not configured in this build"; without an iCloud account "Sign in to iCloud in Settings".
+  `Sync/ICloudDownloader.swift` keeps the container's `Sync` folder downloaded.
+- To try iCloud sync in the simulator without an account, Debug builds take `-icloud.testFolder <path>`: a plain
+  folder stands in for the container.
+
 ## PDF and ePub (M3)
 
 PDFs open in a PDFKit `PDFView` (continuous, vertical). Each visible page gets an overlay view from

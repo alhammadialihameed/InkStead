@@ -15,6 +15,7 @@ extension SyncTransport {
         switch transport {
         case .server: self = .server
         case .lan: self = .lan
+        case .iCloud: self = .iCloud
         case .googleDrive: self = .googleDrive
         case .oneDrive: self = .oneDrive
         case .dropbox: self = .dropbox
@@ -25,6 +26,7 @@ extension SyncTransport {
 extension CloudService {
     var core: InksteadCore.CloudProvider {
         switch self {
+        case .iCloud: .iCloud
         case .googleDrive: .googleDrive
         case .oneDrive: .oneDrive
         case .dropbox: .dropbox
@@ -121,6 +123,12 @@ extension CoreLibraryBackend {
     func disableCloudSync(_ service: CloudService) throws {
         try library.disableCloudSync(provider: service.core)
     }
+
+    func enableFolderSync(_ service: CloudService, folder: String) throws -> SyncInfo {
+        try SyncInfo(library.enableFolderSync(
+            provider: service.core, folder: folder, deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform
+        ))
+    }
 }
 
 // MARK: - New device
@@ -142,6 +150,18 @@ extension CoreSync {
         let pending = try InksteadCore.startJoinFromCloud(
             provider: service.core, clientId: clientID, redirectUrl: redirectURL, targetDir: targetDir,
             appDataDir: appDataDir, deviceName: deviceName, platform: platform
+        )
+        return CorePendingJoin(pending, targetDir: targetDir)
+    }
+
+    /// Starts joining through a folder provider (iCloud); an existing device
+    /// approves with the same code.
+    static func startJoinFromFolder(
+        _ service: CloudService, folder: String, targetDir: String, appDataDir: String, deviceName: String, platform: String
+    ) throws -> CorePendingJoin {
+        let pending = try InksteadCore.startJoinFromFolder(
+            provider: service.core, folder: folder, targetDir: targetDir, appDataDir: appDataDir,
+            deviceName: deviceName, platform: platform
         )
         return CorePendingJoin(pending, targetDir: targetDir)
     }

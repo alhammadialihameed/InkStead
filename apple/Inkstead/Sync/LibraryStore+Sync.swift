@@ -196,7 +196,7 @@ extension LibraryStore {
 
     /// Lists reload at most a few times a second while changes stream in,
     /// and the search index catches up once they settle.
-    private func scheduleTreeRefresh() {
+    func scheduleTreeRefresh() {
         if treeRefresh == nil {
             treeRefresh = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(150))
@@ -325,6 +325,7 @@ extension LibraryStore {
         Self.coreQueue.async {
             Perf.measure("resumeSync") { box.value.resumeSync() }
         }
+        folderWatcher?.scheduleRescan(after: 0)
         beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()

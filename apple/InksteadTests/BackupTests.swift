@@ -20,7 +20,7 @@ final class BackupTests: XCTestCase {
     // MARK: OneDrive
 
     func testOneDriveIsBetweenGoogleDriveAndDropbox() {
-        XCTAssertEqual(CloudService.allCases, [.googleDrive, .oneDrive, .dropbox])
+        XCTAssertEqual(CloudService.allCases, [.iCloud, .googleDrive, .oneDrive, .dropbox])
         XCTAssertEqual(CloudService.oneDrive.name, "OneDrive")
         XCTAssertEqual(CloudService.oneDrive.transport, .oneDrive)
         XCTAssertEqual(SyncTransport.oneDrive.cloud, .oneDrive)

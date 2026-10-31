@@ -61,5 +61,8 @@
 	<string>$(INKSTEAD_ONEDRIVE_CLIENT_ID)</string>
 	<key>InksteadOneDriveRedirectURI</key>
 	<string>$(INKSTEAD_ONEDRIVE_REDIRECT_URI)</string>
+	<!-- M8: iCloud sync. The container from the build; empty means not configured. -->
+	<key>InksteadICloudContainer</key>
+	<string>$(INKSTEAD_ICLOUD_CONTAINER)</string>
 </dict>
 </plist>
