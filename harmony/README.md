@@ -628,6 +628,29 @@ M7 block of `index.d.ts`); the stub library answers with a small sample deck fro
   only), recognized text is not added to the card, freehand occlusion shapes (rectangles only),
   and Cornell pages.
 
+## Quizzes (M7, LRN-08)
+
+- Quiz in the Study place: a sheet sets up a quiz from all decks, one deck or a quiz file (a
+  note tagged `#quiz`), with the number of questions, the kinds (multiple choice, true or false,
+  type the answer, mix and match), a time limit, hard cards only, shuffled answers and "Counts
+  as review" (remembered on the device). The core picks the questions and their distractors;
+  with too few cards, or no hard ones, the sheet says so in the app's language.
+- The quiz covers the window (`QuizRun`): the question in the reading font, cloze gaps boxed;
+  choices turn green or red; typed answers are checked by the core, with "Almost right: count
+  it?" for one letter off; in mix and match a tap on each side pairs them, and each pair shows
+  its number. Enter goes on to the next question. A time limit counts down in the top bar and
+  ends the quiz. Closing a quiz with answers, also by the back gesture, asks first.
+- Results: the score, the questions answered wrong with their right answers, Practice mistakes
+  (a new round of those, without a time limit), and Export as HTML (one file that works
+  offline, saved where you pick). With "Counts as review" a deck quiz rates its cards Good or
+  Again.
+- Card pictures in a deck quiz are found through the library's links, since such a quiz has no
+  note to look next to.
+- "Write the answer" is not offered: there is no handwriting check in the app yet. A written
+  question from a quiz file shows the answer, and you grade yourself.
+- Tests: the Quiz suite (the answer check, a deck quiz that counts as review, choice, true or
+  false and mix and match, the right answers in the results).
+
 ## To check on a device (M7 study)
 
 Built with `hvigorw assembleHap` and tested with the local hypium suites; there is no tablet
@@ -640,3 +663,5 @@ image for this region, so nothing ran on a device. Check:
 4. The cards button and menu in the Markdown editor, and the jump to a block.
 5. Make flashcard and quick mode with the pen, the panel beside the page and on a phone, the
    card marks on the page, and the occlusion editor's drag to add a shape.
+6. A quiz with a time limit, the back gesture during a quiz, mix and match with long items,
+   and Export as HTML.

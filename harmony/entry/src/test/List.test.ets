@@ -19,6 +19,7 @@ import searchMathTest from './SearchMath.test';
 import aiTest from './Ai.test';
 import studyTest from './Study.test';
 import studyCardsTest from './StudyCards.test';
+import quizTest from './Quiz.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -40,4 +41,5 @@ export default function testsuite() {
   aiTest();
   studyTest();
   studyCardsTest();
+  quizTest();
 }

@@ -507,6 +507,150 @@
     {
       "name": "study_last",
       "value": "آخرها %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "اختبار"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "الأسئلة من"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "الأسئلة"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "اختيار من متعدد"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "صح أم خطأ"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "اكتب الجواب بلوحة المفاتيح"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "مطابقة"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "الحد الزمني"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "بلا"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d د"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "البطاقات الصعبة فقط"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "خلط الإجابات"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "يُحتسب مراجعة"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "الإجابة الصحيحة تُحتسب جيد، والخاطئة مرة أخرى."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "يستمر الوقت إذا غادرت التطبيق، كما في امتحان حقيقي."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "ابدأ"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "في هذه المجموعة بطاقات أقل من اللازم لاختبار."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "لا توجد بطاقات صعبة في هذه المجموعة بعد."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "صح"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "خطأ"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "جوابك"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "قريب من الصحيح: هل تحتسبه؟"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "لا"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "نعم"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "الجواب: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "التالي"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "تحقّق"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "قارن بالجواب ثم قيّم نفسك."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d من %d صحيحة"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "إجابات خاطئة"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "تمرّن على الأخطاء"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "تصدير بصيغة HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "إيقاف الاختبار؟"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "لن تُحفظ إجاباتك حتى الآن."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "إيقاف"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "متابعة"
     }
   ]
 }
