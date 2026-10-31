@@ -126,7 +126,10 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         ItemKind::Note => core::ItemKind::Note,
         ItemKind::File => core::ItemKind::File,
     };
-    ex::export_formats(kind).into_iter().map(Into::into).collect()
+    ex::export_formats(kind)
+        .into_iter()
+        .map(Into::into)
+        .collect()
 }
 
 #[napi]
