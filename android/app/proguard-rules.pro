@@ -48,6 +48,9 @@
 -keep class org.inkstead.app.core.NativeAi { *; }
 # BackupBridge loads the M8 backup adapter the same way.
 -keep class org.inkstead.app.core.NativeBackup { *; }
+
+# HistoryBridge loads the M8 version history adapter the same way.
+-keep class org.inkstead.app.history.NativeHistory { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.ink.InkCore { *; }
 -keep class org.inkstead.app.core.** implements org.inkstead.app.document.DocumentSupport { *; }
 

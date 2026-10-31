@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,6 +82,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.history.HistoryBridge
+import org.inkstead.app.history.VersionHistoryDialog
+import org.inkstead.app.history.versionMoment
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -161,6 +165,8 @@ fun MarkdownEditorScreen(
     DisposableEffect(session) {
         onDispose {
             saver.shutdown()
+            // Closing the note saves a version when it changed (ORG-12).
+            HistoryBridge.checkpointLater(repository.library, session.path)
             // "Untitled" becomes the first heading once the note has one.
             repository.nameFromHeading(session.path, context.getString(R.string.new_note_name))
         }
@@ -212,6 +218,7 @@ private fun NoteEditor(
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
+    var showsHistory by remember { mutableStateOf(false) }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
     val taskSyntaxDataview = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "dataview"
@@ -484,6 +491,10 @@ private fun NoteEditor(
                         onPresent = { KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path)) },
                         onExportPdf = { scope.launch { SlidesPdf.export(context, repository, path, value.text) } },
                         aiItems = { close -> org.inkstead.app.ai.AiMenuItems(aiSheets, path, R.string.ai_ask_note, close) },
+                        onHistory = {
+                            session.saveNow()
+                            showsHistory = true
+                        },
                     )
                 },
             )
@@ -637,6 +648,27 @@ private fun NoteEditor(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
 
+        if (showsHistory) {
+            VersionHistoryDialog(
+                history = HistoryBridge.of(repository.library),
+                path = path,
+                onClose = { showsHistory = false },
+                onRestored = { version ->
+                    showsHistory = false
+                    val text = session.reload()
+                    value = TextFieldValue(text, TextRange(value.selection.start.coerceAtMost(text.length)))
+                    refreshHistory()
+                    val moment = versionMoment(version.timeMs, context.resources.configuration.locales[0])
+                    scope.launch {
+                        val result = snackbar.showSnackbar(
+                            context.getString(R.string.history_restored_toast, moment),
+                            actionLabel = context.getString(R.string.undo),
+                        )
+                        if (result == SnackbarResult.ActionPerformed) undo()
+                    }
+                },
+            )
+        }
         if (insertingTemplate) {
             InsertTemplateFlow(repository, path, title, onDismiss = { insertingTemplate = false }) { result ->
                 insertingTemplate = false

@@ -468,6 +468,10 @@ impl Library {
         if tree.entry(&item).is_none_or(|e| e.trashed_at.is_none()) {
             return Ok(());
         }
+        // Deleted for good: the versions of its notes go too.
+        for doc in self.docs_of(&tree, &item)? {
+            self.history().forget(&doc)?;
+        }
         self.manifest
             .remove(&tree.subtree(&item), crate::crdt::origin::LOCAL_UI);
         self.commit_manifest()?;

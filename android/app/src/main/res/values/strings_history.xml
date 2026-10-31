@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Version history per note (M8, ORG-12). -->
+<resources>
+    <string name="history_title">Version history</string>
+    <string name="history_menu">Version history</string>
+    <string name="history_empty">No versions yet</string>
+    <string name="history_empty_hint">Versions are saved while you write and when you close the note.</string>
+    <string name="history_choose">Choose a version to see it.</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_first">First version</string>
+    <string name="history_edited">Edited</string>
+    <string name="history_before_change">Before a large change</string>
+    <string name="history_external">Changed outside Inkstead</string>
+    <string name="history_restored_from">Restored from %1$s</string>
+    <string name="history_restored">Restored</string>
+    <string name="history_this_device">This device</string>
+    <string name="history_other_device">Another device</string>
+    <string name="history_restore_title">Restore this version?</string>
+    <string name="history_restore_text">The note\'s text becomes this version. The text it has now is kept as a version, and Undo takes the restore back.</string>
+    <string name="history_restore">Restore</string>
+    <string name="history_restore_version">Restore this version</string>
+    <string name="history_name_version">Name version</string>
+    <string name="history_name">Name</string>
+    <string name="history_save">Save</string>
+    <string name="history_name_hint">Named versions are kept until you delete the note.</string>
+    <string name="history_show_changes">Show changes</string>
+    <string name="history_restored_toast">Restored the version from %1$s</string>
+    <string name="history_failed">Something went wrong</string>
+</resources>

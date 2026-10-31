@@ -138,6 +138,18 @@ val hasBackupBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry version history per note (M8, ORG-12). NativeHistory then
+ * compiles; without it HistoryBridge falls back to its in-memory stub.
+ */
+val hasHistoryBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("noteVersions", "versionChanges", "restoreVersion", "checkpointNote").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -224,6 +236,8 @@ android {
             if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
             // NativeBackup adapts the M8 backup API (BackupBridge loads it by name).
             if (hasBackupBindings) kotlin.directories += "src/nativebackup/kotlin"
+            // NativeHistory adapts the M8 version history API (HistoryBridge loads it by name).
+            if (hasHistoryBindings) kotlin.directories += "src/nativehistory/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

@@ -121,7 +121,9 @@ panel is read-only.
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
   Google Drive and Dropbox. iCloud is still to do.
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
-- [ ] Version history per note
+- [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
+  with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
+  annotations are still to do.
 - [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note

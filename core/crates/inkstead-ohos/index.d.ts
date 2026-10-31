@@ -2177,3 +2177,43 @@ export const listWebdavBackups: (url: string, user: string, password: string) =>
 /** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
 export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
   targetDir: string) => Promise<string>;
+
+// --- M8 version history (ORG-12) ---
+export type VersionReason = 'first' | 'edited' | 'before-change' | 'restored' | 'external';
+
+export interface NoteVersion {
+  id: string;
+  timeMs: number;
+  deviceId: string;
+  /** The device's sync name; empty when it had none. */
+  deviceName: string;
+  thisDevice: boolean;
+  reason: VersionReason;
+  name: string | null;
+  /** For a restore: the time of the version brought back. */
+  restoredFromMs: number | null;
+  /** Length of the text in UTF-16 code units. */
+  length: number;
+}
+
+export type DiffKind = 'same' | 'added' | 'removed';
+
+export interface DiffSpan {
+  kind: DiffKind;
+  text: string;
+}
+
+export interface InkLibrary {
+  /** Newest first. */
+  noteVersions(path: string): NoteVersion[];
+  versionText(path: string, version: string): string;
+  /** What changed against the version before it, word by word. */
+  versionChanges(path: string, version: string): DiffSpan[];
+  /** A normal edit that syncs and can be undone; an open editor reads the text again. */
+  restoreVersion(path: string, version: string): void;
+  /** An empty name clears it. Named versions are never pruned. */
+  nameVersion(path: string, version: string, name: string): void;
+  /** Call when a note is closed. True when a version was saved. */
+  checkpointNote(path: string): boolean;
+}
+// --- end M8 version history ---

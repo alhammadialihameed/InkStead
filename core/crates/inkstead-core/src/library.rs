@@ -247,6 +247,8 @@ pub struct Library {
     /// Voice notes, transcription jobs and model downloads (M5, AUD-07 to
     /// AUD-11).
     pub(crate) speech: crate::speech::Speech,
+    /// Versions this device saves (ORG-12).
+    pub(crate) history: Arc<crate::history::History>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -307,6 +309,11 @@ impl Library {
         }
         log.set_hooks(Arc::clone(&hub) as Arc<dyn LogHooks>);
         let manifest = Manifest::load(&log)?;
+        let history = Arc::new(crate::history::History::new(
+            Arc::clone(&log),
+            Arc::clone(&cache),
+            device.to_string(),
+        ));
         let lib = Library {
             root,
             info,
@@ -329,6 +336,7 @@ impl Library {
             writing_tree: Mutex::default(),
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
+            history,
         };
         lib.startup()?;
         Ok(lib)
@@ -787,6 +795,9 @@ impl Library {
             abs,
             self.save_hook(),
         )?);
+        note.set_history(Arc::clone(&self.history));
+        // Version history must never keep a note from opening.
+        let _ = self.history.opened(&note.doc_id(), &note.text());
         notes.insert(rel, Arc::downgrade(&note));
         Ok(note)
     }

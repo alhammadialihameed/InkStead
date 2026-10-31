@@ -555,8 +555,10 @@ impl Library {
     }
 
     /// Compacts this device's log now: every document's records become one.
+    /// The texts of pruned versions (ORG-12) are left out.
     pub fn compact_log(&self) -> Result<usize> {
-        self.log().compact(&Default::default())
+        let drop = crate::history::pruned_docs(self.log())?;
+        self.log().compact(&drop)
     }
 
     /// The app came back: the folder is read again for changes made
