@@ -184,4 +184,46 @@
         <item quantity="one">ongeveer %d minuut</item>
         <item quantity="other">ongeveer %d minuten</item>
     </plurals>
+
+    <!-- Quizzes (LRN-08) -->
+    <string name="study_quiz">Quiz</string>
+    <string name="study_quiz_from">Vragen uit</string>
+    <string name="study_quiz_questions">Vragen</string>
+    <string name="study_quiz_choice">Meerkeuze</string>
+    <string name="study_quiz_true_false">Waar of onwaar</string>
+    <string name="study_quiz_type">Antwoord typen</string>
+    <string name="study_quiz_match">Combineren</string>
+    <string name="study_quiz_time_limit">Tijdslimiet</string>
+    <string name="study_quiz_no_limit">Geen</string>
+    <string name="study_quiz_minutes">%d min</string>
+    <string name="study_quiz_hard_only">Alleen moeilijke kaarten</string>
+    <string name="study_quiz_shuffle">Antwoorden husselen</string>
+    <string name="study_quiz_counts">Telt als herhaling</string>
+    <string name="study_quiz_counts_body">Goede antwoorden tellen als Goed, foute als Opnieuw.</string>
+    <string name="study_quiz_time_note">De tijd loopt door als je de app verlaat, net als bij een echt examen.</string>
+    <string name="study_quiz_start">Beginnen</string>
+    <string name="study_quiz_too_few">Dit deck heeft te weinig kaarten voor een quiz.</string>
+    <string name="study_quiz_no_hard">Nog geen moeilijke kaarten in dit deck.</string>
+    <string name="study_quiz_true">Waar</string>
+    <string name="study_quiz_false">Onwaar</string>
+    <string name="study_quiz_your_answer">Je antwoord</string>
+    <string name="study_quiz_almost">Bijna goed: goed rekenen?</string>
+    <string name="study_quiz_no">Nee</string>
+    <string name="study_quiz_yes">Ja</string>
+    <string name="study_quiz_the_answer">Het antwoord: %s</string>
+    <string name="study_quiz_next">Volgende</string>
+    <string name="study_quiz_check">Controleren</string>
+    <string name="study_quiz_grade_self">Vergelijk met het antwoord en beoordeel jezelf.</string>
+    <string name="study_quiz_score">%1$d van %2$d goed</string>
+    <string name="study_quiz_answered_wrong">Fout beantwoord</string>
+    <string name="study_quiz_practice_mistakes">Fouten oefenen</string>
+    <string name="study_quiz_export">Exporteren als HTML</string>
+    <string name="study_quiz_stop_title">Quiz stoppen?</string>
+    <string name="study_quiz_stop_body">Je antwoorden tot nu toe worden niet bewaard.</string>
+    <string name="study_quiz_stop">Stoppen</string>
+    <string name="study_quiz_keep_going">Doorgaan</string>
+    <plurals name="study_quiz_count">
+        <item quantity="one">%d vraag</item>
+        <item quantity="other">%d vragen</item>
+    </plurals>
 </resources>

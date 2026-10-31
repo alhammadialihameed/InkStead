@@ -17,6 +17,13 @@ import org.inkstead.core.OcclusionImage as FfiOcclusionImage
 import org.inkstead.core.OcclusionMask as FfiOcclusionMask
 import org.inkstead.core.WrittenStroke as FfiWrittenStroke
 import org.inkstead.core.StudyCard as FfiStudyCard
+import org.inkstead.core.Quiz as FfiQuiz
+import org.inkstead.core.QuizAnswer as FfiQuizAnswer
+import org.inkstead.core.QuizOptions as FfiQuizOptions
+import org.inkstead.core.QuizQuestion as FfiQuizQuestion
+import org.inkstead.core.QuizResult as FfiQuizResult
+import org.inkstead.core.checkQuizAnswer
+import org.inkstead.core.defaultQuizOptions
 
 /**
  * [StudyCore] on top of the M7 UniFFI bindings. Only translates types. StudyBridge finds this
@@ -32,6 +39,12 @@ object NativeStudy : StudyCore {
         val lib = (library as? NativeLibrary)?.lib ?: throw IllegalArgumentException("The M7 calls need a library opened by the native core")
         return NativeStudyLibrary(lib)
     }
+
+    override fun defaultQuizSettings(): QuizSettings = defaultQuizOptions().let {
+        QuizSettings(it.count.toInt(), it.kinds, it.hardOnly, it.shuffle, it.timeLimit.toInt(), it.seed.toLong())
+    }
+
+    override fun checkAnswer(given: String, accepted: List<String>): String = checkQuizAnswer(given, accepted)
 }
 
 private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
@@ -124,7 +137,58 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
 
     override fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo =
         lib.occlusionFromTape(notebook, page, deckFile, null).toApp()
+
+    override fun quizFromDeck(deck: String, settings: QuizSettings, nowMs: Long): QuizInfo =
+        lib.quizFromDeck(deck, settings.toFfi(), nowMs).toApp()
+
+    override fun quizFromFile(path: String, settings: QuizSettings): QuizInfo =
+        lib.quizFromFile(path, settings.toFfi()).toApp()
+
+    override fun quizFinish(quiz: String, answers: List<QuizAnswerInfo>, countsAsReview: Boolean, nowMs: Long): QuizResultInfo =
+        lib.quizFinish(quiz, answers.map { FfiQuizAnswer(it.question, it.cards, it.right) }, countsAsReview, nowMs).toApp()
+
+    override fun quizResults(quiz: String): List<QuizResultInfo> = lib.quizResults(quiz).map { it.toApp() }
+
+    override fun quizHtml(quiz: QuizInfo, lang: String): String = lib.quizHtml(quiz.toFfi(), lang)
 }
+
+private fun QuizSettings.toFfi() = FfiQuizOptions(count.u(), kinds, hardOnly, shuffle, timeLimit.u(), seed.coerceAtLeast(0).toULong())
+
+private fun FfiQuiz.toApp() = QuizInfo(
+    source = source,
+    title = title,
+    questions = questions.map {
+        QuizQuestionInfo(
+            id = it.id,
+            kind = it.kind,
+            prompt = it.prompt,
+            options = it.options,
+            correct = it.correct.map(UInt::toInt),
+            statement = it.statement,
+            accepted = it.accepted,
+            left = it.left,
+            right = it.right,
+            pairOf = it.pairOf.map(UInt::toInt),
+            cards = it.cards,
+            imageAnswer = it.imageAnswer,
+        )
+    },
+    timeLimit = timeLimit.toInt(),
+)
+
+private fun QuizInfo.toFfi() = FfiQuiz(
+    source,
+    title,
+    questions.map {
+        FfiQuizQuestion(
+            it.id, it.kind, it.prompt, it.options, it.correct.map { c -> c.u() }, it.statement, it.accepted,
+            it.left, it.right, it.pairOf.map { p -> p.u() }, it.cards, it.imageAnswer,
+        )
+    },
+    timeLimit.u(),
+)
+
+private fun FfiQuizResult.toApp() = QuizResultInfo(quiz, tMs, score.toInt(), of.toInt(), wrong)
 
 private fun InkRect.toList(): List<Double> = listOf(x.toDouble(), y.toDouble(), right.toDouble(), bottom.toDouble())
 

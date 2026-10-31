@@ -240,4 +240,50 @@
         <item quantity="many">نحو %d دقيقة</item>
         <item quantity="other">نحو %d دقيقة</item>
     </plurals>
+
+    <!-- Quizzes (LRN-08) -->
+    <string name="study_quiz">اختبار</string>
+    <string name="study_quiz_from">الأسئلة من</string>
+    <string name="study_quiz_questions">الأسئلة</string>
+    <string name="study_quiz_choice">اختيار من متعدد</string>
+    <string name="study_quiz_true_false">صح أم خطأ</string>
+    <string name="study_quiz_type">اكتب الجواب بلوحة المفاتيح</string>
+    <string name="study_quiz_match">مطابقة</string>
+    <string name="study_quiz_time_limit">الحد الزمني</string>
+    <string name="study_quiz_no_limit">بلا</string>
+    <string name="study_quiz_minutes">%d د</string>
+    <string name="study_quiz_hard_only">البطاقات الصعبة فقط</string>
+    <string name="study_quiz_shuffle">خلط الإجابات</string>
+    <string name="study_quiz_counts">يُحتسب مراجعة</string>
+    <string name="study_quiz_counts_body">الإجابة الصحيحة تُحتسب جيد، والخاطئة مرة أخرى.</string>
+    <string name="study_quiz_time_note">يستمر الوقت إذا غادرت التطبيق، كما في امتحان حقيقي.</string>
+    <string name="study_quiz_start">ابدأ</string>
+    <string name="study_quiz_too_few">في هذه المجموعة بطاقات أقل من اللازم لاختبار.</string>
+    <string name="study_quiz_no_hard">لا توجد بطاقات صعبة في هذه المجموعة بعد.</string>
+    <string name="study_quiz_true">صح</string>
+    <string name="study_quiz_false">خطأ</string>
+    <string name="study_quiz_your_answer">جوابك</string>
+    <string name="study_quiz_almost">قريب من الصحيح: هل تحتسبه؟</string>
+    <string name="study_quiz_no">لا</string>
+    <string name="study_quiz_yes">نعم</string>
+    <string name="study_quiz_the_answer">الجواب: %s</string>
+    <string name="study_quiz_next">التالي</string>
+    <string name="study_quiz_check">تحقّق</string>
+    <string name="study_quiz_grade_self">قارن بالجواب ثم قيّم نفسك.</string>
+    <string name="study_quiz_score">%1$d من %2$d صحيحة</string>
+    <string name="study_quiz_answered_wrong">إجابات خاطئة</string>
+    <string name="study_quiz_practice_mistakes">تمرّن على الأخطاء</string>
+    <string name="study_quiz_export">تصدير بصيغة HTML</string>
+    <string name="study_quiz_stop_title">إيقاف الاختبار؟</string>
+    <string name="study_quiz_stop_body">لن تُحفظ إجاباتك حتى الآن.</string>
+    <string name="study_quiz_stop">إيقاف</string>
+    <string name="study_quiz_keep_going">متابعة</string>
+    <plurals name="study_quiz_count">
+        <item quantity="zero">%d سؤال</item>
+        <item quantity="one">سؤال واحد</item>
+        <item quantity="two">سؤالان</item>
+        <item quantity="few">%d أسئلة</item>
+        <item quantity="many">%d سؤالًا</item>
+        <item quantity="other">%d سؤال</item>
+    </plurals>
 </resources>
