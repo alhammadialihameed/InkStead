@@ -159,6 +159,70 @@
     {
       "name": "ex_finding_plugins_detail",
       "value": "‏%s. تظهر كتلها كنص عادي أو كرمز."
+    },
+    {
+      "name": "ex_import_apps",
+      "value": "من تطبيق آخر"
+    },
+    {
+      "name": "ex_import_evernote_hint",
+      "value": "صدّر دفترًا بصيغة ‎.enex"
+    },
+    {
+      "name": "ex_import_onenote_hint",
+      "value": "احفظ صفحة كصفحة ويب بملف واحد (‎.mht)"
+    },
+    {
+      "name": "ex_import_niman_hint",
+      "value": "اختر مجلد ملاحظات Markdown"
+    },
+    {
+      "name": "ex_import_noteful_hint",
+      "value": "صدّر الدفاتر بصيغة PDF"
+    },
+    {
+      "name": "ex_import_starnote_hint",
+      "value": "صدّر الملاحظات بصيغة PDF"
+    },
+    {
+      "name": "ex_report_from_evernote",
+      "value": "استُورد من Evernote إلى المجلد %s."
+    },
+    {
+      "name": "ex_report_from_onenote",
+      "value": "استُورد من OneNote إلى المجلد %s."
+    },
+    {
+      "name": "ex_finding_encrypted_text",
+      "value": "نص مشفّر لم يُستورد: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_text_detail",
+      "value": "فُكّ تشفير النص في Evernote ثم صدّر الملاحظة من جديد لنقله."
+    },
+    {
+      "name": "ex_finding_missing",
+      "value": "صور أو ملفات غير موجودة في التصدير: %d"
+    },
+    {
+      "name": "ex_finding_missing_detail",
+      "value": "كانت الملاحظة تعرضها، لكن التصدير لم يتضمنها."
+    },
+    {
+      "name": "ex_finding_unsupported",
+      "value": "محتوى مضمَّن لم يُستورد: %d"
+    },
+    {
+      "name": "ex_finding_unsupported_detail",
+      "value": "الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل."
+    },
+    {
+      "name": "ex_finding_app_links",
+      "value": "روابط إلى ملاحظات خارج التصدير: %d"
+    },
+    {
+      "name": "ex_finding_app_links_detail",
+      "value": "ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا."
     }
   ]
 }

@@ -159,6 +159,70 @@
     {
       "name": "ex_finding_plugins_detail",
       "value": "%s. Their blocks show as plain text or code."
+    },
+    {
+      "name": "ex_import_apps",
+      "value": "From another app"
+    },
+    {
+      "name": "ex_import_evernote_hint",
+      "value": "Export a notebook as .enex"
+    },
+    {
+      "name": "ex_import_onenote_hint",
+      "value": "Save a page as a single file web page (.mht)"
+    },
+    {
+      "name": "ex_import_niman_hint",
+      "value": "Pick its folder of Markdown notes"
+    },
+    {
+      "name": "ex_import_noteful_hint",
+      "value": "Export notebooks as PDF"
+    },
+    {
+      "name": "ex_import_starnote_hint",
+      "value": "Export notes as PDF"
+    },
+    {
+      "name": "ex_report_from_evernote",
+      "value": "Imported from Evernote into the folder %s."
+    },
+    {
+      "name": "ex_report_from_onenote",
+      "value": "Imported from OneNote into the folder %s."
+    },
+    {
+      "name": "ex_finding_encrypted_text",
+      "value": "Encrypted text left out: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_text_detail",
+      "value": "Decrypt the text in Evernote and export the note again to bring it over."
+    },
+    {
+      "name": "ex_finding_missing",
+      "value": "Pictures or files missing from the export: %d"
+    },
+    {
+      "name": "ex_finding_missing_detail",
+      "value": "The note showed them, but the export did not contain them."
+    },
+    {
+      "name": "ex_finding_unsupported",
+      "value": "Embedded content left out: %d"
+    },
+    {
+      "name": "ex_finding_unsupported_detail",
+      "value": "Frames and embedded objects do not come over. The rest of the note does."
+    },
+    {
+      "name": "ex_finding_app_links",
+      "value": "Links to notes outside the export: %d"
+    },
+    {
+      "name": "ex_finding_app_links_detail",
+      "value": "They still open the other app. Export those notes too to link them here."
     }
   ]
 }

@@ -53,9 +53,15 @@ export async function saveExports(context: common.UIAbilityContext, files: strin
 
 /** Picks a .zip and copies it into `dir`; undefined when nothing was picked. */
 export async function pickZip(context: common.UIAbilityContext, dir: string): Promise<string | undefined> {
+  return pickFile(context, dir, ['.zip']);
+}
+
+/** Picks one file with one of these suffixes and copies it into `dir`; undefined when nothing was picked. */
+export async function pickFile(context: common.UIAbilityContext, dir: string,
+  suffixes: string[]): Promise<string | undefined> {
   const options = new picker.DocumentSelectOptions();
   options.maxSelectNumber = 1;
-  options.fileSuffixFilters = ['.zip'];
+  options.fileSuffixFilters = suffixes;
   const uris = await new picker.DocumentViewPicker(context).select(options);
   if (uris.length === 0) {
     return undefined;

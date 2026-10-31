@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { ImportReport } from 'libinkstead_ohos.so';
-import { exportFormatsOf, ImportFinding, importFindings, libraryExchanges } from '../main/ets/core/ExchangeBridge';
+import { exportFormatsOf, ImportFinding, importFindings, libraryExchanges, libraryImportsAppExports } from '../main/ets/core/ExchangeBridge';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 function report(): ImportReport {
@@ -50,8 +50,26 @@ export default function exchangeTest() {
       expect(importFindings(clean).length).assertEqual(0);
     });
 
+    it('lists what an import from another app left out', 0, () => {
+      const r = report();
+      r.source = 'evernote';
+      r.unresolvedLinks = 0;
+      r.plugins = [];
+      r.issues = [
+        { kind: 'appLink', path: 'Travel/List.md', detail: 'Old note' },
+        { kind: 'encryptedText', path: 'Travel/List.md', detail: '' },
+        { kind: 'unsupported', path: 'Travel/Map.md', detail: 'iframe' },
+        { kind: 'missingAttachment', path: 'Travel/Map.md', detail: '' }
+      ];
+      const findings = importFindings(r);
+      expect(findings.map((f: ImportFinding) => f.id).join(',')).assertEqual('encryptedText,missing,unsupported,appLinks');
+      expect(findings[2].entries[0]).assertEqual('Travel/Map.md: iframe');
+      expect(findings[3].entries[0]).assertEqual('Travel/List.md: Old note');
+    });
+
     it('hides export and import with the stub', 0, () => {
       expect(libraryExchanges(new StubLibrary())).assertFalse();
+      expect(libraryImportsAppExports(new StubLibrary())).assertFalse();
     });
   });
 }

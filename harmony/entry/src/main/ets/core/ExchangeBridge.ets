@@ -6,6 +6,11 @@ import { isNativeCore } from './CoreBridge';
 // M8 export and import (SYN-21, SYN-22, ORG-15, ORG-16). A native library built before M8 has
 // none of these methods; then the menus leave them out.
 
+/** True when this library reads exports of other note apps (ORG-19). */
+export function libraryImportsAppExports(lib: InkLibrary): boolean {
+  return libraryExchanges(lib) && typeof lib.importAppExport === 'function';
+}
+
 /** True when this library can export and import (the M8 core; the stub cannot). */
 export function libraryExchanges(lib: InkLibrary): boolean {
   return isNativeCore() && typeof lib.exportItem === 'function' && typeof lib.importArchive === 'function';
@@ -47,12 +52,24 @@ export function importFindings(report: ImportReport): ImportFinding[] {
     out.push(new ImportFinding('links', links, of('unresolvedLink').map((i: ImportIssue) => `${i.path}: ${i.detail}`)));
   }
   const groups: string[][] = [['unsafe', 'unsafePath'], ['encrypted', 'encrypted'], ['unreadable', 'unreadable'],
-    ['settings', 'appSettings']];
+    ['encryptedText', 'encryptedText'], ['missing', 'missingAttachment']];
   for (const g of groups) {
     const list = of(g[1]);
     if (list.length > 0) {
       out.push(new ImportFinding(g[0], list.length, paths(list)));
     }
+  }
+  // From other note apps (ORG-19): the entry names what was left out.
+  const detailed: string[][] = [['unsupported', 'unsupported'], ['appLinks', 'appLink']];
+  for (const g of detailed) {
+    const list = of(g[1]);
+    if (list.length > 0) {
+      out.push(new ImportFinding(g[0], list.length, list.map((i: ImportIssue) => `${i.path}: ${i.detail}`)));
+    }
+  }
+  const settings = of('appSettings');
+  if (settings.length > 0) {
+    out.push(new ImportFinding('settings', settings.length, paths(settings)));
   }
   if (of('trash').length > 0) {
     out.push(new ImportFinding('trash', 1, []));
