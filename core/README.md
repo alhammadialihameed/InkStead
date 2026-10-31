@@ -430,3 +430,17 @@ Not yet in M2: restoring deleted pages, notebook-wide undo, and the JSON Schemas
 - The manifest: stable item ids for every folder, notebook, note and file; the folder is written from it, and changes made outside Inkstead are read back (renames and moves keep the id, notes merge three ways).
 - Packs and compaction of the per-device log.
 - Live, end-to-end encrypted sync through `inkstead-sync`: outbox, reconnects, offline merges, remote changes for open notes and pages, pairing, revoking with a new key, recovery codes, synced settings and pen box, handoff, status, and basic file blobs.
+
+## API added in M8 (WebDAV and Nextcloud backups, OneDrive)
+
+`CloudProvider` and `Transport` gain `onedrive` (Microsoft Graph, the app folder; see [cloud-sync.md](../docs/formats/cloud-sync.md)). Backups: [webdav-backup.md](../docs/formats/webdav-backup.md). Records and enums: `BackupSchedule` (`off`, `daily`, `weekly`), `BackupSettings` (`url`, `user`, `schedule`, `last_backup_ms`, `last_error`), `BackupEntry` (`name`, `library`, `size`, `created_ms`). The password is an argument to every call that reaches the server; the core never stores it. Those calls block (Promises in ArkTS).
+
+| Call | What it does |
+|---|---|
+| `webdav_check(url, user, password) -> String` | The WebDAV folder that answered (for Nextcloud the user's files folder). |
+| `InkLibrary.connect_webdav(url, user, password) -> BackupSettings` | Sets up the server for this library. |
+| `backup_settings()`, `set_backup_schedule(schedule)`, `disconnect_webdav()` | Read and change the setup; disconnecting keeps the backups. |
+| `backup_due() -> bool` | A scheduled backup should run now. |
+| `back_up_now(password) -> BackupEntry` | Makes a backup and prunes old ones (7 daily, 4 weekly, 12 monthly). |
+| `list_backups(password)`, `list_webdav_backups(url, user, password)` | Backups on the server, newest first. |
+| `restore_webdav_backup(url, user, password, name, target_dir) -> String` | Unpacks a backup into an empty folder as a new library; returns its name. |
