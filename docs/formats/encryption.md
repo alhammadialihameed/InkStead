@@ -1,0 +1,165 @@
+# Per-file encryption, version 1
+
+How `inkstead-core` encrypts single notes and folders (SYN-23, M8). Code: `core/crates/inkstead-core/src/vault/`. The library itself, the CRDT log and sync are described in [library-format.md](library-format.md) and [sync-client.md](sync-client.md).
+
+Sync already encrypts everything end to end per library (SYN-07): a server or a cloud folder used for sync only ever holds ciphertext. Per-file encryption adds a second layer for single notes, so that they are also unreadable on the device itself (in the library folder, which may live in iCloud Drive or another cloud folder), in backups, in exports of the library and to anyone who can open the app. Locked notebooks (PAG-25, M9) and the app lock (UI-26, M9) build on it.
+
+Version 1 covers Markdown notes. Notebooks, PDF annotations and other files in an encrypted folder stay as they are; the apps say so when a folder is encrypted.
+
+## Choices
+
+**One password per library, not per file.** The first time someone encrypts a note, they choose a password for the library's encrypted notes. Every later note or folder uses the same one. A password per file would mean a scrypt run for every note that opens, and people would forget which password goes with which note. The spec's "or reuses the one already set" is the only case.
+
+**The `age` format.** Encrypted files are [age v1](https://age-encryption.org/v1) files, so they open with the official `age` tool and nothing from Inkstead (see "Opening a file without Inkstead"). The core uses the `age` crate (the Rust implementation by the format's co-author).
+
+**An X25519 identity, wrapped with the password.** age can't mix a passphrase (scrypt) stanza with other recipients, so the spec's "recovery key as a second recipient" can't be done per file. Instead every library with encrypted notes has one age X25519 identity (`AGE-SECRET-KEY-1…`), and every encrypted file is encrypted to its recipient (`age1…`). The identity itself is stored encrypted with age's scrypt passphrase stanza, once with the password and optionally once with a recovery code. This also means:
+
+- Unlocking costs one scrypt run, however many notes there are.
+- Changing the password rewraps one small file; no note is encrypted again.
+- Writing an encrypted file needs only the recipient (a public key), so a device can write an encrypted note's file from changes that arrive by sync while it is locked.
+
+**scrypt with work factor 18,** the `age` default and the spec's value (256 MiB, about a second on the reference tablets). Tests use a lower one.
+
+**The password strength meter** is `zxcvbn`. The core refuses a password below score 2 ("fair").
+
+## Keys
+
+| Key | What | Where |
+|---|---|---|
+| Identity `I` | age X25519 identity, made once per library | only wrapped: `identity`, `recovery` below |
+| Recipient | `I`'s public key, `age1…` | in the clear in the synced setting |
+| Record key `K` | 32 bytes, BLAKE3 `derive_key("inkstead 2026-10 sealed crdt record v1", I as text)` | memory only, while unlocked |
+| Password | chosen by the person | never stored by the core; see biometrics |
+| Recovery code | 24 characters from 120 random bits (Crockford base32, six groups of four) | shown once, kept by the person |
+
+A recovery code is typed in any case, with or without dashes; `O` reads as `0` and `I` and `L` as `1`. The passphrase for the scrypt stanza is the code without dashes, in capitals.
+
+`I` and `K` stay in the core's memory while the library is unlocked, and are dropped (zeroed) when it locks.
+
+### Where the wrapped identity lives
+
+In the synced setting `encryption` (SYN-10), so every device of the library gets it through sync:
+
+```json
+{
+  "v": 1,
+  "recipient": "age1…",
+  "identity": "<armored age file: I encrypted with the password>",
+  "recovery": "<armored age file: I encrypted with the recovery code>",
+  "autoLockMinutes": 5,
+  "folders": ["<item id>", "…"]
+}
+```
+
+`recovery` is absent without a recovery code. `autoLockMinutes` is 1, 5, 15 or 60, or 0 for "when you leave Inkstead". `folders` lists encrypted folders: notes created in them are encrypted.
+
+The core also writes the two age files into the library, as `.inkstead/keys/identity.age` and `.inkstead/keys/recovery.age`, so the library folder alone is enough to read the notes with `age`.
+
+### Biometrics and the system keystore
+
+The core never stores the password or the identity on the device. With "Unlock with Face ID" (iPad) or "Unlock with fingerprint or face" (Android, HarmonyOS) on, the app asks the core for the identity right after an unlock (`encryption_unlock_key`, only while unlocked) and keeps it in the system keystore behind biometric access control, per library id:
+
+- iPad: a Keychain item with `SecAccessControlCreateWithFlags(.biometryCurrentSet)`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
+- Android: encrypted with an AES key from the Android Keystore with `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, unlocked through `BiometricPrompt.CryptoObject`.
+- HarmonyOS: an Asset Store item with `ACCESSIBILITY: DEVICE_FIRST_UNLOCKED`, `AUTH_TYPE: ANY` and User Authentication Kit.
+
+The app passes it back with `encryption_unlock_with_key`. A new fingerprint or face invalidates the item, and the password is needed again. Turning biometrics off, changing the password or removing encryption deletes the item. This is the same storage the WebDAV app password and the AI keys use, with access control added.
+
+## Files
+
+An encrypted note `Diary.md` is stored as `Diary.md.age`: the note's Markdown text, encrypted to the library's recipient. Its item path in the library ends in `.md.age`; the apps show the name without it and a lock.
+
+The core rewrites the file whenever the note's document changes, as for any note. Because age output is random, it first decrypts the file on disk and leaves it alone when the text is the same.
+
+A change made to `Diary.md.age` outside Inkstead (with `age`, say) is merged as for a plain note (SYN-02) once the library is unlocked; while it is locked the change waits.
+
+## The CRDT log
+
+A note's document (`md:<item-id>`) and its version history (`hist:<item-id>`, `hist:<item-id>:<version-id>`) are sealed: their records in the log use a new record kind.
+
+| Kind | Name | Data |
+|---|---|---|
+| 5 | Sealed | 24-byte nonce ‖ XChaCha20-Poly1305 of (inner kind ‖ inner data) with key `K` and the document id as associated data |
+
+The inner kind is 1 (Update), 3 (Snapshot) or 4 (Packed, zstd as usual). The associated data stops a record from being moved to another document. Reading a sealed document while the library is locked fails with `Locked`; a record that doesn't decrypt fails with `Format` ("damaged sealed record").
+
+Compaction keeps sealed records as they are, and drops plain records of a sealed document (encrypting a note writes a sealed snapshot first, see below).
+
+## Encrypting and decrypting
+
+`encrypt_item(path)` needs the library to be unlocked (or set up first). For a note:
+
+1. Its document and history are read in full and appended to the log as sealed snapshots.
+2. The documents are added to the sealed set; the file `X.md` is written as `X.md.age` and the plain file is removed; the manifest renames the item.
+3. This device's log is compacted, which drops the plain records.
+4. The sealed snapshots go to the sync outbox, and the search index forgets the note.
+
+For a folder, every Markdown note inside it is encrypted and the folder is added to `folders`.
+
+`decrypt_item(path)` does the reverse: `X.md`, compaction (which opens the sealed records into plain ones), and the whole state in the clear to the outbox. For a folder, every encrypted note in it is decrypted and the folder leaves `folders`.
+
+Renaming or moving an encrypted note keeps `.md.age`. A note created in an encrypted folder is encrypted at once; while locked, creating one there fails with `Locked`.
+
+Wikilinks to an encrypted note by its name (`[[Diary]]`) don't resolve, and an encrypted note's links and tasks are not read: that would need the text.
+
+When the first note is encrypted, the person chooses the password (and whether they want a recovery code). When the last encrypted note is decrypted, the key stays, so the password still works for the next one.
+
+## Sync
+
+On the wire a sealed document is sent under the id `sealed:<document id>`, with the sealed record as the update. The sync engine passes it through without decoding it as Yrs, and never merges it with other updates. The space encryption (SYN-07) is still applied on top, so a server sees exactly what it sees for any other change.
+
+A device that receives `sealed:<doc>` stores it in its log as a sealed record. If it is unlocked, it opens it and continues as for any update: the note's file is written, an open note gets the edit. If it is locked, the document is marked and its file is written at the next unlock.
+
+A device that learns that a note became encrypted (through the manifest) still has the note's plain records in its own log. At its next unlock it seals them and compacts. Until then they stay readable on that device; this window is shown in the encryption settings ("Other devices finish encrypting when they unlock").
+
+Two devices editing an encrypted note at the same time merge as usual: the CRDT works on the decrypted updates.
+
+## Locking
+
+The library starts locked. It is unlocked with the password, the recovery code (which also sets a new password) or the key from the system keystore.
+
+It locks:
+
+- when the app calls `encryption_lock`;
+- when the app calls `encryption_lock_if_idle(in_background)` and no encrypted note was read or written for `autoLockMinutes` (the apps call it every 30 seconds and when they come back to the foreground), or, with 0, the app is in the background.
+
+Before it locks, open encrypted notes are saved. Then their editors are told (`Settings` change with path `encryption`) and close, and the keys are dropped.
+
+## What stays encrypted
+
+| Where | What it holds for an encrypted note |
+|---|---|
+| Library folder | `X.md.age`, sealed log records, `.inkstead/keys/*.age` |
+| Sync server, own cloud, local network | sealed records inside the space encryption |
+| Version history | sealed `hist:` documents; the history opens only after unlocking |
+| Search index | the title only, which is the file name and not encrypted either. The text is never indexed; after encrypting, the index is optimized and vacuumed so removed words don't stay in its pages |
+| Caches (app data) | no text and no thumbnail; the library list shows a lock. The cache keeps the last text the core wrote of plain notes (for merging outside edits); it uses `secure_delete` and is checkpointed after encrypting, so the old text doesn't stay in the file |
+| Spotlight, AppSearch, widgets | nothing (they only ever take plain notes) |
+| WebDAV backup | the same as the library folder: the `.zip` holds the `.age` files and sealed records |
+| Export as `.zip` | the same; the note stays encrypted |
+| Export as PDF, PNG or Markdown | only after unlocking, and the apps warn that the export is not encrypted |
+
+Backups as a whole are not encrypted by this version. An encrypted backup (the whole `.zip` encrypted to the library's recipient, as the WebDAV item planned) can reuse the identity: the backup becomes `….zip.age`, and `identity.age` is uploaded next to it, so restoring needs only the password. That is left for a follow-up.
+
+## Forgotten password
+
+Without a recovery code, nobody can open the notes: not the person, not us. The app says so when the password is set, and asks the person to confirm it.
+
+With a recovery code, `encryption_recover(code, new_password)` unwraps the identity with the code and wraps it again with the new password. The recovery code stays valid; making a new one (`encryption_new_recovery_code`) replaces it.
+
+## Opening a file without Inkstead
+
+```sh
+age -d -i .inkstead/keys/identity.age Courses/Diary.md.age > Diary.md
+```
+
+`age` asks for the password to open the identity file, then decrypts the note. With the recovery code, use `recovery.age` instead.
+
+## Errors
+
+| Error | When |
+|---|---|
+| `Locked` | an encrypted note or its history is read while the library is locked |
+| `WrongPassword` | unlocking with a wrong password or recovery code |
+| `WeakPassword` | the new password scores below "fair" |
+| `Format` | an `.age` file or sealed record that doesn't decrypt or parse (damaged) |
