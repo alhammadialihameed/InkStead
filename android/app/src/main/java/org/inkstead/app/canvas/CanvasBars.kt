@@ -78,6 +78,10 @@ class SelectionActions(
     val onMath: (() -> Unit)? = null,
     /** Edit formula or Edit graph, with its label, when one such object is selected. */
     val editMath: Pair<Int, () -> Unit>? = null,
+    /** "Make flashcard" from the lasso (LRN-06); null without the study core. */
+    val onFlashcard: (() -> Unit)? = null,
+    /** "Occlusion card" from the lasso (LRN-07). */
+    val onOcclusion: (() -> Unit)? = null,
 )
 
 /**
@@ -149,6 +153,8 @@ fun CanvasSelectionBar(
                     Item(R.string.cv_straighten) { menu = null; canvas.straighten() }
                     Item(R.string.cv_convert_shapes) { menu = null; canvas.convertToShapes() }
                     actions.onMath?.let { math -> Item(R.string.math_math) { menu = null; math() } }
+                    actions.onFlashcard?.let { make -> Item(R.string.study_make_flashcard) { menu = null; make() } }
+                    actions.onOcclusion?.let { make -> Item(R.string.study_occlusion_card) { menu = null; make() } }
                     Item(R.string.cv_reflow) { menu = null; canvas.reflow(canvas.editor.state.currentPage.width * 0.8f) }
                     Item(R.string.cv_restyle) { menu = null; canvas.startRestyle() }
                     if (canvas.canRestoreOriginal) Item(R.string.cv_restore_original) { menu = null; canvas.restoreOriginal() }

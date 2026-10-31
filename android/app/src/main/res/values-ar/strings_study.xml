@@ -96,6 +96,35 @@
     <string name="study_flashcard">بطاقة</string>
     <string name="study_counts">%1$d جديدة، %2$d قيد التعلم، %3$d مستحقة</string>
     <string name="study_deck_done">انتهت لليوم</string>
+    <string name="study_make_flashcard">إنشاء بطاقة</string>
+    <string name="study_occlusion_card">بطاقة إخفاء</string>
+    <string name="study_new_flashcard">بطاقة جديدة</string>
+    <string name="study_quick_mode">الوضع السريع</string>
+    <string name="study_question_from_lasso">السؤال، من تحديدك</string>
+    <string name="study_lasso_question">حدّد السؤال في الصفحة</string>
+    <string name="study_answer">الجواب</string>
+    <string name="study_select_on_page">تحديد في الصفحة</string>
+    <string name="study_type">طباعة</string>
+    <string name="study_write">بخط اليد</string>
+    <string name="study_lasso_answer">حدّد الجواب في أي صفحة</string>
+    <string name="study_deck">المجموعة</string>
+    <string name="study_notebook_deck">مجموعة هذا الدفتر</string>
+    <string name="study_direction">الاتجاه</string>
+    <string name="study_one_way">اتجاه واحد</string>
+    <string name="study_quick_hint">التحديد التالي سؤال، ثم جوابه</string>
+    <string name="study_save_card">حفظ البطاقة</string>
+    <string name="study_save_two">حفظ بطاقتين</string>
+    <string name="study_lasso_a_question">حدّد سؤالًا بالحبل</string>
+    <string name="study_now_answer">حدّد الآن جوابه</string>
+    <string name="study_saved">حُفظت البطاقة</string>
+    <string name="study_nothing_selected">لم يُحدَّد شيء</string>
+    <string name="study_occlusion_hint">اسحب فوق الأجزاء التي تريد إخفاءها. كل شكل بطاقة.</string>
+    <string name="study_hide_all">إخفاء الكل وتخمين واحد</string>
+    <string name="study_hide_one">إخفاء واحد وتخمين واحد</string>
+    <string name="study_label">التسمية (الجواب)</string>
+    <string name="study_update_source">تحديث من المصدر</string>
+    <string name="study_delete_shape">حذف الشكل %s</string>
+    <string name="study_card_failed">تعذّر حفظ البطاقة</string>
     <string name="study_goal_done">أُنجزت %1$d من %2$d بطاقة</string>
     <string name="study_heat_label">دُرست في %1$d من %2$d يومًا</string>
     <string name="study_note_cards">بطاقات من هذه الملاحظة</string>
@@ -146,6 +175,54 @@
         <item quantity="few">%d بطاقات بانتظارك</item>
         <item quantity="many">%d بطاقة بانتظارك</item>
         <item quantity="other">%d بطاقة بانتظارك</item>
+    </plurals>
+    <plurals name="study_made">
+        <item quantity="zero">أُنشئت %d</item>
+        <item quantity="one">أُنشئت واحدة</item>
+        <item quantity="two">أُنشئت اثنتان</item>
+        <item quantity="few">أُنشئت %d</item>
+        <item quantity="many">أُنشئت %d</item>
+        <item quantity="other">أُنشئت %d</item>
+    </plurals>
+    <plurals name="study_cards_made">
+        <item quantity="zero">أُنشئت %d بطاقة</item>
+        <item quantity="one">أُنشئت بطاقة واحدة</item>
+        <item quantity="two">أُنشئت بطاقتان</item>
+        <item quantity="few">أُنشئت %d بطاقات</item>
+        <item quantity="many">أُنشئت %d بطاقة</item>
+        <item quantity="other">أُنشئت %d بطاقة</item>
+    </plurals>
+    <plurals name="study_save_n">
+        <item quantity="zero">حفظ %d بطاقة</item>
+        <item quantity="one">حفظ بطاقة واحدة</item>
+        <item quantity="two">حفظ بطاقتين</item>
+        <item quantity="few">حفظ %d بطاقات</item>
+        <item quantity="many">حفظ %d بطاقة</item>
+        <item quantity="other">حفظ %d بطاقة</item>
+    </plurals>
+    <plurals name="study_occlusion_saved">
+        <item quantity="zero">حُفظت %d بطاقة إخفاء</item>
+        <item quantity="one">حُفظت بطاقة إخفاء واحدة</item>
+        <item quantity="two">حُفظت بطاقتا إخفاء</item>
+        <item quantity="few">حُفظت %d بطاقات إخفاء</item>
+        <item quantity="many">حُفظت %d بطاقة إخفاء</item>
+        <item quantity="other">حُفظت %d بطاقة إخفاء</item>
+    </plurals>
+    <plurals name="study_from_tape">
+        <item quantity="zero">إنشاء %d بطاقة إخفاء من الشريط</item>
+        <item quantity="one">إنشاء بطاقة إخفاء واحدة من الشريط</item>
+        <item quantity="two">إنشاء بطاقتي إخفاء من الشريط</item>
+        <item quantity="few">إنشاء %d بطاقات إخفاء من الشريط</item>
+        <item quantity="many">إنشاء %d بطاقة إخفاء من الشريط</item>
+        <item quantity="other">إنشاء %d بطاقة إخفاء من الشريط</item>
+    </plurals>
+    <plurals name="study_page_cards">
+        <item quantity="zero">%d بطاقة من هذه الصفحة</item>
+        <item quantity="one">بطاقة واحدة من هذه الصفحة</item>
+        <item quantity="two">بطاقتان من هذه الصفحة</item>
+        <item quantity="few">%d بطاقات من هذه الصفحة</item>
+        <item quantity="many">%d بطاقة من هذه الصفحة</item>
+        <item quantity="other">%d بطاقة من هذه الصفحة</item>
     </plurals>
     <plurals name="study_seen">
         <item quantity="zero">شوهدت %1$d مرة · آخرها %2$s</item>

@@ -106,6 +106,35 @@ internal class StubStudyLibrary : StudyLibrary {
 
     override fun trainedPreset(): TrainedPreset? = null
 
+    private val made = mutableListOf<Pair<MadeCardInfo, PageCardMarkInfo?>>()
+
+    override fun defaultDeckFile(notebook: String): String = "Flashcards/$notebook.md"
+
+    override fun makeInkCard(card: NewInkCardInfo): MadeCardInfo {
+        val q = card.question as? InkCardSide.Selection
+        val file = card.deckFile.ifEmpty { q?.let { defaultDeckFile(it.selection.notebook) } ?: "Flashcards/Cards.md" }
+        val m = MadeCardInfo(file, "c_stub${made.size + 1}", made.size)
+        made += m to q?.let { PageCardMarkInfo(file, m.block, "question", it.selection.bbox) }
+        return m
+    }
+
+    override fun updateInkCard(deckFile: String, block: String) = Unit
+
+    override fun pageCardMarks(notebook: String, page: String): List<PageCardMarkInfo> =
+        made.mapNotNull { it.second }
+
+    override fun makeOcclusionCard(image: InkSelectionInfo, masks: List<OcclusionShape>, mode: String, deckFile: String, notebook: String): MadeCardInfo {
+        require(masks.isNotEmpty()) { "no shapes" }
+        val m = MadeCardInfo(deckFile.ifEmpty { defaultDeckFile(notebook) }, "c_stub${made.size + 1}", made.size)
+        made += m to PageCardMarkInfo(m.deckFile, m.block, "question", image.bbox)
+        return m
+    }
+
+    override fun pageTapeMasks(notebook: String, page: String, area: org.inkstead.app.ink.InkRect?): List<OcclusionShape> = emptyList()
+
+    override fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo =
+        throw IllegalStateException("No tape on this page")
+
     private companion object {
         const val MINUTE_MS = 60_000L
         const val DAY_MS = 86_400_000L

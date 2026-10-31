@@ -56,4 +56,31 @@ interface StudyLibrary {
 
     /** The preset trained last on the user's own reviews, if any. */
     fun trainedPreset(): TrainedPreset?
+
+    // Cards from handwriting and occlusion cards (LRN-06, LRN-07)
+
+    /** The deck file a notebook's cards go to by default (`Flashcards/<notebook>.md`). */
+    fun defaultDeckFile(notebook: String): String
+
+    /** Makes a card from handwriting and adds it to its deck file. */
+    fun makeInkCard(card: NewInkCardInfo): MadeCardInfo
+
+    /** "Update from source": draws a card's images again from its strokes. */
+    fun updateInkCard(deckFile: String, block: String)
+
+    /** Cards made from strokes on a page, for their marks. */
+    fun pageCardMarks(notebook: String, page: String): List<PageCardMarkInfo>
+
+    /**
+     * Makes an occlusion card over the lassoed [image]; [masks] are relative to the picture the
+     * core draws (the ink with a margin of 4 pt). [mode] is `hide-all-guess-one` or
+     * `hide-one-guess-one`.
+     */
+    fun makeOcclusionCard(image: InkSelectionInfo, masks: List<OcclusionShape>, mode: String, deckFile: String, notebook: String): MadeCardInfo
+
+    /** The tape strips on a page as shapes relative to [area] (null for the whole page). */
+    fun pageTapeMasks(notebook: String, page: String, area: org.inkstead.app.ink.InkRect?): List<OcclusionShape>
+
+    /** "Make occlusion cards from tape" for a whole page. */
+    fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo
 }

@@ -96,6 +96,35 @@
     <string name="study_flashcard">Flashcard</string>
     <string name="study_counts">%1$d nieuw, %2$d lerend, %3$d aan de beurt</string>
     <string name="study_deck_done">Klaar voor vandaag</string>
+    <string name="study_make_flashcard">Flashcard maken</string>
+    <string name="study_occlusion_card">Afdekkaart</string>
+    <string name="study_new_flashcard">Nieuwe flashcard</string>
+    <string name="study_quick_mode">Snelle modus</string>
+    <string name="study_question_from_lasso">Vraag, uit je selectie</string>
+    <string name="study_lasso_question">Selecteer de vraag op de pagina</string>
+    <string name="study_answer">Antwoord</string>
+    <string name="study_select_on_page">Op pagina selecteren</string>
+    <string name="study_type">Typen</string>
+    <string name="study_write">Schrijven</string>
+    <string name="study_lasso_answer">Selecteer het antwoord op een pagina</string>
+    <string name="study_deck">Deck</string>
+    <string name="study_notebook_deck">Deck van dit notitieboek</string>
+    <string name="study_direction">Richting</string>
+    <string name="study_one_way">Eén kant</string>
+    <string name="study_quick_hint">De volgende selectie is een vraag, daarna het antwoord</string>
+    <string name="study_save_card">Kaart bewaren</string>
+    <string name="study_save_two">2 kaarten bewaren</string>
+    <string name="study_lasso_a_question">Selecteer een vraag met de lasso</string>
+    <string name="study_now_answer">Selecteer nu het antwoord</string>
+    <string name="study_saved">Flashcard bewaard</string>
+    <string name="study_nothing_selected">Niets geselecteerd</string>
+    <string name="study_occlusion_hint">Sleep over de delen die je wilt afdekken. Elke vorm is een kaart.</string>
+    <string name="study_hide_all">Alles afdekken, één raden</string>
+    <string name="study_hide_one">Eén afdekken, één raden</string>
+    <string name="study_label">Label (het antwoord)</string>
+    <string name="study_update_source">Bijwerken vanuit bron</string>
+    <string name="study_delete_shape">Vorm %s verwijderen</string>
+    <string name="study_card_failed">De kaart is niet bewaard</string>
     <string name="study_goal_done">%1$d van %2$d kaarten gedaan</string>
     <string name="study_heat_label">Geleerd op %1$d van %2$d dagen</string>
     <string name="study_note_cards">Kaarten uit deze notitie</string>
@@ -122,6 +151,30 @@
     <plurals name="study_cards_waiting">
         <item quantity="one">%d kaart wacht</item>
         <item quantity="other">%d kaarten wachten</item>
+    </plurals>
+    <plurals name="study_made">
+        <item quantity="one">%d gemaakt</item>
+        <item quantity="other">%d gemaakt</item>
+    </plurals>
+    <plurals name="study_cards_made">
+        <item quantity="one">%d kaart gemaakt</item>
+        <item quantity="other">%d kaarten gemaakt</item>
+    </plurals>
+    <plurals name="study_save_n">
+        <item quantity="one">%d kaart bewaren</item>
+        <item quantity="other">%d kaarten bewaren</item>
+    </plurals>
+    <plurals name="study_occlusion_saved">
+        <item quantity="one">%d afdekkaart bewaard</item>
+        <item quantity="other">%d afdekkaarten bewaard</item>
+    </plurals>
+    <plurals name="study_from_tape">
+        <item quantity="one">%d afdekkaart maken van tape</item>
+        <item quantity="other">%d afdekkaarten maken van tape</item>
+    </plurals>
+    <plurals name="study_page_cards">
+        <item quantity="one">%d kaart van deze pagina</item>
+        <item quantity="other">%d kaarten van deze pagina</item>
     </plurals>
     <plurals name="study_seen">
         <item quantity="one">%1$d keer gezien · laatst %2$s</item>
