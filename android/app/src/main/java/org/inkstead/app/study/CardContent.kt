@@ -110,12 +110,16 @@ sealed interface CardPiece {
 object CardImages {
     private val images = ConcurrentHashMap<String, ImageBitmap>()
 
-    /** Loads [target] next to [note] or from the library root. Off the main thread. */
+    /**
+     * Loads [target] next to [note], from the library root, or where the library resolves it as
+     * a wikilink (a quiz from a deck has no note). Off the main thread.
+     */
     fun load(repository: InkRepository, target: String, note: String): ImageBitmap? {
         val key = note + "\u0000" + target
         images[key]?.let { return it }
         val folder = LibraryPaths.parentOf(note)
-        for (path in listOf(if (folder.isEmpty()) target else "$folder/$target", target)) {
+        val linked = sequence { runCatching { repository.library.resolveLink(target, note) }.getOrNull()?.let { yield(it) } }
+        for (path in sequenceOf(if (folder.isEmpty()) target else "$folder/$target", target) + linked) {
             val file = repository.fileOf(path)?.takeIf { it.isFile } ?: continue
             val bytes = runCatching { file.readBytes() }.getOrNull() ?: continue
             val png = if (path.endsWith(".svg", ignoreCase = true)) {

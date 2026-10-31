@@ -184,4 +184,41 @@
         <item quantity="one">about %d minute</item>
         <item quantity="other">about %d minutes</item>
     </plurals>
+
+    <!-- Quizzes (LRN-08) -->
+    <string name="study_quiz">Quiz</string>
+    <string name="study_quiz_from">Questions from</string>
+    <string name="study_quiz_questions">Questions</string>
+    <string name="study_quiz_choice">Multiple choice</string>
+    <string name="study_quiz_true_false">True or false</string>
+    <string name="study_quiz_type">Type the answer</string>
+    <string name="study_quiz_match">Mix and match</string>
+    <string name="study_quiz_time_limit">Time limit</string>
+    <string name="study_quiz_no_limit">None</string>
+    <string name="study_quiz_minutes">%d min</string>
+    <string name="study_quiz_hard_only">Hard cards only</string>
+    <string name="study_quiz_shuffle">Shuffle answers</string>
+    <string name="study_quiz_counts">Counts as review</string>
+    <string name="study_quiz_counts_body">Right answers count as Good, wrong ones as Again.</string>
+    <string name="study_quiz_time_note">The time keeps running when you leave the app, as in a real exam.</string>
+    <string name="study_quiz_start">Start</string>
+    <string name="study_quiz_too_few">This deck has too few cards for a quiz.</string>
+    <string name="study_quiz_true">True</string>
+    <string name="study_quiz_false">False</string>
+    <string name="study_quiz_your_answer">Your answer</string>
+    <string name="study_quiz_almost">Almost right: count it?</string>
+    <string name="study_quiz_no">No</string>
+    <string name="study_quiz_yes">Yes</string>
+    <string name="study_quiz_the_answer">The answer: %s</string>
+    <string name="study_quiz_next">Next</string>
+    <string name="study_quiz_check">Check</string>
+    <string name="study_quiz_grade_self">Compare with the answer, then grade yourself.</string>
+    <string name="study_quiz_score">%1$d of %2$d right</string>
+    <string name="study_quiz_answered_wrong">Answered wrong</string>
+    <string name="study_quiz_practice_mistakes">Practice mistakes</string>
+    <string name="study_quiz_export">Export as HTML</string>
+    <plurals name="study_quiz_count">
+        <item quantity="one">%d question</item>
+        <item quantity="other">%d questions</item>
+    </plurals>
 </resources>
