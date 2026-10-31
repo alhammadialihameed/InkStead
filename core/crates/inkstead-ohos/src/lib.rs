@@ -22,6 +22,7 @@ mod ai;
 mod audio;
 mod canvas;
 mod document;
+mod import;
 mod ink;
 mod inkblock;
 mod knowledge;
