@@ -183,8 +183,12 @@ extension LibraryStore {
         case .status:
             refreshSyncStatus()
         case .settings:
-            AppSettings.shared.pullSynced()
-            settingsRevision += 1
+            if event.path == "study" {
+                studyRevision += 1
+            } else {
+                AppSettings.shared.pullSynced()
+                settingsRevision += 1
+            }
         case .handoff:
             refreshHandoff()
         }
