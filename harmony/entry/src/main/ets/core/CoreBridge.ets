@@ -9,13 +9,17 @@ import inkstead, {
   IndexStatus,
   InkLibrary,
   InkPoint,
+  InviteJoin,
+  InviteLink,
   ItemKind,
   JoinPending,
+  LibraryFolder,
   MdSpan,
   NoteProperty,
   StrokeStyle
 } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
 import { stubPasswordStrength } from './StubEncryption';
@@ -71,6 +75,8 @@ export const TRASH_RETENTION_DAYS: number = 30;
 let library: InkLibrary | undefined = undefined;
 let nativeLibrary: boolean = false;
 let rootPath: string = '';
+/** Libraries opened before and switched away from (M8), by folder. */
+const openLibraries: Map<string, InkLibrary> = new Map();
 
 /** True when the packaged library has the M2b sync API (open with keys, join, recover). */
 export function hasNativeSync(): boolean {
@@ -306,13 +312,23 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
       hilog.warn(0x0000, 'Inkstead', 'core: closing the old library failed: %{public}s', JSON.stringify(e));
     }
   }
+  if (old !== undefined && old !== lib && nativeLibrary && rootPath.length > 0) {
+    // Kept open, so switching back to it (M8, shared libraries) does not open the folder twice.
+    openLibraries.set(rootPath, old);
+  }
   library = lib;
   nativeLibrary = native;
   rootPath = native ? path : '';
   folderUnreachable = false;
   if (native) {
-    DeviceSettings.setLibraryPath(path);
-    DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
+    // The default folder keeps its own setting (''), and with it the index folder it always had.
+    DeviceSettings.setLibraryPath(path === defaultLibraryDir(context) ? '' : path);
+    if (!isSharedLibraryPath(context, path)) {
+      // The person's own library, on this tablet or in a cloud folder (M8). A shared library
+      // never opens in cloud folder mode and leaves the cloud folder setting alone.
+      DeviceSettings.setHomeLibraryPath(path);
+      DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
+    }
     // The next start opens this library with openLibraryWith, under the id the core gave it.
     try {
       DeviceSettings.setDeviceId(lib.deviceId());
@@ -491,6 +507,215 @@ export async function restoreInkBackup(context: common.Context, url: string, use
     throw new Error('This build of the core cannot restore backups.');
   }
   return adopt(context, StubLibrary.withSamples(), '', false);
+}
+
+// M8: real-time collaboration (docs/collaboration.md). Libraries other people share with this
+// device live in filesDir/shared-libraries/<folder>; the person's own library stays where it was.
+
+/** True when the packaged library has the M8 collaboration API (invites, members, presence). */
+export function hasNativeCollab(): boolean {
+  return hasNativeSync() && typeof inkstead.startInviteJoin === 'function' &&
+    typeof inkstead.librariesIn === 'function' && typeof inkstead.parseInviteLink === 'function';
+}
+
+/** Whether this library object can be shared and show who else is here; the stub can. */
+export function libraryHasCollab(lib: InkLibrary): boolean {
+  return librarySyncs(lib) && typeof lib.members === 'function' && typeof lib.createInvite === 'function' &&
+    typeof lib.peers === 'function' && typeof lib.presenceView === 'function' && typeof lib.shareItem === 'function';
+}
+
+/** The folder of the libraries shared with this device. */
+export function sharedLibrariesDir(context: common.Context): string {
+  return `${context.filesDir}/shared-libraries`;
+}
+
+export function isSharedLibraryPath(context: common.Context, path: string): boolean {
+  return path.startsWith(`${sharedLibrariesDir(context)}/`);
+}
+
+/** filesDir/library, where the app's first library lives. */
+export function defaultLibraryDir(context: common.Context): string {
+  return `${context.filesDir}/library`;
+}
+
+/** The folder of "My library": the person's own library, whichever library is open now. */
+export function homeLibraryPath(context: common.Context): string {
+  const home = DeviceSettings.homeLibraryPath();
+  if (home.length > 0) {
+    return home;
+  }
+  const current = DeviceSettings.libraryPath();
+  if (current.length > 0 && !isSharedLibraryPath(context, current)) {
+    return current;
+  }
+  return defaultLibraryDir(context);
+}
+
+/** A new, empty folder for a library that comes from an invite link or from sharing an item. */
+export function newSharedLibraryDir(context: common.Context): string {
+  const dir = `${sharedLibrariesDir(context)}/${Date.now().toString(36)}`;
+  ensureDir(dir);
+  return dir;
+}
+
+/** The libraries shared with this device, by name. The stub has none. */
+export function sharedLibraries(context: common.Context): LibraryFolder[] {
+  if (!hasNativeCollab()) {
+    return [];
+  }
+  const dir = sharedLibrariesDir(context);
+  try {
+    if (!fs.accessSync(dir)) {
+      return [];
+    }
+    return inkstead.librariesIn(dir);
+  } catch (e) {
+    hilog.warn(0x0000, 'Inkstead', 'core: librariesIn failed: %{public}s', JSON.stringify(e));
+    return [];
+  }
+}
+
+/** What an invite link names, or null for anything else. */
+export function parseInvite(link: string): InviteLink | null {
+  const value = link.trim();
+  if (hasNativeCollab()) {
+    try {
+      return inkstead.parseInviteLink(value);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (!value.startsWith('inkstead://join?')) {
+    return null;
+  }
+  const m = /[?&]n=([^&]*)/.exec(value);
+  let name = 'Library';
+  try {
+    name = m !== null ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : name;
+  } catch (e) {
+    // A broken name: keep the default.
+  }
+  return { serverUrl: '', libraryName: name };
+}
+
+/**
+ * Makes the library in `path` the app's library, without moving any folder; the one open now
+ * stays in its folder. The next start opens `path` again. The stub has only its one library.
+ */
+export function switchLibrary(context: common.Context, path: string): InkLibrary {
+  if (!nativeLibrary || !hasNativeSync()) {
+    throw new Error('This build of the core has only one library.');
+  }
+  const current = library;
+  if (current !== undefined && path === rootPath) {
+    return current;
+  }
+  if (!isSharedLibraryPath(context, rootPath) && rootPath.length > 0) {
+    DeviceSettings.setHomeLibraryPath(rootPath);
+  }
+  // "My library" in a cloud folder opens in cloud folder mode again.
+  if (!isSharedLibraryPath(context, path) && DeviceSettings.homeInCloudFolder()) {
+    const cached = openLibraries.get(path);
+    if (cached !== undefined) {
+      openLibraries.delete(path);
+      return adopt(context, cached, path, true, DeviceSettings.libraryUri(), true);
+    }
+    return switchInkLibrary(context, path, DeviceSettings.libraryUri(), true);
+  }
+  let lib = openLibraries.get(path);
+  if (lib !== undefined) {
+    openLibraries.delete(path);
+    try {
+      if (librarySyncs(lib)) {
+        lib.resume();
+      }
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: resume failed: %{public}s', JSON.stringify(e));
+    }
+  } else {
+    ensureDir(path);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    // null keeps the device id the library already has.
+    lib = inkstead.openLibraryWith(path, keys, null);
+  }
+  return adopt(context, lib, path, true);
+}
+
+/**
+ * Joining someone else's library with an invite link: show confirmCode() while the other person
+ * compares it, call wait() until it resolves with the library (which is then the app's library),
+ * or cancel().
+ */
+export class CollabJoin {
+  private join: InviteJoin;
+  private dir: string;
+  private native: boolean;
+
+  constructor(join: InviteJoin, dir: string, native: boolean) {
+    this.join = join;
+    this.dir = dir;
+    this.native = native;
+  }
+
+  confirmCode(): string {
+    return this.join.confirmCode();
+  }
+
+  libraryName(): string {
+    return this.join.libraryName();
+  }
+
+  /** The library once the other person let this one in, or null after timeoutMs. */
+  async wait(context: common.Context, timeoutMs: number): Promise<InkLibrary | null> {
+    const lib: InkLibrary | null = await this.join.wait(timeoutMs);
+    if (lib === null || lib === undefined) {
+      return null;
+    }
+    return adopt(context, lib, this.dir, this.native);
+  }
+
+  cancel(): void {
+    this.join.cancel();
+  }
+}
+
+/** Opens an invite link into a new folder under shared-libraries and asks to join. */
+export async function startCollabJoin(context: common.Context, link: string, personName: string,
+  deviceName: string, platform: string): Promise<CollabJoin> {
+  if (hasNativeCollab()) {
+    const dir = newSharedLibraryDir(context);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const join: InviteJoin = await inkstead.startInviteJoin(link.trim(), dir, keys, personName, deviceName,
+      platform);
+    return new CollabJoin(join, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot join shared libraries.');
+  }
+  const invite = parseInvite(link);
+  if (invite === null) {
+    throw new Error('This is not an invite link.');
+  }
+  return new CollabJoin(new StubInviteJoin(invite.libraryName, () => {
+    const stub = StubLibrary.withSamples();
+    stub.enableSync('https://sync.example.com', deviceName, platform);
+    stub.setDisplayName(personName);
+    return stub;
+  }), '', false);
+}
+
+/**
+ * Makes a new library of a folder or note of the open library, shared from here (the item goes
+ * to the trash), and makes it the app's library.
+ */
+export async function shareItemAsLibrary(context: common.Context, lib: InkLibrary, path: string,
+  personName: string): Promise<InkLibrary> {
+  const native = nativeLibrary;
+  const dir = native ? newSharedLibraryDir(context) : '';
+  const shared: InkLibrary = await lib.shareItem(path, dir, personName);
+  return adopt(context, shared, dir, native);
 }
 
 /** Whether the library is the native one (files on disk) or the in-memory stub. */

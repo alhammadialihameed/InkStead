@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "collab_here_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d other person is here"
+        },
+        {
+          "quantity": "other",
+          "value": "%d other people are here"
+        }
+      ]
+    }
+  ]
+}

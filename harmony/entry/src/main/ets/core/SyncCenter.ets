@@ -36,9 +36,12 @@ import {
 } from './SyncModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
+import { MEMBERS_VERSION_KEY, PRESENCE_VERSION_KEY } from '../collab/CollabModel';
 
 /** Lists reload at most this often while content streams in from another device. */
 const TREE_DEBOUNCE_MS = 150;
+/** Other people's cursors and pens redraw at most this often (the core sends up to 30 per second). */
+const PRESENCE_DEBOUNCE_MS = 30;
 
 /** Listener for document changes from other devices; receives the changed path. */
 export type DocumentListener = (path: string) => void;
@@ -87,6 +90,7 @@ export class SyncCenter {
   private static listeners: Listener[] = [];
   private static nextListener: number = 1;
   private static treeTimer: number = -1;
+  private static presenceTimer: number = -1;
   private static net: connection.NetConnection | undefined = undefined;
   private static lan: MdnsLanAdapter | undefined = undefined;
 
@@ -482,9 +486,27 @@ export class SyncCenter {
       case 'handoff':
         bump(HANDOFF_VERSION_KEY);
         break;
+      case 'presence':
+        // M8: other people moved, typed or wrote; the screens read peers().
+        SyncCenter.schedulePresence();
+        break;
+      case 'members':
+        // M8: members or join requests changed; the share sheet reads them again.
+        bump(MEMBERS_VERSION_KEY);
+        break;
       default:
         break;
     }
+  }
+
+  private static schedulePresence(): void {
+    if (SyncCenter.presenceTimer >= 0) {
+      return;
+    }
+    SyncCenter.presenceTimer = setTimeout(() => {
+      SyncCenter.presenceTimer = -1;
+      bump(PRESENCE_VERSION_KEY);
+    }, PRESENCE_DEBOUNCE_MS);
   }
 
   private static scheduleTreeReload(): void {

@@ -1,0 +1,292 @@
+{
+  "string": [
+    {
+      "name": "collab_group",
+      "value": "Gedeelde bibliotheken"
+    },
+    {
+      "name": "collab_libraries",
+      "value": "Bibliotheken"
+    },
+    {
+      "name": "collab_libraries_hint",
+      "value": "Je eigen bibliotheek en die met je gedeeld zijn"
+    },
+    {
+      "name": "collab_libraries_body",
+      "value": "Tik op een bibliotheek om hem te openen. Er wordt niets verplaatst: elke bibliotheek blijft in een eigen map op dit apparaat."
+    },
+    {
+      "name": "collab_my_library",
+      "value": "Mijn bibliotheek"
+    },
+    {
+      "name": "collab_shared_with_you",
+      "value": "Met je gedeeld"
+    },
+    {
+      "name": "collab_library_open",
+      "value": "Nu geopend"
+    },
+    {
+      "name": "collab_join_entry",
+      "value": "Deelnemen met een link"
+    },
+    {
+      "name": "collab_join_entry_body",
+      "value": "Open een bibliotheek waarvoor iemand je heeft uitgenodigd"
+    },
+    {
+      "name": "collab_share_entry",
+      "value": "Bibliotheek delen…"
+    },
+    {
+      "name": "collab_share_entry_body",
+      "value": "Nodig mensen uit en zie wie toegang heeft"
+    },
+    {
+      "name": "collab_share_title",
+      "value": "Bibliotheek delen"
+    },
+    {
+      "name": "collab_needs_sync",
+      "value": "Om een bibliotheek te delen is synchronisatie met een server nodig. Zet eerst synchronisatie met je eigen server aan."
+    },
+    {
+      "name": "collab_your_name",
+      "value": "Je naam"
+    },
+    {
+      "name": "collab_your_name_hint",
+      "value": "De naam die anderen zien"
+    },
+    {
+      "name": "collab_save_name",
+      "value": "Naam bewaren"
+    },
+    {
+      "name": "collab_name_saved",
+      "value": "Naam bewaard"
+    },
+    {
+      "name": "collab_members",
+      "value": "Mensen"
+    },
+    {
+      "name": "collab_you",
+      "value": "jij"
+    },
+    {
+      "name": "collab_member_menu",
+      "value": "Opties voor %s"
+    },
+    {
+      "name": "collab_change_role",
+      "value": "Rol wijzigen"
+    },
+    {
+      "name": "collab_role_owner",
+      "value": "Eigenaar"
+    },
+    {
+      "name": "collab_role_admin",
+      "value": "Beheerder"
+    },
+    {
+      "name": "collab_role_editor",
+      "value": "Kan bewerken"
+    },
+    {
+      "name": "collab_role_reader",
+      "value": "Kan bekijken"
+    },
+    {
+      "name": "collab_role_title",
+      "value": "Rol van %s wijzigen?"
+    },
+    {
+      "name": "collab_role_body",
+      "value": "Nieuwe rol: %s."
+    },
+    {
+      "name": "collab_change",
+      "value": "Wijzigen"
+    },
+    {
+      "name": "collab_remove",
+      "value": "Uit bibliotheek verwijderen"
+    },
+    {
+      "name": "collab_remove_title",
+      "value": "%s verwijderen?"
+    },
+    {
+      "name": "collab_remove_body",
+      "value": "Diegene krijgt geen wijzigingen meer, en alle anderen krijgen een nieuwe bibliotheeksleutel. Wat al op hun apparaten staat, blijft daar."
+    },
+    {
+      "name": "collab_removed",
+      "value": "%s is verwijderd"
+    },
+    {
+      "name": "collab_requests",
+      "value": "Wachten om deel te nemen"
+    },
+    {
+      "name": "collab_request_wants",
+      "value": "Vraagt om deel te nemen · %s"
+    },
+    {
+      "name": "collab_request_compare",
+      "value": "Controleer of diegene dezelfde code ziet:"
+    },
+    {
+      "name": "collab_accept",
+      "value": "Toelaten"
+    },
+    {
+      "name": "collab_decline",
+      "value": "Weigeren"
+    },
+    {
+      "name": "collab_accepted",
+      "value": "%s kan de bibliotheek nu openen"
+    },
+    {
+      "name": "collab_invite_title",
+      "value": "Mensen uitnodigen"
+    },
+    {
+      "name": "collab_invite_role",
+      "value": "Wat ze mogen"
+    },
+    {
+      "name": "collab_ask_first",
+      "value": "Vraag het me voordat iemand deelneemt"
+    },
+    {
+      "name": "collab_ask_first_hint",
+      "value": "Je vergelijkt een code van 6 cijfers en laat diegene toe."
+    },
+    {
+      "name": "collab_create_invite",
+      "value": "Uitnodigingslink maken"
+    },
+    {
+      "name": "collab_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "collab_share",
+      "value": "Delen"
+    },
+    {
+      "name": "collab_copied",
+      "value": "Link gekopieerd"
+    },
+    {
+      "name": "collab_link_note",
+      "value": "Iedereen met deze link kan vragen om deel te nemen. Stuur hem alleen naar de mensen voor wie hij bedoeld is."
+    },
+    {
+      "name": "collab_open_invites",
+      "value": "Open uitnodigingen"
+    },
+    {
+      "name": "collab_invite_asks",
+      "value": "Je laat iedereen zelf toe"
+    },
+    {
+      "name": "collab_invite_open",
+      "value": "Mensen nemen deel zonder te vragen"
+    },
+    {
+      "name": "collab_revoke",
+      "value": "Intrekken"
+    },
+    {
+      "name": "collab_revoked",
+      "value": "Uitnodiging ingetrokken"
+    },
+    {
+      "name": "collab_reader_note",
+      "value": "Alleen eigenaars en beheerders kunnen mensen uitnodigen."
+    },
+    {
+      "name": "collab_failed",
+      "value": "Dat is niet gelukt: %s"
+    },
+    {
+      "name": "collab_join_title",
+      "value": "Deelnemen aan een bibliotheek"
+    },
+    {
+      "name": "collab_join_body",
+      "value": "Plak de uitnodigingslink die je hebt gekregen, of open de link op dit apparaat."
+    },
+    {
+      "name": "collab_join_link",
+      "value": "Uitnodigingslink"
+    },
+    {
+      "name": "collab_join_library",
+      "value": "Bibliotheek: %s"
+    },
+    {
+      "name": "collab_join_not_link",
+      "value": "Dit is geen uitnodigingslink."
+    },
+    {
+      "name": "collab_join_note",
+      "value": "De bibliotheek komt in een eigen map. Je eigen bibliotheek blijft zoals hij is."
+    },
+    {
+      "name": "collab_join_button",
+      "value": "Vragen om deel te nemen"
+    },
+    {
+      "name": "collab_join_check_title",
+      "value": "Controleer de code"
+    },
+    {
+      "name": "collab_join_check_body",
+      "value": "Degene die je heeft uitgenodigd ziet dezelfde code. Laat weten dat hij klopt."
+    },
+    {
+      "name": "collab_join_waiting",
+      "value": "Wachten tot je wordt toegelaten…"
+    },
+    {
+      "name": "collab_joined",
+      "value": "Je neemt nu deel aan %s"
+    },
+    {
+      "name": "collab_share_item_menu",
+      "value": "Delen met mensen…"
+    },
+    {
+      "name": "collab_share_item_title",
+      "value": "“%s” delen met mensen?"
+    },
+    {
+      "name": "collab_share_item_body",
+      "value": "Het wordt een eigen bibliotheek waarvoor je mensen kunt uitnodigen, en gaat hier naar de prullenbak."
+    },
+    {
+      "name": "collab_continue",
+      "value": "Doorgaan"
+    },
+    {
+      "name": "collab_share_item_button",
+      "value": "Delen"
+    },
+    {
+      "name": "collab_sharing",
+      "value": "Gedeelde bibliotheek maken…"
+    },
+    {
+      "name": "collab_here_line",
+      "value": "%1$s is hier, regel %2$d"
+    }
+  ]
+}

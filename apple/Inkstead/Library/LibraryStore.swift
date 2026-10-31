@@ -117,6 +117,21 @@ final class LibraryStore {
     var folderUnreachable = false
     @ObservationIgnored var folderWatcher: CloudFolderWatcher?
     @ObservationIgnored var iCloudDownloader: ICloudDownloader?
+
+    // Collaboration (M8); the methods are in Collaboration/LibraryStore+Collab.swift.
+
+    /// The people in the open library.
+    var members: [CollabMember] = []
+    /// People who asked to join and wait for a yes (SYN-25).
+    var joinRequests: [CollabJoinRequest] = []
+    /// Other people here right now (SYN-26).
+    var peers: [CollabPeer] = []
+    var isShared = false
+    /// The libraries shared with this device.
+    var sharedLibraries: [SharedLibraryRef] = []
+    /// A collaboration sheet over the library.
+    var collabSheet: CollabSheet?
+    @ObservationIgnored var peersRefreshPending = false
     @ObservationIgnored var eventSubscription: LibraryEventSubscription?
     @ObservationIgnored var networkMonitor: NetworkMonitor?
     @ObservationIgnored var treeRefresh: Task<Void, Never>?
@@ -154,6 +169,9 @@ final class LibraryStore {
     /// The search index lives in app-private caches, never in the library;
     /// one per library place.
     static var indexURL: URL {
+        if let shared = openSharedFolder {
+            return URL.cachesDirectory.appendingPathComponent("Index-shared-\(shared)", isDirectory: true)
+        }
         let name = isInFolder ? "Index-\(LibraryPlace.folder?.id ?? "folder")" : "Index"
         return URL.cachesDirectory.appendingPathComponent(name, isDirectory: true)
     }
@@ -174,9 +192,12 @@ final class LibraryStore {
         guard !isLoaded, !isSwitchingLibrary else { return }
         do {
             if backend == nil {
-                folderUnreachable = LibraryPlace.folder != nil && !Self.isInFolder
+                // A shared library (M8) never opens in cloud folder mode; the
+                // picked folder is this person's own library.
+                let sharedOpen = Self.openSharedFolder != nil && Self.openLibraryURL != Self.libraryURL
+                folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
                 backend = try CoreBridge.openLibrary(
-                    path: Self.libraryURL.path(percentEncoded: false), cloudFolder: Self.isInFolder
+                    path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
                 )
             }
             guard let backend else { return }

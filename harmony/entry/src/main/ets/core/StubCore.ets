@@ -2,6 +2,13 @@
 
 import {
   Affine,
+  CursorRange,
+  Invite,
+  JoinRequest,
+  Member,
+  MemberRole,
+  PagePoint,
+  Peer,
   BackupEntry,
   BackupSchedule,
   BackupSettings,
@@ -106,6 +113,7 @@ import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
 import { StubVault } from './StubEncryption';
+import { StubCollab } from './StubCollab';
 import { stubDocument } from './StubDocument';
 import { stubMarkdownHtml } from './StubMarkdown';
 // M6
@@ -2777,6 +2785,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private backups: BackupEntry[] = [];
   // M8: per-file encryption (SYN-23); flags only, see StubEncryption.ets.
   private vault: StubVault = new StubVault(this.tree, () => this.notifyPath('settings', 'encryption'));
+  // M8: real-time collaboration; the stub is alone in its library, see StubCollab.ets.
+  private collab: StubCollab = new StubCollab((kind: ChangeKind) => this.notify(kind));
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -4149,6 +4159,112 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   speechModelsDir(): string {
     return '';
+  }
+
+  // M8: real-time collaboration (docs/collaboration.md), see StubCollab.ets.
+
+  isShared(): boolean {
+    return this.collab.isShared();
+  }
+
+  displayName(): string {
+    return this.collab.displayName();
+  }
+
+  setDisplayName(name: string): void {
+    this.collab.setDisplayName(name);
+  }
+
+  members(): Member[] {
+    return this.collab.members();
+  }
+
+  myRole(): MemberRole | null {
+    return this.collab.myRole();
+  }
+
+  refreshMembers(): Promise<void> {
+    return this.collab.refreshMembers();
+  }
+
+  createInvite(role: MemberRole, confirm: boolean, validHours: number, maxUses: number): Promise<Invite> {
+    return this.collab.createInvite(role, confirm, validHours, maxUses);
+  }
+
+  invites(): Promise<Invite[]> {
+    return this.collab.invites();
+  }
+
+  revokeInvite(id: string): Promise<void> {
+    return this.collab.revokeInvite(id);
+  }
+
+  joinRequests(): JoinRequest[] {
+    return this.collab.joinRequests();
+  }
+
+  checkJoinRequests(): Promise<void> {
+    return this.collab.checkJoinRequests();
+  }
+
+  answerJoinRequest(id: string, accept: boolean): Promise<void> {
+    return this.collab.answerJoinRequest(id, accept);
+  }
+
+  setMemberRole(personId: string, role: MemberRole): Promise<void> {
+    return this.collab.setMemberRole(personId, role);
+  }
+
+  removeMember(personId: string): Promise<void> {
+    return this.collab.removeMember(personId);
+  }
+
+  /** The item goes to the trash here; the new library is a sample one with sync on. */
+  shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary> {
+    return new Promise<InkLibrary>((resolve: (lib: InkLibrary) => void, reject: (reason: Error) => void) => {
+      setTimeout(() => {
+        try {
+          this.trashItem(path);
+          const lib = StubLibrary.withSamples();
+          lib.enableSync(this.syncServer.length > 0 ? this.syncServer : 'https://sync.example.com',
+            this.syncDeviceName, this.syncPlatform);
+          lib.setDisplayName(personName);
+          resolve(lib);
+        } catch (e) {
+          reject(e as Error);
+        }
+      }, 300);
+    });
+  }
+
+  presenceView(item: string | null, page: string | null): void {
+    // Nobody else is here to see it.
+  }
+
+  presenceCursor(cursor: CursorRange | null): void {
+  }
+
+  presencePointer(point: PagePoint | null, tool: string | null): void {
+  }
+
+  presenceStrokeBegin(color: number, width: number): void {
+  }
+
+  presenceStrokePoints(points: number[]): void {
+  }
+
+  presenceStrokeEnd(): void {
+  }
+
+  presenceLeave(): void {
+  }
+
+  setPresenceVisible(visible: boolean): void {
+    this.collab.setPresenceVisible(visible);
+  }
+
+  peers(): Peer[] {
+    return this.collab.peers();
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.

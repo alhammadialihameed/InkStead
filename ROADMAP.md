@@ -151,12 +151,14 @@ panel is read-only.
   password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
   fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. Encrypting a
   backup as a whole is still to do; the HarmonyOS screens are not tested on a device.
-- [ ] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). The core and the sync server do
-  invites with a link and a 6-digit check, roles (owner, admin, editor, reader), removing people with a new library
-  key, sharing a folder or note as a library of its own, and presence: who has a note open, cursors and strokes in
-  progress. Tested with two people typing into the same note at once through a real server. Still to do: the
-  screens on all three apps, LAN between people, a shared item shown in the original library (mount), author colors
-  and "Follow".
+- [ ] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). Invites with a link and a 6-digit
+  check, roles (owner, admin, editor, reader), removing people with a new library key, sharing a folder or note as a
+  library of its own, a list of libraries shared with you, and presence: who has a note open, cursors in Markdown and
+  pens and strokes in progress in notebooks. Tested in the core with two people typing into the same note at once
+  through a real server, and on two iPad simulators against a local server (invite, join with the code, typing at
+  the same time, cursors). Android compiles and passes its unit tests; HarmonyOS builds; neither has run on a
+  device. Still to do: LAN between people, a shared item shown in the original library (mount), author colors,
+  "Follow", and other people's carets in Markdown on HarmonyOS (its editor gives no caret positions before API 14).
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
 ## M9: Polish for 1.0

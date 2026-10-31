@@ -137,6 +137,17 @@ fun NotebookEditorScreen(
     val aiSheets = org.inkstead.app.ai.rememberAiSheets(controller.libraryHandle)
     var surface by remember { mutableStateOf<InkSurfaceView?>(null) }
 
+    // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
+    // page are drawn over it.
+    val repository = LocalInkRepository.current
+    val collab = repository?.let { org.inkstead.app.collab.rememberCollabService(it) }
+    org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, state.currentPage.id)
+    val peers = repository?.let { org.inkstead.app.collab.rememberPeers(it, collab) }.orEmpty()
+    val peersHere = org.inkstead.app.collab.CollabText.peersOn(peers, controller.notebookPath)
+    val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, state.currentPage.id)
+    val penPresence = remember(collab) { collab?.let { org.inkstead.app.collab.ServicePenPresence(it) } }
+    var pageTransform by remember { mutableStateOf<org.inkstead.app.ink.ViewTransform?>(null) }
+
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { state = it }
         controller.addStateListener(listener)
@@ -380,13 +391,22 @@ fun NotebookEditorScreen(
                                             }
                                         }
                                     }
+                                    // Other people's pens follow the page as it scrolls and zooms.
+                                    val canvasTransform = onTransformChanged
+                                    onTransformChanged = { t ->
+                                        canvasTransform?.invoke(t)
+                                        pageTransform = t
+                                    }
+                                    presence = penPresence
                                 }
                             },
                             update = { view ->
                                 view.bind(controller)
                                 view.setColors(canvasColors)
+                                view.presence = penPresence
                             },
                             onRelease = { view ->
+                                view.presence = null
                                 view.bindCanvas(null)
                                 view.bind(null)
                                 exit.view = null
@@ -397,7 +417,9 @@ fun NotebookEditorScreen(
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
+                        org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
                         CanvasExitCover(exit, ink.surfaceSunken)
+                        org.inkstead.app.collab.PeerAvatars(peersHere, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
                             PlannerCalendarLayer(cv, state.currentPage.plannerDate)
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))

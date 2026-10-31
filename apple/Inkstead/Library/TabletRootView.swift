@@ -45,6 +45,8 @@ struct TabletRootView: View {
         .id(AppSettings.shared.isRightToLeft)
         .libraryToast(store)
         .libraryChrome(store)
+        .modifier(CollabSheetModifier(store: store))
+        .overlay(alignment: .top) { JoinRequestBanner().environment(store) }
         .onChange(of: store.folderRequest) { _, folder in
             guard let folder else { return }
             store.folderRequest = nil

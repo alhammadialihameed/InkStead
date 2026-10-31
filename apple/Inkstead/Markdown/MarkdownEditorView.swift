@@ -287,6 +287,7 @@ struct MarkdownEditorView: View {
                 .inkThemed()
         }
         .onDisappear {
+            model.stopPresence()
             model.saveNow()
             model.checkpoint()
             store.nameFromHeading(model.path)
@@ -297,6 +298,7 @@ struct MarkdownEditorView: View {
         }
         .task(id: model.path) {
             store.notePosition(path: model.path)
+            model.startPresence()
         }
     }
 
@@ -359,7 +361,10 @@ struct MarkdownEditorView: View {
                         colors: colors,
                         onOpenLink: open,
                         onOpenBase: { baseSource = $0 },
-                        onOpenPath: { openPath($0, heading: nil) }
+                        onOpenPath: { openPath($0, heading: nil) },
+                        remoteCursors: store.peers(on: model.path).compactMap { peer in
+                            peer.cursor.map { RemoteCursor(name: peer.name, color: peer.color, anchor: $0.anchor, head: $0.head) }
+                        }
                     )
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
@@ -578,6 +583,9 @@ private struct MarkdownTitleBar: View {
             .accessibilityIdentifier("markdown.title")
 
             Spacer(minLength: Tokens.Spacing.s2)
+
+            PresenceBar(path: model.path)
+                .padding(.trailing, Tokens.Spacing.s2)
 
             TitleBarButton(label: Text("Undo"), id: "markdown.undo", action: model.undo) {
                 Image(systemName: "arrow.uturn.backward")

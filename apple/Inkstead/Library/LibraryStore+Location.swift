@@ -47,6 +47,8 @@ extension LibraryStore {
         NotificationCenter.default.post(name: Self.libraryWillChange, object: self)
         closeLibrary()
         LibraryPlace.folder = folder
+        // This person's own library, not a shared one (M8).
+        Self.openSharedFolder = nil
         if let folder, let url = LibraryPlace.resolve(folder) {
             // A library made in the picked folder ("New library in a folder…").
             if folder.subpath != nil {

@@ -8,7 +8,7 @@ import { ExportFormat, ImportReport, LibraryItem, SortField, TrashEntry } from '
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
-import { errorText } from '../core/CoreBridge';
+import { errorText, shareItemAsLibrary } from '../core/CoreBridge';
 import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
 import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
@@ -42,6 +42,7 @@ import {
   encryptionErrorKind,
   ItemEncryptionAction
 } from '../encryption/EncryptionModel';
+import { CollabCenter } from '../collab/CollabCenter';
 
 const UNDO_MS = 10000;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
@@ -223,9 +224,11 @@ export struct LibraryView {
 
       if (this.promptMode.length > 0) {
         NamePrompt({
-          heading: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.new_folder'),
+          heading: this.promptMode === 'rename' ? $r('app.string.rename') :
+            this.promptMode === 'share' ? $r('app.string.collab_your_name') : $r('app.string.new_folder'),
           initial: this.promptInitial,
-          confirmLabel: this.promptMode === 'rename' ? $r('app.string.rename') : $r('app.string.create'),
+          confirmLabel: this.promptMode === 'rename' ? $r('app.string.rename') :
+            this.promptMode === 'share' ? $r('app.string.collab_share_item_button') : $r('app.string.create'),
           onDone: (name: string) => this.finishPrompt(name),
           onCancel: () => {
             this.promptMode = '';
@@ -704,6 +707,11 @@ export struct LibraryView {
           .onClick(() => this.startDecrypt(item))
           .id('decryptItem')
       }
+      if (this.canShareItem(item)) {
+        MenuItem((): void => this.iconMenuRow(IconPaths.link, $r('app.string.collab_share_item_menu')))
+          .onClick(() => this.confirmShareItem(item))
+          .id('shareItem')
+      }
       MenuItem({ content: $r('app.string.move_to_trash') })
         .onClick(() => this.moveToTrash(item))
     }
@@ -806,6 +814,10 @@ export struct LibraryView {
   private finishPrompt(name: string): void {
     const mode = this.promptMode;
     this.promptMode = '';
+    if (mode === 'share') {
+      this.shareItem(this.promptPath, name.trim());
+      return;
+    }
     const api = this.api();
     try {
       if (mode === 'rename') {
@@ -956,6 +968,49 @@ export struct LibraryView {
   }
 
   /** Set-up sheet when there is no password yet, the unlock screen when locked, then encrypt. */
+  // M8: "Share with people…" makes a new library of a folder, note or notebook, shared from here.
+
+  private canShareItem(item: LibraryItem): boolean {
+    return (item.kind === 'folder' || item.kind === 'note' || item.kind === 'notebook') && item.encrypted !== true &&
+      CollabCenter.canShare();
+  }
+
+  private confirmShareItem(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.collab_share_item_title', item.name),
+      message: $r('app.string.collab_share_item_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.collab_continue'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.startPrompt('share', item.path, CollabCenter.displayName());
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private shareItem(path: string, name: string): void {
+    const lib = CollabCenter.library();
+    if (lib === undefined || name.length === 0) {
+      return;
+    }
+    const context = getContext(this);
+    this.exchangeBusy = $r('app.string.collab_sharing');
+    shareItemAsLibrary(context, lib, path, name).then(() => {
+      this.exchangeBusy = '';
+      this.folderPath = '';
+      CollabCenter.librarySwitched(context);
+      CollabCenter.openShareSheet();
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      hilog.error(0x0000, 'Inkstead', 'shareItem failed: %{public}s', errorText(e));
+      this.toast($r('app.string.collab_failed', errorText(e)));
+    });
+  }
+
   private startEncrypt(item: LibraryItem): void {
     const v = EncryptionCenter.view();
     const go = () => this.confirmEncrypt(item);

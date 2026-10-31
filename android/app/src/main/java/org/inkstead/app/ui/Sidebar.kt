@@ -81,6 +81,8 @@ fun ColumnScope.Sidebar(
     onOpenSettings: () -> Unit,
     onOpenSync: () -> Unit = onOpenSettings,
     onAddDevice: () -> Unit = onOpenSync,
+    /** M8: the libraries on this device and joining shared ones; null hides the row. */
+    onOpenLibraries: (() -> Unit)? = null,
 ) {
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
@@ -137,6 +139,15 @@ fun ColumnScope.Sidebar(
         SidebarItem(SidebarDestination.Tasks, place, onPlace)
         org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         SidebarItem(SidebarDestination.Trash, place, onPlace, badge = trashCount.takeIf { it > 0 }?.toString())
+        if (onOpenLibraries != null) {
+            DrawerRow(
+                label = stringResource(R.string.collab_libraries),
+                icon = R.drawable.ic_book,
+                selected = false,
+                onClick = onOpenLibraries,
+                modifier = Modifier.testTag("sidebarLibraries"),
+            )
+        }
     }
     HorizontalDivider(color = LocalInkColors.current.outline)
     SidebarFooter(repository, onOpenSettings, onOpenSync, onAddDevice)

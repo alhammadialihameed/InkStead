@@ -51,6 +51,8 @@ import { aiIsOn, aiOf } from '../ai/AiDevice';
 import { parentOf, SourceTarget, targetOf } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
 import { SyncCenter } from '../core/SyncCenter';
+import { CollabCenter } from '../collab/CollabCenter';
+import { PeerAvatars } from '../collab/PeerAvatars';
 import { concerns } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -293,6 +295,8 @@ export struct NotebookEditor {
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
     clearInterval(this.remotePoll);
+    // M8: others no longer see this device in the notebook.
+    CollabCenter.view(null, null);
     // A recording keeps going with the continuous task; the notebook closing only releases the
     // editor-side player, not the recorder (it may be bound to a recovered notebook elsewhere).
     this.player?.close();
@@ -761,6 +765,8 @@ export struct NotebookEditor {
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
+        // M8: who else has this notebook open.
+        PeerAvatars({ item: this.notebookPath })
 
         if (this.recording) {
           Column() {
@@ -2284,6 +2290,8 @@ export struct NotebookEditor {
     if (page !== undefined && page.id !== this.reportedPage) {
       this.reportedPage = page.id;
       SyncCenter.setPosition(this.notebookPath, page.id);
+      // M8: other people in a shared library see who is on which page.
+      CollabCenter.view(this.notebookPath, page.id);
       this.reportPageTurn();
       if (this.audioPanelOpen) {
         this.refreshStamped();

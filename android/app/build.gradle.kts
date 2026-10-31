@@ -206,6 +206,19 @@ val hasCloudFolderBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M8 collaboration API (SYN-24 to SYN-26: members, invites,
+ * sharing and presence). NativeCollab then compiles; without it the app offers no sharing
+ * (CollabBridge.support is null).
+ */
+val hasCollabBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("startInviteJoin", "librariesIn", "parseInviteLink", "createInvite", "answerJoinRequest", "shareItem", "presenceView", "presenceStrokePoints").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -307,6 +320,8 @@ android {
             }
             // NativeCloudFolder adapts the M8 cloud folder API (CloudFolderBridge loads it by name).
             if (hasCloudFolderBindings) kotlin.directories += "src/nativecloudfolder/kotlin"
+            // NativeCollab adapts the M8 collaboration API (CollabBridge loads it by name).
+            if (hasCollabBindings) kotlin.directories += "src/nativecollab/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

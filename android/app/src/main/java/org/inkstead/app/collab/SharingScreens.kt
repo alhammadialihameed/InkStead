@@ -1,0 +1,880 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.collab
+
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncErrors
+import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.ui.formatDate
+import org.inkstead.app.ui.isolate
+
+/*
+ * The screens of sharing (M8, SYN-24 and SYN-25, docs/collaboration.md 2 and 3): the list of
+ * libraries on this device, joining with an invite link, the share sheet of the open library and
+ * "Share with people…" for a folder, note or notebook.
+ */
+
+/** An invite link that came in through `inkstead://join?…`, waiting for the frame. */
+object PendingInvite {
+    var link by mutableStateOf<String?>(null)
+}
+
+/**
+ * What the frame shows for collaboration, and the item menus' way to it. One per frame; the
+ * screens are full screen ([librariesOpen], [joinLink]) or sheets over whatever is on screen.
+ */
+@Stable
+class CollabActions(val support: CollabSupport) {
+    var librariesOpen by mutableStateOf(false)
+
+    /** Non-null opens the join screen with this link in the field. */
+    var joinLink by mutableStateOf<String?>(null)
+
+    var shareSheetOpen by mutableStateOf(false)
+
+    /** The folder, note or notebook to share, while its dialog is open. */
+    var sharing by mutableStateOf<LibraryItem?>(null)
+
+    fun share(item: LibraryItem) {
+        sharing = item
+    }
+}
+
+/** The collaboration actions of the app frame; null when this build has no collaboration. */
+val LocalCollab = staticCompositionLocalOf<CollabActions?> { null }
+
+/** A failure as the screens say it: the core's sentence when there is one. */
+fun collabError(context: Context, e: Throwable): String =
+    SyncErrors.clean(e.message)?.let { context.getString(R.string.collab_failed, it) } ?: context.getString(R.string.collab_failed_unknown)
+
+@Composable
+fun roleLabel(role: MemberRole): String = stringResource(
+    when (role) {
+        MemberRole.Owner -> R.string.collab_role_owner
+        MemberRole.Admin -> R.string.collab_role_admin
+        MemberRole.Editor -> R.string.collab_role_editor
+        MemberRole.Reader -> R.string.collab_role_reader
+    },
+)
+
+private fun roleLabel(context: Context, role: MemberRole): String = context.getString(
+    when (role) {
+        MemberRole.Owner -> R.string.collab_role_owner
+        MemberRole.Admin -> R.string.collab_role_admin
+        MemberRole.Editor -> R.string.collab_role_editor
+        MemberRole.Reader -> R.string.collab_role_reader
+    },
+)
+
+/** An empty folder the core did not use goes again; a folder with a library in it stays. */
+private fun dropIfEmpty(dir: File) {
+    if (dir.isDirectory && dir.list()?.isEmpty() == true) dir.delete()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CollabScaffold(title: String, onBack: () -> Unit, snackbar: SnackbarHostState, tag: String, content: @Composable ColumnScope.() -> Unit) {
+    val ink = LocalInkColors.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("${tag}Back")) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ink.surface,
+                    titleContentColor = ink.onSurface,
+                    navigationIconContentColor = ink.onSurface,
+                ),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = ink.surface,
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize().testTag(tag), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+            ) { content() }
+        }
+    }
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier
+            .padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2)
+            .semantics { heading() },
+    )
+}
+
+/**
+ * The libraries on this device: "My library" and those in the shared-libraries folder. Tapping
+ * one makes it the open library; nothing moves on disk.
+ */
+@Composable
+fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: () -> Unit, onLibraryChanged: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var shared by remember { mutableStateOf<List<SharedLibrary>?>(null) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    BackHandler(onBack = onBack)
+    LaunchedEffect(repository.librarySwitches, repository.revision) {
+        val dir = repository.sharedLibrariesDir ?: return@LaunchedEffect
+        shared = runCatching { withContext(Dispatchers.IO) { actions.support.librariesIn(dir.absolutePath) } }.getOrDefault(emptyList())
+    }
+    val current = File(repository.libraryRoot).absolutePath
+
+    fun open(path: String) {
+        if (opening != null || File(path).absolutePath == current) return
+        opening = path
+        scope.launch {
+            runCatching {
+                if (path == repository.ownLibraryPath) repository.openOwnLibrary() else repository.openExisting(path)
+            }
+                .onSuccess { onLibraryChanged() }
+                .onFailure { snackbar.showSnackbar(context.getString(R.string.collab_switch_failed)) }
+            opening = null
+        }
+    }
+
+    CollabScaffold(stringResource(R.string.collab_libraries), onBack, snackbar, tag = "libraries") {
+        Card {
+            LibraryRow(
+                name = stringResource(R.string.collab_my_library),
+                icon = R.drawable.ic_book,
+                current = File(repository.ownLibraryPath).absolutePath == current,
+                busy = opening == repository.ownLibraryPath,
+                onClick = { open(repository.ownLibraryPath) },
+                tag = "libraryMine",
+            )
+        }
+        SectionTitle(stringResource(R.string.collab_shared_section))
+        Card {
+            val list = shared
+            when {
+                list == null -> Spacer(Modifier.height(Size.hitTarget))
+                list.isEmpty() -> Text(
+                    stringResource(R.string.collab_no_shared),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.padding(Spacing.s4),
+                )
+                else -> list.forEachIndexed { i, lib ->
+                    if (i > 0) HorizontalDivider(color = ink.outline)
+                    LibraryRow(
+                        name = lib.name,
+                        icon = R.drawable.ic_share,
+                        current = File(lib.path).absolutePath == current,
+                        busy = opening == lib.path,
+                        onClick = { open(lib.path) },
+                        tag = "library-${lib.name}",
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.s6))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            Button(onClick = { actions.shareSheetOpen = true }, modifier = Modifier.testTag("shareLibrary")) {
+                Text(stringResource(R.string.collab_share_library))
+            }
+            OutlinedButton(onClick = { actions.joinLink = "" }, modifier = Modifier.testTag("joinWithLink")) {
+                Text(stringResource(R.string.collab_join_with_link))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(name: String, icon: Int, current: Boolean, busy: Boolean, onClick: () -> Unit, tag: String) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag(tag),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (current) Text(stringResource(R.string.collab_open_now), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        when {
+            busy -> CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.onSurfaceMuted)
+            current -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Where a join stands. */
+private sealed interface JoinStep {
+    data object Form : JoinStep
+
+    data object Starting : JoinStep
+
+    class Waiting(val join: InviteJoin, val dir: File) : JoinStep
+}
+
+/**
+ * Joining someone else's library with an invite link: the link and your name, then the 6-digit
+ * code both screens show while this device waits to be let in. The library goes into a new
+ * folder under the shared-libraries folder and opens.
+ */
+@Composable
+fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: String, onBack: () -> Unit, onJoined: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val service = rememberCollabService(repository)
+    var link by rememberSaveable { mutableStateOf(initialLink) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var step by remember { mutableStateOf<JoinStep>(JoinStep.Form) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(service) {
+        if (name.isEmpty()) name = runCatching { withContext(Dispatchers.IO) { service?.displayName() } }.getOrNull().orEmpty()
+    }
+    val linkName = remember(link) { runCatching { actions.support.parseInviteLink(link.trim())?.libraryName }.getOrNull() ?: CollabText.nameInLink(link) }
+
+    fun cancel() {
+        val s = step
+        step = JoinStep.Form
+        if (s is JoinStep.Waiting) {
+            // Off the main thread and not tied to this screen, so leaving still says goodbye.
+            scope.launch(Dispatchers.IO + NonCancellable) {
+                runCatching { s.join.cancel() }
+                dropIfEmpty(s.dir)
+            }
+        }
+    }
+
+    fun back() {
+        cancel()
+        onBack()
+    }
+    BackHandler(onBack = ::back)
+    val latestCancel by rememberUpdatedState(::cancel)
+    DisposableEffect(Unit) { onDispose { if (step is JoinStep.Waiting) latestCancel() } }
+
+    fun start() {
+        val l = link.trim()
+        if (runCatching { actions.support.parseInviteLink(l) }.getOrNull() == null) {
+            error = context.getString(R.string.collab_not_invite)
+            return
+        }
+        error = null
+        step = JoinStep.Starting
+        scope.launch {
+            var dir: File? = null
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val d = repository.newSharedLibraryDir().also { dir = it }
+                    actions.support.startInviteJoin(l, d.absolutePath, repository.keysDirectory, name.trim(), repository.defaultDeviceName, SYNC_PLATFORM) to d
+                }
+            }.onSuccess { (join, d) -> step = JoinStep.Waiting(join, d) }
+                .onFailure { e ->
+                    dir?.let { withContext(Dispatchers.IO) { dropIfEmpty(it) } }
+                    step = JoinStep.Form
+                    error = collabError(context, e)
+                }
+        }
+    }
+
+    // Waits two seconds at a time until the other person let this device in.
+    val waiting = step as? JoinStep.Waiting
+    LaunchedEffect(waiting) {
+        val w = waiting ?: return@LaunchedEffect
+        while (true) {
+            val lib = runCatching { withContext(Dispatchers.IO) { w.join.wait(CollabText.JOIN_WAIT_MS) } }
+                .getOrElse { e ->
+                    step = JoinStep.Form
+                    withContext(Dispatchers.IO) { dropIfEmpty(w.dir) }
+                    error = context.getString(R.string.collab_join_failed, SyncErrors.clean(e.message) ?: "")
+                    return@LaunchedEffect
+                }
+            if (lib != null) {
+                runCatching { repository.adopt(w.dir, lib) }
+                    .onSuccess {
+                        step = JoinStep.Form
+                        onJoined()
+                    }
+                    .onFailure { e ->
+                        step = JoinStep.Form
+                        error = collabError(context, e)
+                    }
+                return@LaunchedEffect
+            }
+        }
+    }
+
+    CollabScaffold(stringResource(R.string.collab_join_title), ::back, snackbar, tag = "join") {
+        when (val s = step) {
+            is JoinStep.Waiting -> {
+                Text(
+                    stringResource(R.string.collab_waiting, isolate(s.join.libraryName.ifBlank { linkName.orEmpty() })),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ink.onSurface,
+                )
+                Spacer(Modifier.height(Spacing.s6))
+                ConfirmCode(s.join.confirmCode, Modifier.align(Alignment.CenterHorizontally))
+                Spacer(Modifier.height(Spacing.s3))
+                Text(stringResource(R.string.collab_code_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Text(stringResource(R.string.collab_join_as, roleLabel(s.join.role)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s4))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.onSurfaceMuted)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = ::cancel, modifier = Modifier.testTag("joinCancel")) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+            else -> {
+                if (linkName != null) {
+                    Text(stringResource(R.string.collab_join_named, isolate(linkName)), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                    Spacer(Modifier.height(Spacing.s2))
+                }
+                Text(stringResource(R.string.collab_join_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s3))
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it; error = null },
+                    label = { Text(stringResource(R.string.collab_link)) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                    modifier = Modifier.fillMaxWidth().testTag("joinLink"),
+                )
+                Spacer(Modifier.height(Spacing.s3))
+                NameField(name, { name = it }, tag = "joinName")
+                error?.let {
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger)
+                }
+                Spacer(Modifier.height(Spacing.s4))
+                Button(
+                    onClick = ::start,
+                    enabled = step == JoinStep.Form && link.isNotBlank() && name.isNotBlank(),
+                    modifier = Modifier.testTag("joinStart"),
+                ) {
+                    if (step == JoinStep.Starting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.collab_join))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NameField(value: String, onValueChange: (String) -> Unit, tag: String, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.collab_your_name)) },
+        supportingText = { Text(stringResource(R.string.collab_your_name_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
+        modifier = modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+/** The 6 digits both screens show, as "123 456". */
+@Composable
+private fun ConfirmCode(code: String, modifier: Modifier = Modifier) {
+    val shown = if (code.length == 6) code.substring(0, 3) + " " + code.substring(3) else code
+    Text(
+        shown,
+        style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 2.sp, textDirection = TextDirection.Ltr),
+        color = LocalInkColors.current.onSurface,
+        modifier = modifier.testTag("confirmCode"),
+    )
+}
+
+/** The sheet as a centered card, as the other sheets of the app. */
+@Composable
+private fun Sheet(onDismiss: () -> Unit, tag: String, content: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            color = LocalInkColors.current.surfaceRaised,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .padding(Spacing.s6)
+                .widthIn(max = 560.dp)
+                .testTag(tag),
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6)) { content() }
+        }
+    }
+}
+
+/**
+ * The share sheet of the open library: your name, the people and their roles, who waits to be
+ * let in (with the code), new invites and the open ones. Readers see the people only.
+ */
+@Composable
+fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val service = rememberCollabService(repository)
+    var name by remember { mutableStateOf("") }
+    var savedName by remember { mutableStateOf("") }
+    var members by remember { mutableStateOf(emptyList<Member>()) }
+    var requests by remember { mutableStateOf(emptyList<JoinRequest>()) }
+    var invites by remember { mutableStateOf(emptyList<Invite>()) }
+    var role by remember { mutableStateOf<MemberRole?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var created by remember { mutableStateOf<Invite?>(null) }
+    var inviteRole by rememberSaveable { mutableStateOf(MemberRole.Editor) }
+    var askFirst by rememberSaveable { mutableStateOf(true) }
+    var removing by remember { mutableStateOf<Member?>(null) }
+    // Before anyone else joined the core may not know a role yet: this person made the library.
+    val manage = role?.canManage ?: true
+
+    suspend fun reload(network: Boolean) {
+        val s = service ?: return
+        runCatching {
+            withContext(Dispatchers.IO) {
+                if (network) {
+                    runCatching { s.refreshMembers() }
+                    runCatching { s.checkJoinRequests() }
+                }
+                val r = s.myRole()
+                val list = s.invites().takeIf { r?.canManage ?: true }.orEmpty()
+                Triple(r, s.members(), s.joinRequests()) to list
+            }
+        }.onSuccess { (state, list) ->
+            role = state.first
+            members = state.second
+            requests = state.third
+            invites = list.filter { it.uses < it.maxUses }
+        }.onFailure { e -> if (network) message = collabError(context, e) }
+    }
+
+    fun run(block: CollabService.() -> Unit) {
+        val s = service ?: return
+        if (busy) return
+        busy = true
+        message = null
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { s.block() } }.onFailure { e -> message = collabError(context, e) }
+            reload(network = false)
+            busy = false
+        }
+    }
+
+    LaunchedEffect(service) {
+        val s = service ?: return@LaunchedEffect
+        val n = runCatching { withContext(Dispatchers.IO) { s.displayName() } }.getOrDefault("")
+        name = n
+        savedName = n
+        reload(network = true)
+    }
+    LaunchedEffect(service, repository.membersRevision) { if (repository.membersRevision > 0) reload(network = false) }
+
+    Sheet(onDismiss, tag = "shareSheet") {
+        Text(stringResource(R.string.collab_share_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(Spacing.s4))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NameField(name, { name = it }, tag = "shareName", modifier = Modifier.weight(1f))
+            if (name.isNotBlank() && name.trim() != savedName) {
+                TextButton(onClick = {
+                    val n = name.trim()
+                    run {
+                        setDisplayName(n)
+                        savedName = n
+                    }
+                }) { Text(stringResource(R.string.collab_save_name)) }
+            }
+        }
+        message?.let {
+            Spacer(Modifier.height(Spacing.s2))
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger)
+        }
+
+        SheetSection(stringResource(R.string.collab_people))
+        if (members.size <= 1) {
+            Text(stringResource(R.string.collab_only_you), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        }
+        members.forEach { m ->
+            MemberRow(
+                member = m,
+                roles = CollabText.rolesFor(m, role),
+                canRemove = CollabText.canRemove(m, role),
+                onRole = { r -> run { setMemberRole(m.personId, r) } },
+                onRemove = { removing = m },
+            )
+        }
+        if (role == MemberRole.Reader) {
+            Spacer(Modifier.height(Spacing.s3))
+            Text(stringResource(R.string.collab_reader_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+
+        if (manage && requests.isNotEmpty()) {
+            SheetSection(stringResource(R.string.collab_requests))
+            Text(stringResource(R.string.collab_request_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            requests.forEach { r ->
+                Column(Modifier.fillMaxWidth().padding(vertical = Spacing.s2).testTag("request-${r.name}")) {
+                    Text(r.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    Text(stringResource(R.string.collab_request_line, roleLabel(r.role)), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.collab_request_code, r.confirmCode.let { if (it.length == 6) it.substring(0, 3) + " " + it.substring(3) else it }),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                            color = ink.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { run { answerJoinRequest(r.id, false) } }, enabled = !busy) { Text(stringResource(R.string.collab_decline)) }
+                        Button(onClick = { run { answerJoinRequest(r.id, true) } }, enabled = !busy, modifier = Modifier.testTag("accept-${r.name}")) {
+                            Text(stringResource(R.string.collab_accept))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (manage) {
+            SheetSection(stringResource(R.string.collab_invite_people))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                MemberRole.INVITABLE.forEach { r ->
+                    FilterChip(selected = inviteRole == r, onClick = { inviteRole = r }, label = { Text(roleLabel(r)) }, modifier = Modifier.testTag("inviteRole-${r.name}"))
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget)) {
+                Text(stringResource(R.string.collab_ask_first), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                Switch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
+            }
+            Button(
+                onClick = {
+                    val s = service ?: return@Button
+                    if (busy) return@Button
+                    busy = true
+                    message = null
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { s.createInvite(inviteRole, askFirst, CollabText.INVITE_VALID_HOURS, CollabText.INVITE_MAX_USES) } }
+                            .onSuccess { created = it }
+                            .onFailure { e -> message = collabError(context, e) }
+                        reload(network = false)
+                        busy = false
+                    }
+                },
+                enabled = !busy && service != null,
+                modifier = Modifier.testTag("createInvite"),
+            ) { Text(stringResource(R.string.collab_create_invite)) }
+            created?.let { invite -> CreatedInvite(invite) }
+
+            if (invites.isNotEmpty()) {
+                SheetSection(stringResource(R.string.collab_open_invites))
+                invites.forEach { inv ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget)) {
+                        Text(
+                            stringResource(R.string.collab_invite_line, roleLabel(inv.role), inv.uses, inv.maxUses, formatDate(context, inv.expiresMs)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ink.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (inv.link.isNotEmpty()) {
+                            IconButton(onClick = { shareLink(context, inv.link, null) }) {
+                                Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.collab_share_link))
+                            }
+                        }
+                        TextButton(onClick = { run { revokeInvite(inv.id) } }, enabled = !busy) {
+                            Text(stringResource(R.string.collab_revoke), color = ink.danger)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.s4))
+        Row {
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("shareSheetDone")) { Text(stringResource(R.string.done)) }
+        }
+    }
+    removing?.let { m ->
+        ConfirmDialog(
+            title = stringResource(R.string.collab_remove_title, isolate(m.name)),
+            text = stringResource(R.string.collab_remove_text),
+            confirmLabel = stringResource(R.string.collab_remove),
+            onDismiss = { removing = null },
+            onConfirm = {
+                removing = null
+                run { removeMember(m.personId) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SheetSection(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(top = Spacing.s6, bottom = Spacing.s2).semantics { heading() },
+    )
+}
+
+@Composable
+private fun MemberRow(member: Member, roles: List<MemberRole>, canRemove: Boolean, onRole: (MemberRole) -> Unit, onRemove: () -> Unit) {
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).padding(vertical = Spacing.s1).testTag("member-${member.name}"),
+    ) {
+        PeerAvatar(member.name, member.color, size = 32)
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            Text(
+                if (member.thisPerson) stringResource(R.string.collab_you, member.name) else member.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                roleLabel(member.role) + if (member.online && !member.thisPerson) " · " + stringResource(R.string.collab_online) else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+            )
+        }
+        if (roles.isNotEmpty() || canRemove) {
+            Box {
+                IconButton(onClick = { menu = true }, modifier = Modifier.testTag("memberMenu-${member.name}")) {
+                    Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.collab_change_role))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    roles.forEach { r ->
+                        DropdownMenuItem(
+                            text = { Text(roleLabel(r)) },
+                            leadingIcon = if (r == member.role) ({ Icon(painterResource(R.drawable.ic_check), contentDescription = null) }) else null,
+                            onClick = {
+                                menu = false
+                                if (r != member.role) onRole(r)
+                            },
+                        )
+                    }
+                    if (canRemove) {
+                        if (roles.isNotEmpty()) HorizontalDivider(color = ink.outline)
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.collab_remove), color = ink.danger) },
+                            onClick = {
+                                menu = false
+                                onRemove()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A new invite: the link, with Share and Copy. */
+@Composable
+private fun CreatedInvite(invite: Invite) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var copied by remember(invite.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.s3).testTag("createdInvite")) {
+        Text(stringResource(R.string.collab_invite_ready), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s2)) {
+            Text(
+                invite.link,
+                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                color = ink.onSurface,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(Spacing.s3).testTag("inviteLink"),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = { shareLink(context, invite.link, CollabText.nameInLink(invite.link)) }, modifier = Modifier.testTag("inviteShare")) {
+                Text(stringResource(R.string.collab_share_link))
+            }
+            OutlinedButton(onClick = {
+                org.inkstead.app.editor.copyToClipboard(context, invite.link, "inkstead-invite")
+                copied = true
+            }, modifier = Modifier.testTag("inviteCopy")) { Text(stringResource(R.string.collab_copy_link)) }
+            if (copied) Text(stringResource(R.string.collab_copied), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** Hands an invite link to another app (messages, mail). */
+private fun shareLink(context: Context, link: String, libraryName: String?) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, link)
+        if (libraryName != null) putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.collab_invite_subject, libraryName))
+    }
+    runCatching { context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/**
+ * "Share with people…" for a folder, note or notebook: asks for your name, makes a shared library
+ * of the item in a new folder under the shared-libraries folder, and opens it. [onShared] then
+ * opens the share sheet of the new library.
+ */
+@Composable
+fun ShareItemDialog(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit, onShared: () -> Unit) {
+    val context = LocalContext.current
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val service = rememberCollabService(repository)
+    var name by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(service) {
+        val shown = runCatching { withContext(Dispatchers.IO) { service?.displayName() } }.getOrNull()
+        if (name.isEmpty()) name = shown?.takeIf { it.isNotBlank() } ?: repository.defaultDeviceName
+    }
+
+    fun share() {
+        val s = service ?: return
+        busy = true
+        error = null
+        scope.launch {
+            var dir: File? = null
+            runCatching {
+                val lib = withContext(Dispatchers.IO) {
+                    val d = repository.newSharedLibraryDir().also { dir = it }
+                    s.shareItem(item.path, d.absolutePath, name.trim())
+                }
+                repository.adopt(dir!!, lib)
+            }.onSuccess {
+                busy = false
+                onShared()
+            }.onFailure { e ->
+                dir?.let { withContext(Dispatchers.IO) { dropIfEmpty(it) } }
+                busy = false
+                error = collabError(context, e)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.collab_share_item_title, isolate(item.name))) },
+        text = {
+            Column {
+                Text(stringResource(R.string.collab_share_item_text), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(Spacing.s3))
+                NameField(name, { name = it }, tag = "shareItemName")
+                error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = ::share, enabled = !busy && name.isNotBlank() && service != null, modifier = Modifier.testTag("shareItemConfirm")) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.collab_share_item_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel)) } },
+        modifier = Modifier.testTag("shareItemDialog"),
+    )
+}

@@ -65,6 +65,12 @@ enum class ChangeKind {
     Status,
     Settings,
     Handoff,
+
+    /** Someone else's presence changed (M8): read the peers. */
+    Presence,
+
+    /** People, invites or join requests of a shared library changed (M8). */
+    Members,
 }
 
 data class LibraryChange(val kind: ChangeKind, val path: String?)

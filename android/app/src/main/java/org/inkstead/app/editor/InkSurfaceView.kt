@@ -199,6 +199,13 @@ class InkSurfaceView(
     /** Extra things the screen draws on the dry layer (the zoom window's frame). */
     var extraGuides: (() -> Overlay)? = null
 
+    /** Where the pen is and the stroke being written, for other people in a shared library (M8). */
+    var presence: org.inkstead.app.collab.PenPresence? = null
+
+    /** A stroke in progress was announced to [presence], and how many of its points went. */
+    private var presenceStroke = false
+    private var presenceSent = 0
+
     private var hover: Overlay? = null
     private var sideButtonDownAt = 0L
     private var rulerDrag = false
@@ -557,6 +564,7 @@ class InkSurfaceView(
         if (!isPen(e.getToolType(0))) return super.onHoverEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x), pageY(e.y), presenceTool(c.state.tool))
                 val cc = canvasController
                 val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
                 if (showTip && penPointerId == NO_POINTER) {
@@ -567,6 +575,9 @@ class InkSurfaceView(
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 }
             }
+            MotionEvent.ACTION_HOVER_EXIT -> if (penPointerId == NO_POINTER) presence?.pointerGone()
+        }
+        when (e.actionMasked) {
             MotionEvent.ACTION_HOVER_EXIT -> if (hover != null) {
                 hover = null
                 if (penPointerId == NO_POINTER) clearWet()
@@ -798,6 +809,12 @@ class InkSurfaceView(
                 eraseTrail = null
                 addSample(e, i, -1)
                 if (mode == Mode.Ink) {
+                    presence?.let { p ->
+                        val style = c.state.penStyle
+                        p.strokeBegin(InkColor.toArgb(style.color), style.width)
+                        presenceStroke = true
+                        presenceSent = 0
+                    }
                     gestures?.inkDown(pageX(sx), pageY(sy), e.eventTime)
                     holdStartAt = e.eventTime
                     removeCallbacks(holdCheck)
@@ -806,6 +823,7 @@ class InkSurfaceView(
                     removeCallbacks(fingerHold)
                     if (isFinger && onFingerLongPress != null) postDelayed(fingerHold, LONG_PRESS_MS)
                 }
+                reportPresence(c)
                 updateWet(c)
             }
             Mode.Canvas -> {
@@ -867,6 +885,7 @@ class InkSurfaceView(
             Mode.Ink, Mode.Erase, Mode.Lasso -> {
                 for (h in 0 until e.historySize) addSample(e, i, h)
                 addSample(e, i, -1)
+                reportPresence(c)
                 updateWet(c)
             }
             Mode.MoveSelection -> {
@@ -928,6 +947,8 @@ class InkSurfaceView(
             }
         }
         val points = input.snapshot()
+        reportPresence(c)
+        endPresenceStroke()
         val finished = mode
         // The palm grace only follows a stylus; in finger writing it would drop quick strokes.
         if (!penIsFinger) penUpAt = SystemClock.uptimeMillis()
@@ -1001,8 +1022,44 @@ class InkSurfaceView(
         eraseHidden = HashSet()
         eraseTrail = null
         input.clear()
+        endPresenceStroke()
         clearWet()
         rebuildDry(force = true)
+    }
+
+    /** The pen position, and the new points of a stroke in progress, to [presence]. */
+    private fun reportPresence(c: EditorController) {
+        val p = presence ?: return
+        val pts = input.points
+        val last = pts.lastOrNull() ?: return
+        p.pointer(last.x, last.y, presenceTool(c.state.tool))
+        if (!presenceStroke || pts.size <= presenceSent) return
+        val from = presenceSent.coerceAtMost(pts.size)
+        val out = FloatArray((pts.size - from) * 3)
+        for (k in from until pts.size) {
+            val q = pts[k]
+            val o = (k - from) * 3
+            out[o] = q.x
+            out[o + 1] = q.y
+            out[o + 2] = q.pressure.takeUnless { it.isNaN() } ?: 0.5f
+        }
+        presenceSent = pts.size
+        p.strokePoints(out)
+    }
+
+    private fun endPresenceStroke() {
+        if (!presenceStroke) return
+        presenceStroke = false
+        presenceSent = 0
+        presence?.strokeEnd()
+    }
+
+    /** The tool name others see next to the pen (docs/collaboration.md 6.1). */
+    private fun presenceTool(tool: EditorTool): String = when (tool) {
+        EditorTool.Eraser -> "eraser"
+        EditorTool.Lasso -> "lasso"
+        EditorTool.Highlighter -> "highlighter"
+        else -> if (tool.pen != null) "pen" else tool.name.lowercase()
     }
 
     private fun updateWet(c: EditorController) {

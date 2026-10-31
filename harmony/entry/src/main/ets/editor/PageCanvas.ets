@@ -3,7 +3,7 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
-import { InkPoint, ItemReplay, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
+import { InkPoint, ItemReplay, Peer, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
 import { CanvasObject, LayerInfo, RulerPose, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
@@ -36,6 +36,8 @@ import { EditorController } from './EditorController';
 import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry';
 import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
+import { CollabCenter } from '../collab/CollabCenter';
+import { argbCss, rgbaToArgb } from '../collab/CollabModel';
 
 interface ScreenPoint {
   x: number;
@@ -62,11 +64,15 @@ const TAP_REACH_VP = 8;
 const ROTATE_GAP_VP = 28;
 /** How often the hold-to-snap and laser timers look. */
 const TICK_MS = 40;
+/** M8: other people's strokes in progress show at this opacity, their pen as a dot this big (vp). */
+const PEER_STROKE_ALPHA = 0.45;
+const PEER_DOT_VP = 6;
 
 /**
  * One page of the notebook on two canvases: the dry layer (paper, template, strokes and objects
  * in drawing order) and the wet layer on top (the live stroke, shape previews, lasso, selection,
- * ruler and laser). Only the wet layer is redrawn while the pen moves. CanvasInput decides what
+ * ruler and laser). Between them, in a shared library, a third layer shows other people on this
+ * page: their stroke in progress and a dot with their name where their pen is (M8). Only the wet layer is redrawn while the pen moves. CanvasInput decides what
  * the pen does; this component turns touches into page points, handles fingers (pan, zoom, the
  * ruler, undo taps) and draws.
  */
@@ -74,6 +80,7 @@ const TICK_MS = 40;
 export struct PageCanvas {
   @StorageProp('inkstead.colorMode') @Watch('onColorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.tintedPages') @Watch('onColorMode') tintedPages: boolean = false;
+  @StorageProp('inkstead.presenceVersion') @Watch('redrawPeers') presenceVersion: number = 0;
   controller: EditorController | undefined = undefined;
   /** The editor's tool settings; the same object, so changes show at once. */
   settings: ToolSettings = new ToolSettings();
@@ -126,6 +133,10 @@ export struct PageCanvas {
   private wet: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private dryReady: boolean = false;
   private wetReady: boolean = false;
+  private peerLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
+  private peerReady: boolean = false;
+  /** This device's stroke in progress is being reported to the others (M8). */
+  private sharingStroke: boolean = false;
   private input: CanvasInput | undefined = undefined;
   private unknownLabel: string = '';
 
@@ -231,6 +242,15 @@ export struct PageCanvas {
         .onReady(() => {
           this.dryReady = true;
           this.redrawAll();
+        })
+
+      Canvas(this.peerLayer)
+        .width('100%')
+        .height('100%')
+        .hitTestBehavior(HitTestMode.None)
+        .onReady(() => {
+          this.peerReady = true;
+          this.redrawPeers();
         })
 
       Canvas(this.wet)
@@ -626,7 +646,110 @@ export struct PageCanvas {
 
   private redrawAll(): void {
     this.redrawDry();
+    this.redrawPeers();
     this.redrawWet();
+  }
+
+  /** Other people on this page (M8): strokes in progress, semi-transparent, and their pen. */
+  redrawPeers(): void {
+    if (!this.peerReady || this.viewW <= 0) {
+      return;
+    }
+    const ctx = this.peerLayer;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.viewW, this.viewH);
+    if (this.shownPageId.length === 0) {
+      return;
+    }
+    const peers = CollabCenter.peers().filter((p: Peer) => p.page === this.shownPageId);
+    if (peers.length === 0) {
+      return;
+    }
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    const k = 1 / this.viewScale;
+    for (const p of peers) {
+      const stroke = p.stroke;
+      if (stroke !== null && stroke.points.length >= 3) {
+        const pts = stroke.points;
+        ctx.strokeStyle = argbCss(stroke.color, PEER_STROKE_ALPHA);
+        ctx.lineWidth = Math.max(stroke.width, k);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0], pts[1]);
+        for (let i = 3; i + 1 < pts.length; i += 3) {
+          ctx.lineTo(pts[i], pts[i + 1]);
+        }
+        if (pts.length < 6) {
+          // A single sample: a dot.
+          ctx.lineTo(pts[0] + 0.01, pts[1]);
+        }
+        ctx.stroke();
+      }
+      const at = p.pointer;
+      if (at !== null) {
+        ctx.fillStyle = argbCss(p.color);
+        ctx.beginPath();
+        ctx.arc(at.x, at.y, PEER_DOT_VP * k, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = this.c().surface;
+        ctx.lineWidth = 2 * k;
+        ctx.stroke();
+        this.peerLabel(ctx, p.name, p.color, at.x + (PEER_DOT_VP + 4) * k, at.y - (PEER_DOT_VP + 4) * k);
+      }
+    }
+  }
+
+  /** The name next to another person's pen, on their color. */
+  private peerLabel(ctx: CanvasRenderingContext2D, text: string, color: number, x: number, y: number): void {
+    if (text.length === 0) {
+      return;
+    }
+    const k = 1 / this.viewScale;
+    ctx.font = `${12 * k}px sans-serif`;
+    const w = ctx.measureText(text).width + 12 * k;
+    const h = 20 * k;
+    ctx.fillStyle = argbCss(color);
+    ctx.fillRect(x, y - h, w, h);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.fillText(text, x + 6 * k, y - 6 * k);
+  }
+
+  // M8: this device's pen for the others; the core rates what it sends, so every sample may go.
+
+  private shareStrokeBegin(input: CanvasInput, p: InkPoint): void {
+    CollabCenter.pointer(p.x, p.y, this.tool);
+    if (input.mode !== 'ink') {
+      return;
+    }
+    this.sharingStroke = true;
+    CollabCenter.strokeBegin(rgbaToArgb(input.style.color), input.style.width);
+    CollabCenter.strokePoints([p.x, p.y, p.pressure < 0 ? 0.5 : p.pressure]);
+  }
+
+  private shareStrokeMove(points: InkPoint[]): void {
+    if (points.length === 0) {
+      return;
+    }
+    const last = points[points.length - 1];
+    CollabCenter.pointer(last.x, last.y, this.tool);
+    if (!this.sharingStroke) {
+      return;
+    }
+    const flat: number[] = [];
+    for (const p of points) {
+      flat.push(p.x, p.y, p.pressure < 0 ? 0.5 : p.pressure);
+    }
+    CollabCenter.strokePoints(flat);
+  }
+
+  private shareStrokeEnd(): void {
+    if (this.sharingStroke) {
+      this.sharingStroke = false;
+      CollabCenter.strokeEnd();
+    }
+    CollabCenter.clearPointer();
   }
 
   private env(): RenderEnv {
@@ -1395,7 +1518,9 @@ export struct PageCanvas {
     this.penDown = isPen;
     this.drawStartNs = event.timestamp;
     this.configureInput(input);
-    input.down(this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure), Date.now());
+    const first = this.inkPoint(event, touch.x, touch.y, event.timestamp, event.pressure);
+    input.down(first, Date.now());
+    this.shareStrokeBegin(input, first);
     this.startTicks();
     this.redrawWet();
   }
@@ -1418,10 +1543,13 @@ export struct PageCanvas {
     }
     // Every sample counts (PEN-01): the batched historical points first, then the current one.
     const now = Date.now();
+    const shared: InkPoint[] = [];
     const history = event.getHistoricalPoints();
     for (const h of history) {
       if (h.touchObject.id === this.drawId) {
-        input.move(this.inkPoint(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force), now);
+        const p = this.inkPoint(event, h.touchObject.x, h.touchObject.y, h.timestamp, h.force);
+        input.move(p, now);
+        shared.push(p);
       }
     }
     let current: TouchObject | undefined = undefined;
@@ -1434,12 +1562,16 @@ export struct PageCanvas {
       current = event.changedTouches[0];
     }
     if (current !== undefined) {
-      input.move(this.inkPoint(event, current.x, current.y, event.timestamp, event.pressure), now);
+      const p = this.inkPoint(event, current.x, current.y, event.timestamp, event.pressure);
+      input.move(p, now);
+      shared.push(p);
     }
+    this.shareStrokeMove(shared);
     this.redrawWet();
   }
 
   private endDrawing(cancelled: boolean): void {
+    this.shareStrokeEnd();
     const input = this.input;
     if (input !== undefined) {
       if (cancelled) {
@@ -1506,6 +1638,9 @@ export struct PageCanvas {
   }
 
   private cancelPointer(): void {
+    if (this.drawId >= 0) {
+      this.shareStrokeEnd();
+    }
     const input = this.input;
     if (input !== undefined && input.mode !== 'none') {
       input.cancel();

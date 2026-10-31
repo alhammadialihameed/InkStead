@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+
+/// A collaboration screen over the library.
+enum CollabSheet: Identifiable, Equatable {
+    /// People, invites and requests of the open library.
+    case share
+    /// Joining through a link, prefilled when it came from outside.
+    case join(link: String?)
+    /// Making a shared library of a folder or note.
+    case shareItem(LibraryEntry)
+    /// This device's library and the ones shared with it.
+    case libraries
+
+    var id: String {
+        switch self {
+        case .share: "share"
+        case .join: "join"
+        case .shareItem(let e): "shareItem:\(e.path)"
+        case .libraries: "libraries"
+        }
+    }
+}
+
+extension LibraryStore {
+    nonisolated private static let openSharedKey = "collab.openSharedLibrary"
+
+    /// The folder name (under `CoreBridge.sharedLibrariesURL`) of the shared
+    /// library that is open, or nil for this device's own library.
+    nonisolated static var openSharedFolder: String? {
+        get { UserDefaults.standard.string(forKey: openSharedKey) }
+        set { UserDefaults.standard.set(newValue, forKey: openSharedKey) }
+    }
+
+    /// The library to open: a shared one when it was open last, else the
+    /// person's own (on this iPad or in a picked folder).
+    nonisolated static var openLibraryURL: URL {
+        if let folder = openSharedFolder {
+            let url = CoreBridge.sharedLibrariesURL.appendingPathComponent(folder, isDirectory: true)
+            if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { return url }
+            openSharedFolder = nil
+        }
+        return libraryURL
+    }
+
+    /// The open library's folder.
+    var openLibraryPath: String { Self.openLibraryURL.path(percentEncoded: false) }
+
+    var isOwnLibraryOpen: Bool { Self.openSharedFolder == nil }
+
+    /// What this person may do here; nil while not known (own library).
+    var myRole: CollabRole? { backend?.myRole() }
+
+    // MARK: Refreshing
+
+    /// Members, requests and the shared libraries, from the core (no network).
+    func refreshCollab() {
+        sharedLibraries = CoreBridge.sharedLibraries()
+        guard let backend, syncInfo.isEnabled || backend.isShared() else {
+            members = []
+            joinRequests = []
+            isShared = false
+            return
+        }
+        members = backend.members()
+        joinRequests = backend.joinRequests()
+        isShared = backend.isShared()
+    }
+
+    /// Presence comes in bursts (a stroke is 30 messages a second); the
+    /// screens read it at most once a frame.
+    func schedulePeersRefresh() {
+        guard !peersRefreshPending else { return }
+        peersRefreshPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.peersRefreshPending = false
+                let fresh = self.backend?.peers() ?? []
+                if fresh != self.peers { self.peers = fresh }
+            }
+        }
+    }
+
+    /// Other people with `path` open.
+    func peers(on path: String?) -> [CollabPeer] {
+        guard let path else { return [] }
+        return peers.filter { $0.item == path }
+    }
+
+    // MARK: Switching
+
+    /// Opens another library in every window: a shared one by its folder,
+    /// or this device's own with nil. `backend` is one the core already
+    /// opened there (just joined or shared).
+    func switchLibrary(toShared folder: String?, backend opened: LibraryBackend? = nil) {
+        backend?.presenceLeave()
+        backend?.pauseSync()
+        isSwitchingLibrary = true
+        NotificationCenter.default.post(name: Self.libraryWillChange, object: self)
+        closeLibrary()
+        Self.openSharedFolder = folder
+        isSwitchingLibrary = false
+        adopt(opened)
+        NotificationCenter.default.post(name: Self.libraryReplaced, object: self)
+        refreshCollab()
+    }
+
+    /// Opens a shared library, or this person's own (on the iPad or in a
+    /// picked folder) with nil.
+    func openSharedLibrary(_ ref: SharedLibraryRef?) {
+        let folder = ref.map { URL(fileURLWithPath: $0.path).lastPathComponent }
+        guard folder != Self.openSharedFolder else { return }
+        switchLibrary(toShared: folder)
+    }
+
+    /// A new empty folder for a shared library, named like it.
+    static func newSharedFolder(named name: String) throws -> URL {
+        let manager = FileManager.default
+        let root = CoreBridge.sharedLibrariesURL
+        try manager.createDirectory(at: root, withIntermediateDirectories: true)
+        let base = name.replacingOccurrences(of: "/", with: "-").trimmingCharacters(in: .whitespaces)
+        var candidate = base.isEmpty ? CLB.tr("Shared library") : base
+        var n = 2
+        while manager.fileExists(atPath: root.appendingPathComponent(candidate).path(percentEncoded: false)) {
+            candidate = "\(base) \(n)"
+            n += 1
+        }
+        return root.appendingPathComponent(candidate, isDirectory: true)
+    }
+
+    // MARK: Sharing an item
+
+    /// Makes a shared library of a folder or note and opens it. The item
+    /// goes to this library's trash (docs/collaboration.md 2).
+    func share(_ entry: LibraryEntry, as personName: String) async throws {
+        guard let backend else { return }
+        let target = try Self.newSharedFolder(named: entry.name)
+        let path = entry.path
+        let targetPath = target.path(percentEncoded: false)
+        let shared = try await Task.detached(priority: .userInitiated) {
+            try UncheckedSendable(backend.shareItem(path: path, targetPath: targetPath, personName: personName))
+        }.value.value
+        switchLibrary(toShared: target.lastPathComponent, backend: shared)
+    }
+
+    // MARK: Network calls off the main thread
+
+    /// Runs a call that waits for the server, then refreshes the people.
+    func collab(_ work: @escaping @Sendable (LibraryBackend) throws -> Void) async throws {
+        guard let backend else { return }
+        let boxed = UncheckedSendable(backend)
+        try await Task.detached(priority: .userInitiated) {
+            try work(boxed.value)
+        }.value
+        refreshCollab()
+    }
+}

@@ -105,7 +105,8 @@
               }
             ]
           },
-          // M6: inkstead://capture?kind=note|notebook, inkstead://daily and inkstead://tasks (ORG-14).
+          // M6: inkstead://capture?kind=note|notebook, inkstead://daily and inkstead://tasks (ORG-14);
+          // M8: inkstead://join?… invites to a shared library.
           {
             "actions": [
               "ohos.want.action.viewData"

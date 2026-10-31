@@ -17,6 +17,7 @@ export class DeviceSettings {
   private static fingerMode: FingerDrawing = 'auto';
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
+  private static homeDir: string = '';
   private static libraryUriValue: string = '';
   private static libraryInFolder: boolean = false;
   private static device: string = '';
@@ -31,6 +32,7 @@ export class DeviceSettings {
       DeviceSettings.fingerMode = mode === 'always' || mode === 'never' ? mode as FingerDrawing : 'auto';
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
+      DeviceSettings.homeDir = store.getSync('library.home', '') as string;
       DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
       DeviceSettings.libraryInFolder = store.getSync('library.cloudFolder', false) as boolean;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
@@ -87,11 +89,31 @@ export class DeviceSettings {
   }
 
   /**
+   * The folder of this person's own library ("My library", M8), '' until a shared library was
+   * opened; libraryPath() then names the shared one.
+   */
+  static homeLibraryPath(): string {
+    return DeviceSettings.homeDir;
+  }
+
+  static setHomeLibraryPath(path: string): void {
+    DeviceSettings.homeDir = path;
+    DeviceSettings.write('library.home', path);
+  }
+
+  /**
    * M8: whether the library is in a folder the person picked (a cloud folder, opened in cloud
    * folder mode), and the picker's URI for it ('' otherwise), to activate the permission again.
    */
   static libraryInCloudFolder(): boolean {
-    return DeviceSettings.libraryInFolder && DeviceSettings.libraryDir.length > 0;
+    // A shared library (M8) is never the cloud folder; the cloud folder is the own library.
+    return DeviceSettings.libraryInFolder && DeviceSettings.libraryDir.length > 0 &&
+      (DeviceSettings.homeDir.length === 0 || DeviceSettings.libraryDir === DeviceSettings.homeDir);
+  }
+
+  /** Whether "My library" is in a cloud folder, while a shared library may be open (M8). */
+  static homeInCloudFolder(): boolean {
+    return DeviceSettings.libraryInFolder;
   }
 
   static libraryUri(): string {
