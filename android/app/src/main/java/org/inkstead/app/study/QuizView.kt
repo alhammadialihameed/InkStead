@@ -55,6 +55,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -415,7 +420,20 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
         }
     }
 
-    Column(Modifier.fillMaxSize().background(ink.surface).systemBarsPadding().testTag("quizRun")) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ink.surface)
+            .systemBarsPadding()
+            // Enter goes on to the next question once this one is graded, not to the close button.
+            .onPreviewKeyEvent { e ->
+                val enter = e.key == Key.Enter || e.key == Key.NumPadEnter
+                if (!enter || model.checked == null || model.finished) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) scope.launch { model.next(System.currentTimeMillis()) }
+                true
+            }
+            .testTag("quizRun"),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -466,7 +484,7 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s8),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s6), modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
-                    CardSide(q.prompt, notePath, repository, modifier = Modifier.testTag("quizPrompt"))
+                    CardSide(q.prompt, notePath, repository, modifier = Modifier.testTag("quizPrompt"), cloze = "[...]" in q.prompt)
                     QuestionBody(q, model, repository, notePath)
                     QuestionFooter(q, model) { scope.launch { model.next(System.currentTimeMillis()) } }
                 }
@@ -636,7 +654,7 @@ private fun QuestionFooter(q: QuizQuestionInfo, model: QuizModel, onNext: () -> 
             if (!checked && q.accepted.isNotEmpty() && q.kind != "write") {
                 Text(stringResource(R.string.study_quiz_the_answer, q.accepted.joinToString(" | ")), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             }
-            WideButton(stringResource(R.string.study_quiz_next), "quizNext", onNext)
+            WideButton(stringResource(R.string.study_quiz_next), "quizNext", onClick = onNext)
         }
         q.kind == "write" && model.revealed -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             if (q.accepted.isNotEmpty()) {
@@ -650,12 +668,12 @@ private fun QuestionFooter(q: QuizQuestionInfo, model: QuizModel, onNext: () -> 
 }
 
 @Composable
-private fun WideButton(text: String, tag: String, onClick: () -> Unit) {
+private fun WideButton(text: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
     ) { Text(text) }
 }
 
