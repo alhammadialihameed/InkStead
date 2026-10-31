@@ -28,6 +28,9 @@ import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { FocusMode } from '../study/FocusMode';
+import { StudyTimer } from '../study/StudyTimer';
+import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -75,6 +78,11 @@ struct Index {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     this.scheduleReindex();
+    // M7: the study timer and focus mode; focus mode a crash left behind ends here.
+    const ability = getContext(this) as common.UIAbilityContext;
+    StudyTimer.onFocusRequest = (on: boolean) => FocusMode.request(on);
+    FocusMode.attach(ability);
+    StudyTimer.attach(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));
@@ -125,6 +133,8 @@ struct Index {
 
   onForeground(): void {
     this.scheduleReindex();
+    // A phase may have ended while the app was away, or another device changed the timer.
+    StudyTimer.refresh();
   }
 
   checkPairing(): void {
@@ -134,6 +144,11 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    // Back leaves focus mode first, wherever it was started.
+    if (FocusMode.active()) {
+      FocusMode.request(false);
+      return true;
+    }
     if (this.showSwitcher) {
       this.showSwitcher = false;
       return true;
@@ -211,6 +226,9 @@ struct Index {
         .hitTestBehavior(HitTestMode.Transparent)
         .position({ bottom: 0 })
       }
+
+      StudyTimerOverlay()
+      LeaveFocusButton()
 
       if (this.showSwitcher) {
         QuickSwitcher({

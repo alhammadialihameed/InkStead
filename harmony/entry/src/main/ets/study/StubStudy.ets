@@ -8,6 +8,7 @@ import {
   NewInkCard,
   NewOcclusionCard,
   OcclusionMask,
+  FocusRecord,
   PageCardMark,
   Quiz,
   QuizAnswer,
@@ -22,8 +23,14 @@ import {
   StudyOverview,
   StudyPreset,
   StudyQueue,
+  StudySession,
   StudyStats,
   StudySummary,
+  SubjectTime,
+  TimerSettings,
+  TimerState,
+  TimerStats,
+  TimerTick,
   TrainReport
 } from 'libinkstead_ohos.so';
 
@@ -74,6 +81,41 @@ function zeros(n: number): number[] {
   return out;
 }
 
+/** A timer that is not running. */
+export function emptyTimer(): TimerState {
+  return {
+    phase: '',
+    running: false,
+    paused: false,
+    endsAtMs: 0,
+    remainingMs: 0,
+    elapsedMs: 0,
+    durationMs: 0,
+    subject: '',
+    block: 0,
+    longEvery: 4,
+    next: '',
+    device: ''
+  };
+}
+
+function copyTimer(t: TimerState): TimerState {
+  return {
+    phase: t.phase,
+    running: t.running,
+    paused: t.paused,
+    endsAtMs: t.endsAtMs,
+    remainingMs: t.remainingMs,
+    elapsedMs: t.elapsedMs,
+    durationMs: t.durationMs,
+    subject: t.subject,
+    block: t.block,
+    longEvery: t.longEvery,
+    next: t.next,
+    device: t.device
+  };
+}
+
 /**
  * The M7 study calls without the native core: a small sample deck kept in memory, so the study
  * screens work with the stub core and in the unit tests. A rating moves a card out of today's
@@ -92,6 +134,9 @@ export class StubStudy {
   private ratings: StubRating[] = [];
   private pageMarks: PageCardMark[] = [];
   private results: QuizResult[] = [];
+  private timerNow: TimerState = emptyTimer();
+  private sessions: StudySession[] = [];
+  private focus: FocusRecord | null = null;
   private made: number = 0;
 
   private waiting(deck: string): StudyCard[] {
@@ -457,5 +502,154 @@ export class StubStudy {
 
   quizHtml(quiz: Quiz, lang: string): string {
     throw new Error('Export needs the native core.');
+  }
+
+  // The study timer and focus mode (LRN-09, LRN-10), in memory with the default settings.
+
+  timerSettings(): TimerSettings {
+    return { focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoContinue: false, dailyLine: false };
+  }
+
+  private at(nowMs: number): TimerState {
+    const t = copyTimer(this.timerNow);
+    if (!t.running || t.paused) {
+      return t;
+    }
+    if (t.phase === 'stopwatch') {
+      // A stopwatch keeps its start (less the paused time) in endsAtMs.
+      t.elapsedMs = nowMs - t.endsAtMs;
+    } else {
+      t.remainingMs = Math.max(0, t.endsAtMs - nowMs);
+    }
+    return t;
+  }
+
+  private minutesOf(phase: string): number {
+    const s = this.timerSettings();
+    return phase === 'short-break' ? s.shortMin : phase === 'long-break' ? s.longMin : s.focusMin;
+  }
+
+  private nextPhase(t: TimerState): string {
+    if (t.phase !== 'focus') {
+      return 'focus';
+    }
+    return t.block >= t.longEvery ? 'long-break' : 'short-break';
+  }
+
+  timer(nowMs: number): TimerState {
+    return this.at(nowMs);
+  }
+
+  timerStart(phase: string, subject: string, nowMs: number): TimerState {
+    const every = this.timerSettings().longEvery;
+    const block = phase === 'focus' ? (this.timerNow.block >= every ? 1 : this.timerNow.block + 1) : this.timerNow.block;
+    const ms = phase === 'stopwatch' ? 0 : this.minutesOf(phase) * MINUTE_MS;
+    const t = emptyTimer();
+    t.phase = phase;
+    t.running = true;
+    t.endsAtMs = phase === 'stopwatch' ? nowMs : nowMs + ms;
+    t.remainingMs = ms;
+    t.durationMs = ms;
+    t.subject = subject;
+    t.block = Math.max(1, block);
+    t.longEvery = every;
+    this.timerNow = t;
+    return copyTimer(t);
+  }
+
+  timerPause(nowMs: number): TimerState {
+    const t = this.at(nowMs);
+    t.paused = true;
+    this.timerNow = t;
+    return copyTimer(t);
+  }
+
+  timerResume(nowMs: number): TimerState {
+    const t = copyTimer(this.timerNow);
+    t.paused = false;
+    t.endsAtMs = t.phase === 'stopwatch' ? nowMs - t.elapsedMs : nowMs + t.remainingMs;
+    this.timerNow = t;
+    return copyTimer(t);
+  }
+
+  timerStop(nowMs: number): StudySession | null {
+    const t = this.at(nowMs);
+    this.timerNow = emptyTimer();
+    const ms = t.phase === 'stopwatch' ? t.elapsedMs : t.durationMs - t.remainingMs;
+    if (!t.running || t.phase.endsWith('break') || ms < MINUTE_MS) {
+      return null;
+    }
+    const session: StudySession = {
+      subject: t.subject,
+      startMs: nowMs - ms,
+      minutes: Math.floor(ms / MINUTE_MS),
+      kind: t.phase === 'stopwatch' ? 'stopwatch' : 'focus'
+    };
+    this.sessions.push(session);
+    return session;
+  }
+
+  timerSkip(nowMs: number): TimerState {
+    const t = copyTimer(this.timerNow);
+    t.next = this.nextPhase(t);
+    t.running = false;
+    t.paused = false;
+    this.timerNow = t;
+    return copyTimer(t);
+  }
+
+  timerTick(nowMs: number): TimerTick {
+    const t = this.at(nowMs);
+    if (!t.running || t.paused || t.phase === 'stopwatch' || t.endsAtMs > nowMs) {
+      return { state: t, ended: null };
+    }
+    if (t.phase === 'focus') {
+      this.sessions.push({ subject: t.subject, startMs: t.endsAtMs - t.durationMs, minutes: Math.floor(t.durationMs /
+        MINUTE_MS), kind: 'focus' });
+    }
+    const ended = t.phase;
+    t.running = false;
+    t.remainingMs = 0;
+    t.next = this.nextPhase(t);
+    this.timerNow = t;
+    return { state: copyTimer(t), ended: ended };
+  }
+
+  studySessions(): StudySession[] {
+    return this.sessions.slice();
+  }
+
+  timerStats(days: number, nowMs: number): TimerStats {
+    const subjects: SubjectTime[] = [];
+    let minutes = 0;
+    for (const s of this.sessions) {
+      minutes += s.minutes;
+      const found = subjects.find((x: SubjectTime) => x.subject === s.subject);
+      if (found === undefined) {
+        subjects.push({ subject: s.subject, minutes: s.minutes, blocks: 1 });
+      } else {
+        found.minutes += s.minutes;
+        found.blocks++;
+      }
+    }
+    const perDay = zeros(days);
+    if (days > 0) {
+      perDay[days - 1] = minutes;
+    }
+    return { minutesPerDay: perDay, subjects: subjects, minutes: minutes, blocks: this.sessions.length };
+  }
+
+  focusBegin(dndBefore: number | null, nowMs: number): void {
+    this.focus = { sinceMs: nowMs, dndBefore: dndBefore };
+  }
+
+  focusEnd(): FocusRecord | null {
+    const f = this.focus;
+    this.focus = null;
+    return f;
+  }
+
+  focusStatus(): FocusRecord | null {
+    return this.focus;
   }
 }

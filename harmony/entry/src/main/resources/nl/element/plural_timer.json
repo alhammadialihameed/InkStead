@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "timer_in_blocks",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "in %d blok"
+        },
+        {
+          "quantity": "other",
+          "value": "in %d blokken"
+        }
+      ]
+    }
+  ]
+}

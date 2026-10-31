@@ -17,6 +17,7 @@ import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
 import { AiSettingsSection } from '../ai/AiSettingsSection';
+import { TimerSettingsSection } from '../study/TimerSettingsSection';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -139,6 +140,8 @@ export struct SettingsView {
           .backgroundColor(this.c().surfaceRaised)
 
           KnowledgeSettingsSection()
+          // M7: the study timer and focus mode (LRN-09, LRN-10).
+          TimerSettingsSection()
           // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
           SpeechSettingsSection()
 

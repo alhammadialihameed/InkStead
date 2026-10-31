@@ -23,7 +23,14 @@ import inkstead, {
   StudyPreset,
   StudyQueue,
   StudyStats,
-  StudySummary
+  StudySession,
+  StudySummary,
+  SubjectTime,
+  TimerSettings,
+  TimerState,
+  TimerStats,
+  TimerTick,
+  FocusRecord
 } from 'libinkstead_ohos.so';
 import { appLibrary, isNativeLibrary } from '../core/CoreBridge';
 
@@ -204,6 +211,36 @@ function normQuiz(q: Quiz): Quiz {
 
 function normResult(r: QuizResult): QuizResult {
   return { quiz: r.quiz, tMs: Number(r.tMs), score: Number(r.score), of: Number(r.of), wrong: r.wrong ?? [] };
+}
+
+export function normTimer(t: TimerState): TimerState {
+  return {
+    phase: t.phase ?? '',
+    running: t.running === true,
+    paused: t.paused === true,
+    endsAtMs: Number(t.endsAtMs),
+    remainingMs: Number(t.remainingMs),
+    elapsedMs: Number(t.elapsedMs),
+    durationMs: Number(t.durationMs),
+    subject: t.subject ?? '',
+    block: Number(t.block),
+    longEvery: Number(t.longEvery),
+    next: t.next ?? '',
+    device: t.device ?? ''
+  };
+}
+
+function normSession(s: StudySession): StudySession {
+  return { subject: s.subject, startMs: Number(s.startMs), minutes: Number(s.minutes), kind: s.kind };
+}
+
+function normFocus(f: FocusRecord | null | undefined): FocusRecord | null {
+  return f === undefined || f === null ? null : { sinceMs: Number(f.sinceMs), dndBefore: optNum(f.dndBefore) };
+}
+
+/** True when the timer pill shows: a phase runs, or one ended and the next waits to start. */
+export function timerVisible(t: TimerState): boolean {
+  return t.running || t.next.length > 0;
 }
 
 /** New, learning and due cards of a deck together. */
@@ -431,5 +468,73 @@ export class Study {
 
   quizHtml(quiz: Quiz, lang: string): string {
     return this.lib.quizHtml(quiz, lang);
+  }
+
+  // The study timer and focus mode (LRN-09, LRN-10)
+
+  timerSettings(): TimerSettings {
+    const t = this.lib.timerSettings();
+    return {
+      focusMin: Number(t.focusMin),
+      shortMin: Number(t.shortMin),
+      longMin: Number(t.longMin),
+      longEvery: Number(t.longEvery),
+      autoContinue: t.autoContinue === true,
+      dailyLine: t.dailyLine === true
+    };
+  }
+
+  timer(nowMs: number): TimerState {
+    return normTimer(this.lib.timer(nowMs));
+  }
+
+  timerStart(phase: string, subject: string, nowMs: number): TimerState {
+    return normTimer(this.lib.timerStart(phase, subject, nowMs));
+  }
+
+  timerPause(nowMs: number): TimerState {
+    return normTimer(this.lib.timerPause(nowMs));
+  }
+
+  timerResume(nowMs: number): TimerState {
+    return normTimer(this.lib.timerResume(nowMs));
+  }
+
+  timerStop(nowMs: number): StudySession | null {
+    const s = this.lib.timerStop(nowMs);
+    return s === undefined || s === null ? null : normSession(s);
+  }
+
+  timerSkip(nowMs: number): TimerState {
+    return normTimer(this.lib.timerSkip(nowMs));
+  }
+
+  timerTick(nowMs: number): TimerTick {
+    const t = this.lib.timerTick(nowMs);
+    return { state: normTimer(t.state), ended: optStr(t.ended) };
+  }
+
+  timerStats(days: number, nowMs: number): TimerStats {
+    const t = this.lib.timerStats(days, nowMs);
+    return {
+      minutesPerDay: nums(t.minutesPerDay),
+      subjects: (t.subjects ?? []).map((x: SubjectTime): SubjectTime => {
+        return { subject: x.subject, minutes: Number(x.minutes), blocks: Number(x.blocks) };
+      }),
+      minutes: Number(t.minutes),
+      blocks: Number(t.blocks)
+    };
+  }
+
+  focusBegin(nowMs: number): void {
+    this.lib.focusBegin(null, nowMs);
+  }
+
+  focusEnd(): FocusRecord | null {
+    return normFocus(this.lib.focusEnd());
+  }
+
+  focusStatus(): FocusRecord | null {
+    return normFocus(this.lib.focusStatus());
   }
 }

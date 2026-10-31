@@ -1,0 +1,152 @@
+{
+  "string": [
+    {
+      "name": "timer_focus",
+      "value": "Focus"
+    },
+    {
+      "name": "timer_short_break",
+      "value": "Short break"
+    },
+    {
+      "name": "timer_long_break",
+      "value": "Long break"
+    },
+    {
+      "name": "timer_stopwatch",
+      "value": "Stopwatch"
+    },
+    {
+      "name": "timer_block_of",
+      "value": "Block %d of %d"
+    },
+    {
+      "name": "timer_paused",
+      "value": "Paused"
+    },
+    {
+      "name": "timer_next",
+      "value": "%s next"
+    },
+    {
+      "name": "timer_start",
+      "value": "Start"
+    },
+    {
+      "name": "timer_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "timer_resume",
+      "value": "Resume"
+    },
+    {
+      "name": "timer_skip",
+      "value": "Skip to the next phase"
+    },
+    {
+      "name": "timer_stop",
+      "value": "Stop timer"
+    },
+    {
+      "name": "timer_block_done",
+      "value": "Focus block done"
+    },
+    {
+      "name": "timer_time_for_break",
+      "value": "Time for a break."
+    },
+    {
+      "name": "timer_break_over",
+      "value": "Break is over"
+    },
+    {
+      "name": "timer_ready_next",
+      "value": "Ready for the next block?"
+    },
+    {
+      "name": "timer_channel_countdown",
+      "value": "Study timer"
+    },
+    {
+      "name": "timer_channel_end",
+      "value": "End of a block or break"
+    },
+    {
+      "name": "timer_study_timer",
+      "value": "Study timer"
+    },
+    {
+      "name": "timer_start_study",
+      "value": "Start study timer"
+    },
+    {
+      "name": "focus_mode",
+      "value": "Focus mode"
+    },
+    {
+      "name": "focus_leave",
+      "value": "Leave focus"
+    },
+    {
+      "name": "focus_show_toolbar",
+      "value": "Show toolbar"
+    },
+    {
+      "name": "timer_settings",
+      "value": "Study timer and focus"
+    },
+    {
+      "name": "timer_set_block",
+      "value": "Study block"
+    },
+    {
+      "name": "timer_set_short",
+      "value": "Short break"
+    },
+    {
+      "name": "timer_set_long",
+      "value": "Long break"
+    },
+    {
+      "name": "timer_set_long_every",
+      "value": "Focus blocks before a long break"
+    },
+    {
+      "name": "timer_set_auto_continue",
+      "value": "Start the next phase by itself"
+    },
+    {
+      "name": "timer_set_daily_line",
+      "value": "Add a line to the daily note"
+    },
+    {
+      "name": "timer_set_focus_with_timer",
+      "value": "Start focus mode with the timer"
+    },
+    {
+      "name": "timer_set_sound",
+      "value": "Sound at the end of a block"
+    },
+    {
+      "name": "timer_set_dnd",
+      "value": "Turn on Do Not Disturb in focus mode"
+    },
+    {
+      "name": "timer_set_dnd_body",
+      "value": "Needs access to Do Not Disturb. Afterwards it is put back as it was."
+    },
+    {
+      "name": "timer_set_pin",
+      "value": "Pin the screen in focus mode"
+    },
+    {
+      "name": "timer_study_time",
+      "value": "Study time"
+    },
+    {
+      "name": "timer_minutes_short",
+      "value": "%d min"
+    }
+  ]
+}

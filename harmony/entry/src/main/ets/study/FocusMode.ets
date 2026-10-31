@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { errorText } from '../core/CoreBridge';
+import { ReminderScheduler } from '../tasks/ReminderScheduler';
+import { Study } from './StudyCore';
+
+/** True while focus mode is on, for the screens. */
+export const FOCUS_KEY: string = 'inkstead.focusMode';
+
+const TAG = 'Inkstead';
+
+/**
+ * Focus mode (LRN-10) on HarmonyOS: the system bars go away, the screen stays on, the editors
+ * hide their bars and panels, and task reminders wait until it ends. The core keeps a record per
+ * device, so focus mode a crash left behind is ended on the next start. HarmonyOS does not let
+ * apps change Do Not Disturb or pin the screen, so those settings are not offered here.
+ */
+export class FocusMode {
+  private static context: common.UIAbilityContext | undefined = undefined;
+
+  static active(): boolean {
+    return AppStorage.get<boolean>(FOCUS_KEY) === true;
+  }
+
+  /** Ends a focus mode that a crash or a kill left behind. */
+  static attach(context: common.UIAbilityContext): void {
+    FocusMode.context = context;
+    if (FocusMode.active()) {
+      return;
+    }
+    try {
+      const study = Study.of(context);
+      if (study.focusStatus() !== null) {
+        study.focusEnd();
+        ReminderScheduler.release(context);
+      }
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'focus restore failed: %{public}s', errorText(e));
+    }
+  }
+
+  static toggle(): void {
+    FocusMode.request(!FocusMode.active());
+  }
+
+  static request(on: boolean): void {
+    const ctx = FocusMode.context;
+    if (ctx === undefined || on === FocusMode.active()) {
+      return;
+    }
+    try {
+      const study = Study.of(ctx);
+      if (on) {
+        study.focusBegin(Date.now());
+        ReminderScheduler.hold(ctx);
+      } else {
+        study.focusEnd();
+        ReminderScheduler.release(ctx);
+      }
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'focus mode failed: %{public}s', errorText(e));
+    }
+    AppStorage.setOrCreate<boolean>(FOCUS_KEY, on);
+    FocusMode.applyWindow(ctx, on);
+  }
+
+  private static applyWindow(context: common.UIAbilityContext, on: boolean): void {
+    window.getLastWindow(context).then((win: window.Window) => {
+      win.setWindowKeepScreenOn(on).catch((e: BusinessError) => {
+        hilog.warn(0x0000, TAG, 'keep screen on failed: %{public}d', e.code);
+      });
+      win.setSpecificSystemBarEnabled('status', !on).catch((e: BusinessError) => {
+        hilog.warn(0x0000, TAG, 'status bar failed: %{public}d', e.code);
+      });
+      win.setSpecificSystemBarEnabled('navigationIndicator', !on).catch((e: BusinessError) => {
+        hilog.warn(0x0000, TAG, 'navigation bar failed: %{public}d', e.code);
+      });
+    }).catch((e: BusinessError) => {
+      hilog.warn(0x0000, TAG, 'focus window failed: %{public}d', e.code);
+    });
+  }
+}
