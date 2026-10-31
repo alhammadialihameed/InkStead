@@ -76,6 +76,9 @@ import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from 
 import { AiPanel } from '../ai/AiPanel';
 import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
 import { HistoryApi } from '../history/HistoryLogic';
+import { CollabCenter } from '../collab/CollabCenter';
+import { lineAt } from '../collab/CollabModel';
+import { PeerAvatars } from '../collab/PeerAvatars';
 
 const RESTYLE_DELAY_MS = 150;
 const INFO_WIDTH = 320;
@@ -255,6 +258,8 @@ export struct MarkdownEditor {
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    // M8: others no longer see this device in the note.
+    CollabCenter.view(null, null);
     RenderService.shared().removeListener(this.renderListener);
     RenderService.shared().clearQueue();
     clearTimeout(this.restyleTimer);
@@ -298,6 +303,8 @@ export struct MarkdownEditor {
     this.live.dark = this.isDark();
     LibraryApi.of(getContext(this)).markOpened(this.notePath);
     SyncCenter.setPosition(this.session.path, undefined);
+    // M8: other people in a shared library see who has the note open, and where the cursor is.
+    CollabCenter.view(this.session.path, null);
     this.refresh(true);
   }
 
@@ -309,6 +316,11 @@ export struct MarkdownEditor {
       Column() {
         this.titleBar()
         Divider().color(this.c().outline)
+        // M8: who else has this note open, and on which line.
+        PeerAvatars({
+          item: this.notePath,
+          lineOf: (offset: number): number => lineAt(this.session.text, offset)
+        })
         Row() {
           Column() {
             if (!this.loaded) {
@@ -657,7 +669,12 @@ export struct MarkdownEditor {
         this.richReady = true;
         this.applyStyledText(this.resumeCaret >= 0 ? this.resumeCaret : this.initialCaret());
       })
-      .onSelectionChange((range: RichEditorRange) => this.onCaretMoved(this.live.map.toText(range.start ?? 0)))
+      .onSelectionChange((range: RichEditorRange) => {
+        const start = this.live.map.toText(range.start ?? 0);
+        this.onCaretMoved(start);
+        // M8: offsets in the note's text, as the other editors use them.
+        CollabCenter.cursor(start, this.live.map.toText(range.end ?? range.start ?? 0));
+      })
       .onAreaChange((oldArea: Area, newArea: Area) => this.onEditorWidth(Number(newArea.width)))
       .id('noteEditor')
   }

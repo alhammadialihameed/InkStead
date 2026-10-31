@@ -33,6 +33,8 @@ import { SpeechCenter } from '../speech/SpeechCenter';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
+import { CollabCenter } from '../collab/CollabCenter';
+import { ShareSheet } from '../collab/ShareSheet';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -54,8 +56,12 @@ struct Index {
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
   @State showSettings: boolean = false;
   @State showSync: boolean = false;
-  /** 'main', 'join' or 'recover' inside Sync and devices. */
+  /** 'main', 'join', 'recover', 'libraries' or 'joinLink' inside Sync and devices. */
   @State syncPage: string = 'main';
+  /** M8: the share sheet of the open library (CollabCenter.openShareSheet). */
+  @State shareSheet: boolean = false;
+  @StorageProp('inkstead.shareSheet') @Watch('onShareSheet') shareSheetRequest: number = 0;
+  @StorageProp('inkstead.librarySwitched') @Watch('libraryReplaced') librarySwitched: number = 0;
   /** Settings › Backup (M8), and 'main' or 'restore' inside it. */
   @State showBackup: boolean = false;
   @State backupPage: string = 'main';
@@ -127,6 +133,14 @@ struct Index {
     this.showBackup = false;
     this.showEncryption = false;
     this.showSwitcher = false;
+    if (out.joinLink.length > 0) {
+      // M8: an inkstead://join link opens "Join with a link" with it filled in.
+      this.closeEditors();
+      CollabCenter.setPendingLink(out.joinLink);
+      this.syncPage = 'joinLink';
+      this.showSync = true;
+      return;
+    }
     if (out.item === undefined && out.place.length === 0) {
       return;
     }
@@ -179,7 +193,9 @@ struct Index {
       return true;
     }
     if (this.showSync) {
-      if (this.syncPage !== 'main') {
+      if (this.syncPage === 'joinLink') {
+        this.syncPage = 'libraries';
+      } else if (this.syncPage !== 'main') {
         this.syncPage = 'main';
       } else {
         this.showSync = false;
@@ -248,6 +264,21 @@ struct Index {
         .position({ bottom: 0 })
       }
 
+      // One sheet per component: the share sheet has its own carrier.
+      Column()
+        .width(1)
+        .height(1)
+        .hitTestBehavior(HitTestMode.None)
+        .position({ x: 0, y: 0 })
+        .bindSheet($$this.shareSheet, this.shareSheetContent(), {
+          height: SheetSize.LARGE,
+          dragBar: true,
+          backgroundColor: inkColors(this.colorMode).surface,
+          onDisappear: () => {
+            this.shareSheet = false;
+          }
+        })
+
       if (this.showSwitcher) {
         QuickSwitcher({
           onOpenItem: (item: LibraryItem) => {
@@ -288,6 +319,25 @@ struct Index {
         this.askPairing = false;
       }
     })
+  }
+
+  @Builder
+  shareSheetContent() {
+    Column() {
+      if (this.shareSheet) {
+        ShareSheet({
+          onClose: () => {
+            this.shareSheet = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  onShareSheet(): void {
+    this.shareSheet = true;
   }
 
   @Builder
@@ -453,8 +503,8 @@ struct Index {
     this.showSync = true;
   }
 
-  /** A joined or recovered library replaced the old one: start over at its root. */
-  private libraryReplaced(): void {
+  /** A joined, recovered or (M8) switched library replaced the old one: start over at its root. */
+  libraryReplaced(): void {
     this.noteHistory = [];
     this.openNote = '';
     this.openNotebook = '';

@@ -1,0 +1,292 @@
+{
+  "string": [
+    {
+      "name": "collab_group",
+      "value": "Shared libraries"
+    },
+    {
+      "name": "collab_libraries",
+      "value": "Libraries"
+    },
+    {
+      "name": "collab_libraries_hint",
+      "value": "Your library and the ones shared with you"
+    },
+    {
+      "name": "collab_libraries_body",
+      "value": "Tap a library to open it. Nothing is moved: each library stays in its own folder on this device."
+    },
+    {
+      "name": "collab_my_library",
+      "value": "My library"
+    },
+    {
+      "name": "collab_shared_with_you",
+      "value": "Shared with you"
+    },
+    {
+      "name": "collab_library_open",
+      "value": "Open now"
+    },
+    {
+      "name": "collab_join_entry",
+      "value": "Join with a link"
+    },
+    {
+      "name": "collab_join_entry_body",
+      "value": "Open a library someone invited you to"
+    },
+    {
+      "name": "collab_share_entry",
+      "value": "Share library…"
+    },
+    {
+      "name": "collab_share_entry_body",
+      "value": "Invite people and see who has access"
+    },
+    {
+      "name": "collab_share_title",
+      "value": "Share library"
+    },
+    {
+      "name": "collab_needs_sync",
+      "value": "Sharing a library needs sync with a server. Turn on sync with your own server first."
+    },
+    {
+      "name": "collab_your_name",
+      "value": "Your name"
+    },
+    {
+      "name": "collab_your_name_hint",
+      "value": "The name others see"
+    },
+    {
+      "name": "collab_save_name",
+      "value": "Save name"
+    },
+    {
+      "name": "collab_name_saved",
+      "value": "Name saved"
+    },
+    {
+      "name": "collab_members",
+      "value": "People"
+    },
+    {
+      "name": "collab_you",
+      "value": "you"
+    },
+    {
+      "name": "collab_member_menu",
+      "value": "Options for %s"
+    },
+    {
+      "name": "collab_change_role",
+      "value": "Change role"
+    },
+    {
+      "name": "collab_role_owner",
+      "value": "Owner"
+    },
+    {
+      "name": "collab_role_admin",
+      "value": "Admin"
+    },
+    {
+      "name": "collab_role_editor",
+      "value": "Can edit"
+    },
+    {
+      "name": "collab_role_reader",
+      "value": "Can view"
+    },
+    {
+      "name": "collab_role_title",
+      "value": "Change the role of %s?"
+    },
+    {
+      "name": "collab_role_body",
+      "value": "New role: %s."
+    },
+    {
+      "name": "collab_change",
+      "value": "Change"
+    },
+    {
+      "name": "collab_remove",
+      "value": "Remove from library"
+    },
+    {
+      "name": "collab_remove_title",
+      "value": "Remove %s?"
+    },
+    {
+      "name": "collab_remove_body",
+      "value": "They no longer get changes, and everyone else gets a new library key. What they already have stays on their devices."
+    },
+    {
+      "name": "collab_removed",
+      "value": "%s was removed"
+    },
+    {
+      "name": "collab_requests",
+      "value": "Waiting to join"
+    },
+    {
+      "name": "collab_request_wants",
+      "value": "Asks to join · %s"
+    },
+    {
+      "name": "collab_request_compare",
+      "value": "Check that they see the same code:"
+    },
+    {
+      "name": "collab_accept",
+      "value": "Accept"
+    },
+    {
+      "name": "collab_decline",
+      "value": "Decline"
+    },
+    {
+      "name": "collab_accepted",
+      "value": "%s can now open the library"
+    },
+    {
+      "name": "collab_invite_title",
+      "value": "Invite people"
+    },
+    {
+      "name": "collab_invite_role",
+      "value": "They can"
+    },
+    {
+      "name": "collab_ask_first",
+      "value": "Ask me before someone joins"
+    },
+    {
+      "name": "collab_ask_first_hint",
+      "value": "You compare a 6-digit code and let them in."
+    },
+    {
+      "name": "collab_create_invite",
+      "value": "Create invite link"
+    },
+    {
+      "name": "collab_copy",
+      "value": "Copy"
+    },
+    {
+      "name": "collab_share",
+      "value": "Share"
+    },
+    {
+      "name": "collab_copied",
+      "value": "Link copied"
+    },
+    {
+      "name": "collab_link_note",
+      "value": "Anyone with this link can ask to join. Send it only to the people you mean."
+    },
+    {
+      "name": "collab_open_invites",
+      "value": "Open invites"
+    },
+    {
+      "name": "collab_invite_asks",
+      "value": "You let each person in"
+    },
+    {
+      "name": "collab_invite_open",
+      "value": "People join without asking"
+    },
+    {
+      "name": "collab_revoke",
+      "value": "Revoke"
+    },
+    {
+      "name": "collab_revoked",
+      "value": "Invite revoked"
+    },
+    {
+      "name": "collab_reader_note",
+      "value": "Only owners and admins can invite people."
+    },
+    {
+      "name": "collab_failed",
+      "value": "That didn't work: %s"
+    },
+    {
+      "name": "collab_join_title",
+      "value": "Join a library"
+    },
+    {
+      "name": "collab_join_body",
+      "value": "Paste the invite link someone sent you, or open the link on this device."
+    },
+    {
+      "name": "collab_join_link",
+      "value": "Invite link"
+    },
+    {
+      "name": "collab_join_library",
+      "value": "Library: %s"
+    },
+    {
+      "name": "collab_join_not_link",
+      "value": "This is not an invite link."
+    },
+    {
+      "name": "collab_join_note",
+      "value": "The library comes into a folder of its own. Your library stays as it is."
+    },
+    {
+      "name": "collab_join_button",
+      "value": "Ask to join"
+    },
+    {
+      "name": "collab_join_check_title",
+      "value": "Check the code"
+    },
+    {
+      "name": "collab_join_check_body",
+      "value": "The person who invited you sees the same code. Tell them it matches."
+    },
+    {
+      "name": "collab_join_waiting",
+      "value": "Waiting to be let in…"
+    },
+    {
+      "name": "collab_joined",
+      "value": "You joined %s"
+    },
+    {
+      "name": "collab_share_item_menu",
+      "value": "Share with people…"
+    },
+    {
+      "name": "collab_share_item_title",
+      "value": "Share “%s” with people?"
+    },
+    {
+      "name": "collab_share_item_body",
+      "value": "It becomes a library of its own that you can invite people to, and moves to the trash here."
+    },
+    {
+      "name": "collab_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "collab_share_item_button",
+      "value": "Share"
+    },
+    {
+      "name": "collab_sharing",
+      "value": "Making the shared library…"
+    },
+    {
+      "name": "collab_here_line",
+      "value": "%1$s is here, line %2$d"
+    }
+  ]
+}

@@ -23,7 +23,7 @@ import { CloudJoinCard } from './TransportViews';
 
 /** A labelled text field in the style of the settings cards. */
 @Component
-struct SyncField {
+export struct SyncField {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop label: ResourceStr = '';
   @Prop placeholder: ResourceStr = '';

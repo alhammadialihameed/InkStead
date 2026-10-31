@@ -17,6 +17,7 @@ export class DeviceSettings {
   private static fingerMode: FingerDrawing = 'auto';
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
+  private static homeDir: string = '';
   private static device: string = '';
   private static dismissedHandoff: number = 0;
   private static lan: boolean = true;
@@ -29,6 +30,7 @@ export class DeviceSettings {
       DeviceSettings.fingerMode = mode === 'always' || mode === 'never' ? mode as FingerDrawing : 'auto';
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
+      DeviceSettings.homeDir = store.getSync('library.home', '') as string;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
       DeviceSettings.dismissedHandoff = store.getSync('sync.handoffDismissedAt', 0) as number;
       DeviceSettings.lan = store.getSync('sync.lanEnabled', true) as boolean;
@@ -80,6 +82,19 @@ export class DeviceSettings {
   static setLibraryPath(path: string): void {
     DeviceSettings.libraryDir = path;
     DeviceSettings.write('library.path', path);
+  }
+
+  /**
+   * The folder of this person's own library ("My library", M8), '' until a shared library was
+   * opened; libraryPath() then names the shared one.
+   */
+  static homeLibraryPath(): string {
+    return DeviceSettings.homeDir;
+  }
+
+  static setHomeLibraryPath(path: string): void {
+    DeviceSettings.homeDir = path;
+    DeviceSettings.write('library.home', path);
   }
 
   /** This install's device id for the core, '' until the first native open. */

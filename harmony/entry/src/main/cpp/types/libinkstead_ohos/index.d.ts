@@ -388,8 +388,11 @@ export interface TextEdit {
   text: string;
 }
 
-/** 'tree' (refresh lists), 'document' (content of path changed), 'status', 'settings', 'handoff'. */
-export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff';
+/**
+ * 'tree' (refresh lists), 'document' (content of path changed), 'status', 'settings', 'handoff'; M8:
+ * 'presence' (read peers()) and 'members' (read members() and joinRequests()).
+ */
+export type ChangeKind = 'tree' | 'document' | 'status' | 'settings' | 'handoff' | 'presence' | 'members';
 
 export interface LibraryChange {
   kind: ChangeKind;
@@ -598,7 +601,7 @@ export const noteProperties: (text: string) => NoteProperty[];
  * Opens the library with the device's secret keys in `appDataDir` (app-private, never inside
  * the library). Creates the library when it is missing.
  */
-export const openLibraryWith: (path: string, appDataDir: string, deviceId: string) => InkLibrary;
+export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
 /**
  * New device: starts joining with a QR payload or the typed code (with `serverUrl`). The device
  * keys go to `appDataDir`, as with openLibraryWith. Resolves once this device's keys are sent;
@@ -2427,3 +2430,128 @@ export interface InkLibrary {
   checkpointNote(path: string): boolean;
 }
 // --- end M8 version history ---
+
+// --- M8 real-time collaboration (docs/collaboration.md) ---
+
+export type MemberRole = 'owner' | 'admin' | 'editor' | 'reader';
+
+export interface Member {
+  personId: string;
+  name: string;
+  /** ARGB. */
+  color: number;
+  role: MemberRole;
+  thisPerson: boolean;
+  online: boolean;
+}
+
+export interface Invite {
+  id: string;
+  /** The link to send; empty when this device doesn't know it. */
+  link: string;
+  role: MemberRole;
+  expiresMs: number;
+  maxUses: number;
+  uses: number;
+  confirm: boolean;
+}
+
+export interface JoinRequest {
+  id: string;
+  name: string;
+  platform: string;
+  role: MemberRole;
+  /** 6 digits; the person who asks sees the same. */
+  confirmCode: string;
+  createdMs: number;
+}
+
+export interface InviteLink {
+  serverUrl: string;
+  libraryName: string;
+}
+
+export interface LibraryFolder {
+  path: string;
+  id: string;
+  name: string;
+}
+
+/** UTF-16 offsets. */
+export interface CursorRange {
+  anchor: number;
+  head: number;
+}
+
+/** Page coordinates. */
+export interface PagePoint {
+  x: number;
+  y: number;
+}
+
+export interface LiveStroke {
+  /** ARGB. */
+  color: number;
+  width: number;
+  /** x, y, pressure, x, y, pressure, ... */
+  points: number[];
+}
+
+export interface Peer {
+  personId: string;
+  name: string;
+  color: number;
+  item: string | null;
+  page: string | null;
+  cursor: CursorRange | null;
+  pointer: PagePoint | null;
+  tool: string;
+  stroke: LiveStroke | null;
+  lastSeenMs: number;
+}
+
+/** A pending join with an invite link (a napi class; the stub implements it too). */
+export interface InviteJoin {
+  confirmCode(): string;
+  libraryName(): string;
+  role(): MemberRole;
+  /** The library once the other person said yes, or null after timeoutMs. */
+  wait(timeoutMs: number): Promise<InkLibrary | null>;
+  cancel(): void;
+}
+
+export const parseInviteLink: (link: string) => InviteLink | null;
+export const librariesIn: (dir: string) => LibraryFolder[];
+export const startInviteJoin: (link: string, targetDir: string, appDataDir: string, personName: string,
+  deviceName: string, platform: string) => Promise<InviteJoin>;
+
+export interface InkLibrary {
+  isShared(): boolean;
+  displayName(): string;
+  setDisplayName(name: string): void;
+  members(): Member[];
+  myRole(): MemberRole | null;
+  refreshMembers(): Promise<void>;
+  createInvite(role: MemberRole, confirm: boolean, validHours: number, maxUses: number): Promise<Invite>;
+  invites(): Promise<Invite[]>;
+  revokeInvite(id: string): Promise<void>;
+  joinRequests(): JoinRequest[];
+  checkJoinRequests(): Promise<void>;
+  answerJoinRequest(id: string, accept: boolean): Promise<void>;
+  setMemberRole(personId: string, role: MemberRole): Promise<void>;
+  /** Gives everyone else a new library key. */
+  removeMember(personId: string): Promise<void>;
+  /** A new library from a folder or note in the empty folder targetDir; the item goes to the trash. */
+  shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary>;
+  presenceView(item: string | null, page: string | null): void;
+  presenceCursor(cursor: CursorRange | null): void;
+  presencePointer(point: PagePoint | null, tool: string | null): void;
+  presenceStrokeBegin(color: number, width: number): void;
+  /** Every sample may be passed: x, y, pressure, ... */
+  presenceStrokePoints(points: number[]): void;
+  presenceStrokeEnd(): void;
+  presenceLeave(): void;
+  setPresenceVisible(visible: boolean): void;
+  peers(): Peer[];
+}
+// --- end M8 real-time collaboration ---
