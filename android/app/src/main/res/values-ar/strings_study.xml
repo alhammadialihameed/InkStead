@@ -259,6 +259,7 @@
     <string name="study_quiz_time_note">يستمر الوقت إذا غادرت التطبيق، كما في امتحان حقيقي.</string>
     <string name="study_quiz_start">ابدأ</string>
     <string name="study_quiz_too_few">في هذه المجموعة بطاقات أقل من اللازم لاختبار.</string>
+    <string name="study_quiz_no_hard">لا توجد بطاقات صعبة في هذه المجموعة بعد.</string>
     <string name="study_quiz_true">صح</string>
     <string name="study_quiz_false">خطأ</string>
     <string name="study_quiz_your_answer">جوابك</string>
@@ -273,6 +274,10 @@
     <string name="study_quiz_answered_wrong">إجابات خاطئة</string>
     <string name="study_quiz_practice_mistakes">تمرّن على الأخطاء</string>
     <string name="study_quiz_export">تصدير بصيغة HTML</string>
+    <string name="study_quiz_stop_title">إيقاف الاختبار؟</string>
+    <string name="study_quiz_stop_body">لن تُحفظ إجاباتك حتى الآن.</string>
+    <string name="study_quiz_stop">إيقاف</string>
+    <string name="study_quiz_keep_going">متابعة</string>
     <plurals name="study_quiz_count">
         <item quantity="zero">%d سؤال</item>
         <item quantity="one">سؤال واحد</item>

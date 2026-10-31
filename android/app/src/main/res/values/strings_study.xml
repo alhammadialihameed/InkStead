@@ -203,6 +203,7 @@
     <string name="study_quiz_time_note">The time keeps running when you leave the app, as in a real exam.</string>
     <string name="study_quiz_start">Start</string>
     <string name="study_quiz_too_few">This deck has too few cards for a quiz.</string>
+    <string name="study_quiz_no_hard">No hard cards in this deck yet.</string>
     <string name="study_quiz_true">True</string>
     <string name="study_quiz_false">False</string>
     <string name="study_quiz_your_answer">Your answer</string>
@@ -217,6 +218,10 @@
     <string name="study_quiz_answered_wrong">Answered wrong</string>
     <string name="study_quiz_practice_mistakes">Practice mistakes</string>
     <string name="study_quiz_export">Export as HTML</string>
+    <string name="study_quiz_stop_title">Stop the quiz?</string>
+    <string name="study_quiz_stop_body">Your answers so far are not saved.</string>
+    <string name="study_quiz_stop">Stop</string>
+    <string name="study_quiz_keep_going">Keep going</string>
     <plurals name="study_quiz_count">
         <item quantity="one">%d question</item>
         <item quantity="other">%d questions</item>

@@ -3,6 +3,7 @@
 package org.inkstead.app.study
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -134,6 +136,7 @@ fun QuizSetupDialog(
     var picking by remember { mutableStateOf(false) }
     val allDecks = stringResource(R.string.study_all_decks)
     val tooFew = stringResource(R.string.study_quiz_too_few)
+    val noHard = stringResource(R.string.study_quiz_no_hard)
 
     LaunchedEffect(repository) {
         files = runCatching { repository.io { itemsWithTag("quiz") } }.getOrDefault(emptyList())
@@ -156,7 +159,7 @@ fun QuizSetupDialog(
                     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(COUNTS_AS_REVIEW, countsAsReview) }
                     onStart(quiz, countsAsReview)
                 }
-            }.onFailure { message = it.message ?: tooFew }
+            }.onFailure { message = if (s.hardOnly) noHard else tooFew }
         }
     }
 
@@ -409,6 +412,10 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     // Image embeds of a quiz file sit next to it.
     val notePath = if (model.quiz.isDeck) "" else model.quiz.source
+    // Back is easy to press by accident; answers given so far would be lost.
+    var stopping by remember { mutableStateOf(false) }
+    val close = { if (!model.finished && model.answers.isNotEmpty()) stopping = true else onClose() }
+    BackHandler(onBack = close)
 
     if (model.quiz.timeLimit > 0 && !model.finished) {
         LaunchedEffect(model) {
@@ -439,7 +446,7 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3),
         ) {
-            KbIconButton(R.drawable.ic_close, stringResource(R.string.study_close), tag = "quizClose", onClick = onClose)
+            KbIconButton(R.drawable.ic_close, stringResource(R.string.study_close), tag = "quizClose", onClick = close)
             Column(Modifier.weight(1f).padding(start = Spacing.s1)) {
                 Text(stringResource(R.string.study_quiz), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
                 val title = when {
@@ -490,6 +497,15 @@ private fun QuizRun(repository: InkRepository, quiz: QuizInfo, countsAsReview: B
                 }
             }
         }
+    }
+    if (stopping) {
+        AlertDialog(
+            onDismissRequest = { stopping = false },
+            title = { Text(stringResource(R.string.study_quiz_stop_title)) },
+            text = { Text(stringResource(R.string.study_quiz_stop_body)) },
+            confirmButton = { TextButton(onClick = onClose, modifier = Modifier.testTag("quizStop")) { Text(stringResource(R.string.study_quiz_stop)) } },
+            dismissButton = { TextButton(onClick = { stopping = false }) { Text(stringResource(R.string.study_quiz_keep_going)) } },
+        )
     }
 }
 
@@ -626,7 +642,7 @@ private fun MatchCell(
             .padding(Spacing.s3)
             .testTag(tag),
     ) {
-        CardSide(text, notePath, repository, prominent = false)
+        CardSide(text, notePath, repository, prominent = false, cloze = "[...]" in text)
     }
 }
 

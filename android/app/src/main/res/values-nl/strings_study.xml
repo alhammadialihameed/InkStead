@@ -203,6 +203,7 @@
     <string name="study_quiz_time_note">De tijd loopt door als je de app verlaat, net als bij een echt examen.</string>
     <string name="study_quiz_start">Beginnen</string>
     <string name="study_quiz_too_few">Dit deck heeft te weinig kaarten voor een quiz.</string>
+    <string name="study_quiz_no_hard">Nog geen moeilijke kaarten in dit deck.</string>
     <string name="study_quiz_true">Waar</string>
     <string name="study_quiz_false">Onwaar</string>
     <string name="study_quiz_your_answer">Je antwoord</string>
@@ -217,6 +218,10 @@
     <string name="study_quiz_answered_wrong">Fout beantwoord</string>
     <string name="study_quiz_practice_mistakes">Fouten oefenen</string>
     <string name="study_quiz_export">Exporteren als HTML</string>
+    <string name="study_quiz_stop_title">Quiz stoppen?</string>
+    <string name="study_quiz_stop_body">Je antwoorden tot nu toe worden niet bewaard.</string>
+    <string name="study_quiz_stop">Stoppen</string>
+    <string name="study_quiz_keep_going">Doorgaan</string>
     <plurals name="study_quiz_count">
         <item quantity="one">%d vraag</item>
         <item quantity="other">%d vragen</item>
