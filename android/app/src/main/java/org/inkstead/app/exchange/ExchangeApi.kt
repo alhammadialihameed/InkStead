@@ -20,9 +20,14 @@ enum class ExportFormat {
     }
 }
 
-enum class ImportSource { Inkstead, Obsidian, Folder }
+enum class ImportSource { Inkstead, Obsidian, Folder, Evernote, OneNote }
 
-enum class ImportIssueKind { UnsafePath, Encrypted, Unreadable, AppSettings, Trash, UnresolvedLink }
+enum class ImportIssueKind {
+    UnsafePath, Encrypted, Unreadable, AppSettings, Trash, UnresolvedLink,
+
+    // From other note apps (ORG-19).
+    EncryptedText, MissingAttachment, Unsupported, AppLink,
+}
 
 data class ImportIssue(
     val kind: ImportIssueKind,
@@ -57,6 +62,9 @@ interface ExchangeSupport {
     fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport
 
     fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport
+
+    /** An Evernote `.enex` or a OneNote `.mht` as a new folder of notes (ORG-19). */
+    fun importAppExport(library: InkLibraryHandle, path: String, parent: String): ImportReport
 }
 
 /**
@@ -92,6 +100,10 @@ data class ImportFinding(val id: String, val count: Int, val entries: List<Strin
             of(ImportIssueKind.UnsafePath).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("unsafe", it.size, it.map(ImportIssue::path)) }
             of(ImportIssueKind.Encrypted).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("encrypted", it.size, it.map(ImportIssue::path)) }
             of(ImportIssueKind.Unreadable).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("unreadable", it.size, it.map(ImportIssue::path)) }
+            of(ImportIssueKind.EncryptedText).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("encryptedText", it.size, it.map(ImportIssue::path)) }
+            of(ImportIssueKind.MissingAttachment).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("missing", it.size, it.map(ImportIssue::path)) }
+            of(ImportIssueKind.Unsupported).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("unsupported", it.size, it.map { i -> "${i.path}: ${i.detail}" }) }
+            of(ImportIssueKind.AppLink).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("appLinks", it.size, it.map { i -> "${i.path}: ${i.detail}" }) }
             of(ImportIssueKind.AppSettings).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("settings", it.size, it.map(ImportIssue::path)) }
             of(ImportIssueKind.Trash).takeIf { it.isNotEmpty() }?.let { out += ImportFinding("trash", it.size, emptyList()) }
             if (report.plugins.isNotEmpty()) out += ImportFinding("plugins", report.plugins.size, report.plugins)

@@ -96,6 +96,7 @@ class Exchange internal constructor(
     var report by mutableStateOf<ImportReport?>(null)
     internal var pickArchive: () -> Unit = {}
     internal var pickVault: () -> Unit = {}
+    internal var pickAppExport: () -> Unit = {}
     internal var parent = ""
 
     private val support get() = ExchangeBridge.support
@@ -129,7 +130,15 @@ class Exchange internal constructor(
         pickVault()
     }
 
-    internal fun run(copy: (File) -> File, isFolder: Boolean) {
+    /** An Evernote `.enex` or a OneNote `.mht`; the core tells them apart by name (ORG-19). */
+    fun importAppExport(folder: String) {
+        parent = folder
+        pickAppExport()
+    }
+
+    internal enum class Kind { Archive, Folder, AppExport }
+
+    internal fun run(copy: (File) -> File, kind: Kind) {
         val support = support ?: return
         val parent = parent
         busy = R.string.ex_importing
@@ -139,10 +148,10 @@ class Exchange internal constructor(
                     val dir = File(context.cacheDir, "import/${System.nanoTime()}").apply { mkdirs() }
                     try {
                         val source = copy(dir)
-                        if (isFolder) {
-                            support.importFolder(repository.library, source.absolutePath, parent)
-                        } else {
-                            support.importArchive(repository.library, source.absolutePath, parent)
+                        when (kind) {
+                            Kind.Folder -> support.importFolder(repository.library, source.absolutePath, parent)
+                            Kind.Archive -> support.importArchive(repository.library, source.absolutePath, parent)
+                            Kind.AppExport -> support.importAppExport(repository.library, source.absolutePath, parent)
                         }
                     } finally {
                         dir.deleteRecursively()
@@ -165,13 +174,18 @@ fun rememberExchange(repository: InkRepository, snackbar: SnackbarHostState): Ex
     val scope = rememberCoroutineScope()
     val exchange = remember(repository) { Exchange(context.applicationContext, repository, scope, snackbar) }
     val archive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) exchange.run({ dir -> copyDocument(context, uri, dir) }, isFolder = false)
+        if (uri != null) exchange.run({ dir -> copyDocument(context, uri, dir) }, Exchange.Kind.Archive)
+    }
+    // .enex and .mht have no MIME type Android knows, so any file can be picked.
+    val appExport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) exchange.run({ dir -> copyDocument(context, uri, dir) }, Exchange.Kind.AppExport)
     }
     val vault = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) exchange.run({ dir -> copyTree(context, uri, dir) }, isFolder = true)
+        if (uri != null) exchange.run({ dir -> copyTree(context, uri, dir) }, Exchange.Kind.Folder)
     }
     exchange.pickArchive = { archive.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
     exchange.pickVault = { vault.launch(null) }
+    exchange.pickAppExport = { appExport.launch(arrayOf("*/*")) }
     return if (ExchangeBridge.support != null) exchange else null
 }
 
@@ -258,6 +272,8 @@ fun ImportReportSheet(report: ImportReport, onDismiss: () -> Unit, onShow: () ->
                         ImportSource.Obsidian -> R.string.ex_report_from_obsidian
                         ImportSource.Inkstead -> R.string.ex_report_from_inkstead
                         ImportSource.Folder -> R.string.ex_report_from_folder
+                        ImportSource.Evernote -> R.string.ex_report_from_evernote
+                        ImportSource.OneNote -> R.string.ex_report_from_onenote
                     }
                     Text(stringResource(subtitle, isolate(report.folder)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 }
@@ -362,6 +378,10 @@ private fun findingText(context: Context, finding: ImportFinding, report: Import
         "unreadable" -> context.getString(R.string.ex_finding_unreadable, n) to context.getString(R.string.ex_finding_unreadable_detail)
         "settings" -> context.getString(R.string.ex_finding_settings) to context.getString(R.string.ex_finding_settings_detail)
         "trash" -> context.getString(R.string.ex_finding_trash) to context.getString(R.string.ex_finding_trash_detail)
+        "encryptedText" -> context.getString(R.string.ex_finding_encrypted_text, n) to context.getString(R.string.ex_finding_encrypted_text_detail)
+        "missing" -> context.getString(R.string.ex_finding_missing, n) to context.getString(R.string.ex_finding_missing_detail)
+        "unsupported" -> context.getString(R.string.ex_finding_unsupported, n) to context.getString(R.string.ex_finding_unsupported_detail)
+        "appLinks" -> context.getString(R.string.ex_finding_app_links, n) to context.getString(R.string.ex_finding_app_links_detail)
         else -> context.getString(R.string.ex_finding_plugins) to
             context.getString(R.string.ex_finding_plugins_detail, report.plugins.joinToString(", "))
     }

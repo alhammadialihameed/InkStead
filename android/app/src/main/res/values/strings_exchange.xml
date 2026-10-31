@@ -42,4 +42,21 @@
     <string name="ex_finding_trash_detail">Notes you deleted in Obsidian stay deleted.</string>
     <string name="ex_finding_plugins">Plugins Inkstead does not run</string>
     <string name="ex_finding_plugins_detail">%1$s. Their blocks show as plain text or code.</string>
+    <!-- ORG-19: other note apps. -->
+    <string name="ex_import_apps">From another app</string>
+    <string name="ex_import_evernote_hint">Export a notebook as .enex</string>
+    <string name="ex_import_onenote_hint">Save a page as a single file web page (.mht)</string>
+    <string name="ex_import_niman_hint">Pick its folder of Markdown notes</string>
+    <string name="ex_import_noteful_hint">Export notebooks as PDF</string>
+    <string name="ex_import_starnote_hint">Export notes as PDF</string>
+    <string name="ex_report_from_evernote">Imported from Evernote into the folder %1$s.</string>
+    <string name="ex_report_from_onenote">Imported from OneNote into the folder %1$s.</string>
+    <string name="ex_finding_encrypted_text">Encrypted text left out: %1$d</string>
+    <string name="ex_finding_encrypted_text_detail">Decrypt the text in Evernote and export the note again to bring it over.</string>
+    <string name="ex_finding_missing">Pictures or files missing from the export: %1$d</string>
+    <string name="ex_finding_missing_detail">The note showed them, but the export did not contain them.</string>
+    <string name="ex_finding_unsupported">Embedded content left out: %1$d</string>
+    <string name="ex_finding_unsupported_detail">Frames and embedded objects do not come over. The rest of the note does.</string>
+    <string name="ex_finding_app_links">Links to notes outside the export: %1$d</string>
+    <string name="ex_finding_app_links_detail">They still open the other app. Export those notes too to link them here.</string>
 </resources>

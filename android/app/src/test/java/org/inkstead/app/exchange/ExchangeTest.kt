@@ -53,6 +53,20 @@ class ExchangeTest {
     }
 
     @Test
+    fun findingsOfAnImportFromAnotherApp() {
+        val issues = listOf(
+            ImportIssue(ImportIssueKind.AppLink, "Travel/List.md", "Old note"),
+            ImportIssue(ImportIssueKind.EncryptedText, "Travel/List.md", ""),
+            ImportIssue(ImportIssueKind.Unsupported, "Travel/Map.md", "iframe"),
+            ImportIssue(ImportIssueKind.MissingAttachment, "Travel/Map.md", ""),
+        )
+        val list = ImportFinding.list(report(issues))
+        assertEquals(listOf("encryptedText", "missing", "unsupported", "appLinks"), list.map { it.id })
+        assertEquals(listOf("Travel/Map.md: iframe"), list[2].entries)
+        assertEquals(listOf("Travel/List.md: Old note"), list[3].entries)
+    }
+
+    @Test
     fun noNativeAdapterWithoutTheCore() {
         assertEquals(null, ExchangeBridge.load("org.inkstead.app.core.Missing"))
     }
