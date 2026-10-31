@@ -260,6 +260,12 @@ fun ReviewSessionDialog(
     onDismiss: () -> Unit,
     onOpen: (String, Int) -> Unit,
 ) {
+    FullScreenDialog(onDismiss) { ReviewSession(repository, request, onDismiss, onOpen) }
+}
+
+/** A dialog over the whole screen, system bars included; [content] pads itself for the bars. */
+@Composable
+internal fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -276,7 +282,7 @@ fun ReviewSessionDialog(
                 }
             }
         }
-        ReviewSession(repository, request, onDismiss, onOpen)
+        content()
     }
 }
 

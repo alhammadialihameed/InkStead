@@ -96,6 +96,35 @@
     <string name="study_flashcard">Flashcard</string>
     <string name="study_counts">%1$d new, %2$d learning, %3$d due</string>
     <string name="study_deck_done">All done today</string>
+    <string name="study_make_flashcard">Make flashcard</string>
+    <string name="study_occlusion_card">Occlusion card</string>
+    <string name="study_new_flashcard">New flashcard</string>
+    <string name="study_quick_mode">Quick mode</string>
+    <string name="study_question_from_lasso">Question, from your lasso</string>
+    <string name="study_lasso_question">Lasso the question on the page</string>
+    <string name="study_answer">Answer</string>
+    <string name="study_select_on_page">Select on page</string>
+    <string name="study_type">Type</string>
+    <string name="study_write">Write</string>
+    <string name="study_lasso_answer">Lasso the answer on any page</string>
+    <string name="study_deck">Deck</string>
+    <string name="study_notebook_deck">This notebook\'s deck</string>
+    <string name="study_direction">Direction</string>
+    <string name="study_one_way">One way</string>
+    <string name="study_quick_hint">Next lasso is a question, then its answer</string>
+    <string name="study_save_card">Save card</string>
+    <string name="study_save_two">Save 2 cards</string>
+    <string name="study_lasso_a_question">Lasso a question</string>
+    <string name="study_now_answer">Now lasso its answer</string>
+    <string name="study_saved">Flashcard saved</string>
+    <string name="study_nothing_selected">Nothing selected</string>
+    <string name="study_occlusion_hint">Drag over the parts to hide. Each shape is a card.</string>
+    <string name="study_hide_all">Hide all, guess one</string>
+    <string name="study_hide_one">Hide one, guess one</string>
+    <string name="study_label">Label (the answer)</string>
+    <string name="study_update_source">Update from source</string>
+    <string name="study_delete_shape">Delete shape %s</string>
+    <string name="study_card_failed">Could not save the card</string>
     <string name="study_goal_done">%1$d of %2$d cards done</string>
     <string name="study_heat_label">Studied on %1$d of %2$d days</string>
     <string name="study_note_cards">Cards from this note</string>
@@ -122,6 +151,30 @@
     <plurals name="study_cards_waiting">
         <item quantity="one">%d card is waiting</item>
         <item quantity="other">%d cards are waiting</item>
+    </plurals>
+    <plurals name="study_made">
+        <item quantity="one">%d made</item>
+        <item quantity="other">%d made</item>
+    </plurals>
+    <plurals name="study_cards_made">
+        <item quantity="one">%d card made</item>
+        <item quantity="other">%d cards made</item>
+    </plurals>
+    <plurals name="study_save_n">
+        <item quantity="one">Save %d card</item>
+        <item quantity="other">Save %d cards</item>
+    </plurals>
+    <plurals name="study_occlusion_saved">
+        <item quantity="one">%d occlusion card saved</item>
+        <item quantity="other">%d occlusion cards saved</item>
+    </plurals>
+    <plurals name="study_from_tape">
+        <item quantity="one">Make %d occlusion card from tape</item>
+        <item quantity="other">Make %d occlusion cards from tape</item>
+    </plurals>
+    <plurals name="study_page_cards">
+        <item quantity="one">%d card from this page</item>
+        <item quantity="other">%d cards from this page</item>
     </plurals>
     <plurals name="study_seen">
         <item quantity="one">Seen %1$d time · last %2$s</item>
