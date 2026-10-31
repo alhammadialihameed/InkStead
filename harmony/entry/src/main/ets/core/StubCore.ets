@@ -13,6 +13,8 @@ import {
   InkLibrary,
   InkNote,
   InkNotebook,
+  NoteVersion,
+  DiffSpan,
   InkPage,
   InkPoint,
   JoinPending,
@@ -128,6 +130,7 @@ import {
   VoiceNoteStart
 } from 'libinkstead_ohos.so';
 import { StubSpeech } from './StubSpeech';
+import { StubHistory } from '../history/HistoryLogic';
 // M5
 import {
   AudioHit,
@@ -3459,6 +3462,40 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   // these forward to the same object so the stub stays a complete InkLibrary.
 
   private m6Stub: StubKnowledge | undefined = undefined;
+
+  // M8: version history (ORG-12), in memory.
+  private historyStub: StubHistory | undefined = undefined;
+
+  private history(): StubHistory {
+    if (this.historyStub === undefined) {
+      this.historyStub = new StubHistory((path: string): InkNote => this.openNote(path), () => Date.now());
+    }
+    return this.historyStub as StubHistory;
+  }
+
+  noteVersions(path: string): NoteVersion[] {
+    return this.history().noteVersions(path);
+  }
+
+  versionText(path: string, version: string): string {
+    return this.history().versionText(path, version);
+  }
+
+  versionChanges(path: string, version: string): DiffSpan[] {
+    return this.history().versionChanges(path, version);
+  }
+
+  restoreVersion(path: string, version: string): void {
+    this.history().restoreVersion(path, version);
+  }
+
+  nameVersion(path: string, version: string, name: string): void {
+    this.history().nameVersion(path, version, name);
+  }
+
+  checkpointNote(path: string): boolean {
+    return this.history().checkpointNote(path);
+  }
 
   private m6(): StubKnowledge {
     if (this.m6Stub === undefined) {
