@@ -4,7 +4,7 @@ How `inkstead-core` encrypts single notes and folders (SYN-23, M8). Code: `core/
 
 Sync already encrypts everything end to end per library (SYN-07): a server or a cloud folder used for sync only ever holds ciphertext. Per-file encryption adds a second layer for single notes, so that they are also unreadable on the device itself (in the library folder, which may live in iCloud Drive or another cloud folder), in backups, in exports of the library and to anyone who can open the app. Locked notebooks (PAG-25, M9) and the app lock (UI-26, M9) build on it.
 
-Version 1 covers Markdown notes. Notebooks, PDF annotations and other files in an encrypted folder stay as they are; the apps say so when a folder is encrypted.
+Version 1 covers Markdown notes and handwritten notebooks. PDFs, EPUBs, their annotations and other files in an encrypted folder stay as they are; the apps say so when a folder is encrypted.
 
 ## Choices
 
@@ -57,13 +57,13 @@ The core also writes the two age files into the library, as `.inkstead/keys/iden
 
 ### Biometrics and the system keystore
 
-The core never stores the password or the identity on the device. With "Unlock with Face ID" (iPad) or "Unlock with fingerprint or face" (Android, HarmonyOS) on, the app asks the core for the identity right after an unlock (`encryption_unlock_key`, only while unlocked) and keeps it in the system keystore behind biometric access control, per library id:
+The core never stores the password or the identity on the device. With "Unlock with Face ID" (iPad; Touch ID or Optic ID by device) or "Unlock with fingerprint or face" (Android, HarmonyOS) on, the app asks the core for the identity while unlocked (`encryption_key`) and keeps it in the system keystore behind biometric access control, per library id (`InkLibrary.id`), on this device only:
 
-- iPad: a Keychain item with `SecAccessControlCreateWithFlags(.biometryCurrentSet)`, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
-- Android: encrypted with an AES key from the Android Keystore with `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, unlocked through `BiometricPrompt.CryptoObject`.
-- HarmonyOS: an Asset Store item with `ACCESSIBILITY: DEVICE_FIRST_UNLOCKED`, `AUTH_TYPE: ANY` and User Authentication Kit.
+- iPad: a Keychain item with `SecAccessControlCreateWithFlags(.biometryCurrentSet)` and `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`.
+- Android: encrypted with an AES-GCM key from the Android Keystore with `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)` (strong biometrics), through `BiometricPrompt.CryptoObject`; the ciphertext is in the app's private preferences.
+- HarmonyOS: an Asset Store item with `AUTH_TYPE: ANY`, `ACCESSIBILITY: DEVICE_FIRST_UNLOCKED` and `REQUIRE_PASSWORD_SET`, read with an auth token from User Authentication Kit (fingerprint or face at ATL3). The enrolment state is kept with the "on" flag, and a change counts as invalidation.
 
-The app passes it back with `encryption_unlock_with_key`. A new fingerprint or face invalidates the item, and the password is needed again. Turning biometrics off, changing the password or removing encryption deletes the item. This is the same storage the WebDAV app password and the AI keys use, with access control added.
+The lock screen asks for a face or finger once when it opens and keeps a button for it; the password always works. The app passes the key back with `encryption_unlock_with_key`. A new fingerprint or face invalidates the item: the app deletes it, turns the setting off and asks for the password. So does a key the core refuses (the library was set up again). Turning the setting off deletes the item. Changing the password or using the recovery code keeps the identity, so the stored key stays valid.
 
 ## Files
 
@@ -72,6 +72,18 @@ An encrypted note `Diary.md` is stored as `Diary.md.age`: the note's Markdown te
 The core rewrites the file whenever the note's document changes, as for any note. Because age output is random, it first decrypts the file on disk and leaves it alone when the text is the same.
 
 A change made to `Diary.md.age` outside Inkstead (with `age`, say) is merged as for a plain note (SYN-02) once the library is unlocked; while it is locked the change waits.
+
+## Notebooks
+
+An encrypted notebook keeps its folder name `X.ink/`; every file in it is stored as `<name>.age`, encrypted to the library's recipient: `book.json.age`, `p-<id>.inkj.age`, the previews `p-<id>.svg.age`, handwriting text `p-<id>.text.json.age`, images in `assets/`, recordings and their metadata and transcripts in `audio/`. The folder and file names stay readable, as a note's file name does; they hold no content (page ids and content hashes).
+
+The setting `encryption` lists encrypted notebooks by id (`notebooks`), so every device knows them before their files arrive. A device that sees a notebook added to the list encrypts its own copy of the folder at once (that needs only the recipient); one removed from the list is decrypted when that device is unlocked.
+
+The core writes notebook files through two helpers (`util::write_atomic`, `util::write_if_changed`); for a path inside an encrypted notebook they write `<path>.age` instead and remove a plain copy. Reads that need the content (opening the notebook and its pages, previews, images, transcripts, handwriting text, sync of images and recordings) decrypt. Code that only scans folders for search, tasks, links and the AI index reads the plain names, finds nothing and so leaves an encrypted notebook out: only its folder name can be found.
+
+The apps get files by path. For an encrypted notebook, `asset_path` and the notebook's audio folder return decrypted copies in the app's private storage (`<app-data>/libraries/<id>/unlocked/`); a recording is made there and encrypted into the notebook when it stops. The copies are removed when the library locks and when it opens. Transcribing a recording in an encrypted notebook is not offered yet.
+
+The notebook's document (`book:<notebook-id>`) and its pages (`page:<page-id>`) are sealed in the log like a note's. Page ids come from the file names, so they are known while locked; a page made in an encrypted notebook is sealed from its first record.
 
 ## The CRDT log
 
@@ -129,11 +141,11 @@ Before it locks, open encrypted notes are saved. Then their editors are told (`S
 
 | Where | What it holds for an encrypted note |
 |---|---|
-| Library folder | `X.md.age`, sealed log records, `.inkstead/keys/*.age` |
+| Library folder | `X.md.age`, `X.ink/*.age`, sealed log records, `.inkstead/keys/*.age` |
 | Sync server, own cloud, local network | sealed records inside the space encryption |
 | Version history | sealed `hist:` documents; the history opens only after unlocking |
 | Search index | the title only, which is the file name and not encrypted either. The text is never indexed; after encrypting, the index is optimized and vacuumed so removed words don't stay in its pages |
-| Caches (app data) | no text and no thumbnail; the library list shows a lock. The cache keeps the last text the core wrote of plain notes (for merging outside edits); it uses `secure_delete` and is checkpointed after encrypting, so the old text doesn't stay in the file |
+| Caches (app data) | no text and no thumbnail; the library list shows a lock. Decrypted copies of a notebook's images and recordings only while unlocked. The cache keeps the last text the core wrote of plain notes (for merging outside edits); it uses `secure_delete` and is checkpointed after encrypting, so the old text doesn't stay in the file |
 | Spotlight, AppSearch, widgets | nothing (they only ever take plain notes) |
 | WebDAV backup | the same as the library folder: the `.zip` holds the `.age` files and sealed records |
 | Export as `.zip` | the same; the note stays encrypted |
