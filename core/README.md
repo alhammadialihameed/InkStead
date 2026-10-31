@@ -459,3 +459,14 @@ Not yet in M2: restoring deleted pages, notebook-wide undo, and the JSON Schemas
 | `back_up_now(password) -> BackupEntry` | Makes a backup and prunes old ones (7 daily, 4 weekly, 12 monthly). |
 | `list_backups(password)`, `list_webdav_backups(url, user, password)` | Backups on the server, newest first. |
 | `restore_webdav_backup(url, user, password, name, target_dir) -> String` | Unpacks a backup into an empty folder as a new library; returns its name. |
+
+## API added in M8 (import from other note apps)
+
+ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The import uses the existing `ImportReport`; `ImportSource` gains `Evernote` and `OneNote` (ArkTS `'evernote'`, `'onenote'`), and `ImportIssueKind` gains `EncryptedText`, `MissingAttachment`, `Unsupported` and `AppLink`.
+
+| Call | What it does |
+|---|---|
+| `app_export_source(name) -> ImportSource?` | `Evernote` for `.enex`, `OneNote` for `.mht` and `.mhtml`, nothing otherwise. |
+| `InkLibrary.import_app_export(path, parent) -> ImportReport` | Imports the export into a new folder in `parent`, named after the file: Markdown notes with their attachments in `attachments/<note>/`. Nothing is left behind when it fails. Blocks; run it off the main thread. |
+
+Niman's Markdown folder goes through `import_folder`, and the PDF exports of Noteful and StarNote through the normal file import.

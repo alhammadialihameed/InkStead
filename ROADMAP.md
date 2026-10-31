@@ -130,7 +130,12 @@ panel is read-only.
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.
-- [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19)
+- [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
+  pages (`.mht`) become Markdown notes with attachments, tags and dates; a Niman folder imports like a vault;
+  Noteful and StarNote come in through their PDF export. Still to do: OneNote `.one` and `.onepkg` files (no
+  OneNote here to make test files) and sign-in through Microsoft Graph, ink recovered from PDF exports, and
+  the native backups of Noteful and StarNote (no public format or samples). See
+  [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
 - [ ] Optional per-file encryption
 - [ ] Real-time collaboration
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
