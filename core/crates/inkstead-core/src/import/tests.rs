@@ -1070,10 +1070,9 @@ mod demo {
             page(PAGE_1, "T1", "Am"),
             page(PAGE_2, "T2", "Bm"),
         ]);
-        let plain = format!(
-            "%PDF-1.4\n4 0 obj << /Length 40 >>\nstream\n1 1 1 scn 0 0 595.28 841.89 re f\nendstream\nendobj\n"
-        )
-        .into_bytes();
+        let plain =
+            b"%PDF-1.4\n4 0 obj << /Length 40 >>\nstream\n1 1 1 scn 0 0 595.28 841.89 re f\nendstream\nendobj\n"
+                .to_vec();
         zip_file(
             path,
             &[
