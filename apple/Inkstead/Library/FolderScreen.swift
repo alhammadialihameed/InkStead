@@ -412,6 +412,12 @@ struct FolderScreen: View {
             EmptyView()
         }
         ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
+        if store.syncInfo.server != nil {
+            Button { store.collabSheet = .shareItem(entry) } label: {
+                Label(CLB.tr("Share with people…"), systemImage: "person.crop.circle.badge.plus")
+            }
+            .accessibilityIdentifier("item.shareWithPeople")
+        }
         Divider()
         Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
     }

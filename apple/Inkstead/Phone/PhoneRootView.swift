@@ -68,6 +68,7 @@ struct PhoneRootView: View {
             }
         }
         .libraryChrome(store)
+        .modifier(CollabSheetModifier(store: store))
         // M6: `inkstead://tasks` shows the Tasks tab.
         .onChange(of: KnowledgeActions.shared.tasksRevision) { _, _ in tab = .tasks }
         .onChange(of: store.folderRequest) { _, folder in

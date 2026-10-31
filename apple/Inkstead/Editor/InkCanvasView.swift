@@ -611,6 +611,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let cursorLayer = CAShapeLayer()
     private let laserLayer = CAShapeLayer()
     private let zoomBoxLayer = CAShapeLayer()
+    /// Other people's pens and strokes in progress (M8, SYN-26).
+    private let peersLayer = CALayer()
 
     // Content.
     private var template = "blank"
@@ -678,6 +680,12 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // Hover (PEN-06).
     var hoverPoint: CGPoint?
 
+    // Presence (M8): the pen goes to the others; `liveSent` counts the
+    // samples of the stroke in progress already reported.
+    weak var presence: CollabBackend?
+    private var liveSent = 0
+    private var liveStroke = false
+
     // Text editing.
     private var textEditor: TextBoxEditorView?
     private(set) var editingID: String?
@@ -717,7 +725,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         layer.addSublayer(contentLayer)
         for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
-                         cursorLayer, laserLayer, zoomBoxLayer] {
+                         cursorLayer, laserLayer, zoomBoxLayer, peersLayer] {
             sublayer.anchorPoint = .zero
             sublayer.position = .zero
             sublayer.actions = quiet
@@ -802,6 +810,83 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         layer.shadowPath = whiteboard ? nil : UIBezierPath(rect: bounds).cgPath
         layer.shadowOpacity = whiteboard ? 0 : 0.08
         CATransaction.commit()
+    }
+
+    // MARK: Presence (M8, SYN-26)
+
+    private func beginLiveStroke() {
+        guard let presence else { return }
+        presence.presenceStrokeBegin(color: strokeStyle.argb, width: strokeStyle.width)
+        liveStroke = true
+        liveSent = 0
+        sendLivePoints()
+    }
+
+    private func sendLivePoints() {
+        guard liveStroke, let presence, samples.count > liveSent else { return }
+        var points: [Float] = []
+        points.reserveCapacity((samples.count - liveSent) * 3)
+        for sample in samples[liveSent...] {
+            points.append(sample.x)
+            points.append(sample.y)
+            points.append(sample.pressure)
+        }
+        liveSent = samples.count
+        presence.presenceStrokePoints(points)
+    }
+
+    private func endLiveStroke() {
+        guard liveStroke else { return }
+        sendLivePoints()
+        liveStroke = false
+        presence?.presenceStrokeEnd()
+    }
+
+    /// Shows where other people's pens are on this page and what they draw.
+    func showPeers(_ peers: [CollabPeer]) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        peersLayer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        for peer in peers {
+            let color = UIColor(argb: peer.color)
+            if let stroke = peer.stroke, stroke.points.count >= 6 {
+                let path = UIBezierPath()
+                var index = 0
+                while index + 2 < stroke.points.count {
+                    let point = CGPoint(x: CGFloat(stroke.points[index]), y: CGFloat(stroke.points[index + 1]))
+                    if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    index += 3
+                }
+                let line = CAShapeLayer()
+                line.path = path.cgPath
+                line.strokeColor = UIColor(argb: stroke.color).withAlphaComponent(0.5).cgColor
+                line.fillColor = nil
+                line.lineWidth = CGFloat(max(stroke.width, 1))
+                line.lineCap = .round
+                line.lineJoin = .round
+                peersLayer.addSublayer(line)
+            }
+            guard let point = peer.pointer else { continue }
+            let dot = CAShapeLayer()
+            dot.path = UIBezierPath(ovalIn: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10)).cgPath
+            dot.fillColor = color.cgColor
+            dot.strokeColor = UIColor.white.cgColor
+            dot.lineWidth = 1.5
+            peersLayer.addSublayer(dot)
+            let label = CATextLayer()
+            label.string = peer.name
+            label.font = UIFont.systemFont(ofSize: 11, weight: .semibold)
+            label.fontSize = 11
+            label.foregroundColor = UIColor.white.cgColor
+            label.backgroundColor = color.cgColor
+            label.cornerRadius = 3
+            label.alignmentMode = .center
+            label.contentsScale = window?.screen.scale ?? 2
+            let width = (peer.name as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11, weight: .semibold)]).width + 8
+            label.frame = CGRect(x: point.x + 8, y: point.y - 22, width: width, height: 16)
+            peersLayer.addSublayer(label)
+        }
     }
 
     /// Page point of a point in this view.
@@ -1265,6 +1350,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     }
 
     private func cancelInput() {
+        endLiveStroke()
         activeTouch = nil
         samples = []
         holdTimer?.invalidate()
@@ -1386,6 +1472,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             previewLayer.strokeColor = fillColor(strokeStyle, opacity: 1)
             previewLayer.lineWidth = CGFloat(strokeStyle.width)
             updateWet(predicted: [])
+            beginLiveStroke()
             lastMoveTime = CACurrentMediaTime()
             lastMovePoint = startPoint
             armHoldTimer()
@@ -1442,6 +1529,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
                 showShapePreview(heldShape)
             } else {
                 updateWet(predicted: predicted)
+                sendLivePoints()
                 if hypot(point.x - lastMovePoint.x, point.y - lastMovePoint.y) > 3 {
                     lastMovePoint = point
                     lastMoveTime = CACurrentMediaTime()
@@ -1512,6 +1600,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         holdTimer?.invalidate()
         holdTimer = nil
         guard let delegate else { return cancelInput() }
+        endLiveStroke()
         let points = samples
         let isTap = maxTravel < 4 && (points.last.map { Double($0.tMs) } ?? 0) < 350
         switch gesture {
@@ -1900,6 +1989,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         let point = pagePoint(fromView: hover.location(in: self))
         hoverPoint = point
+        presence?.presencePointer(hover.state == .ended || hover.state == .cancelled ? nil : point, tool: nil)
         guard CanvasSettings.shared.hoverPreview, let delegate, gesture == .none, !delegate.canvasReadOnly else {
             if gesture == .none { setPath(cursorLayer, nil) }
             return

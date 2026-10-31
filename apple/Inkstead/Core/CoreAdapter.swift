@@ -633,6 +633,8 @@ extension LibraryEvent {
         case .status: kind = .status
         case .settings: kind = .settings
         case .handoff: kind = .handoff
+        case .presence: kind = .presence
+        case .members: kind = .members
         }
         self.init(kind: kind, path: change.path)
     }

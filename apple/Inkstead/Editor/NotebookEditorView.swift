@@ -138,12 +138,17 @@ struct NotebookEditorView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear {
+            model.library.presenceView(item: nil, page: nil)
             model.saveNow()
             model.audioEditorClosed()
         }
         .modifier(EditorAudioModifiers(model: model))
         .onChange(of: model.currentPage?.id, initial: true) { _, id in
             store?.notePosition(pageID: id)
+            model.reportPresence()
+        }
+        .onChange(of: store?.peers ?? [], initial: true) { _, peers in
+            model.showPeers(peers)
         }
         .onChange(of: store?.remoteDocument) { _, change in
             guard let change, change.concerns(store?.presentedPath) else { return }
@@ -166,6 +171,7 @@ struct NotebookEditorView: View {
         .modifier(CanvasEditorSheets(model: model))
         .onAppear {
             model.notebookPath = store?.presentedPath ?? ""
+            model.reportPresence()
             model.refreshBacklinks()
             model.reloadRecordings()
             model.refreshAudioMarks()
@@ -348,6 +354,9 @@ private struct EditorTitleBar: View {
             .padding(.leading, Tokens.Spacing.s1)
 
             Spacer(minLength: Tokens.Spacing.s2)
+
+            PresenceBar(path: model.notebookPath)
+                .padding(.trailing, Tokens.Spacing.s2)
 
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
                 RecordingCapsule(recorder: recorder, compact: isCompact) { model.audio.showsRecordingCard.toggle() }

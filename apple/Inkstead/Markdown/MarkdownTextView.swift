@@ -18,6 +18,8 @@ struct MarkdownTextView: UIViewRepresentable {
     var onOpenBase: (String) -> Void = { _ in }
     /// Opens a library path from an overlay (a diagram link, a database row).
     var onOpenPath: (String) -> Void = { _ in }
+    /// Other people's cursors in this note (SYN-26).
+    var remoteCursors: [RemoteCursor] = []
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -77,6 +79,7 @@ struct MarkdownTextView: UIViewRepresentable {
             coordinator.restyle()
         }
         coordinator.revealIfNeeded()
+        view.showRemoteCursors(remoteCursors)
     }
 
     private var scale: CGFloat {
@@ -248,12 +251,14 @@ struct MarkdownTextView: UIViewRepresentable {
             restyle()
             model.selection = textView.selectedRange
             model.updateLinkQuery()
+            model.reportCursor()
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isSyncing else { return }
             model.selection = textView.selectedRange
             model.updateLinkQuery()
+            model.reportCursor()
             guard mode == .live else { return }
             // Moving into or out of a block switches it between source and its rendering.
             let active = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
@@ -464,6 +469,27 @@ final class MarkdownUITextView: UITextView {
         super.layoutSubviews()
         overlayHost?.layout()
         inlineMathHost?.layout()
+        if let remoteCursorOverlay, remoteCursorOverlay.frame.size != contentSize {
+            remoteCursorOverlay.layout(in: self)
+        }
+    }
+
+    /// Other people's cursors (SYN-26), over the text. Optional: this view
+    /// comes from `init(usingTextLayoutManager:)`, which skips Swift's
+    /// property initial values.
+    private var remoteCursorOverlay: RemoteCursorOverlay?
+    private var shownRemoteCursors: [RemoteCursor]?
+
+    func showRemoteCursors(_ cursors: [RemoteCursor]) {
+        guard cursors != (shownRemoteCursors ?? []) || (!cursors.isEmpty && remoteCursorOverlay?.frame.size != contentSize) else { return }
+        shownRemoteCursors = cursors
+        if remoteCursorOverlay == nil, !cursors.isEmpty {
+            let overlay = RemoteCursorOverlay(frame: .zero)
+            addSubview(overlay)
+            remoteCursorOverlay = overlay
+        }
+        remoteCursorOverlay?.show(cursors, in: self)
+        if let remoteCursorOverlay { bringSubviewToFront(remoteCursorOverlay) }
     }
 
     /// UIKit's own undo stack is off; the core keeps the history (MD-01 step 9).

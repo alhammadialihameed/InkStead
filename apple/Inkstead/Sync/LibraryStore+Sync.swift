@@ -140,6 +140,7 @@ extension LibraryStore {
         beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()
+        refreshCollab()
     }
 
     /// How long a connection attempt after launch or coming back may take
@@ -169,6 +170,10 @@ extension LibraryStore {
         syncInfo = .off
         pairingRequest = nil
         handoff = nil
+        members = []
+        joinRequests = []
+        peers = []
+        isShared = false
     }
 
     // MARK: Events
@@ -191,6 +196,10 @@ extension LibraryStore {
             settingsRevision += 1
         case .handoff:
             refreshHandoff()
+        case .presence:
+            schedulePeersRefresh()
+        case .members:
+            refreshCollab()
         }
     }
 

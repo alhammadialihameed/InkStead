@@ -120,7 +120,7 @@ enum CoreBridge {
         #endif
     }
 
-    fileprivate static func register(_ backend: LibraryBackend, path: String) {
+    static func register(_ backend: LibraryBackend, path: String) {
         openLock.lock()
         open[path] = WeakBackend(backend)
         openLock.unlock()

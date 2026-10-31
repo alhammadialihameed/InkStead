@@ -110,6 +110,21 @@ final class LibraryStore {
     var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
     var isSwitchingLibrary = false
+
+    // Collaboration (M8); the methods are in Collaboration/LibraryStore+Collab.swift.
+
+    /// The people in the open library.
+    var members: [CollabMember] = []
+    /// People who asked to join and wait for a yes (SYN-25).
+    var joinRequests: [CollabJoinRequest] = []
+    /// Other people here right now (SYN-26).
+    var peers: [CollabPeer] = []
+    var isShared = false
+    /// The libraries shared with this device.
+    var sharedLibraries: [SharedLibraryRef] = []
+    /// A collaboration sheet over the library.
+    var collabSheet: CollabSheet?
+    @ObservationIgnored var peersRefreshPending = false
     @ObservationIgnored var eventSubscription: LibraryEventSubscription?
     @ObservationIgnored var networkMonitor: NetworkMonitor?
     @ObservationIgnored var treeRefresh: Task<Void, Never>?
@@ -156,7 +171,7 @@ final class LibraryStore {
         guard !isLoaded, !isSwitchingLibrary else { return }
         do {
             if backend == nil {
-                backend = try CoreBridge.openLibrary(path: Self.libraryURL.path(percentEncoded: false))
+                backend = try CoreBridge.openLibrary(path: Self.openLibraryURL.path(percentEncoded: false))
             }
             guard let backend else { return }
             try? backend.purgeTrash(retentionDays: 30)

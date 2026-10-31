@@ -33,6 +33,8 @@ final class MarkdownEditorModel {
 
     /// The selection in the text view, in UTF-16 offsets.
     var selection = NSRange(location: 0, length: 0)
+    /// Others see where this cursor is (SYN-26); only while the note shows.
+    @ObservationIgnored var reportsCursor = false
     /// Bumped when the text changed from outside the text view (undo, the
     /// formatting bar, the link picker); the view then syncs from `text`.
     private(set) var externalRevision = 0
@@ -598,5 +600,26 @@ final class MarkdownEditorModel {
             errorMessage = error.userMessage
             return false
         }
+    }
+}
+
+// MARK: - Presence (M8, SYN-26)
+
+extension MarkdownEditorModel {
+    /// Tells others this note is open, with the cursor.
+    func startPresence() {
+        reportsCursor = true
+        library.presenceView(item: path, page: nil)
+        reportCursor()
+    }
+
+    func reportCursor() {
+        guard reportsCursor, mode != .reading else { return }
+        library.presenceCursor(anchor: selection.location, head: selection.location + selection.length)
+    }
+
+    func stopPresence() {
+        reportsCursor = false
+        library.presenceView(item: nil, page: nil)
     }
 }

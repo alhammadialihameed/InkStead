@@ -36,6 +36,7 @@ struct AppSidebar: View {
                     group(LibrarySection.libraryGroup)
                     foldersGroup
                     tagsGroup
+                    SidebarCollabBlock()
                     group(LibrarySection.toolGroup)
                     KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
                 }
