@@ -18,6 +18,7 @@ pub struct EncryptionStatus {
     pub auto_lock_minutes: u32,
     pub encrypted_notes: Vec<String>,
     pub encrypted_folders: Vec<String>,
+    pub encrypted_notebooks: Vec<String>,
 }
 
 impl From<core::EncryptionStatus> for EncryptionStatus {
@@ -29,6 +30,7 @@ impl From<core::EncryptionStatus> for EncryptionStatus {
             auto_lock_minutes: s.auto_lock_minutes,
             encrypted_notes: s.encrypted_notes,
             encrypted_folders: s.encrypted_folders,
+            encrypted_notebooks: s.encrypted_notebooks,
         }
     }
 }

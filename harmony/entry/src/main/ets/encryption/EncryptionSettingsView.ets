@@ -8,6 +8,7 @@ import { errorText } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { BiometricResult, biometricToggle, BiometricToggle } from './BiometricUnlock';
 import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
 
@@ -41,7 +42,7 @@ export function lockStateText(state: LockState): Resource {
 
 /**
  * Settings › Encrypted notes (SYN-23): choose a password while it is off; once set up, the
- * status with Unlock or Lock now, "Lock after", Change password, the recovery code, and what is
+ * status with Unlock or Lock now, unlock with fingerprint or face, "Lock after", Change password, the recovery code, and what is
  * encrypted. The sheets come from EncryptionCenter.ask, which Index shows.
  */
 @Component
@@ -50,6 +51,11 @@ export struct EncryptionSettingsView {
   @StorageProp('inkstead.encryptionVersion') @Watch('reload') encryptionVersion: number = 0;
   @State available: boolean = false;
   @State view: EncryptionView = new EncryptionView();
+  /** "Unlock with fingerprint or face". */
+  @State bio: BiometricToggle = new BiometricToggle();
+  @State bioBusy: boolean = false;
+  /** The switch, two-way bound so a cancelled prompt flips it back. */
+  @State bioOn: boolean = false;
   onBack: () => void = () => {
   };
 
@@ -60,6 +66,10 @@ export struct EncryptionSettingsView {
   reload(): void {
     this.available = EncryptionCenter.available();
     this.view = EncryptionCenter.view();
+    this.bio = this.view.setUp ?
+      biometricToggle(EncryptionCenter.biometricsOffered(), EncryptionCenter.biometricsOn(), this.view.unlocked) :
+      new BiometricToggle();
+    this.bioOn = this.bio.on;
   }
 
   build() {
@@ -155,6 +165,10 @@ export struct EncryptionSettingsView {
     .padding(Spacing.s4)
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
+
+    if (this.bio.visible) {
+      this.biometricSection()
+    }
 
     // Lock after, and the password
     this.groupTitle($r('app.string.enc_lock_after'))
@@ -266,6 +280,37 @@ export struct EncryptionSettingsView {
     this.footer($r('app.string.enc_encrypted_footer'))
   }
 
+  /** Unlock with fingerprint or face: needs unlocked to turn on; off deletes the kept key. */
+  @Builder
+  biometricSection() {
+    Column() {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.fingerprint, color: this.c().onSurface })
+        Text($r('app.string.enc_bio_toggle'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.bio.enabled ? this.c().onSurface : this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        if (this.bioBusy) {
+          LoadingProgress().width(24).height(24).color(this.c().accent)
+        }
+        Toggle({ type: ToggleType.Switch, isOn: $$this.bioOn })
+          .selectedColor(this.c().accent)
+          .enabled(this.bio.enabled && !this.bioBusy)
+          .onChange((on: boolean) => this.setBiometrics(on))
+          .id('encBiometrics')
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+    }
+    .width('100%')
+    .margin({ top: Spacing.s4 })
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    this.footer(this.bio.footer === 'unlockFirst' ? $r('app.string.enc_bio_unlock_first') :
+      $r('app.string.enc_bio_footer'))
+  }
+
   @Builder
   groupTitle(label: Resource) {
     Text(label)
@@ -324,6 +369,28 @@ export struct EncryptionSettingsView {
       .height(Size.hitTarget + 4)
       .onClick(() => action())
       .id(buttonId)
+  }
+
+  private setBiometrics(on: boolean): void {
+    if (on === this.bio.on || this.bioBusy) {
+      return;
+    }
+    if (!on) {
+      EncryptionCenter.turnOffBiometrics();
+      this.reload();
+      return;
+    }
+    this.bioBusy = true;
+    EncryptionCenter.turnOnBiometrics().then((result: BiometricResult) => {
+      this.bioBusy = false;
+      if (result === 'failed') {
+        this.failed('turnOnBiometrics', new Error('not saved'));
+      }
+      this.reload();
+    }).catch((e: Error) => {
+      this.bioBusy = false;
+      this.failed('turnOnBiometrics', e);
+    });
   }
 
   private lockNow(): void {

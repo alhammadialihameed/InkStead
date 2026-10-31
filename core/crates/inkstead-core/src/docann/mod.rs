@@ -254,8 +254,8 @@ impl AnnDoc {
         &self.state.doc_id
     }
 
-    /// A document backed by an empty log in a temporary folder (tests).
-    #[cfg(test)]
+    /// A document backed by an empty log in a temporary folder, which is
+    /// never written (tests, previews of old versions).
     pub(crate) fn detached(doc_id: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("inkstead-ann-{}", ulid::Ulid::generate()));
         let log = CrdtLog::new(dir, crate::ids::DeviceId::generate());
@@ -586,6 +586,16 @@ impl AnnDoc {
                 ("created", Any::from(e.created_ms)),
             ]),
         );
+    }
+
+    pub(crate) fn remove_excerpt(&self, id: &str) -> bool {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        self.excerpts.remove(&mut txn, id).is_some()
+    }
+
+    pub(crate) fn remove_form_value(&self, name: &str) {
+        let mut txn = self.state.doc.transact_mut_with(origin::LOCAL_UI);
+        self.form.remove(&mut txn, name);
     }
 
     pub fn free_text(&self) -> String {

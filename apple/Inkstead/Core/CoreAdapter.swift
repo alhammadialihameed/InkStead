@@ -128,8 +128,12 @@ final class CoreLibraryBackend: LibraryBackend {
 
     /// Opens the library with the device id and the folder for device keys
     /// the app keeps in its private storage (never inside the library).
-    convenience init(path: String, appDataDir: String, deviceID: String) throws {
-        let library = try InksteadCore.openLibraryWith(path: path, appDataDir: appDataDir, deviceId: deviceID)
+    /// With `cloudFolder` the library sits in a folder a provider syncs (M8):
+    /// other devices' changes come in with `rescan()`.
+    convenience init(path: String, appDataDir: String, deviceID: String, cloudFolder: Bool = false) throws {
+        let library = cloudFolder
+            ? try InksteadCore.openLibraryInCloudFolder(path: path, appDataDir: appDataDir, deviceId: deviceID)
+            : try InksteadCore.openLibraryWith(path: path, appDataDir: appDataDir, deviceId: deviceID)
         self.init(library: library, path: path)
     }
 

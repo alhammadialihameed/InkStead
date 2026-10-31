@@ -37,13 +37,14 @@ final class EncryptionTests: XCTestCase {
         XCTAssertFalse(NewPasswordFields.isReady("abc", "abc", .weak))
     }
 
-    func testMenuOffersEncryptionForNotesAndFoldersOnly() {
+    func testMenuOffersEncryptionForNotesNotebooksAndFolders() {
         XCTAssertEqual(EncryptionMenu.entry(for: entry("A/Diary.md", .note)), .encrypt)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("A/Diary.md.age", .note, encrypted: true)), .decrypt)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("A", .folder)), .encrypt)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("A", .folder, encrypted: true)), .decrypt)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("", .folder)), .none)
-        XCTAssertEqual(EncryptionMenu.entry(for: entry("Book.ink", .notebook)), .none)
+        XCTAssertEqual(EncryptionMenu.entry(for: entry("Book.ink", .notebook)), .encrypt)
+        XCTAssertEqual(EncryptionMenu.entry(for: entry("Book.ink", .notebook, encrypted: true)), .decrypt)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("todo.txt", .note)), .none)
         XCTAssertEqual(EncryptionMenu.entry(for: entry("Paper.pdf", .file)), .none)
     }
@@ -78,6 +79,18 @@ final class EncryptionTests: XCTestCase {
         XCTAssertTrue(library.encryptionInfo().isUnlocked)
         _ = try library.openNote(note.path)
         XCTAssertFalse(try library.decrypt(note.path).encrypted)
+    }
+
+    func testStubHandsOutTheKeyOnlyWhileUnlocked() throws {
+        let library = StubLibraryBackend()
+        _ = try library.setUpEncryption(password: "correct horse battery", recoveryCode: false)
+        let key = try library.encryptionKey()
+        try library.lockEncryption()
+        XCTAssertThrowsError(try library.encryptionKey()) {
+            XCTAssertEqual(EncryptionFailure($0), .locked)
+        }
+        try library.unlockEncryption(key: key)
+        XCTAssertTrue(library.encryptionInfo().isUnlocked)
     }
 
     func testFailureTexts() {

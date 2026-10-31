@@ -12,6 +12,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
+import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 
 const DOMAIN = 0x0000;
@@ -41,6 +42,7 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
     SyncCenter.onBackground();
+    LibraryLocation.onBackground();
     // After the editors saved: "When you leave Inkstead" locks encrypted notes now (SYN-23).
     EncryptionCenter.onBackground();
   }
@@ -52,6 +54,8 @@ export default class EntryAbility extends UIAbility {
   onForeground(): void {
     SyncCenter.onForeground();
     EncryptionCenter.onForeground();
+    // M8: a library in a cloud folder reads what the provider brought, now and every 30 s.
+    LibraryLocation.onForeground(this.context);
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
     // M6: tasks may have changed on another device; keep the next 25 reminders in step.
     ReminderScheduler.sync(this.context);
@@ -71,10 +75,13 @@ export default class EntryAbility extends UIAbility {
       hilog.error(DOMAIN, TAG, 'getMainWindow failed: %{public}s', JSON.stringify(err));
     });
 
-    windowStage.loadContent('pages/Index', (err: BusinessError) => {
-      if (err.code) {
-        hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
-      }
+    // M8: a library in a picked folder needs its permission before Index opens the library.
+    LibraryLocation.activateAtStart().finally(() => {
+      windowStage.loadContent('pages/Index', (err: BusinessError) => {
+        if (err.code) {
+          hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
+        }
+      });
     });
   }
 

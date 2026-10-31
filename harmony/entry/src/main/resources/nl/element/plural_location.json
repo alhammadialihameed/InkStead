@@ -1,0 +1,43 @@
+{
+  "plural": [
+    {
+      "name": "loc_waiting_files",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Wacht op %d bestand van %s"
+        },
+        {
+          "quantity": "other",
+          "value": "Wacht op %d bestanden van %s"
+        }
+      ]
+    },
+    {
+      "name": "loc_waiting_files_unknown",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Wacht op %d bestand"
+        },
+        {
+          "quantity": "other",
+          "value": "Wacht op %d bestanden"
+        }
+      ]
+    },
+    {
+      "name": "loc_checking",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d wijziging controleren"
+        },
+        {
+          "quantity": "other",
+          "value": "%d wijzigingen controleren"
+        }
+      ]
+    }
+  ]
+}

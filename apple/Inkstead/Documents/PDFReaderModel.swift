@@ -647,6 +647,15 @@ final class PDFReaderModel {
         }
     }
 
+    /// Waits for the writes `saveNow` started, before version history reads them.
+    func flushSaves() {
+        saveNow()
+        queue.sync {}
+    }
+
+    /// True when the document keeps versions of its annotations and ink (the core does).
+    var hasHistory: Bool { backend.history != nil }
+
     /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
     func closeNow() {
         // The page on screen right now, before the close animation moves anything.

@@ -9,6 +9,7 @@ import UIKit
 extension SyncHealth {
     var systemImage: String {
         switch self {
+        case .off where LibraryStore.isInFolder: "folder"
         case .off: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         case .upToDate: "checkmark.icloud"
         case .sending: "arrow.triangle.2.circlepath.icloud"
@@ -20,6 +21,7 @@ extension SyncHealth {
 
     var title: String {
         switch self {
+        case .off where LibraryStore.isInFolder: LibraryPlace.folder?.name ?? L10n.tr("In a synced folder")
         case .off: UIDevice.current.userInterfaceIdiom == .pad ? L10n.tr("On this iPad") : L10n.tr("On this iPhone")
         case .upToDate: L10n.tr("Up to date")
         case .sending: L10n.tr("Syncing")
@@ -32,6 +34,7 @@ extension SyncHealth {
     /// The second line: what is going on, in a few words.
     func detail(deviceCount: Int) -> String {
         switch self {
+        case .off where LibraryStore.isInFolder: L10n.tr("In a synced folder")
         case .off: L10n.tr("Saved as files")
         case .upToDate: deviceCount > 1 ? L10n.tr("Everything sent and received · \(deviceCount) devices") : L10n.tr("Everything sent and received")
         case .sending(let count): L10n.tr("Sending \(count) changes")

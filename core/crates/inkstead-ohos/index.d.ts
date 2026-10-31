@@ -95,6 +95,11 @@ export class InkLibrary {
   /** App comes back: picks up outside changes and reconnects. */
   resume(): void;
   syncNow(): void;
+  // M8: a library in a cloud folder (docs/cloud-folders.md).
+  isCloudFolder(): boolean;
+  /** Reads other devices' log records, then the folder. */
+  rescan(): CloudFolderStatus;
+  cloudFolderStatus(): CloudFolderStatus;
   /** A synced setting as a JSON string, or null. */
   setting(key: string): string | null;
   setSetting(key: string, value: string): void;
@@ -215,6 +220,17 @@ export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
 /** M2b. appDataDir is app-private storage (cache, sync keys); deviceId null keeps the library's. */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. A library in a folder a cloud provider syncs (a folder picked with the DocumentViewPicker). */
+export const openLibraryInCloudFolder: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. `Notes/Diagram (conflict Tablet 2026-10-31 1405).png`. */
+export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
+
+export interface CloudFolderStatus {
+  /** Items the provider has not brought to this device yet. */
+  notLocal: string[];
+  /** Items that changed outside and wait to settle. */
+  waiting: string[];
+}
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string, appDataDir: string,
   deviceName: string, platform: string) => Promise<InkLibrary>;
 
@@ -456,7 +472,7 @@ export const noteProperties: (text: string) => NoteProperty[];
 // M2b part 2: sync without a server (LAN, SYN-09) and through the
 // person's own cloud folder (SYN-29).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud';
 export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface CloudAuthRequest {
@@ -2215,6 +2231,39 @@ export interface InkLibrary {
   nameVersion(path: string, version: string, name: string): void;
   /** Call when a note is closed. True when a version was saved. */
   checkpointNote(path: string): boolean;
+}
+
+/** A version of a notebook page, or (pageId null) of a document's annotations. */
+export interface PageVersion {
+  pageId: string | null;
+  /** Position among the notebook's pages, or the PDF page of a document's ink, from 0. */
+  page: number | null;
+  version: NoteVersion;
+}
+
+export interface InkNotebook {
+  /** The versions of every page, newest first. */
+  pageVersions(): PageVersion[];
+  /** PNG of the page as it was; with changes, added strokes green and removed ones red. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): Uint8Array;
+  /** A normal edit that syncs; an open page gets it from takeRemoteChange. */
+  restorePageVersion(pageId: string, version: string): void;
+  namePageVersion(pageId: string, version: string, name: string): void;
+  /** Call when the notebook is closed. True when a version was saved. */
+  checkpointPages(): boolean;
+}
+
+export interface InkDocument {
+  /** Annotation and ink versions, newest first; closeDocument saves the last ones. */
+  versions(): PageVersion[];
+  /** The annotations as they were, as Markdown text. */
+  annotationsVersionText(version: string): string;
+  annotationsVersionChanges(version: string): DiffSpan[];
+  /** PNG of an ink page as it was, on its PDF page when the core can draw PDFs. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): Uint8Array;
+  /** pageId null restores the annotations. Read highlights and ink again afterwards. */
+  restoreVersion(pageId: string | null, version: string): void;
+  nameVersion(pageId: string | null, version: string, name: string): void;
 }
 // --- end M8 version history ---
 

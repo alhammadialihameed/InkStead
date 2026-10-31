@@ -103,6 +103,7 @@ fn owner(server: &Server, name: &str) -> Device {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

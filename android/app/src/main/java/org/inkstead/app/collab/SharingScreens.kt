@@ -229,7 +229,9 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
         if (opening != null || File(path).absolutePath == current) return
         opening = path
         scope.launch {
-            runCatching { repository.openExisting(path) }
+            runCatching {
+                if (path == repository.ownLibraryPath) repository.openOwnLibrary() else repository.openExisting(path)
+            }
                 .onSuccess { onLibraryChanged() }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.collab_switch_failed)) }
             opening = null

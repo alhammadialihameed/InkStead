@@ -20,8 +20,11 @@ import {
   ReplayMode,
   ReplaySettings,
   StampedItem,
-  AiPassage
+  AiPassage,
+  NoteVersion
 } from 'libinkstead_ohos.so';
+import { HistoryPanel } from '../history/HistoryPanel';
+import { PartVersion } from '../history/HistoryLogic';
 import {
   CanvasLibrary, CanvasNotebook, CanvasObject, EraseFilter, LayerInfo, LineStyle, MirrorAxis,
   OutlineItem, PageSummaryM4, Sticker, StickerPack
@@ -172,6 +175,7 @@ export struct NotebookEditor {
   @State sideTab: string = 'pages';
   @State overviewSheet: boolean = false;
   @State paperSheet: boolean = false;
+  @State historySheet: boolean = false;
   @State paperAdding: boolean = true;
   @State paperTemplate: string = 'lined';
   /** sticker, link, linkedFrom, pdf, table or calendar */
@@ -942,6 +946,16 @@ export struct NotebookEditor {
           this.paperSheet = false;
         }
       })
+      .bindSheet($$this.historySheet, this.historySheetContent(), {
+        height: SheetSize.LARGE,
+        width: '92%',
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.history_title') },
+        onDisappear: () => {
+          this.historySheet = false;
+        }
+      })
 
       if (this.prompt.length > 0) {
         NamePrompt({
@@ -1152,8 +1166,27 @@ export struct NotebookEditor {
   }
 
   @Builder
+  historySheetContent() {
+    if (this.historySheet && this.controller !== undefined) {
+      HistoryPanel({
+        source: this.controller.versionSource(),
+        onRestored: (version: NoteVersion) => {
+          this.historySheet = false;
+          this.controller?.pageRestored((version as PartVersion).pageId);
+        }
+      })
+    }
+  }
+
+  @Builder
   moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.controller?.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
       MenuItem({ content: $r('app.string.change_paper') })
         .onClick(() => this.openChangePaper(this.currentPageId()))
       MenuItem({ content: $r('app.string.duplicate_page') })

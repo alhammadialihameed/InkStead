@@ -117,6 +117,15 @@ pub struct OpenOptions {
     /// there. Without it the cache lives in memory and sync is not
     /// available.
     pub app_data_dir: Option<PathBuf>,
+    /// The folder is synced by a cloud provider or another program (M8,
+    /// see [`crate::cloudfolder`]): other devices' log records are read on
+    /// [`Library::rescan`], stand-ins for files not on the device count as
+    /// the files, and outside changes settle before they are taken.
+    pub cloud_folder: bool,
+    /// How long outside changes settle in cloud folder mode, in ms;
+    /// `None` is [`crate::cloudfolder::SETTLE_MS`]. For tests.
+    #[doc(hidden)]
+    pub settle_ms: Option<i64>,
 }
 
 /// What changed, for the apps' observer.
@@ -268,6 +277,8 @@ pub struct Library {
     pub(crate) speech: crate::speech::Speech,
     /// Versions this device saves (ORG-12).
     pub(crate) history: Arc<crate::history::History>,
+    /// Cloud folder mode (M8), when the library was opened in it.
+    cloud: Option<crate::cloudfolder::CloudFolder>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -357,8 +368,21 @@ impl Library {
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
             history,
+            cloud: options.cloud_folder.then(|| {
+                crate::cloudfolder::CloudFolder::new(
+                    options.settle_ms.unwrap_or(crate::cloudfolder::SETTLE_MS),
+                )
+            }),
         };
+        crate::vault::files::register(&lib.root, lib.log.vault());
+        lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
+            Some(dir) => dir.join("unlocked"),
+            None => std::env::temp_dir().join(format!("inkstead-unlocked-{}", lib.info.id)),
+        }));
+        // Copies left by a crash while unlocked.
+        lib.log.vault().clear_mirror();
         lib.load_encryption()?;
+        lib.mark_shared_log_read()?;
         lib.startup()?;
         Ok(lib)
     }
@@ -396,6 +420,7 @@ impl Library {
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
         self.log.vault().set_sealed(Self::sealed_items(&tree));
+        self.refresh_sealed_notebooks(&tree);
         tree
     }
 
@@ -444,6 +469,10 @@ impl Library {
 
     pub(crate) fn log(&self) -> &Arc<CrdtLog> {
         &self.log
+    }
+
+    pub(crate) fn cloud(&self) -> Option<&crate::cloudfolder::CloudFolder> {
+        self.cloud.as_ref()
     }
 
     pub(crate) fn ignore(&self) -> RwLockReadGuard<'_, IgnoreRules> {
@@ -496,6 +525,11 @@ impl Library {
 
     pub(crate) fn register_note(&self, path: &str, note: &Arc<Note>) {
         lock(&self.notes).insert(path.to_owned(), Arc::downgrade(note));
+    }
+
+    /// Drops the shared copy of a notebook, so the next open loads it again.
+    pub(crate) fn forget_notebook(&self, id: &NotebookId) {
+        lock(&self.notebooks).remove(id);
     }
 
     pub(crate) fn forget_note(&self, path: &str) {
@@ -738,7 +772,7 @@ impl Library {
         });
         if let Some((_, path)) = found {
             let dir = paths::fs_path(&self.root, path);
-            if dir.join(BOOK_FILE).is_file() {
+            if crate::vault::files::file_exists(&dir.join(BOOK_FILE)) {
                 return Ok(dir);
             }
         }
@@ -756,6 +790,7 @@ impl Library {
     pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
         let mut book = Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)?;
         book.recorder = Some(self.recorder.clone());
+        book.history = Some(Arc::clone(&self.history));
         Ok(book)
     }
 

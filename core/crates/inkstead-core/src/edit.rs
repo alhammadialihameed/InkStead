@@ -294,6 +294,9 @@ pub struct PageEditor {
     /// The tap index over stamped items, built on the first tap after a
     /// change (AUD-02).
     pub(crate) audio_index: Option<crate::audio::HitIndex>,
+    /// Version history of the page (ORG-12), when the notebook was opened
+    /// through the library.
+    versions: Option<std::sync::Arc<crate::history::History>>,
 }
 
 impl PageEditor {
@@ -319,6 +322,7 @@ impl PageEditor {
             last_typing: None,
             audio_source: None,
             audio_index: None,
+            versions: None,
         };
         editor.reload();
         editor
@@ -326,6 +330,39 @@ impl PageEditor {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    /// Saves versions of this page from now on. A page with content but no
+    /// versions gets its first one, so the state before any edit can come
+    /// back. An empty page gets it with its first saved edit instead, so
+    /// leafing through a long PDF adds no versions.
+    pub(crate) fn set_history(&mut self, history: std::sync::Arc<crate::history::History>) {
+        if !self.entries.is_empty() || !self.objects.is_empty() {
+            // Version history must never keep a page from opening.
+            let _ = history.opened_with(&self.doc_id(), || self.page.to_inkj().to_json());
+        }
+        self.versions = Some(history);
+    }
+
+    pub(crate) fn history(&self) -> Option<&std::sync::Arc<crate::history::History>> {
+        self.versions.as_ref()
+    }
+
+    /// False for a new empty page (a PDF page only turned to): it gets no
+    /// versions until something is written on it.
+    pub(crate) fn keeps_versions(&self, history: &crate::history::History) -> bool {
+        !self.entries.is_empty() || !self.objects.is_empty() || history.has_versions(&self.doc_id())
+    }
+
+    /// The page's document id.
+    pub(crate) fn doc_id(&self) -> String {
+        crate::doc::page::page_doc_id(self.page.id())
+    }
+
+    /// Hands a change made outside the app's own calls (a restore) to the
+    /// app with the remote changes.
+    pub(crate) fn push_external(&mut self, change: PageChange) {
+        self.external.merge(change);
     }
 
     pub fn template(&self) -> &str {
@@ -874,6 +911,18 @@ impl PageEditor {
         if self.locked {
             return PageChange::default();
         }
+        if let Some(history) = &self.versions {
+            let kept: HashSet<&StrokeId> = after.iter().map(|s| &s.id).collect();
+            let erased = before.iter().filter(|s| !kept.contains(&s.id)).count();
+            if erased > crate::history::LARGE_ERASE {
+                // Before a large erase: the page as it was can come back.
+                let _ = history.checkpoint(
+                    &self.doc_id(),
+                    &self.page.to_inkj().to_json(),
+                    crate::history::VersionReason::BeforeChange,
+                );
+            }
+        }
         let change = self.apply(&before, &after, &obj_before, &obj_after);
         let bytes = before.iter().chain(&after).map(stroke_bytes).sum::<usize>()
             + obj_before
@@ -1173,7 +1222,16 @@ impl PageEditor {
     /// Writes the page to the log, then the `.inkj` file and the SVG
     /// preview next to it, each only when its content changed.
     pub fn save(&self) -> Result<()> {
-        self.page.save()?;
+        // Only a save with new edits counts for version history: apps also
+        // save pages that were only looked at.
+        let edited = self.page.has_unsaved_changes();
+        let json = self.page.save_inkj()?;
+        if edited && let Some(history) = &self.versions {
+            let doc = self.doc_id();
+            if self.keeps_versions(history) {
+                let _ = history.saved(&doc, &json);
+            }
+        }
         self.write_svg()
     }
 

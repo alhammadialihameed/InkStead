@@ -8,6 +8,7 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,7 +163,7 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         actions.onExport?.let { export ->
             ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
         }
-        // M8: Encrypt… and Remove encryption on Markdown notes and folders (SYN-23).
+        // M8: Encrypt… and Remove encryption on Markdown notes, notebooks and folders (SYN-23).
         val encryption = LocalEncryption.current
         when (EncryptionText.menuEntry(item, encryption != null && encryption.model.available)) {
             EncryptionMenuEntry.Encrypt -> DropdownMenuItem(
@@ -227,6 +228,11 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                         EncryptedTile()
                         return@Box
                     }
+                    // An encrypted notebook shows no page: a plain cover with a lock.
+                    if (item.encrypted && item.kind == ItemKind.Notebook) {
+                        EncryptedNotebookCover()
+                        return@Box
+                    }
                     val icon: @Composable () -> Unit = {
                         Icon(
                             painterResource(iconFor(item.kind, item.path)),
@@ -269,7 +275,7 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
     }
 }
 
-/** The small lock next to the name of an encrypted note or folder (SYN-23). */
+/** The small lock next to the name of an encrypted note, notebook or folder (SYN-23). */
 @Composable
 fun LockBadge(modifier: Modifier = Modifier) {
     Icon(
@@ -292,6 +298,21 @@ private fun EncryptedTile() {
             color = ink.onSurfaceMuted,
             modifier = Modifier.padding(top = Spacing.s2),
         )
+    }
+}
+
+/** The card of an encrypted notebook: the cover colour and a lock, no page preview. */
+@Composable
+private fun EncryptedNotebookCover() {
+    val ink = LocalInkColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ink.accentContainer)
+            .testTag("encryptedNotebookCover"),
+    ) {
+        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent, modifier = Modifier.size(40.dp))
     }
 }
 

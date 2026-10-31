@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +31,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -169,6 +172,8 @@ private fun SetUpPage(actions: EncryptionActions) {
         }
     }
 
+    BiometricSection(actions)
+
     SectionTitle(stringResource(R.string.enc_lock_after))
     Card {
         EncryptionStatus.AUTO_LOCK_CHOICES.forEachIndexed { i, minutes ->
@@ -223,6 +228,56 @@ private fun SetUpPage(actions: EncryptionActions) {
         }
     }
     Footer(stringResource(R.string.enc_encrypted_footer))
+}
+
+/** "Unlock with fingerprint or face", only on a device with a strong biometric set up. */
+@Composable
+private fun BiometricSection(actions: EncryptionActions) {
+    val ink = LocalInkColors.current
+    val model = actions.model
+    val vault = rememberBiometricVault() ?: return
+    LaunchedEffect(vault, model.status.unlocked) { model.refreshBiometrics(vault) }
+    val toggle = BiometricText.toggle(model.biometric, model.status.unlocked, model.biometricBusy)
+    if (!toggle.shown) return
+    Spacer(Modifier.height(Spacing.s6))
+    Card {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = toggle.checked,
+                    enabled = toggle.enabled,
+                    role = Role.Switch,
+                    onValueChange = { on -> actions.launch { setBiometricUnlock(vault, on) } },
+                )
+                .heightIn(min = Size.hitTarget)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                .testTag("biometricToggle"),
+        ) {
+            Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+            Text(
+                stringResource(R.string.enc_biometric_toggle),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (toggle.enabled || toggle.checked) ink.onSurface else ink.onSurfaceMuted,
+                modifier = Modifier.weight(1f).padding(start = Spacing.s3),
+            )
+            Switch(
+                checked = toggle.checked,
+                onCheckedChange = null,
+                enabled = toggle.enabled,
+                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
+            )
+        }
+    }
+    Footer(
+        stringResource(
+            when (toggle.footer) {
+                BiometricText.Footer.UnlockFirst -> R.string.enc_biometric_unlock_first
+                BiometricText.Footer.NewEnrollment -> R.string.enc_biometric_footer
+            },
+        ),
+    )
 }
 
 @Composable

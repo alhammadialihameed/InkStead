@@ -50,7 +50,9 @@ export default function lanTest() {
       expect(normTransport('Lan')).assertEqual('lan');
       expect(normTransport('OneDrive')).assertEqual('onedrive');
       expect(normTransport('one_drive')).assertEqual('onedrive');
-      expect(normTransport('icloud')).assertEqual('');
+      expect(normTransport('icloud')).assertEqual('icloud');
+      expect(normTransport('ICloud')).assertEqual('icloud');
+      expect(normTransport('carrier pigeon')).assertEqual('');
       expect(transportsFrom(['dropbox', 'lan', 'server', 'lan']).join(',')).assertEqual('server,lan,dropbox');
       expect(transportsFrom(['googledrive', 'onedrive', 'dropbox']).join(',')).assertEqual('onedrive,dropbox,googledrive');
       expect(transportsFrom(undefined).length).assertEqual(0);
@@ -99,6 +101,13 @@ export default function lanTest() {
       expect(cloudOption('GoogleDrive')?.provider).assertEqual('googledrive');
       expect(cloudOption('OneDrive')?.provider).assertEqual('onedrive');
       expect(providerName('onedrive')).assertEqual('OneDrive');
+    });
+
+    it('showsICloudButNeverOffersIt', 0, () => {
+      expect(transportsFrom(['icloud', 'lan']).join(',')).assertEqual('lan,icloud');
+      expect(providerName('icloud')).assertEqual('iCloud');
+      expect(cloudOption('icloud') === undefined).assertTrue();
+      expect(cloudOptions().some((o: CloudOption) => `${o.provider}` === 'icloud')).assertFalse();
     });
 
     it('leavesOneDriveOffWithoutAClientId', 0, () => {

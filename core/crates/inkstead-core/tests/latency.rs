@@ -251,6 +251,7 @@ fn pair_with(server: Option<&Server>, lan: bool) -> (Device, Device, Arc<Net>) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

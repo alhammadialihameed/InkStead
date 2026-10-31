@@ -217,6 +217,13 @@ export interface InkLibrary {
   cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): SyncStatus | Promise<SyncStatus>;
   disableCloudSync(provider: CloudProvider): void;
 
+  // M8: a library in a cloud folder (docs/cloud-folders.md)
+  isCloudFolder(): boolean;
+  /** Reads other devices' log records, then the folder. Synchronous. */
+  rescan(): CloudFolderStatus;
+  /** As of the last scan. */
+  cloudFolderStatus(): CloudFolderStatus;
+
   // M8: WebDAV and Nextcloud backups
   backupSettings(): BackupSettings;
   /** Checks the sign-in, makes the Inkstead folder, keeps the address and user (not the password). */
@@ -238,7 +245,7 @@ export interface InkLibrary {
   /** Resolves to the recovery code (shown once) when recoveryCode is true, else null. */
   setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null>;
   unlockEncryption(password: string): Promise<void>;
-  /** For a later biometric unlock: the key from encryptionKey(). */
+  /** Biometric unlock: the key from encryptionKey(). A key that no longer fits fails with `wrong password`. */
   unlockEncryptionWithKey(key: string): Promise<void>;
   /** Only while unlocked. */
   encryptionKey(): string;
@@ -254,7 +261,11 @@ export interface InkLibrary {
   /** Call every 30 seconds in the foreground and with true when the app leaves. True when it locked. */
   lockEncryptionIfIdle(inBackground: boolean): boolean;
   isEncrypted(path: string): boolean;
-  /** A Markdown note or a folder; resolves to the item under its new path. */
+  /**
+   * A Markdown note, a notebook (X.ink, its files get .age) or a folder (with its notes and
+   * notebooks); resolves to the item under its new path. Opening an encrypted notebook while
+   * locked fails with `locked: …`, like a note.
+   */
   encryptItem(path: string): Promise<LibraryItem>;
   decryptItem(path: string): Promise<LibraryItem>;
 
@@ -291,7 +302,8 @@ export interface InkLibrary {
 // M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
 // 'googledrive', and 'google_drive' or 'GoogleDrive' are read the same way).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
+/** 'icloud' comes only from Apple devices' libraries; HarmonyOS never offers it. */
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud';
 
 export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
@@ -494,7 +506,7 @@ export interface LibraryItem {
   childCount: number;
   /** Notebooks only, for openNotebook. */
   notebookId?: string | null;
-  /** An encrypted note (path ends in .md.age, name without it) or folder (M8, SYN-23). */
+  /** An encrypted note (path ends in .md.age, name without it), notebook or folder (M8, SYN-23). */
   encrypted?: boolean;
 }
 
@@ -603,6 +615,21 @@ export const noteProperties: (text: string) => NoteProperty[];
  */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
 /**
+ * M8. Opens (or creates) a library in a folder a cloud provider syncs, picked with the
+ * DocumentViewPicker. Other devices' changes come in with InkLibrary.rescan.
+ */
+export const openLibraryInCloudFolder: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. `Notes/Diagram (conflict Tablet 2026-10-31 1405).png`. */
+export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
+
+/** M8. A library in a cloud folder. */
+export interface CloudFolderStatus {
+  /** Items the provider has not brought to this device yet. */
+  notLocal: string[];
+  /** Items that changed outside and wait to settle. */
+  waiting: string[];
+}
+/**
  * New device: starts joining with a QR payload or the typed code (with `serverUrl`). The device
  * keys go to `appDataDir`, as with openLibraryWith. Resolves once this device's keys are sent;
  * the other device then has to add it (JoinPending.finish).
@@ -669,6 +696,8 @@ export interface EncryptionStatus {
   encryptedNotes: string[];
   /** Paths of the encrypted folders. */
   encryptedFolders: string[];
+  /** Item paths of the encrypted notebooks. */
+  encryptedNotebooks?: string[];
 }
 
 /** How strong a password is, 0 to 4; new passwords need at least 2. */
@@ -2428,6 +2457,39 @@ export interface InkLibrary {
   nameVersion(path: string, version: string, name: string): void;
   /** Call when a note is closed. True when a version was saved. */
   checkpointNote(path: string): boolean;
+}
+
+/** A version of a notebook page, or (pageId null) of a document's annotations. */
+export interface PageVersion {
+  pageId: string | null;
+  /** Position among the notebook's pages, or the PDF page of a document's ink, from 0. */
+  page: number | null;
+  version: NoteVersion;
+}
+
+export interface InkNotebook {
+  /** The versions of every page, newest first. */
+  pageVersions(): PageVersion[];
+  /** PNG of the page as it was; with changes, added strokes green and removed ones red. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes;
+  /** A normal edit that syncs; an open page gets it from takeRemoteChange. */
+  restorePageVersion(pageId: string, version: string): void;
+  namePageVersion(pageId: string, version: string, name: string): void;
+  /** Call when the notebook is closed. True when a version was saved. */
+  checkpointPages(): boolean;
+}
+
+export interface InkDocument {
+  /** Annotation and ink versions, newest first; closeDocument saves the last ones. */
+  versions(): PageVersion[];
+  /** The annotations as they were, as Markdown text. */
+  annotationsVersionText(version: string): string;
+  annotationsVersionChanges(version: string): DiffSpan[];
+  /** PNG of an ink page as it was, on its PDF page when the core can draw PDFs. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes;
+  /** pageId null restores the annotations. Read highlights and ink again afterwards. */
+  restoreVersion(pageId: string | null, version: string): void;
+  nameVersion(pageId: string | null, version: string, name: string): void;
 }
 // --- end M8 version history ---
 

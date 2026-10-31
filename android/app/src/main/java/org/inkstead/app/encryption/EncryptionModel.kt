@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 
 /** What the person asked for before a password was needed; it goes on once there is one. */
@@ -16,7 +17,7 @@ sealed interface PendingAction {
     data class Encrypt(val item: LibraryItem) : PendingAction
     data class Decrypt(val item: LibraryItem) : PendingAction
 
-    /** Opening an encrypted note while locked. */
+    /** Opening an encrypted note or notebook while locked. */
     data class Open(val item: LibraryItem) : PendingAction
 
     /** Settings › Make a new recovery code while locked. */
@@ -27,6 +28,9 @@ sealed interface PendingAction {
 sealed interface EncryptionStep {
     /** "Encrypt this folder?" */
     data class ConfirmEncryptFolder(val item: LibraryItem) : EncryptionStep
+
+    /** "Encrypt this notebook?" */
+    data class ConfirmEncryptNotebook(val item: LibraryItem) : EncryptionStep
 
     /** "Remove encryption?" */
     data class ConfirmRemove(val item: LibraryItem) : EncryptionStep
@@ -62,8 +66,8 @@ enum class EncryptionMessage { Encrypted, EncryptionRemoved, Failed }
 
 /**
  * The encryption state of the open library and the flows that need a password: the item
- * menu's Encrypt and Remove encryption, opening an encrypted note while locked, and Settings ›
- * Encrypted notes. The calls run on [io]; the state is Compose state, read on the main thread.
+ * menu's Encrypt and Remove encryption, opening an encrypted note or notebook while locked,
+ * unlocking with fingerprint or face, and Settings › Encrypted notes. The calls run on [io]; the state is Compose state, read on the main thread.
  *
  * [service] is asked again for every call, so a library switch (join, restore) is followed.
  * [onTreeChanged] runs after an item was encrypted or decrypted, so lists reload.
@@ -100,6 +104,18 @@ class EncryptionModel(
     var openRequest by mutableStateOf<LibraryItem?>(null)
         private set
 
+    /** Unlock with fingerprint or face on this device, for this library. */
+    var biometric by mutableStateOf(BiometricState.NONE)
+        private set
+
+    /** The kept key stopped opening the library; the lock screen asks for the password instead. */
+    var biometricInvalidated by mutableStateOf(false)
+        private set
+
+    /** The Settings toggle is waiting for the prompt. */
+    var biometricBusy by mutableStateOf(false)
+        private set
+
     val available: Boolean get() = service() != null
 
     fun strength(password: String): Int = runCatching { support.passwordStrength(password) }.getOrDefault(0)
@@ -123,21 +139,25 @@ class EncryptionModel(
 
     // The item menu and opening notes.
 
-    /** "Encrypt…": a folder asks first; then a password is chosen or entered if needed. */
+    /** "Encrypt…": a folder or notebook asks first; then a password is chosen or entered if needed. */
     suspend fun encrypt(item: LibraryItem) {
         refresh()
-        if (item.kind == org.inkstead.app.library.ItemKind.Folder) show(EncryptionStep.ConfirmEncryptFolder(item)) else go(PendingAction.Encrypt(item))
+        when (item.kind) {
+            ItemKind.Folder -> show(EncryptionStep.ConfirmEncryptFolder(item))
+            ItemKind.Notebook -> show(EncryptionStep.ConfirmEncryptNotebook(item))
+            else -> go(PendingAction.Encrypt(item))
+        }
     }
 
     /** "Remove encryption": always asks first. */
     fun decrypt(item: LibraryItem) = show(EncryptionStep.ConfirmRemove(item))
 
     /**
-     * Opens [item], asking for the password first when it is an encrypted note and the library
-     * is locked. True when it can open at once.
+     * Opens [item], asking for the password first when it is an encrypted note or notebook and
+     * the library is locked. True when it can open at once.
      */
     suspend fun open(item: LibraryItem): Boolean {
-        if (!item.encrypted || item.kind != org.inkstead.app.library.ItemKind.Note) return true
+        if (!EncryptionText.needsUnlockToOpen(item)) return true
         refresh()
         if (status.unlocked) return true
         show(EncryptionStep.Unlock(PendingAction.Open(item)))
@@ -148,6 +168,7 @@ class EncryptionModel(
     suspend fun confirm() {
         when (val s = step) {
             is EncryptionStep.ConfirmEncryptFolder -> go(PendingAction.Encrypt(s.item))
+            is EncryptionStep.ConfirmEncryptNotebook -> go(PendingAction.Encrypt(s.item))
             is EncryptionStep.ConfirmRemove -> go(PendingAction.Decrypt(s.item))
             EncryptionStep.ConfirmRemoveRecoveryCode -> {
                 step = null
@@ -220,6 +241,7 @@ class EncryptionModel(
 
     private fun show(next: EncryptionStep) {
         problem = null
+        if (next is EncryptionStep.Unlock) biometricInvalidated = false
         step = next
     }
 
@@ -308,6 +330,95 @@ class EncryptionModel(
         val s = service() ?: return
         val locked = runCatching { withContext(io) { s.lockIfIdle(inBackground) } }.getOrDefault(false)
         if (locked) refresh()
+    }
+
+    // Unlock with fingerprint or face. The vault shows the prompt, so these run on the main thread.
+
+    private suspend fun libraryId(): String? = runCatching { call { libraryId() } }.getOrNull()
+
+    /** Reads whether the device has biometrics and whether a key is kept for this library. */
+    suspend fun refreshBiometrics(vault: BiometricVault?) {
+        val id = if (vault != null) libraryId() else null
+        biometric = if (vault == null || id == null) {
+            BiometricState.NONE
+        } else {
+            BiometricState(available = vault.available(), enabled = vault.isEnabled(id))
+        }
+    }
+
+    /**
+     * The Settings toggle. Turning it on needs the library unlocked: the core's key is kept
+     * behind the fingerprint or face. Turning it off deletes the key. True when it ended as asked.
+     */
+    suspend fun setBiometricUnlock(vault: BiometricVault, on: Boolean): Boolean {
+        if (biometricBusy) return false
+        val id = libraryId() ?: return false
+        if (!on) {
+            vault.remove(id)
+            refreshBiometrics(vault)
+            return true
+        }
+        refresh()
+        if (!status.unlocked) return false
+        biometricBusy = true
+        try {
+            val key = runCatching { call { encryptionKey() } }.getOrElse {
+                message = EncryptionMessage.Failed
+                return false
+            }
+            return when (vault.store(id, key)) {
+                is BiometricResult.Done -> {
+                    biometricInvalidated = false
+                    true
+                }
+                BiometricResult.Cancelled -> false
+                else -> {
+                    message = EncryptionMessage.Failed
+                    false
+                }
+            }
+        } finally {
+            biometricBusy = false
+            refreshBiometrics(vault)
+        }
+    }
+
+    /**
+     * "Use fingerprint or face" on the lock screen, and the prompt when it opens. A key that no
+     * longer opens the library (a new fingerprint or face, or a library set up again) is deleted,
+     * and the screen asks for the password. Cancelling leaves the password field.
+     */
+    suspend fun unlockWithBiometrics(vault: BiometricVault): Boolean {
+        val s = step as? EncryptionStep.Unlock ?: return false
+        if (busy) return false
+        val id = libraryId() ?: return false
+        if (!vault.isEnabled(id)) return false
+        problem = null
+        val outcome = vault.read(id)
+        if (step != s) return false
+        when (outcome) {
+            is BiometricResult.Done -> {
+                if (sheetCall { unlockWithKey(outcome.value) } == null) {
+                    if ((problem as? EncryptionProblem.Failure)?.failure == EncryptionFailure.WrongPassword) {
+                        problem = null
+                        invalidated(vault, id)
+                    }
+                    return false
+                }
+                refresh()
+                go(s.pending)
+                return true
+            }
+            BiometricResult.Invalidated -> invalidated(vault, id)
+            BiometricResult.Cancelled, is BiometricResult.Failed -> Unit
+        }
+        return false
+    }
+
+    private suspend fun invalidated(vault: BiometricVault, id: String) {
+        vault.remove(id)
+        biometricInvalidated = true
+        refreshBiometrics(vault)
     }
 
     private suspend fun <T> call(block: EncryptionService.() -> T): T {

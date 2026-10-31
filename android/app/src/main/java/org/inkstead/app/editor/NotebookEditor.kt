@@ -95,6 +95,7 @@ import org.inkstead.app.canvas.TextBoxEditor
 import org.inkstead.app.canvas.ZoomWindowPane
 import org.inkstead.app.canvas.noticeText
 import org.inkstead.app.canvas.zoomFrameGuide
+import org.inkstead.app.history.pageId
 
 /** What the paper sheet is open for. */
 private data class PaperRequest(val forNewPage: Boolean, val pageIndex: Int)
@@ -116,6 +117,7 @@ fun NotebookEditorScreen(
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
+    var showsHistory by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastSerial by remember { mutableStateOf(0) }
     val focus = remember { FocusRequester() }
@@ -317,6 +319,17 @@ fun NotebookEditorScreen(
                 keyNav = keyNav,
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
                 moreItems = { close ->
+                    if (controller.versionHistory != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.history_menu)) },
+                            onClick = {
+                                close()
+                                controller.saveAll()
+                                showsHistory = true
+                            },
+                            modifier = Modifier.testTag("versionHistory"),
+                        )
+                    }
                     if (audio != null) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
                     }
@@ -572,6 +585,17 @@ fun NotebookEditorScreen(
                         if (req.forNewPage) controller.addPage(template, position) else controller.setTemplate(req.pageIndex, template)
                     }
                 },
+            )
+        }
+        val history = controller.versionHistory
+        if (showsHistory && history != null) {
+            org.inkstead.app.history.VersionHistoryDialog(
+                source = history,
+                onRestored = { version ->
+                    showsHistory = false
+                    guarded { controller.pageRestored(version.part.pageId) }
+                },
+                onClose = { showsHistory = false },
             )
         }
         org.inkstead.app.ai.AiSheetsHost(aiSheets, onOpen = { p ->

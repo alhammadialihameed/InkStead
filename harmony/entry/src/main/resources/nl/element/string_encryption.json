@@ -14,7 +14,7 @@
     },
     {
       "name": "enc_folder_body",
-      "value": "De Markdown-notities erin, en notities die je er later aan toevoegt, worden versleuteld. Notitieboeken en andere bestanden erin blijven zoals ze zijn."
+      "value": "De notities en notitieboeken erin, en die je er later aan toevoegt, worden versleuteld. Pdf's en andere bestanden blijven zoals ze zijn."
     },
     {
       "name": "enc_encrypt",
@@ -202,7 +202,7 @@
     },
     {
       "name": "enc_settings_intro",
-      "value": "Versleutel losse notities of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in back-ups en in cloudmappen tot je ze ontgrendelt. Notitieboeken en pdf's kunnen nog niet worden versleuteld."
+      "value": "Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in back-ups en in cloudmappen tot je ze ontgrendelt. Pdf's en andere bestanden kunnen nog niet versleuteld worden."
     },
     {
       "name": "enc_needs_core",
@@ -291,6 +291,46 @@
     {
       "name": "enc_locked_toast",
       "value": "Versleutelde notities vergrendeld"
+    },
+    {
+      "name": "enc_notebook_title",
+      "value": "Dit notitieboek versleutelen?"
+    },
+    {
+      "name": "enc_notebook_body",
+      "value": "De pagina's, afbeeldingen en opnames erin worden versleuteld."
+    },
+    {
+      "name": "enc_remove_notebook_body",
+      "value": "Het notitieboek wordt weer onversleuteld bewaard."
+    },
+    {
+      "name": "enc_bio_toggle",
+      "value": "Ontgrendelen met vingerafdruk of gezicht"
+    },
+    {
+      "name": "enc_bio_footer",
+      "value": "Na het toevoegen van een nieuw gezicht of een nieuwe vingerafdruk is je wachtwoord weer nodig."
+    },
+    {
+      "name": "enc_bio_unlock_first",
+      "value": "Ontgrendel eerst om dit aan te zetten."
+    },
+    {
+      "name": "enc_bio_use",
+      "value": "Vingerafdruk of gezicht gebruiken"
+    },
+    {
+      "name": "enc_bio_reason",
+      "value": "Versleutelde notities ontgrendelen"
+    },
+    {
+      "name": "enc_bio_invalidated",
+      "value": "Je vingerafdruk of gezicht kan je versleutelde notities niet meer openen. Voer je wachtwoord in."
+    },
+    {
+      "name": "permission_biometric",
+      "value": "Om je versleutelde notities te ontgrendelen met je vingerafdruk of gezicht."
     }
   ]
 }

@@ -110,6 +110,13 @@ final class LibraryStore {
     var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
     var isSwitchingLibrary = false
+    /// For a library in a picked folder (M8): what the last scan found; nil
+    /// for the library on this iPad.
+    var cloudFolderInfo: CloudFolderInfo?
+    /// The picked folder could not be reached; the library on this iPad is open.
+    var folderUnreachable = false
+    @ObservationIgnored var folderWatcher: CloudFolderWatcher?
+    @ObservationIgnored var iCloudDownloader: ICloudDownloader?
 
     // Collaboration (M8); the methods are in Collaboration/LibraryStore+Collab.swift.
 
@@ -144,15 +151,29 @@ final class LibraryStore {
     @ObservationIgnored var lastLoggedPhase: SyncPhase?
     @ObservationIgnored private var activityObserver: NSObjectProtocol?
 
-    /// The library is a plain folder; for now the app's Documents folder,
-    /// which Files shows as "On My iPad › Inkstead".
-    static var libraryURL: URL {
-        URL.documentsDirectory
+    /// The library is a plain folder: the app's Documents folder, which
+    /// Files shows as "On My iPad › Inkstead", or a folder the person picked
+    /// in iCloud Drive or another provider (M8). A picked folder that can't
+    /// be reached falls back to the library on this iPad.
+    nonisolated static var libraryURL: URL {
+        if let folder = LibraryPlace.folder, let url = LibraryPlace.resolve(folder) { return url }
+        return LibraryPlace.deviceURL
     }
 
-    /// The search index lives in app-private caches, never in the library.
+    /// True when the library open now is a picked folder.
+    nonisolated static var isInFolder: Bool {
+        guard let folder = LibraryPlace.folder else { return false }
+        return LibraryPlace.resolve(folder) != nil
+    }
+
+    /// The search index lives in app-private caches, never in the library;
+    /// one per library place.
     static var indexURL: URL {
-        URL.cachesDirectory.appendingPathComponent("Index", isDirectory: true)
+        if let shared = openSharedFolder {
+            return URL.cachesDirectory.appendingPathComponent("Index-shared-\(shared)", isDirectory: true)
+        }
+        let name = isInFolder ? "Index-\(LibraryPlace.folder?.id ?? "folder")" : "Index"
+        return URL.cachesDirectory.appendingPathComponent(name, isDirectory: true)
     }
 
     init(backend: LibraryBackend? = nil) {
@@ -171,7 +192,13 @@ final class LibraryStore {
         guard !isLoaded, !isSwitchingLibrary else { return }
         do {
             if backend == nil {
-                backend = try CoreBridge.openLibrary(path: Self.openLibraryURL.path(percentEncoded: false))
+                // A shared library (M8) never opens in cloud folder mode; the
+                // picked folder is this person's own library.
+                let sharedOpen = Self.openSharedFolder != nil && Self.openLibraryURL != Self.libraryURL
+                folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
+                backend = try CoreBridge.openLibrary(
+                    path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
+                )
             }
             guard let backend else { return }
             try? backend.purgeTrash(retentionDays: 30)
@@ -187,6 +214,7 @@ final class LibraryStore {
             refreshEncryption()
             attachIndex()
             startSync()
+            startCloudFolder()
             repairRecordings()
             repairVoiceNotes()
         } catch {
@@ -197,6 +225,7 @@ final class LibraryStore {
     /// Closes the library before its folder is replaced (joining another
     /// device's library). Screens show nothing until `adopt(_:)`.
     func closeLibrary() {
+        stopCloudFolder()
         stopSync()
         presented = nil
         presentedPath = nil
@@ -273,7 +302,7 @@ final class LibraryStore {
     ) {
         guard let backend else { return }
         // An encrypted note opens only after unlocking (SYN-23).
-        if entry.encrypted, entry.kind == .note, !backend.encryptionInfo().isUnlocked {
+        if entry.encrypted, entry.kind == .note || entry.kind == .notebook, !backend.encryptionInfo().isUnlocked {
             encryptionPrompt = .unlock(then: .open(entry))
             return
         }

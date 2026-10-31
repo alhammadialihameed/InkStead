@@ -217,7 +217,7 @@ impl InkLibrary {
 #[napi]
 pub struct InkDocument {
     lib: Arc<core::Library>,
-    inner: Arc<doc::Document>,
+    pub(crate) inner: Arc<doc::Document>,
 }
 
 #[napi]

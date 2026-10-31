@@ -14,6 +14,7 @@ import {
   StrokeView
 } from 'libinkstead_ohos.so';
 import { changeM4, PageChangeM4 } from '../canvas/CanvasApi';
+import { NotebookVersionSource, VersionSource } from '../history/HistoryLogic';
 import { InkHost } from '../canvas/CanvasInput';
 import { CanvasSession } from '../canvas/CanvasSession';
 
@@ -401,10 +402,38 @@ export class EditorController implements InkHost {
 
   close(): void {
     this.saveNow();
+    this.checkpointVersions();
     this.page = undefined;
     this.notebook = undefined;
     this.strokes = [];
     this.canvas.detach();
+  }
+
+  // Version history (ORG-12)
+
+  /** The versions of the notebook's pages. */
+  versionSource(): VersionSource | null {
+    return this.notebook === undefined ? null : new NotebookVersionSource(this.notebook);
+  }
+
+  /** A page was restored from version history: shows the change, on that page. */
+  pageRestored(pageId: string): void {
+    this.refreshPages();
+    this.bumpThumb(pageId);
+    if (pageId === this.currentPageId()) {
+      this.pullRemoteStrokes();
+    } else if (pageId.length > 0) {
+      this.openPageById(pageId);
+    }
+  }
+
+  /** Saves a version of every page changed since its newest version; when the notebook closes. */
+  private checkpointVersions(): void {
+    try {
+      this.notebook?.checkpointPages();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'checkpointPages failed: %{public}s', (e as Error).message);
+    }
   }
 
   /** Reloads the page list (after a lock, a whiteboard page or a planner change). */

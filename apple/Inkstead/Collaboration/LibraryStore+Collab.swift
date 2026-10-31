@@ -24,18 +24,18 @@ enum CollabSheet: Identifiable, Equatable {
 }
 
 extension LibraryStore {
-    private static let openSharedKey = "collab.openSharedLibrary"
+    nonisolated private static let openSharedKey = "collab.openSharedLibrary"
 
     /// The folder name (under `CoreBridge.sharedLibrariesURL`) of the shared
     /// library that is open, or nil for this device's own library.
-    static var openSharedFolder: String? {
+    nonisolated static var openSharedFolder: String? {
         get { UserDefaults.standard.string(forKey: openSharedKey) }
         set { UserDefaults.standard.set(newValue, forKey: openSharedKey) }
     }
 
     /// The library to open: a shared one when it was open last, else the
-    /// app's own.
-    static var openLibraryURL: URL {
+    /// person's own (on this iPad or in a picked folder).
+    nonisolated static var openLibraryURL: URL {
         if let folder = openSharedFolder {
             let url = CoreBridge.sharedLibrariesURL.appendingPathComponent(folder, isDirectory: true)
             if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) { return url }
@@ -107,7 +107,9 @@ extension LibraryStore {
         refreshCollab()
     }
 
-    func switchLibrary(to ref: SharedLibraryRef?) {
+    /// Opens a shared library, or this person's own (on the iPad or in a
+    /// picked folder) with nil.
+    func openSharedLibrary(_ ref: SharedLibraryRef?) {
         let folder = ref.map { URL(fileURLWithPath: $0.path).lastPathComponent }
         guard folder != Self.openSharedFolder else { return }
         switchLibrary(toShared: folder)

@@ -14,6 +14,7 @@ import {
   BackupSettings,
   ChangeKind,
   CloudAuthRequest,
+  CloudFolderStatus,
   CloudProvider,
   CoreBytes,
   DeviceInfo,
@@ -27,6 +28,7 @@ import {
   InkNote,
   InkNotebook,
   NoteVersion,
+  PageVersion,
   DiffSpan,
   InkPage,
   InkPoint,
@@ -2159,6 +2161,27 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
       `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`;
   }
 
+  // Version history of pages (ORG-12) is the core's; the stub keeps none.
+  pageVersions(): PageVersion[] {
+    return [];
+  }
+
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes {
+    throw new Error('Version history needs the core');
+  }
+
+  restorePageVersion(pageId: string, version: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  namePageVersion(pageId: string, version: string, name: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  checkpointPages(): boolean {
+    return false;
+  }
+
   summaryOf(page: StubPageData): PageSummaryM4 {
     const board = page.kind === 'whiteboard';
     return {
@@ -2816,6 +2839,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     if (book === undefined) {
       throw new Error(`no notebook ${id}`);
     }
+    // An encrypted notebook needs the library unlocked, like a note.
+    const node = this.tree.under('').find((n: StubNode) => n.kind === 'notebook' && n.notebookId === id);
+    if (node !== undefined) {
+      this.vault.opening(node);
+    }
     return book;
   }
 
@@ -2848,11 +2876,13 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   createNotebookIn(parent: string, title: string): LibraryItem {
+    const encrypt = this.vault.encryptsNewNote(parent);
     const book = new StubNotebook(newId('n'), title, this.seedPages);
     this.books.push(book);
     const node = new StubNode(this.tree.newPath(parent, `${title.trim()}.ink`), 'notebook');
     node.notebookId = book.id();
     node.title = title;
+    node.encrypted = encrypt;
     return this.tree.toItem(this.tree.add(node));
   }
 
@@ -3326,6 +3356,25 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.cloud = '';
       this.notify('status');
     }
+  }
+
+  // M8: a library in a cloud folder. The stub keeps everything in memory, so a folder
+  // library is never waiting for anything.
+
+  /** Set by the app when the stub stands in for a library in a folder (Settings › Library location). */
+  inCloudFolder: boolean = false;
+
+  isCloudFolder(): boolean {
+    return this.inCloudFolder;
+  }
+
+  rescan(): CloudFolderStatus {
+    return this.cloudFolderStatus();
+  }
+
+  cloudFolderStatus(): CloudFolderStatus {
+    const s: CloudFolderStatus = { notLocal: [], waiting: [] };
+    return s;
   }
 
   // M8: WebDAV and Nextcloud backups. Errors carry the core's "sync: " prefix, as the core's do.

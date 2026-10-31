@@ -150,6 +150,19 @@ val hasHistoryBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry version history of notebook pages and of PDF annotations and
+ * ink (M8, ORG-12). NativePageHistory then compiles; without it notebooks and documents show no
+ * version history.
+ */
+val hasPageHistoryBindings: Boolean = hasHistoryBindings && hasDocumentBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("pageVersions", "pageVersionPng", "checkpointPages", "annotationsVersionText").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M8 export and import API. NativeExchange then compiles;
  * without it the Export menu and the vault and .zip imports stay hidden (ExchangeBridge.support
  * is null).
@@ -163,15 +176,31 @@ val hasExchangeBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
- * True when the bindings also carry the M8 per-file encryption API (SYN-23). NativeEncryption
- * then compiles, and NativeCore reads the encrypted flag of library items; without it the item
+ * True when the bindings also carry the M8 per-file encryption API (SYN-23), with the key calls
+ * the biometric unlock uses. NativeEncryption then compiles, and NativeCore reads the encrypted flag of library items; without it the item
  * menu offers no encryption and Settings has no Encrypted notes row (EncryptionBridge.support is
  * null).
  */
 val hasEncryptionBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle", "encryptItem", "decryptItem").all { name ->
+        listOf(
+            "passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle",
+            "encryptItem", "decryptItem", "encryptionKey", "unlockEncryptionWithKey",
+        ).all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
+ * True when the bindings also carry libraries in cloud folders (M8, docs/cloud-folders.md).
+ * NativeCloudFolder then compiles; without it Settings has no Library location row
+ * (CloudFolderBridge.support is null).
+ */
+val hasCloudFolderBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("openLibraryInCloudFolder", "mirrorPlan", "mirrorDone", "rescan", "cloudFolderStatus").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
@@ -278,6 +307,8 @@ android {
             if (hasBackupBindings) kotlin.directories += "src/nativebackup/kotlin"
             // NativeHistory adapts the M8 version history API (HistoryBridge loads it by name).
             if (hasHistoryBindings) kotlin.directories += "src/nativehistory/kotlin"
+            // NativePageHistory adapts the version history of notebooks and documents (PageHistoryBridge).
+            if (hasPageHistoryBindings) kotlin.directories += "src/nativepagehistory/kotlin"
             // NativeExchange adapts the M8 export and import API (ExchangeBridge loads it by name).
             if (hasExchangeBindings) kotlin.directories += "src/nativeexchange/kotlin"
             // NativeEncryption adapts the M8 encryption API (EncryptionBridge loads it by name).
@@ -287,6 +318,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativeplain/kotlin"
             }
+            // NativeCloudFolder adapts the M8 cloud folder API (CloudFolderBridge loads it by name).
+            if (hasCloudFolderBindings) kotlin.directories += "src/nativecloudfolder/kotlin"
             // NativeCollab adapts the M8 collaboration API (CollabBridge loads it by name).
             if (hasCollabBindings) kotlin.directories += "src/nativecollab/kotlin"
             // The render service (see copyRenderAssets).

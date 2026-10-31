@@ -1,6 +1,75 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ can no longer open your encrypted notes. Enter your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد بإمكان %@ فتح ملاحظاتك المشفرة. أدخل كلمة المرور."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ can no longer open your encrypted notes. Enter your password."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kan je versleutelde notities niet meer openen. Voer je wachtwoord in."
+          }
+        }
+      }
+    },
+    "%@ could not be turned on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تشغيل %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ could not be turned on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kon niet worden aangezet."
+          }
+        }
+      }
+    },
+    "%lld notebooks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld دفاتر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld notebooks"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld notitieboeken"
+          }
+        }
+      }
+    },
     "%lld notes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -89,6 +158,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 notitie"
+          }
+        }
+      }
+    },
+    "1 notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر واحد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 notitieboek"
           }
         }
       }
@@ -369,25 +461,25 @@
         }
       }
     },
-    "Encrypt single notes or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. Notebooks and PDFs can't be encrypted yet." : {
+    "Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "شفّر ملاحظات أو مجلدات منفردة بكلمة مرور. تبقى غير قابلة للقراءة على هذا الـ iPad وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير الدفاتر وملفات PDF بعد."
+            "value" : "شفّر ملاحظات أو دفاتر ملاحظات أو مجلدات بكلمة مرور. تبقى غير قابلة للقراءة على هذا الـ iPad وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير ملفات PDF والملفات الأخرى بعد."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Encrypt single notes or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. Notebooks and PDFs can't be encrypted yet."
+            "value" : "Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versleutel losse notities of mappen met een wachtwoord. Ze blijven onleesbaar op deze iPad, in back-ups en in cloudmappen tot je ze ontgrendelt. Notitieboeken en pdf's kunnen nog niet versleuteld worden."
+            "value" : "Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op deze iPad, in back-ups en in cloudmappen tot je ze ontgrendelt. Pdf's en andere bestanden kunnen nog niet versleuteld worden."
           }
         }
       }
@@ -411,6 +503,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deze map versleutelen?"
+          }
+        }
+      }
+    },
+    "Encrypt this notebook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشفير هذا الدفتر؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypt this notebook?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit notitieboek versleutelen?"
           }
         }
       }
@@ -760,25 +875,48 @@
         }
       }
     },
-    "Its Markdown notes, and notes you add to it later, are encrypted. Notebooks and other files in it stay as they are." : {
+    "Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تُشفَّر ملاحظات Markdown فيه، والملاحظات التي تضيفها إليه لاحقًا. تبقى الدفاتر والملفات الأخرى فيه كما هي."
+            "value" : "تُشفَّر الملاحظات والدفاتر فيه، وما تضيفه إليه لاحقًا. تبقى ملفات PDF والملفات الأخرى كما هي."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Its Markdown notes, and notes you add to it later, are encrypted. Notebooks and other files in it stay as they are."
+            "value" : "Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De Markdown-notities erin, en notities die je er later aan toevoegt, worden versleuteld. Notitieboeken en andere bestanden erin blijven zoals ze zijn."
+            "value" : "De notities en notitieboeken erin, en die je er later aan toevoegt, worden versleuteld. Pdf's en andere bestanden blijven zoals ze zijn."
+          }
+        }
+      }
+    },
+    "Its pages, images and recordings are encrypted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُشفَّر صفحاته وصوره وتسجيلاته."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its pages, images and recordings are encrypted."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pagina's, afbeeldingen en opnames erin worden versleuteld."
           }
         }
       }
@@ -1335,6 +1473,29 @@
         }
       }
     },
+    "The notebook is stored without encryption again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحفظ الدفتر دون تشفير مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The notebook is stored without encryption again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het notitieboek wordt weer onversleuteld bewaard."
+          }
+        }
+      }
+    },
     "The notes in this folder are stored as plain text again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1427,6 +1588,75 @@
         }
       }
     },
+    "Unlock encrypted notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح قفل الملاحظات المشفرة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock encrypted notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde notities ontgrendelen"
+          }
+        }
+      }
+    },
+    "Unlock first to turn this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح القفل أولًا لتشغيل هذا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock first to turn this on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontgrendel eerst om dit aan te zetten."
+          }
+        }
+      }
+    },
+    "Unlock with %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح القفل باستخدام %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock with %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontgrendelen met %@"
+          }
+        }
+      }
+    },
     "Unlocked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1469,6 +1699,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ontgrendelen…"
+          }
+        }
+      }
+    },
+    "Use %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gebruiken"
           }
         }
       }
@@ -1630,6 +1883,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verkeerd wachtwoord. Probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Your password is still needed after a new face or fingerprint is added." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد إضافة وجه أو بصمة جديدة ستحتاج إلى كلمة المرور مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password is still needed after a new face or fingerprint is added."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na het toevoegen van een nieuw gezicht of een nieuwe vingerafdruk is je wachtwoord weer nodig."
           }
         }
       }

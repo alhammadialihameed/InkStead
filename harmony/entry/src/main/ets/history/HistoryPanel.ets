@@ -2,6 +2,7 @@
 
 import { intl } from '@kit.LocalizationKit';
 import { promptAction } from '@kit.ArkUI';
+import { image } from '@kit.ImageKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { DiffSpan, NoteVersion } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
@@ -9,7 +10,17 @@ import { edges } from '../common/Format';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
-import { groupByDay, HistoryApi, startOfDay, VersionDay } from './HistoryLogic';
+import {
+  groupByDay,
+  HistoryApi,
+  NoteVersionSource,
+  PartVersion,
+  samePart,
+  startOfDay,
+  VersionContent,
+  VersionDay,
+  VersionSource
+} from './HistoryLogic';
 
 const WIDE_VP = 600;
 const DAY_MS = 86400000;
@@ -28,22 +39,27 @@ export function versionMoment(ms: number): string {
 }
 
 /**
- * Version history of a note (ORG-12), shown in a sheet: a timeline grouped by day, a read-only
- * preview with "Show changes", and "Restore this version". Wide sheets show both side by side.
+ * Version history of a note, a notebook or a PDF (ORG-12), shown in a sheet: a timeline grouped by
+ * day, a read-only preview with "Show changes", and "Restore this version". A notebook's timeline
+ * holds the versions of all its pages, a document's those of its annotations and ink. Wide sheets
+ * show both side by side.
  */
 @Component
 export struct HistoryPanel {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop path: string = '';
+  /** What to show; a note's versions at `path` when null. */
+  source: VersionSource | null = null;
   onRestored: (version: NoteVersion) => void = () => {
   };
-  @State versions: NoteVersion[] = [];
+  @State versions: PartVersion[] = [];
   @State loaded: boolean = false;
   @State selected: string = '';
   @State wide: boolean = true;
   @State showsChanges: boolean = true;
   @State changes: DiffSpan[] = [];
   @State text: string = '';
+  @State pixels: image.PixelMap | undefined = undefined;
   @State naming: boolean = false;
   @State nameText: string = '';
 
@@ -51,13 +67,16 @@ export struct HistoryPanel {
     this.reload();
   }
 
-  private api(): HistoryApi {
-    return new HistoryApi(appLibrary(getContext(this)));
+  private src(): VersionSource {
+    if (this.source === null) {
+      this.source = new NoteVersionSource(new HistoryApi(appLibrary(getContext(this))), this.path);
+    }
+    return this.source;
   }
 
   private reload(): void {
     try {
-      this.versions = this.api().noteVersions(this.path);
+      this.versions = this.src().versions();
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'noteVersions failed: %{public}s', errorText(e));
       this.versions = [];
@@ -68,8 +87,14 @@ export struct HistoryPanel {
     }
   }
 
-  private current(): NoteVersion | undefined {
-    return this.versions.find((v: NoteVersion): boolean => v.id === this.selected);
+  private current(): PartVersion | undefined {
+    return this.versions.find((v: PartVersion): boolean => v.id === this.selected);
+  }
+
+  /** True when `v` is the newest version of its page (or of the note or annotations). */
+  private isNewest(v: PartVersion): boolean {
+    const newest = this.versions.find((o: PartVersion): boolean => samePart(o, v));
+    return newest !== undefined && newest.id === v.id;
   }
 
   private select(id: string): void {
@@ -78,19 +103,32 @@ export struct HistoryPanel {
   }
 
   private loadPreview(): void {
-    if (this.selected.length === 0) {
+    const v = this.current();
+    if (v === undefined) {
       return;
     }
     try {
-      if (this.showsChanges) {
-        this.changes = this.api().versionChanges(this.path, this.selected);
-      } else {
-        this.text = this.api().versionText(this.path, this.selected);
-      }
+      const content: VersionContent = this.src().content(v, this.showsChanges);
+      this.changes = content.changes;
+      this.text = content.text;
+      this.pixels = content.png === null ? undefined : this.decode(content.png);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'version preview failed: %{public}s', errorText(e));
       this.changes = [];
       this.text = '';
+      this.pixels = undefined;
+    }
+  }
+
+  private decode(png: ArrayBuffer): image.PixelMap | undefined {
+    const source = image.createImageSource(png);
+    try {
+      return source.createPixelMapSync();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'version page failed: %{public}s', errorText(e));
+      return undefined;
+    } finally {
+      source.release();
     }
   }
 
@@ -113,7 +151,9 @@ export struct HistoryPanel {
           Text($r('app.string.history_empty'))
             .fontSize(TypeSize.headline)
             .fontColor(this.c().onSurface)
-          Text($r('app.string.history_empty_hint'))
+          Text(this.src().kind() === 'notebook' ? $r('app.string.history_empty_hint_notebook')
+            : this.src().kind() === 'document' ? $r('app.string.history_empty_hint_document')
+            : $r('app.string.history_empty_hint'))
             .fontSize(TypeSize.subhead)
             .fontColor(this.c().onSurfaceMuted)
             .textAlign(TextAlign.Center)
@@ -128,7 +168,7 @@ export struct HistoryPanel {
           this.timeline()
           Divider().vertical(true).color(this.c().outline)
           if (this.current() !== undefined) {
-            this.preview(this.current() as NoteVersion)
+            this.preview(this.current() as PartVersion)
           } else {
             Text($r('app.string.history_choose'))
               .fontColor(this.c().onSurfaceMuted)
@@ -140,7 +180,7 @@ export struct HistoryPanel {
         .layoutWeight(1)
         .alignItems(VerticalAlign.Top)
       } else if (this.current() !== undefined) {
-        this.preview(this.current() as NoteVersion)
+        this.preview(this.current() as PartVersion)
       } else {
         this.timeline()
       }
@@ -167,7 +207,7 @@ export struct HistoryPanel {
         ListItemGroup({ header: this.dayHeader(day.day) }) {
           ForEach(day.versions, (v: NoteVersion) => {
             ListItem() {
-              this.versionRow(v)
+              this.versionRow(v as PartVersion)
             }
           }, (v: NoteVersion) => v.id)
         }
@@ -191,7 +231,7 @@ export struct HistoryPanel {
   }
 
   @Builder
-  versionRow(v: NoteVersion) {
+  versionRow(v: PartVersion) {
     Column({ space: 2 }) {
       Row({ space: Spacing.s2 }) {
         Text(fmt(v.timeMs, { hour: '2-digit', minute: '2-digit' } as intl.DateTimeOptions))
@@ -209,7 +249,7 @@ export struct HistoryPanel {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
       }
-      Text(`${this.reasonText(v)} · ${this.deviceText(v)}`)
+      Text(`${this.partText(v)}${this.reasonText(v)} · ${this.deviceText(v)}`)
         .fontSize(TypeSize.caption)
         .fontColor(v.id === this.selected ? this.c().onAccentContainer : this.c().onSurfaceMuted)
         .maxLines(1)
@@ -227,7 +267,7 @@ export struct HistoryPanel {
   }
 
   @Builder
-  preview(v: NoteVersion) {
+  preview(v: PartVersion) {
     Column() {
       Row({ space: Spacing.s2 }) {
         Column({ space: 2 }) {
@@ -237,7 +277,7 @@ export struct HistoryPanel {
             .fontSize(TypeSize.headline)
             .fontWeight(FontWeights.headline)
             .fontColor(this.c().onSurface)
-          Text(`${this.reasonText(v)} · ${this.deviceText(v)}`)
+          Text(`${this.partText(v)}${this.reasonText(v)} · ${this.deviceText(v)}`)
             .fontSize(TypeSize.footnote)
             .fontColor(this.c().onSurfaceMuted)
         }
@@ -270,7 +310,7 @@ export struct HistoryPanel {
           .fontColor(this.c().onAccent)
           .backgroundColor(this.c().accent)
           .height(Size.hitTarget - 8)
-          .enabled(v.id !== this.versions[0]?.id || v.reason === 'before-change')
+          .enabled(!this.isNewest(v) || v.reason === 'before-change')
           .onClick(() => this.confirmRestore(v))
           .id('historyRestore')
       }
@@ -298,7 +338,15 @@ export struct HistoryPanel {
       }
       Divider().color(this.c().outline)
       Scroll() {
-        if (this.showsChanges) {
+        if (this.pixels !== undefined) {
+          Image(this.pixels)
+            .objectFit(ImageFit.Contain)
+            .width('100%')
+            .border({ width: 1, color: this.c().outline })
+            .margin(Spacing.s6)
+            .accessibilityText($r('app.string.history_page_image'))
+            .id('historyPage')
+        } else if (this.showsChanges) {
           Text() {
             ForEach(this.changes, (s: DiffSpan, i: number) => {
               if (s.kind === 'added') {
@@ -367,6 +415,20 @@ export struct HistoryPanel {
     }
   }
 
+  /** "Page 3 · " or "Annotations · " before the reason, for versions of a notebook or document. */
+  private partText(v: PartVersion): string {
+    if (v.annotations) {
+      return `${this.str($r('app.string.history_annotations'))} · `;
+    }
+    if (v.pageId.length === 0) {
+      return '';
+    }
+    if (v.page >= 0) {
+      return `${this.str($r('app.string.history_page', v.page + 1))} · `;
+    }
+    return `${this.str($r('app.string.history_page_plain'))} · `;
+  }
+
   private deviceText(v: NoteVersion): string {
     if (v.thisDevice) {
       return this.str($r('app.string.history_this_device'));
@@ -382,20 +444,21 @@ export struct HistoryPanel {
     }
   }
 
-  private saveName(v: NoteVersion): void {
+  private saveName(v: PartVersion): void {
     this.naming = false;
     try {
-      this.api().nameVersion(this.path, v.id, this.nameText);
+      this.src().name(v, this.nameText);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'nameVersion failed: %{public}s', errorText(e));
     }
     this.reload();
   }
 
-  private confirmRestore(v: NoteVersion): void {
+  private confirmRestore(v: PartVersion): void {
     promptAction.showDialog({
       title: $r('app.string.history_restore_title'),
-      message: $r('app.string.history_restore_text'),
+      message: v.annotations ? $r('app.string.history_restore_text_annotations')
+        : v.pageId.length > 0 ? $r('app.string.history_restore_text_page') : $r('app.string.history_restore_text'),
       buttons: [
         { text: $r('app.string.history_cancel'), color: this.c().accent },
         { text: $r('app.string.history_restore'), color: this.c().accent }
@@ -405,7 +468,7 @@ export struct HistoryPanel {
         return;
       }
       try {
-        this.api().restoreVersion(this.path, v.id);
+        this.src().restore(v);
         this.onRestored(v);
       } catch (e) {
         hilog.error(0x0000, 'Inkstead', 'restoreVersion failed: %{public}s', errorText(e));

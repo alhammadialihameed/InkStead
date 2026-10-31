@@ -2,15 +2,27 @@
 
 import SwiftUI
 
-/// Version history of a note (ORG-12): a timeline grouped by day, a
-/// read-only preview with "Show changes", and "Restore this version". On
-/// iPad the timeline and the preview sit side by side; in compact width the
-/// preview is pushed.
+/// Version history of a note, a notebook or a PDF (ORG-12): a timeline
+/// grouped by day, a read-only preview with "Show changes", and "Restore
+/// this version". A notebook's timeline holds the versions of all its
+/// pages, a document's those of its annotations and ink. On iPad the
+/// timeline and the preview sit side by side; in compact width the preview
+/// is pushed.
 struct VersionHistorySheet: View {
-    let library: LibraryBackend
-    let path: String
-    /// Called after a restore, so the editor takes the note's text again.
+    let source: VersionSource
+    /// Called after a restore, so the editor reads the note, page or
+    /// annotations again.
     let onRestored: (NoteVersionInfo) -> Void
+
+    init(source: VersionSource, onRestored: @escaping (NoteVersionInfo) -> Void) {
+        self.source = source
+        self.onRestored = onRestored
+    }
+
+    /// The versions of a note.
+    init(library: LibraryBackend, path: String, onRestored: @escaping (NoteVersionInfo) -> Void) {
+        self.init(source: NoteVersionSource(library: library, path: path) ?? NoVersions(), onRestored: onRestored)
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -79,7 +91,11 @@ struct VersionHistorySheet: View {
                 ContentUnavailableView {
                     Label { Text(history: "No versions yet") } icon: { Image(systemName: "clock.arrow.circlepath") }
                 } description: {
-                    Text(history: "Versions are saved while you write and when you close the note.")
+                    switch source.kind {
+                    case .note: Text(history: "Versions are saved while you write and when you close the note.")
+                    case .notebook: Text(history: "Versions of each page are saved while you write and when you close the notebook.")
+                    case .document: Text(history: "Versions are saved while you annotate and when you close the document.")
+                    }
                 }
             } else {
                 List(selection: sizeClass == .compact ? nil : $selection) {
@@ -118,7 +134,8 @@ struct VersionHistorySheet: View {
 
     private func preview(_ version: NoteVersionInfo) -> some View {
         VersionPreview(
-            library: library, path: path, version: version, isNewest: version.id == versions.first?.id,
+            source: source, version: version,
+            isNewest: version.id == versions.first(where: { $0.part == version.part })?.id,
             onRestore: { restore(version) },
             onRename: { name in rename(version, to: name) }
         )
@@ -127,11 +144,10 @@ struct VersionHistorySheet: View {
     // MARK: Actions
 
     private func load() async {
-        let library = library, path = path
+        let source = source
         let result = await Task.detached(priority: .userInitiated) { () -> Result<[NoteVersionInfo], Error> in
             do {
-                guard let history = library.history else { return .success([]) }
-                return .success(try history.noteVersions(path))
+                return .success(try source.versions())
             } catch {
                 return .failure(error)
             }
@@ -150,7 +166,7 @@ struct VersionHistorySheet: View {
 
     private func restore(_ version: NoteVersionInfo) {
         do {
-            try library.history?.restoreVersion(path, version: version.id)
+            try source.restore(version)
             onRestored(version)
             dismiss()
         } catch {
@@ -160,10 +176,33 @@ struct VersionHistorySheet: View {
 
     private func rename(_ version: NoteVersionInfo, to name: String) {
         do {
-            try library.history?.nameVersion(path, version: version.id, name: name)
+            try source.name(version, as: name)
             Task { await load() }
         } catch {
             failure = error.userMessage
+        }
+    }
+}
+
+/// A note without version history (a backend without it).
+private final class NoVersions: VersionSource {
+    var kind: VersionSourceKind { .note }
+    func versions() throws -> [NoteVersionInfo] { [] }
+    func content(of version: NoteVersionInfo, changes: Bool) throws -> VersionContent { .text("") }
+    func restore(_ version: NoteVersionInfo) throws {}
+    func name(_ version: NoteVersionInfo, as name: String) throws {}
+}
+
+/// "Page 3" or "Annotations", for versions of a notebook or document.
+struct VersionPartText: View {
+    let part: VersionPart
+
+    var body: some View {
+        switch part {
+        case .note: EmptyView()
+        case .page(_, let number?): Text(history: "Page \(number + 1)")
+        case .page: Text(history: "Page")
+        case .annotations: Text(history: "Annotations")
         }
     }
 }
@@ -248,6 +287,11 @@ private struct VersionRow: View {
                 }
             }
             HStack(spacing: Tokens.Spacing.s1) {
+                if version.part != .note {
+                    VersionPartText(part: version.part)
+                        .foregroundStyle(colors.onSurface)
+                    Text(verbatim: "·")
+                }
                 VersionReasonText(version: version)
                 Text(verbatim: "·")
                 VersionDeviceText(version: version)
@@ -263,10 +307,9 @@ private struct VersionRow: View {
     }
 }
 
-/// A version's text, or its changes against the version before it.
+/// A version's text or page, or its changes against the version before it.
 private struct VersionPreview: View {
-    let library: LibraryBackend
-    let path: String
+    let source: VersionSource
     let version: NoteVersionInfo
     let isNewest: Bool
     let onRestore: () -> Void
@@ -274,8 +317,8 @@ private struct VersionPreview: View {
 
     @Environment(\.inkColors) private var colors
     @AppStorage("history.showsChanges") private var showsChanges = true
-    @State private var text: String?
-    @State private var changes: [VersionDiffSpan]?
+    @State private var plain: VersionContent?
+    @State private var changes: VersionContent?
     @State private var confirmsRestore = false
     @State private var naming = false
     @State private var nameText = ""
@@ -299,14 +342,24 @@ private struct VersionPreview: View {
             Button { onRestore() } label: { Text(history: "Restore") }
                 .accessibilityIdentifier("history.confirmRestore")
         } message: {
-            Text(history: "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back.")
+            switch version.part {
+            case .note:
+                Text(history: "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back.")
+            case .page:
+                Text(history: "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back.")
+            case .annotations:
+                Text(history: "The highlights, notes and bookmarks become this version. What they are now is kept as a version.")
+            }
         }
         .alert(Text(history: "Name version"), isPresented: $naming) {
             TextField(text: $nameText) { Text(history: "Name") }
             Button("Cancel", role: .cancel) {}
             Button { onRename(nameText) } label: { Text(history: "Save") }
         } message: {
-            Text(history: "Named versions are kept until you delete the note.")
+            switch version.part {
+            case .note: Text(history: "Named versions are kept until you delete the note.")
+            default: Text(history: "Named versions are kept until you delete it.")
+            }
         }
     }
 
@@ -319,6 +372,10 @@ private struct VersionPreview: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 HStack(spacing: Tokens.Spacing.s1) {
+                    if version.part != .note {
+                        VersionPartText(part: version.part)
+                        Text(verbatim: "·")
+                    }
                     VersionReasonText(version: version)
                     Text(verbatim: "·")
                     VersionDeviceText(version: version)
@@ -360,15 +417,28 @@ private struct VersionPreview: View {
 
     @ViewBuilder
     private var content: some View {
-        if showsChanges, let changes {
-            Text(attributed(changes))
+        switch showsChanges ? changes : plain {
+        case .changes(let spans):
+            Text(attributed(spans))
                 .font(.body)
                 .foregroundStyle(colors.onSurface)
-        } else if !showsChanges, let text {
+        case .text(let text):
             Text(verbatim: text)
                 .font(.body)
                 .foregroundStyle(colors.onSurface)
-        } else {
+        case .image(let png):
+            if let image = UIImage(data: png) {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(maxWidth: image.size.width)
+                    .overlay(Rectangle().stroke(colors.outline, lineWidth: 1))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Text(history: "The page as it was"))
+                    .accessibilityIdentifier("history.page")
+            }
+        case nil:
             ProgressView()
                 .frame(maxWidth: .infinity)
         }
@@ -396,14 +466,10 @@ private struct VersionPreview: View {
     }
 
     private func load() async {
-        let library = library, path = path, id = version.id, wantsChanges = showsChanges
-        let loaded = await Task.detached(priority: .userInitiated) { () -> ([VersionDiffSpan]?, String?) in
-            guard let history = library.history else { return (nil, nil) }
-            if wantsChanges {
-                return ((try? history.versionChanges(path, version: id)) ?? [], nil)
-            }
-            return (nil, (try? history.versionText(path, version: id)) ?? "")
+        let source = source, version = version, wantsChanges = showsChanges
+        let loaded = await Task.detached(priority: .userInitiated) { () -> VersionContent in
+            (try? source.content(of: version, changes: wantsChanges)) ?? (wantsChanges ? .changes([]) : .text(""))
         }.value
-        if wantsChanges { changes = loaded.0 } else { text = loaded.1 }
+        if wantsChanges { changes = loaded } else { plain = loaded }
     }
 }

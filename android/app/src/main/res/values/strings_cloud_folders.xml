@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Libraries in cloud folders (M8, docs/cloud-folders.md). -->
+<resources>
+    <string name="location_title">Library location</string>
+    <string name="location_your_library">Your library is</string>
+    <string name="location_on_device">On this tablet</string>
+    <string name="location_open_folder">Open a library in a folder…</string>
+    <string name="location_new_folder">New library in a folder…</string>
+    <string name="location_name_label">Name</string>
+    <string name="location_confirm_title">Open this library?</string>
+    <string name="location_confirm_text">The library on this tablet stays as it is. You can switch back here.</string>
+    <string name="location_open">Open</string>
+    <string name="location_opening">Opening…</string>
+    <string name="location_open_failed">Inkstead couldn\'t open a library in this folder.</string>
+    <string name="location_up_to_date">Up to date</string>
+    <plurals name="location_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <!-- %1$s is a number of files ("3 files"), %2$s the app the folder belongs to ("Nextcloud"). -->
+    <string name="location_waiting_from">Waiting for %1$s from %2$s</string>
+    <string name="location_waiting">Waiting for %1$s</string>
+    <plurals name="location_checking">
+        <item quantity="one">Checking %d change</item>
+        <item quantity="other">Checking %d changes</item>
+    </plurals>
+    <string name="location_check_now">Check now</string>
+    <string name="location_use_device">Use the library on this tablet</string>
+    <string name="location_unreachable">Inkstead can\'t reach this folder any more.</string>
+    <string name="location_pick_again">Pick it again</string>
+    <string name="location_footer">Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept.</string>
+    <string name="location_footer_android">Android keeps a working copy on this tablet and copies changes both ways every minute. Google Drive and OneDrive don\'t offer folders to other apps on Android; use sync through them instead.</string>
+</resources>

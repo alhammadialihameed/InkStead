@@ -11,7 +11,7 @@ import { ReadingFont } from '../design/ReadingFont';
 import { QuickSwitcher } from '../components/SearchView';
 import { SettingsView } from '../components/SettingsView';
 import { TabletFrame } from '../components/TabletFrame';
-import { appLibrary, errorText, refreshIndex, repairRecordings } from '../core/CoreBridge';
+import { appLibrary, errorText, libraryFolderUnreachable, refreshIndex, repairRecordings } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -33,6 +33,7 @@ import { SpeechCenter } from '../speech/SpeechCenter';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
+import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
 
@@ -67,6 +68,8 @@ struct Index {
   @State backupPage: string = 'main';
   /** Settings › Encrypted notes (M8, SYN-23). */
   @State showEncryption: boolean = false;
+  /** Settings › Library location (M8, a library in a cloud folder). */
+  @State showLocation: boolean = false;
   /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
   @State encSheet: boolean = false;
   @State encMode: EncryptionSheetMode = 'setup';
@@ -110,6 +113,10 @@ struct Index {
     if (SpeechCenter.repair(getContext(this), appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.voice_repaired'));
     }
+    // M8: the picked folder could not be opened; the library on this tablet stands in.
+    if (libraryFolderUnreachable()) {
+      this.toast($r('app.string.loc_lost'));
+    }
     if (this.intent.length > 0) {
       this.onIntent();
     } else {
@@ -132,6 +139,7 @@ struct Index {
     this.showSync = false;
     this.showBackup = false;
     this.showEncryption = false;
+    this.showLocation = false;
     this.showSwitcher = false;
     if (out.joinLink.length > 0) {
       // M8: an inkstead://join link opens "Join with a link" with it filled in.
@@ -204,6 +212,10 @@ struct Index {
     }
     if (this.showEncryption) {
       this.showEncryption = false;
+      return true;
+    }
+    if (this.showLocation) {
+      this.showLocation = false;
       return true;
     }
     if (this.showBackup) {
@@ -442,6 +454,13 @@ struct Index {
           this.showEncryption = false;
         }
       })
+    } else if (this.showLocation) {
+      LocationSettingsView({
+        onBack: () => {
+          this.showLocation = false;
+        },
+        onLibraryChanged: () => this.libraryReplaced()
+      })
     } else if (this.showBackup) {
       BackupSettingsView({
         page: $backupPage,
@@ -462,6 +481,9 @@ struct Index {
         },
         onOpenEncryption: () => {
           this.showEncryption = true;
+        },
+        onOpenLocation: () => {
+          this.showLocation = true;
         }
       })
     } else if (Breakpoints.usesSidebar(this.breakpoint)) {
@@ -514,6 +536,7 @@ struct Index {
     this.showSync = false;
     this.showBackup = false;
     this.showEncryption = false;
+    this.showLocation = false;
     this.showSettings = false;
     this.scheduleReindex();
   }
@@ -534,8 +557,8 @@ struct Index {
   }
 
   /**
-   * The library locked (auto-lock, Lock now, or another device): an open encrypted note closes
-   * back to the library, and notes to go back to that are encrypted are forgotten.
+   * The library locked (auto-lock, Lock now, or another device): an open encrypted note or
+   * notebook closes back to the library, and notes to go back to that are encrypted are forgotten.
    */
   onEncryptionLocked(): void {
     const api = LibraryApi.of(getContext(this));
@@ -544,14 +567,23 @@ struct Index {
       return item !== undefined && item.encrypted === true;
     };
     this.noteHistory = this.noteHistory.filter((p: string) => !encrypted(p));
+    let closed = false;
     if (this.openNote.length > 0 && encrypted(this.openNote)) {
       this.openNoteLine = -1;
       this.openNote = '';
+      closed = true;
+    }
+    if (this.openNotebook.length > 0 && encrypted(this.openNotebookPath)) {
+      this.openNotebook = '';
+      this.openNotebookPage = '';
+      closed = true;
+    }
+    if (closed) {
       this.toast($r('app.string.enc_locked_toast'));
     }
   }
 
-  /** Opening an encrypted note while locked shows the unlock screen first, then opens it. */
+  /** Opening an encrypted note or notebook while locked shows the unlock screen first, then opens it. */
   private unlockFirst(item: LibraryItem, open: () => void): boolean {
     if (!EncryptionCenter.needsUnlock(item)) {
       return false;
@@ -571,6 +603,7 @@ struct Index {
     this.showSync = false;
     this.showBackup = false;
     this.showEncryption = false;
+    this.showLocation = false;
     this.showSettings = false;
     this.openItem(item, -1, page === undefined || page === null ? '' : page);
   }
@@ -600,6 +633,9 @@ struct Index {
         const id = item.notebookId;
         if (id === undefined || id === null || id.length === 0) {
           this.toast($r('app.string.notebook_open_failed'));
+          return;
+        }
+        if (this.unlockFirst(item, () => this.openItem(item, line, pageId))) {
           return;
         }
         api.markOpened(item.path);

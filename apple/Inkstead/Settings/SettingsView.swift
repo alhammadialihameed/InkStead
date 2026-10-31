@@ -81,6 +81,17 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("settings.sync")
                     NavigationLink {
+                        LibraryLocationView()
+                    } label: {
+                        HStack {
+                            Label("Library location", systemImage: "folder")
+                            Spacer()
+                            Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : LibraryLocationView.onThisDevice)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.location")
+                    NavigationLink {
                         BackupSettingsView()
                     } label: {
                         HStack {

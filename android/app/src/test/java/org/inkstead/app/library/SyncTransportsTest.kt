@@ -44,6 +44,8 @@ class SyncTransportsTest {
         CloudProvider.entries.forEach { p -> assertEquals(p, TransportText.providerOf(TransportText.transportOf(p))) }
         assertNull(TransportText.providerOf(Transport.Server))
         assertNull(TransportText.providerOf(Transport.Lan))
+        // iCloud is Apple's (M8): shown in a status, never offered as a choice here.
+        assertNull(TransportText.providerOf(Transport.ICloud))
         assertEquals("Google Drive", TransportText.providerName(CloudProvider.GoogleDrive))
         assertEquals("Dropbox", TransportText.providerName(CloudProvider.Dropbox))
         assertEquals("OneDrive", TransportText.providerName(CloudProvider.OneDrive))

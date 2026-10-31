@@ -119,11 +119,22 @@ panel is read-only.
   backups on HarmonyOS, and the HarmonyOS screens on a device.
 - [ ] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
-  Google Drive and Dropbox. iCloud is still to do.
-- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
-- [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
-  with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
-  annotations are still to do.
+  Google Drive and Dropbox. iCloud sync is built on iPad (a folder mailbox in the app's iCloud container, the same
+  status card as the other ways) and tested in the core with a shared folder and in the simulator with a stand-in
+  folder; it waits for the owner to register the iCloud container
+  ([cloud-folders.md](docs/cloud-folders.md#for-the-owner)) to be tried with real devices.
+- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive. Open or make a library in a folder picked with
+  the system picker: on iPad any File Provider folder (security-scoped bookmark, coordinated reads, conflict
+  versions kept as copies), on Android a working copy mirrored to a Storage Access Framework folder, on HarmonyOS
+  the DocumentViewPicker folder opened directly. The core reads other devices' logs, keeps files that aren't
+  downloaded yet and lets outside changes settle. Tried on iPad with "On My iPad" (iCloud Drive needs an Apple
+  account in the simulator); not yet on Android or HarmonyOS devices. Google Drive and OneDrive offer no folders
+  to other apps on Android, and keeping the HarmonyOS folder across launches needs an AppGallery permission. See
+  [cloud-folders.md](docs/cloud-folders.md).
+- [x] Version history per note: Markdown and text notes, notebook pages, and the annotations and ink of PDFs, on
+  all three platforms (timeline, preview with changes, restore, names). A notebook's pages each keep their own
+  versions in one timeline; page previews mark added strokes green and removed ones red. The HarmonyOS screens
+  are not tested on a device, and EPUB annotations keep versions in the core but have no screen yet.
 - [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
   core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
   its tests but hasn't run on a device.
@@ -136,10 +147,10 @@ panel is read-only.
   OneNote here to make test files) and sign-in through Microsoft Graph, ink recovered from PDF exports, and
   the native backups of Noteful and StarNote (no public format or samples). See
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
-- [ ] Optional per-file encryption. Markdown notes and folders on all three platforms: the age format, one password
-  per library with an optional recovery code, auto-lock, and sealed records so sync, version history, backups and
-  search keep them encrypted. Notebooks, unlocking with Face ID or a fingerprint, and encrypting a backup as a whole
-  are still to do; the HarmonyOS screens are not tested on a device.
+- [ ] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
+  password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
+  fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. Encrypting a
+  backup as a whole is still to do; the HarmonyOS screens are not tested on a device.
 - [ ] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). Invites with a link and a 6-digit
   check, roles (owner, admin, editor, reader), removing people with a new library key, sharing a folder or note as a
   library of its own, a list of libraries shared with you, and presence: who has a note open, cursors in Markdown and

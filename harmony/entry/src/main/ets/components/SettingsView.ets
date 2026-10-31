@@ -21,6 +21,9 @@ import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { EncryptionView } from '../encryption/EncryptionModel';
 import { lockStateText } from '../encryption/EncryptionSettingsView';
 import { InkIcon } from './InkIcon';
+import { LibraryLocation } from '../location/LibraryLocation';
+import { LocationView } from '../location/LocationModel';
+import { locationSummary } from '../location/LocationSettingsView';
 
 function readAppVersion(): string {
   try {
@@ -85,6 +88,10 @@ export struct SettingsView {
   };
   onOpenEncryption: () => void = () => {
   };
+  onOpenLocation: () => void = () => {
+  };
+  @StorageProp('inkstead.locationVersion') @Watch('reloadLocation') locationVersion: number = 0;
+  @State location: LocationView = new LocationView();
   @StorageProp('inkstead.encryptionVersion') @Watch('reloadEncryption') encryptionVersion: number = 0;
   @State encryptionAvailable: boolean = false;
   @State encryption: EncryptionView = new EncryptionView();
@@ -92,6 +99,11 @@ export struct SettingsView {
 
   aboutToAppear(): void {
     this.reloadEncryption();
+    this.reloadLocation();
+  }
+
+  reloadLocation(): void {
+    this.location = LibraryLocation.view(getContext(this));
   }
 
   reloadEncryption(): void {
@@ -156,6 +168,34 @@ export struct SettingsView {
           this.groupTitle($r('app.string.settings_markdown'))
           Column() {
             this.segmentRow($r('app.string.open_notes_in'), NOTE_VIEWS, this.noteView, 'noteView')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+
+          // M8: the library on this tablet or in a folder a cloud provider syncs.
+          this.groupTitle($r('app.string.settings_library_group'))
+          Column() {
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.folder, color: this.c().onSurface })
+              Text($r('app.string.loc_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+              Text(locationSummary(this.location))
+                .fontSize(TypeSize.body)
+                .fontColor(this.location.inFolder && !this.location.reachable ? this.c().danger :
+                  this.c().onSurfaceMuted)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .textAlign(TextAlign.End)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenLocation())
+            .id('settingsLocation')
           }
           .width('100%')
           .borderRadius(Radius.l)

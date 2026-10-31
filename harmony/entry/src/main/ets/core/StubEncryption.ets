@@ -3,7 +3,7 @@
 import { EncryptionStatus, LibraryItem } from 'libinkstead_ohos.so';
 import { parentOf, StubNode, StubTree } from './StubTree';
 
-// Per-file encryption (M8, SYN-23) for the in-memory stub library, so the screens can be tried
+// Per-file encryption (M8, SYN-23) of notes, folders and notebooks for the in-memory stub library, so the screens can be tried
 // without the native core. Nothing is really encrypted: the stub only keeps the flags, the
 // password and the recovery code, and refuses what the core refuses, with the core's messages.
 
@@ -85,6 +85,8 @@ export class StubVault {
   private recovery: string = '';
   private autoLock: number = 5;
   private lastUseMs: number = 0;
+  /** Stands for the core's identity: made at set-up, kept when the password changes. */
+  private identity: string = '';
 
   constructor(tree: StubTree, notify: () => void) {
     this.tree = tree;
@@ -121,6 +123,7 @@ export class StubVault {
     }
     this.setUp = true;
     this.password = password;
+    this.identity = `stub-key-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
     this.recovery = recoveryCode ? newRecoveryCode() : '';
     this.open();
     return later<string | null>(recoveryCode ? this.recovery : null);
@@ -220,7 +223,7 @@ export class StubVault {
       return refuse<LibraryItem>(STUB_LOCKED);
     }
     const node = this.tree.get(path);
-    if (node.kind !== 'note' && node.kind !== 'folder') {
+    if (node.kind !== 'note' && node.kind !== 'folder' && node.kind !== 'notebook') {
       return refuse<LibraryItem>(`invalid argument: ${path} cannot be encrypted`);
     }
     this.setFlag(node, true);
@@ -238,7 +241,7 @@ export class StubVault {
     return later<LibraryItem>(this.tree.toItem(node));
   }
 
-  /** Opening an encrypted note needs the key, and counts as using it. */
+  /** Opening an encrypted note or notebook needs the key, and counts as using it. */
   opening(node: StubNode): void {
     if (node.encrypted) {
       this.requireUnlocked();
@@ -246,7 +249,7 @@ export class StubVault {
     }
   }
 
-  /** Whether a new note in `parent` is encrypted at once; throws while locked. */
+  /** Whether a new note or notebook in `parent` is encrypted at once; throws while locked. */
   encryptsNewNote(parent: string): boolean {
     let p = parent;
     while (p.length > 0) {
@@ -261,7 +264,7 @@ export class StubVault {
 
   private setFlag(node: StubNode, on: boolean): void {
     for (const n of this.tree.under(node.path)) {
-      if (n.kind === 'note' || n.kind === 'folder') {
+      if (n.kind === 'note' || n.kind === 'folder' || n.kind === 'notebook') {
         n.encrypted = on;
       }
     }
@@ -280,6 +283,6 @@ export class StubVault {
   }
 
   private key(): string {
-    return `stub-key-${this.password.length}`;
+    return this.identity;
   }
 }

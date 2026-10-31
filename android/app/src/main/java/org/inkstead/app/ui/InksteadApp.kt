@@ -231,6 +231,8 @@ private fun AppFrameBody(
     var showBackup by rememberSaveable { mutableStateOf(false) }
     // Settings › Encrypted notes (M8).
     var showEncryption by rememberSaveable { mutableStateOf(false) }
+    // Settings › Library location (M8).
+    var showLocation by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     val collab = org.inkstead.app.collab.LocalCollab.current
     var showSwitcher by remember { mutableStateOf(false) }
@@ -295,12 +297,34 @@ private fun AppFrameBody(
         placeCode = p.encode()
     }
 
+    /**
+     * Opens notebook [item] at [pageId]. An encrypted notebook asks for the password first while
+     * locked; after unlocking it opens where it was left (the page is not kept).
+     */
+    fun openNotebook(item: LibraryItem, pageId: String? = null) {
+        val id = item.notebookId ?: return
+        fun show() {
+            scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+            docCode = OpenDoc.Notebook(id, item.path, pageId).encode()
+        }
+        if (encryption != null && org.inkstead.app.encryption.EncryptionText.needsUnlockToOpen(item)) {
+            scope.launch { if (encryption.model.open(item)) show() }
+        } else {
+            show()
+        }
+    }
+
     fun open(item: LibraryItem, line: Int? = null) {
-        // An encrypted note asks for the password first while locked; it opens after unlocking.
+        // An encrypted note or notebook asks for the password first while locked; it opens after
+        // unlocking.
         if (encryption != null && item.encrypted && item.kind == ItemKind.Note) {
             scope.launch {
                 if (encryption.model.open(item)) docCode = OpenDoc.Note(item.path, line).encode()
             }
+            return
+        }
+        if (item.kind == ItemKind.Notebook && item.encrypted) {
+            openNotebook(item)
             return
         }
         org.inkstead.app.reader.ReaderTrace.opened()
@@ -349,8 +373,7 @@ private fun AppFrameBody(
                 scope.launch {
                     runCatching { repository.io { item(target.path) } }
                         .onSuccess { item ->
-                            val id = item.notebookId
-                            if (id != null) docCode = OpenDoc.Notebook(id, item.path, target.pageId).encode() else open(item)
+                            if (item.notebookId != null) openNotebook(item, target.pageId) else open(item)
                         }
                         .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
                 }
@@ -383,9 +406,8 @@ private fun AppFrameBody(
         scope.launch {
             runCatching { repository.io { item(handoff.path) } }
                 .onSuccess { item ->
-                    val id = item.notebookId
-                    if (item.kind == ItemKind.Notebook && id != null) {
-                        docCode = OpenDoc.Notebook(id, item.path, handoff.pageId).encode()
+                    if (item.kind == ItemKind.Notebook && item.notebookId != null) {
+                        openNotebook(item, handoff.pageId)
                     } else {
                         open(item)
                     }
@@ -422,15 +444,20 @@ private fun AppFrameBody(
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
         val model = encryption.model
-        // The note unlocking was for.
+        // The note or notebook unlocking was for.
         LaunchedEffect(model.openRequest) { model.takeOpen()?.let { open(it) } }
-        // A lock closes an open encrypted note back to the library.
+        // A lock closes an open encrypted note or notebook back to the library.
         var seenLocks by remember { mutableStateOf(model.lockCount) }
         LaunchedEffect(model.lockCount) {
             if (model.lockCount == seenLocks) return@LaunchedEffect
             seenLocks = model.lockCount
-            val note = OpenDoc.decode(docCode) as? OpenDoc.Note ?: return@LaunchedEffect
-            if (org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, note.path)) {
+            val encrypted = when (val open = OpenDoc.decode(docCode)) {
+                is OpenDoc.Note -> org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, open.path)
+                // The status lists no notebooks; the item says whether it, or a folder above, is encrypted.
+                is OpenDoc.Notebook -> runCatching { repository.io { item(open.path) } }.getOrNull()?.encrypted == true
+                else -> false
+            }
+            if (encrypted) {
                 docCode = null
                 snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
             }
@@ -496,7 +523,7 @@ private fun AppFrameBody(
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && !showLocation && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -515,7 +542,7 @@ private fun AppFrameBody(
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption || showLocation) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -555,6 +582,17 @@ private fun AppFrameBody(
         )
         return
     }
+    if (showLocation) {
+        org.inkstead.app.cloudfolder.LibraryLocationScreen(
+            onBack = { showLocation = false },
+            // Another library is open: nothing of the old one stays on screen.
+            onLibraryChanged = {
+                docCode = null
+                go(Place.AllNotes)
+            },
+        )
+        return
+    }
     if (showEncryption && encryption != null) {
         org.inkstead.app.encryption.EncryptionSettingsScreen(encryption, onBack = { showEncryption = false })
         return
@@ -567,6 +605,7 @@ private fun AppFrameBody(
             onOpenSync = { syncCode = SyncPage.Main.name },
             onOpenBackup = { showBackup = true },
             onOpenEncryption = { showEncryption = true },
+            onOpenLocation = { showLocation = true },
         )
         return
     }
@@ -579,7 +618,7 @@ private fun AppFrameBody(
                 when (t.kind) {
                     "page" -> scope.launch {
                         runCatching { repository.io { item(t.path) } }
-                            .onSuccess { item -> item.notebookId?.let { docCode = OpenDoc.Notebook(it, item.path, t.pageId).encode() } }
+                            .onSuccess { item -> openNotebook(item, t.pageId) }
                             .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
                     }
                     "document" -> docCode = OpenDoc.Document(t.path, t.page).encode()
@@ -799,6 +838,7 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
         onDispose {
             repository.removeDocumentListener(listener)
             controller?.close()
+            controller?.let { org.inkstead.app.history.PageHistoryBridge.checkpointLater(it.notebookHandle) }
             repository.changed()
         }
     }

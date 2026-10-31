@@ -85,14 +85,36 @@ class InkRepository(
     private val clock: () -> Long = System::currentTimeMillis,
     /** The folder of libraries shared with this device (M8); null for previews and tests. */
     val sharedLibrariesDir: File? = null,
-    /** This person's own library, which the Libraries list shows as "My library" (M8). */
-    private val ownLibrary: () -> String = { libraryPath },
+    /** Forgets the open shared library once this person's own library is open again (M8). */
+    private val leftSharedLibrary: () -> Unit = {},
+    /** The working copy of this person's library in a cloud folder, when there is one (M8). */
+    private val cloudFolderWorkingCopy: () -> File? = { null },
+    /** The cloud folder side of the core (M8); null when the core has none. */
+    private val cloudFolder: () -> org.inkstead.app.cloudfolder.CloudFolderSupport? = { null },
+    /** True when [libraryPath] is the working copy of a library in a cloud folder. */
+    cloudFolderOpen: Boolean = false,
+    /** The library on this device, for going back from a cloud folder. */
+    private val deviceLibraryDir: () -> File = { File(libraryPath) },
+    /** Forgets the cloud folder once another library (this device's, a joined one) is opened. */
+    private val leftCloudFolder: () -> Unit = {},
 ) {
     @Volatile
     private var libraryPath: String = libraryPath
 
     @Volatile
     private var opened: InkLibraryHandle? = null
+
+    /** True while the open library is the working copy of a library in a cloud folder (M8). */
+    @Volatile
+    var inCloudFolder: Boolean = cloudFolderOpen
+        private set
+
+    /**
+     * Called on the main thread after a change to the open library, made here or reported by
+     * the core; the cloud folder mirror runs a few seconds later.
+     */
+    @Volatile
+    var onLibraryChange: (() -> Unit)? = null
 
     /** The open library. The first call opens it. */
     val library: InkLibraryHandle
@@ -187,8 +209,14 @@ class InkRepository(
 
     private val observer = LibraryObserver { change -> mainExecutor.execute { onChange(change) } }
 
-    private fun open(): InkLibraryHandle =
-        if (appDataDir != null) core.openLibraryWith(libraryPath, appDataDir, deviceId()) else core.openLibrary(libraryPath, deviceId())
+    private fun open(): InkLibraryHandle {
+        val support = cloudFolder()
+        return when {
+            inCloudFolder && appDataDir != null && support != null -> support.open(libraryPath, appDataDir, deviceId())
+            appDataDir != null -> core.openLibraryWith(libraryPath, appDataDir, deviceId())
+            else -> core.openLibrary(libraryPath, deviceId())
+        }
+    }
 
     private fun attach(lib: InkLibraryHandle) {
         runCatching { lib.setObserver(observer) }
@@ -205,6 +233,7 @@ class InkRepository(
         when (change.kind) {
             ChangeKind.Tree -> changed()
             ChangeKind.Document -> {
+                onLibraryChange?.invoke()
                 documentListeners.forEach { it(change.path) }
                 // Lists show modified times and thumbnails; reload them now and then, not per stroke.
                 val now = System.currentTimeMillis()
@@ -223,6 +252,7 @@ class InkRepository(
 
     fun changed() {
         revision++
+        onLibraryChange?.invoke()
     }
 
     /**
@@ -533,6 +563,34 @@ class InkRepository(
     suspend fun startJoinFromCloud(provider: CloudProvider, clientId: String, redirectUrl: String, deviceName: String): Joining =
         beginJoin { dir -> core.startJoinFromCloud(provider, clientId, redirectUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
 
+    // Libraries in cloud folders (M8)
+
+    /**
+     * Opens the library in the working copy [dir] in cloud folder mode and makes it the open
+     * one. [prepare] fills the working copy first (on the IO dispatcher); [opened] runs right
+     * after opening, before the library is shown, also on the IO dispatcher. The library that was
+     * open stays on disk, untouched, and stays the one this device goes back to.
+     */
+    suspend fun openCloudFolder(dir: File, prepare: () -> Unit = {}, opened: (InkLibraryHandle) -> Unit = {}) {
+        val support = cloudFolder() ?: throw UnsupportedOperationException("This build has no libraries in folders.")
+        val keys = appDataDir ?: keysDir()
+        val handle = withContext(Dispatchers.IO) {
+            prepare()
+            support.open(dir.absolutePath, keys, deviceId()).also(opened)
+        }
+        install(dir, handle, remember = false, cloud = true)
+    }
+
+    /** Goes back to the library on this device after a library in a folder. Nothing is copied or deleted. */
+    suspend fun openDeviceLibrary() {
+        val dir = deviceLibraryDir()
+        val handle = withContext(Dispatchers.IO) {
+            if (core.isNative) dir.mkdirs()
+            if (appDataDir != null) core.openLibraryWith(dir.absolutePath, appDataDir, deviceId()) else core.openLibrary(dir.absolutePath, deviceId())
+        }
+        install(dir, handle, remember = false, cloud = false)
+    }
+
     /** The keys folder; previews and tests without one use a folder next to the library. */
     private fun keysDir(): String = appDataDir ?: "$libraryPath-keys"
 
@@ -541,8 +599,30 @@ class InkRepository(
     /** Where the core keeps the sync keys, for joining a shared library. */
     val keysDirectory: String get() = keysDir()
 
-    /** The path of this person's own library ("My library"). */
-    val ownLibraryPath: String get() = ownLibrary()
+    /**
+     * The path of this person's own library ("My library"): the library in a cloud folder when
+     * there is one, else the one on this device. A shared library never counts.
+     */
+    val ownLibraryPath: String get() = (cloudFolderWorkingCopy() ?: deviceLibraryDir()).absolutePath
+
+    /** True when [path] is a library shared with this device. */
+    fun isSharedLibrary(path: String): Boolean {
+        val root = sharedLibrariesDir ?: return false
+        return File(path).absolutePath.startsWith(root.absolutePath + File.separator)
+    }
+
+    /** Opens this person's own library again: the cloud folder in cloud folder mode, or the one on this device. */
+    suspend fun openOwnLibrary() {
+        val copy = cloudFolderWorkingCopy()
+        val support = cloudFolder()
+        if (copy != null && support != null) {
+            val keys = keysDir()
+            val handle = withContext(Dispatchers.IO) { support.open(copy.absolutePath, keys, deviceId()) }
+            install(copy, handle, remember = false, cloud = true)
+        } else {
+            openDeviceLibrary()
+        }
+    }
 
     /**
      * A new empty folder under [sharedLibrariesDir] for a library that is joined or shared from
@@ -579,7 +659,7 @@ class InkRepository(
         install(dir, handle)
     }
 
-    private suspend fun install(dir: File, handle: InkLibraryHandle) {
+    private suspend fun install(dir: File, handle: InkLibraryHandle, remember: Boolean = true, cloud: Boolean = false) {
         withContext(Dispatchers.IO) {
             synchronized(this@InkRepository) {
                 opened?.let { old ->
@@ -588,8 +668,13 @@ class InkRepository(
                 }
                 opened = handle
                 libraryPath = dir.absolutePath
+                inCloudFolder = cloud
             }
-            rememberLibrary(dir.absolutePath)
+            if (remember) rememberLibrary(dir.absolutePath)
+            // A shared library is never this person's own; the cloud folder stays theirs.
+            val shared = isSharedLibrary(dir.absolutePath)
+            if (!cloud && !shared) leftCloudFolder()
+            if (!shared) leftSharedLibrary()
             connectingSince = clock()
             attach(handle)
         }
@@ -603,7 +688,7 @@ class InkRepository(
         private const val KEY_DEVICE_ID = "deviceId"
         private const val KEY_LIBRARY = "libraryPath"
         private const val KEY_LAN_ENABLED = "lanEnabled"
-        private const val KEY_OWN_LIBRARY = "ownLibraryPath"
+        private const val KEY_OPEN_SHARED = "openSharedLibrary"
         private const val DEFAULT_LIBRARY = "Library"
         const val TRASH_RETENTION_DAYS = 30
         private const val DOCUMENT_RELOAD_MS = 2000L
@@ -631,19 +716,28 @@ class InkRepository(
             val app = context.applicationContext
             val core = CoreBridge.core
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val folder = prefs.getString(KEY_LIBRARY, null)?.let(::File)?.takeIf { core.isNative && it.isDirectory }
-                ?: File(app.filesDir, DEFAULT_LIBRARY)
+            val shared = File(app.filesDir, org.inkstead.app.collab.CollabText.SHARED_DIR)
+            fun isShared(path: String) = File(path).absolutePath.startsWith(shared.absolutePath + File.separator)
+            val deviceFolder = {
+                prefs.getString(KEY_LIBRARY, null)?.takeIf { !isShared(it) }?.let(::File)
+                    ?.takeIf { core.isNative && it.isDirectory }
+                    ?: File(app.filesDir, DEFAULT_LIBRARY)
+            }
+            // M8: a library in a cloud folder opens instead of the one on this device.
+            val locations = org.inkstead.app.cloudfolder.LibraryLocations(prefs)
+            val cloudFolder = { org.inkstead.app.cloudfolder.CloudFolderBridge.support }
+            val cloudCopy = {
+                locations.current?.workingCopy?.let(::File)
+                    ?.takeIf { core.isNative && it.isDirectory && cloudFolder() != null }
+            }
+            // M8: a shared library that was open last opens again, never in cloud folder mode.
+            val openShared = prefs.getString(KEY_OPEN_SHARED, null)
+                ?.let(::File)?.takeIf { core.isNative && it.isDirectory && isShared(it.absolutePath) }
+            val workingCopy = if (openShared == null) cloudCopy() else null
+            val folder = openShared ?: workingCopy ?: deviceFolder()
             folder.mkdirs()
             val index = File(app.noBackupFilesDir, "index").apply { mkdirs() }
             val keys = File(app.noBackupFilesDir, "sync").apply { mkdirs() }
-            val shared = File(app.filesDir, org.inkstead.app.collab.CollabText.SHARED_DIR)
-            fun isShared(path: String) = File(path).absolutePath.startsWith(shared.absolutePath + File.separator)
-            // "My library": the last open library that is not one shared with this device.
-            val own = {
-                prefs.getString(KEY_OWN_LIBRARY, null)?.takeIf { File(it).isDirectory }
-                    ?: prefs.getString(KEY_LIBRARY, null)?.takeIf { !isShared(it) && File(it).isDirectory }
-                    ?: File(app.filesDir, DEFAULT_LIBRARY).absolutePath
-            }
             val handler = Handler(Looper.getMainLooper())
             return InkRepository(
                 core = core,
@@ -663,7 +757,11 @@ class InkRepository(
                 appDataDir = keys.absolutePath,
                 rememberLibrary = { path ->
                     if (core.isNative) {
-                        prefs.edit().putString(KEY_LIBRARY, path).apply { if (!isShared(path)) putString(KEY_OWN_LIBRARY, path) }.apply()
+                        if (isShared(path)) {
+                            prefs.edit().putString(KEY_OPEN_SHARED, path).apply()
+                        } else {
+                            prefs.edit().putString(KEY_LIBRARY, path).remove(KEY_OPEN_SHARED).apply()
+                        }
                     }
                 },
                 defaultDeviceName = deviceName(app),
@@ -674,7 +772,12 @@ class InkRepository(
                 saveLanEnabled = { prefs.edit().putBoolean(KEY_LAN_ENABLED, it).apply() },
                 mainDelayed = { ms, task -> handler.postDelayed(task, ms.coerceAtLeast(0)) },
                 sharedLibrariesDir = shared,
-                ownLibrary = own,
+                leftSharedLibrary = { prefs.edit().remove(KEY_OPEN_SHARED).apply() },
+                cloudFolderWorkingCopy = cloudCopy,
+                cloudFolder = cloudFolder,
+                cloudFolderOpen = workingCopy != null,
+                deviceLibraryDir = deviceFolder,
+                leftCloudFolder = { locations.current = null },
             )
         }
 

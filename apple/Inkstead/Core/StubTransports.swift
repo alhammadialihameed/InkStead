@@ -81,6 +81,14 @@ extension StubLibraryBackend {
         return syncStatus()
     }
 
+    func enableFolderSync(_ service: CloudService, folder: String) throws -> SyncInfo {
+        guard service.isFolder, !folder.isEmpty else { throw StubError.invalid("no folder for \(service.name)") }
+        startStubSync(deviceName: SyncIdentity.deviceName, platform: SyncIdentity.platform)
+        locked { _ = syncState.clouds.insert(service) }
+        events.post(LibraryEvent(kind: .status, path: nil))
+        return syncStatus()
+    }
+
     func disableCloudSync(_ service: CloudService) throws {
         locked {
             syncState.clouds.remove(service)

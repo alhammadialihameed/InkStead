@@ -12,8 +12,14 @@
 //!   scope `Files.ReadWrite.AppFolder`). Paths are real; changes come from
 //!   `delta`, which names items by id, so the folder tree is kept to turn
 //!   ids into paths.
+//! - iCloud (M8): a folder in the app's iCloud container. The core reads
+//!   and writes it like any folder and iCloud moves the files; changes are
+//!   found by listing it. Files iCloud has not downloaded yet show as
+//!   `.name.icloud` and are left out until they arrive.
 
 use std::collections::HashMap;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -152,6 +158,7 @@ pub(crate) enum Mailbox {
     Drive(Drive),
     Dropbox(Dropbox),
     OneDrive(OneDrive),
+    Folder(Folder),
 }
 
 pub(crate) struct Drive {
@@ -216,7 +223,17 @@ impl Mailbox {
                 tree: Mutex::new(ItemTree::default()),
                 delta: Mutex::new(None),
             }),
+            // Folder providers are made with `Mailbox::folder`.
+            CloudProvider::ICloud => Mailbox::folder(PathBuf::new()),
         }
+    }
+
+    /// A mailbox in a folder on the device (iCloud).
+    pub(crate) fn folder(root: PathBuf) -> Self {
+        Mailbox::Folder(Folder {
+            root,
+            seen: Mutex::new(HashMap::new()),
+        })
     }
 
     /// Every file path, and from now on [`Mailbox::changes`] reports what
@@ -226,6 +243,7 @@ impl Mailbox {
             Mailbox::Drive(d) => d.list_all().await,
             Mailbox::Dropbox(d) => d.list_all().await,
             Mailbox::OneDrive(d) => d.list_all().await,
+            Mailbox::Folder(d) => d.list_all(),
         }
     }
 
@@ -235,6 +253,7 @@ impl Mailbox {
             Mailbox::Drive(d) => d.changes().await,
             Mailbox::Dropbox(d) => d.changes().await,
             Mailbox::OneDrive(d) => d.changes().await,
+            Mailbox::Folder(d) => d.changes(),
         }
     }
 
@@ -242,7 +261,7 @@ impl Mailbox {
     /// `max`. Drive and OneDrive have no long poll: they just wait.
     pub(crate) async fn wait(&self, max: Duration) -> R<()> {
         match self {
-            Mailbox::Drive(_) | Mailbox::OneDrive(_) => {
+            Mailbox::Drive(_) | Mailbox::OneDrive(_) | Mailbox::Folder(_) => {
                 tokio::time::sleep(max).await;
                 Ok(())
             }
@@ -255,6 +274,7 @@ impl Mailbox {
             Mailbox::Drive(d) => d.get(path).await,
             Mailbox::Dropbox(d) => d.get(path).await,
             Mailbox::OneDrive(d) => d.get(path).await,
+            Mailbox::Folder(d) => d.get(path),
         }
     }
 
@@ -264,6 +284,7 @@ impl Mailbox {
             Mailbox::Drive(d) => d.put(path, bytes).await,
             Mailbox::Dropbox(d) => d.put(path, bytes).await,
             Mailbox::OneDrive(d) => d.put(path, bytes).await,
+            Mailbox::Folder(d) => d.put(path, &bytes),
         }
     }
 
@@ -272,6 +293,7 @@ impl Mailbox {
             Mailbox::Drive(d) => d.delete(path).await,
             Mailbox::Dropbox(d) => d.delete(path).await,
             Mailbox::OneDrive(d) => d.delete(path).await,
+            Mailbox::Folder(d) => d.delete(path),
         }
     }
 
@@ -907,6 +929,114 @@ pub(crate) fn parse_log_path(path: &str) -> Option<(String, String, u64)> {
         return None;
     }
     Some((space.to_owned(), device.to_owned(), seq))
+}
+
+/// A mailbox that is a folder on the device, which iCloud (or another
+/// program) syncs.
+pub(crate) struct Folder {
+    root: PathBuf,
+    /// Size and modification time of each file at the last listing.
+    seen: Mutex<HashMap<String, (u64, i64)>>,
+}
+
+impl Folder {
+    /// The file for a mailbox path; paths that would leave the folder are
+    /// refused.
+    fn file(&self, path: &str) -> R<PathBuf> {
+        let rel = Path::new(path);
+        if path.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(Fail::Other(format!("bad path {path}")));
+        }
+        Ok(self.root.join(rel))
+    }
+
+    /// Every file that is on the device, by its path, with size and time.
+    fn walk(&self) -> R<HashMap<String, (u64, i64)>> {
+        if self.root.as_os_str().is_empty() {
+            return Err(Fail::Other("no folder".into()));
+        }
+        // A missing container (signed out of iCloud) is like no network.
+        fs::create_dir_all(&self.root)
+            .map_err(|e| Fail::Net(short(&format!("{}: {e}", self.root.display()))))?;
+        let mut out = HashMap::new();
+        let mut stack = vec![(self.root.clone(), String::new())];
+        while let Some((dir, rel)) = stack.pop() {
+            let entries = fs::read_dir(&dir).map_err(|e| Fail::Net(short(&e.to_string())))?;
+            for entry in entries.flatten() {
+                let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                    continue;
+                };
+                // Stand-ins for files not downloaded yet, temporary files.
+                if name.starts_with('.') {
+                    continue;
+                }
+                let path = if rel.is_empty() {
+                    name
+                } else {
+                    format!("{rel}/{name}")
+                };
+                let Ok(meta) = entry.metadata() else { continue };
+                if meta.is_dir() {
+                    stack.push((entry.path(), path));
+                } else if meta.is_file() {
+                    out.insert(path, (meta.len(), crate::util::mtime_ms(&meta)));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn list_all(&self) -> R<Vec<String>> {
+        let files = self.walk()?;
+        let paths = files.keys().cloned().collect();
+        *self.seen.lock().unwrap_or_else(|e| e.into_inner()) = files;
+        Ok(paths)
+    }
+
+    fn changes(&self) -> R<Vec<String>> {
+        let files = self.walk()?;
+        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let changed = files
+            .iter()
+            .filter(|(p, fp)| seen.get(*p) != Some(fp))
+            .map(|(p, _)| p.clone())
+            .collect();
+        *seen = files;
+        Ok(changed)
+    }
+
+    fn get(&self, path: &str) -> R<Option<Vec<u8>>> {
+        match fs::read(self.file(path)?) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Fail::Net(short(&e.to_string()))),
+        }
+    }
+
+    fn put(&self, path: &str, bytes: &[u8]) -> R<()> {
+        let file = self.file(path)?;
+        if let Some(dir) = file.parent() {
+            fs::create_dir_all(dir).map_err(|e| fail_io(&e))?;
+        }
+        crate::util::write_atomic(&file, bytes).map_err(|e| Fail::Other(short(&e.to_string())))
+    }
+
+    fn delete(&self, path: &str) -> R<()> {
+        match fs::remove_file(self.file(path)?) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(fail_io(&e)),
+        }
+    }
+}
+
+fn fail_io(e: &std::io::Error) -> Fail {
+    if e.raw_os_error() == Some(28) {
+        // ENOSPC: the device (and so the container) is full.
+        Fail::Full
+    } else {
+        Fail::Other(short(&e.to_string()))
+    }
 }
 
 #[cfg(test)]

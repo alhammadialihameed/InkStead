@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -141,9 +143,23 @@ fun EncryptionDialogs(actions: EncryptionActions) {
             onConfirm = { actions.launch { confirm() } },
             destructive = false,
         )
+        is EncryptionStep.ConfirmEncryptNotebook -> ConfirmDialog(
+            title = stringResource(R.string.enc_notebook_confirm_title),
+            text = stringResource(R.string.enc_notebook_confirm_text),
+            confirmLabel = stringResource(R.string.enc_encrypt),
+            onDismiss = model::dismiss,
+            onConfirm = { actions.launch { confirm() } },
+            destructive = false,
+        )
         is EncryptionStep.ConfirmRemove -> ConfirmDialog(
             title = stringResource(R.string.enc_remove_title),
-            text = stringResource(if (step.item.kind == ItemKind.Folder) R.string.enc_remove_folder_text else R.string.enc_remove_note_text),
+            text = stringResource(
+                when (step.item.kind) {
+                    ItemKind.Folder -> R.string.enc_remove_folder_text
+                    ItemKind.Notebook -> R.string.enc_remove_notebook_text
+                    else -> R.string.enc_remove_note_text
+                },
+            ),
             confirmLabel = stringResource(R.string.enc_remove_action),
             onDismiss = model::dismiss,
             onConfirm = { actions.launch { confirm() } },
@@ -456,11 +472,25 @@ private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
     }
 }
 
-/** The lock screen, with "Forgot your password?" when a recovery code exists. */
+/**
+ * The lock screen, with "Forgot your password?" when a recovery code exists. With unlock by
+ * fingerprint or face on, it asks for one once when it opens and offers a button for another try.
+ */
 @Composable
 private fun UnlockSheet(actions: EncryptionActions) {
     val model = actions.model
     val ink = LocalInkColors.current
+    val vault = rememberBiometricVault()
+    // Once per lock screen, also across a rotation.
+    var askedBiometrics by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vault) {
+        model.refreshBiometrics(vault)
+        if (vault != null && !askedBiometrics && BiometricText.offer(model.biometric)) {
+            askedBiometrics = true
+            // In the frame's scope: unlocking closes this sheet before the pending action is done.
+            actions.launch { unlockWithBiometrics(vault) }
+        }
+    }
     var recovering by rememberSaveable { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -492,6 +522,26 @@ private fun UnlockSheet(actions: EncryptionActions) {
                 },
                 onUnlock = { actions.launch { if (unlock(password)) password = "" } },
             ) {
+                if (vault != null && BiometricText.offer(model.biometric)) {
+                    OutlinedButton(
+                        onClick = { actions.launch { unlockWithBiometrics(vault) } },
+                        enabled = !model.busy,
+                        modifier = Modifier.padding(top = Spacing.s3).testTag("lockBiometric"),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_fingerprint), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(Spacing.s2))
+                        Text(stringResource(R.string.enc_biometric_use))
+                    }
+                }
+                if (model.biometricInvalidated) {
+                    Text(
+                        stringResource(R.string.enc_biometric_invalidated),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3).testTag("biometricInvalidated"),
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3),

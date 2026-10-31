@@ -18,6 +18,8 @@ export class DeviceSettings {
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
   private static homeDir: string = '';
+  private static libraryUriValue: string = '';
+  private static libraryInFolder: boolean = false;
   private static device: string = '';
   private static dismissedHandoff: number = 0;
   private static lan: boolean = true;
@@ -31,6 +33,8 @@ export class DeviceSettings {
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
       DeviceSettings.homeDir = store.getSync('library.home', '') as string;
+      DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
+      DeviceSettings.libraryInFolder = store.getSync('library.cloudFolder', false) as boolean;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
       DeviceSettings.dismissedHandoff = store.getSync('sync.handoffDismissedAt', 0) as number;
       DeviceSettings.lan = store.getSync('sync.lanEnabled', true) as boolean;
@@ -95,6 +99,32 @@ export class DeviceSettings {
   static setHomeLibraryPath(path: string): void {
     DeviceSettings.homeDir = path;
     DeviceSettings.write('library.home', path);
+  }
+
+  /**
+   * M8: whether the library is in a folder the person picked (a cloud folder, opened in cloud
+   * folder mode), and the picker's URI for it ('' otherwise), to activate the permission again.
+   */
+  static libraryInCloudFolder(): boolean {
+    // A shared library (M8) is never the cloud folder; the cloud folder is the own library.
+    return DeviceSettings.libraryInFolder && DeviceSettings.libraryDir.length > 0 &&
+      (DeviceSettings.homeDir.length === 0 || DeviceSettings.libraryDir === DeviceSettings.homeDir);
+  }
+
+  /** Whether "My library" is in a cloud folder, while a shared library may be open (M8). */
+  static homeInCloudFolder(): boolean {
+    return DeviceSettings.libraryInFolder;
+  }
+
+  static libraryUri(): string {
+    return DeviceSettings.libraryInFolder ? DeviceSettings.libraryUriValue : '';
+  }
+
+  static setLibraryFolder(uri: string, cloudFolder: boolean): void {
+    DeviceSettings.libraryUriValue = cloudFolder ? uri : '';
+    DeviceSettings.libraryInFolder = cloudFolder;
+    DeviceSettings.write('library.uri', DeviceSettings.libraryUriValue);
+    DeviceSettings.write('library.cloudFolder', cloudFolder);
   }
 
   /** This install's device id for the core, '' until the first native open. */

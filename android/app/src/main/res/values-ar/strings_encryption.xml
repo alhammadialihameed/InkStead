@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Encrypted notes and folders (M8, SYN-23). -->
+<!-- Encrypted notes, notebooks and folders, and unlock with fingerprint or face (M8, SYN-23). -->
 <resources>
     <string name="enc_encrypt_action">تشفير…</string>
     <string name="enc_remove_action">إزالة التشفير</string>
@@ -9,7 +9,7 @@
     <string name="enc_toast_removed">أُزيل التشفير</string>
     <string name="enc_toast_locked">قُفلت الملاحظات المشفرة</string>
     <string name="enc_folder_confirm_title">تشفير هذا المجلد؟</string>
-    <string name="enc_folder_confirm_text">تُشفَّر ملاحظات Markdown فيه، والملاحظات التي تضيفها إليه لاحقًا. تبقى الدفاتر والملفات الأخرى فيه كما هي.</string>
+    <string name="enc_folder_confirm_text">تُشفَّر الملاحظات والدفاتر فيه، وما تضيفه إليه لاحقًا. تبقى ملفات PDF والملفات الأخرى كما هي.</string>
     <string name="enc_remove_title">إزالة التشفير؟</string>
     <string name="enc_remove_note_text">تُحفظ الملاحظة نصًا عاديًا من جديد.</string>
     <string name="enc_remove_folder_text">تُحفظ الملاحظات في هذا المجلد نصًا عاديًا من جديد.</string>
@@ -51,7 +51,7 @@
     <string name="enc_value_locked">مقفلة</string>
     <string name="enc_value_unlocked">مفتوحة</string>
     <string name="enc_on">مفعّل</string>
-    <string name="enc_settings_intro">شفّر ملاحظات مفردة أو مجلدات بكلمة مرور. تبقى غير مقروءة على هذا الجهاز اللوحي وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير الدفاتر وملفات PDF بعد.</string>
+    <string name="enc_settings_intro">شفّر ملاحظات أو دفاتر ملاحظات أو مجلدات بكلمة مرور. تبقى غير مقروءة على هذا الجهاز اللوحي وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير ملفات PDF والملفات الأخرى بعد.</string>
     <string name="enc_status_section">الحالة</string>
     <string name="enc_lock_now">القفل الآن</string>
     <string name="enc_lock_after">القفل بعد</string>
@@ -72,4 +72,13 @@
     <string name="enc_recovery_footer">من دون رمز استرداد، تعني كلمة المرور المنسية أن الملاحظات المشفرة ضاعت.</string>
     <string name="enc_encrypted_section">مشفرة</string>
     <string name="enc_encrypted_footer">تُكمل الأجهزة الأخرى التشفير عند فتح قفلها.</string>
+    <string name="enc_notebook_confirm_title">تشفير هذا الدفتر؟</string>
+    <string name="enc_notebook_confirm_text">تُشفَّر صفحاته وصوره وتسجيلاته.</string>
+    <string name="enc_remove_notebook_text">يُحفظ الدفتر دون تشفير مرة أخرى.</string>
+    <string name="enc_biometric_toggle">فتح القفل بالبصمة أو الوجه</string>
+    <string name="enc_biometric_footer">بعد إضافة وجه أو بصمة جديدة ستحتاج إلى كلمة المرور مرة أخرى.</string>
+    <string name="enc_biometric_unlock_first">افتح القفل أولًا لتشغيل هذا.</string>
+    <string name="enc_biometric_use">استخدام البصمة أو الوجه</string>
+    <string name="enc_biometric_prompt_title">فتح قفل الملاحظات المشفرة</string>
+    <string name="enc_biometric_invalidated">لم يعد بإمكان بصمتك أو وجهك فتح ملاحظاتك المشفرة. أدخل كلمة المرور.</string>
 </resources>

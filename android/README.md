@@ -163,6 +163,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   redirect and its parameters, service types and TXT records) and `StubTransportsTest` (the
   stub's peer nearby, LAN on and off, signing in to a cloud, a cloud next to a server, joining
   through a cloud); `AppFrameTest` turns on Same Wi-Fi only and switches LAN off and on.
+- M8 libraries in cloud folders: `FolderMirrorTest` (a mirror run against a folder in memory:
+  pull, push, deletes and folders on both sides, keep both, a failing step, a folder that can't
+  be reached, the first copy into an empty working copy, status lines) and
+  `StubCloudFolderTest` (the stub's cloud folder library).
 - Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, turning on sync with the
   stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
@@ -340,6 +344,23 @@ can be tried without one.
 - The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
   data.
 
+## Libraries in cloud folders (M8)
+
+Settings › Library location opens or makes a library in a folder picked with
+`ACTION_OPEN_DOCUMENT_TREE` (any provider that offers document trees: device storage, SD
+cards, Nextcloud and others), as in `docs/cloud-folders.md`, "Android". Android gives no path for
+such a folder, so the library lives in a working copy in `files/libraries/<name>`, opened with
+`openLibraryInCloudFolder`, and `FolderMirror` copies changes both ways through
+`SafFolderTree` (DocumentsContract): list the folder, `mirrorPlan`, each step with `mirrorDone`,
+then `rescan`. `CloudFolderSync` runs it when the library opens, when the app comes to the
+foreground, every 60 seconds in front, about 4 seconds after a change and on "Check now". The
+tree URI (with a persisted permission), the working copy and the names are kept in the
+`inkstead` preferences; on launch that library opens instead of the one on the device. "Use the
+library on this tablet" opens the device library again; nothing is copied or deleted. A lost
+permission shows "Inkstead can't reach this folder any more." with "Pick it again".
+`NativeCloudFolder` (`src/nativecloudfolder`) compiles only with bindings that have the API;
+without it Settings has no Library location row. The stub opens such libraries in memory.
+
 ## Encrypted notes (M8, SYN-23)
 
 The format is in `docs/formats/encryption.md`. `encryption/` holds the types, the stub
@@ -350,17 +371,31 @@ gives NativeCore the `encrypted` flag of library items (older bindings get
 `src/nativeplain/kotlin`, which reports every item as plain). With an older native core the
 item menu has no encryption and Settings has no Encrypted notes row.
 
-- Library: a lock next to the name of an encrypted note or folder; an encrypted note's tile
-  shows a lock and "Encrypted" instead of a preview.
-- Item menu: "Encrypt…" on a Markdown note or folder, "Remove encryption" on an encrypted one,
-  with the confirms from the spec. Without a password yet the set-up sheet comes first; while
+- Library: a lock next to the name of an encrypted note, notebook or folder; an encrypted note's
+  tile shows a lock and "Encrypted" instead of a preview, an encrypted notebook's a plain cover
+  with a lock.
+- Item menu: "Encrypt…" on a Markdown note, notebook or folder (not on PDFs, EPUBs or other
+  files), "Remove encryption" on an encrypted one, with the confirms from the spec. Without a password yet the set-up sheet comes first; while
   locked, the lock screen (`ui/LockScreen`, kept generic for the M9 app lock).
-- Opening an encrypted note while locked shows the lock screen; the note opens after unlocking.
+- Opening an encrypted note or notebook while locked shows the lock screen; it opens after
+  unlocking. A notebook opened from a search hit, a handoff or an ink link goes the same way,
+  and then opens where it was left rather than at that page.
 - Auto-lock: `AppSync` calls `lockEncryptionIfIdle(false)` every 30 seconds while the app is in
   front and `lockEncryptionIfIdle(true)` when it goes to the background. When the library
   locks (also reported by the core as a Settings change with the path `encryption`), an open
-  encrypted note closes and "Encrypted notes locked" shows.
-- Not done yet: biometric unlock, encrypted notebooks.
+  encrypted note or notebook closes and "Encrypted notes locked" shows. The status lists no
+  notebooks, so the frame asks the item whether the open notebook is encrypted.
+- Unlock with fingerprint or face: Settings › Encrypted notes has the toggle when the device has
+  a strong biometric (`BiometricManager`, `BIOMETRIC_STRONG`). Turning it on needs the library
+  unlocked; the core's `encryptionKey()` is encrypted with an AES-GCM key in the Android Keystore
+  (`setUserAuthenticationRequired(true)`, `setInvalidatedByBiometricEnrollment(true)`, strong
+  biometric for every use) through `BiometricPrompt.CryptoObject`, and the ciphertext and IV go
+  to the private preferences `inkstead-encryption-biometric` under the library id. The lock
+  screen asks once when it opens and offers "Use fingerprint or face"; the key goes to
+  `unlockEncryptionWithKey`. A key the Keystore invalidated, or one the core refuses, is deleted
+  and the lock screen asks for the password. `encryption/BiometricApi.kt` has the flow without
+  Android imports (tested on the JVM); `BiometricKeystore.kt` the Keystore, prompt and
+  preferences.
 
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 

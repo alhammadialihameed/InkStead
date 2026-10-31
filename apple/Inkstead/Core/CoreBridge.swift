@@ -48,14 +48,16 @@ enum CoreBridge {
     /// Opens the library folder at `path` with the core, or the shared
     /// in-memory stub library when the core is not linked. A library that is
     /// already open is returned as it is.
-    static func openLibrary(path: String) throws -> LibraryBackend {
+    /// `cloudFolder`: the folder is synced by a provider (M8).
+    static func openLibrary(path: String, cloudFolder: Bool = false) throws -> LibraryBackend {
         #if canImport(InksteadCore)
         openLock.lock()
         defer { openLock.unlock() }
         if let backend = open[path]?.backend { return backend }
         PDFiumLocator.export()
         let backend = try CoreLibraryBackend(
-            path: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false), deviceID: SyncIdentity.deviceID
+            path: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false), deviceID: SyncIdentity.deviceID,
+            cloudFolder: cloudFolder
         )
         open[path] = WeakBackend(backend)
         return backend
@@ -131,6 +133,31 @@ enum CoreBridge {
         openLock.lock()
         open[path] = nil
         openLock.unlock()
+    }
+
+    /// A name for the other version of a file a provider kept two of.
+    static func conflictCopyName(path: String, deviceName: String, at date: Date) -> String {
+        let ms = Int64(date.timeIntervalSince1970 * 1000)
+        #if canImport(InksteadCore)
+        return CoreSync.conflictCopyName(path: path, deviceName: deviceName, atMs: ms)
+        #else
+        let url = URL(fileURLWithPath: path)
+        let ext = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
+        let stem = url.deletingPathExtension().lastPathComponent
+        let dir = (path as NSString).deletingLastPathComponent
+        let name = "\(stem) (conflict \(deviceName))\(ext)"
+        return dir.isEmpty ? name : dir + "/" + name
+        #endif
+    }
+
+    /// Notes, pages and the library's own files are rebuilt from the log and
+    /// need no conflict copy.
+    static func rebuiltFromLog(path: String) -> Bool {
+        #if canImport(InksteadCore)
+        return CoreSync.rebuiltFromLog(path: path)
+        #else
+        return path.hasPrefix(".inkstead/") || path.hasSuffix(".md") || path.hasSuffix(".inkj")
+        #endif
     }
 
     /// The notebooks in the library folder at `path`. Empty when the library

@@ -201,7 +201,7 @@ pub trait LibraryObserver: Send + Sync {
     fn on_change(&self, change: LibraryChange);
 }
 
-fn invalid(e: impl std::fmt::Display) -> InksteadError {
+pub(crate) fn invalid(e: impl std::fmt::Display) -> InksteadError {
     InksteadError::InvalidArgument {
         detail: e.to_string(),
     }
@@ -225,6 +225,7 @@ pub fn open_library_with(
         core::OpenOptions {
             device_id,
             app_data_dir: Some(app_data_dir.into()),
+            ..Default::default()
         },
     )
 }

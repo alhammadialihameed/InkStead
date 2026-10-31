@@ -364,6 +364,20 @@ ORG-12. Format: [version-history.md](../docs/formats/version-history.md). Versio
 | `name_version(path, version, name)` | Names a version; an empty name clears it. Named versions are never pruned. |
 | `checkpoint_note(path)` | Saves a version if the note changed since the newest one. True when it did. |
 
+Notebook pages and the annotations and ink of PDFs and EPUBs keep versions too. Each page has a version list of its own; the text of a page version is its `.inkj` file, so a restore brings back the same stroke ids and points. Pages save versions while they are open in an editor (first open, or the first saved edit of an empty page, after 10 minutes of editing, before more than 100 strokes are erased at once, around a restore); the apps call `checkpoint_pages` when a notebook closes. A document's annotations are kept as a JSON snapshot; `close_document` saves the last versions of the annotations and the ink. Both return `PageVersion`s: a `NoteVersion` with `page_id` (`None` for annotations) and `page` (the page's position, or the PDF page of the ink, from 0).
+
+| Call | What it does |
+|---|---|
+| `InkNotebook.page_versions()` | The versions of every page that is not deleted, newest first. |
+| `InkNotebook.page_version_png(page_id, version, scale, changes)` | A PNG of the page as it was, `scale` pixels per pt, visible layers only. With `changes`, strokes added or changed since the version before are green and removed ones red. |
+| `InkNotebook.restore_page_version(page_id, version)` | Makes the page what it was, as one edit in the page's editor: it syncs and Undo takes it back. The page as it was is saved as a version first. An open page gets the change from `take_remote_change`. |
+| `InkNotebook.name_page_version(page_id, version, name)` | Names a page version; an empty name clears it. |
+| `InkNotebook.checkpoint_pages()` | Saves a version of every page changed since its newest one. True when it did. |
+| `InkDocument.versions()` | The versions of the annotations and of the ink pages, newest first. |
+| `InkDocument.annotations_version_text(version)`, `annotations_version_changes(version)` | The annotations as they were, as their Markdown text (without front matter and anchors), and the word changes against the version before. |
+| `InkDocument.page_version_png(page_id, version, scale, changes)` | An ink page as it was, drawn on its PDF page where PDFium is available. |
+| `InkDocument.restore_version(page_id, version)`, `name_version(page_id, version, name)` | Restore or name a version of the annotations (`page_id` `None`) or of an ink page. Restoring annotations changes only what differs; an open reader reads its highlights and ink again. |
+
 HarmonyOS: the same calls in camelCase, with string values for the enums (`'before-change'`, `'added'`, ...). See `crates/inkstead-ohos/index.d.ts`.
 
 ## API added in M8 (real-time collaboration)
@@ -511,3 +525,17 @@ Encrypted Markdown notes and folders (SYN-23); format in [encryption.md](../docs
 | `encrypt_item(path)`, `decrypt_item(path) -> LibraryItem` | A Markdown note, or every note in a folder (and notes made in it later). Need the library unlocked. |
 | `is_encrypted(path) -> bool` | For a note or a folder. |
 | `encryption_key()`, `unlock_encryption_with_key(key)` | The key, for an app that keeps it behind biometrics. |
+
+## API added in M8 (libraries in cloud folders, iCloud sync)
+
+Design: [cloud-folders.md](../docs/cloud-folders.md). A library in a folder that a provider syncs (iCloud Drive, a File Provider folder, a picked HarmonyOS folder, the Android working copy) opens in cloud folder mode: other devices' log records come in on `rescan`, stand-ins for files not on the device (`.Name.icloud`) count as the files, and outside changes wait 20 seconds to settle. `CloudProvider` and `Transport` gain `ICloud` (ArkTS transport `'icloud'`), a folder mailbox in the app's iCloud container.
+
+| Call | What it does |
+|---|---|
+| `open_library_in_cloud_folder(path, app_data_dir, device_id)` | Like `open_library_with`, in cloud folder mode. |
+| `InkLibrary.rescan() -> CloudFolderStatus` | Reads other devices' log records, then the folder. `not_local`: items not on the device; `waiting`: items that settle. Blocks briefly; off the main thread. |
+| `is_cloud_folder()`, `cloud_folder_status()` | The mode, and the status of the last scan. |
+| `conflict_copy_name(path, device_name, at_ms)`, `rebuilt_from_log(path)` | A name for the other version of a file a provider kept two of; files rebuilt from the log need none (`rebuilt_from_log` is UniFFI only). |
+| `mirror_plan(remote, device_name) -> [MirrorStep]`, `mirror_done(step, remote)` | UniFFI only: plans and records a two-way copy between the working copy and a folder the app reaches without a path (Android SAF). |
+| `enable_folder_sync(provider, folder, device_name, platform) -> SyncStatus` | UniFFI only: syncs through `<iCloud container>/Sync`, turning sync on when it was off; call again on each launch with the current path. |
+| `start_join_from_folder(provider, folder, target_dir, app_data_dir, device_name, platform) -> JoinPending` | UniFFI only: joins a library that syncs through that folder. |

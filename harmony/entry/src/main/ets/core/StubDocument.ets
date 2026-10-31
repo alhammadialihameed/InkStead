@@ -2,6 +2,7 @@
 
 import {
   CoreBytes,
+  DiffSpan,
   DocBookmark,
   DocHit,
   DocKind,
@@ -13,6 +14,7 @@ import {
   InkDocument,
   InkPage,
   OutlineEntry,
+  PageVersion,
   TextRun
 } from 'libinkstead_ohos.so';
 import { findInRuns, snippetFor, TextSelection } from '../document/PdfText';
@@ -376,6 +378,31 @@ export class StubPdfDocument implements InkDocument {
     return this.extras.annotationsMarkdown(this.title(), this.highlights());
   }
 
+  // Version history (ORG-12) is the core's; the stub keeps none.
+  versions(): PageVersion[] {
+    return [];
+  }
+
+  annotationsVersionText(version: string): string {
+    throw new Error('Version history needs the core');
+  }
+
+  annotationsVersionChanges(version: string): DiffSpan[] {
+    throw new Error('Version history needs the core');
+  }
+
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes {
+    throw new Error('Version history needs the core');
+  }
+
+  restoreVersion(pageId: string | null, version: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  nameVersion(pageId: string | null, version: string, name: string): void {
+    throw new Error('Version history needs the core');
+  }
+
   private check(page: number): void {
     if (page < 0 || page >= this.pageCount()) {
       throw new Error(`no page ${page}`);
@@ -616,6 +643,31 @@ export class StubEpubDocument implements InkDocument {
 
   annotationsMarkdown(): string {
     return this.extras.annotationsMarkdown(this.title(), this.highlights());
+  }
+
+  // Version history (ORG-12) is the core's; the stub keeps none.
+  versions(): PageVersion[] {
+    return [];
+  }
+
+  annotationsVersionText(version: string): string {
+    throw new Error('Version history needs the core');
+  }
+
+  annotationsVersionChanges(version: string): DiffSpan[] {
+    throw new Error('Version history needs the core');
+  }
+
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes {
+    throw new Error('Version history needs the core');
+  }
+
+  restoreVersion(pageId: string | null, version: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  nameVersion(pageId: string | null, version: string, name: string): void {
+    throw new Error('Version history needs the core');
   }
 }
 

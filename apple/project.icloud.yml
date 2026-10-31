@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Merged into project.yml when INKSTEAD_ICLOUD_CONTAINER is set (scripts/generate.sh).
+# Adds the iCloud Documents entitlements for the app's iCloud container, which
+# carries iCloud sync (M8, docs/cloud-folders.md). The container must be
+# registered for the app id in the developer account first.
+
+targets:
+  Inkstead:
+    entitlements:
+      properties:
+        com.apple.developer.icloud-container-identifiers:
+          - ${INKSTEAD_ICLOUD_CONTAINER}
+        com.apple.developer.ubiquity-container-identifiers:
+          - ${INKSTEAD_ICLOUD_CONTAINER}
+        com.apple.developer.icloud-services:
+          - CloudDocuments

@@ -127,7 +127,7 @@ struct LibrariesView: View {
             List {
                 Section {
                     row(title: CLB.tr("My library"), systemImage: "books.vertical", isOpen: store.isOwnLibraryOpen) {
-                        store.switchLibrary(to: nil)
+                        store.openSharedLibrary(nil)
                         dismiss()
                     }
                     .accessibilityIdentifier("collab.ownLibrary")
@@ -142,7 +142,7 @@ struct LibrariesView: View {
                             title: ref.name, systemImage: "person.2",
                             isOpen: URL(fileURLWithPath: ref.path).lastPathComponent == LibraryStore.openSharedFolder
                         ) {
-                            store.switchLibrary(to: ref)
+                            store.openSharedLibrary(ref)
                             dismiss()
                         }
                         .accessibilityIdentifier("collab.library.\(ref.name)")

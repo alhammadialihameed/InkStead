@@ -1493,6 +1493,7 @@ impl Library {
                 OpenOptions {
                     device_id: None,
                     app_data_dir: Some(app_data.clone()),
+                    ..Default::default()
                 },
             )?;
             new.import_folder(&top, "")?;

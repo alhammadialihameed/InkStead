@@ -58,7 +58,7 @@ object NativeDocuments : DocumentSupport {
     }
 }
 
-private class NativeDocument(override val path: String, private val doc: InkDocument) : DocumentHandle {
+internal class NativeDocument(override val path: String, internal val doc: InkDocument) : DocumentHandle {
     override fun kind(): DocKind = when (doc.kind()) {
         FfiDocKind.PDF -> DocKind.Pdf
         FfiDocKind.EPUB -> DocKind.Epub

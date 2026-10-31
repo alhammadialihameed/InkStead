@@ -1,0 +1,91 @@
+{
+  "plural": [
+    {
+      "name": "loc_waiting_files",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "في انتظار %d ملف من %s"
+        },
+        {
+          "quantity": "one",
+          "value": "في انتظار %d ملف من %s"
+        },
+        {
+          "quantity": "two",
+          "value": "في انتظار %d ملفين من %s"
+        },
+        {
+          "quantity": "few",
+          "value": "في انتظار %d ملفات من %s"
+        },
+        {
+          "quantity": "many",
+          "value": "في انتظار %d ملفًا من %s"
+        },
+        {
+          "quantity": "other",
+          "value": "في انتظار %d ملف من %s"
+        }
+      ]
+    },
+    {
+      "name": "loc_waiting_files_unknown",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "في انتظار %d ملف"
+        },
+        {
+          "quantity": "one",
+          "value": "في انتظار %d ملف"
+        },
+        {
+          "quantity": "two",
+          "value": "في انتظار %d ملفين"
+        },
+        {
+          "quantity": "few",
+          "value": "في انتظار %d ملفات"
+        },
+        {
+          "quantity": "many",
+          "value": "في انتظار %d ملفًا"
+        },
+        {
+          "quantity": "other",
+          "value": "في انتظار %d ملف"
+        }
+      ]
+    },
+    {
+      "name": "loc_checking",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "جارٍ فحص %d تغيير"
+        },
+        {
+          "quantity": "one",
+          "value": "جارٍ فحص %d تغيير"
+        },
+        {
+          "quantity": "two",
+          "value": "جارٍ فحص %d تغييرين"
+        },
+        {
+          "quantity": "few",
+          "value": "جارٍ فحص %d تغييرات"
+        },
+        {
+          "quantity": "many",
+          "value": "جارٍ فحص %d تغييرًا"
+        },
+        {
+          "quantity": "other",
+          "value": "جارٍ فحص %d تغيير"
+        }
+      ]
+    }
+  ]
+}

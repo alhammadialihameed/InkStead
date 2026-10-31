@@ -8,6 +8,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { copyText, ltr } from '../sync/SyncPanels';
+import { BiometricLockState, BiometricUnlockResult } from './BiometricUnlock';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from './EncryptionCenter';
 import {
   clampStrength,
@@ -75,6 +76,10 @@ export struct EncryptionSheet {
   @State error: ResourceStr = '';
   @State code: string = '';
   @State hasRecoveryCode: boolean = false;
+  /** Unlock with fingerprint or face: the button, and the notice once it stopped working. */
+  @State bioButton: boolean = false;
+  @State bioNotice: boolean = false;
+  private bio: BiometricLockState = new BiometricLockState(false);
   onDone: (ok: boolean) => void = () => {
   };
 
@@ -82,6 +87,14 @@ export struct EncryptionSheet {
     this.hasRecoveryCode = EncryptionCenter.view().hasRecoveryCode;
     if (this.mode === 'code') {
       this.makeNewCode();
+    }
+    if (this.mode === 'unlock') {
+      this.bio = new BiometricLockState(EncryptionCenter.biometricsOn());
+      this.showBio();
+      if (this.bio.autoAsk()) {
+        // After the sheet is up, so the system prompt shows over it.
+        setTimeout(() => this.useBiometrics(), 300);
+      }
     }
   }
 
@@ -101,12 +114,16 @@ export struct EncryptionSheet {
             error: this.error,
             forgotLabel: this.hasRecoveryCode ? $r('app.string.enc_forgot') : '',
             cancelLabel: $r('app.string.cancel'),
+            altLabel: this.bioButton ? $r('app.string.enc_bio_use') : '',
+            altIcon: IconPaths.fingerprint,
+            notice: this.bioNotice ? $r('app.string.enc_bio_invalidated') : '',
             idPrefix: 'encUnlock',
             onSubmit: (password: string) => this.unlock(password),
             onForgot: () => {
               this.error = '';
               this.step = 'recover';
             },
+            onAlt: () => this.useBiometrics(),
             onCancel: () => this.onDone(false)
           })
         } else if (this.mode === 'unlock') {
@@ -471,6 +488,33 @@ export struct EncryptionSheet {
       this.busy = false;
       this.onDone(true);
     }).catch((e: Error) => this.failed('unlockEncryption', e));
+  }
+
+  /** Asks for the fingerprint or face; Cancel or a failure leaves the password field. */
+  private useBiometrics(): void {
+    if (this.busy || !this.bio.button) {
+      return;
+    }
+    this.busy = true;
+    this.error = '';
+    EncryptionCenter.unlockWithBiometrics().then((result: BiometricUnlockResult) => {
+      this.busy = false;
+      const done = this.bio.apply(result);
+      this.showBio();
+      if (done) {
+        this.onDone(true);
+      }
+    }).catch((e: Error) => {
+      this.busy = false;
+      this.bio.apply('failed');
+      this.showBio();
+      hilog.warn(0x0000, 'Inkstead', 'encryption: biometric unlock failed: %{public}s', e.message);
+    });
+  }
+
+  private showBio(): void {
+    this.bioButton = this.bio.button;
+    this.bioNotice = this.bio.notice;
   }
 
   private recover(): void {

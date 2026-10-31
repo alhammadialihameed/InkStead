@@ -157,7 +157,7 @@ fn kind_of(name: &str) -> core::docann::AnnKind {
 #[derive(uniffi::Object)]
 pub struct InkDocument {
     lib: Arc<core::Library>,
-    inner: Arc<doc::Document>,
+    pub(crate) inner: Arc<doc::Document>,
 }
 
 #[uniffi::export]

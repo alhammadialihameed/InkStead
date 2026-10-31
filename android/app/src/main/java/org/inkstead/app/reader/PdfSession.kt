@@ -306,6 +306,17 @@ class PdfSession(
         }
     }
 
+    /** Version history of the annotations and the ink (ORG-12), when the core has it. */
+    val versionHistory: org.inkstead.app.history.VersionSource? by lazy {
+        org.inkstead.app.history.PageHistoryBridge.forDocument(doc)
+    }
+
+    /** A version was restored: takes the ink and the highlights again. */
+    fun versionRestored() {
+        controller.pollRemote()
+        reloadHighlights()
+    }
+
     /** Saves ink now and the `.md` on the document thread; for pause and close. */
     fun save() {
         controller.saveAll()

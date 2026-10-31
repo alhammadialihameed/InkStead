@@ -103,6 +103,38 @@
     {
       "name": "history_cancel",
       "value": "إلغاء"
+    },
+    {
+      "name": "history_empty_hint_notebook",
+      "value": "تُحفظ نسخ كل صفحة أثناء الكتابة وعند إغلاق الدفتر."
+    },
+    {
+      "name": "history_empty_hint_document",
+      "value": "تُحفظ النسخ أثناء إضافة التعليقات وعند إغلاق المستند."
+    },
+    {
+      "name": "history_page",
+      "value": "الصفحة %d"
+    },
+    {
+      "name": "history_page_plain",
+      "value": "صفحة"
+    },
+    {
+      "name": "history_annotations",
+      "value": "التعليقات التوضيحية"
+    },
+    {
+      "name": "history_restore_text_page",
+      "value": "تصبح الصفحة هذه النسخة. يُحفظ محتواها الحالي كنسخة، ويُلغي التراجع الاستعادة."
+    },
+    {
+      "name": "history_restore_text_annotations",
+      "value": "تصبح التظليلات والملاحظات والإشارات المرجعية هذه النسخة. تُحفظ حالتها الحالية كنسخة."
+    },
+    {
+      "name": "history_page_image",
+      "value": "الصفحة كما كانت"
     }
   ]
 }

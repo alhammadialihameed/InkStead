@@ -66,6 +66,25 @@ final class StubEncryptionState: @unchecked Sendable {
 extension StubLibraryBackend {
     private var state: StubEncryptionState { .shared }
 
+    var encryptionLibraryID: String { "stub" }
+
+    func encryptionKey() throws -> String {
+        try state.with { s in
+            guard s.unlocked, let password = s.password else { throw StubEncryptionError.locked }
+            return "AGE-SECRET-KEY-STUB-" + password
+        }
+    }
+
+    func unlockEncryption(key: String) throws {
+        try state.with { s in
+            guard let password = s.password, key == "AGE-SECRET-KEY-STUB-" + password else {
+                throw StubEncryptionError.wrongPassword
+            }
+            s.set(unlocked: true)
+        }
+        events.post(LibraryEvent(kind: .settings, path: "encryption"))
+    }
+
     func encryptionInfo() -> EncryptionInfo {
         state.with { s in
             EncryptionInfo(

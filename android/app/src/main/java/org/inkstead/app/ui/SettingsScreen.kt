@@ -56,6 +56,7 @@ fun SettingsScreen(
     onOpenSync: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenEncryption: () -> Unit = {},
+    onOpenLocation: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     Scaffold(
@@ -157,6 +158,18 @@ fun SettingsScreen(
                         modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
                         chevron = true,
                     )
+                    // M8: libraries in cloud folders. Not offered by a core without them.
+                    if (org.inkstead.app.cloudfolder.CloudFolderSync.available) {
+                        HorizontalDivider(color = ink.outline)
+                        val location = org.inkstead.app.cloudfolder.CloudFolderSync.location
+                        SettingRow(
+                            R.string.location_title,
+                            value = location?.name?.let { "⁨$it⁩" } ?: stringResource(R.string.location_on_device),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenLocation).testTag("settingsLocation"),
+                            chevron = true,
+                            icon = R.drawable.ic_folder,
+                        )
+                    }
                     // M8: backups to WebDAV or Nextcloud (SYN-19). Not offered by a core without them.
                     if (org.inkstead.app.backup.BackupBridge.support != null) {
                         HorizontalDivider(color = ink.outline)

@@ -19,7 +19,7 @@
 //! The core's own writes are recorded as they happen, so they never look
 //! like changes made outside Inkstead.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -202,17 +202,33 @@ impl Library {
     /// children.
     pub(crate) fn scan_disk(&self) -> Vec<(String, ItemKind)> {
         let mut out = Vec::new();
+        // Cloud folder mode: files the provider has not brought yet.
+        let mut not_local = self.cloud().map(|_| BTreeSet::new());
         let mut stack = vec![String::new()];
         while let Some(rel) = stack.pop() {
             let Ok(children) = self.read_folder(&rel) else {
                 continue;
             };
-            for (child, _, kind) in children {
+            for (child, abs, kind) in children {
                 if kind == ItemKind::Folder {
                     stack.push(child.clone());
                 }
+                if let Some(not_local) = not_local.as_mut() {
+                    if abs
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(crate::cloudfolder::is_placeholder_name)
+                    {
+                        not_local.insert(child.clone());
+                    } else if kind == ItemKind::Notebook {
+                        stand_ins_within(&abs, &child, not_local);
+                    }
+                }
                 out.push((child, kind));
             }
+        }
+        if let (Some(cf), Some(not_local)) = (self.cloud(), not_local) {
+            cf.set_not_local(not_local);
         }
         out.sort_by(|a, b| depth(&a.0).cmp(&depth(&b.0)).then_with(|| a.0.cmp(&b.0)));
         out
@@ -367,6 +383,35 @@ impl Library {
             .map(|(id, r)| (id.clone(), r.clone()))
             .collect();
         removed.sort_by_key(|a| depth(&a.1.path));
+        if let Some(cf) = self.cloud() {
+            // A new item that is not on the device yet waits until it is.
+            added.retain(|(rel, _)| paths::fs_path(self.root(), rel).exists());
+            // New and missing items settle together, so a rename made
+            // elsewhere is seen as one.
+            let log_pending = self.log().others_pending();
+            let mut keys = HashSet::new();
+            let mut all = true;
+            for (rel, _) in &added {
+                let (size, mtime) = fingerprint(&paths::fs_path(self.root(), rel));
+                let key = format!("add:{rel}");
+                all &= cf.settled(&key, size, mtime, log_pending);
+                keys.insert(key);
+            }
+            for (_, rec) in &removed {
+                let key = format!("del:{}", rec.path);
+                all &= cf.settled(&key, 0, 0, log_pending);
+                keys.insert(key);
+            }
+            cf.retain_pending(|k| {
+                !(k.starts_with("add:") || k.starts_with("del:")) || keys.contains(k)
+            });
+            if all {
+                cf.retain_pending(|k| !keys.contains(k));
+            } else {
+                added.clear();
+                removed.clear();
+            }
+        }
         if added.is_empty() && removed.is_empty() {
             return Ok(report);
         }
@@ -548,6 +593,24 @@ impl Library {
     pub(crate) fn check_content(&self, id: &ItemId, rel: &str, kind: ItemKind) -> Result<Report> {
         let mut report = Report::default();
         let abs = paths::fs_path(self.root(), rel);
+        if let Some(cf) = self.cloud()
+            && !matches!(kind, ItemKind::Folder | ItemKind::Notebook)
+            && let Ok(meta) = fs::metadata(&abs)
+        {
+            // Cloud folder mode: a changed file waits until it settles and
+            // the log had its chance to explain it.
+            let key = format!("chg:{rel}");
+            let known = self
+                .cache
+                .file(rel)
+                .is_some_and(|r| r.size == meta.len() && r.mtime == mtime_ms(&meta));
+            let fp = (meta.len(), mtime_ms(&meta));
+            if known || cf.settled(&key, fp.0, fp.1, self.log().others_pending()) {
+                cf.forget(&key);
+            } else {
+                return Ok(report);
+            }
+        }
         match kind {
             ItemKind::Folder => {}
             ItemKind::Note | ItemKind::Text => {
@@ -1142,7 +1205,7 @@ impl Library {
                     )?;
                     note.save()?;
                 }
-                ItemKind::Notebook if abs.join(BOOK_FILE).is_file() => {
+                ItemKind::Notebook if crate::vault::files::file_exists(&abs.join(BOOK_FILE)) => {
                     let book = Notebook::open(Arc::clone(self.log()), abs)?;
                     book.save()?;
                     book.write_pages()?;
@@ -1545,4 +1608,29 @@ fn records_path_id(records: &HashMap<ItemId, ItemRecord>, path: &str) -> Option<
         .iter()
         .find(|(_, r)| !r.trashed && r.path == path)
         .map(|(id, _)| id.clone())
+}
+
+/// Stand-ins for files not on the device inside a notebook, as library
+/// paths.
+fn stand_ins_within(abs: &Path, rel: &str, out: &mut BTreeSet<String>) {
+    for entry in fs::read_dir(abs).into_iter().flatten().flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
+        let child = paths::join(rel, &name);
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            stand_ins_within(&entry.path(), &child, out);
+        } else if let Some(target) = crate::cloudfolder::placeholder_target(&name) {
+            out.insert(paths::join(rel, target));
+        }
+    }
+}
+
+/// Size and modification time of a file, `(0, 0)` for a folder or nothing.
+fn fingerprint(abs: &Path) -> (u64, i64) {
+    match fs::metadata(abs) {
+        Ok(m) if m.is_file() => (m.len(), mtime_ms(&m)),
+        Ok(m) => (0, mtime_ms(&m)),
+        Err(_) => (0, 0),
+    }
 }

@@ -14,6 +14,7 @@ fn open(dir: &Path, data: &Path) -> Library {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.to_owned()),
+            ..Default::default()
         },
     )
     .unwrap()
@@ -566,4 +567,161 @@ fn removing_the_encryption_reaches_a_locked_device() {
     sync(&a.lib, &b.lib);
     let note = b.lib.open_note("Private/Diary.md").unwrap();
     assert!(note.text().contains(SECRET));
+}
+
+// Notebooks (round two of SYN-23).
+
+const INK_SECRET: &str = "Quartz meridian";
+
+/// A library with a notebook whose title and one asset hold `INK_SECRET`.
+fn with_notebook() -> (Device, crate::NotebookId, String) {
+    let d = Device::new();
+    d.lib.create_folder("", "Private").unwrap();
+    let item = d.lib.create_notebook_in("Private", "Lab").unwrap();
+    let id = crate::NotebookId::parse(item.notebook_id.as_deref().unwrap()).unwrap();
+    let book = d.lib.open_notebook(&id).unwrap();
+    book.set_title(&format!("Lab {INK_SECRET}"));
+    let src = book
+        .add_asset(format!("PNGish {INK_SECRET} bytes").as_bytes(), "png")
+        .unwrap();
+    book.save().unwrap();
+    (d, id, src)
+}
+
+fn plain_files(dir: &Path) -> Vec<std::path::PathBuf> {
+    files(dir)
+        .into_iter()
+        .filter(|p| !p.to_string_lossy().ends_with(".age"))
+        .collect()
+}
+
+#[test]
+fn an_encrypted_notebook_keeps_only_age_files() {
+    let (d, id, _) = with_notebook();
+    assert!(readable_anywhere(d.root(), INK_SECRET));
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    assert!(item.encrypted);
+    assert_eq!(item.path, "Private/Lab.ink");
+    assert_eq!(item.notebook_id.as_deref(), Some(id.as_str()));
+    let status = d.lib.encryption_status().unwrap();
+    assert_eq!(status.encrypted_notebooks, ["Private/Lab.ink"]);
+    let dir = d.root().join("Private/Lab.ink");
+    assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
+    assert!(dir.join("book.json.age").is_file());
+    assert!(!readable_anywhere(d.root(), INK_SECRET));
+    assert!(!readable_anywhere(d._data.path(), INK_SECRET));
+    // Unlocked, it opens and edits as before; new pages are sealed too.
+    let book = d.lib.open_notebook(&id).unwrap();
+    assert!(book.title().contains(INK_SECRET));
+    let page = book
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book.save().unwrap();
+    assert!(dir.join(format!("{page}.inkj.age")).is_file());
+    assert!(!dir.join(format!("{page}.inkj")).exists());
+    assert!(!book.page_svg(&page).unwrap().is_empty());
+    assert!(plain_files(&dir).is_empty());
+    assert!(!d.lib.log().needs_reseal().unwrap());
+}
+
+#[test]
+fn a_locked_notebook_does_not_open_and_its_copies_go() {
+    let (d, id, src) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    let book = d.lib.open_notebook(&id).unwrap();
+    let copy = book.asset_path(&src).unwrap();
+    assert!(!copy.starts_with(d.root()));
+    assert!(
+        String::from_utf8(std::fs::read(&copy).unwrap())
+            .unwrap()
+            .contains(INK_SECRET)
+    );
+    assert!(book.asset_bytes(&src).is_some());
+    drop(book);
+    d.lib.lock_encryption().unwrap();
+    assert!(!copy.exists());
+    assert!(matches!(d.lib.open_notebook(&id), Err(Error::Locked)));
+    let listed = d
+        .lib
+        .list_folder("Private", crate::SortOrder::default())
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0].encrypted);
+    assert_eq!(listed[0].notebook_id.as_deref(), Some(id.as_str()));
+    // The library still works while locked.
+    d.lib.compact_log().unwrap();
+    d.lib.resume().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(
+        d.lib
+            .open_notebook(&id)
+            .unwrap()
+            .title()
+            .contains(INK_SECRET)
+    );
+}
+
+#[test]
+fn decrypting_a_notebook_brings_the_plain_files_back() {
+    let (d, id, src) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Lab.ink").unwrap();
+    let item = d.lib.decrypt_item("Private/Lab.ink").unwrap();
+    assert!(!item.encrypted);
+    let dir = d.root().join("Private/Lab.ink");
+    assert!(
+        files(&dir)
+            .iter()
+            .all(|p| !p.to_string_lossy().ends_with(".age"))
+    );
+    d.lib.lock_encryption().unwrap();
+    let book = d.lib.open_notebook(&id).unwrap();
+    assert!(book.title().contains(INK_SECRET));
+    assert!(book.asset_path(&src).unwrap().starts_with(d.root()));
+}
+
+#[test]
+fn an_encrypted_folder_takes_its_notebooks_along() {
+    let (d, _, _) = with_notebook();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private").unwrap();
+    assert!(d.root().join("Private/Lab.ink/book.json.age").is_file());
+    assert!(!readable_anywhere(d.root(), INK_SECRET));
+    d.lib.decrypt_item("Private").unwrap();
+    assert!(d.root().join("Private/Lab.ink/book.json").is_file());
+}
+
+#[test]
+fn a_notebook_reaches_another_device_sealed() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    assert!(b.root().join("Private/Lab.ink/book.json").is_file());
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Lab.ink").unwrap();
+    sync(&a.lib, &b.lib);
+    // B encrypts its copy at once, and needs the password to open it.
+    let dir = b.root().join("Private/Lab.ink");
+    assert!(dir.join("book.json.age").is_file());
+    assert!(!dir.join("book.json").exists());
+    assert!(matches!(b.lib.open_notebook(&id), Err(Error::Locked)));
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!b.lib.log().needs_reseal().unwrap());
+    // The asset bytes are a synced blob, not in this test; the rest is here.
+    assert!(!readable_anywhere(&dir, "\"title\""));
+    let book = b.lib.open_notebook(&id).unwrap();
+    assert!(book.title().contains(INK_SECRET));
+    // A page added on A arrives sealed and is written encrypted on B.
+    let book_a = a.lib.open_notebook(&id).unwrap();
+    let page = book_a
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    book_a.save().unwrap();
+    drop(book_a);
+    drop(book);
+    sync(&a.lib, &b.lib);
+    assert!(dir.join(format!("{page}.inkj.age")).is_file());
+    assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
 }

@@ -2,7 +2,10 @@
 
 package org.inkstead.app.history
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +52,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -76,15 +81,25 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
-/**
- * Version history of a note (ORG-12): a timeline grouped by day, a read-only preview with "Show
- * changes", and "Restore this version". At 840dp and wider the timeline and the preview sit side
- * by side; narrower, the preview replaces the timeline until Back.
- */
+/** Version history of a note. */
 @Composable
 fun VersionHistoryDialog(
     history: HistoryApi,
     path: String,
+    onRestored: (NoteVersion) -> Unit,
+    onClose: () -> Unit,
+) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose)
+
+/**
+ * Version history of a note, a notebook or a PDF (ORG-12): a timeline grouped by day, a read-only
+ * preview with "Show changes", and "Restore this version". A notebook's timeline holds the
+ * versions of all its pages, a document's those of its annotations and ink. At 840dp and wider
+ * the timeline and the preview sit side by side; narrower, the preview replaces the timeline
+ * until Back.
+ */
+@Composable
+fun VersionHistoryDialog(
+    source: VersionSource,
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -96,7 +111,7 @@ fun VersionHistoryDialog(
     var reload by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(reload) {
-        val loaded = withContext(Dispatchers.IO) { runCatching { history.noteVersions(path) } }
+        val loaded = withContext(Dispatchers.IO) { runCatching { source.versions() } }
         loaded.onSuccess { versions = it }.onFailure { failure = it.message.orEmpty() }
     }
 
@@ -116,6 +131,7 @@ fun VersionHistoryDialog(
                 val list = versions
                 if (wide && selected == null && !list.isNullOrEmpty()) selected = list.first().id
                 val current = list?.firstOrNull { it.id == selected }
+                val newest = current != null && list.first { it.part == current.part }.id == current.id
                 Column(Modifier.fillMaxSize()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -139,19 +155,19 @@ fun VersionHistoryDialog(
                     HorizontalDivider(color = ink.outline)
                     when {
                         list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        list.isEmpty() -> EmptyHistory()
+                        list.isEmpty() -> EmptyHistory(source.kind)
                         wide -> Row(Modifier.fillMaxSize()) {
                             Timeline(list, selected, { selected = it }, Modifier.width(320.dp).fillMaxHeight())
                             Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                             if (current != null) {
-                                Preview(history, path, current, current.id == list.first().id, Modifier.weight(1f), onRestore = {
+                                Preview(source, current, newest, Modifier.weight(1f), onRestore = {
                                     scope.launch {
-                                        val done = withContext(Dispatchers.IO) { runCatching { history.restoreVersion(path, current.id) } }
+                                        val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                         done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
                                     }
                                 }, onName = { name ->
                                     scope.launch {
-                                        withContext(Dispatchers.IO) { runCatching { history.nameVersion(path, current.id, name) } }
+                                        withContext(Dispatchers.IO) { runCatching { source.name(current, name) } }
                                         reload++
                                     }
                                 })
@@ -161,14 +177,14 @@ fun VersionHistoryDialog(
                                 }
                             }
                         }
-                        current != null -> Preview(history, path, current, current.id == list.first().id, Modifier.fillMaxSize(), onRestore = {
+                        current != null -> Preview(source, current, newest, Modifier.fillMaxSize(), onRestore = {
                             scope.launch {
-                                val done = withContext(Dispatchers.IO) { runCatching { history.restoreVersion(path, current.id) } }
+                                val done = withContext(Dispatchers.IO) { runCatching { source.restore(current) } }
                                 done.onSuccess { onRestored(current) }.onFailure { failure = it.message.orEmpty() }
                             }
                         }, onName = { name ->
                             scope.launch {
-                                withContext(Dispatchers.IO) { runCatching { history.nameVersion(path, current.id, name) } }
+                                withContext(Dispatchers.IO) { runCatching { source.name(current, name) } }
                                 reload++
                             }
                         })
@@ -189,7 +205,7 @@ fun VersionHistoryDialog(
 }
 
 @Composable
-private fun EmptyHistory() {
+private fun EmptyHistory(kind: VersionSourceKind) {
     val ink = LocalInkColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -197,7 +213,12 @@ private fun EmptyHistory() {
         modifier = Modifier.fillMaxSize().padding(Spacing.s8).testTag("historyEmpty"),
     ) {
         Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-        Text(stringResource(R.string.history_empty_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        val hint = when (kind) {
+            VersionSourceKind.NOTE -> R.string.history_empty_hint
+            VersionSourceKind.NOTEBOOK -> R.string.history_empty_hint_notebook
+            VersionSourceKind.DOCUMENT -> R.string.history_empty_hint_document
+        }
+        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
     }
 }
 
@@ -233,6 +254,14 @@ private fun reasonText(version: NoteVersion): String = when (version.reason) {
     VersionReason.RESTORED -> version.restoredFromMs?.let {
         stringResource(R.string.history_restored_from, versionMoment(it, locale(LocalConfiguration.current)))
     } ?: stringResource(R.string.history_restored)
+}
+
+/** "Page 3 · " or "Annotations · " before the reason, for versions of a notebook or document. */
+@Composable
+private fun partText(version: NoteVersion): String = when (val part = version.part) {
+    VersionPart.Note -> ""
+    is VersionPart.Page -> part.number?.let { stringResource(R.string.history_page, it + 1) + " · " } ?: (stringResource(R.string.history_page_plain) + " · ")
+    VersionPart.Annotations -> stringResource(R.string.history_annotations) + " · "
 }
 
 @Composable
@@ -290,7 +319,7 @@ private fun Timeline(versions: List<NoteVersion>, selected: String?, onSelect: (
                         }
                     }
                     Text(
-                        "${reasonText(version)} · ${deviceText(version)}",
+                        "${partText(version)}${reasonText(version)} · ${deviceText(version)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (on) ink.onAccentContainer else ink.onSurfaceMuted,
                         maxLines = 1,
@@ -304,8 +333,7 @@ private fun Timeline(versions: List<NoteVersion>, selected: String?, onSelect: (
 
 @Composable
 private fun Preview(
-    history: HistoryApi,
-    path: String,
+    source: VersionSource,
     version: NoteVersion,
     isNewest: Boolean,
     modifier: Modifier,
@@ -315,17 +343,19 @@ private fun Preview(
     val ink = LocalInkColors.current
     val locale = locale(LocalConfiguration.current)
     var showsChanges by remember { mutableStateOf(true) }
-    var changes by remember(version.id) { mutableStateOf<List<DiffSpan>?>(null) }
-    var text by remember(version.id) { mutableStateOf<String?>(null) }
+    var changes by remember(version.id) { mutableStateOf<VersionContent?>(null) }
+    var text by remember(version.id) { mutableStateOf<VersionContent?>(null) }
     var confirm by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(version.id, showsChanges) {
         if (showsChanges && changes == null) {
-            changes = withContext(Dispatchers.IO) { runCatching { history.versionChanges(path, version.id) }.getOrDefault(emptyList()) }
+            changes = withContext(Dispatchers.IO) {
+                runCatching { source.content(version, true) }.getOrDefault(VersionContent.Changes(emptyList()))
+            }
         } else if (!showsChanges && text == null) {
-            text = withContext(Dispatchers.IO) { runCatching { history.versionText(path, version.id) }.getOrDefault("") }
+            text = withContext(Dispatchers.IO) { runCatching { source.content(version, false) }.getOrDefault(VersionContent.Text("")) }
         }
     }
 
@@ -343,7 +373,7 @@ private fun Preview(
                     color = ink.onSurface,
                 )
                 Text(
-                    "${reasonText(version)} · ${deviceText(version)}",
+                    "${partText(version)}${reasonText(version)} · ${deviceText(version)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
                 )
@@ -379,12 +409,27 @@ private fun Preview(
         }
         HorizontalDivider(color = ink.outline)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            val shown: AnnotatedString? = if (showsChanges) {
-                changes?.let { annotate(it, ink.successContainer, ink.dangerContainer, ink.onSurfaceMuted) }
-            } else {
-                text?.let { AnnotatedString(it) }
+            val content = if (showsChanges) changes else text
+            val shown: AnnotatedString? = when (content) {
+                is VersionContent.Changes -> annotate(content.spans, ink.successContainer, ink.dangerContainer, ink.onSurfaceMuted)
+                is VersionContent.Text -> AnnotatedString(content.text)
+                else -> null
             }
-            if (shown == null) {
+            if (content is VersionContent.Image) {
+                val bitmap = remember(content) { BitmapFactory.decodeByteArray(content.png, 0, content.png.size)?.asImageBitmap() }
+                if (bitmap != null) {
+                    Image(
+                        bitmap,
+                        contentDescription = stringResource(R.string.history_page_image),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(Spacing.s6)
+                            .border(1.dp, ink.outline)
+                            .testTag("historyPage"),
+                    )
+                }
+            } else if (shown == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
                 SelectionContainer {
@@ -406,7 +451,14 @@ private fun Preview(
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.history_restore_title)) },
-            text = { Text(stringResource(R.string.history_restore_text)) },
+            text = {
+                val message = when (version.part) {
+                    VersionPart.Note -> R.string.history_restore_text
+                    is VersionPart.Page -> R.string.history_restore_text_page
+                    VersionPart.Annotations -> R.string.history_restore_text_annotations
+                }
+                Text(stringResource(message))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
@@ -422,7 +474,8 @@ private fun Preview(
             title = { Text(stringResource(R.string.history_name_version)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    Text(stringResource(R.string.history_name_hint), style = MaterialTheme.typography.bodyMedium)
+                    val hint = if (version.part == VersionPart.Note) R.string.history_name_hint else R.string.history_name_hint_item
+                    Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
                         value = current,
                         onValueChange = { naming = it },
