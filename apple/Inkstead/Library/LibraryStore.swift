@@ -466,6 +466,24 @@ enum DemoContent {
 
                 دَفْتَر::notebook
                 """)
+            let quizzes = try backend.createFolder(in: "", name: "Quizzes")
+            try write(backend, in: quizzes.path, title: "Biology Ch3", text: """
+                ---
+                tags: [quiz]
+                quiz: { shuffle: true, timeLimit: 600 }
+                ---
+                ## Which organelle makes ATP?
+                - [ ] Ribosome
+                - [x] Mitochondrion
+                - [ ] Golgi apparatus
+
+                ## The nucleus contains DNA.
+                - [x] True
+                - [ ] False
+
+                ## What is the capital of Iraq?
+                > Answer: Baghdad | بغداد
+                """)
         } catch {
             // Sample decks are a convenience for screenshots only.
         }
