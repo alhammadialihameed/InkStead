@@ -377,6 +377,122 @@
       "value": "Klaar voor vandaag"
     },
     {
+      "name": "study_make_flashcard",
+      "value": "Flashcard maken"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "Afdekkaart"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "Nieuwe flashcard"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "Snelle modus"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "Vraag, uit je selectie"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "Selecteer de vraag op de pagina"
+    },
+    {
+      "name": "study_answer",
+      "value": "Antwoord"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "Op pagina selecteren"
+    },
+    {
+      "name": "study_type",
+      "value": "Typen"
+    },
+    {
+      "name": "study_write",
+      "value": "Schrijven"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "Selecteer het antwoord op een pagina"
+    },
+    {
+      "name": "study_deck",
+      "value": "Deck"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "Deck van dit notitieboek"
+    },
+    {
+      "name": "study_direction",
+      "value": "Richting"
+    },
+    {
+      "name": "study_one_way",
+      "value": "Eén kant"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "De volgende selectie is een vraag, daarna het antwoord"
+    },
+    {
+      "name": "study_save_card",
+      "value": "Kaart bewaren"
+    },
+    {
+      "name": "study_save_two",
+      "value": "2 kaarten bewaren"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "Selecteer een vraag met de lasso"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "Selecteer nu het antwoord"
+    },
+    {
+      "name": "study_saved",
+      "value": "Flashcard bewaard"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "Niets geselecteerd"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "Sleep over de delen die je wilt afdekken. Elke vorm is een kaart."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "Alles afdekken, één raden"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "Eén afdekken, één raden"
+    },
+    {
+      "name": "study_label",
+      "value": "Label (het antwoord)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "Bijwerken vanuit bron"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "Vorm %s verwijderen"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "De kaart is niet bewaard"
+    },
+    {
       "name": "study_goal_done",
       "value": "%d van %d kaarten gedaan"
     },

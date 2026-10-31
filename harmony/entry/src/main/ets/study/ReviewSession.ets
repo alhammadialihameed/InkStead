@@ -159,6 +159,11 @@ export struct ReviewSession {
           .id('studySuspend')
       }
       MenuItem({ content: $r('app.string.study_open_source') }).onClick(() => this.open())
+      if (this.model.card !== undefined && this.model.card.source !== null) {
+        MenuItem({ content: $r('app.string.study_update_source') })
+          .onClick(() => this.model.updateFromSource())
+          .id('studyUpdateSource')
+      }
       MenuItemGroup() {
         MenuItem({ content: $r('app.string.study_show_scratch') })
           .selectIcon(true)
@@ -230,7 +235,8 @@ export struct ReviewSession {
         CardSide({
           markdown: this.model.flipped && card.form === 'cloze' ? card.back : card.front,
           notePath: card.path,
-          cloze: card.form === 'cloze'
+          cloze: card.form === 'cloze',
+          revision: this.model.imageRevision
         })
         if (this.model.flipped && card.form !== 'cloze') {
           Row({ space: Spacing.s2 }) {
@@ -243,7 +249,7 @@ export struct ReviewSession {
           .width('100%')
 
           Column() {
-            CardSide({ markdown: card.back, notePath: card.path, prominent: false })
+            CardSide({ markdown: card.back, notePath: card.path, prominent: false, revision: this.model.imageRevision })
           }
           .width('100%')
           .id('studyAnswer')

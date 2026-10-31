@@ -20,6 +20,8 @@ export class CanvasHandle {
   /** Fits a whiteboard's content into view. */
   fitContent: () => void = () => {
   };
+  /** Boxes of the page's strokes that became flashcards (LRN-06); the page marks them. */
+  cardMarks: Rect[] = [];
   /** A page point as view vp, for positioning overlays (the audio long-press menu). */
   toView: (x: number, y: number) => number[] = (x: number, y: number) => [x, y];
 }

@@ -10,7 +10,7 @@ import { Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CardPiece, cardPieces, InlineRun, inlineRuns, scaledPath } from './StudyFormat';
 
 /** The file of an embed, next to its note or from the library root; '' when it is not there. */
-export function cardImageUri(target: string, notePath: string): string {
+export function cardImageUri(target: string, notePath: string, revision: number = 0): string {
   const root = libraryRootPath();
   if (root.length === 0 || target.length === 0) {
     return '';
@@ -21,7 +21,7 @@ export function cardImageUri(target: string, notePath: string): string {
     const abs = `${root}/${rel}`;
     try {
       if (fs.accessSync(abs)) {
-        return `file://${abs}`;
+        return revision > 0 ? `file://${abs}?v=${revision}` : `file://${abs}`;
       }
     } catch (e) {
       // Not readable: try the next place.
@@ -57,10 +57,10 @@ class SidePiece {
   }
 }
 
-function sidePieces(markdown: string, notePath: string, cloze: boolean): SidePiece[] {
+function sidePieces(markdown: string, notePath: string, cloze: boolean, revision: number): SidePiece[] {
   return cardPieces(markdown).map((p: CardPiece, i: number): SidePiece => {
     if (p.kind === 'image') {
-      return new SidePiece(`${i}:${p.value}`, 'image', cardImageUri(p.value, notePath), []);
+      return new SidePiece(`${i}:${p.value}:${revision}`, 'image', cardImageUri(p.value, notePath, revision), []);
     }
     const paragraphs = p.value.split('\n').map((line: string, j: number) => new Paragraph(`${i}.${j}`, line, cloze));
     return new SidePiece(`${i}:t`, 'text', '', paragraphs);
@@ -78,6 +78,8 @@ export struct CardSide {
   @Prop notePath: string = '';
   @Prop prominent: boolean = true;
   @Prop cloze: boolean = false;
+  /** Bumped when the card's pictures were drawn again. */
+  @Prop @Watch('rebuild') revision: number = 0;
   @State pieces: SidePiece[] = [];
 
   aboutToAppear(): void {
@@ -85,7 +87,7 @@ export struct CardSide {
   }
 
   rebuild(): void {
-    this.pieces = sidePieces(this.markdown, this.notePath, this.cloze);
+    this.pieces = sidePieces(this.markdown, this.notePath, this.cloze, this.revision);
   }
 
   build() {

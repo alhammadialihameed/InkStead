@@ -377,6 +377,122 @@
       "value": "انتهت لليوم"
     },
     {
+      "name": "study_make_flashcard",
+      "value": "إنشاء بطاقة"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "بطاقة إخفاء"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "بطاقة جديدة"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "الوضع السريع"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "السؤال، من تحديدك"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "حدّد السؤال في الصفحة"
+    },
+    {
+      "name": "study_answer",
+      "value": "الجواب"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "تحديد في الصفحة"
+    },
+    {
+      "name": "study_type",
+      "value": "طباعة"
+    },
+    {
+      "name": "study_write",
+      "value": "بخط اليد"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "حدّد الجواب في أي صفحة"
+    },
+    {
+      "name": "study_deck",
+      "value": "المجموعة"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "مجموعة هذا الدفتر"
+    },
+    {
+      "name": "study_direction",
+      "value": "الاتجاه"
+    },
+    {
+      "name": "study_one_way",
+      "value": "اتجاه واحد"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "التحديد التالي سؤال، ثم جوابه"
+    },
+    {
+      "name": "study_save_card",
+      "value": "حفظ البطاقة"
+    },
+    {
+      "name": "study_save_two",
+      "value": "حفظ بطاقتين"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "حدّد سؤالًا بالحبل"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "حدّد الآن جوابه"
+    },
+    {
+      "name": "study_saved",
+      "value": "حُفظت البطاقة"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "لم يُحدَّد شيء"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "اسحب فوق الأجزاء التي تريد إخفاءها. كل شكل بطاقة."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "إخفاء الكل وتخمين واحد"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "إخفاء واحد وتخمين واحد"
+    },
+    {
+      "name": "study_label",
+      "value": "التسمية (الجواب)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "تحديث من المصدر"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "حذف الشكل %s"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "تعذّر حفظ البطاقة"
+    },
+    {
       "name": "study_goal_done",
       "value": "أُنجزت %d من %d بطاقة"
     },
