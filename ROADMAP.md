@@ -120,7 +120,9 @@ panel is read-only.
   with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
   annotations are still to do.
 - [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
-- [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors
+- [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
+  against real notebooks; Notability only against notes built to its description, as no real note
+  was available. HarmonyOS screens not tested on a device.
 - [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19)
 - [ ] Optional per-file encryption
 - [ ] Real-time collaboration

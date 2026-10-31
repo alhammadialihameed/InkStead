@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Import of Goodnotes and Notability notebooks (M8). -->
+<resources>
+    <string name="nbi_title">Notitieboek geïmporteerd</string>
+    <string name="nbi_summary">“%1$s”: %2$d pagina’s, %3$d lijnen</string>
+    <string name="nbi_shape_as_ink">Vormen omgezet in lijnen: %1$d</string>
+    <string name="nbi_shape_fill">Vulling van vormen weggelaten: %1$d</string>
+    <string name="nbi_unknown_element">Onderdelen die niet te lezen waren: %1$d</string>
+    <string name="nbi_unreadable_stroke">Lijnen die niet te lezen waren: %1$d</string>
+    <string name="nbi_image_format">Afbeeldingen in een formaat dat Inkstead niet kan tonen: %1$d</string>
+    <string name="nbi_missing_attachment">Afbeeldingen of pdf’s die in het bestand ontbreken: %1$d</string>
+    <string name="nbi_audio">Opnamen niet geïmporteerd: %1$d</string>
+    <string name="nbi_text_style">Tekstvakken met eenvoudigere opmaak: %1$d</string>
+    <string name="nbi_template">Gekleurd papier wit gemaakt: %1$d</string>
+    <string name="nbi_pdf_split">Pagina’s op een pdf, nu in die pdf: %1$d</string>
+    <string name="nbi_pdf_page_repeated">Pagina’s op dezelfde pdf-pagina, samengevoegd: %1$d</string>
+    <string name="nbi_other">Overige dingen niet geïmporteerd: %1$d</string>
+    <string name="nbi_pages">(pagina’s %1$s)</string>
+    <string name="nbi_failed">Deze notitieboeken konden niet worden geïmporteerd: %1$s</string>
+</resources>

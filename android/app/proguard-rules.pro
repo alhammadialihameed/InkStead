@@ -33,6 +33,8 @@
 # loaded by JNA by library name; R8 does not touch jniLibs.
 -keep class org.inkstead.app.core.NativeCore { *; }
 -keep class org.inkstead.app.core.NativeDocuments { *; }
+# M8: NotebookImportBridge loads the notebook importer by name.
+-keep class org.inkstead.app.core.NativeNotebookImport { *; }
 -keep class org.inkstead.app.core.NativeCanvas { *; }
 # AudioBridge and SpeechBridge (M5) load theirs the same way.
 -keep class org.inkstead.app.core.NativeAudio { *; }

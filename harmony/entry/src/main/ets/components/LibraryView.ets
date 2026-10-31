@@ -14,6 +14,13 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { ReadingFont } from '../design/ReadingFont';
+import {
+  importNotebook,
+  isNotebookName,
+  libraryImportsNotebooks,
+  NOTEBOOK_IMPORT_SUFFIXES,
+  notebookSummary
+} from '../core/NotebookImport';
 import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
 import { WebPageImport } from '../document/WebPageImport';
@@ -739,11 +746,12 @@ export struct LibraryView {
     const context = getContext(this) as common.UIAbilityContext;
     const options = new picker.DocumentSelectOptions();
     options.maxSelectNumber = 20;
-    options.fileSuffixFilters = IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES);
+    options.fileSuffixFilters = IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES);
     const documentPicker = new picker.DocumentViewPicker(context);
     documentPicker.select(options).then((uris: string[]) => {
       let imported = 0;
       const api = this.api();
+      const summaries: string[] = [];
       const tmpDir = `${context.cacheDir}/import`;
       try {
         if (!fs.accessSync(tmpDir)) {
@@ -759,7 +767,13 @@ export struct LibraryView {
           const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
           fs.copyFileSync(file.fd, tmp);
           fs.closeSync(file);
-          api.importFile(tmp, this.folderPath);
+          if (isNotebookName(name) && libraryImportsNotebooks(api.raw())) {
+            // M8: Goodnotes and Notability notebooks are converted, with the ink as strokes.
+            const report = importNotebook(api.raw(), tmp, this.folderPath);
+            summaries.push(notebookSummary(context.resourceManager, report));
+          } else {
+            api.importFile(tmp, this.folderPath);
+          }
           imported++;
         } catch (e) {
           hilog.error(0x0000, 'Inkstead', 'import of %{public}s failed: %{public}s', name, errorText(e));
@@ -774,6 +788,14 @@ export struct LibraryView {
         bumpLibrary();
         this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
           $r('app.string.import_partial', imported, uris.length));
+      }
+      if (summaries.length > 0) {
+        promptAction.showDialog({
+          title: $r('app.string.nbi_title'),
+          message: summaries.join('\n\n'),
+          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
+        }).catch(() => {
+        });
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);

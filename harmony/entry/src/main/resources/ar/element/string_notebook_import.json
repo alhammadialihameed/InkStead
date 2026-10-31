@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "nbi_title",
+      "value": "استُورد الدفتر"
+    },
+    {
+      "name": "nbi_summary",
+      "value": "«%s»: %d صفحة، %d خطًا"
+    },
+    {
+      "name": "nbi_shape_as_ink",
+      "value": "أشكال حُوّلت إلى خطوط: %d"
+    },
+    {
+      "name": "nbi_shape_fill",
+      "value": "تعبئة أشكال لم تُنقل: %d"
+    },
+    {
+      "name": "nbi_unknown_element",
+      "value": "عناصر تعذّرت قراءتها: %d"
+    },
+    {
+      "name": "nbi_unreadable_stroke",
+      "value": "خطوط تعذّرت قراءتها: %d"
+    },
+    {
+      "name": "nbi_image_format",
+      "value": "صور بصيغة لا يعرضها Inkstead: %d"
+    },
+    {
+      "name": "nbi_missing_attachment",
+      "value": "صور أو ملفات PDF غير موجودة في الملف: %d"
+    },
+    {
+      "name": "nbi_audio",
+      "value": "تسجيلات لم تُستورد: %d"
+    },
+    {
+      "name": "nbi_text_style",
+      "value": "مربعات نص بتنسيق أبسط: %d"
+    },
+    {
+      "name": "nbi_template",
+      "value": "أوراق ملوّنة صارت بيضاء: %d"
+    },
+    {
+      "name": "nbi_pdf_split",
+      "value": "صفحات مكتوبة على PDF، صارت في ذلك الملف: %d"
+    },
+    {
+      "name": "nbi_pdf_page_repeated",
+      "value": "صفحات على صفحة PDF نفسها، دُمجت: %d"
+    },
+    {
+      "name": "nbi_other",
+      "value": "أشياء أخرى لم تُستورد: %d"
+    },
+    {
+      "name": "nbi_pages",
+      "value": "(الصفحات %s)"
+    }
+  ]
+}

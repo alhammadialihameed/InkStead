@@ -346,10 +346,13 @@ enum DocumentImporter {
 
 extension LibraryStore {
     /// Import with M3 rules: Office files become PDFs (the original is kept
-    /// next to it), OpenDocument files are explained, the rest is copied.
+    /// next to it), OpenDocument files are explained, Goodnotes and
+    /// Notability notebooks are converted (M8), the rest is copied.
     func importDocuments(_ urls: [URL], into folder: String) {
+        let notebooks = urls.filter(NotebookFileTypes.isNotebook)
+        if !notebooks.isEmpty { importNotebooks(notebooks, into: folder) }
         let office = urls.filter { DocumentFileTypes.isOffice($0) || DocumentFileTypes.isOpenDocument($0) }
-        let plain = urls.filter { !office.contains($0) }
+        let plain = urls.filter { !office.contains($0) && !notebooks.contains($0) }
         if !plain.isEmpty { importFiles(plain, into: folder) }
         guard !office.isEmpty, let backend else { return }
         Task { @MainActor in
