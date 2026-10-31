@@ -20,7 +20,7 @@ use crate::text::Utf16Map;
 
 /// Encodes a path for a Markdown link destination: spaces and the
 /// characters that would end or confuse the destination.
-fn encode_destination(path: &str) -> String {
+pub(crate) fn encode_destination(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for c in path.chars() {
         match c {
@@ -42,7 +42,7 @@ fn encode_destination(path: &str) -> String {
 
 /// The new text for a link's target, or `None` when it already reaches
 /// `new_target` from `new_src`.
-fn rewrite(
+pub(crate) fn rewrite(
     link: &Link,
     written: &str,
     new_src: &str,

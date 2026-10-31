@@ -25,6 +25,7 @@ pub mod document;
 pub mod edit;
 pub mod epub;
 pub mod error;
+pub mod exchange;
 pub mod hlc;
 pub mod ids;
 pub mod ignore;
