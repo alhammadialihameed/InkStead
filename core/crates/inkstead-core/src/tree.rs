@@ -298,9 +298,6 @@ impl Library {
                 item.name = note_stem(&file_name).to_owned();
                 item.encrypted = crate::vault::is_encrypted_path(&file_name);
             }
-            ItemKind::Folder if !rel.is_empty() && self.log().vault().is_set_up() => {
-                item.encrypted = self.is_encrypted(rel).unwrap_or(false);
-            }
             ItemKind::Notebook => {
                 let book_path = abs.join(BOOK_FILE);
                 if let Ok(book) = fs::read(&book_path)
@@ -335,6 +332,9 @@ impl Library {
             }
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
+                if !rel.is_empty() && self.log().vault().is_set_up() {
+                    item.encrypted = self.is_encrypted(rel).unwrap_or(false);
+                }
             }
             ItemKind::File | ItemKind::Text => {}
             ItemKind::InkBlock => {}

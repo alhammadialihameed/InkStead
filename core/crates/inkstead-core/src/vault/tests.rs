@@ -398,6 +398,7 @@ fn an_encrypted_folder_encrypts_new_notes() {
     d.lib.set_up_encryption(PASSWORD, false).unwrap();
     let folder = d.lib.encrypt_item("Private").unwrap();
     assert!(folder.encrypted);
+    assert_eq!(folder.child_count, 2);
     let mut names: Vec<String> = d
         .lib
         .list_folder("Private", crate::SortOrder::default())
