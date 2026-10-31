@@ -98,10 +98,18 @@ struct StudyScreen: View {
     @State private var model: StudyModel?
     @State private var tab = Tab.decks
     @State private var session: StudySessionRequest?
+    @State private var settingUpQuiz = false
+    @State private var runningQuiz: RunningQuiz?
     @State private var naming = false
     @State private var newName = ""
 
     enum Tab: Hashable { case decks, statistics }
+
+    struct RunningQuiz: Identifiable {
+        let id = UUID()
+        let quiz: QuizInfo
+        let countsAsReview: Bool
+    }
 
     var body: some View {
         Group {
@@ -133,6 +141,20 @@ struct StudyScreen: View {
                     store.open(path: path, line: line)
                 }
                 .inkThemed()
+            }
+        }
+        .sheet(isPresented: $settingUpQuiz) {
+            if let model {
+                QuizSetupSheet(library: model.library, decks: model.overview.decks) { quiz, counts in
+                    runningQuiz = RunningQuiz(quiz: quiz, countsAsReview: counts)
+                }
+                .inkThemed()
+            }
+        }
+        .fullScreenCover(item: $runningQuiz, onDismiss: { Task { await model?.load() } }) { running in
+            if let backend = store.backend {
+                QuizRunView(library: backend, quiz: running.quiz, countsAsReview: running.countsAsReview)
+                    .inkThemed()
             }
         }
         .alert(Text(s: "New deck"), isPresented: $naming) {
@@ -264,6 +286,12 @@ struct StudyScreen: View {
                 .tint(colors.accent)
                 .disabled(model.overview.waiting == 0)
                 .accessibilityIdentifier("study.start")
+                Button { settingUpQuiz = true } label: {
+                    SLabel("Quiz", systemImage: "questionmark.square")
+                }
+                .buttonStyle(.bordered)
+                .disabled(model.overview.decks.isEmpty)
+                .accessibilityIdentifier("study.quiz")
                 if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
                     Button {
                         session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
