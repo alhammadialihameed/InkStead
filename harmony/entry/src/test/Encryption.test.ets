@@ -6,11 +6,13 @@ import {
   AUTO_LOCK_CHOICES,
   clampStrength,
   encryptionActionFor,
+  encryptionConfirmFor,
   encryptionErrorKind,
   EncryptionView,
   lockedBetween,
   newPasswordProblem,
   normAutoLock,
+  opensEncrypted,
   recoveryCodeLines,
   strengthLabel,
   strongEnough
@@ -68,12 +70,13 @@ export default function encryptionTest() {
       expect(newPasswordProblem('long enough words', 'long enough words', 3)).assertEqual('none');
     });
 
-    it('givesMarkdownNotesAndFoldersTheMenuEntry', 0, () => {
+    it('givesMarkdownNotesNotebooksAndFoldersTheMenuEntry', 0, () => {
       expect(encryptionActionFor(item('Diary.md', 'note', false))).assertEqual('encrypt');
       expect(encryptionActionFor(item('Diary.md.age', 'note', true))).assertEqual('decrypt');
       expect(encryptionActionFor(item('Private', 'folder', false))).assertEqual('encrypt');
       expect(encryptionActionFor(item('Private', 'folder', true))).assertEqual('decrypt');
-      expect(encryptionActionFor(item('Lectures.ink', 'notebook', false))).assertEqual('none');
+      expect(encryptionActionFor(item('Lectures.ink', 'notebook', false))).assertEqual('encrypt');
+      expect(encryptionActionFor(item('Lectures.ink', 'notebook', true))).assertEqual('decrypt');
       expect(encryptionActionFor(item('Paper.pdf', 'file', false))).assertEqual('none');
       expect(encryptionActionFor(item('todo.txt', 'note', false))).assertEqual('none');
       // An item from a core without the flag is never encrypted.
@@ -81,6 +84,17 @@ export default function encryptionTest() {
       old.encrypted = undefined;
       expect(encryptionActionFor(old)).assertEqual('encrypt');
       expect(normItem(old).encrypted).assertFalse();
+    });
+
+    it('confirmsNotebooksAndFolders', 0, () => {
+      expect(encryptionConfirmFor(item('Diary.md', 'note', false))).assertEqual('note');
+      expect(encryptionConfirmFor(item('Lectures.ink', 'notebook', false))).assertEqual('notebook');
+      expect(encryptionConfirmFor(item('Private', 'folder', false))).assertEqual('folder');
+      expect(opensEncrypted(item('Lectures.ink', 'notebook', true))).assertTrue();
+      expect(opensEncrypted(item('Diary.md.age', 'note', true))).assertTrue();
+      expect(opensEncrypted(item('Lectures.ink', 'notebook', false))).assertFalse();
+      // A folder only lists its items; they ask when they are opened.
+      expect(opensEncrypted(item('Private', 'folder', true))).assertFalse();
     });
 
     it('classifiesTheCoresErrors', 0, () => {
@@ -171,6 +185,57 @@ export default function encryptionTest() {
         threw = true;
       }
       expect(threw).assertTrue();
+    });
+
+    it('encryptsNotebooks', 0, async () => {
+      const lib = new StubLibrary();
+      const book = lib.createNotebookIn('', 'Lectures');
+      const id = book.notebookId ?? '';
+      await lib.setUpEncryption('correct horse battery staple', false);
+      const encrypted = await lib.encryptItem(book.path);
+      expect(encrypted.encrypted).assertTrue();
+      expect(lib.isEncrypted(book.path)).assertTrue();
+      expect(lib.openNotebook(id).id()).assertEqual(id);
+      lib.lockEncryption();
+      let message = '';
+      try {
+        lib.openNotebook(id);
+      } catch (e) {
+        message = (e as Error).message;
+      }
+      expect(encryptionErrorKind(message)).assertEqual('locked');
+      await lib.unlockEncryption('correct horse battery staple');
+      const plain = await lib.decryptItem(book.path);
+      expect(plain.encrypted).assertFalse();
+    });
+
+    it('encryptsNotebooksInAnEncryptedFolder', 0, async () => {
+      const lib = new StubLibrary();
+      const folder = lib.createFolder('', 'Private');
+      const before = lib.createNotebookIn(folder.path, 'Old');
+      await lib.setUpEncryption('correct horse battery staple', false);
+      await lib.encryptItem(folder.path);
+      expect(lib.isEncrypted(before.path)).assertTrue();
+      expect(lib.createNotebookIn(folder.path, 'New').encrypted).assertTrue();
+    });
+
+    it('keepsTheKeyWhenThePasswordChanges', 0, async () => {
+      const lib = new StubLibrary();
+      let locked = '';
+      try {
+        lib.encryptionKey();
+      } catch (e) {
+        locked = (e as Error).message;
+      }
+      expect(encryptionErrorKind(locked)).assertEqual('locked');
+      await lib.setUpEncryption('correct horse battery staple', false);
+      const key = lib.encryptionKey();
+      await lib.changeEncryptionPassword('correct horse battery staple', 'another long pass phrase');
+      expect(lib.encryptionKey()).assertEqual(key);
+      lib.lockEncryption();
+      expect(await rejection(lib.unlockEncryptionWithKey('not the key'))).assertEqual('wrong password');
+      await lib.unlockEncryptionWithKey(key);
+      expect(lib.encryptionStatus().unlocked).assertTrue();
     });
 
     it('encryptsNotesAddedToAnEncryptedFolder', 0, async () => {

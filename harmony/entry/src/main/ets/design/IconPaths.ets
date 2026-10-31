@@ -117,5 +117,7 @@ export class IconPaths {
   // stand-in: design/icons/lock.svg with the shackle open
   static readonly lockOpen: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 6.5 C 8.5 4.567 10.067 3 12 3 C 13.933 3 15.5 4.567 15.5 6.5 L 15.5 7';
   // stand-in
+  static readonly fingerprint: string = 'M 7 9.5 C 7.9 6.9 10.1 5.5 12 5.5 C 15 5.5 17 7.8 17 11 L 17 13 M 9.5 19 C 10.2 17.4 10.5 15.6 10.5 13.5 L 10.5 11.5 C 10.5 10.7 11.2 10 12 10 C 12.8 10 13.5 10.7 13.5 11.5 L 13.5 13.5 C 13.5 15.8 13 17.8 12.2 19.5 M 7 12.5 L 7 13.5 C 7 15 6.7 16.4 6.2 17.6 M 16.6 16 C 16.4 17 16.1 18 15.7 18.9';
+  // stand-in
   static readonly archive: string = 'M 3.5 4.5 L 20.5 4.5 L 20.5 8.5 L 3.5 8.5 Z M 5 8.5 L 5 19.5 L 19 19.5 L 19 8.5 M 10 12 L 14 12';
 }

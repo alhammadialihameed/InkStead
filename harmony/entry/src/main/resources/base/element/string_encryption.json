@@ -14,7 +14,7 @@
     },
     {
       "name": "enc_folder_body",
-      "value": "Its Markdown notes, and notes you add to it later, are encrypted. Notebooks and other files in it stay as they are."
+      "value": "Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are."
     },
     {
       "name": "enc_encrypt",
@@ -202,7 +202,7 @@
     },
     {
       "name": "enc_settings_intro",
-      "value": "Encrypt single notes or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. Notebooks and PDFs can't be encrypted yet."
+      "value": "Encrypt single notes or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."
     },
     {
       "name": "enc_needs_core",
@@ -291,6 +291,46 @@
     {
       "name": "enc_locked_toast",
       "value": "Encrypted notes locked"
+    },
+    {
+      "name": "enc_notebook_title",
+      "value": "Encrypt this notebook?"
+    },
+    {
+      "name": "enc_notebook_body",
+      "value": "Its pages, images and recordings are encrypted."
+    },
+    {
+      "name": "enc_remove_notebook_body",
+      "value": "The notebook is stored unencrypted again."
+    },
+    {
+      "name": "enc_bio_toggle",
+      "value": "Unlock with fingerprint or face"
+    },
+    {
+      "name": "enc_bio_footer",
+      "value": "Your password is still needed after a new face or fingerprint is added."
+    },
+    {
+      "name": "enc_bio_unlock_first",
+      "value": "Unlock first to turn this on."
+    },
+    {
+      "name": "enc_bio_use",
+      "value": "Use fingerprint or face"
+    },
+    {
+      "name": "enc_bio_reason",
+      "value": "Unlock encrypted notes"
+    },
+    {
+      "name": "enc_bio_invalidated",
+      "value": "Your fingerprint or face can no longer open your encrypted notes. Enter your password."
+    },
+    {
+      "name": "permission_biometric",
+      "value": "To unlock your encrypted notes with your fingerprint or face."
     }
   ]
 }

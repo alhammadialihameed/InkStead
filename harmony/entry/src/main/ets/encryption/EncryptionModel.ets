@@ -94,12 +94,12 @@ export function encryptionErrorKind(message: string): EncryptionError {
 export type ItemEncryptionAction = 'encrypt' | 'decrypt' | 'none';
 
 /**
- * Markdown notes and folders can be encrypted; notebooks, PDFs and other files can't (yet).
- * An encrypted note or folder offers to remove the encryption.
+ * Markdown notes, notebooks and folders can be encrypted; PDFs, EPUBs and other files can't
+ * (yet). An encrypted note, notebook or folder offers to remove the encryption.
  */
 export function encryptionActionFor(item: LibraryItem): ItemEncryptionAction {
   const kind = `${item.kind}`;
-  if (kind === 'folder') {
+  if (kind === 'folder' || kind === 'notebook') {
     return item.encrypted === true ? 'decrypt' : 'encrypt';
   }
   if (kind !== 'note') {
@@ -109,6 +109,23 @@ export function encryptionActionFor(item: LibraryItem): ItemEncryptionAction {
     return 'decrypt';
   }
   return item.path.toLowerCase().endsWith('.md') ? 'encrypt' : 'none';
+}
+
+/** Which confirmation an item gets before it is encrypted, or decrypted: a note needs none to encrypt. */
+export type EncryptionConfirm = 'note' | 'notebook' | 'folder';
+
+export function encryptionConfirmFor(item: LibraryItem): EncryptionConfirm {
+  const kind = `${item.kind}`;
+  if (kind === 'folder') {
+    return 'folder';
+  }
+  return kind === 'notebook' ? 'notebook' : 'note';
+}
+
+/** Opening this item needs the library unlocked: an encrypted note or notebook (folders just list). */
+export function opensEncrypted(item: LibraryItem): boolean {
+  const kind = `${item.kind}`;
+  return item.encrypted === true && (kind === 'note' || kind === 'notebook');
 }
 
 /** The Settings row's value: Off, Locked or Unlocked. */

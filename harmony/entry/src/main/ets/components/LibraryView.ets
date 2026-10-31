@@ -36,7 +36,12 @@ import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
-import { encryptionActionFor, encryptionErrorKind, ItemEncryptionAction } from '../encryption/EncryptionModel';
+import {
+  encryptionActionFor,
+  encryptionConfirmFor,
+  encryptionErrorKind,
+  ItemEncryptionAction
+} from '../encryption/EncryptionModel';
 
 const UNDO_MS = 10000;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
@@ -531,6 +536,17 @@ export struct LibraryView {
           .width('100%')
           .height('100%')
           .justifyContent(FlexAlign.Center)
+        } else if (item.kind === 'notebook' && item.encrypted === true) {
+          // No cover or page preview for an encrypted notebook: a plain cover colour with a lock.
+          Column() {
+            InkIcon({ path: IconPaths.lock, color: this.c().onAccentContainer, iconSize: 32 })
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
+          .backgroundColor(this.c().accentContainer)
+          .borderRadius(Radius.m)
+          .id(`lockedCover-${item.path}`)
         } else {
           Column() {
             InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
@@ -932,7 +948,7 @@ export struct LibraryView {
     });
   }
 
-  // M8: encrypted notes and folders (SYN-23)
+  // M8: encrypted notes, notebooks and folders (SYN-23)
 
   private encryptionAction(item: LibraryItem): ItemEncryptionAction {
     // Files that belong to a PDF (File.pdf.md) are never shown; the rest follows the model.
@@ -952,14 +968,16 @@ export struct LibraryView {
     }
   }
 
+  /** A note is encrypted at once; a notebook or a folder asks first. */
   private confirmEncrypt(item: LibraryItem): void {
-    if (item.kind !== 'folder') {
+    const confirm = encryptionConfirmFor(item);
+    if (confirm === 'note') {
       this.runEncryption(item, true);
       return;
     }
     promptAction.showDialog({
-      title: $r('app.string.enc_folder_title'),
-      message: $r('app.string.enc_folder_body'),
+      title: confirm === 'folder' ? $r('app.string.enc_folder_title') : $r('app.string.enc_notebook_title'),
+      message: confirm === 'folder' ? $r('app.string.enc_folder_body') : $r('app.string.enc_notebook_body'),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.enc_encrypt'), color: this.c().accent }
@@ -980,7 +998,7 @@ export struct LibraryView {
   private confirmDecrypt(item: LibraryItem): void {
     promptAction.showDialog({
       title: $r('app.string.enc_remove_title'),
-      message: item.kind === 'folder' ? $r('app.string.enc_remove_folder_body') : $r('app.string.enc_remove_note_body'),
+      message: this.removeBody(item),
       buttons: [
         { text: $r('app.string.cancel'), color: this.c().accent },
         { text: $r('app.string.enc_remove_menu'), color: this.c().danger }
@@ -992,6 +1010,17 @@ export struct LibraryView {
     }).catch(() => {
       // Dismissed.
     });
+  }
+
+  private removeBody(item: LibraryItem): Resource {
+    switch (encryptionConfirmFor(item)) {
+      case 'folder':
+        return $r('app.string.enc_remove_folder_body');
+      case 'notebook':
+        return $r('app.string.enc_remove_notebook_body');
+      default:
+        return $r('app.string.enc_remove_note_body');
+    }
   }
 
   /** Encrypts or decrypts with the progress card; a lock in between asks to unlock and tries again. */
