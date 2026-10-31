@@ -42,7 +42,6 @@ use self::config::{Shared, SyncConfig};
 use self::crypto::{BoxKey, SignKey, person_meta_key, random, recovery_keys, seal};
 use self::engine::{Engine, seal_meta};
 use self::http::{Api, split_invite};
-use crate::crdt::stored_state;
 use crate::error::{Error, Result};
 use crate::library::{
     ChangeKind, DEVICE_NAME_KEY, INKSTEAD_DIR, LIBRARY_FILE, Library, OpenOptions,
@@ -177,8 +176,8 @@ fn enqueue_everything(lib: &Library) -> Result<()> {
             // its own document now.
             continue;
         }
-        if let Some(state) = stored_state(lib.log(), &doc)? {
-            lib.cache.push_outbox(&doc, &state, now)?;
+        for (wire, data) in crate::crdt::outgoing_state(lib.log(), &doc)? {
+            lib.cache.push_outbox(&wire, &data, now)?;
         }
     }
     Ok(())

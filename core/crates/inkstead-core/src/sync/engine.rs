@@ -787,9 +787,14 @@ impl Engine {
             .shared
             .tag_key()
             .ok_or_else(|| Error::Sync("no library key".into()))?;
-        let update = yrs::Update::decode_v1(update_v1)
-            .map_err(|e| Error::Sync(format!("unreadable local update: {e}")))?
-            .encode_v2();
+        // A sealed record (SYN-23) goes as it is.
+        let update = if doc.starts_with(crate::vault::SEALED_PREFIX) {
+            update_v1.to_vec()
+        } else {
+            yrs::Update::decode_v1(update_v1)
+                .map_err(|e| Error::Sync(format!("unreadable local update: {e}")))?
+                .encode_v2()
+        };
         let payload = pack_payload(doc, &update);
         let device = cfg.device();
         let tag = doc_tag(&tag_key, doc);

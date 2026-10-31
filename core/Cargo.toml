@@ -61,6 +61,10 @@ rstar = "=0.13.0"
 cc = "=1.10.0"
 # M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# M8: per-file encryption in the age format (MIT or Apache-2.0) and the
+# password strength meter (MIT).
+age = { version = "=0.11.2", default-features = false, features = ["armor"] }
+zxcvbn = { version = "=3.1.1", default-features = false }
 
 [profile.release]
 lto = true

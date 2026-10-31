@@ -42,6 +42,18 @@ pub enum Error {
     /// The search index (SQLite, in app-private storage) failed.
     #[error("search index: {0}")]
     Index(String),
+
+    /// An encrypted note (SYN-23) was read while the library is locked.
+    #[error("locked: unlock the encrypted notes first")]
+    Locked,
+
+    /// The password or recovery code for encrypted notes is wrong.
+    #[error("wrong password")]
+    WrongPassword,
+
+    /// A new password for encrypted notes is too easy to guess.
+    #[error("the password is too weak")]
+    WeakPassword,
 }
 
 impl From<rusqlite::Error> for Error {

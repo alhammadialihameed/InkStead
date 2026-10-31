@@ -139,7 +139,13 @@ impl Note {
     ) -> Result<Self> {
         let (state, body, meta) = load_state(&log, doc_id)?;
         if state.is_new() {
-            let text = read_file(&path)?;
+            let text = if crate::vault::is_encrypted_path(&relative_path)
+                || crate::vault::is_encrypted_path(&path.to_string_lossy())
+            {
+                log.vault().read_note(&path)?
+            } else {
+                read_file(&path)?
+            };
             let mut txn = state.doc.transact_mut_with(origin::IMPORT);
             meta.insert(&mut txn, "schema", Any::from(SCHEMA));
             if !text.is_empty() {
@@ -359,8 +365,14 @@ impl Note {
             if let Some(parent) = inner.path.parent() {
                 fs::create_dir_all(parent).at(parent)?;
             }
-            write_if_changed(&inner.path, text.as_bytes())?;
-            self.log.wrote_file(&inner.path, text.as_bytes());
+            if crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) {
+                if let Some(bytes) = self.log.vault().write_note(&inner.path, &text)? {
+                    self.log.wrote_file(&inner.path, &bytes);
+                }
+            } else {
+                write_if_changed(&inner.path, text.as_bytes())?;
+                self.log.wrote_file(&inner.path, text.as_bytes());
+            }
             (
                 inner.relative_path.clone(),
                 text,

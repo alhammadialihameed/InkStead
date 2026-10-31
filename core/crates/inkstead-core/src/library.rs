@@ -153,6 +153,8 @@ pub(crate) struct Hub {
     /// Wakes the sync engine when the outbox grows.
     pub(crate) outbox_wake: Arc<tokio::sync::Notify>,
     observer: RwLock<Option<Observer>>,
+    /// Seals the updates of encrypted notes before they go out.
+    vault: Arc<crate::vault::Vault>,
 }
 
 impl Hub {
@@ -197,7 +199,18 @@ pub(crate) fn file_record(path: &Path, bytes: &[u8]) -> Option<FileRecord> {
 impl LogHooks for Hub {
     fn local_update(&self, doc_id: &str, update: &[u8]) {
         if self.outbox_on.load(std::sync::atomic::Ordering::SeqCst) {
-            let _ = self.cache.push_outbox(doc_id, update, now_ms());
+            if self.vault.is_sealed(doc_id) {
+                // Local edits to an encrypted note happen only unlocked.
+                if let Ok(sealed) =
+                    self.vault
+                        .seal(doc_id, crate::crdt::log::RecordKind::Update as u8, update)
+                {
+                    let doc = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+                    let _ = self.cache.push_outbox(&doc, &sealed, now_ms());
+                }
+            } else {
+                let _ = self.cache.push_outbox(doc_id, update, now_ms());
+            }
             self.outbox_wake.notify_one();
         }
     }
@@ -298,6 +311,7 @@ impl Library {
             outbox_on: std::sync::atomic::AtomicBool::new(false),
             outbox_wake: Arc::new(tokio::sync::Notify::new()),
             observer: RwLock::new(None),
+            vault: Arc::clone(log.vault()),
         });
         // Updates made while the library opens must reach the outbox too.
         if let Some(dir) = &options.app_data_dir
@@ -338,6 +352,7 @@ impl Library {
             speech: crate::speech::Speech::default(),
             history,
         };
+        lib.load_encryption()?;
         lib.startup()?;
         Ok(lib)
     }
@@ -374,6 +389,7 @@ impl Library {
         }
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
+        self.log.vault().set_sealed(Self::sealed_items(&tree));
         tree
     }
 
@@ -698,6 +714,7 @@ impl Library {
         let settings = self.settings.get(&self.log)?;
         let before = settings.positions();
         settings.apply_logged(update)?;
+        self.load_encryption()?;
         if settings.positions() != before {
             self.notify(ChangeKind::Handoff, None);
         }
@@ -752,10 +769,14 @@ impl Library {
     /// the library it follows along (see [`Note::relative_path`]).
     pub fn open_note(&self, path: &str) -> Result<Arc<Note>> {
         let rel = paths::normalize(path)?;
-        if !rel.ends_with(".md") && !crate::tree::is_text_name(paths::name(&rel)) {
+        let encrypted = crate::vault::is_encrypted_path(&rel);
+        if !rel.ends_with(".md") && !encrypted && !crate::tree::is_text_name(paths::name(&rel)) {
             return Err(Error::InvalidArgument(format!(
                 "{path:?} is not a note path"
             )));
+        }
+        if encrypted && !self.log.vault().is_unlocked() {
+            return Err(Error::Locked);
         }
         let notes = lock(&self.notes);
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
@@ -766,7 +787,7 @@ impl Library {
             return Err(Error::NotFound(format!("note {rel}")));
         }
         drop(notes);
-        if !rel.ends_with(".md") && !crate::tree::looks_like_text(&abs) {
+        if !rel.ends_with(".md") && !encrypted && !crate::tree::looks_like_text(&abs) {
             return Err(Error::InvalidArgument(format!(
                 "{path:?} holds binary data, not text"
             )));
@@ -776,6 +797,7 @@ impl Library {
             .ok_or_else(|| Error::NotFound(format!("note {rel}")))?;
         // M6: a text file from before M6 becomes a text document.
         if !rel.ends_with(".md")
+            && !encrypted
             && self
                 .tree()
                 .entry(&id)

@@ -600,8 +600,12 @@ pub fn disk_name(kind: ItemKind, name: &str) -> String {
     let safe = |s: &str| safe_file_stem(&s.replace(['/', '\\'], "-"));
     match kind {
         ItemKind::Note => {
-            let stem = name.strip_suffix(".md").unwrap_or(name);
-            format!("{}.md", safe(stem))
+            let ext = if crate::vault::is_encrypted_path(name) {
+                ".md.age"
+            } else {
+                ".md"
+            };
+            format!("{}{ext}", safe(crate::tree::note_stem(name)))
         }
         ItemKind::Notebook => {
             let stem = name.strip_suffix(".ink").unwrap_or(name);
@@ -619,6 +623,9 @@ pub(crate) fn numbered(kind: ItemKind, name: &str, n: usize) -> String {
     let (stem, suffix) = match kind {
         ItemKind::Folder => (name, String::new()),
         ItemKind::Notebook => (name.strip_suffix(".ink").unwrap_or(name), ".ink".to_owned()),
+        ItemKind::Note if crate::vault::is_encrypted_path(name) => {
+            (crate::tree::note_stem(name), ".md.age".to_owned())
+        }
         _ => match paths::split_ext(name) {
             (stem, Some(ext)) => (stem, format!(".{ext}")),
             (stem, None) => (stem, String::new()),

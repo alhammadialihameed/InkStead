@@ -221,6 +221,7 @@ impl Row {
             size: self.size,
             child_count: 0,
             notebook_id: self.notebook_id.clone(),
+            encrypted: crate::vault::is_encrypted_path(&self.path),
         }
     }
 }
@@ -513,6 +514,23 @@ impl Index {
             self.conn.execute("DELETE FROM items WHERE id = ?1", [id])?;
         }
         self.changed();
+        Ok(())
+    }
+
+    /// Makes removed text unreadable in the database file, after a note
+    /// was encrypted (SYN-23): FTS5 keeps removed words in its segments
+    /// until they are merged, and SQLite keeps freed pages as they were.
+    pub fn scrub(&mut self) -> Result<()> {
+        self.conn.pragma_update(None, "secure_delete", "ON")?;
+        for table in ["fts", "chunks_fts", "chunks_tri"] {
+            self.conn.execute(
+                &format!("INSERT INTO {table}({table}) VALUES('optimize')"),
+                [],
+            )?;
+        }
+        self.conn.execute_batch("VACUUM")?;
+        self.conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
         Ok(())
     }
 

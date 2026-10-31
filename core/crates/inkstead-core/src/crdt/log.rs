@@ -27,6 +27,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::error::{Error, IoContext, Result};
 use crate::ids::DeviceId;
+use crate::vault::Vault;
 
 pub const MAGIC: &[u8; 8] = b"INKSTLOG";
 pub const PACK_MAGIC: &[u8; 8] = b"INKSTPAK";
@@ -49,12 +50,16 @@ pub enum RecordKind {
     /// In packs: the compacted state of a document, a zstd-compressed Yrs
     /// update (v1 encoding).
     Packed = 4,
+    /// A record of an encrypted note (SYN-23): one of the kinds above,
+    /// encrypted with the library's record key (see `crate::vault`).
+    Sealed = 5,
 }
 
 fn is_content(kind: u8) -> bool {
     kind == RecordKind::Update as u8
         || kind == RecordKind::Snapshot as u8
         || kind == RecordKind::Packed as u8
+        || kind == RecordKind::Sealed as u8
 }
 
 /// Called by the log for things the rest of the core reacts to: local
@@ -318,6 +323,7 @@ pub struct CrdtLog {
     writer: Mutex<Option<Writer>>,
     index: Mutex<Index>,
     hooks: OnceLock<Arc<dyn LogHooks>>,
+    vault: Arc<Vault>,
 }
 
 impl CrdtLog {
@@ -329,7 +335,13 @@ impl CrdtLog {
             writer: Mutex::new(None),
             index: Mutex::new(Index::default()),
             hooks: OnceLock::new(),
+            vault: Arc::default(),
         }
+    }
+
+    /// The keys and sealed set for encrypted notes.
+    pub fn vault(&self) -> &Arc<Vault> {
+        &self.vault
     }
 
     pub fn device(&self) -> &DeviceId {
@@ -401,8 +413,33 @@ impl CrdtLog {
         })
     }
 
-    /// Appends one record and syncs it to disk.
+    /// Appends one record and syncs it to disk. The records of an
+    /// encrypted note are sealed; that fails with `Locked` while the
+    /// library is locked.
     pub fn append(&self, kind: RecordKind, doc_id: &str, data: &[u8]) -> Result<()> {
+        if kind != RecordKind::Sealed && is_content(kind as u8) && self.vault.is_sealed(doc_id) {
+            let sealed = self.vault.seal(doc_id, kind as u8, data)?;
+            return self.append_raw(RecordKind::Sealed, doc_id, &sealed);
+        }
+        self.append_raw(kind, doc_id, data)
+    }
+
+    /// Appends an update from another device. For an encrypted note while
+    /// the library is locked it is kept unsealed until the next unlock
+    /// seals it (see [`CrdtLog::reseal`]).
+    pub fn append_remote(&self, doc_id: &str, data: &[u8]) -> Result<()> {
+        match self.append(RecordKind::Update, doc_id, data) {
+            Err(Error::Locked) => self.append_raw(RecordKind::Update, doc_id, data),
+            other => other,
+        }
+    }
+
+    /// Appends a record sealed elsewhere, as it came.
+    pub fn append_sealed(&self, doc_id: &str, sealed: &[u8]) -> Result<()> {
+        self.append_raw(RecordKind::Sealed, doc_id, sealed)
+    }
+
+    fn append_raw(&self, kind: RecordKind, doc_id: &str, data: &[u8]) -> Result<()> {
         let record = encode_record(kind, doc_id, data)?;
         let mut guard = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         if guard.is_none() {
@@ -485,7 +522,16 @@ impl CrdtLog {
     /// Returns the data of all records for `doc_id` (updates, snapshots and
     /// packed states), from every device folder. Yrs updates commute, so the
     /// order does not change the result.
+    ///
+    /// Sealed records are opened. While the library is locked, reading an
+    /// encrypted note fails with `Locked`; for a note that is no longer
+    /// encrypted the sealed records are left out (the device that removed
+    /// the encryption wrote its whole state in the clear).
     pub fn read_doc(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
+        let unlocked = self.vault.is_unlocked();
+        if !unlocked && self.vault.is_sealed(doc_id) {
+            return Err(Error::Locked);
+        }
         let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
         let mut out = Vec::with_capacity(locs.len());
         let mut open: Option<(Arc<PathBuf>, File)> = None;
@@ -510,11 +556,18 @@ impl CrdtLog {
             let Some((_, file)) = open.as_mut() else {
                 continue;
             };
+            if loc.kind == RecordKind::Sealed as u8 && !unlocked {
+                continue;
+            }
             let mut data = vec![0; loc.len as usize];
             file.seek(SeekFrom::Start(loc.offset))
                 .and_then(|_| file.read_exact(&mut data))
                 .at(loc.file.as_ref())?;
-            if loc.kind == RecordKind::Packed as u8 {
+            let mut kind = loc.kind;
+            if kind == RecordKind::Sealed as u8 {
+                (kind, data) = self.vault.open(doc_id, &data)?;
+            }
+            if kind == RecordKind::Packed as u8 {
                 data = zstd::bulk::decompress(&data, 1 << 30).map_err(|e| Error::Format {
                     path: loc.file.as_ref().clone(),
                     message: format!("damaged pack record: {e}"),
@@ -523,6 +576,36 @@ impl CrdtLog {
             out.push(data);
         }
         Ok(out)
+    }
+
+    /// The sealed records of `doc_id` as stored, for sending to other
+    /// devices without unlocking.
+    pub fn sealed_records(&self, doc_id: &str) -> Result<Vec<Vec<u8>>> {
+        let locs = self.with_index(|i| i.docs.get(doc_id).cloned().unwrap_or_default())?;
+        let mut out = Vec::new();
+        for loc in locs.iter().filter(|l| l.kind == RecordKind::Sealed as u8) {
+            let mut data = vec![0; loc.len as usize];
+            let mut file = File::open(loc.file.as_ref()).at(loc.file.as_ref())?;
+            file.seek(SeekFrom::Start(loc.offset))
+                .and_then(|_| file.read_exact(&mut data))
+                .at(loc.file.as_ref())?;
+            out.push(data);
+        }
+        Ok(out)
+    }
+
+    /// True when this device's own log still has records of an encrypted
+    /// note that are not sealed, or records of a plain note that are.
+    pub fn needs_reseal(&self) -> Result<bool> {
+        let own = self.device_dir();
+        self.with_index(|i| {
+            i.docs.iter().any(|(doc, locs)| {
+                let sealed = self.vault.is_sealed(doc);
+                locs.iter().any(|l| {
+                    l.file.starts_with(&own) && (l.kind == RecordKind::Sealed as u8) != sealed
+                })
+            })
+        })
     }
 
     /// True when the log has at least one record for `doc_id`.
@@ -598,16 +681,31 @@ impl CrdtLog {
     /// `drop` (permanently deleted items) are left out. Other devices'
     /// folders are never touched. Returns the number of documents packed.
     pub fn compact(&self, drop: &HashSet<String>) -> Result<usize> {
+        self.compact_with(drop, false)
+    }
+
+    /// Compacts even a log that is one pack already, so the records of
+    /// notes encrypted or decrypted since are sealed or opened.
+    pub fn reseal(&self, drop: &HashSet<String>) -> Result<usize> {
+        self.compact_with(drop, true)
+    }
+
+    fn compact_with(&self, drop: &HashSet<String>, force: bool) -> Result<usize> {
         // Hold the writer so nothing is appended meanwhile.
         let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
         *writer = None;
         let dir = self.device_dir();
         let old_segments = segments(&dir)?;
         let old_packs = packs(&dir)?;
-        if old_segments.is_empty() && old_packs.len() <= 1 {
+        if old_segments.is_empty() && old_packs.len() <= 1 && !force {
             return Ok(0);
         }
         let mut docs: HashMap<String, Vec<Vec<u8>>> = HashMap::new();
+        // Sealed records are opened and merged while unlocked, so the
+        // records of an encrypted note end up sealed and those of a plain
+        // note in the clear. Locked, they stay as they are.
+        let unlocked = self.vault.is_unlocked();
+        let mut kept: Vec<(String, Vec<u8>)> = Vec::new();
         for (_, path) in old_packs.iter().chain(&old_segments) {
             let bytes = fs::read(path).at(path)?;
             let (records, _) = parse_segment(&bytes, path)?;
@@ -615,13 +713,23 @@ impl CrdtLog {
                 if !is_content(r.kind) || drop.contains(&r.doc_id) {
                     continue;
                 }
-                let data = if r.kind == RecordKind::Packed as u8 {
-                    zstd::bulk::decompress(&r.data, 1 << 30).map_err(|e| Error::Format {
+                let (kind, data) = if r.kind == RecordKind::Sealed as u8 {
+                    if !unlocked {
+                        // Kept as it is until an unlocked compaction.
+                        kept.push((r.doc_id, r.data));
+                        continue;
+                    }
+                    self.vault.open(&r.doc_id, &r.data)?
+                } else {
+                    (r.kind, r.data)
+                };
+                let data = if kind == RecordKind::Packed as u8 {
+                    zstd::bulk::decompress(&data, 1 << 30).map_err(|e| Error::Format {
                         path: path.clone(),
                         message: format!("damaged pack record: {e}"),
                     })?
                 } else {
-                    r.data
+                    data
                 };
                 docs.entry(r.doc_id).or_default().push(data);
             }
@@ -646,7 +754,15 @@ impl CrdtLog {
                 path: path.clone(),
                 source: e,
             })?;
-            out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
+            if unlocked && self.vault.is_sealed(id) {
+                let sealed = self.vault.seal(id, RecordKind::Packed as u8, &packed)?;
+                out.extend_from_slice(&encode_record(RecordKind::Sealed, id, &sealed)?);
+            } else {
+                out.extend_from_slice(&encode_record(RecordKind::Packed, id, &packed)?);
+            }
+        }
+        for (id, sealed) in &kept {
+            out.extend_from_slice(&encode_record(RecordKind::Sealed, id, sealed)?);
         }
         crate::util::write_atomic(&path, &out)?;
         for (_, p) in old_segments.iter().chain(&old_packs) {

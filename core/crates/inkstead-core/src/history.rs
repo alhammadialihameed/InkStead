@@ -588,7 +588,12 @@ pub(crate) fn pruned_docs(log: &CrdtLog) -> Result<HashSet<String>> {
         if rest.contains(':') {
             continue;
         }
-        let list = List::load(log, doc.clone())?;
+        // An encrypted note's history can't be read while locked; its
+        // pruned versions go at the next unlocked compaction.
+        let list = match List::load(log, doc.clone()) {
+            Err(Error::Locked) => continue,
+            other => other?,
+        };
         let txn = list.state.doc.transact();
         for id in list.pruned_ids(&txn) {
             out.insert(text_doc_id(&doc, &id));
