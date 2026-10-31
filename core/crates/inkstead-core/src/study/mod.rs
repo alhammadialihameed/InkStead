@@ -19,6 +19,7 @@ pub mod schedule;
 mod session;
 pub mod sr;
 mod stats;
+pub mod timer;
 mod train;
 
 use std::collections::HashMap;
@@ -401,6 +402,7 @@ impl Library {
         session::forget_states(self.id());
         history::write_files(self.root(), &doc.events());
         history::write_presets_file(self.root(), &doc.presets());
+        self.write_timer_mirror(&doc.timer());
         self.notify_study();
         Ok(())
     }

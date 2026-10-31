@@ -8,6 +8,7 @@ use core::study as s;
 use core::study::ink as si;
 use core::study::occlusion as so;
 use core::study::quiz as sq;
+use core::study::timer as st;
 use inkstead_core as core;
 
 use crate::ink::{InkPoint, StrokeStyle, core_points};
@@ -390,6 +391,100 @@ pub fn default_quiz_options() -> QuizOptions {
 #[uniffi::export]
 pub fn check_quiz_answer(given: String, accepted: Vec<String>) -> String {
     sq::check_answer(&given, &accepted).as_str().to_owned()
+}
+
+/// The study timer now (LRN-09).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TimerState {
+    /// `focus`, `short-break`, `long-break`, `stopwatch`, or empty.
+    pub phase: String,
+    pub running: bool,
+    pub paused: bool,
+    pub ends_at_ms: i64,
+    pub remaining_ms: i64,
+    pub elapsed_ms: i64,
+    pub duration_ms: i64,
+    pub subject: String,
+    pub block: u32,
+    pub long_every: u32,
+    /// The phase to start next, when a phase ended without auto-continue.
+    pub next: String,
+    pub device: String,
+}
+
+fn timer_out(s: st::TimerState) -> TimerState {
+    TimerState {
+        phase: s.phase,
+        running: s.running,
+        paused: s.paused,
+        ends_at_ms: s.ends_at,
+        remaining_ms: s.remaining_ms,
+        elapsed_ms: s.elapsed_ms,
+        duration_ms: s.duration_ms,
+        subject: s.subject,
+        block: s.block,
+        long_every: s.long_every,
+        next: s.next,
+        device: s.device,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TimerTick {
+    pub state: TimerState,
+    /// The phase that just ended, for the end signal.
+    pub ended: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TimerSettings {
+    pub focus_min: u32,
+    pub short_min: u32,
+    pub long_min: u32,
+    pub long_every: u32,
+    pub auto_continue: bool,
+    pub daily_line: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct StudySession {
+    pub subject: String,
+    pub start_ms: i64,
+    pub minutes: u32,
+    /// `focus` or `stopwatch`.
+    pub kind: String,
+}
+
+fn session_out(s: st::StudySession) -> StudySession {
+    StudySession {
+        subject: s.subject,
+        start_ms: s.start,
+        minutes: s.minutes,
+        kind: s.kind,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SubjectTime {
+    pub subject: String,
+    pub minutes: u32,
+    pub blocks: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TimerStats {
+    pub minutes_per_day: Vec<u32>,
+    pub subjects: Vec<SubjectTime>,
+    pub minutes: u32,
+    pub blocks: u32,
+}
+
+/// Focus mode on this device, still there after a crash.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct FocusRecord {
+    pub since_ms: i64,
+    /// Android's Do Not Disturb filter before focus mode.
+    pub dnd_before: Option<i32>,
 }
 
 impl From<s::StudyCard> for StudyCard {
@@ -1101,5 +1196,107 @@ impl InkLibrary {
     pub fn quiz_html(&self, quiz: Quiz, lang: String) -> Result<String, InksteadError> {
         let q = quiz_in(quiz);
         self.with(|lib| Ok(lib.quiz_html(&q, &lang)?))
+    }
+
+    pub fn timer_settings(&self) -> TimerSettings {
+        let s = self.inner.timer_settings();
+        TimerSettings {
+            focus_min: s.focus_min,
+            short_min: s.short_min,
+            long_min: s.long_min,
+            long_every: s.long_every,
+            auto_continue: s.auto_continue,
+            daily_line: s.daily_line,
+        }
+    }
+
+    /// The library's study timer now.
+    pub fn timer(&self, now_ms: i64) -> Result<TimerState, InksteadError> {
+        self.with(|lib| Ok(timer_out(lib.timer(now_ms)?)))
+    }
+
+    /// Starts `focus`, `short-break`, `long-break` or `stopwatch`.
+    pub fn timer_start(
+        &self,
+        phase: String,
+        subject: String,
+        now_ms: i64,
+    ) -> Result<TimerState, InksteadError> {
+        self.with(|lib| Ok(timer_out(lib.timer_start(&phase, &subject, now_ms)?)))
+    }
+
+    pub fn timer_pause(&self, now_ms: i64) -> Result<TimerState, InksteadError> {
+        self.with(|lib| Ok(timer_out(lib.timer_pause(now_ms)?)))
+    }
+
+    pub fn timer_resume(&self, now_ms: i64) -> Result<TimerState, InksteadError> {
+        self.with(|lib| Ok(timer_out(lib.timer_resume(now_ms)?)))
+    }
+
+    /// Stops the timer; returns the session when it counted (a minute or more).
+    pub fn timer_stop(&self, now_ms: i64) -> Result<Option<StudySession>, InksteadError> {
+        self.with(|lib| Ok(lib.timer_stop(now_ms)?.map(session_out)))
+    }
+
+    pub fn timer_skip(&self, now_ms: i64) -> Result<TimerState, InksteadError> {
+        self.with(|lib| Ok(timer_out(lib.timer_skip(now_ms)?)))
+    }
+
+    /// Call when a phase should have ended: records it and moves on.
+    pub fn timer_tick(&self, now_ms: i64) -> Result<TimerTick, InksteadError> {
+        self.with(|lib| {
+            let (state, ended) = lib.timer_tick(now_ms)?;
+            Ok(TimerTick {
+                state: timer_out(state),
+                ended,
+            })
+        })
+    }
+
+    pub fn study_sessions(&self) -> Result<Vec<StudySession>, InksteadError> {
+        self.with(|lib| Ok(lib.study_sessions()?.into_iter().map(session_out).collect()))
+    }
+
+    pub fn timer_stats(&self, days: u32, now_ms: i64) -> Result<TimerStats, InksteadError> {
+        self.with(|lib| {
+            let s = lib.timer_stats(days, now_ms)?;
+            Ok(TimerStats {
+                minutes_per_day: s.minutes_per_day,
+                subjects: s
+                    .subjects
+                    .into_iter()
+                    .map(|(subject, minutes, blocks)| SubjectTime {
+                        subject,
+                        minutes,
+                        blocks,
+                    })
+                    .collect(),
+                minutes: s.minutes,
+                blocks: s.blocks,
+            })
+        })
+    }
+
+    /// Focus mode starts on this device (`dnd_before`: Android's filter).
+    pub fn focus_begin(&self, dnd_before: Option<i32>, now_ms: i64) -> Result<(), InksteadError> {
+        self.with(|lib| Ok(lib.focus_begin(dnd_before, now_ms)?))
+    }
+
+    /// Focus mode ends; returns the record to restore Do Not Disturb.
+    pub fn focus_end(&self) -> Result<Option<FocusRecord>, InksteadError> {
+        self.with(|lib| {
+            Ok(lib.focus_end()?.map(|r| FocusRecord {
+                since_ms: r.since,
+                dnd_before: r.dnd_before,
+            }))
+        })
+    }
+
+    /// Focus mode as recorded on this device, e.g. after a crash.
+    pub fn focus_status(&self) -> Option<FocusRecord> {
+        self.inner.focus_status().map(|r| FocusRecord {
+            since_ms: r.since,
+            dnd_before: r.dnd_before,
+        })
     }
 }

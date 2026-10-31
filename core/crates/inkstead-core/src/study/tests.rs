@@ -1024,3 +1024,105 @@ mod quizzes {
         assert!(html.len() < 2_000_000);
     }
 }
+
+mod timer {
+    use super::*;
+    use crate::study::timer::*;
+
+    #[test]
+    fn blocks_breaks_and_sessions() {
+        let (_d, _a, lib) = lib();
+        let t0 = NOW;
+        let s = lib.timer_start(FOCUS, "Courses/Biology.ink", t0).unwrap();
+        assert_eq!((s.phase.as_str(), s.block), (FOCUS, 1));
+        assert_eq!(s.remaining_ms, 25 * MINUTE);
+        let mirror =
+            std::fs::read_to_string(lib.root().join(".inkstead/state/timer.json")).unwrap();
+        assert!(mirror.contains("\"phase\": \"focus\""));
+        assert!(mirror.contains("\"endsAt\": \"2026-11-02T09:25:00Z\""));
+        // Paused for five minutes: the end moves along.
+        lib.timer_pause(t0 + 10 * MINUTE).unwrap();
+        let p = lib.timer(t0 + 14 * MINUTE).unwrap();
+        assert!(p.paused);
+        assert_eq!(p.remaining_ms, 15 * MINUTE);
+        let r = lib.timer_resume(t0 + 15 * MINUTE).unwrap();
+        assert_eq!(r.ends_at, t0 + 30 * MINUTE);
+        // The block ends (the app was closed): recorded once, a short
+        // break is next.
+        let (s, ended) = lib.timer_tick(t0 + 40 * MINUTE).unwrap();
+        assert_eq!(ended.as_deref(), Some(FOCUS));
+        assert!(!s.running);
+        assert_eq!(s.next, SHORT_BREAK);
+        let (_, again) = lib.timer_tick(t0 + 41 * MINUTE).unwrap();
+        assert!(again.is_none());
+        let sessions = lib.study_sessions().unwrap();
+        assert_eq!(sessions.len(), 1);
+        assert_eq!(sessions[0].minutes, 25);
+        let file =
+            std::fs::read_to_string(lib.root().join(".inkstead/study/sessions.jsonl")).unwrap();
+        assert_eq!(file.lines().count(), 1);
+        // The break, then the next block counts on.
+        lib.timer_start(SHORT_BREAK, "", t0 + 41 * MINUTE).unwrap();
+        let s = lib.timer_skip(t0 + 42 * MINUTE).unwrap();
+        assert_eq!((s.phase.as_str(), s.block), (FOCUS, 2));
+        assert_eq!(s.subject, "Courses/Biology.ink");
+        // Stopped before a minute: not counted.
+        lib.timer_stop(t0 + 42 * MINUTE + 30_000).unwrap();
+        assert_eq!(lib.study_sessions().unwrap().len(), 1);
+        assert!(!lib.root().join(".inkstead/state/timer.json").exists());
+        let stats = lib.timer_stats(7, t0 + DAY).unwrap();
+        assert_eq!((stats.minutes, stats.blocks), (25, 1));
+        assert_eq!(stats.subjects[0], ("Courses/Biology.ink".to_owned(), 25, 1));
+        assert_eq!(stats.minutes_per_day[5], 25);
+    }
+
+    #[test]
+    fn auto_continue_runs_the_cycle() {
+        let (_d, _a, lib) = lib();
+        lib.set_setting(crate::study::timer::keys::AUTO_CONTINUE, "true")
+            .unwrap();
+        lib.set_setting(crate::study::timer::keys::LONG_EVERY, "2")
+            .unwrap();
+        lib.set_setting(crate::study::timer::keys::DAILY_LINE, "true")
+            .unwrap();
+        lib.timer_start(FOCUS, "Biology.md", NOW).unwrap();
+        // Off for an hour: focus 25, break 5, focus 25, then the long break.
+        let (s, ended) = lib.timer_tick(NOW + 60 * MINUTE).unwrap();
+        assert_eq!(ended.as_deref(), Some(FOCUS));
+        assert_eq!((s.phase.as_str(), s.block), (LONG_BREAK, 2));
+        assert_eq!(s.ends_at, NOW + 70 * MINUTE);
+        assert_eq!(lib.study_sessions().unwrap().len(), 2);
+        let (s, _) = lib.timer_tick(NOW + 71 * MINUTE).unwrap();
+        assert_eq!((s.phase.as_str(), s.block), (FOCUS, 1));
+        // The daily note got a line per block.
+        let date = crate::templates::local_time(NOW)
+            .format("%Y-%m-%d")
+            .to_string();
+        let daily = lib.daily_note(&date).unwrap();
+        let text = std::fs::read_to_string(lib.root().join(&daily.path)).unwrap();
+        assert_eq!(text.matches("- 25 min Biology").count(), 2, "{text}");
+        assert!(lib.timer_start("nap", "", NOW).is_err());
+    }
+
+    #[test]
+    fn the_stopwatch_and_focus_mode() {
+        let (_d, _a, lib) = lib();
+        lib.timer_start(STOPWATCH, "#physics", NOW).unwrap();
+        let s = lib.timer(NOW + 3 * MINUTE).unwrap();
+        assert_eq!((s.elapsed_ms, s.ends_at), (3 * MINUTE, 0));
+        let done = lib.timer_stop(NOW + 3 * MINUTE).unwrap().unwrap();
+        assert_eq!((done.minutes, done.kind.as_str()), (3, STOPWATCH));
+        assert!(lib.focus_status().is_none());
+        lib.focus_begin(Some(1), NOW).unwrap();
+        // After a crash the record is still there.
+        assert_eq!(
+            lib.focus_status(),
+            Some(FocusRecord {
+                since: NOW,
+                dnd_before: Some(1)
+            })
+        );
+        assert_eq!(lib.focus_end().unwrap().unwrap().dnd_before, Some(1));
+        assert!(lib.focus_status().is_none());
+    }
+}
