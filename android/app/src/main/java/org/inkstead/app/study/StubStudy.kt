@@ -179,6 +179,87 @@ internal class StubStudyLibrary : StudyLibrary {
     override fun quizHtml(quiz: QuizInfo, lang: String): String =
         throw IllegalStateException("Export needs the core")
 
+    private var timer = TimerStateInfo()
+    private val sessions = mutableListOf<StudySessionInfo>()
+    private var focus: FocusRecordInfo? = null
+    private val settings = TimerSettingsInfo()
+
+    override fun timerSettings(): TimerSettingsInfo = settings
+
+    override fun timer(nowMs: Long): TimerStateInfo = timer.now(nowMs)
+
+    private fun TimerStateInfo.now(nowMs: Long): TimerStateInfo = when {
+        !running -> this
+        // A stopwatch keeps its start (less the paused time) in endsAtMs.
+        phase == "stopwatch" -> if (paused) this else copy(elapsedMs = nowMs - endsAtMs)
+        paused -> this
+        else -> copy(remainingMs = (endsAtMs - nowMs).coerceAtLeast(0))
+    }
+
+    private fun minutesOf(phase: String) = when (phase) {
+        "short-break" -> settings.shortMin
+        "long-break" -> settings.longMin
+        else -> settings.focusMin
+    }
+
+    override fun timerStart(phase: String, subject: String, nowMs: Long): TimerStateInfo {
+        val block = if (phase == "focus") (if (timer.block >= settings.longEvery) 1 else timer.block + 1) else timer.block
+        val ms = if (phase == "stopwatch") 0L else minutesOf(phase) * MINUTE_MS
+        timer = TimerStateInfo(phase, true, false, if (phase == "stopwatch") nowMs else nowMs + ms, ms, 0, ms, subject, block.coerceAtLeast(1), settings.longEvery)
+        return timer
+    }
+
+    override fun timerPause(nowMs: Long): TimerStateInfo {
+        timer = timer.now(nowMs).copy(paused = true)
+        return timer
+    }
+
+    override fun timerResume(nowMs: Long): TimerStateInfo {
+        timer = timer.copy(paused = false, endsAtMs = if (timer.phase == "stopwatch") nowMs - timer.elapsedMs else nowMs + timer.remainingMs)
+        return timer
+    }
+
+    override fun timerStop(nowMs: Long): StudySessionInfo? {
+        val t = timer.now(nowMs)
+        timer = TimerStateInfo()
+        val ms = if (t.phase == "stopwatch") t.elapsedMs else t.durationMs - t.remainingMs
+        if (!t.running || t.phase.endsWith("break") || ms < MINUTE_MS) return null
+        return StudySessionInfo(t.subject, nowMs - ms, (ms / MINUTE_MS).toInt(), if (t.phase == "stopwatch") "stopwatch" else "focus").also { sessions += it }
+    }
+
+    override fun timerSkip(nowMs: Long): TimerStateInfo {
+        val next = nextPhase(timer)
+        timer = timer.copy(running = false, paused = false, next = next)
+        return timer
+    }
+
+    private fun nextPhase(t: TimerStateInfo) = when {
+        t.phase != "focus" -> "focus"
+        t.block >= t.longEvery -> "long-break"
+        else -> "short-break"
+    }
+
+    override fun timerTick(nowMs: Long): Pair<TimerStateInfo, String?> {
+        val t = timer.now(nowMs)
+        if (!t.running || t.paused || t.phase == "stopwatch" || t.endsAtMs > nowMs) return t to null
+        if (t.phase == "focus") sessions += StudySessionInfo(t.subject, t.endsAtMs - t.durationMs, (t.durationMs / MINUTE_MS).toInt(), "focus")
+        timer = t.copy(running = false, remainingMs = 0, next = nextPhase(t))
+        return timer to t.phase
+    }
+
+    override fun timerStats(days: Int, nowMs: Long): TimerStatsInfo {
+        val bySubject = sessions.groupBy { it.subject }.map { (s, l) -> SubjectTimeInfo(s, l.sumOf { it.minutes }, l.size) }
+        return TimerStatsInfo(List(days) { 0 }.dropLast(1) + sessions.sumOf { it.minutes }, bySubject, sessions.sumOf { it.minutes }, sessions.size)
+    }
+
+    override fun focusBegin(dndBefore: Int?, nowMs: Long) {
+        focus = FocusRecordInfo(nowMs, dndBefore)
+    }
+
+    override fun focusEnd(): FocusRecordInfo? = focus.also { focus = null }
+
+    override fun focusStatus(): FocusRecordInfo? = focus
+
     private companion object {
         const val MINUTE_MS = 60_000L
         const val DAY_MS = 86_400_000L
