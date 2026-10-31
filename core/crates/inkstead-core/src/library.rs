@@ -132,6 +132,12 @@ pub enum ChangeKind {
     Settings,
     /// Another device has a newer position (continue where you left off).
     Handoff,
+    /// Someone else's presence changed: who is here, cursors and pens
+    /// (SYN-26). Read [`Library::peers`].
+    Presence,
+    /// The people of a shared library, its invites or its join requests
+    /// changed (SYN-24, SYN-25).
+    Members,
 }
 
 /// One change reported to the observer.

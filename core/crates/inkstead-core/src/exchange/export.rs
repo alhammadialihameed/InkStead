@@ -242,7 +242,10 @@ impl Library {
         }
     }
 
-    fn notebook_at(&self, rel: &str) -> Result<std::sync::Arc<std::sync::Mutex<Notebook>>> {
+    pub(crate) fn notebook_at(
+        &self,
+        rel: &str,
+    ) -> Result<std::sync::Arc<std::sync::Mutex<Notebook>>> {
         let id = self
             .item(rel)?
             .notebook_id

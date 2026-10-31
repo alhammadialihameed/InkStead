@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Two people in one library through a real inkstead-sync server (M8,
+//! `docs/collaboration.md`): invites, editing the same note at the same
+//! time, presence, readers, removal and sharing one folder.
+//!
+//! The server is started as in `tests/sync.rs`.
+
+use std::fs;
+use std::net::TcpListener;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+
+use inkstead_core::sync::{CursorRange, MemberRole, PagePoint};
+use inkstead_core::{Library, OpenOptions};
+
+fn server_binary() -> PathBuf {
+    static BIN: OnceLock<PathBuf> = OnceLock::new();
+    BIN.get_or_init(|| {
+        if let Some(bin) = std::env::var_os("SYNC_SERVER_BIN") {
+            return PathBuf::from(bin);
+        }
+        let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest = core.join("../sync-server/Cargo.toml");
+        let target = core.join("target/sync-server");
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--quiet", "--locked", "--manifest-path"])
+            .arg(&manifest)
+            .arg("--target-dir")
+            .arg(&target)
+            .status()
+            .expect("cargo runs");
+        assert!(status.success(), "building the sync server failed");
+        target.join("debug/inkstead-sync")
+    })
+    .clone()
+}
+
+struct Server {
+    child: Child,
+    url: String,
+    _dir: tempfile::TempDir,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A server with open registration (the server's own tests cover
+/// registering through a library invite on an invite-only server).
+fn start_server() -> Server {
+    let dir = tempfile::tempdir().unwrap();
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let child = Command::new(server_binary())
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("INKSTEAD_LISTEN", format!("127.0.0.1:{port}"))
+        .env("INKSTEAD_DATA_DIR", dir.path())
+        .env("INKSTEAD_REGISTRATION", "open")
+        .env("INKSTEAD_LOG", "warn")
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .expect("the sync server starts");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(Instant::now() < deadline, "the sync server did not start");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    Server {
+        child,
+        url: format!("http://127.0.0.1:{port}"),
+        _dir: dir,
+    }
+}
+
+struct Device {
+    lib: Arc<Library>,
+    _root: tempfile::TempDir,
+    _data: tempfile::TempDir,
+}
+
+impl Device {
+    fn read(&self, rel: &str) -> Option<String> {
+        fs::read_to_string(self.lib.root().join(rel)).ok()
+    }
+}
+
+fn owner(server: &Server, name: &str) -> Device {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+        },
+    )
+    .unwrap();
+    lib.enable_sync(&server.url, &format!("{name}'s iPad"), "ipados")
+        .unwrap();
+    assert!(lib.wait_synced_for_test(20_000), "{:?}", lib.sync_status());
+    lib.set_display_name(name).unwrap();
+    Device {
+        lib,
+        _root: root,
+        _data: data,
+    }
+}
+
+fn wait_until(what: &str, timeout_ms: u64, mut f: impl FnMut() -> bool) -> Duration {
+    let start = Instant::now();
+    while !f() {
+        assert!(
+            start.elapsed() < Duration::from_millis(timeout_ms),
+            "timed out waiting for: {what}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    start.elapsed()
+}
+
+/// `who` opens `link` and `admin` says yes (or the invite needs no yes).
+fn join(admin: &Device, link: &str, who: &str, confirm: bool) -> Device {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = inkstead_core::sync::start_invite_join(
+        link,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        who,
+        &format!("{who}'s tablet"),
+        "android",
+    )
+    .unwrap();
+    if confirm {
+        wait_until("the join request on the admin's device", 15_000, || {
+            admin.lib.check_join_requests().unwrap();
+            !admin.lib.join_requests().is_empty()
+        });
+        let request = admin.lib.join_requests().remove(0);
+        assert_eq!(request.name, who);
+        assert_eq!(request.confirm_code, pending.confirm_code());
+        admin.lib.answer_join_request(&request.id, true).unwrap();
+        assert!(admin.lib.join_requests().is_empty());
+    } else {
+        // An admin device lets them in on its own.
+        let _ = admin.lib.check_join_requests();
+    }
+    let start = Instant::now();
+    let lib = loop {
+        if let Some(lib) = pending.wait(1_000).unwrap() {
+            break lib;
+        }
+        assert!(start.elapsed() < Duration::from_secs(30), "no answer");
+    };
+    Device {
+        lib,
+        _root: root,
+        _data: data,
+    }
+}
+
+fn settle(devices: &[&Device]) {
+    for d in devices {
+        assert!(
+            d.lib.wait_synced_for_test(20_000),
+            "{:?}",
+            d.lib.sync_status()
+        );
+    }
+}
+
+#[test]
+fn two_people_edit_one_note_at_the_same_time() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Plan").unwrap();
+    assert!(!ali.lib.is_shared());
+
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    assert!(
+        invite.link.starts_with("inkstead://join?v=1&s="),
+        "{}",
+        invite.link
+    );
+    assert!(ali.lib.is_shared());
+    let parsed = inkstead_core::sync::parse_invite_link(&invite.link).unwrap();
+    assert_eq!(parsed.server_url, server.url);
+    assert_eq!(ali.lib.invites().unwrap().len(), 1);
+
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("the note on Sara's device", 15_000, || {
+        sara.read("Plan.md").as_deref() == Some("# Plan\n")
+    });
+    assert_eq!(sara.lib.id(), ali.lib.id());
+    assert_eq!(sara.lib.my_role(), Some(MemberRole::Editor));
+    // The used invite is closed.
+    assert!(ali.lib.invites().unwrap().is_empty());
+
+    // Both people know each other by name.
+    wait_until("both members on both devices", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        sara.lib.refresh_members().unwrap();
+        let names = |d: &Device| {
+            let mut n: Vec<String> = d.lib.members().into_iter().map(|m| m.name).collect();
+            n.sort();
+            n
+        };
+        names(&ali) == ["Ali", "Sara"] && names(&sara) == ["Ali", "Sara"]
+    });
+    let members = sara.lib.members();
+    assert!(members[0].this_person);
+    assert_eq!(
+        members.iter().find(|m| m.name == "Ali").unwrap().role,
+        MemberRole::Owner
+    );
+
+    // Both type into the same note at once: Ali at the end, Sara after the
+    // title, each saving after every word.
+    let note_ali = ali.lib.open_note("Plan.md").unwrap();
+    let note_sara = sara.lib.open_note("Plan.md").unwrap();
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            for i in 0..25 {
+                let end = note_ali.text().encode_utf16().count() as u32;
+                note_ali.insert(end, &format!("A{i} ")).unwrap();
+                note_ali.save().unwrap();
+                std::thread::sleep(Duration::from_millis(7));
+            }
+        });
+        s.spawn(|| {
+            for i in 0..25 {
+                note_sara.insert(7, &format!("S{i} ")).unwrap();
+                note_sara.save().unwrap();
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+    });
+    let took = wait_until("the same text on both devices", 20_000, || {
+        if note_ali.has_remote_edits() {
+            note_ali.take_remote_edits().unwrap();
+        }
+        if note_sara.has_remote_edits() {
+            note_sara.take_remote_edits().unwrap();
+        }
+        let a = note_ali.text();
+        a == note_sara.text() && a.matches(' ').count() >= 51
+    });
+    eprintln!("both devices agreed {took:?} after the last word");
+    let text = note_ali.text();
+    for i in 0..25 {
+        assert!(text.contains(&format!("A{i} ")), "{text}");
+        assert!(text.contains(&format!("S{i} ")), "{text}");
+    }
+    assert!(text.starts_with("# Plan\n"), "{text}");
+    settle(&[&ali, &sara]);
+    assert_eq!(ali.read("Plan.md"), sara.read("Plan.md"));
+
+    // Presence: Ali's cursor in the note, Sara's pen on a page.
+    ali.lib.presence_view(Some("Plan.md"), None);
+    ali.lib
+        .presence_cursor(Some(CursorRange { anchor: 2, head: 6 }));
+    let took = wait_until("Ali's cursor on Sara's screen", 10_000, || {
+        sara.lib.peers().iter().any(|p| {
+            p.name == "Ali"
+                && p.item.as_deref() == Some("Plan.md")
+                && p.cursor == Some(CursorRange { anchor: 2, head: 6 })
+        })
+    });
+    eprintln!("a cursor reached the other person in {took:?}");
+    let book = sara.lib.create_notebook_in("", "Sketches").unwrap();
+    sara.lib.presence_view(Some(&book.path), Some("p1"));
+    sara.lib.presence_stroke_begin(0xff00_80ff, 2.5);
+    for i in 0..30 {
+        let f = i as f32;
+        sara.lib.presence_stroke_points(&[f, f * 2.0, 0.5]);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    wait_until("Sara's stroke in progress on Ali's screen", 10_000, || {
+        ali.lib.peers().iter().any(|p| {
+            p.name == "Sara"
+                && p.page.as_deref() == Some("p1")
+                && p.stroke
+                    .as_ref()
+                    .is_some_and(|s| s.points.len() == 90 && s.color == 0xff00_80ff)
+                && p.pointer == Some(PagePoint { x: 29.0, y: 58.0 })
+        })
+    });
+    sara.lib.presence_stroke_end();
+    wait_until("the stroke ends on Ali's screen", 10_000, || {
+        ali.lib
+            .peers()
+            .iter()
+            .any(|p| p.name == "Sara" && p.stroke.is_none())
+    });
+    // Nobody sees themselves.
+    assert!(ali.lib.peers().iter().all(|p| p.name != "Ali"));
+    sara.lib.presence_leave();
+    wait_until("Sara left Ali's screen", 10_000, || {
+        ali.lib.peers().is_empty()
+    });
+}
+
+#[test]
+fn readers_and_removed_people_change_nothing() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Notes").unwrap();
+
+    // A reader, let in without a confirmation.
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Reader, false, 24, 5)
+        .unwrap();
+    let rami = join(&ali, &invite.link, "Rami", false);
+    wait_until("the note on Rami's device", 15_000, || {
+        rami.read("Notes.md").is_some()
+    });
+    assert_eq!(rami.lib.my_role(), Some(MemberRole::Reader));
+    // Ali named the reader, who can't write in the library.
+    wait_until("Rami's name on Ali's device", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        ali.lib.members().iter().any(|m| m.name == "Rami")
+    });
+
+    // A reader's change stays on the reader's device.
+    let note_rami = rami.lib.open_note("Notes.md").unwrap();
+    note_rami.insert(0, "reader was here\n").unwrap();
+    note_rami.save().unwrap();
+    // Ali's change reaches the reader.
+    let note_ali = ali.lib.open_note("Notes.md").unwrap();
+    let end = note_ali.text().encode_utf16().count() as u32;
+    note_ali.insert(end, "from Ali\n").unwrap();
+    note_ali.save().unwrap();
+    wait_until("Ali's change in Rami's open note", 15_000, || {
+        if note_rami.has_remote_edits() {
+            note_rami.take_remote_edits().unwrap();
+        }
+        note_rami.text().contains("from Ali")
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(!note_ali.text().contains("reader was here"));
+
+    // Sara edits, is removed, and from then on is cut off both ways.
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("the note on Sara's device", 15_000, || {
+        sara.read("Notes.md")
+            .is_some_and(|t| t.contains("from Ali"))
+    });
+    let note_sara = sara.lib.open_note("Notes.md").unwrap();
+    note_sara.insert(0, "Sara before\n").unwrap();
+    note_sara.save().unwrap();
+    wait_until("Sara's change in Ali's open note", 15_000, || {
+        if note_ali.has_remote_edits() {
+            note_ali.take_remote_edits().unwrap();
+        }
+        note_ali.text().contains("Sara before")
+    });
+    let sara_id = ali
+        .lib
+        .members()
+        .into_iter()
+        .find(|m| m.name == "Sara")
+        .unwrap()
+        .person_id;
+    ali.lib.remove_member(&sara_id).unwrap();
+    assert!(ali.lib.members().iter().all(|m| m.name != "Sara"));
+    note_sara.insert(0, "Sara after\n").unwrap();
+    note_sara.save().unwrap();
+    let end = note_ali.text().encode_utf16().count() as u32;
+    note_ali.insert(end, "after removal\n").unwrap();
+    note_ali.save().unwrap();
+    // Rami still gets Ali's changes, under the new key.
+    wait_until("Ali's new change in Rami's open note", 15_000, || {
+        if note_rami.has_remote_edits() {
+            note_rami.take_remote_edits().unwrap();
+        }
+        note_rami.text().contains("after removal")
+    });
+    std::thread::sleep(Duration::from_millis(1000));
+    for note in [&note_ali, &note_sara] {
+        if note.has_remote_edits() {
+            note.take_remote_edits().unwrap();
+        }
+    }
+    assert!(!note_ali.text().contains("Sara after"));
+    assert!(!note_sara.text().contains("after removal"));
+}
+
+#[test]
+fn sharing_a_folder_makes_a_library_of_it() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    ali.lib.create_folder("", "Biology").unwrap();
+    ali.lib.create_note("Biology", "Cells").unwrap();
+    ali.lib.create_notebook_in("Biology", "Sketches").unwrap();
+    ali.lib.create_note("", "Private").unwrap();
+
+    let shared_dir = tempfile::tempdir().unwrap();
+    let shared_root = shared_dir.path().join("Biology");
+    let shared = ali.lib.share_item("Biology", &shared_root, "Ali").unwrap();
+    assert_ne!(shared.id(), ali.lib.id());
+    assert!(shared_root.join("Biology/Cells.md").is_file());
+    assert!(ali.read("Biology/Cells.md").is_none(), "moved to the trash");
+    assert!(ali.read("Private.md").is_some());
+
+    let invite = shared
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = {
+        let admin = Device {
+            lib: Arc::clone(&shared),
+            _root: tempfile::tempdir().unwrap(),
+            _data: tempfile::tempdir().unwrap(),
+        };
+        join(&admin, &invite.link, "Sara", true)
+    };
+    wait_until("the shared folder on Sara's device", 15_000, || {
+        sara.read("Biology/Cells.md").as_deref() == Some("# Cells\n")
+    });
+    assert!(sara.read("Private.md").is_none());
+    assert_eq!(sara.lib.name(), "Biology");
+}
