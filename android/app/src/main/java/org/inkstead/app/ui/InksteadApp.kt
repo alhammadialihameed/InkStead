@@ -157,10 +157,18 @@ fun InksteadApp() {
                 onDispose { lifecycle.removeObserver(observer) }
             }
             org.inkstead.app.study.FocusModeHost()
+            // Back leaves focus mode, unless a screen has its own use for it first.
+            androidx.activity.compose.BackHandler(enabled = org.inkstead.app.study.FocusMode.active) {
+                org.inkstead.app.study.FocusMode.request(false)
+            }
             CompositionLocalProvider(LocalInkRepository provides repository) {
                 Box(Modifier.fillMaxSize()) {
                     AppFrame(layout = layout, coreVersion = { CoreBridge.version })
                     StudyTimerOverlay()
+                    // The way out of focus mode, over the library and the editors (LRN-10 step 6).
+                    if (org.inkstead.app.study.FocusMode.active) {
+                        org.inkstead.app.study.LeaveFocusButton(Modifier.align(Alignment.TopCenter).padding(top = InkTokens.Spacing.s3))
+                    }
                 }
             }
         }

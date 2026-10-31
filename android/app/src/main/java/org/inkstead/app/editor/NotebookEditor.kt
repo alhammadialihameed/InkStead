@@ -409,9 +409,6 @@ fun NotebookEditorScreen(
                                 .testTag("inkSurface"),
                         )
                         CanvasExitCover(exit, ink.surfaceSunken)
-                        if (focused && !reading) {
-                            org.inkstead.app.study.LeaveFocusButton(Modifier.align(Alignment.TopStart).padding(Spacing.s3))
-                        }
                         if (cv != null) {
                             PlannerCalendarLayer(cv, state.currentPage.plannerDate)
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))
