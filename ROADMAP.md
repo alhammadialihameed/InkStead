@@ -119,8 +119,18 @@ panel is read-only.
   backups on HarmonyOS, and the HarmonyOS screens on a device.
 - [ ] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
-  Google Drive and Dropbox. iCloud is still to do.
-- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
+  Google Drive and Dropbox. iCloud sync is built on iPad (a folder mailbox in the app's iCloud container, the same
+  status card as the other ways) and tested in the core with a shared folder and in the simulator with a stand-in
+  folder; it waits for the owner to register the iCloud container
+  ([cloud-folders.md](docs/cloud-folders.md#for-the-owner)) to be tried with real devices.
+- [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive. Open or make a library in a folder picked with
+  the system picker: on iPad any File Provider folder (security-scoped bookmark, coordinated reads, conflict
+  versions kept as copies), on Android a working copy mirrored to a Storage Access Framework folder, on HarmonyOS
+  the DocumentViewPicker folder opened directly. The core reads other devices' logs, keeps files that aren't
+  downloaded yet and lets outside changes settle. Tried on iPad with "On My iPad" (iCloud Drive needs an Apple
+  account in the simulator); not yet on Android or HarmonyOS devices. Google Drive and OneDrive offer no folders
+  to other apps on Android, and keeping the HarmonyOS folder across launches needs an AppGallery permission. See
+  [cloud-folders.md](docs/cloud-folders.md).
 - [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
   with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
   annotations are still to do.
