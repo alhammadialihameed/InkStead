@@ -3,7 +3,7 @@
 import { intl } from '@kit.LocalizationKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DeckCount, LibraryItem, StudyCard, StudyOverview, StudyStats } from 'libinkstead_ohos.so';
+import { DeckCount, LibraryItem, Quiz, StudyCard, StudyOverview, StudyStats } from 'libinkstead_ohos.so';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
@@ -16,6 +16,8 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { KIcons } from '../knowledge/KnowledgeIcons';
 import { ReviewModel, StudyRequest } from './ReviewModel';
+import { QuizModel } from './QuizModel';
+import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
 import { ReviewSession } from './ReviewSession';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
 import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
@@ -71,6 +73,9 @@ export struct StudyView {
   @State session: ReviewModel | undefined = undefined;
   @State areaWidth: number = 0;
   @State statsKey: number = 0;
+  @State quizSetupShown: boolean = false;
+  @State quizShown: boolean = false;
+  @State quiz: QuizModel | undefined = undefined;
 
   aboutToAppear(): void {
     this.reload();
@@ -156,6 +161,29 @@ export struct StudyView {
       .width('100%')
       .height('100%')
       .backgroundColor(this.c().surface)
+      .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.quizSetupShown = false;
+        }
+      })
+      .bindContentCover($$this.quizShown, this.quizCover(), {
+        modalTransition: ModalTransition.DEFAULT,
+        onWillDismiss: (action: DismissContentCoverAction) => {
+          const q = this.quiz;
+          if (q === undefined) {
+            action.dismiss();
+            return;
+          }
+          confirmQuizClose(getContext(this), q, this.c(), () => action.dismiss());
+        },
+        onDisappear: () => {
+          this.quiz = undefined;
+          this.reload();
+        }
+      })
 
       if (this.naming) {
         NamePrompt({
@@ -204,6 +232,33 @@ export struct StudyView {
   }
 
   @Builder
+  quizSetupSheet() {
+    QuizSetup({
+      decks: this.overview.decks,
+      onCancel: () => {
+        this.quizSetupShown = false;
+      },
+      onStart: (quiz: Quiz, countsAsReview: boolean) => {
+        this.quizSetupShown = false;
+        this.quiz = new QuizModel(Study.of(getContext(this)), quiz, countsAsReview, Date.now());
+        this.quizShown = true;
+      }
+    })
+  }
+
+  @Builder
+  quizCover() {
+    if (this.quiz !== undefined) {
+      QuizRun({
+        model: this.quiz,
+        onClose: () => {
+          this.quizShown = false;
+        }
+      })
+    }
+  }
+
+  @Builder
   header() {
     Row({ space: Spacing.s3 }) {
       // The frame's title bar already says "Study".
@@ -217,6 +272,23 @@ export struct StudyView {
       this.chip($r('app.string.study_statistics'), this.tab === 1, 'studyTabStats', () => {
         this.tab = 1;
       })
+      if (this.overview.decks.length > 0) {
+        Button() {
+          Row({ space: Spacing.s1 }) {
+            InkIcon({ path: KIcons.checklist, color: this.c().accent, iconSize: 18 })
+            Text($r('app.string.study_quiz')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
+          }
+        }
+        .type(ButtonType.Capsule)
+        .height(40)
+        .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
+        .backgroundColor(this.c().surface)
+        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+        .onClick(() => {
+          this.quizSetupShown = true;
+        })
+        .id('studyQuiz')
+      }
       if (this.areaWidth >= 600) {
         Button() {
           Row({ space: Spacing.s1 }) {

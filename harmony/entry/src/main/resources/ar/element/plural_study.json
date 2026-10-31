@@ -405,6 +405,35 @@
           "value": "نحو %d دقيقة"
         }
       ]
+    },
+    {
+      "name": "study_quiz_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d سؤال"
+        },
+        {
+          "quantity": "one",
+          "value": "سؤال واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "سؤالان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أسئلة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d سؤالًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d سؤال"
+        }
+      ]
     }
   ]
 }

@@ -507,6 +507,150 @@
     {
       "name": "study_last",
       "value": "last %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "Quiz"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "Questions from"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "Questions"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "Multiple choice"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "True or false"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "Type the answer"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "Mix and match"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "Time limit"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "None"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "Hard cards only"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "Shuffle answers"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "Counts as review"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "Right answers count as Good, wrong ones as Again."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "The time keeps running when you leave the app, as in a real exam."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "Start"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "This deck has too few cards for a quiz."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "No hard cards in this deck yet."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "True"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "False"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "Your answer"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "Almost right: count it?"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "No"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "Yes"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "The answer: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "Next"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "Check"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "Compare with the answer, then grade yourself."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d of %d right"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "Answered wrong"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "Practice mistakes"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "Export as HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "Stop the quiz?"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "Your answers so far are not saved."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "Stop"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "Keep going"
     }
   ]
 }

@@ -1,22 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { fileIo as fs } from '@kit.CoreFileKit';
-import { OcclusionMask, StudyCard } from 'libinkstead_ohos.so';
+import { InkLibrary, OcclusionMask, StudyCard } from 'libinkstead_ohos.so';
 import { firstStrongIsRtl, folderOf } from '../common/Format';
-import { libraryRootPath } from '../core/CoreBridge';
+import { appLibrary, libraryRootPath } from '../core/CoreBridge';
 import { ReadingFont } from '../design/ReadingFont';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { CardPiece, cardPieces, InlineRun, inlineRuns, scaledPath } from './StudyFormat';
 
 /** The file of an embed, next to its note or from the library root; '' when it is not there. */
-export function cardImageUri(target: string, notePath: string, revision: number = 0): string {
+export function cardImageUri(target: string, notePath: string, revision: number = 0,
+  lib: InkLibrary | undefined = undefined): string {
   const root = libraryRootPath();
   if (root.length === 0 || target.length === 0) {
     return '';
   }
   const folder = folderOf(notePath);
   const tries: string[] = folder.length > 0 ? [`${folder}/${target}`, target] : [target];
+  // A deck quiz has no note to look next to: the library's links find the file.
+  try {
+    const linked = lib?.resolveLink(target, notePath);
+    if (linked !== undefined && linked !== null && tries.indexOf(linked) < 0) {
+      tries.push(linked);
+    }
+  } catch (e) {
+    // No link of that name.
+  }
   for (const rel of tries) {
     const abs = `${root}/${rel}`;
     try {
@@ -57,10 +67,11 @@ class SidePiece {
   }
 }
 
-function sidePieces(markdown: string, notePath: string, cloze: boolean, revision: number): SidePiece[] {
+function sidePieces(markdown: string, notePath: string, cloze: boolean, revision: number,
+  lib: InkLibrary | undefined): SidePiece[] {
   return cardPieces(markdown).map((p: CardPiece, i: number): SidePiece => {
     if (p.kind === 'image') {
-      return new SidePiece(`${i}:${p.value}:${revision}`, 'image', cardImageUri(p.value, notePath, revision), []);
+      return new SidePiece(`${i}:${p.value}:${revision}`, 'image', cardImageUri(p.value, notePath, revision, lib), []);
     }
     const paragraphs = p.value.split('\n').map((line: string, j: number) => new Paragraph(`${i}.${j}`, line, cloze));
     return new SidePiece(`${i}:t`, 'text', '', paragraphs);
@@ -87,7 +98,15 @@ export struct CardSide {
   }
 
   rebuild(): void {
-    this.pieces = sidePieces(this.markdown, this.notePath, this.cloze, this.revision);
+    let lib: InkLibrary | undefined = undefined;
+    if (cardPieces(this.markdown).some((p: CardPiece) => p.kind === 'image')) {
+      try {
+        lib = appLibrary(getContext(this));
+      } catch (e) {
+        lib = undefined;
+      }
+    }
+    this.pieces = sidePieces(this.markdown, this.notePath, this.cloze, this.revision, lib);
   }
 
   build() {
@@ -156,7 +175,7 @@ export struct OcclusionPicture {
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      Image(cardImageUri(this.card.image ?? '', this.card.path))
+      Image(cardImageUri(this.card.image ?? '', this.card.path, 0, appLibrary(getContext(this))))
         .objectFit(ImageFit.Fill)
         .width('100%')
         .onAreaChange((o: Area, n: Area) => {

@@ -181,6 +181,19 @@
           "value": "ongeveer %d minuten"
         }
       ]
+    },
+    {
+      "name": "study_quiz_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d vraag"
+        },
+        {
+          "quantity": "other",
+          "value": "%d vragen"
+        }
+      ]
     }
   ]
 }

@@ -507,6 +507,150 @@
     {
       "name": "study_last",
       "value": "laatst %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "Quiz"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "Vragen uit"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "Vragen"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "Meerkeuze"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "Waar of onwaar"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "Antwoord typen"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "Combineren"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "Tijdslimiet"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "Geen"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "Alleen moeilijke kaarten"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "Antwoorden husselen"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "Telt als herhaling"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "Goede antwoorden tellen als Goed, foute als Opnieuw."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "De tijd loopt door als je de app verlaat, net als bij een echt examen."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "Beginnen"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "Dit deck heeft te weinig kaarten voor een quiz."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "Nog geen moeilijke kaarten in dit deck."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "Waar"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "Onwaar"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "Je antwoord"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "Bijna goed: goed rekenen?"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "Nee"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "Ja"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "Het antwoord: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "Volgende"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "Controleren"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "Vergelijk met het antwoord en beoordeel jezelf."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d van %d goed"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "Fout beantwoord"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "Fouten oefenen"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "Exporteren als HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "Quiz stoppen?"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "Je antwoorden tot nu toe worden niet bewaard."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "Stoppen"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "Doorgaan"
     }
   ]
 }

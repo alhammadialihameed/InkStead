@@ -9,6 +9,11 @@ import {
   NewOcclusionCard,
   OcclusionMask,
   PageCardMark,
+  Quiz,
+  QuizAnswer,
+  QuizOptions,
+  QuizQuestion,
+  QuizResult,
   CardStateInfo,
   CardSyntax,
   DeckCount,
@@ -86,6 +91,7 @@ export class StubStudy {
   private suspended: Set<string> = new Set<string>();
   private ratings: StubRating[] = [];
   private pageMarks: PageCardMark[] = [];
+  private results: QuizResult[] = [];
   private made: number = 0;
 
   private waiting(deck: string): StudyCard[] {
@@ -394,5 +400,62 @@ export class StubStudy {
 
   occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard {
     throw new Error('Tape on a page becomes cards with the native core.');
+  }
+
+  // Quizzes (LRN-08): typed questions of the sample cards, without the core's choice and match
+  // questions and distractors.
+
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz {
+    const asked = this.cards.filter((c: StudyCard) => c.form !== 'cloze' && c.form !== 'occlusion' && inDeck(c, deck))
+      .slice(0, options.count);
+    const questions: QuizQuestion[] = options.kinds.indexOf('type') < 0 ? [] : asked.map((c: StudyCard): QuizQuestion => {
+      return {
+        id: c.id,
+        kind: 'type',
+        prompt: c.front,
+        options: [],
+        correct: [],
+        statement: null,
+        accepted: [c.back],
+        left: [],
+        right: [],
+        pairOf: [],
+        cards: [c.id],
+        imageAnswer: false
+      };
+    });
+    return { source: `deck:${deck}`, title: deck.length > 0 ? deck : 'All decks', questions: questions,
+      timeLimit: options.timeLimit };
+  }
+
+  quizFromFile(path: string, options: QuizOptions): Quiz {
+    throw new Error('Quiz files need the native core.');
+  }
+
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult {
+    if (countsAsReview) {
+      for (const a of answers) {
+        for (const c of a.cards) {
+          this.studyRate(c, a.right ? 3 : 1, 0, nowMs);
+        }
+      }
+    }
+    const r: QuizResult = {
+      quiz: quiz,
+      tMs: nowMs,
+      score: answers.filter((a: QuizAnswer) => a.right).length,
+      of: answers.length,
+      wrong: answers.filter((a: QuizAnswer) => !a.right).map((a: QuizAnswer) => a.question)
+    };
+    this.results.push(r);
+    return r;
+  }
+
+  quizResults(quiz: string): QuizResult[] {
+    return this.results.filter((r: QuizResult) => quiz.length === 0 || r.quiz === quiz);
+  }
+
+  quizHtml(quiz: Quiz, lang: string): string {
+    throw new Error('Export needs the native core.');
   }
 }
