@@ -187,8 +187,26 @@ private const val STARTUP_SPINNER_MS = 600L
  */
 @Composable
 fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
-    val context = LocalContext.current
     val repository = LocalInkRepository.current ?: remember { InkRepository.inMemory() }
+    // M8: encrypted notes (SYN-23). The flows run in this scope, which outlives the item menus.
+    val encryptionScope = rememberCoroutineScope()
+    val encryption = remember(repository) {
+        org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { org.inkstead.app.encryption.EncryptionActions(it, encryptionScope) }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.encryption.LocalEncryption provides encryption) {
+        AppFrameBody(layout, coreVersion, repository, encryption)
+        encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
+    }
+}
+
+@Composable
+private fun AppFrameBody(
+    layout: AppLayout,
+    coreVersion: () -> CoreBridge.Version,
+    repository: InkRepository,
+    encryption: org.inkstead.app.encryption.EncryptionActions?,
+) {
+    val context = LocalContext.current
     val settings = LocalAppSettings.current ?: remember { AppSettings.inMemory() }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -206,6 +224,8 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     var syncCode by rememberSaveable { mutableStateOf<String?>(null) }
     // Settings › Backup (M8).
     var showBackup by rememberSaveable { mutableStateOf(false) }
+    // Settings › Encrypted notes (M8).
+    var showEncryption by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
@@ -270,6 +290,13 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
 
     fun open(item: LibraryItem, line: Int? = null) {
+        // An encrypted note asks for the password first while locked; it opens after unlocking.
+        if (encryption != null && item.encrypted && item.kind == ItemKind.Note) {
+            scope.launch {
+                if (encryption.model.open(item)) docCode = OpenDoc.Note(item.path, line).encode()
+            }
+            return
+        }
         org.inkstead.app.reader.ReaderTrace.opened()
         org.inkstead.app.knowledge.knowledgeDocFor(context, item)?.let { docCode = it.encode(); return }
         when (item.kind) {
@@ -386,8 +413,26 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
     org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = { docCode = null; go(it) })
 
+    if (encryption != null) {
+        org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
+        val model = encryption.model
+        // The note unlocking was for.
+        LaunchedEffect(model.openRequest) { model.takeOpen()?.let { open(it) } }
+        // A lock closes an open encrypted note back to the library.
+        var seenLocks by remember { mutableStateOf(model.lockCount) }
+        LaunchedEffect(model.lockCount) {
+            if (model.lockCount == seenLocks) return@LaunchedEffect
+            seenLocks = model.lockCount
+            val note = OpenDoc.decode(docCode) as? OpenDoc.Note ?: return@LaunchedEffect
+            if (org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, note.path)) {
+                docCode = null
+                snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
+            }
+        }
+    }
+
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && !showBackup && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -406,7 +451,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -445,6 +490,10 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         )
         return
     }
+    if (showEncryption && encryption != null) {
+        org.inkstead.app.encryption.EncryptionSettingsScreen(encryption, onBack = { showEncryption = false })
+        return
+    }
     if (showSettings) {
         SettingsScreen(
             settings = settings,
@@ -452,6 +501,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
             onBack = { showSettings = false },
             onOpenSync = { syncCode = SyncPage.Main.name },
             onOpenBackup = { showBackup = true },
+            onOpenEncryption = { showEncryption = true },
         )
         return
     }

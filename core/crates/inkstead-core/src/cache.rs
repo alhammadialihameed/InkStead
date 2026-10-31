@@ -99,6 +99,10 @@ impl Cache {
             .map_err(sql)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
             .map_err(sql)?;
+        // The base text of a note that gets encrypted must not stay behind
+        // in freed pages (SYN-23).
+        conn.pragma_update(None, "secure_delete", "ON")
+            .map_err(sql)?;
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql)?;
@@ -251,6 +255,13 @@ impl Cache {
             [to],
         )
         .map_err(sql)?;
+        if crate::vault::is_encrypted_path(from) != crate::vault::is_encrypted_path(to) {
+            // A note that was encrypted or decrypted (SYN-23): its record,
+            // with the last plain text, doesn't fit the new file.
+            conn.execute("DELETE FROM mat_files WHERE path = ?1", [from])
+                .map_err(sql)?;
+            return Ok(());
+        }
         conn.execute(
             "UPDATE mat_files SET path = ?2 || substr(path, length(?1) + 1)
              WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
@@ -355,6 +366,27 @@ impl Cache {
         )
         .map_err(sql)?;
         Ok(conn.last_insert_rowid())
+    }
+
+    /// Writes the log out and empties it, so text replaced since (the base
+    /// of a note that was just encrypted, SYN-23) is gone from the files.
+    /// Deleted rows are zeroed as they go (`secure_delete`).
+    pub fn scrub(&self) -> Result<()> {
+        self.conn()
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .map_err(sql)?;
+        Ok(())
+    }
+
+    /// Drops the entries for `doc` not sent yet.
+    pub fn remove_unsent_outbox(&self, doc: &str) -> Result<()> {
+        self.conn()
+            .execute(
+                "DELETE FROM outbox WHERE doc = ?1 AND msg = 0",
+                params![doc],
+            )
+            .map_err(sql)?;
+        Ok(())
     }
 
     /// The oldest entries, at most `limit`.

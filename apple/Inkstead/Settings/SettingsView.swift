@@ -8,7 +8,8 @@ enum SettingsPage: Hashable {
     case sync
 }
 
-/// The settings sheet: language, theme, sync and devices, backup, and About.
+/// The settings sheet: language, theme, sync and devices, backup, encrypted
+/// notes, and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -90,6 +91,17 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.backup")
+                    NavigationLink {
+                        EncryptionSettingsView()
+                    } label: {
+                        HStack {
+                            Label(EL.tr("Encrypted notes"), systemImage: "lock")
+                            Spacer()
+                            Text(verbatim: store.encryption.summary)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.encryption")
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()

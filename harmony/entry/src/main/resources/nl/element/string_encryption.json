@@ -1,0 +1,296 @@
+{
+  "string": [
+    {
+      "name": "enc_encrypt_menu",
+      "value": "Versleutelen…"
+    },
+    {
+      "name": "enc_remove_menu",
+      "value": "Versleuteling verwijderen"
+    },
+    {
+      "name": "enc_folder_title",
+      "value": "Deze map versleutelen?"
+    },
+    {
+      "name": "enc_folder_body",
+      "value": "De Markdown-notities erin, en notities die je er later aan toevoegt, worden versleuteld. Notitieboeken en andere bestanden erin blijven zoals ze zijn."
+    },
+    {
+      "name": "enc_encrypt",
+      "value": "Versleutelen"
+    },
+    {
+      "name": "enc_encrypting",
+      "value": "Versleutelen…"
+    },
+    {
+      "name": "enc_removing",
+      "value": "Versleuteling verwijderen…"
+    },
+    {
+      "name": "enc_remove_title",
+      "value": "Versleuteling verwijderen?"
+    },
+    {
+      "name": "enc_remove_note_body",
+      "value": "De notitie wordt weer als gewone tekst bewaard."
+    },
+    {
+      "name": "enc_remove_folder_body",
+      "value": "De notities in deze map worden weer als gewone tekst bewaard."
+    },
+    {
+      "name": "enc_encrypted",
+      "value": "Versleuteld"
+    },
+    {
+      "name": "enc_removed",
+      "value": "Versleuteling verwijderd"
+    },
+    {
+      "name": "enc_setup_title",
+      "value": "Wachtwoord kiezen"
+    },
+    {
+      "name": "enc_setup_intro",
+      "value": "Eén wachtwoord beschermt al je versleutelde notities in deze bibliotheek."
+    },
+    {
+      "name": "enc_password",
+      "value": "Wachtwoord"
+    },
+    {
+      "name": "enc_repeat_password",
+      "value": "Herhaal wachtwoord"
+    },
+    {
+      "name": "enc_strength_very_weak",
+      "value": "Heel zwak"
+    },
+    {
+      "name": "enc_strength_weak",
+      "value": "Zwak"
+    },
+    {
+      "name": "enc_strength_fair",
+      "value": "Redelijk"
+    },
+    {
+      "name": "enc_strength_good",
+      "value": "Goed"
+    },
+    {
+      "name": "enc_strength_strong",
+      "value": "Sterk"
+    },
+    {
+      "name": "enc_weak_hint",
+      "value": "Kies een langer wachtwoord, of een paar woorden die niets met elkaar te maken hebben."
+    },
+    {
+      "name": "enc_weak_error",
+      "value": "Het wachtwoord is te zwak."
+    },
+    {
+      "name": "enc_mismatch",
+      "value": "De wachtwoorden zijn niet gelijk."
+    },
+    {
+      "name": "enc_make_recovery",
+      "value": "Herstelcode maken"
+    },
+    {
+      "name": "enc_make_recovery_footer",
+      "value": "Als je je wachtwoord vergeet, is de herstelcode de enige weg terug."
+    },
+    {
+      "name": "enc_warning",
+      "value": "Als je dit wachtwoord vergeet, kunnen je versleutelde notities niet meer worden geopend. Niet door jou, en niet door ons."
+    },
+    {
+      "name": "enc_save",
+      "value": "Bewaren"
+    },
+    {
+      "name": "enc_saving",
+      "value": "Bewaren…"
+    },
+    {
+      "name": "enc_code_title",
+      "value": "Je herstelcode"
+    },
+    {
+      "name": "enc_code_body",
+      "value": "Schrijf hem op of bewaar hem in een wachtwoordbeheerder. Iedereen die hem heeft, kan je versleutelde notities openen."
+    },
+    {
+      "name": "enc_copy",
+      "value": "Kopiëren"
+    },
+    {
+      "name": "enc_code_copied",
+      "value": "Herstelcode gekopieerd"
+    },
+    {
+      "name": "enc_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "enc_making_code",
+      "value": "Herstelcode maken…"
+    },
+    {
+      "name": "enc_unlock_title",
+      "value": "Versleutelde notities zijn vergrendeld"
+    },
+    {
+      "name": "enc_unlock_message",
+      "value": "Voer je wachtwoord in om ze te openen."
+    },
+    {
+      "name": "enc_unlock",
+      "value": "Ontgrendelen"
+    },
+    {
+      "name": "enc_unlocking",
+      "value": "Ontgrendelen…"
+    },
+    {
+      "name": "enc_wrong_password",
+      "value": "Verkeerd wachtwoord. Probeer het opnieuw."
+    },
+    {
+      "name": "enc_forgot",
+      "value": "Wachtwoord vergeten?"
+    },
+    {
+      "name": "enc_recovery_code",
+      "value": "Herstelcode"
+    },
+    {
+      "name": "enc_new_password",
+      "value": "Nieuw wachtwoord"
+    },
+    {
+      "name": "enc_repeat_new_password",
+      "value": "Herhaal nieuw wachtwoord"
+    },
+    {
+      "name": "enc_recover_button",
+      "value": "Ontgrendelen en wachtwoord instellen"
+    },
+    {
+      "name": "enc_settings_title",
+      "value": "Versleutelde notities"
+    },
+    {
+      "name": "enc_state_off",
+      "value": "Uit"
+    },
+    {
+      "name": "enc_state_locked",
+      "value": "Vergrendeld"
+    },
+    {
+      "name": "enc_state_unlocked",
+      "value": "Ontgrendeld"
+    },
+    {
+      "name": "enc_on",
+      "value": "Aan"
+    },
+    {
+      "name": "enc_settings_intro",
+      "value": "Versleutel losse notities of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in back-ups en in cloudmappen tot je ze ontgrendelt. Notitieboeken en pdf's kunnen nog niet worden versleuteld."
+    },
+    {
+      "name": "enc_needs_core",
+      "value": "Deze versie van de kern kan nog geen notities versleutelen."
+    },
+    {
+      "name": "enc_status_section",
+      "value": "Status"
+    },
+    {
+      "name": "enc_lock_now",
+      "value": "Nu vergrendelen"
+    },
+    {
+      "name": "enc_lock_after",
+      "value": "Vergrendelen na"
+    },
+    {
+      "name": "enc_lock_leave",
+      "value": "Als je Inkstead verlaat"
+    },
+    {
+      "name": "enc_lock_1",
+      "value": "1 minuut"
+    },
+    {
+      "name": "enc_lock_5",
+      "value": "5 minuten"
+    },
+    {
+      "name": "enc_lock_15",
+      "value": "15 minuten"
+    },
+    {
+      "name": "enc_lock_60",
+      "value": "1 uur"
+    },
+    {
+      "name": "enc_lock_after_footer",
+      "value": "Versleutelde notities worden weer vergrendeld als je ze zo lang niet hebt gebruikt."
+    },
+    {
+      "name": "enc_change_password",
+      "value": "Wachtwoord wijzigen"
+    },
+    {
+      "name": "enc_current_password",
+      "value": "Huidig wachtwoord"
+    },
+    {
+      "name": "enc_change",
+      "value": "Wijzigen"
+    },
+    {
+      "name": "enc_recovery_section",
+      "value": "Herstelcode"
+    },
+    {
+      "name": "enc_new_code",
+      "value": "Nieuwe herstelcode maken"
+    },
+    {
+      "name": "enc_remove_code",
+      "value": "Herstelcode verwijderen"
+    },
+    {
+      "name": "enc_remove_code_title",
+      "value": "De herstelcode verwijderen?"
+    },
+    {
+      "name": "enc_remove_code_body",
+      "value": "Zonder de code kan een vergeten wachtwoord niet worden hersteld."
+    },
+    {
+      "name": "enc_recovery_footer",
+      "value": "Zonder herstelcode betekent een vergeten wachtwoord dat de versleutelde notities verloren zijn."
+    },
+    {
+      "name": "enc_encrypted_section",
+      "value": "Versleuteld"
+    },
+    {
+      "name": "enc_encrypted_footer",
+      "value": "Andere apparaten maken het versleutelen af als ze worden ontgrendeld."
+    },
+    {
+      "name": "enc_locked_toast",
+      "value": "Versleutelde notities vergrendeld"
+    }
+  ]
+}

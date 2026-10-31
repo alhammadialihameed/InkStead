@@ -1,0 +1,569 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::path::Path;
+
+use super::*;
+use crate::{Library, OpenOptions};
+
+const PASSWORD: &str = "correct horse battery staple";
+const SECRET: &str = "Saffron lighthouse";
+
+fn open(dir: &Path, data: &Path) -> Library {
+    Library::open_with(
+        dir,
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.to_owned()),
+        },
+    )
+    .unwrap()
+}
+
+struct Device {
+    _dir: tempfile::TempDir,
+    _data: tempfile::TempDir,
+    lib: Library,
+}
+
+impl Device {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let data = tempfile::tempdir().unwrap();
+        let lib = open(dir.path(), data.path());
+        Device {
+            _dir: dir,
+            _data: data,
+            lib,
+        }
+    }
+
+    fn root(&self) -> &Path {
+        self.lib.root()
+    }
+}
+
+/// A library with one note holding `SECRET`.
+fn with_note() -> Device {
+    let d = Device::new();
+    d.lib.create_folder("", "Private").unwrap();
+    let item = d.lib.create_note("Private", "Diary").unwrap();
+    let note = d.lib.open_note(&item.path).unwrap();
+    note.set_text(&format!("# Diary\n\n{SECRET}\n"));
+    note.save().unwrap();
+    d.lib.checkpoint_note(&item.path).unwrap();
+    d
+}
+
+/// Every file in the folder, recursively.
+fn files(dir: &Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// True when `word` appears in any file of the folder, also inside zstd
+/// frames (pack records compress their content).
+fn readable_anywhere(dir: &Path, word: &str) -> bool {
+    files(dir).iter().any(|p| {
+        let bytes = std::fs::read(p).unwrap();
+        let found = contains(&bytes, word.as_bytes()) || in_zstd_frames(&bytes, word.as_bytes());
+        if found {
+            eprintln!("{word:?} readable in {}", p.display());
+        }
+        found
+    })
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn in_zstd_frames(bytes: &[u8], needle: &[u8]) -> bool {
+    const MAGIC: [u8; 4] = [0x28, 0xb5, 0x2f, 0xfd];
+    (0..bytes.len().saturating_sub(4))
+        .filter(|&i| bytes[i..i + 4] == MAGIC)
+        .any(|i| {
+            zstd::stream::decode_all(&bytes[i..])
+                .map(|plain| contains(&plain, needle))
+                .unwrap_or(false)
+        })
+}
+
+/// Sends what `from` would send for each of its documents to `to`.
+fn sync(from: &Library, to: &Library) {
+    let mut ids: Vec<String> = from.log().doc_ids().unwrap().into_iter().collect();
+    ids.sort();
+    let mut updates = Vec::new();
+    for id in ids {
+        updates.extend(crate::crdt::outgoing_state(from.log(), &id).unwrap());
+    }
+    to.apply_remote_batch(&updates).unwrap();
+}
+
+#[test]
+fn recovery_codes_read_back_however_they_are_typed() {
+    let code = new_recovery_code();
+    assert_eq!(code.len(), 29);
+    assert_eq!(code.split('-').count(), 6);
+    let typed = code.to_lowercase().replace('-', " ").replace('0', "o");
+    assert_eq!(
+        normalize_recovery_code(&typed),
+        normalize_recovery_code(&code)
+    );
+    assert_ne!(new_recovery_code(), code);
+}
+
+#[test]
+fn passwords_are_rated() {
+    assert_eq!(password_strength(""), 0);
+    assert!(password_strength("password") < MIN_STRENGTH);
+    assert!(password_strength(PASSWORD) >= MIN_STRENGTH);
+}
+
+#[test]
+fn a_weak_password_is_refused() {
+    let d = Device::new();
+    assert!(matches!(
+        d.lib.set_up_encryption("1234", false),
+        Err(Error::WeakPassword)
+    ));
+    assert!(!d.lib.encryption_status().unwrap().set_up);
+}
+
+#[test]
+fn an_encrypted_note_leaves_nothing_readable_in_the_library() {
+    let d = with_note();
+    assert!(readable_anywhere(d.root(), SECRET));
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let item = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert_eq!(item.path, "Private/Diary.md.age");
+    assert_eq!(item.name, "Diary");
+    assert!(item.encrypted);
+    assert!(!d.root().join("Private/Diary.md").exists());
+    assert!(!readable_anywhere(d.root(), SECRET));
+    assert!(!readable_anywhere(d._data.path(), SECRET));
+    let bytes = std::fs::read(d.root().join("Private/Diary.md.age")).unwrap();
+    assert!(looks_like_age(&bytes));
+
+    // Unlocked, the note reads and edits as before.
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert_eq!(note.title(), "Diary");
+    assert!(note.text().contains(SECRET));
+    note.insert(note.len_utf16(), "Second line\n").unwrap();
+    note.save().unwrap();
+    drop(note);
+    assert!(!readable_anywhere(d.root(), "Second line"));
+    let status = d.lib.encryption_status().unwrap();
+    assert_eq!(status.encrypted_notes, ["Private/Diary.md.age"]);
+}
+
+#[test]
+fn the_file_opens_with_age_and_the_password() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    // What `age -d -i .inkstead/keys/identity.age Diary.md.age` does.
+    let wrapped = std::fs::read_to_string(d.root().join(".inkstead/keys/identity.age")).unwrap();
+    let identity = unwrap(&wrapped, PASSWORD).unwrap();
+    let file = std::fs::read(d.root().join("Private/Diary.md.age")).unwrap();
+    let plain = decrypt_with(&identity, &file).unwrap();
+    assert!(String::from_utf8(plain).unwrap().contains(SECRET));
+}
+
+#[test]
+fn locked_notes_and_their_history_do_not_open() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(
+        !d.lib
+            .note_versions("Private/Diary.md.age")
+            .unwrap()
+            .is_empty()
+    );
+    d.lib.lock_encryption().unwrap();
+    assert!(!d.lib.encryption_status().unwrap().unlocked);
+    assert!(matches!(
+        d.lib.open_note("Private/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(
+        d.lib.note_versions("Private/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+    // The library itself still works: listing, other notes, compaction.
+    assert_eq!(
+        d.lib
+            .list_folder("Private", crate::SortOrder::default())
+            .unwrap()
+            .len(),
+        1
+    );
+    d.lib.create_note("", "Shopping").unwrap();
+    d.lib.compact_log().unwrap();
+
+    assert!(matches!(
+        d.lib.unlock_encryption("not the password"),
+        Err(Error::WrongPassword)
+    ));
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert!(note.text().contains(SECRET));
+}
+
+#[test]
+fn an_open_note_is_saved_when_the_library_locks() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    note.insert(0, "Unsaved ").unwrap();
+    d.lib.lock_encryption().unwrap();
+    // Later edits to the note the app still holds can't be saved.
+    note.insert(0, "Too late ").unwrap();
+    assert!(matches!(note.save(), Err(Error::Locked)));
+    drop(note);
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert!(note.text().starts_with("Unsaved "));
+}
+
+#[test]
+fn auto_lock_follows_the_setting() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(!d.lib.lock_encryption_if_idle(true).unwrap());
+    assert!(d.lib.set_encryption_auto_lock(7).is_err());
+    d.lib.set_encryption_auto_lock(0).unwrap();
+    assert!(!d.lib.lock_encryption_if_idle(false).unwrap());
+    assert!(d.lib.lock_encryption_if_idle(true).unwrap());
+    assert_eq!(d.lib.encryption_status().unwrap().auto_lock_minutes, 0);
+}
+
+#[test]
+fn a_damaged_file_or_record_is_reported_not_trusted() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let vault = d.lib.log().vault();
+    let path = d.root().join("Private/Diary.md.age");
+    let mut bytes = std::fs::read(&path).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0x55;
+    assert!(matches!(
+        vault.decrypt_file(&bytes, &path),
+        Err(Error::Format { .. })
+    ));
+    assert!(matches!(
+        vault.decrypt_file(b"not an age file", &path),
+        Err(Error::Format { .. })
+    ));
+    // The damaged file on disk counts as an outside change that can't be
+    // read: the note keeps its text from the log.
+    std::fs::write(&path, &bytes).unwrap();
+    d.lib.resume().unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert!(note.text().contains(SECRET));
+
+    let doc = note.doc_id();
+    let mut sealed = vault.seal(&doc, 1, b"update").unwrap();
+    sealed[30] ^= 1;
+    assert!(matches!(
+        vault.open(&doc, &sealed),
+        Err(Error::Format { .. })
+    ));
+    // A record moved to another document doesn't open either.
+    let sealed = vault.seal(&doc, 1, b"update").unwrap();
+    assert!(vault.open("md:other", &sealed).is_err());
+}
+
+#[test]
+fn an_edit_made_with_age_is_merged_after_unlocking() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let path = d.root().join("Private/Diary.md.age");
+    let vault = d.lib.log().vault();
+    let edited = format!("# Diary\n\n{SECRET}\nWritten elsewhere\n");
+    std::fs::write(&path, vault.encrypt_file(edited.as_bytes()).unwrap()).unwrap();
+    d.lib.resume().unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert!(note.text().contains("Written elsewhere"));
+}
+
+#[test]
+fn a_recovery_code_sets_a_new_password() {
+    let d = with_note();
+    let code = d.lib.set_up_encryption(PASSWORD, true).unwrap().unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(d.lib.encryption_status().unwrap().has_recovery_code);
+    assert!(d.root().join(".inkstead/keys/recovery.age").is_file());
+    d.lib.lock_encryption().unwrap();
+    assert!(matches!(
+        d.lib
+            .recover_encryption("AAAA-BBBB-CCCC-DDDD-EEEE-FFFF", "another fine password 7"),
+        Err(Error::WrongPassword)
+    ));
+    d.lib
+        .recover_encryption(&code.to_lowercase(), "another fine password 7")
+        .unwrap();
+    assert!(d.lib.encryption_status().unwrap().unlocked);
+    d.lib.lock_encryption().unwrap();
+    assert!(d.lib.unlock_encryption(PASSWORD).is_err());
+    d.lib.unlock_encryption("another fine password 7").unwrap();
+
+    d.lib.remove_encryption_recovery_code().unwrap();
+    assert!(!d.root().join(".inkstead/keys/recovery.age").exists());
+    let again = d.lib.new_encryption_recovery_code().unwrap();
+    assert_ne!(again, code);
+}
+
+#[test]
+fn changing_the_password_keeps_the_notes() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let before = std::fs::read(d.root().join("Private/Diary.md.age")).unwrap();
+    assert!(matches!(
+        d.lib
+            .change_encryption_password("wrong", "a new and longer password"),
+        Err(Error::WrongPassword)
+    ));
+    assert!(matches!(
+        d.lib.change_encryption_password(PASSWORD, "abc"),
+        Err(Error::WeakPassword)
+    ));
+    d.lib
+        .change_encryption_password(PASSWORD, "a new and longer password")
+        .unwrap();
+    assert_eq!(
+        std::fs::read(d.root().join("Private/Diary.md.age")).unwrap(),
+        before
+    );
+    d.lib.lock_encryption().unwrap();
+    d.lib
+        .unlock_encryption("a new and longer password")
+        .unwrap();
+}
+
+#[test]
+fn the_key_from_the_keystore_unlocks() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let key = d.lib.encryption_key().unwrap();
+    d.lib.lock_encryption().unwrap();
+    assert!(matches!(d.lib.encryption_key(), Err(Error::Locked)));
+    let other = age::x25519::Identity::generate();
+    assert!(matches!(
+        d.lib
+            .unlock_encryption_with_key(other.to_string().expose_secret()),
+        Err(Error::WrongPassword)
+    ));
+    d.lib.unlock_encryption_with_key(&key).unwrap();
+    assert!(d.lib.encryption_status().unwrap().unlocked);
+}
+
+#[test]
+fn decrypting_brings_the_plain_note_back() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let item = d.lib.decrypt_item("Private/Diary.md.age").unwrap();
+    assert_eq!(item.path, "Private/Diary.md");
+    assert!(!item.encrypted);
+    let text = std::fs::read_to_string(d.root().join("Private/Diary.md")).unwrap();
+    assert!(text.contains(SECRET));
+    assert!(!d.lib.log().needs_reseal().unwrap());
+    // Readable without unlocking now.
+    d.lib.lock_encryption().unwrap();
+    let note = d.lib.open_note("Private/Diary.md").unwrap();
+    assert!(note.text().contains(SECRET));
+    assert!(!d.lib.note_versions("Private/Diary.md").unwrap().is_empty());
+}
+
+#[test]
+fn an_encrypted_folder_encrypts_new_notes() {
+    let d = with_note();
+    d.lib.create_note("Private", "Plans").unwrap();
+    d.lib.create_note("", "Outside").unwrap();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let folder = d.lib.encrypt_item("Private").unwrap();
+    assert!(folder.encrypted);
+    assert_eq!(folder.child_count, 2);
+    let mut names: Vec<String> = d
+        .lib
+        .list_folder("Private", crate::SortOrder::default())
+        .unwrap()
+        .into_iter()
+        .map(|i| i.path)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Private/Diary.md.age", "Private/Plans.md.age"]);
+    assert!(d.root().join("Outside.md").is_file());
+
+    let new = d.lib.create_note("Private", "Later").unwrap();
+    assert_eq!(new.path, "Private/Later.md.age");
+    d.lib.lock_encryption().unwrap();
+    assert!(matches!(
+        d.lib.create_note("Private", "While locked"),
+        Err(Error::Locked)
+    ));
+    d.lib.create_note("", "Fine").unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+
+    let status = d.lib.encryption_status().unwrap();
+    assert_eq!(status.encrypted_folders, ["Private"]);
+    d.lib.decrypt_item("Private").unwrap();
+    assert!(d.root().join("Private/Diary.md").is_file());
+    assert!(
+        d.lib
+            .encryption_status()
+            .unwrap()
+            .encrypted_folders
+            .is_empty()
+    );
+}
+
+#[test]
+fn renaming_an_encrypted_note_keeps_it_encrypted() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let item = d
+        .lib
+        .rename_item("Private/Diary.md.age", "Journal")
+        .unwrap();
+    assert_eq!(item.path, "Private/Journal.md.age");
+    assert!(item.encrypted);
+    d.lib.lock_encryption().unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    let note = d.lib.open_note(&item.path).unwrap();
+    assert!(note.text().contains(SECRET));
+}
+
+#[test]
+fn search_finds_the_title_but_not_the_text() {
+    let d = with_note();
+    let cache = tempfile::tempdir().unwrap();
+    d.lib.attach_index(cache.path()).unwrap();
+    d.lib.reindex().unwrap();
+    assert!(!d.lib.search("Saffron", 10).unwrap().is_empty());
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    assert!(d.lib.search("Saffron", 10).unwrap().is_empty());
+    d.lib.reindex().unwrap();
+    assert!(d.lib.search("Saffron", 10).unwrap().is_empty());
+    assert!(!d.lib.search("Diary", 10).unwrap().is_empty());
+    assert!(!readable_anywhere(cache.path(), SECRET));
+}
+
+#[test]
+fn another_device_gets_the_note_sealed_and_needs_the_password() {
+    let a = with_note();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    assert!(b.root().join("Private/Diary.md").is_file());
+
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Diary.md").unwrap();
+    // What goes on the wire for the note is sealed.
+    let id = a.lib.item_id("Private/Diary.md.age").unwrap();
+    let doc = crate::doc::note::note_doc_id(&id);
+    let out = crate::crdt::outgoing_state(a.lib.log(), &doc).unwrap();
+    assert!(!out.is_empty());
+    assert!(out.iter().all(|(wire, data)| {
+        *wire == format!("{SEALED_PREFIX}{doc}") && !contains(data, SECRET.as_bytes())
+    }));
+    sync(&a.lib, &b.lib);
+    // B learns of the encryption and its file is encrypted at once.
+    assert!(b.lib.encryption_status().unwrap().set_up);
+    assert!(!b.root().join("Private/Diary.md").exists());
+    let file = std::fs::read(b.root().join("Private/Diary.md.age")).unwrap();
+    assert!(looks_like_age(&file));
+    assert!(matches!(
+        b.lib.open_note("Private/Diary.md.age"),
+        Err(Error::Locked)
+    ));
+    // Its own log still holds the note in the clear until it unlocks.
+    assert!(b.lib.log().needs_reseal().unwrap());
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!b.lib.log().needs_reseal().unwrap());
+    assert!(!readable_anywhere(b.root(), SECRET));
+    assert!(!readable_anywhere(b._data.path(), SECRET));
+    let note = b.lib.open_note("Private/Diary.md.age").unwrap();
+    assert!(note.text().contains(SECRET));
+}
+
+#[test]
+fn edits_on_two_devices_merge() {
+    let a = with_note();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+
+    let path = "Private/Diary.md.age";
+    let na = a.lib.open_note(path).unwrap();
+    na.insert(0, "From A. ").unwrap();
+    na.save().unwrap();
+    drop(na);
+    let nb = b.lib.open_note(path).unwrap();
+    nb.insert(nb.len_utf16(), "From B.\n").unwrap();
+    nb.save().unwrap();
+    drop(nb);
+
+    sync(&a.lib, &b.lib);
+    sync(&b.lib, &a.lib);
+    for lib in [&a.lib, &b.lib] {
+        let text = lib.open_note(path).unwrap().text();
+        assert!(text.starts_with("From A. "), "{text}");
+        assert!(text.ends_with("From B.\n"), "{text}");
+        assert!(!readable_anywhere(lib.root(), "From B."));
+    }
+}
+
+#[test]
+fn changes_that_arrive_while_locked_are_written_at_unlock() {
+    let a = with_note();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    b.lib.lock_encryption().unwrap();
+
+    let na = a.lib.open_note("Private/Diary.md.age").unwrap();
+    na.insert(0, "Late ").unwrap();
+    na.save().unwrap();
+    drop(na);
+    sync(&a.lib, &b.lib);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    let file = b.root().join("Private/Diary.md.age");
+    let text = b.lib.log().vault().read_note(&file).unwrap();
+    assert!(text.starts_with("Late "), "{text}");
+}
+
+#[test]
+fn removing_the_encryption_reaches_a_locked_device() {
+    let a = with_note();
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.encrypt_item("Private/Diary.md").unwrap();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.decrypt_item("Private/Diary.md.age").unwrap();
+    // Outgoing state of a plain note is its whole state in the clear.
+    sync(&a.lib, &b.lib);
+    let note = b.lib.open_note("Private/Diary.md").unwrap();
+    assert!(note.text().contains(SECRET));
+}

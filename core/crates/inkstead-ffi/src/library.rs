@@ -53,6 +53,8 @@ pub struct LibraryItem {
     pub child_count: u32,
     /// For notebooks: the id for `open_notebook`.
     pub notebook_id: Option<String>,
+    /// An encrypted note (`.md.age`) or folder (SYN-23).
+    pub encrypted: bool,
 }
 
 impl From<core::LibraryItem> for LibraryItem {
@@ -67,6 +69,7 @@ impl From<core::LibraryItem> for LibraryItem {
             size: i.size,
             child_count: i.child_count,
             notebook_id: i.notebook_id,
+            encrypted: i.encrypted,
         }
     }
 }

@@ -50,7 +50,16 @@ private struct LibraryChrome: ViewModifier {
                     store.reindex()
                     BackupScheduler.shared.runIfDue()
                 }
+                // Auto-lock for encrypted notes (SYN-23).
+                store.lockEncryptionIfIdle(inBackground: phase == .background)
             }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    store.lockEncryptionIfIdle(inBackground: false)
+                }
+            }
+            .encryptionPrompts(store)
             .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
                 Group {
                     switch item {

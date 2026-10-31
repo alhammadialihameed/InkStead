@@ -108,6 +108,17 @@ fn read_own_content(abs: &Path, s: &Scanned) -> Content {
     let name = paths::name(&s.path);
     let created = fs::metadata(&abs).map(|m| created_ms(&m)).unwrap_or(0);
     match s.kind {
+        // An encrypted note (SYN-23) is found by its name only, which is
+        // not encrypted on disk either.
+        ItemKind::Note if crate::vault::is_encrypted_path(&s.path) => {
+            let stem = crate::tree::note_stem(name);
+            Content {
+                name: stem.to_owned(),
+                title: stem.to_owned(),
+                created,
+                ..Content::default()
+            }
+        }
         ItemKind::Note => {
             let stem = name.strip_suffix(".md").unwrap_or(name);
             match fs::read(&abs).ok().and_then(|b| String::from_utf8(b).ok()) {
@@ -283,6 +294,17 @@ impl IndexSlot {
             return;
         };
         let name = paths::name(rel);
+        if crate::vault::is_encrypted_path(rel) {
+            let stem = crate::tree::note_stem(name);
+            let content = Content {
+                name: stem.to_owned(),
+                title: stem.to_owned(),
+                created: created_ms(&meta),
+                ..Content::default()
+            };
+            let _ = index.upsert(rel, ItemKind::Note, meta.len(), mtime_ms(&meta), &content);
+            return;
+        }
         if !rel.ends_with(".md") {
             // M6: a text file (`.txt`, `.base`) saved through a note.
             let content = Content {
@@ -469,6 +491,13 @@ impl Library {
     /// Re-reads the items at and below each path into the index (after the
     /// core changed them). Does nothing without an index; failures only
     /// leave the index stale until the next reindex.
+    /// See [`super::Index::scrub`].
+    pub(crate) fn index_scrub(&self) {
+        if let Some(index) = lock(&self.index.db).as_mut() {
+            let _ = index.scrub();
+        }
+    }
+
     pub(crate) fn index_refresh(&self, rels: &[&str]) {
         if lock(&self.index.db).is_none() {
             return;

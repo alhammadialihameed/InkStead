@@ -408,13 +408,12 @@ impl Mesh {
             if doc.starts_with("md:") && !doc.starts_with("md:i-") {
                 continue;
             }
-            let Some(state) = crate::crdt::stored_state(lib.log(), &doc)? else {
-                continue;
-            };
-            let msg = engine.next_msg_id()?;
-            if let Ok(mut env) = engine.envelope(&cfg, &doc, &state, msg) {
-                env.seq = 0;
-                self.store.insert(&me, msg, true, &env.encode_to_vec())?;
+            for (wire, state) in crate::crdt::outgoing_state(lib.log(), &doc)? {
+                let msg = engine.next_msg_id()?;
+                if let Ok(mut env) = engine.envelope(&cfg, &wire, &state, msg) {
+                    env.seq = 0;
+                    self.store.insert(&me, msg, true, &env.encode_to_vec())?;
+                }
             }
         }
         self.store.set(BASELINE_KEY, b"1")?;
@@ -623,6 +622,9 @@ pub(crate) fn open_envelope(cfg: &SyncConfig, env: &pb::Envelope) -> Option<(Str
     if doc_tag(&tag_key, &doc).as_slice() != env.doc_tag.as_slice() {
         return None;
     }
+    if doc.starts_with(crate::vault::SEALED_PREFIX) {
+        return Some((doc, update_v2));
+    }
     let update = yrs::Update::decode_v2(&update_v2).ok()?;
     Some((doc, update.encode_v1()))
 }
@@ -655,6 +657,14 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
         let Some((group_ids, updates, created)) = groups.remove(&doc) else {
             continue;
         };
+        if doc.starts_with(crate::vault::SEALED_PREFIX) {
+            // Sealed records (SYN-23) can't be merged; each goes alone.
+            ids.extend(group_ids);
+            for data in updates {
+                merged.push((doc.clone(), data, created));
+            }
+            continue;
+        }
         let data = if updates.len() == 1 {
             updates.into_iter().next().unwrap_or_default()
         } else {

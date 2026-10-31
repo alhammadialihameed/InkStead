@@ -55,6 +55,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenSync: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenEncryption: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     Scaffold(
@@ -166,6 +167,18 @@ fun SettingsScreen(
                             chevron = true,
                         )
                     }
+                    // M8: encrypted notes (SYN-23). Not offered by a core without them.
+                    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+                    if (encryption != null && encryption.model.available) {
+                        HorizontalDivider(color = ink.outline)
+                        SettingRow(
+                            R.string.enc_settings_title,
+                            value = stringResource(org.inkstead.app.encryption.encryptionValue(encryption.model.status)),
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenEncryption).testTag("settingsEncryption"),
+                            chevron = true,
+                            icon = R.drawable.ic_lock,
+                        )
+                    }
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
                 // M5: recording and playback (AUD-01 to AUD-06).
@@ -257,7 +270,13 @@ private fun Group(title: String?, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier = Modifier, chevron: Boolean = false) {
+private fun SettingRow(
+    @StringRes label: Int,
+    value: String?,
+    modifier: Modifier = Modifier,
+    chevron: Boolean = false,
+    @androidx.annotation.DrawableRes icon: Int? = null,
+) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -267,6 +286,9 @@ private fun SettingRow(@StringRes label: Int, value: String?, modifier: Modifier
             .heightIn(min = Size.hitTarget)
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
+        if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.padding(end = Spacing.s3).size(22.dp))
+        }
         Text(
             text = stringResource(label),
             style = MaterialTheme.typography.bodyLarge,

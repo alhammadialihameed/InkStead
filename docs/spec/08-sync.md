@@ -1309,17 +1309,16 @@ volumes:
 **Settings:**
 - Auto-lock after: 5 minutes (1, 5, 15, 60 minutes, or on close).
 - Use biometrics: off.
-- Keep title searchable: off (title only, never content).
-- Allow recovery via recovery code: off (on adds the recovery key as a second `age` recipient).
+- Recovery code: chosen when the password is set (off by default); can be made again or removed later.
 
 **Edge cases:**
 - Password forgotten without recovery-code recovery: the note can't be opened, by us either. The app says so during setup.
 - Quick capture into an encrypted folder: see ORG-14.
-- Search: encrypted notes aren't indexed (except, optionally, the title). Searching inside encrypted notes is possible after unlocking, in memory, without storing anything.
+- Search: an encrypted note's text is never indexed; its title (the file name, which isn't encrypted) is.
 - External change to `Diary.md.age` (with the `age` tool, say): the core decrypts on unlock and merges as in SYN-02.
 - Export: see SYN-21.
 
-**Data:** `Name.md.age` or `Name.ink/*.inkj.age`; manifest field `encrypted: { scheme: "age-scrypt", recipients }`; file key wrapped with the password key (scrypt, `age` default work factor 18).
+**Data:** `Name.md.age`, encrypted to the library's age X25519 recipient; the identity is wrapped with the password (and the recovery code) by `age` scrypt, work factor 18, in the synced setting `encryption` and in `.inkstead/keys/`. The note's CRDT records are sealed in the log. Format: [encryption.md](../formats/encryption.md). Notebooks (`Name.ink/*.inkj.age`) are not encrypted yet.
 
 **Platform notes**
 - iPad: biometric access via `SecAccessControlCreateWithFlags(.biometryCurrentSet)`.

@@ -97,7 +97,7 @@ impl<T> BackupTask<T>
 where
     T: ToNapiValue + TypeName + Send + 'static,
 {
-    fn new(run: impl FnOnce() -> core::Result<T> + Send + 'static) -> AsyncTask<Self> {
+    pub(crate) fn new(run: impl FnOnce() -> core::Result<T> + Send + 'static) -> AsyncTask<Self> {
         AsyncTask::new(BackupTask(Some(Box::new(run))))
     }
 }

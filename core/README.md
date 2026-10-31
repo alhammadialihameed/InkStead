@@ -470,3 +470,20 @@ ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The im
 | `InkLibrary.import_app_export(path, parent) -> ImportReport` | Imports the export into a new folder in `parent`, named after the file: Markdown notes with their attachments in `attachments/<note>/`. Nothing is left behind when it fails. Blocks; run it off the main thread. |
 
 Niman's Markdown folder goes through `import_folder`, and the PDF exports of Noteful and StarNote through the normal file import.
+
+## API added in M8 (per-file encryption)
+
+Encrypted Markdown notes and folders (SYN-23); format in [encryption.md](../docs/formats/encryption.md). One password per library. `LibraryItem` gains `encrypted`; an encrypted note's path ends in `.md.age` and its name has neither extension. New errors: `Locked` (an encrypted note was opened while locked), `WrongPassword`, `WeakPassword`; in ArkTS the messages start with `locked:` or read `wrong password` and `the password is too weak`. The calls that run scrypt or rewrite the log are slow (about a second); in ArkTS they return Promises.
+
+| Call | What it does |
+|---|---|
+| `password_strength(password) -> u8` | zxcvbn score, 0 to 4; a new password needs 2. |
+| `encryption_status() -> EncryptionStatus` | `set_up`, `unlocked`, `has_recovery_code`, `auto_lock_minutes`, `encrypted_notes`, `encrypted_folders`. |
+| `set_up_encryption(password, recovery_code) -> Option<String>` | Chooses the password and unlocks; returns the recovery code when asked for. |
+| `unlock_encryption(password)`, `recover_encryption(code, new_password)` | Unlock; the recovery code also sets a new password. |
+| `change_encryption_password(old, new)`, `new_encryption_recovery_code()`, `remove_encryption_recovery_code()` | Change the password or the recovery code; nothing is encrypted again. |
+| `set_encryption_auto_lock(minutes)` | 1, 5, 15, 60, or 0 for when the app goes to the background. |
+| `lock_encryption()`, `lock_encryption_if_idle(in_background) -> bool` | Lock now, or when the auto-lock time has passed; call the second every 30 seconds and when the app comes or goes. |
+| `encrypt_item(path)`, `decrypt_item(path) -> LibraryItem` | A Markdown note, or every note in a folder (and notes made in it later). Need the library unlocked. |
+| `is_encrypted(path) -> bool` | For a note or a folder. |
+| `encryption_key()`, `unlock_encryption_with_key(key)` | The key, for an app that keeps it behind biometrics. |

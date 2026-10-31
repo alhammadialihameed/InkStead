@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Per-file encryption (SYN-23). Format: `docs/formats/encryption.md`.
+//!
+//! The library has one age X25519 identity. Encrypted notes are age files
+//! (`X.md.age`) encrypted to its recipient; their CRDT documents and
+//! version history are sealed in the log with a record key derived from
+//! the identity. The identity is kept only wrapped, with the password and
+//! optionally a recovery code (age scrypt), in the synced setting
+//! `encryption` and in `.inkstead/keys/`.
+//!
+//! [`Vault`] is shared by the log, the sync outbox and the library. It
+//! holds the recipient, the keys while unlocked and the set of items whose
+//! documents are sealed.
+
+mod library;
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashSet;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, RwLock};
+use std::time::{Duration, Instant};
+
+use age::secrecy::{ExposeSecret, SecretString};
+use serde::{Deserialize, Serialize};
+
+pub use self::library::EncryptionStatus;
+use crate::error::{Error, Result};
+use crate::sync::crypto;
+
+/// The extension an encrypted note adds to `.md`.
+pub const ENCRYPTED_EXT: &str = ".age";
+/// Document ids on the wire for sealed records: `sealed:<document id>`.
+pub const SEALED_PREFIX: &str = "sealed:";
+/// The synced setting that holds the wrapped identity.
+pub const SETTING: &str = "encryption";
+/// Where the wrapped identity files are written, under `.inkstead/`.
+pub const KEYS_DIR: &str = "keys";
+pub const IDENTITY_FILE: &str = "identity.age";
+pub const RECOVERY_FILE: &str = "recovery.age";
+/// The lowest zxcvbn score a new password may have ("fair").
+pub const MIN_STRENGTH: u8 = 2;
+/// Auto-lock choices in minutes; 0 locks when the app goes to the
+/// background.
+pub const AUTO_LOCK_CHOICES: [u32; 5] = [0, 1, 5, 15, 60];
+pub const DEFAULT_AUTO_LOCK: u32 = 5;
+
+const RECORD_CONTEXT: &str = "inkstead 2026-10 sealed crdt record v1";
+/// scrypt work factor for new wraps; `age`'s default.
+const WORK_FACTOR: u8 = 18;
+/// Highest work factor accepted when unwrapping: a slow tablet must still
+/// open what a fast one wrapped.
+const MAX_WORK_FACTOR: u8 = 22;
+static WORK_FACTOR_OVERRIDE: AtomicU8 = AtomicU8::new(0);
+
+/// Lowers the scrypt work factor so tests run quickly. 0 restores the
+/// default.
+#[doc(hidden)]
+pub fn set_work_factor_for_test(log_n: u8) {
+    WORK_FACTOR_OVERRIDE.store(log_n, Ordering::SeqCst);
+}
+
+fn work_factor() -> u8 {
+    match WORK_FACTOR_OVERRIDE.load(Ordering::SeqCst) {
+        0 if cfg!(test) => 10,
+        0 => WORK_FACTOR,
+        n => n,
+    }
+}
+
+/// How strong a password is, from 0 (very weak) to 4 (strong), by zxcvbn.
+pub fn password_strength(password: &str) -> u8 {
+    if password.is_empty() {
+        return 0;
+    }
+    u8::from(zxcvbn::zxcvbn(password, &[]).score())
+}
+
+/// The synced setting `encryption`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Setting {
+    pub v: u32,
+    pub recipient: String,
+    /// The identity wrapped with the password, an armored age file.
+    pub identity: String,
+    /// The identity wrapped with the recovery code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<String>,
+    #[serde(rename = "autoLockMinutes", default = "default_auto_lock")]
+    pub auto_lock_minutes: u32,
+    /// Item ids of encrypted folders.
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+fn default_auto_lock() -> u32 {
+    DEFAULT_AUTO_LOCK
+}
+
+impl Setting {
+    pub fn parse(json: &str) -> Option<Self> {
+        serde_json::from_str::<Setting>(json)
+            .ok()
+            .filter(|s| s.v == 1 && !s.recipient.is_empty())
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+}
+
+/// The keys of an unlocked library.
+struct Keys {
+    identity: age::x25519::Identity,
+    record: [u8; 32],
+}
+
+impl Drop for Keys {
+    fn drop(&mut self) {
+        // The identity zeroes itself (x25519-dalek); the record key here.
+        self.record.iter_mut().for_each(|b| *b = 0);
+    }
+}
+
+fn record_key(identity: &age::x25519::Identity) -> [u8; 32] {
+    blake3::derive_key(
+        RECORD_CONTEXT,
+        identity.to_string().expose_secret().as_bytes(),
+    )
+}
+
+#[derive(Default)]
+struct State {
+    recipient: Option<age::x25519::Recipient>,
+    keys: Option<Keys>,
+    /// Item ids whose documents are sealed.
+    sealed: HashSet<String>,
+    /// Sealed documents that changed while locked; their files are written
+    /// at the next unlock.
+    pending: HashSet<String>,
+}
+
+/// Keys and the sealed set; see the module notes.
+pub struct Vault {
+    state: RwLock<State>,
+    last_used: Mutex<Instant>,
+}
+
+impl Default for Vault {
+    fn default() -> Self {
+        Vault {
+            state: RwLock::default(),
+            last_used: Mutex::new(Instant::now()),
+        }
+    }
+}
+
+/// The item id a document belongs to, for the documents that can be
+/// sealed: `md:<id>`, `hist:<id>` and `hist:<id>:<version>`.
+pub(crate) fn item_of(doc_id: &str) -> Option<&str> {
+    if let Some(id) = doc_id.strip_prefix("md:") {
+        return Some(id);
+    }
+    let rest = doc_id.strip_prefix("hist:")?;
+    Some(rest.split(':').next().unwrap_or(rest))
+}
+
+/// True for the item path of an encrypted note.
+pub fn is_encrypted_path(path: &str) -> bool {
+    path.to_lowercase().ends_with(".md.age")
+}
+
+fn is_encrypted_file(path: &Path) -> bool {
+    is_encrypted_path(&path.to_string_lossy())
+}
+
+/// True when the bytes start like an age file, binary or armored.
+pub(crate) fn looks_like_age(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"age-encryption.org/v1") || bytes.starts_with(b"-----BEGIN AGE ENCRYPTED")
+}
+
+fn damaged(what: &str, path: &Path, e: impl std::fmt::Display) -> Error {
+    Error::Format {
+        path: path.to_owned(),
+        message: format!("damaged {what}: {e}"),
+    }
+}
+
+impl Vault {
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, State> {
+        self.state.read().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn write(&self) -> std::sync::RwLockWriteGuard<'_, State> {
+        self.state.write().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn touch(&self) {
+        *self.last_used.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+
+    /// Time since an encrypted note was last read or written.
+    pub(crate) fn idle(&self) -> Duration {
+        self.last_used
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .elapsed()
+    }
+
+    pub fn is_set_up(&self) -> bool {
+        self.read().recipient.is_some()
+    }
+
+    pub fn is_unlocked(&self) -> bool {
+        self.read().keys.is_some()
+    }
+
+    pub(crate) fn set_recipient(&self, recipient: Option<age::x25519::Recipient>) {
+        self.write().recipient = recipient;
+    }
+
+    pub(crate) fn recipient(&self) -> Option<age::x25519::Recipient> {
+        self.read().recipient.clone()
+    }
+
+    /// Unlocks with an identity. Refused when it doesn't belong to the
+    /// library's recipient.
+    pub(crate) fn unlock(&self, identity: age::x25519::Identity) -> Result<()> {
+        let mut state = self.write();
+        if let Some(r) = &state.recipient
+            && r.to_string() != identity.to_public().to_string()
+        {
+            return Err(Error::WrongPassword);
+        }
+        if state.recipient.is_none() {
+            state.recipient = Some(identity.to_public());
+        }
+        let record = record_key(&identity);
+        state.keys = Some(Keys { identity, record });
+        drop(state);
+        self.touch();
+        Ok(())
+    }
+
+    pub(crate) fn lock(&self) {
+        self.write().keys = None;
+    }
+
+    /// The identity as text, for the system keystore; only while unlocked.
+    pub(crate) fn identity_text(&self) -> Result<SecretString> {
+        let state = self.read();
+        let keys = state.keys.as_ref().ok_or(Error::Locked)?;
+        Ok(keys.identity.to_string())
+    }
+
+    pub(crate) fn set_sealed(&self, items: HashSet<String>) {
+        self.write().sealed = items;
+    }
+
+    pub(crate) fn add_sealed(&self, item: &str) {
+        self.write().sealed.insert(item.to_owned());
+    }
+
+    pub(crate) fn remove_sealed(&self, item: &str) {
+        self.write().sealed.remove(item);
+    }
+
+    /// True when `doc_id`'s records are sealed.
+    pub fn is_sealed(&self, doc_id: &str) -> bool {
+        item_of(doc_id).is_some_and(|item| self.read().sealed.contains(item))
+    }
+
+    /// Remembers an encrypted note that changed while locked.
+    pub(crate) fn mark_pending(&self, doc_id: &str) {
+        if doc_id.starts_with("md:") {
+            self.write().pending.insert(doc_id.to_owned());
+        }
+    }
+
+    pub(crate) fn take_pending(&self) -> Vec<String> {
+        self.write().pending.drain().collect()
+    }
+
+    /// Seals a log record: `nonce ‖ XChaCha20-Poly1305(kind ‖ data)` with
+    /// the document id as associated data.
+    pub(crate) fn seal(&self, doc_id: &str, kind: u8, data: &[u8]) -> Result<Vec<u8>> {
+        let state = self.read();
+        let keys = state.keys.as_ref().ok_or(Error::Locked)?;
+        let mut plain = Vec::with_capacity(data.len() + 1);
+        plain.push(kind);
+        plain.extend_from_slice(data);
+        let sealed = crypto::encrypt(&keys.record, &plain, doc_id.as_bytes());
+        drop(state);
+        self.touch();
+        sealed
+    }
+
+    /// Opens a sealed record: its inner kind and data.
+    pub(crate) fn open(&self, doc_id: &str, sealed: &[u8]) -> Result<(u8, Vec<u8>)> {
+        let state = self.read();
+        let keys = state.keys.as_ref().ok_or(Error::Locked)?;
+        let mut plain = crypto::decrypt(&keys.record, sealed, doc_id.as_bytes())
+            .map_err(|e| damaged("sealed record", Path::new(doc_id), e))?;
+        drop(state);
+        self.touch();
+        if plain.is_empty() {
+            return Err(damaged("sealed record", Path::new(doc_id), "empty"));
+        }
+        let kind = plain.remove(0);
+        Ok((kind, plain))
+    }
+
+    /// Opens a sealed update from another device: the Yrs update inside.
+    pub(crate) fn open_update(&self, doc_id: &str, sealed: &[u8]) -> Result<Vec<u8>> {
+        let (kind, data) = self.open(doc_id, sealed)?;
+        if kind == crate::crdt::log::RecordKind::Packed as u8 {
+            return zstd::bulk::decompress(&data, 1 << 30)
+                .map_err(|e| damaged("sealed record", Path::new(doc_id), e));
+        }
+        Ok(data)
+    }
+
+    /// Encrypts a file's bytes to the library's recipient. Needs no unlock.
+    pub(crate) fn encrypt_file(&self, plain: &[u8]) -> Result<Vec<u8>> {
+        let recipient = self
+            .recipient()
+            .ok_or_else(|| Error::InvalidArgument("encryption is not set up".into()))?;
+        encrypt_to(&recipient, plain)
+    }
+
+    /// Decrypts an encrypted note's file.
+    pub(crate) fn decrypt_file(&self, bytes: &[u8], path: &Path) -> Result<Vec<u8>> {
+        let state = self.read();
+        let keys = state.keys.as_ref().ok_or(Error::Locked)?;
+        let out = decrypt_with(&keys.identity, bytes).map_err(|e| match e {
+            Error::WrongPassword => damaged("encrypted file", path, "not for this library"),
+            Error::Format { message, .. } => Error::Format {
+                path: path.to_owned(),
+                message,
+            },
+            other => other,
+        })?;
+        drop(state);
+        self.touch();
+        Ok(out)
+    }
+
+    /// Writes an encrypted note's text to `path`, unless the file already
+    /// holds that text (age output is random, so equal bytes can't be
+    /// compared). Returns the bytes written.
+    pub(crate) fn write_note(&self, path: &Path, text: &str) -> Result<Option<Vec<u8>>> {
+        if let Ok(existing) = std::fs::read(path)
+            && self
+                .decrypt_file(&existing, path)
+                .is_ok_and(|plain| plain == text.as_bytes())
+        {
+            return Ok(None);
+        }
+        let bytes = self.encrypt_file(text.as_bytes())?;
+        crate::util::write_atomic(path, &bytes)?;
+        Ok(Some(bytes))
+    }
+
+    /// Reads an encrypted note's file as text. A missing file reads as
+    /// empty.
+    pub(crate) fn read_note(&self, path: &Path) -> Result<String> {
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+            Err(e) => {
+                return Err(Error::Io {
+                    path: path.to_owned(),
+                    source: e,
+                });
+            }
+        };
+        let plain = self.decrypt_file(&bytes, path)?;
+        String::from_utf8(plain).map_err(|_| Error::Format {
+            path: path.to_owned(),
+            message: "not valid UTF-8".into(),
+        })
+    }
+}
+
+/// Reads a note's text from disk, decrypting an encrypted note.
+pub(crate) fn read_note_file(vault: &Vault, path: &Path) -> Result<Option<String>> {
+    if is_encrypted_file(path) {
+        return vault.read_note(path).map(Some);
+    }
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(String::from_utf8(bytes).ok()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Error::Io {
+            path: path.to_owned(),
+            source: e,
+        }),
+    }
+}
+
+fn age_err(e: impl std::fmt::Display) -> Error {
+    Error::Format {
+        path: Default::default(),
+        message: e.to_string(),
+    }
+}
+
+fn encrypt_with(recipient: &dyn age::Recipient, plain: &[u8], armor: bool) -> Result<Vec<u8>> {
+    let encryptor = age::Encryptor::with_recipients(std::iter::once(recipient)).map_err(age_err)?;
+    let mut out = Vec::new();
+    let format = if armor {
+        age::armor::Format::AsciiArmor
+    } else {
+        age::armor::Format::Binary
+    };
+    let armored = age::armor::ArmoredWriter::wrap_output(&mut out, format).map_err(age_err)?;
+    let mut writer = encryptor.wrap_output(armored).map_err(age_err)?;
+    writer.write_all(plain).map_err(age_err)?;
+    writer
+        .finish()
+        .and_then(|armored| armored.finish())
+        .map_err(age_err)?;
+    Ok(out)
+}
+
+fn encrypt_to(recipient: &age::x25519::Recipient, plain: &[u8]) -> Result<Vec<u8>> {
+    encrypt_with(recipient, plain, false)
+}
+
+fn decrypt_with(identity: &dyn age::Identity, bytes: &[u8]) -> Result<Vec<u8>> {
+    let reader = age::armor::ArmoredReader::new(bytes);
+    let decryptor = age::Decryptor::new(reader).map_err(age_err)?;
+    let mut out = Vec::new();
+    let mut stream = decryptor
+        .decrypt(std::iter::once(identity))
+        .map_err(|e| match e {
+            age::DecryptError::NoMatchingKeys | age::DecryptError::KeyDecryptionFailed => {
+                Error::WrongPassword
+            }
+            other => age_err(other),
+        })?;
+    stream.read_to_end(&mut out).map_err(age_err)?;
+    Ok(out)
+}
+
+/// Wraps the identity with a passphrase (age scrypt), armored.
+pub(crate) fn wrap(identity: &age::x25519::Identity, passphrase: &str) -> Result<String> {
+    let mut recipient = age::scrypt::Recipient::new(SecretString::from(passphrase.to_owned()));
+    recipient.set_work_factor(work_factor());
+    let text = identity.to_string();
+    let bytes = encrypt_with(&recipient, text.expose_secret().as_bytes(), true)?;
+    String::from_utf8(bytes).map_err(age_err)
+}
+
+/// Unwraps an identity wrapped by [`wrap`]. A wrong passphrase gives
+/// `WrongPassword`.
+pub(crate) fn unwrap(wrapped: &str, passphrase: &str) -> Result<age::x25519::Identity> {
+    let mut identity = age::scrypt::Identity::new(SecretString::from(passphrase.to_owned()));
+    identity.set_max_work_factor(MAX_WORK_FACTOR);
+    // A wrong passphrase fails to decrypt the file key.
+    let plain = decrypt_with(&identity, wrapped.as_bytes()).map_err(|e| match e {
+        Error::Format { message, .. }
+            if message == age::DecryptError::DecryptionFailed.to_string() =>
+        {
+            Error::WrongPassword
+        }
+        other => other,
+    })?;
+    parse_identity(&plain)
+}
+
+pub(crate) fn parse_identity(text: &[u8]) -> Result<age::x25519::Identity> {
+    let text = std::str::from_utf8(text).map_err(age_err)?;
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("AGE-SECRET-KEY-"))
+        .ok_or_else(|| age_err("no age identity"))?;
+    line.parse::<age::x25519::Identity>().map_err(age_err)
+}
+
+const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// A new recovery code: 120 random bits as 24 Crockford base32 characters
+/// in groups of four.
+pub(crate) fn new_recovery_code() -> String {
+    let bytes: [u8; 15] = crypto::random();
+    let mut bits: u128 = 0;
+    for b in bytes {
+        bits = (bits << 8) | u128::from(b);
+    }
+    let mut chars = Vec::with_capacity(24);
+    for i in (0..24).rev() {
+        chars.push(CROCKFORD[((bits >> (i * 5)) & 31) as usize] as char);
+    }
+    chars
+        .chunks(4)
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// A recovery code as typed: case, spaces and dashes don't matter, and the
+/// letters people confuse with digits read as those digits.
+pub(crate) fn normalize_recovery_code(code: &str) -> String {
+    code.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| match c.to_ascii_uppercase() {
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        })
+        .collect()
+}

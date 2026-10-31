@@ -29,6 +29,8 @@ import org.inkstead.app.editor.InkRepository
  * the repository's state.
  */
 object AppSync {
+    private const val AUTO_LOCK_CHECK_MS = 30_000L
+
     /** Work that must not end with a composition: preparing and reopening the library. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -92,6 +94,9 @@ object AppSync {
         // The first start is the app opening; the library starts syncing when it opens.
         private var started = false
 
+        // M8: asks the core every 30 seconds in front whether encrypted notes should lock (SYN-23).
+        private var autoLock: kotlinx.coroutines.Job? = null
+
         override fun onStart(owner: LifecycleOwner) {
             if (started) {
                 repository.resume()
@@ -100,10 +105,25 @@ object AppSync {
             started = true
             // M8: a scheduled backup that is due runs now (SYN-19), also when the app opens.
             scope.launch { runCatching { BackupRunner.runIfDue(app, repository, updateSchedule = true) } }
+            autoLock?.cancel()
+            autoLock = org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { model ->
+                scope.launch {
+                    while (true) {
+                        model.lockIfIdle(inBackground = false)
+                        kotlinx.coroutines.delay(AUTO_LOCK_CHECK_MS)
+                    }
+                }
+            }
         }
 
         override fun onStop(owner: LifecycleOwner) {
             repository.pause()
+            autoLock?.cancel()
+            autoLock = null
+            // "When you leave Inkstead" locks now; the other choices count from the last use.
+            org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { model ->
+                scope.launch { model.lockIfIdle(inBackground = true) }
+            }
         }
     }
 }

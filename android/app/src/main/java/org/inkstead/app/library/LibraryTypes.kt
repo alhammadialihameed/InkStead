@@ -31,6 +31,8 @@ data class LibraryItem(
     val childCount: Int = 0,
     /** Notebooks only, for opening them in the notebook editor. */
     val notebookId: String? = null,
+    /** M8: an encrypted note (`X.md.age`, [name] without the ending) or folder (SYN-23). */
+    val encrypted: Boolean = false,
 )
 
 enum class SortField { Name, Modified, Created, Size, Kind }

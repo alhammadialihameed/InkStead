@@ -83,6 +83,20 @@ pub struct LibraryItem {
     pub child_count: u32,
     /// The `book.json` id (`b-...`), for notebooks only.
     pub notebook_id: Option<String>,
+    /// An encrypted note (`.md.age`) or folder (SYN-23).
+    pub encrypted: bool,
+}
+
+/// A note's name without `.md` or `.md.age`.
+pub fn note_stem(name: &str) -> &str {
+    let lower = name.to_lowercase();
+    if lower.ends_with(".md.age") {
+        &name[..name.len() - 7]
+    } else if lower.ends_with(".md") {
+        &name[..name.len() - 3]
+    } else {
+        name
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -221,7 +235,7 @@ pub(crate) fn classify(
         } else {
             ItemKind::Folder
         }
-    } else if name.ends_with(".md") {
+    } else if name.ends_with(".md") || crate::vault::is_encrypted_path(name) {
         ItemKind::Note
     } else if is_text_name(name) && looks_like_text(&dir.join(name)) {
         ItemKind::Text
@@ -277,13 +291,12 @@ impl Library {
             size: if meta.is_file() { meta.len() } else { 0 },
             child_count: 0,
             notebook_id: None,
+            encrypted: false,
         };
         match kind {
             ItemKind::Note => {
-                item.name = file_name
-                    .strip_suffix(".md")
-                    .unwrap_or(&file_name)
-                    .to_owned();
+                item.name = note_stem(&file_name).to_owned();
+                item.encrypted = crate::vault::is_encrypted_path(&file_name);
             }
             ItemKind::Notebook => {
                 let book_path = abs.join(BOOK_FILE);
@@ -319,6 +332,9 @@ impl Library {
             }
             ItemKind::Folder => {
                 item.child_count = self.read_folder(rel).map(|c| c.len()).unwrap_or(0) as u32;
+                if !rel.is_empty() && self.log().vault().is_set_up() {
+                    item.encrypted = self.is_encrypted(rel).unwrap_or(false);
+                }
             }
             ItemKind::File | ItemKind::Text => {}
             ItemKind::InkBlock => {}
@@ -431,10 +447,21 @@ impl Library {
         let title = nfc(title.trim());
         let name = unique_name(&dir, &safe_file_stem(&title), ".md")?;
         let rel = paths::join(&parent, &name);
+        // A note in an encrypted folder is encrypted right away, which
+        // needs the key.
+        let encrypt = self.in_encrypted_folder(&rel);
+        if encrypt && !self.log().vault().is_unlocked() {
+            return Err(Error::Locked);
+        }
         let content = format!("# {title}\n");
         crate::util::write_atomic(&dir.join(&name), content.as_bytes())?;
         let id = self.register_new(&rel, ItemKind::Note, None)?;
         self.adopt_note_file(&id, &rel, true)?;
+        let rel = if encrypt {
+            self.encrypt_if_in_folder(&rel)?
+        } else {
+            rel
+        };
         self.index_refresh(&[rel.as_str()]);
         self.notify(ChangeKind::Tree, None);
         self.item(&rel)
@@ -474,8 +501,13 @@ impl Library {
         let new_name = nfc(new_name.trim());
         let disk_name = match item.kind {
             ItemKind::Note => {
-                let stem = new_name.strip_suffix(".md").unwrap_or(&new_name);
-                format!("{}.md", safe_file_stem(stem))
+                let stem = note_stem(&new_name);
+                let ext = if crate::vault::is_encrypted_path(&item.path) {
+                    ".md.age"
+                } else {
+                    ".md"
+                };
+                format!("{}{ext}", safe_file_stem(stem))
             }
             ItemKind::Notebook => format!("{}.{NOTEBOOK_EXTENSION}", safe_file_stem(&new_name)),
             ItemKind::Folder => safe_file_stem(&new_name),

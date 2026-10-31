@@ -403,6 +403,14 @@ struct FolderScreen: View {
             Label("Rename", systemImage: "pencil")
         }
         Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        switch EncryptionMenu.entry(for: entry) {
+        case .encrypt:
+            Button { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
+        case .decrypt:
+            Button { store.requestDecrypt(entry) } label: { Label(EL.tr("Remove encryption"), systemImage: "lock.open") }
+        case .none:
+            EmptyView()
+        }
         ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
         Divider()
         Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }

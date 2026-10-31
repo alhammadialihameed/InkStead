@@ -486,6 +486,7 @@ internal fun FfiLibraryItem.toApp() = LibraryItem(
     size = size.toLong(),
     childCount = childCount.toInt(),
     notebookId = notebookId,
+    encrypted = isEncryptedItem(),
 )
 
 private fun FfiTrashEntry.toApp() = TrashEntry(

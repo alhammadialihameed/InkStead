@@ -117,6 +117,9 @@ struct EntryTile: View {
                 }
             }
             .aspectRatio(0.75, contentMode: .fit)
+            .overlay(alignment: .topTrailing) {
+                if entry.encrypted { EncryptedBadge().padding(Tokens.Spacing.s2) }
+            }
             .padding(.bottom, Tokens.Spacing.s1)
 
             Text(entry.name)
@@ -154,6 +157,12 @@ private struct NoteCard: View {
                         .font(.reading(.subheadline, weight: .semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(2)
+                    if entry.encrypted {
+                        // No preview: the text stays encrypted (SYN-23).
+                        Label(EL.tr("Encrypted"), systemImage: "lock.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line)
                             .font(.system(size: 10))
@@ -171,7 +180,11 @@ private struct NoteCard: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .task(id: "\(entry.path)#\(entry.modifiedMs)") {
-                guard let backend = store.backend else { return }
+                guard let backend = store.backend, !entry.encrypted else {
+                    lines = []
+                    tags = []
+                    return
+                }
                 let path = entry.path
                 let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
                 lines = MarkdownPreview.lines(text, count: 3, title: entry.name)
@@ -271,10 +284,18 @@ struct EntryRow: View {
                 .foregroundStyle(entry.kind == .notebook ? CoverColor.color(for: entry.notebookID ?? entry.path) : colors.accent)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                    .font(.body)
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(entry.name)
+                        .font(.body)
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(1)
+                    if entry.encrypted {
+                        Image(systemName: "lock.fill")
+                            .font(.caption)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+                    }
+                }
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(entry.kind.title)
                     Text(verbatim: "·")
@@ -325,10 +346,18 @@ struct RecentTile: View {
             }
             .frame(width: 44, height: 58)
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.name)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Text(entry.name)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(1)
+                    if entry.encrypted {
+                        Image(systemName: "lock.fill")
+                            .font(.caption2)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+                    }
+                }
                 // When it was opened or edited here, not the file's date (item
                 // C2); the same label as the tiles and rows.
                 ActivityText(entry: entry)
@@ -354,6 +383,20 @@ struct RecentTile: View {
         formatter.dateTimeStyle = .named
         formatter.locale = locale
         return formatter.localizedString(for: min(date, now), relativeTo: now)
+    }
+}
+
+/// The small lock on the tile of an encrypted note or folder (SYN-23).
+struct EncryptedBadge: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(colors.onAccentContainer)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(colors.accentContainer))
+            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
     }
 }
 

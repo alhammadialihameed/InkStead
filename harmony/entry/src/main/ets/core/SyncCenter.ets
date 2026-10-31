@@ -34,6 +34,8 @@ import {
   SYNC_VERSION_KEY,
   SyncView
 } from './SyncModel';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { ENCRYPTION_SETTING } from '../encryption/EncryptionModel';
 
 /** Lists reload at most this often while content streams in from another device. */
 const TREE_DEBOUNCE_MS = 150;
@@ -470,7 +472,12 @@ export class SyncCenter {
         SyncCenter.refreshStatus();
         break;
       case 'settings':
-        SyncCenter.pullSettings();
+        // Encrypted notes (SYN-23) report a lock, an unlock or a change of their setting here.
+        if (change.path === ENCRYPTION_SETTING) {
+          EncryptionCenter.onChange();
+        } else {
+          SyncCenter.pullSettings();
+        }
         break;
       case 'handoff':
         bump(HANDOFF_VERSION_KEY);

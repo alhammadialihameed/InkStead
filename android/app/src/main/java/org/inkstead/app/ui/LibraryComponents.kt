@@ -71,6 +71,9 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.document.DocFiles
 import org.inkstead.app.document.DocKind
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.encryption.EncryptionMenuEntry
+import org.inkstead.app.encryption.EncryptionText
+import org.inkstead.app.encryption.LocalEncryption
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
@@ -159,6 +162,23 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         actions.onExport?.let { export ->
             ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
         }
+        // M8: Encrypt… and Remove encryption on Markdown notes and folders (SYN-23).
+        val encryption = LocalEncryption.current
+        when (EncryptionText.menuEntry(item, encryption != null && encryption.model.available)) {
+            EncryptionMenuEntry.Encrypt -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.enc_encrypt_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.encrypt(item) },
+                modifier = Modifier.testTag("menuEncrypt"),
+            )
+            EncryptionMenuEntry.RemoveEncryption -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.enc_remove_action)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_cv_unlock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.decrypt(item) },
+                modifier = Modifier.testTag("menuDecrypt"),
+            )
+            null -> Unit
+        }
         HorizontalDivider(color = LocalInkColors.current.outline)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },
@@ -192,6 +212,11 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                     .aspectRatio(3f / 4f),
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    // An encrypted note shows no preview: a lock and "Encrypted" (SYN-23).
+                    if (item.encrypted && item.kind == ItemKind.Note) {
+                        EncryptedTile()
+                        return@Box
+                    }
                     val icon: @Composable () -> Unit = {
                         Icon(
                             painterResource(iconFor(item.kind, item.path)),
@@ -211,14 +236,16 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
             }
             ItemMenu(item, actions, menu) { menu = false }
         }
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
-            color = ink.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = Spacing.s2),
-        )
+        Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.s2)) {
+            if (item.encrypted) LockBadge(Modifier.padding(top = 3.dp, end = Spacing.s1))
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
+                color = ink.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             text = if (item.kind == ItemKind.Folder) {
                 pluralStringResource(R.plurals.item_count, item.childCount, item.childCount)
@@ -228,6 +255,32 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
             style = MaterialTheme.typography.bodySmall,
             color = ink.onSurfaceMuted,
             maxLines = 1,
+        )
+    }
+}
+
+/** The small lock next to the name of an encrypted note or folder (SYN-23). */
+@Composable
+fun LockBadge(modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_lock),
+        contentDescription = stringResource(R.string.enc_encrypted_label),
+        tint = LocalInkColors.current.onSurfaceMuted,
+        modifier = modifier.size(14.dp).testTag("lockBadge"),
+    )
+}
+
+/** The card of an encrypted note: no text preview, a lock and "Encrypted". */
+@Composable
+private fun EncryptedTile() {
+    val ink = LocalInkColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.testTag("encryptedTile")) {
+        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.outlineStrong, modifier = Modifier.size(40.dp))
+        Text(
+            stringResource(R.string.enc_encrypted_label),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(top = Spacing.s2),
         )
     }
 }
@@ -265,7 +318,10 @@ fun ItemRow(
                 tint = if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
             )
             Column(Modifier.weight(1f)) {
-                Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (item.encrypted) LockBadge(Modifier.padding(end = Spacing.s1))
+                    Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 val detail = buildList {
                     add(kindLabel(context, item.kind))
                     if (showFolder) add(folderLabel(context, item.parent))
@@ -360,6 +416,8 @@ fun ConfirmDialog(
     title: String,
     text: String,
     confirmLabel: String,
+    /** False for a confirm that loses nothing, such as "Encrypt this folder?". */
+    destructive: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -369,7 +427,7 @@ fun ConfirmDialog(
         text = { Text(text) },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
-                Text(confirmLabel, color = LocalInkColors.current.danger)
+                Text(confirmLabel, color = if (destructive) LocalInkColors.current.danger else LocalInkColors.current.accent)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

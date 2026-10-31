@@ -279,10 +279,7 @@ impl Library {
     /// file.
     pub(crate) fn adopt_note_file(&self, id: &ItemId, rel: &str, file_wins: bool) -> Result<()> {
         let abs = paths::fs_path(self.root(), rel);
-        let Some(bytes) = read_bytes(&abs) else {
-            return Ok(());
-        };
-        let Ok(text) = String::from_utf8(bytes) else {
+        let Ok(Some(text)) = crate::vault::read_note_file(self.log().vault(), &abs) else {
             return Ok(());
         };
         let note = match self.open_note_if_live(rel) {
@@ -681,7 +678,17 @@ impl Library {
 
     /// Three-way merge of a note edited outside Inkstead (SYN-02).
     fn merge_note(&self, id: &ItemId, rel: &str, abs: &Path, bytes: Vec<u8>) -> Result<()> {
-        let Ok(external) = String::from_utf8(bytes) else {
+        let external = if crate::vault::is_encrypted_path(rel) {
+            // An encrypted note (SYN-23) changed with `age`: merged once
+            // unlocked; until then the change waits on disk.
+            match self.log().vault().decrypt_file(&bytes, abs) {
+                Ok(plain) => String::from_utf8(plain).ok(),
+                Err(_) => None,
+            }
+        } else {
+            String::from_utf8(bytes).ok()
+        };
+        let Some(external) = external else {
             return Ok(());
         };
         let base = self.cache.file(rel).and_then(|r| r.base);
@@ -726,7 +733,10 @@ impl Library {
     pub(crate) fn trash_state_vectors(&self, tree: &Tree, id: &ItemId) -> Result<String> {
         let mut map = serde_json::Map::new();
         for doc in self.docs_of(tree, id)? {
-            let sv = stored_state_vector(self.log(), &doc)?;
+            let sv = match stored_state_vector(self.log(), &doc) {
+                Err(crate::error::Error::Locked) => continue,
+                other => other?,
+            };
             map.insert(
                 doc,
                 serde_json::Value::String(b64_encode(&yrs::updates::encoder::Encode::encode_v1(
@@ -1118,6 +1128,10 @@ impl Library {
             };
             let abs = paths::fs_path(self.root(), p);
             match entry.kind {
+                ItemKind::Note | ItemKind::Text
+                    if abs.is_file()
+                        && self.log().vault().is_sealed(&note_doc_id(id))
+                        && !self.log().vault().is_unlocked() => {}
                 ItemKind::Note | ItemKind::Text if abs.is_file() => {
                     let note = Note::open(
                         Arc::clone(self.log()),
@@ -1212,6 +1226,7 @@ impl Library {
             fs::rename(&from, &to).at(&to)?;
         }
         crate::document::move_companions(&from, &to)?;
+        self.switch_note_file(from_rel, to_rel, &to)?;
         let lower = from_rel.to_lowercase();
         if lower.ends_with(".pdf") || lower.ends_with(".epub") {
             // What the core last wrote to `File.pdf.md` goes along, so an
@@ -1299,6 +1314,12 @@ impl Library {
             ItemKind::Note | ItemKind::Text => {
                 let doc = note_doc_id(&entry.id);
                 if !self.log().has_doc(&doc)? {
+                    return Ok(false);
+                }
+                let vault = self.log().vault();
+                if vault.is_sealed(&doc) && !vault.is_unlocked() {
+                    // Written at the next unlock.
+                    vault.mark_pending(&doc);
                     return Ok(false);
                 }
                 if let Some(parent) = target.parent() {

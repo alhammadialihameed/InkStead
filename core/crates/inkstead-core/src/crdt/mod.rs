@@ -87,6 +87,24 @@ pub(crate) fn stored_state(log: &CrdtLog, doc_id: &str) -> Result<Option<Vec<u8>
     }))
 }
 
+/// What to send another device for the whole of a stored document: its
+/// state as one update, or for an encrypted note (SYN-23) its sealed
+/// records one by one under `sealed:<doc>`. Works while locked; plain
+/// records of an encrypted note not sealed yet are not sent.
+pub(crate) fn outgoing_state(log: &CrdtLog, doc_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
+    if log.vault().is_sealed(doc_id) {
+        let wire = format!("{}{doc_id}", crate::vault::SEALED_PREFIX);
+        return Ok(log
+            .sealed_records(doc_id)?
+            .into_iter()
+            .map(|r| (wire.clone(), r))
+            .collect());
+    }
+    Ok(stored_state(log, doc_id)?
+        .map(|s| vec![(doc_id.to_owned(), s)])
+        .unwrap_or_default())
+}
+
 /// A Yrs document together with the updates not yet written to the log.
 pub(crate) struct DocState {
     pub doc: Doc,

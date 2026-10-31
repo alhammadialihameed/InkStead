@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "enc_notes_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d note"
+        },
+        {
+          "quantity": "other",
+          "value": "%d notes"
+        }
+      ]
+    }
+  ]
+}
