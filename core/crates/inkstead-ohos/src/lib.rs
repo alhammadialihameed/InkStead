@@ -22,6 +22,7 @@ mod ai;
 mod audio;
 mod backup;
 mod canvas;
+mod cloudfolder;
 mod document;
 mod encryption;
 mod exchange;
@@ -134,6 +135,7 @@ pub fn open_library_as_device(path: String, device_id: String) -> Result<InkLibr
         core::OpenOptions {
             device_id: Some(device),
             app_data_dir: None,
+            ..Default::default()
         },
     )
 }

@@ -117,6 +117,15 @@ pub struct OpenOptions {
     /// there. Without it the cache lives in memory and sync is not
     /// available.
     pub app_data_dir: Option<PathBuf>,
+    /// The folder is synced by a cloud provider or another program (M8,
+    /// see [`crate::cloudfolder`]): other devices' log records are read on
+    /// [`Library::rescan`], stand-ins for files not on the device count as
+    /// the files, and outside changes settle before they are taken.
+    pub cloud_folder: bool,
+    /// How long outside changes settle in cloud folder mode, in ms;
+    /// `None` is [`crate::cloudfolder::SETTLE_MS`]. For tests.
+    #[doc(hidden)]
+    pub settle_ms: Option<i64>,
 }
 
 /// What changed, for the apps' observer.
@@ -262,6 +271,8 @@ pub struct Library {
     pub(crate) speech: crate::speech::Speech,
     /// Versions this device saves (ORG-12).
     pub(crate) history: Arc<crate::history::History>,
+    /// Cloud folder mode (M8), when the library was opened in it.
+    cloud: Option<crate::cloudfolder::CloudFolder>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -351,8 +362,14 @@ impl Library {
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
             history,
+            cloud: options.cloud_folder.then(|| {
+                crate::cloudfolder::CloudFolder::new(
+                    options.settle_ms.unwrap_or(crate::cloudfolder::SETTLE_MS),
+                )
+            }),
         };
         lib.load_encryption()?;
+        lib.mark_shared_log_read()?;
         lib.startup()?;
         Ok(lib)
     }
@@ -438,6 +455,10 @@ impl Library {
 
     pub(crate) fn log(&self) -> &Arc<CrdtLog> {
         &self.log
+    }
+
+    pub(crate) fn cloud(&self) -> Option<&crate::cloudfolder::CloudFolder> {
+        self.cloud.as_ref()
     }
 
     pub(crate) fn ignore(&self) -> RwLockReadGuard<'_, IgnoreRules> {

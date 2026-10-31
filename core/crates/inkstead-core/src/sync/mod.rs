@@ -563,6 +563,7 @@ impl Library {
     /// The app came back: the folder is read again for changes made
     /// outside Inkstead (SYN-02), and sync reconnects.
     pub fn resume(&self) -> Result<()> {
+        self.ingest_shared_log()?;
         {
             let _guard = self.lock_tree();
             self.write_dirty()?;
@@ -790,6 +791,7 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
         OpenOptions {
             device_id: None,
             app_data_dir: Some(app_data),
+            ..Default::default()
         },
     )?;
     if let Some(engine) = lib.sync_engine() {

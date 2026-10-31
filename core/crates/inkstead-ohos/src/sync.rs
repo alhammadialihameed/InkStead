@@ -130,7 +130,7 @@ impl From<core::LibraryChange> for LibraryChange {
 /// app alive.
 type ObserverFn = ThreadsafeFunction<LibraryChange, (), LibraryChange, Status, false, true>;
 
-fn invalid(e: impl std::fmt::Display) -> Error {
+pub(crate) fn invalid(e: impl std::fmt::Display) -> Error {
     Error::from_reason(e.to_string())
 }
 
@@ -150,6 +150,7 @@ pub fn open_library_with(
         core::OpenOptions {
             device_id,
             app_data_dir: Some(app_data_dir.into()),
+            ..Default::default()
         },
     )
 }

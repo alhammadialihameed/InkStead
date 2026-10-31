@@ -9,6 +9,7 @@ fn open(dir: &std::path::Path, data: &std::path::Path) -> Library {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.to_owned()),
+            ..Default::default()
         },
     )
     .unwrap()

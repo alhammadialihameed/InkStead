@@ -246,6 +246,24 @@ pub(crate) fn classify(
     })
 }
 
+/// The kind of a file that is not on the device yet, by its name alone.
+fn classify_absent(lib: &Library, dir: &Path, rel: &str, name: &str) -> Option<ItemKind> {
+    if lib.ignore().is_ignored(rel, false) || is_companion(lib, dir, rel, name) {
+        return None;
+    }
+    Some(
+        if name.ends_with(".md") || crate::vault::is_encrypted_path(name) {
+            ItemKind::Note
+        } else if is_text_name(name) {
+            ItemKind::Text
+        } else if name.ends_with(".inkj") {
+            ItemKind::InkBlock
+        } else {
+            ItemKind::File
+        },
+    )
+}
+
 /// A visible item found while walking the library.
 #[derive(Clone, Debug)]
 pub(crate) struct Scanned {
@@ -263,6 +281,7 @@ impl Library {
     ) -> Result<Vec<(String, std::path::PathBuf, ItemKind)>> {
         let dir = paths::fs_path(self.root(), rel);
         let mut out = Vec::new();
+        let mut stand_ins = Vec::new();
         for entry in fs::read_dir(&dir).at(&dir)?.filter_map(|e| e.ok()) {
             let Some(name) = entry.file_name().to_str().map(nfc) else {
                 continue;
@@ -273,6 +292,20 @@ impl Library {
             let child = paths::join(rel, &name);
             if let Some(kind) = classify(self, &dir, &child, &name, ft) {
                 out.push((child, entry.path(), kind));
+            } else if self.is_cloud_folder()
+                && ft.is_file()
+                && let Some(target) = crate::cloudfolder::placeholder_target(&name)
+            {
+                // A file the provider has not brought yet stands for itself.
+                let child = paths::join(rel, target);
+                if let Some(kind) = classify_absent(self, &dir, &child, target) {
+                    stand_ins.push((child, entry.path(), kind));
+                }
+            }
+        }
+        for item in stand_ins {
+            if !out.iter().any(|(c, _, _)| *c == item.0) {
+                out.push(item);
             }
         }
         Ok(out)

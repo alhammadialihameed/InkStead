@@ -55,6 +55,21 @@ fn group(updates: &[(String, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
 impl Library {
     /// Applies updates (Yrs v1) from other devices. See the module notes.
     pub(crate) fn apply_remote_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        self.apply_batch(updates, false)
+    }
+
+    /// Applies updates that other devices wrote to their own log folders
+    /// in a cloud folder (see [`crate::cloudfolder`]). They are in the log
+    /// already, so nothing is appended; the log's index is refreshed once
+    /// the notes' earlier states were taken.
+    pub(crate) fn apply_shared_batch(&self, updates: &[(String, Vec<u8>)]) -> Result<()> {
+        if updates.is_empty() {
+            return self.log().refresh();
+        }
+        self.apply_batch(updates, true)
+    }
+
+    fn apply_batch(&self, updates: &[(String, Vec<u8>)], shared: bool) -> Result<()> {
         if updates.is_empty() {
             return Ok(());
         }
@@ -84,12 +99,17 @@ impl Library {
                 }
             }
         }
-        for (doc, data) in &updates {
+        if shared {
+            self.log().refresh()?;
+        }
+        for (doc, data) in updates.iter().filter(|_| !shared) {
             self.log().append_remote(doc, data)?;
         }
         for (wire, data) in &sealed {
             let doc = &wire[crate::vault::SEALED_PREFIX.len()..];
-            self.log().append_sealed(doc, data)?;
+            if !shared {
+                self.log().append_sealed(doc, data)?;
+            }
             match vault.open_update(doc, data) {
                 Ok(update) => updates.push((doc.to_owned(), update)),
                 Err(crate::error::Error::Locked) => vault.mark_pending(doc),

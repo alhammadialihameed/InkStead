@@ -95,6 +95,11 @@ export class InkLibrary {
   /** App comes back: picks up outside changes and reconnects. */
   resume(): void;
   syncNow(): void;
+  // M8: a library in a cloud folder (docs/cloud-folders.md).
+  isCloudFolder(): boolean;
+  /** Reads other devices' log records, then the folder. */
+  rescan(): CloudFolderStatus;
+  cloudFolderStatus(): CloudFolderStatus;
   /** A synced setting as a JSON string, or null. */
   setting(key: string): string | null;
   setSetting(key: string, value: string): void;
@@ -215,6 +220,17 @@ export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;
 /** M2b. appDataDir is app-private storage (cache, sync keys); deviceId null keeps the library's. */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. A library in a folder a cloud provider syncs (a folder picked with the DocumentViewPicker). */
+export const openLibraryInCloudFolder: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. `Notes/Diagram (conflict Tablet 2026-10-31 1405).png`. */
+export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
+
+export interface CloudFolderStatus {
+  /** Items the provider has not brought to this device yet. */
+  notLocal: string[];
+  /** Items that changed outside and wait to settle. */
+  waiting: string[];
+}
 export const recoverLibrary: (recoveryCode: string, serverUrl: string, targetDir: string, appDataDir: string,
   deviceName: string, platform: string) => Promise<InkLibrary>;
 

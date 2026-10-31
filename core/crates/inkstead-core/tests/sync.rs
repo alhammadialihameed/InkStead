@@ -124,6 +124,7 @@ fn first_device(server: &Server) -> Device {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -712,6 +713,7 @@ fn handoff_names_a_position_from_before_sync() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

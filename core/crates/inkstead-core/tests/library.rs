@@ -12,6 +12,7 @@ fn device(name: &str) -> OpenOptions {
     OpenOptions {
         device_id: Some(DeviceId::parse(name).unwrap()),
         app_data_dir: None,
+        ..Default::default()
     }
 }
 

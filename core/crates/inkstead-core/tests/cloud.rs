@@ -665,6 +665,7 @@ fn first_device(provider: CloudProvider) -> Device {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
