@@ -45,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -233,6 +234,21 @@ class ReviewModel(private val repository: InkRepository, val request: StudySessi
         next()
     }
 
+    /** Bumped when card images were drawn again. */
+    var imageRevision by mutableIntStateOf(0)
+        private set
+
+    /** Draws a handwriting card's images again from its strokes (LRN-06). */
+    suspend fun updateFromSource() {
+        val c = card ?: return
+        runCatching { repository.studying { updateInkCard(c.path, c.block) } }
+            .onSuccess {
+                CardImages.clear()
+                imageRevision++
+            }
+            .onFailure { failed = it.message ?: it.javaClass.simpleName }
+    }
+
     suspend fun studyMoreNew() {
         extraNew += 10
         finished = false
@@ -367,8 +383,11 @@ fun ReviewSession(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6),
             ) {
                 val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
-                FlashcardView(card, model.flipped, model.state, repository, width, onSpeak = { speech.speak(card, model.flipped) }) {
-                    model.flipped = !model.flipped
+                // A new key draws the card's images again after "Update from source".
+                key(card.id, model.imageRevision) {
+                    FlashcardView(card, model.flipped, model.state, repository, width, onSpeak = { speech.speak(card, model.flipped) }) {
+                        model.flipped = !model.flipped
+                    }
                 }
                 if (showScratch && !model.flipped) ScratchArea(model.scratch, width)
                 RatingRow(model, showIntervals, width) { r -> scope.launch { model.rate(r) } }
@@ -437,6 +456,12 @@ private fun ReviewTopBar(
                     menu = false
                     onOpen()
                 })
+                if (model.card?.source != null) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.study_update_source)) }, onClick = {
+                        menu = false
+                        scope.launch { model.updateFromSource() }
+                    })
+                }
                 HorizontalDivider(color = ink.outline)
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
