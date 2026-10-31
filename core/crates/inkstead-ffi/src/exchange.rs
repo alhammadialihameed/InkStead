@@ -46,6 +46,22 @@ pub enum ImportSource {
     /// An Obsidian vault, as a folder or zipped.
     Obsidian,
     Folder,
+    /// An Evernote export (`.enex`).
+    Evernote,
+    /// A OneNote page or section saved as a web page (`.mht`).
+    OneNote,
+}
+
+impl From<ex::ImportSource> for ImportSource {
+    fn from(s: ex::ImportSource) -> Self {
+        match s {
+            ex::ImportSource::Inkstead => ImportSource::Inkstead,
+            ex::ImportSource::Obsidian => ImportSource::Obsidian,
+            ex::ImportSource::Folder => ImportSource::Folder,
+            ex::ImportSource::Evernote => ImportSource::Evernote,
+            ex::ImportSource::OneNote => ImportSource::OneNote,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -61,6 +77,14 @@ pub enum ImportIssueKind {
     Trash,
     /// A link whose target is not in the import.
     UnresolvedLink,
+    /// Encrypted text in a note, left out.
+    EncryptedText,
+    /// A picture or file a note shows that the export does not hold.
+    MissingAttachment,
+    /// Content Inkstead does not show; `detail` names it.
+    Unsupported,
+    /// A link to a note of the other app that is not in the export.
+    AppLink,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -94,11 +118,7 @@ pub struct ImportReport {
 impl From<ex::ImportReport> for ImportReport {
     fn from(r: ex::ImportReport) -> Self {
         ImportReport {
-            source: match r.source {
-                ex::ImportSource::Inkstead => ImportSource::Inkstead,
-                ex::ImportSource::Obsidian => ImportSource::Obsidian,
-                ex::ImportSource::Folder => ImportSource::Folder,
-            },
+            source: r.source.into(),
             folder: r.folder,
             notes: r.notes,
             notebooks: r.notebooks,
@@ -116,6 +136,12 @@ impl From<ex::ImportReport> for ImportReport {
                         ex::ImportIssueKind::AppSettings => ImportIssueKind::AppSettings,
                         ex::ImportIssueKind::Trash => ImportIssueKind::Trash,
                         ex::ImportIssueKind::UnresolvedLink => ImportIssueKind::UnresolvedLink,
+                        ex::ImportIssueKind::EncryptedText => ImportIssueKind::EncryptedText,
+                        ex::ImportIssueKind::MissingAttachment => {
+                            ImportIssueKind::MissingAttachment
+                        }
+                        ex::ImportIssueKind::Unsupported => ImportIssueKind::Unsupported,
+                        ex::ImportIssueKind::AppLink => ImportIssueKind::AppLink,
                     },
                     path: i.path,
                     detail: i.detail,
@@ -142,6 +168,13 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .into_iter()
         .map(Into::into)
         .collect()
+}
+
+/// The app whose export a file name looks like: `.enex` is Evernote,
+/// `.mht` and `.mhtml` OneNote; `None` for anything else.
+#[uniffi::export]
+pub fn app_export_source(name: String) -> Option<ImportSource> {
+    ex::app_export_source(&name).map(Into::into)
 }
 
 #[uniffi::export]
@@ -196,6 +229,20 @@ impl InkLibrary {
         Ok(self
             .inner
             .import_folder(Path::new(&source_path), &parent)?
+            .into())
+    }
+
+    /// Imports an Evernote notebook (`.enex`) or a OneNote page saved as a
+    /// web page (`.mht`) into a new folder in `parent`, as Markdown notes
+    /// with their attachments. Nothing is left behind when it fails.
+    pub fn import_app_export(
+        &self,
+        path: String,
+        parent: String,
+    ) -> Result<ImportReport, InksteadError> {
+        Ok(self
+            .inner
+            .import_app_export(Path::new(&path), &parent)?
             .into())
     }
 }

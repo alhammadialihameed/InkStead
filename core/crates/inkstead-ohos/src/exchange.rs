@@ -46,6 +46,20 @@ pub enum ImportSource {
     Inkstead,
     Obsidian,
     Folder,
+    Evernote,
+    OneNote,
+}
+
+impl From<ex::ImportSource> for ImportSource {
+    fn from(s: ex::ImportSource) -> Self {
+        match s {
+            ex::ImportSource::Inkstead => ImportSource::Inkstead,
+            ex::ImportSource::Obsidian => ImportSource::Obsidian,
+            ex::ImportSource::Folder => ImportSource::Folder,
+            ex::ImportSource::Evernote => ImportSource::Evernote,
+            ex::ImportSource::OneNote => ImportSource::OneNote,
+        }
+    }
 }
 
 #[napi(string_enum = "camelCase")]
@@ -56,6 +70,10 @@ pub enum ImportIssueKind {
     AppSettings,
     Trash,
     UnresolvedLink,
+    EncryptedText,
+    MissingAttachment,
+    Unsupported,
+    AppLink,
 }
 
 #[napi(object)]
@@ -83,11 +101,7 @@ pub struct ImportReport {
 impl From<ex::ImportReport> for ImportReport {
     fn from(r: ex::ImportReport) -> Self {
         ImportReport {
-            source: match r.source {
-                ex::ImportSource::Inkstead => ImportSource::Inkstead,
-                ex::ImportSource::Obsidian => ImportSource::Obsidian,
-                ex::ImportSource::Folder => ImportSource::Folder,
-            },
+            source: r.source.into(),
             folder: r.folder,
             notes: r.notes,
             notebooks: r.notebooks,
@@ -105,6 +119,12 @@ impl From<ex::ImportReport> for ImportReport {
                         ex::ImportIssueKind::AppSettings => ImportIssueKind::AppSettings,
                         ex::ImportIssueKind::Trash => ImportIssueKind::Trash,
                         ex::ImportIssueKind::UnresolvedLink => ImportIssueKind::UnresolvedLink,
+                        ex::ImportIssueKind::EncryptedText => ImportIssueKind::EncryptedText,
+                        ex::ImportIssueKind::MissingAttachment => {
+                            ImportIssueKind::MissingAttachment
+                        }
+                        ex::ImportIssueKind::Unsupported => ImportIssueKind::Unsupported,
+                        ex::ImportIssueKind::AppLink => ImportIssueKind::AppLink,
                     },
                     path: i.path,
                     detail: i.detail,
@@ -130,6 +150,13 @@ pub fn export_formats(kind: ItemKind) -> Vec<ExportFormat> {
         .into_iter()
         .map(Into::into)
         .collect()
+}
+
+/// `evernote` for `.enex`, `onenote` for `.mht` and `.mhtml`, otherwise
+/// undefined.
+#[napi]
+pub fn app_export_source(name: String) -> Option<ImportSource> {
+    ex::app_export_source(&name).map(Into::into)
 }
 
 #[napi]
@@ -174,6 +201,16 @@ impl InkLibrary {
     pub fn import_folder(&self, source_path: String, parent: String) -> Result<ImportReport> {
         self.with(|lib| {
             lib.import_folder(Path::new(&source_path), &parent)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// An Evernote `.enex` or a OneNote `.mht` as a new folder of notes.
+    #[napi]
+    pub fn import_app_export(&self, path: String, parent: String) -> Result<ImportReport> {
+        self.with(|lib| {
+            lib.import_app_export(Path::new(&path), &parent)
                 .map(Into::into)
                 .map_err(to_js_error)
         })
