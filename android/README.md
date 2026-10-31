@@ -236,10 +236,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
 ## LAN and own cloud sync (M2b part 2)
 
 - Settings › Sync and devices with sync off is now "Choose how to sync" (flow 7): Inkstead Sync,
-  your own cloud (Google Drive, Dropbox), your own server (the M2b form) and Same Wi-Fi only.
+  your own cloud (Google Drive, OneDrive, Dropbox), your own server (the M2b form) and Same Wi-Fi only.
   Same Wi-Fi only calls `enableSync("lan", ...)`: no server, as in the QR payload `s=lan`.
-- With sync on, "How this library syncs" lists the server (reachable or not), Google Drive and
-  Dropbox with Connect and Disconnect, and Same Wi-Fi with an on/off switch and the devices
+- With sync on, "How this library syncs" lists the server (reachable or not), Google Drive,
+  OneDrive and Dropbox with Connect and Disconnect, and Same Wi-Fi with an on/off switch and the devices
   found nearby (`lanPeers`). The switch is kept per device in shared preferences and passed to
   `setLanEnabled` whenever a library opens. The status card in the sidebar and its details show
   the active transports (`SyncStatus.transports`).
@@ -263,12 +263,13 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
 
 ### OAuth client ids and Inkstead Sync
 
-The ids are not part of the source. Without them Google Drive and Dropbox show "Not configured in
-this build" and cannot be picked; Inkstead Sync does the same without an address. Set them in
+The ids are not part of the source. Without them Google Drive, OneDrive and Dropbox show "Not
+configured in this build" and cannot be picked; Inkstead Sync does the same without an address. Set them in
 `~/.gradle/gradle.properties` (or pass `-P...` to Gradle); they end up in `BuildConfig`:
 
 ```properties
 inkstead.googleDriveClientId=1234567890-abc.apps.googleusercontent.com
+inkstead.onedriveClientId=00000000-0000-0000-0000-000000000000
 inkstead.dropboxClientId=abcdefghijklmno
 inkstead.syncUrl=https://sync.example.org
 ```
@@ -277,6 +278,11 @@ inkstead.syncUrl=https://sync.example.org
   `org.inkstead.app` with the SHA-1 of your signing key, enable the Drive API, and add the
   `drive.file` and `drive.appdata` scopes to the consent screen. Android clients accept the
   package name as the redirect scheme (`org.inkstead.app:/oauth`).
+- OneDrive (M8): in the Microsoft Entra admin center register an app for accounts in any
+  directory and personal Microsoft accounts, add a "Mobile and desktop applications" platform
+  with the redirect URI `org.inkstead.app:/oauth` (no client secret), and add the delegated
+  Microsoft Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. The library
+  lives in OneDrive › Apps › Inkstead.
 - Dropbox: in the App Console make an app with "App folder" access, allow PKCE (no secret is
   used), and add `org.inkstead.app:/oauth` as a redirect URI.
 
@@ -295,11 +301,44 @@ inkstead.syncUrl=https://sync.example.org
   and the peer leaves the list when one device turns LAN sync off. Also check Wi-Fi with client
   isolation (nothing found, server sync keeps working) and whether Android 16 asks for a local
   network permission for this target SDK.
-- With client ids set: signing in to Google Drive and Dropbox in a Custom Tab returns to the
+- With client ids set: signing in to Google Drive, OneDrive and Dropbox in a Custom Tab returns to the
   app, the redirect is caught on Chrome and on a non-Chrome browser (Huawei), cancelling shows
   the core's message, and a second device joins through the same account.
 - Background polling with WorkManager (SYN-29) is not done yet: the cloud is only polled while
   the app is open.
+
+## Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22)
+
+The format and the calls are in `docs/formats/webdav-backup.md`. `backup/` holds the screen
+and its state (`BackupModel`), `src/nativebackup/kotlin/NativeBackup` adapts the bindings and is
+compiled only when they have `connectWebdav`, `backUpNow` and the rest; with an older native
+core Settings has no Backup row. The stub core has a made-up server in memory, so the screen
+can be tried without one.
+
+- Settings › Backup, not set up: server address, user name and app password, then Connect
+  (`connectWebdav`). The app password is kept only encrypted with an AES key from the Android
+  Keystore (`BackupPasswords`, the same `KeystoreSecrets` as the AI keys), under the library id;
+  never in the core, the preferences in plain text or the log. It is passed to every call that
+  reaches the server, always off the main thread.
+- Set up: the host and user, Back up now (`backUpNow`) with the last backup time and the last
+  error (the core's text without its "sync: " prefix, as for sync errors), Automatic backup
+  (Off, Every day, Every week; `setBackupSchedule`), Restore from a backup and Disconnect
+  (`disconnectWebdav`, which also removes the stored password).
+- Scheduled backups: when the app comes to the foreground (`AppSync`), and in a WorkManager job
+  every 12 hours on an unmetered network (`BackupWorker`). Both ask `backupDue()` before
+  `backUpNow`. The job is started or stopped with the schedule and checked again whenever the
+  app comes to the foreground, since a join or a restore can open another library.
+- Restore lists the backups on the server (`listBackups`), newest first, and after a confirm
+  unpacks the chosen one with `restoreWebdavBackup` into a new folder `files/Library-<time>`,
+  which then opens as the library (`InkRepository.openRestored`, the same switch as a join). The
+  previous library stays on disk; the restored one has no sync and no backup set up.
+
+### Check on the Mac (M8 backups)
+
+- Against a Nextcloud: connect with an app password, a backup over 10 MiB (chunked upload),
+  pruning after several days, and a refused password showing the server's message.
+- The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
+  data.
 
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 

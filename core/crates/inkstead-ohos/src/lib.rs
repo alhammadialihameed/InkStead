@@ -20,9 +20,11 @@ use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
 mod audio;
+mod backup;
 mod canvas;
 mod document;
 mod exchange;
+mod history;
 mod import;
 mod ink;
 mod inkblock;

@@ -4,13 +4,15 @@ import Foundation
 import UIKit
 
 /// Replaces the library on this device with one that comes from another
-/// device (pairing, SYN-06) or from the server (recovery code, SYN-08).
+/// device (pairing, SYN-06), from the server (recovery code, SYN-08) or from
+/// a backup (SYN-22).
 ///
 /// The library is the app's Documents folder. The core joins into an empty
 /// folder, so the current contents are first moved to "Earlier libraries" in
 /// Application Support. After the join, the visible items come back into the
 /// joined library in a folder "From this iPad", where they sync like any other
-/// item. The old `.inkstead` folder (its history and trash) stays in
+/// item. A restored backup is the whole library as it was, so nothing comes
+/// back into it. The old `.inkstead` folder (its history and trash) stays in
 /// Application Support and is never deleted by the app. If the join fails,
 /// everything is moved back.
 @MainActor
@@ -22,6 +24,8 @@ enum LibrarySwitch {
         case recovery(code: String, serverURL: String)
         /// Through the person's own cloud (SYN-29), after signing in there.
         case cloud(service: CloudService, redirectURL: String)
+        /// A backup on the WebDAV server, as a new library (SYN-22).
+        case backup(config: BackupConfig, password: String, name: String)
     }
 
     /// The items at the top of the library that would come along: everything
@@ -45,7 +49,12 @@ enum LibrarySwitch {
         }
         let root = LibraryStore.libraryURL
         let rootPath = root.path(percentEncoded: false)
-        let keep = Set(localItems(in: store).map(\.fileName))
+        let keep: Set<String>
+        if case .backup = source {
+            keep = []
+        } else {
+            keep = Set(localItems(in: store).map(\.fileName))
+        }
 
         store.backend?.pauseSync()
         store.isSwitchingLibrary = true
@@ -96,6 +105,10 @@ enum LibrarySwitch {
                 try CoreBridge.startJoinFromCloud(service, redirectURL: redirectURL, path: path, deviceName: deviceName)
             }.value
             return try await finishJoin(pending, waiting: waiting)
+        case .backup(let config, let password, let name):
+            return try await Task.detached(priority: .userInitiated) {
+                try UncheckedSendable(CoreBridge.restoreBackup(config, password: password, name: name, path: path))
+            }.value.value
         }
     }
 

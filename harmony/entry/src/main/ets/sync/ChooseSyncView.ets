@@ -23,8 +23,8 @@ function defaultProvider(): string {
 
 /**
  * "Choose how to sync" (flow 7, style A), shown in Sync and devices while sync is off: Inkstead
- * Sync (not offered yet), your own cloud (Dropbox, Google Drive), your own server, or the same
- * Wi-Fi only. The choice opens its details below the cards and one button starts it.
+ * Sync (not offered yet), your own cloud (OneDrive, Dropbox, Google Drive), your own server, or
+ * the same Wi-Fi only. The choice opens its details below the cards and one button starts it.
  * SyncSettingsView takes over once sync is on (and shows the recovery code).
  */
 @Component

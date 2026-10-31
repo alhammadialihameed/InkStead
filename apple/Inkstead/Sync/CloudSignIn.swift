@@ -20,7 +20,7 @@ enum CloudSignInError: LocalizedError {
     }
 }
 
-/// Signs in to Google Drive or Dropbox (SYN-29). The core makes the sign-in
+/// Signs in to Google Drive, OneDrive or Dropbox (SYN-29). The core makes the sign-in
 /// URL with PKCE and later exchanges the code; this only shows the
 /// provider's page in a system browser sheet, which never shares its cookies
 /// or the password with the app, and hands back the redirect.

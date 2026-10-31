@@ -253,7 +253,7 @@ export class SyncCenter {
 
   // Your own cloud (SYN-29)
 
-  /** The library can sync through Google Drive or Dropbox. */
+  /** The library can sync through OneDrive, Dropbox or Google Drive. */
   static hasCloud(): boolean {
     return SyncCenter.lib !== undefined && libraryHasCloud(SyncCenter.lib);
   }

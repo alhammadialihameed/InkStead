@@ -1,0 +1,140 @@
+{
+  "string": [
+    {
+      "name": "settings_backup_group",
+      "value": "Back-up en export"
+    },
+    {
+      "name": "backup_title",
+      "value": "Back-up"
+    },
+    {
+      "name": "backup_needs_core",
+      "value": "Deze versie van de kern kan nog geen back-ups maken."
+    },
+    {
+      "name": "backup_intro",
+      "value": "Maak een back-up van deze bibliotheek op je eigen WebDAV-server of Nextcloud. Elke back-up is één .zip met je notities en hun geschiedenis."
+    },
+    {
+      "name": "backup_server_label",
+      "value": "Serveradres"
+    },
+    {
+      "name": "backup_user_label",
+      "value": "Gebruikersnaam"
+    },
+    {
+      "name": "backup_password_label",
+      "value": "App-wachtwoord"
+    },
+    {
+      "name": "backup_password_footer",
+      "value": "Maak in Nextcloud een app-wachtwoord aan onder Instellingen › Beveiliging. Het blijft versleuteld op deze tablet."
+    },
+    {
+      "name": "backup_connect",
+      "value": "Verbinden"
+    },
+    {
+      "name": "backup_connecting",
+      "value": "Verbinden…"
+    },
+    {
+      "name": "backup_password_missing",
+      "value": "Het app-wachtwoord staat niet op deze tablet. Ontkoppel en verbind opnieuw."
+    },
+    {
+      "name": "backup_password_not_kept",
+      "value": "Het app-wachtwoord kon niet op deze tablet worden bewaard. Probeer het opnieuw."
+    },
+    {
+      "name": "backup_server_section",
+      "value": "Server"
+    },
+    {
+      "name": "backup_now",
+      "value": "Nu back-up maken"
+    },
+    {
+      "name": "backup_running",
+      "value": "Back-up maken…"
+    },
+    {
+      "name": "backup_last",
+      "value": "Laatste back-up: %s"
+    },
+    {
+      "name": "backup_none_yet",
+      "value": "Nog geen back-up"
+    },
+    {
+      "name": "backup_automatic",
+      "value": "Automatische back-up"
+    },
+    {
+      "name": "backup_off",
+      "value": "Uit"
+    },
+    {
+      "name": "backup_daily",
+      "value": "Elke dag"
+    },
+    {
+      "name": "backup_weekly",
+      "value": "Elke week"
+    },
+    {
+      "name": "backup_keeps",
+      "value": "Bewaart de laatste 7 dagelijkse, 4 wekelijkse en 12 maandelijkse back-ups."
+    },
+    {
+      "name": "backup_restore_section",
+      "value": "Terugzetten"
+    },
+    {
+      "name": "backup_restore_entry",
+      "value": "Terugzetten vanaf een back-up"
+    },
+    {
+      "name": "backup_list_empty",
+      "value": "Nog geen back-ups op de server."
+    },
+    {
+      "name": "backup_list_failed",
+      "value": "Kan de back-ups niet ophalen: %s"
+    },
+    {
+      "name": "backup_restore_title",
+      "value": "Deze back-up terugzetten?"
+    },
+    {
+      "name": "backup_restore_body",
+      "value": "Hij opent als nieuwe bibliotheek. De bibliotheek op deze tablet wordt opzijgezet, net als wanneer je een andere bibliotheek koppelt."
+    },
+    {
+      "name": "backup_restore_button",
+      "value": "Terugzetten"
+    },
+    {
+      "name": "backup_restored_toast",
+      "value": "%s is teruggezet."
+    },
+    {
+      "name": "backup_restore_failed",
+      "value": "Terugzetten lukte niet: %s"
+    },
+    {
+      "name": "backup_disconnect",
+      "value": "Ontkoppelen"
+    },
+    {
+      "name": "backup_disconnect_title",
+      "value": "Ontkoppelen van de server?"
+    },
+    {
+      "name": "backup_disconnect_body",
+      "value": "De back-ups erop blijven staan."
+    }
+  ]
+}

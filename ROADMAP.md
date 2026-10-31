@@ -113,10 +113,17 @@ panel is read-only.
 
 ## M8: Backup, export and collaboration
 
-- [ ] WebDAV and Nextcloud backup
-- [ ] Free sync through OneDrive, and iCloud for Apple-only libraries
+- [x] WebDAV and Nextcloud backup: Back up now, a daily or weekly schedule and restoring as a new library, with
+  the app password in the Keychain, Keystore or Asset Store. Tested against an in-test server that answers like
+  Nextcloud. Still to do: folder sync over WebDAV, encrypted backups (`age`), Nextcloud Login Flow v2, background
+  backups on HarmonyOS, and the HarmonyOS screens on a device.
+- [ ] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
+  tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
+  Google Drive and Dropbox. iCloud is still to do.
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
-- [ ] Version history per note
+- [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
+  with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
+  annotations are still to do.
 - [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
   core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
   its tests but hasn't run on a device.

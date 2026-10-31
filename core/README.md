@@ -150,7 +150,7 @@ Records and enums: `SyncState` (`off`, `connecting`, `online`, `offline`, `error
 
 ## API added in M2b part 2 (LAN and cloud sync)
 
-Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`), `CloudProvider` (`googledrive`, `dropbox`), `CloudAuthRequest` (`url`, `state`), `LanPeer` (`device_id`, `name`, `connected`). `SyncStatus` gains `transports` (connected now) and `lan_peers`. Callback interface `LanAdapter` with `start_advertising(service_name, port, txt)`, `stop_advertising()`, `start_browsing()`, `stop_browsing()` (in ArkTS a plain object with these four methods; `txt` is a plain object). Service type `_inkstead._tcp`.
+Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`, `onedrive`), `CloudProvider` (`googledrive`, `dropbox`, `onedrive`; OneDrive from M8), `CloudAuthRequest` (`url`, `state`), `LanPeer` (`device_id`, `name`, `connected`). `SyncStatus` gains `transports` (connected now) and `lan_peers`. Callback interface `LanAdapter` with `start_advertising(service_name, port, txt)`, `stop_advertising()`, `start_browsing()`, `stop_browsing()` (in ArkTS a plain object with these four methods; `txt` is a plain object). Service type `_inkstead._tcp`.
 
 | Call | What it does |
 |---|---|
@@ -173,6 +173,7 @@ The core has no client ids built in; the apps pass them to `cloud_auth_start`, `
 
 - **Google Drive**: a Google Cloud project with the Drive API on, the scope `https://www.googleapis.com/auth/drive.appdata` on the consent screen, and an OAuth client per app (iOS: bundle id; Android: package name and signing certificate SHA-1; HarmonyOS: an installed-app client with a custom-scheme redirect).
 - **Dropbox**: an app in the Dropbox App Console with "Scoped access" and "App folder", the permissions `files.content.read` and `files.content.write`, and each app's redirect URI added. PKCE needs no app secret.
+- **OneDrive**: an app registration in Microsoft Entra for personal and work or school accounts, a "Mobile and desktop applications" platform with each app's redirect URI, and the delegated Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. No secret.
 
 Each app keeps its ids in its build settings (see the app's README); they are not secrets, but forks must use their own.
 
@@ -350,6 +351,21 @@ Not built in yet: the local model. llama.cpp (through `llama-cpp-2`) needs a C++
 
 HarmonyOS: the same API with string values for the enums. `AiPlan.run(decision, onText)`, `AiChat.prepare(question, scope, path, key)`, `testConnection` and `updateIndex` return Promises; failures throw an `Error` whose message is `<kind>|<detail>`. See `crates/inkstead-ohos/index.d.ts`.
 
+## API added in M8 (version history)
+
+ORG-12. Format: [version-history.md](../docs/formats/version-history.md). Versions of Markdown and text notes are saved by the core while a note opened through `open_note` is edited and saved; the apps only call `checkpoint_note` when a note closes.
+
+| Call | What it does |
+|---|---|
+| `note_versions(path)` | `NoteVersion`s, newest first: id, time, device id and name, `this_device`, `reason` (`First`, `Edited`, `BeforeChange`, `Restored`, `External`), name, `restored_from_ms`, length. |
+| `version_text(path, version)` | The text of a version, for the preview. |
+| `version_changes(path, version)` | `DiffSpan`s (`Same`, `Added`, `Removed`) against the version before it, word by word. |
+| `restore_version(path, version)` | Makes the note's text that of the version, as a normal edit that syncs and can be undone. An open editor reads the note's text again. |
+| `name_version(path, version, name)` | Names a version; an empty name clears it. Named versions are never pruned. |
+| `checkpoint_note(path)` | Saves a version if the note changed since the newest one. True when it did. |
+
+HarmonyOS: the same calls in camelCase, with string values for the enums (`'before-change'`, `'added'`, ...). See `crates/inkstead-ohos/index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
@@ -429,3 +445,17 @@ Not yet in M2: restoring deleted pages, notebook-wide undo, and the JSON Schemas
 - The manifest: stable item ids for every folder, notebook, note and file; the folder is written from it, and changes made outside Inkstead are read back (renames and moves keep the id, notes merge three ways).
 - Packs and compaction of the per-device log.
 - Live, end-to-end encrypted sync through `inkstead-sync`: outbox, reconnects, offline merges, remote changes for open notes and pages, pairing, revoking with a new key, recovery codes, synced settings and pen box, handoff, status, and basic file blobs.
+
+## API added in M8 (WebDAV and Nextcloud backups, OneDrive)
+
+`CloudProvider` and `Transport` gain `onedrive` (Microsoft Graph, the app folder; see [cloud-sync.md](../docs/formats/cloud-sync.md)). Backups: [webdav-backup.md](../docs/formats/webdav-backup.md). Records and enums: `BackupSchedule` (`off`, `daily`, `weekly`), `BackupSettings` (`url`, `user`, `schedule`, `last_backup_ms`, `last_error`), `BackupEntry` (`name`, `library`, `size`, `created_ms`). The password is an argument to every call that reaches the server; the core never stores it. Those calls block (Promises in ArkTS).
+
+| Call | What it does |
+|---|---|
+| `webdav_check(url, user, password) -> String` | The WebDAV folder that answered (for Nextcloud the user's files folder). |
+| `InkLibrary.connect_webdav(url, user, password) -> BackupSettings` | Sets up the server for this library. |
+| `backup_settings()`, `set_backup_schedule(schedule)`, `disconnect_webdav()` | Read and change the setup; disconnecting keeps the backups. |
+| `backup_due() -> bool` | A scheduled backup should run now. |
+| `back_up_now(password) -> BackupEntry` | Makes a backup and prunes old ones (7 daily, 4 weekly, 12 monthly). |
+| `list_backups(password)`, `list_webdav_backups(url, user, password)` | Backups on the server, newest first. |
+| `restore_webdav_backup(url, user, password, name, target_dir) -> String` | Unpacks a backup into an empty folder as a new library; returns its name. |

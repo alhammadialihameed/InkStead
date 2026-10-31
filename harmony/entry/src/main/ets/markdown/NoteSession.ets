@@ -156,6 +156,19 @@ export class NoteSession {
     this.note = undefined;
   }
 
+  /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
+  reload(): void {
+    const note = this.note;
+    if (note === undefined) {
+      return;
+    }
+    try {
+      this.text = note.text();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'note text failed: %{public}s', errorText(e));
+    }
+  }
+
   private step(back: boolean): boolean {
     const note = this.note;
     if (note === undefined) {

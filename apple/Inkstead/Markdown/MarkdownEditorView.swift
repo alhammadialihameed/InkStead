@@ -144,6 +144,8 @@ struct MarkdownEditorView: View {
     @State private var aiSheet: AISheet?
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
+    // M8: version history (ORG-12).
+    @State private var showsHistory = false
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -159,6 +161,7 @@ struct MarkdownEditorView: View {
                 onDelete: deleteNote,
                 onPresent: { model.saveNow(); presenting = true },
                 onTemplate: { showsTemplates = true },
+                onHistory: { model.saveNow(); showsHistory = true },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
@@ -270,6 +273,14 @@ struct MarkdownEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
+        .sheet(isPresented: $showsHistory) {
+            VersionHistorySheet(library: model.library, path: model.path) { version in
+                model.takeRestoredText()
+                store.show(HL.tr("Restored the version from \(version.time.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"), undo: { model.undo() })
+            }
+            .presentationSizing(.page)
+            .inkThemed()
+        }
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, insertInEditor: insertSummary, onOpen: openSource)
                 .environment(store)
@@ -277,6 +288,7 @@ struct MarkdownEditorView: View {
         }
         .onDisappear {
             model.saveNow()
+            model.checkpoint()
             store.nameFromHeading(model.path)
         }
         .onChange(of: store.remoteDocument) { _, change in
@@ -521,6 +533,8 @@ private struct MarkdownTitleBar: View {
     let onDelete: () -> Void
     let onPresent: () -> Void
     let onTemplate: () -> Void
+    // M8
+    let onHistory: () -> Void
     // M5
     let aiService: AIService?
     let onSummarize: () -> Void
@@ -602,6 +616,10 @@ private struct MarkdownTitleBar: View {
                 Divider()
                 Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
                 Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                Button { onHistory() } label: {
+                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("markdown.history")
                 if aiService?.isOn == true {
                     Divider()
                     Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }

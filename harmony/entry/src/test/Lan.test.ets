@@ -3,11 +3,14 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { DeviceInfo, LanAdapter, LibraryChange } from 'libinkstead_ohos.so';
 import { StubLibrary } from '../main/ets/core/StubCore';
+import { BuildConfig } from '../main/ets/common/BuildConfig';
 import {
+  CloudOption,
   cloudOption,
   cloudOptions,
   isOAuthRedirect,
   normTransport,
+  providerName,
   queryParam,
   transportsFrom,
   TxtEntry,
@@ -45,8 +48,11 @@ export default function lanTest() {
       expect(normTransport('GoogleDrive')).assertEqual('googledrive');
       expect(normTransport('google_drive')).assertEqual('googledrive');
       expect(normTransport('Lan')).assertEqual('lan');
-      expect(normTransport('onedrive')).assertEqual('');
+      expect(normTransport('OneDrive')).assertEqual('onedrive');
+      expect(normTransport('one_drive')).assertEqual('onedrive');
+      expect(normTransport('icloud')).assertEqual('');
       expect(transportsFrom(['dropbox', 'lan', 'server', 'lan']).join(',')).assertEqual('server,lan,dropbox');
+      expect(transportsFrom(['googledrive', 'onedrive', 'dropbox']).join(',')).assertEqual('onedrive,dropbox,googledrive');
       expect(transportsFrom(undefined).length).assertEqual(0);
     });
 
@@ -85,11 +91,22 @@ export default function lanTest() {
       expect(queryParam('org.inkstead.app:/oauth?code=1', 'state')).assertEqual('');
     });
 
-    it('listsDropboxFirst', 0, () => {
+    it('listsOneDriveAndDropboxBeforeGoogleDrive', 0, () => {
       const options = cloudOptions();
-      expect(options[0].provider).assertEqual('dropbox');
-      expect(options[1].name).assertEqual('Google Drive');
+      expect(options.map((o: CloudOption) => `${o.provider}`).join(',')).assertEqual('onedrive,dropbox,googledrive');
+      expect(options[0].name).assertEqual('OneDrive');
+      expect(options[2].name).assertEqual('Google Drive');
       expect(cloudOption('GoogleDrive')?.provider).assertEqual('googledrive');
+      expect(cloudOption('OneDrive')?.provider).assertEqual('onedrive');
+      expect(providerName('onedrive')).assertEqual('OneDrive');
+    });
+
+    it('leavesOneDriveOffWithoutAClientId', 0, () => {
+      const o = cloudOption('onedrive');
+      expect(o !== undefined).assertTrue();
+      expect(o?.configured()).assertEqual(BuildConfig.ONEDRIVE_CLIENT_ID.trim().length > 0);
+      expect(new CloudOption('onedrive', 'OneDrive', '  ').configured()).assertFalse();
+      expect(new CloudOption('onedrive', 'OneDrive', 'abc').configured()).assertTrue();
     });
   });
 
@@ -152,6 +169,17 @@ export default function lanTest() {
       expect(v.uses('dropbox')).assertTrue();
       lib.disableCloudSync('dropbox');
       expect(SyncView.from(lib.syncStatus()).uses('dropbox')).assertFalse();
+    });
+
+    it('connectsOneDriveWithoutANetwork', 0, () => {
+      const lib = new StubLibrary();
+      const request = lib.cloudAuthStart('onedrive', 'client', 'org.inkstead.app:/oauth');
+      lib.cloudAuthFinish(`org.inkstead.app:/oauth?code=1&state=${request.state}`, 'Tablet', 'harmonyos');
+      const v = SyncView.from(lib.syncStatus());
+      expect(v.uses('onedrive')).assertTrue();
+      expect(v.transports.join(',')).assertEqual('onedrive');
+      lib.disableCloudSync('onedrive');
+      expect(SyncView.from(lib.syncStatus()).uses('onedrive')).assertFalse();
     });
   });
 }

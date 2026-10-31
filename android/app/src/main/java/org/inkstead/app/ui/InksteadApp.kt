@@ -204,6 +204,8 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
     // Settings › Sync and devices: null when closed, else the page; "add" opens Add a device.
     var syncCode by rememberSaveable { mutableStateOf<String?>(null) }
+    // Settings › Backup (M8).
+    var showBackup by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
@@ -385,7 +387,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = { docCode = null; go(it) })
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = doc == null && !showSettings && !showBackup && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -404,7 +406,7 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -430,12 +432,26 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
         )
         return
     }
+    if (showBackup) {
+        org.inkstead.app.backup.BackupScreen(
+            repository = repository,
+            onBack = { showBackup = false },
+            onLibraryChanged = {
+                showBackup = false
+                showSettings = false
+                docCode = null
+                go(Place.AllNotes)
+            },
+        )
+        return
+    }
     if (showSettings) {
         SettingsScreen(
             settings = settings,
             coreVersion = coreVersion(),
             onBack = { showSettings = false },
             onOpenSync = { syncCode = SyncPage.Main.name },
+            onOpenBackup = { showBackup = true },
         )
         return
     }

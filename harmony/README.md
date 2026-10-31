@@ -53,8 +53,8 @@ M2b adds live sync through an inkstead-sync server (flow 7, style A):
 M2b part 2 adds LAN sync and free sync through your own cloud (flow 7, style A):
 
 - "Choose how to sync" replaces the server form while sync is off: Inkstead Sync (shown, not
-  offered yet), your own cloud (Dropbox, then Google Drive), your own server, or the same Wi-Fi
-  only. A provider without an OAuth client id in this build is shown disabled with "Not
+  offered yet), your own cloud (OneDrive, Dropbox, then Google Drive; OneDrive since M8), your
+  own server, or the same Wi-Fi only. A provider without an OAuth client id in this build is shown disabled with "Not
   configured in this build".
 - LAN sync (SYN-09): `core/LanMdns.ets` is the core's `LanAdapter` on `@ohos.net.mdns`. It
   advertises `_inkstead._tcp` with the port and TXT record the core gives it (only the
@@ -147,6 +147,10 @@ entry/
       AiSettingsSection.ets           Settings › Speech and AI, with the log sheet
       AiDevice.ets                    the library's assistant, API keys in the Asset Store
       AiModel.ets                     failures, insert position, right to left, sources (pure, tested)
+    backup/                         Settings › Backup to WebDAV or Nextcloud (M8):
+      BackupSettingsView.ets          the page: connect, back up now, schedule, restore, disconnect
+      BackupCenter.ets                core calls, app passwords in the Asset Store, scheduled backups
+      BackupModel.ets                 settings, error text, server line, schedules (pure, tested)
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
   src/test/                       local unit tests (hypium)
@@ -198,17 +202,22 @@ checked with `typeof` like the other APIs, so a core without them hides the swit
 "This build of the core cannot sync through a cloud yet". The `LanAdapter` handed to the core is
 an object with the four methods of the contract, called on the UI thread. Transport and provider
 names are normalized like item kinds (`GoogleDrive`, `google_drive` and `googledrive` are the
-same); the app passes providers as `'googledrive'` and `'dropbox'`. `cloudAuthFinish` may return
+same); the app passes providers as `'onedrive'`, `'dropbox'` and `'googledrive'`. `cloudAuthFinish` may return
 the status or a Promise of it. "Same Wi-Fi only" turns sync on with `enableSync('', name,
 'harmonyos')` and LAN on. The stub fakes one tablet nearby once an adapter is set (it never
 puts anything on the real network) and finishes a cloud sign-in without a network.
 
 ## Sync through your own cloud: OAuth client ids
 
-The client ids are not in the repository. Until they are set, both providers show "Not
+The client ids are not in the repository. Until they are set, the providers show "Not
 configured in this build". To set them, edit `entry/src/main/ets/common/BuildConfig.ets`
 (keep your changes out of commits, or patch the file in the release pipeline):
 
+- OneDrive: in the Microsoft Entra admin center (App registrations) register an app for
+  "personal Microsoft accounts" (or any account type), add the public client redirect URI
+  `org.inkstead.app:/oauth` under "Mobile and desktop applications", add the delegated Microsoft
+  Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`, and put the application
+  (client) id in `ONEDRIVE_CLIENT_ID`. No client secret is used (PKCE).
 - Dropbox: create an app at dropbox.com/developers with the "App folder" access type, add
   `org.inkstead.app:/oauth` as a redirect URI, allow PKCE (no app secret is used), and put the
   app key in `DROPBOX_CLIENT_ID`.
@@ -368,7 +377,7 @@ Check:
    is sync or async.
 3. Two devices on the same Wi-Fi find each other (the services show in `hdc shell` logs with the
    `lan:` prefix), with and without a server, and the peer appears under "Ways to sync".
-4. The browser opens for Dropbox and Google Drive, and the redirect comes back to the app both
+4. The browser opens for OneDrive, Dropbox and Google Drive, and the redirect comes back to the app both
    when it is running (`onNewWant`) and after it was closed (`onCreate`, the sign-in is then lost
    and has to start again).
 5. Joining through a cloud on a second tablet, with the approval on the first.
@@ -567,3 +576,34 @@ in both editors, the Asset Store calls (`asset.addSync`, `querySync`, `removeSyn
 `Tag.ALIAS`, `Tag.SECRET`, `Accessibility.DEVICE_FIRST_UNLOCKED`, `SyncType.THIS_DEVICE`), the
 `onText` callback of `AiPlan.run` updating the sheet while text streams, and that the napi names
 match the M5 AI block of `index.d.ts`.
+
+## Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22)
+
+The `backup/` folder, Settings › Backup (under "Backup and export"). The core does the work
+(`docs/formats/webdav-backup.md`); the calls come from the "M8" blocks of `index.d.ts` and are
+checked with `typeof`, so a core without them shows "This build of the core cannot make backups
+yet".
+
+- Not set up: server address, user name and app password; Connect calls `connectWebdav`. The
+  core keeps the address and the user; `BackupPasswords` keeps the app password in the Asset
+  Store under `backup-webdav-<library id>` (`DEVICE_FIRST_UNLOCKED`, this device only), never in
+  a file or a log, and hands it to each call.
+- Set up: the server and user, "Back up now" (`backUpNow`) with the last backup time and the
+  last error, the automatic backup picker (Off, Every day, Every week; `setBackupSchedule`),
+  Restore and Disconnect. Disconnect calls `disconnectWebdav` and removes the password; the
+  backups on the server stay.
+- Scheduled backups run only while the app is open: on start and whenever it comes back to the
+  foreground, Index asks `backupDue()` and then calls `backUpNow`. There is no WorkScheduler
+  extension for it yet.
+- Restore lists the backups (`listBackups`, newest first). After the confirmation,
+  `restoreInkBackup` in `CoreBridge.ets` unpacks the backup into a new folder under
+  `filesDir/libraries/` with `restoreWebdavBackup`, opens it and makes it the app's library the
+  same way as a join; the library that was open stays in its folder.
+- Errors from the core start with "sync: "; the page shows the message without it.
+- The stub keeps a pretend server in memory; the password `wrong` is refused, so the error text
+  can be tried out.
+- Strings: `resources/{base,nl,ar}/element/string_backup.json`.
+- Tests: the Backup suite (error text, schedules, the server line, the settings record, the
+  stub's backups) and the OneDrive cases in the Lan suite.
+- Not checked on a device yet: the page in light and dark, Arabic and Dutch, a real Nextcloud,
+  restoring a large backup and switching to it.

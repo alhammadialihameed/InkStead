@@ -215,6 +215,19 @@ export interface InkLibrary {
   cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): SyncStatus | Promise<SyncStatus>;
   disableCloudSync(provider: CloudProvider): void;
 
+  // M8: WebDAV and Nextcloud backups
+  backupSettings(): BackupSettings;
+  /** Checks the sign-in, makes the Inkstead folder, keeps the address and user (not the password). */
+  connectWebdav(url: string, user: string, password: string): Promise<BackupSettings>;
+  /** Forgets the server; the backups on it stay. */
+  disconnectWebdav(): void;
+  setBackupSchedule(schedule: BackupSchedule): void;
+  /** A scheduled backup should run now. */
+  backupDue(): boolean;
+  backUpNow(password: string): Promise<BackupEntry>;
+  /** Backups on the server, newest first. */
+  listBackups(password: string): Promise<BackupEntry[]>;
+
   // M3: PDF and EPUB
   /** A PDF or EPUB in the library, by its library path. */
   openDocument(path: string): InkDocument;
@@ -248,9 +261,9 @@ export interface InkLibrary {
 // M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
 // 'googledrive', and 'google_drive' or 'GoogleDrive' are read the same way).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
 
-export type CloudProvider = 'googledrive' | 'dropbox';
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface LanPeer {
   deviceId: string;
@@ -576,6 +589,38 @@ export const cloudAuthStartForJoin: (provider: CloudProvider, clientId: string,
  */
 export const startJoinFromCloud: (provider: CloudProvider, clientId: string, redirectUrl: string,
   targetDir: string, appDataDir: string, deviceName: string, platform: string) => Promise<JoinPending>;
+
+// M8: backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22). The app keeps the
+// app password in the Asset Store and passes it to each call; the core never stores it.
+
+export type BackupSchedule = 'off' | 'daily' | 'weekly';
+
+export interface BackupSettings {
+  /** The WebDAV folder; empty when no server is set up. */
+  url: string;
+  user: string;
+  schedule: BackupSchedule;
+  /** Unix milliseconds; 0 for never. */
+  lastBackupMs: number;
+  /** Why the last attempt failed; empty after a success. */
+  lastError: string;
+}
+
+export interface BackupEntry {
+  /** Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip (UTC). */
+  name: string;
+  library: string;
+  size: number;
+  createdMs: number;
+}
+
+/** Checks a WebDAV or Nextcloud address and sign-in; resolves to the WebDAV folder that answered. */
+export const webdavCheck: (url: string, user: string, password: string) => Promise<string>;
+/** Every backup on the server, newest first. */
+export const listWebdavBackups: (url: string, user: string, password: string) => Promise<BackupEntry[]>;
+/** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
+export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
+  targetDir: string) => Promise<string>;
 
 // M3: PDF and EPUB. Positions are PDF points with the origin at the top left of the visible page
 // (CropBox after /Rotate), y down. napi string enums are lowercase like ItemKind; the app
@@ -2290,3 +2335,43 @@ export interface InkLibrary {
 export const aiEstimateTokens: (text: string) => number;
 export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
 // --- end M5 AI ---
+
+// --- M8 version history (ORG-12) ---
+export type VersionReason = 'first' | 'edited' | 'before-change' | 'restored' | 'external';
+
+export interface NoteVersion {
+  id: string;
+  timeMs: number;
+  deviceId: string;
+  /** The device's sync name; empty when it had none. */
+  deviceName: string;
+  thisDevice: boolean;
+  reason: VersionReason;
+  name: string | null;
+  /** For a restore: the time of the version brought back. */
+  restoredFromMs: number | null;
+  /** Length of the text in UTF-16 code units. */
+  length: number;
+}
+
+export type DiffKind = 'same' | 'added' | 'removed';
+
+export interface DiffSpan {
+  kind: DiffKind;
+  text: string;
+}
+
+export interface InkLibrary {
+  /** Newest first. */
+  noteVersions(path: string): NoteVersion[];
+  versionText(path: string, version: string): string;
+  /** What changed against the version before it, word by word. */
+  versionChanges(path: string, version: string): DiffSpan[];
+  /** A normal edit that syncs and can be undone; an open editor reads the text again. */
+  restoreVersion(path: string, version: string): void;
+  /** An empty name clears it. Named versions are never pruned. */
+  nameVersion(path: string, version: string, name: string): void;
+  /** Call when a note is closed. True when a version was saved. */
+  checkpointNote(path: string): boolean;
+}
+// --- end M8 version history ---

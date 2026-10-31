@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sync without a server (M2b part 2): devices on the same network
-//! (SYN-09) and the person's own Google Drive or Dropbox (SYN-29).
-//! `cloud_auth_finish` and `start_join_from_cloud` wait for the network:
-//! call them off the main thread.
+//! (SYN-09) and the person's own Google Drive, Dropbox or OneDrive
+//! (SYN-29). `cloud_auth_finish` and `start_join_from_cloud` wait for the
+//! network: call them off the main thread.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -20,6 +20,7 @@ pub enum Transport {
     Lan,
     GoogleDrive,
     Dropbox,
+    OneDrive,
 }
 
 impl From<core::Transport> for Transport {
@@ -29,6 +30,7 @@ impl From<core::Transport> for Transport {
             core::Transport::Lan => Transport::Lan,
             core::Transport::GoogleDrive => Transport::GoogleDrive,
             core::Transport::Dropbox => Transport::Dropbox,
+            core::Transport::OneDrive => Transport::OneDrive,
         }
     }
 }
@@ -37,6 +39,7 @@ impl From<core::Transport> for Transport {
 pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
+    OneDrive,
 }
 
 impl From<CloudProvider> for core::CloudProvider {
@@ -44,6 +47,7 @@ impl From<CloudProvider> for core::CloudProvider {
         match p {
             CloudProvider::GoogleDrive => core::CloudProvider::GoogleDrive,
             CloudProvider::Dropbox => core::CloudProvider::Dropbox,
+            CloudProvider::OneDrive => core::CloudProvider::OneDrive,
         }
     }
 }

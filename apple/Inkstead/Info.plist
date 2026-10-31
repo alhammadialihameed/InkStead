@@ -34,16 +34,19 @@
 			</array>
 		</dict>
 	</array>
-	<!-- M6: tops up the scheduled task reminders (LRN-02). -->
+	<!-- M6: tops up the scheduled task reminders (LRN-02). M8: scheduled backups (SYN-19). -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>org.inkstead.app.reminders</string>
+		<string>org.inkstead.app.backup</string>
 	</array>
-	<!-- fetch: task reminders (M6). audio: a recording keeps going with the screen off (AUD-04). -->
+	<!-- fetch: task reminders (M6). audio: a recording keeps going with the screen off (AUD-04).
+	     processing: scheduled backups (M8). -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
 		<string>audio</string>
+		<string>processing</string>
 	</array>
 	<!-- Own cloud sync (SYN-29). Filled from build settings, empty by default; see README. -->
 	<key>InksteadGoogleClientID</key>
@@ -54,5 +57,9 @@
 	<string>$(INKSTEAD_DROPBOX_APP_KEY)</string>
 	<key>InksteadDropboxRedirectURI</key>
 	<string>$(INKSTEAD_DROPBOX_REDIRECT_URI)</string>
+	<key>InksteadOneDriveClientID</key>
+	<string>$(INKSTEAD_ONEDRIVE_CLIENT_ID)</string>
+	<key>InksteadOneDriveRedirectURI</key>
+	<string>$(INKSTEAD_ONEDRIVE_REDIRECT_URI)</string>
 </dict>
 </plist>

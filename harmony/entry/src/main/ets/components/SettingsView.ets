@@ -63,7 +63,10 @@ const LANGUAGES: Choice[] = [
   new Choice('ar', '\u0627\u0644\u0639\u0631\u0628\u064A\u0629')
 ];
 
-/** Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices, and About. */
+/**
+ * Settings: Appearance (theme, pages in dark theme), language, Markdown, Sync and devices,
+ * Backup, and About.
+ */
 @Component
 export struct SettingsView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
@@ -74,6 +77,8 @@ export struct SettingsView {
   onBack: () => void = () => {
   };
   onOpenSync: () => void = () => {
+  };
+  onOpenBackup: () => void = () => {
   };
   private core: CoreVersion = coreVersion();
   private appVersion: string = readAppVersion();
@@ -165,6 +170,27 @@ export struct SettingsView {
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
           .margin({ top: Spacing.s6 })
+
+          // M8: backups to WebDAV and Nextcloud (SYN-19, SYN-22).
+          this.groupTitle($r('app.string.settings_backup_group'))
+          Column() {
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
+              Text($r('app.string.backup_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenBackup())
+            .id('settingsBackup')
+          }
+          .width('100%')
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
 
           Text($r('app.string.settings_about'))
             .fontSize(TypeSize.footnote)

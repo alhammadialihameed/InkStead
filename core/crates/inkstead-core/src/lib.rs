@@ -11,6 +11,7 @@
 pub mod ai;
 pub mod assets;
 pub mod audio;
+pub mod backup;
 pub mod bases;
 pub mod book;
 pub mod cache;
@@ -26,6 +27,7 @@ pub mod edit;
 pub mod epub;
 pub mod error;
 pub mod exchange;
+pub mod history;
 pub mod hlc;
 pub mod ids;
 pub mod ignore;
@@ -70,12 +72,17 @@ pub mod tree;
 mod util;
 pub mod whiteboard;
 
+pub use backup::{
+    BackupEntry, BackupSchedule, BackupSettings, list_webdav_backups, restore_webdav_backup,
+    set_webdav_chunk_for_test, webdav_check,
+};
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use doc::note::Note;
 pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;
 pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};
+pub use history::{DiffKind, DiffSpan, NoteVersion, VersionReason};
 pub use ids::{DeviceId, ItemId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
 pub use index::api::{IndexStatus, LinkRef, SearchHit, TagCount};
 pub use ink::inkj::InkjFile;

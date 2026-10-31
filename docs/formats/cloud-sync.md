@@ -1,6 +1,6 @@
 # Cloud folder sync, version 1
 
-How a library syncs through the person's own Google Drive or Dropbox (SYN-29), as written in `core/crates/inkstead-core/src/sync/cloud/`. The provider is a dumb mailbox: devices put encrypted files in the app's own folder and read the others'. Nothing in it is readable without the library key; the provider sees file sizes, times and the hex ids below. A library can use a server, the LAN and one or both providers at once; what the transports share is in [sync-client.md](sync-client.md#transports-syn-09-syn-29).
+How a library syncs through the person's own Google Drive, Dropbox or OneDrive (SYN-29), as written in `core/crates/inkstead-core/src/sync/cloud/`. The provider is a dumb mailbox: devices put encrypted files in the app's own folder and read the others'. Nothing in it is readable without the library key; the provider sees file sizes, times and the hex ids below. A library can use a server, the LAN and one or both providers at once; what the transports share is in [sync-client.md](sync-client.md#transports-syn-09-syn-29).
 
 ## Signing in
 
@@ -9,6 +9,7 @@ OAuth 2 with PKCE (S256) and the app's own client id; there is no client secret 
 1. `cloud_auth_start(provider, client_id, redirect_uri)` on a library (or `cloud_auth_start_for_join` on a new device) returns `{url, state}`. The app opens `url` in the system browser or an auth session.
    - Google Drive: scope `https://www.googleapis.com/auth/drive.appdata` (the hidden app data folder only), `access_type=offline`, `prompt=consent`.
    - Dropbox: an app with the "App folder" access type, `token_access_type=offline`.
+   - OneDrive: Microsoft Graph through the `common` tenant (personal, work and school accounts), scope `Files.ReadWrite.AppFolder offline_access` (the app folder `Apps/Inkstead` only).
 2. The provider sends the person to `redirect_uri?code=...&state=...`. The app passes that whole URL to `cloud_auth_finish(redirect_url, device_name, platform)` (or `start_join_from_cloud`). The core exchanges the code with the verifier, keeps the access and refresh tokens, and refreshes them itself (before expiry and once on a `401`).
 
 A sign-in waits at most 30 minutes and works once. An empty client id fails with "... is not configured in this build".
@@ -19,14 +20,14 @@ The accounts live in `cloud.json` next to `sync.json` (mode 0600):
 
 | Field | Meaning |
 |---|---|
-| `accounts[].provider` | `google_drive` or `dropbox` |
+| `accounts[].provider` | `google_drive`, `dropbox` or `onedrive` |
 | `accounts[].client_id`, `redirect_uri` | as signed in |
 | `accounts[].endpoints` | the provider's URLs (a test can point them at a fake) |
 | `accounts[].tokens` | `access_token`, `refresh_token`, `expires_ms` |
 
 ## Layout
 
-Paths are relative to the app folder. On Google Drive there are no folders: each file's name is its whole path, with `appDataFolder` as its parent.
+Paths are relative to the app folder. On Google Drive there are no folders: each file's name is its whole path, with `appDataFolder` as its parent. On OneDrive the app folder is `special/approot`, and files are written with a simple upload to `approot:/<path>:/content`, which makes the folders on the way.
 
 | Path | Content |
 |---|---|
@@ -45,7 +46,7 @@ The roster is `{"v":1, "entries":[{"entry","sig"}], "keyboxes":[{"epoch","device
 
 ## A round
 
-A device runs a round when it starts, when it has new envelopes, and on a change in the folder: Dropbox's `list_folder/longpoll`, or every 3 seconds for Google Drive (`changes.list` from a page token).
+A device runs a round when it starts, when it has new envelopes, and on a change in the folder: Dropbox's `list_folder/longpoll`, or every 3 seconds for Google Drive (`changes.list` from a page token) and OneDrive (`approot/delta` from the last delta link; `delta` names items by id, so the device keeps the folder tree of the app folder to turn ids into paths, and starts over with a full listing on `410 Gone`).
 
 1. List what changed (the full listing on the first round).
 2. Merge `keys.bin` into its roster when it changed; write it back when this device knows more entries or keyboxes. A device that finds itself removed stops.
@@ -83,5 +84,6 @@ Each app build brings its own client ids; the core takes them as arguments. With
 
 - **Google Drive**: in the Google Cloud console make an OAuth client of type iOS (bundle id) or Android (package name and signing certificate SHA-1), enable the Drive API, and add the scope `drive.appdata` to the consent screen. The redirect URI is the reversed client id scheme (`com.googleusercontent.apps.<id>:/oauth2redirect`) on iOS and the package name scheme on Android.
 - **Dropbox**: in the Dropbox App Console make a "Scoped access" app with "App folder" access, the permissions `files.content.read` and `files.content.write`, PKCE allowed, and the app's redirect URI (for example `org.inkstead.app:/oauth`) added.
+- **OneDrive**: in the Microsoft Entra admin center register an application for "Accounts in any organizational directory and personal Microsoft accounts", add a "Mobile and desktop applications" platform with the app's redirect URI (for example `org.inkstead.app:/oauth`; on iPad Microsoft's form is `msauth.<bundle id>://auth`), and add the delegated Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. No client secret.
 
 Where the apps read the ids is in each app's README.

@@ -1,0 +1,108 @@
+{
+  "string": [
+    {
+      "name": "history_title",
+      "value": "Version history"
+    },
+    {
+      "name": "history_menu",
+      "value": "Version history"
+    },
+    {
+      "name": "history_empty",
+      "value": "No versions yet"
+    },
+    {
+      "name": "history_empty_hint",
+      "value": "Versions are saved while you write and when you close the note."
+    },
+    {
+      "name": "history_choose",
+      "value": "Choose a version to see it."
+    },
+    {
+      "name": "history_today",
+      "value": "Today"
+    },
+    {
+      "name": "history_yesterday",
+      "value": "Yesterday"
+    },
+    {
+      "name": "history_first",
+      "value": "First version"
+    },
+    {
+      "name": "history_edited",
+      "value": "Edited"
+    },
+    {
+      "name": "history_before_change",
+      "value": "Before a large change"
+    },
+    {
+      "name": "history_external",
+      "value": "Changed outside Inkstead"
+    },
+    {
+      "name": "history_restored_from",
+      "value": "Restored from %s"
+    },
+    {
+      "name": "history_restored",
+      "value": "Restored"
+    },
+    {
+      "name": "history_this_device",
+      "value": "This device"
+    },
+    {
+      "name": "history_other_device",
+      "value": "Another device"
+    },
+    {
+      "name": "history_restore_title",
+      "value": "Restore this version?"
+    },
+    {
+      "name": "history_restore_text",
+      "value": "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back."
+    },
+    {
+      "name": "history_restore",
+      "value": "Restore"
+    },
+    {
+      "name": "history_restore_version",
+      "value": "Restore this version"
+    },
+    {
+      "name": "history_name_version",
+      "value": "Name version"
+    },
+    {
+      "name": "history_name",
+      "value": "Name"
+    },
+    {
+      "name": "history_save",
+      "value": "Save"
+    },
+    {
+      "name": "history_name_hint",
+      "value": "Named versions are kept until you delete the note."
+    },
+    {
+      "name": "history_show_changes",
+      "value": "Show changes"
+    },
+    {
+      "name": "history_restored_toast",
+      "value": "Restored the version from %s"
+    },
+    {
+      "name": "history_cancel",
+      "value": "Cancel"
+    }
+  ]
+}

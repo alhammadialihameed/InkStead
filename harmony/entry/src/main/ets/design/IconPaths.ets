@@ -113,4 +113,6 @@ export class IconPaths {
   static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
   // stand-in
   static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
+  // stand-in
+  static readonly archive: string = 'M 3.5 4.5 L 20.5 4.5 L 20.5 8.5 L 3.5 8.5 Z M 5 8.5 L 5 19.5 L 19 19.5 L 19 8.5 M 10 12 L 14 12';
 }

@@ -1,0 +1,140 @@
+{
+  "string": [
+    {
+      "name": "settings_backup_group",
+      "value": "Backup and export"
+    },
+    {
+      "name": "backup_title",
+      "value": "Backup"
+    },
+    {
+      "name": "backup_needs_core",
+      "value": "This build of the core cannot make backups yet."
+    },
+    {
+      "name": "backup_intro",
+      "value": "Back up this library to your own WebDAV server or Nextcloud. Each backup is one .zip with your notes and their history."
+    },
+    {
+      "name": "backup_server_label",
+      "value": "Server address"
+    },
+    {
+      "name": "backup_user_label",
+      "value": "User name"
+    },
+    {
+      "name": "backup_password_label",
+      "value": "App password"
+    },
+    {
+      "name": "backup_password_footer",
+      "value": "On Nextcloud, make an app password under Settings › Security. It stays encrypted on this tablet."
+    },
+    {
+      "name": "backup_connect",
+      "value": "Connect"
+    },
+    {
+      "name": "backup_connecting",
+      "value": "Connecting…"
+    },
+    {
+      "name": "backup_password_missing",
+      "value": "The app password is not on this tablet. Disconnect and connect again."
+    },
+    {
+      "name": "backup_password_not_kept",
+      "value": "The app password could not be kept on this tablet. Try again."
+    },
+    {
+      "name": "backup_server_section",
+      "value": "Server"
+    },
+    {
+      "name": "backup_now",
+      "value": "Back up now"
+    },
+    {
+      "name": "backup_running",
+      "value": "Backing up…"
+    },
+    {
+      "name": "backup_last",
+      "value": "Last backup: %s"
+    },
+    {
+      "name": "backup_none_yet",
+      "value": "No backup yet"
+    },
+    {
+      "name": "backup_automatic",
+      "value": "Automatic backup"
+    },
+    {
+      "name": "backup_off",
+      "value": "Off"
+    },
+    {
+      "name": "backup_daily",
+      "value": "Every day"
+    },
+    {
+      "name": "backup_weekly",
+      "value": "Every week"
+    },
+    {
+      "name": "backup_keeps",
+      "value": "Keeps the last 7 daily, 4 weekly and 12 monthly backups."
+    },
+    {
+      "name": "backup_restore_section",
+      "value": "Restore"
+    },
+    {
+      "name": "backup_restore_entry",
+      "value": "Restore from a backup"
+    },
+    {
+      "name": "backup_list_empty",
+      "value": "No backups on the server yet."
+    },
+    {
+      "name": "backup_list_failed",
+      "value": "Could not list the backups: %s"
+    },
+    {
+      "name": "backup_restore_title",
+      "value": "Restore this backup?"
+    },
+    {
+      "name": "backup_restore_body",
+      "value": "It opens as a new library. The library on this tablet is kept aside, as when joining another library."
+    },
+    {
+      "name": "backup_restore_button",
+      "value": "Restore"
+    },
+    {
+      "name": "backup_restored_toast",
+      "value": "Restored %s."
+    },
+    {
+      "name": "backup_restore_failed",
+      "value": "Could not restore: %s"
+    },
+    {
+      "name": "backup_disconnect",
+      "value": "Disconnect"
+    },
+    {
+      "name": "backup_disconnect_title",
+      "value": "Disconnect from the server?"
+    },
+    {
+      "name": "backup_disconnect_body",
+      "value": "The backups on it stay."
+    }
+  ]
+}

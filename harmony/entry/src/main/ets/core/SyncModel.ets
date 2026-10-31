@@ -37,7 +37,7 @@ export class SyncView {
   lastSyncedMs: number = 0;
   deviceCount: number = 0;
   message: string = '';
-  /** Active now, normalized: 'server', 'lan', 'dropbox', 'googledrive' (see LanModel). */
+  /** Active now, normalized: 'server', 'lan', 'onedrive', 'dropbox', 'googledrive' (see LanModel). */
   transports: string[] = [];
   lanPeers: number = 0;
 

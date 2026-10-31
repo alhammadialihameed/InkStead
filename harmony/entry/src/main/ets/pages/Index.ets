@@ -23,6 +23,8 @@ import { DocumentView } from '../document/DocumentView';
 import { HandoffBar } from '../sync/HandoffBar';
 import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
+import { BackupCenter } from '../backup/BackupCenter';
+import { BackupSettingsView } from '../backup/BackupSettingsView';
 import { IntentOutcome, runIntent } from '../capture/IntentRouter';
 import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
@@ -31,6 +33,8 @@ import { SpeechCenter } from '../speech/SpeechCenter';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
+/** A scheduled backup waits a little longer, so it does not slow down the start. */
+const BACKUP_DELAY_MS = 3000;
 
 /**
  * The app frame: sidebar on tablets, tabs on phones, chosen by the width breakpoint. Opening a
@@ -49,6 +53,9 @@ struct Index {
   @State showSync: boolean = false;
   /** 'main', 'join' or 'recover' inside Sync and devices. */
   @State syncPage: string = 'main';
+  /** Settings › Backup (M8), and 'main' or 'restore' inside it. */
+  @State showBackup: boolean = false;
+  @State backupPage: string = 'main';
   @State showSwitcher: boolean = false;
   @State openNotebook: string = '';
   @State openNotebookPath: string = '';
@@ -75,6 +82,7 @@ struct Index {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     this.scheduleReindex();
+    this.scheduleBackup();
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));
@@ -103,6 +111,7 @@ struct Index {
     const out: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, raw);
     this.showSettings = false;
     this.showSync = false;
+    this.showBackup = false;
     this.showSwitcher = false;
     if (out.item === undefined && out.place.length === 0) {
       return;
@@ -125,6 +134,7 @@ struct Index {
 
   onForeground(): void {
     this.scheduleReindex();
+    this.scheduleBackup();
   }
 
   checkPairing(): void {
@@ -159,6 +169,14 @@ struct Index {
         this.syncPage = 'main';
       } else {
         this.showSync = false;
+      }
+      return true;
+    }
+    if (this.showBackup) {
+      if (this.backupPage !== 'main') {
+        this.backupPage = 'main';
+      } else {
+        this.showBackup = false;
       }
       return true;
     }
@@ -319,12 +337,24 @@ struct Index {
         },
         onLibraryChanged: () => this.libraryReplaced()
       })
+    } else if (this.showBackup) {
+      BackupSettingsView({
+        page: $backupPage,
+        onBack: () => {
+          this.showBackup = false;
+        },
+        onLibraryChanged: () => this.libraryReplaced()
+      })
     } else if (this.showSettings) {
       SettingsView({
         onBack: () => {
           this.showSettings = false;
         },
-        onOpenSync: () => this.openSync()
+        onOpenSync: () => this.openSync(),
+        onOpenBackup: () => {
+          this.backupPage = 'main';
+          this.showBackup = true;
+        }
       })
     } else if (Breakpoints.usesSidebar(this.breakpoint)) {
       TabletFrame({
@@ -374,6 +404,7 @@ struct Index {
     this.selectedTag = '';
     this.place = 'allNotes';
     this.showSync = false;
+    this.showBackup = false;
     this.showSettings = false;
     this.scheduleReindex();
   }
@@ -387,6 +418,7 @@ struct Index {
     }
     const page = h.pageId;
     this.showSync = false;
+    this.showBackup = false;
     this.showSettings = false;
     this.openItem(item, -1, page === undefined || page === null ? '' : page);
   }
@@ -506,6 +538,11 @@ struct Index {
       hilog.info(0x0000, 'Inkstead', 'index: %{public}d of %{public}d', status.indexed, status.total);
       bumpLibrary();
     }, REINDEX_DELAY_MS);
+  }
+
+  /** On start and on return to the app: a daily or weekly backup that is due runs (SYN-19). */
+  private scheduleBackup(): void {
+    setTimeout(() => BackupCenter.runIfDue(getContext(this)), BACKUP_DELAY_MS);
   }
 
   private toast(message: ResourceStr): void {
