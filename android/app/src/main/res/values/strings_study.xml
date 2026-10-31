@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The M7 study screens. Generated from the iPad's Study.xcstrings translations. -->
+<resources>
+    <string name="study_decks">Decks</string>
+    <string name="study_statistics">Statistics</string>
+    <string name="study_new_deck">New deck</string>
+    <string name="study_study_all">Study all</string>
+    <string name="study_start">Start studying</string>
+    <string name="study_practice_more">Practice more</string>
+    <string name="study_practice">Practice</string>
+    <string name="study_no_cards">No flashcards yet</string>
+    <string name="study_no_cards_body">Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.</string>
+    <string name="study_new_deck_body">A deck is a note tagged #flashcards. Write a card as Question::Answer.</string>
+    <string name="study_name">Name</string>
+    <string name="study_create">Create</string>
+    <string name="study_cancel">Cancel</string>
+    <string name="study_ok">OK</string>
+    <string name="study_waiting_line">%1$s, %2$s.</string>
+    <string name="study_all_done">All done for today.</string>
+    <string name="study_next_back">The next card comes back %s.</string>
+    <string name="study_up_next">UP NEXT</string>
+    <string name="study_daily_goal">Daily goal</string>
+    <string name="study_this_week">This week</string>
+    <string name="study_last_3_months">Last 3 months</string>
+    <string name="study_less">Less</string>
+    <string name="study_more">More</string>
+    <string name="study_new">New</string>
+    <string name="study_learning">Learning</string>
+    <string name="study_due">Due</string>
+    <string name="study_close">Close</string>
+    <string name="study_undo">Undo</string>
+    <string name="study_edit_card">Edit card</string>
+    <string name="study_bury">Bury until tomorrow</string>
+    <string name="study_suspend">Suspend</string>
+    <string name="study_open_source">Open source</string>
+    <string name="study_show_scratch">Show scratch area</string>
+    <string name="study_show_intervals">Show next interval on buttons</string>
+    <string name="study_of">%1$d of %2$d</string>
+    <string name="study_scratch">Scratch area, not saved</string>
+    <string name="study_clear">Clear</string>
+    <string name="study_show_answer">Show answer</string>
+    <string name="study_answer_label">ANSWER</string>
+    <string name="study_read_aloud">Read aloud</string>
+    <string name="study_turn">Turn the card</string>
+    <string name="study_from_handwriting">From handwriting</string>
+    <string name="study_occlusion_question">What is under the red cover?</string>
+    <string name="study_no_label">No label</string>
+    <string name="study_rating_failed">Could not save the rating</string>
+    <string name="study_one_more_day">One more day on your streak</string>
+    <string name="study_done_today">%s, done for today</string>
+    <string name="study_cards_label">Cards</string>
+    <string name="study_time">Time</string>
+    <string name="study_right">Right</string>
+    <string name="study_wrong">Wrong</string>
+    <string name="study_again">Again</string>
+    <string name="study_hard">Hard</string>
+    <string name="study_good">Good</string>
+    <string name="study_easy">Easy</string>
+    <string name="study_min">%d min</string>
+    <string name="study_min_text">%s min</string>
+    <string name="study_hours">%d h</string>
+    <string name="study_days_short">%d d</string>
+    <string name="study_months_short">%d mo</string>
+    <string name="study_years_short">%s y</string>
+    <string name="study_more_new">Study 10 more new</string>
+    <string name="study_done">Done</string>
+    <string name="study_today_at">today at %s</string>
+    <string name="study_tomorrow_at">tomorrow at %s</string>
+    <string name="study_7_days">7 days</string>
+    <string name="study_30_days">30 days</string>
+    <string name="study_year">Year</string>
+    <string name="study_streak">Streak</string>
+    <string name="study_reviews">Reviews</string>
+    <string name="study_retention">Retention</string>
+    <string name="study_time_a_day">Time a day</string>
+    <string name="study_a_day_avg">%s a day on average</string>
+    <string name="study_target">Target %d %%</string>
+    <string name="study_s_per_card">%s s per card</string>
+    <string name="study_study_days">Study days</string>
+    <string name="study_reviews_a_day">Reviews a day</string>
+    <string name="study_next_30">Next 30 days</string>
+    <string name="study_cards_due">Cards due</string>
+    <string name="study_today">Today</string>
+    <string name="study_less_than_one">&lt; 1</string>
+    <string name="study_all_decks">All decks</string>
+    <string name="study_basic">Basic</string>
+    <string name="study_both_ways">Both ways</string>
+    <string name="study_cloze">Cloze</string>
+    <string name="study_tape">Tape</string>
+    <string name="study_handwriting">Handwriting</string>
+    <string name="study_trained">Inkstead trained the scheduler on your reviews. Prediction error went from %1$s %% to %2$s %%.</string>
+    <string name="study_deck_of">Deck: %s</string>
+    <string name="study_no_answer">This card has no answer and is not scheduled.</string>
+    <string name="study_duplicate">The same card is in this deck twice.</string>
+    <string name="study_flashcard">Flashcard</string>
+    <string name="study_counts">%1$d new, %2$d learning, %3$d due</string>
+    <string name="study_deck_done">All done today</string>
+    <string name="study_goal_done">%1$d of %2$d cards done</string>
+    <string name="study_heat_label">Studied on %1$d of %2$d days</string>
+    <string name="study_note_cards">Cards from this note</string>
+    <plurals name="study_days_count">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="study_best_days">
+        <item quantity="one">Best %d day</item>
+        <item quantity="other">Best %d days</item>
+    </plurals>
+    <plurals name="study_best_colon">
+        <item quantity="one">Best: %d day</item>
+        <item quantity="other">Best: %d days</item>
+    </plurals>
+    <plurals name="study_streak_of">
+        <item quantity="one">Streak of %d day</item>
+        <item quantity="other">Streak of %d days</item>
+    </plurals>
+    <plurals name="study_card_count">
+        <item quantity="one">%d card</item>
+        <item quantity="other">%d cards</item>
+    </plurals>
+    <plurals name="study_cards_waiting">
+        <item quantity="one">%d card is waiting</item>
+        <item quantity="other">%d cards are waiting</item>
+    </plurals>
+    <plurals name="study_seen">
+        <item quantity="one">Seen %1$d time · last %2$s</item>
+        <item quantity="other">Seen %1$d times · last %2$s</item>
+    </plurals>
+    <plurals name="study_about_minutes">
+        <item quantity="one">about %d minute</item>
+        <item quantity="other">about %d minutes</item>
+    </plurals>
+</resources>

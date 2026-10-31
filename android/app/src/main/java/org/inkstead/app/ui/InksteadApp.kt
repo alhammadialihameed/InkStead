@@ -617,7 +617,8 @@ private fun PlaceContent(
             val scope = rememberCoroutineScope()
             org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }
         }
-        Place.Study -> PlaceholderScreen()
+        // M7: decks, reviews and statistics (LRN-03 to LRN-05).
+        Place.Study -> org.inkstead.app.study.StudyScreen(repository, snackbar, onOpen, onOpenPath = { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) })
         Place.Tasks, is Place.Knowledge -> org.inkstead.app.knowledge.KnowledgePlaceContent(repository, place) { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) }
     }
 }
@@ -790,7 +791,12 @@ private fun PhoneFrame(
                     PhoneTab.Today, PhoneTab.Tasks -> org.inkstead.app.knowledge.KnowledgePhoneTab(LocalInkRepository.current ?: return@Box, today = selected == PhoneTab.Today)
                     // M5: voice notes (AUD-07).
                     PhoneTab.Voice -> org.inkstead.app.speech.VoiceNotesScreen(LocalInkRepository.current ?: return@Box) { text -> scope.launch { snackbar.showSnackbar(text) } }
-                    else -> PlaceholderScreen()
+                    PhoneTab.Study -> org.inkstead.app.study.StudyScreen(
+                        LocalInkRepository.current ?: return@Box,
+                        snackbar,
+                        onOpen = { org.inkstead.app.knowledge.KnowledgeNav.openPath(it.path, null) },
+                        onOpenPath = { p, l -> org.inkstead.app.knowledge.KnowledgeNav.openPath(p, l) },
+                    )
                 }
             }
         }

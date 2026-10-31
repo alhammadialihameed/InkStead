@@ -556,21 +556,32 @@ private fun BaseCards(repository: InkRepository, result: BaseResult, rows: List<
     }
 }
 
-/** One line of text in a dialog: a new note's title, a property value. */
+/** One line of text in a dialog: a new note's title, a property value. [message] explains it. */
 @Composable
-fun TextPromptDialog(title: String, label: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+fun TextPromptDialog(
+    title: String,
+    label: String,
+    initial: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    message: String? = null,
+    onConfirm: (String) -> Unit,
+) {
     var text by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(label) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("promptField"),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                if (message != null) Text(message, style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(label) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("promptField"),
+                )
+            }
         },
         confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, modifier = Modifier.testTag("promptConfirm")) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

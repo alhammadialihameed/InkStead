@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.study
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Radius
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.knowledge.KbChip
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+/*
+ * Progress and statistics (LRN-05 step 9, flow 6 "Stats" A1): the streak, reviews, retention
+ * and time a day, study days over the year, reviews a day split into right and Again, the next
+ * 30 days, and a note when the scheduler was trained on the user's own reviews.
+ */
+
+@Composable
+fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var days by remember { mutableIntStateOf(30) }
+    var deck by remember { mutableStateOf("") }
+    var stats by remember { mutableStateOf(StudyStatsInfo()) }
+    var decks by remember { mutableStateOf<List<DeckInfo>>(emptyList()) }
+    var trained by remember { mutableStateOf<TrainedPreset?>(null) }
+    var deckMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(days, deck, repository.revision, repository.settingsRevision) {
+        val now = System.currentTimeMillis()
+        val (s, d, t) = repository.studying {
+            Triple(
+                runCatching { stats(deck, days, now) }.getOrDefault(StudyStatsInfo()),
+                runCatching { overview(now).decks }.getOrDefault(emptyList()),
+                runCatching { trainedPreset() }.getOrNull(),
+            )
+        }
+        stats = s
+        decks = d
+        trained = t
+    }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("studyStats"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            for ((value, name) in listOf(7 to R.string.study_7_days, 30 to R.string.study_30_days, 365 to R.string.study_year)) {
+                KbChip(stringResource(name), selected = days == value, tag = "studyDays$value") { days = value }
+            }
+            Box(Modifier.weight(1f))
+            Box {
+                KbChip(if (deck.isEmpty()) stringResource(R.string.study_all_decks) else StudyFormat.deckTitle(deck), icon = R.drawable.ic_sliders, tag = "studyStatsDeck") { deckMenu = true }
+                DropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.study_all_decks)) }, onClick = {
+                        deck = ""
+                        deckMenu = false
+                    })
+                    for (d in decks) {
+                        DropdownMenuItem(text = { Text(StudyFormat.deckTitle(d.deck)) }, onClick = {
+                            deck = d.deck
+                            deckMenu = false
+                        })
+                    }
+                }
+            }
+        }
+        val s = stats
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth > 720.dp) 4 else 2
+            val tiles = listOf<@Composable (Modifier) -> Unit>(
+                { m -> Tile(stringResource(R.string.study_streak), pluralStringResource(R.plurals.study_days_count, s.streak, s.streak), pluralStringResource(R.plurals.study_best_days, s.bestStreak, s.bestStreak), m) },
+                { m -> Tile(stringResource(R.string.study_reviews), "${s.ratingsPeriod}", stringResource(R.string.study_a_day_avg, StudyFormat.amount(context, s.ratingsPerDay)), m) },
+                { m -> Tile(stringResource(R.string.study_retention), s.retentionPeriod?.let { "${it.roundToInt()} %" } ?: "–", stringResource(R.string.study_target, s.targetRetention.roundToInt()), m) },
+                { m ->
+                    Tile(
+                        stringResource(R.string.study_time_a_day),
+                        stringResource(R.string.study_min_text, StudyFormat.amount(context, s.minutesPerDay)),
+                        stringResource(R.string.study_s_per_card, String.format(StudyFormat.locale(context), "%.1f", s.msPerCard / 1000.0)),
+                        m,
+                    )
+                },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                tiles.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) { row.forEach { it(Modifier.weight(1f)) } }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().studyCard()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.study_study_days), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+                HeatLegend()
+            }
+            Heatmap(s.heatmap, Modifier.fillMaxWidth().height(15.dp * 7))
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth > 600.dp
+            val reviews: @Composable (Modifier) -> Unit = { m -> ReviewsChart(s, m) }
+            val forecast: @Composable (Modifier) -> Unit = { m -> ForecastChart(s.forecast, m) }
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    reviews(Modifier.weight(1f))
+                    forecast(Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    reviews(Modifier.fillMaxWidth())
+                    forecast(Modifier.fillMaxWidth())
+                }
+            }
+        }
+        val t = trained
+        val before = t?.errorBefore
+        val after = t?.errorAfter
+        if (before != null && after != null && after < before) {
+            val locale = StudyFormat.locale(context)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier.fillMaxWidth().background(ink.accentContainer, RoundedCornerShape(Radius.l)).padding(Spacing.s4),
+            ) {
+                Icon(painterResource(R.drawable.ic_ai), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.study_trained, String.format(locale, "%.1f", before), String.format(locale, "%.1f", after)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onAccentContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(title: String, value: String, note: String, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier.studyCard()) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = ink.onSurface, maxLines = 1)
+        Text(note, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+    }
+}
+
+@Composable
+private fun ReviewsChart(s: StudyStatsInfo, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    val n = s.rightPerDay.size
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.studyCard()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.study_reviews_a_day), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Legend(ink.accent, stringResource(R.string.study_right))
+            Box(Modifier.size(Spacing.s2))
+            Legend(ink.accent.copy(alpha = 0.35f), stringResource(R.string.study_again))
+        }
+        Bars(
+            values = List(n) { s.rightPerDay[it] + s.againPerDay.getOrElse(it) { 0 } },
+            lower = s.rightPerDay,
+            upperColor = ink.accent.copy(alpha = 0.35f),
+            lowerColor = ink.accent,
+        )
+        DayAxis(listOf(-(n - 1), -(n / 2), 0))
+    }
+}
+
+@Composable
+private fun ForecastChart(forecast: List<Int>, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.studyCard()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.study_next_30), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.study_cards_due), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        Bars(forecast, null, ink.accent.copy(alpha = 0.45f), ink.accent.copy(alpha = 0.45f), firstColor = StudyColors.today)
+        DayAxis(listOf(0, 14, 29))
+    }
+}
+
+@Composable
+private fun Legend(color: Color, text: String) {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(8.dp).background(color, RoundedCornerShape(2.dp)))
+        Text(text, style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+    }
+}
+
+/** Bars from the start edge; [lower] is drawn over the bottom of each bar in [lowerColor]. */
+@Composable
+private fun Bars(values: List<Int>, lower: List<Int>?, upperColor: Color, lowerColor: Color, firstColor: Color? = null) {
+    val ink = LocalInkColors.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(Modifier.fillMaxWidth().height(160.dp)) {
+        if (values.isEmpty()) return@Canvas
+        val top = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+        val step = size.width / values.size
+        val bar = (step * 0.7f).coerceAtLeast(1f)
+        drawLine(ink.outline, Offset(0f, size.height), Offset(size.width, size.height), 1f)
+        values.forEachIndexed { i, v ->
+            val x = (if (rtl) size.width - (i + 1) * step else i * step) + (step - bar) / 2
+            val h = size.height * v / top
+            val color = if (i == 0 && firstColor != null) firstColor else upperColor
+            if (h > 0f) drawRoundRect(color, Offset(x, size.height - h), Size(bar, h), CornerRadius(2f))
+            val low = lower?.getOrNull(i) ?: 0
+            if (lower != null && low > 0) {
+                val lh = size.height * low / top
+                drawRoundRect(lowerColor, Offset(x, size.height - lh), Size(bar, lh), CornerRadius(2f))
+            }
+        }
+    }
+}
+
+/** Labels under a day chart: offsets from today (0), as "Today" or a short date. */
+@Composable
+private fun DayAxis(offsets: List<Int>) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val today = stringResource(R.string.study_today)
+    val format = remember {
+        val locale = StudyFormat.locale(context)
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
+    }
+    Row(Modifier.fillMaxWidth().widthIn(min = 1.dp)) {
+        offsets.forEachIndexed { i, d ->
+            val label = if (d == 0) today else LocalDate.now().plusDays(d.toLong()).format(format)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = ink.onSurfaceMuted,
+                textAlign = when (i) {
+                    0 -> androidx.compose.ui.text.style.TextAlign.Start
+                    offsets.lastIndex -> androidx.compose.ui.text.style.TextAlign.End
+                    else -> androidx.compose.ui.text.style.TextAlign.Center
+                },
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
