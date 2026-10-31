@@ -567,3 +567,50 @@ in both editors, the Asset Store calls (`asset.addSync`, `querySync`, `removeSyn
 `Tag.ALIAS`, `Tag.SECRET`, `Accessibility.DEVICE_FIRST_UNLOCKED`, `SyncType.THIS_DEVICE`), the
 `onText` callback of `AiPlan.run` updating the sheet while text streams, and that the napi names
 match the M5 AI block of `index.d.ts`.
+
+## Flashcards and review sessions (M7, LRN-03 to LRN-05)
+
+The `study/` folder. The core finds the cards in the Markdown notes, schedules them with FSRS
+and keeps the reviews; the app shows them. `StudyCore` is the one place the screens call (the
+M7 block of `index.d.ts`); the stub library answers with a small sample deck from
+`StubStudy`, so the screens and the tests run without the native core.
+
+- Study place (flow 6, Home A2/A3): the sidebar's Study and the phone's Study tab show today's
+  plan ("12 cards are waiting, about 2 minutes"), Start studying (or Practice more when nothing
+  is due), the cards up next with their phase, the daily goal, the week, the last three months
+  and the decks as a shelf with their new, learning and due counts. "New deck" makes
+  `Flashcards/<name>.md` with the deck tag and a first card and opens it. Statistics are the
+  second tab.
+- Review session (Review A1): over the whole window (`bindContentCover`), the card with its
+  deck and kind, a scratch area to write the answer first (not saved), the turn, and Again,
+  Hard, Good and Easy with the time until the card comes back (Wrong and Right for a preset with
+  two buttons, and in Practice). Cloze gaps are boxed, occlusion cards cover their shapes, and
+  each paragraph of a card takes its own text direction. Undo, Edit card (opens the note at the
+  card), Bury, Suspend and Open source; Space turns, 1 to 4 rate, U undoes, E edits, S suspends,
+  Esc closes. After the last card a summary shows the cards, time, right share, the ratings and
+  the streak, with Study 10 more new.
+- Statistics (Stats A1): 7 days, 30 days or a year, for all decks or one; streak, reviews,
+  retention against the target, time a day, the study days over the year, reviews a day split
+  into right and Again, the next 30 days, and a note when the scheduler was trained on the
+  user's own reviews.
+- Markdown editor: a cards button in the title bar when the note has card blocks (in the
+  warning color when a card has no answer or is in its deck twice); its menu lists the blocks
+  with their deck and number of cards, and a tap goes to the block.
+- Strings: `resources/{base,nl,ar}/element/string_study.json` and `plural_study.json`, made from
+  the Android translations.
+- Tests: the Study suite (card sides, cloze runs, intervals, the overview and shelf, a review
+  session and Practice against the stub).
+- Not done: reading cards aloud (the system's text to speech does not cover these languages),
+  and training the scheduler in the background (the core call is there; the note shows when
+  another device trained it).
+
+## To check on a device (M7 study)
+
+Built with `hvigorw assembleHap` and tested with the local hypium suites; there is no tablet
+image for this region, so nothing ran on a device. Check:
+
+1. The Study place on a tablet and a phone, in light and dark, in English, Dutch and Arabic.
+2. The review cover: the turn, the rating buttons, keyboard keys with a hardware keyboard, and
+   the scratch area with a finger and the pen.
+3. Card pictures: handwriting snapshots (SVG) and images next to the note or in `_media/`.
+4. The cards button and menu in the Markdown editor, and the jump to a block.
