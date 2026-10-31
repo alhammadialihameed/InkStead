@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import {
+  CardMark,
+  CardStateInfo,
+  CardSyntax,
+  DeckCount,
+  RatingPreview,
+  StudyCard,
+  StudyOverview,
+  StudyPreset,
+  StudyQueue,
+  StudyStats,
+  StudySummary,
+  TrainReport
+} from 'libinkstead_ohos.so';
+
+const MINUTE_MS = 60000;
+const DAY_MS = 86400000;
+
+class StubRating {
+  card: string;
+  rating: number;
+  atMs: number;
+
+  constructor(card: string, rating: number, atMs: number) {
+    this.card = card;
+    this.rating = rating;
+    this.atMs = atMs;
+  }
+}
+
+function stubCard(id: string, path: string, line: number, deck: string, front: string, back: string,
+  form: string): StudyCard {
+  return {
+    id: id,
+    block: id,
+    path: path,
+    line: line,
+    deck: deck,
+    form: form,
+    side: 0,
+    front: form === 'cloze' ? front.replace('==membrane==', '[...]') : front,
+    back: back,
+    image: null,
+    masks: [],
+    mode: '',
+    asked: 0,
+    source: null
+  };
+}
+
+function inDeck(card: StudyCard, deck: string): boolean {
+  return deck.length === 0 || card.deck === deck || card.deck.startsWith(`${deck}/`);
+}
+
+function zeros(n: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push(0);
+  }
+  return out;
+}
+
+/**
+ * The M7 study calls without the native core: a small sample deck kept in memory, so the study
+ * screens work with the stub core and in the unit tests. A rating moves a card out of today's
+ * queue; there is no real scheduler.
+ */
+export class StubStudy {
+  private cards: StudyCard[] = [
+    stubCard('c_1', 'Biology.md', 2, 'biology/cell', 'What does the mitochondrion make?', 'ATP', 'inline'),
+    stubCard('c_2', 'Biology.md', 3, 'biology/cell', 'Where is the DNA of a cell?', 'In the nucleus', 'inline'),
+    stubCard('c_3', 'Biology.md', 4, 'biology/cell', 'The cell\'s ==membrane== keeps it apart.',
+      'The cell\'s ==membrane== keeps it apart.', 'cloze'),
+    stubCard('c_4', 'Words.md', 2, 'dutch', 'de appel', 'the apple', 'inline')
+  ];
+  private rated: Map<string, number> = new Map<string, number>();
+  private suspended: Set<string> = new Set<string>();
+  private ratings: StubRating[] = [];
+
+  private waiting(deck: string): StudyCard[] {
+    return this.cards.filter((c: StudyCard) => inDeck(c, deck) && !this.rated.has(c.id) &&
+      !this.suspended.has(c.id));
+  }
+
+  cardMarks(path: string): CardMark[] {
+    return this.cards.filter((c: StudyCard) => c.path === path).map((c: StudyCard): CardMark => {
+      return {
+        id: c.id,
+        line: c.line,
+        endLine: c.line,
+        form: c.form,
+        deck: c.deck,
+        sides: 1,
+        warning: null
+      };
+    });
+  }
+
+  cardYamlError(path: string): boolean {
+    return false;
+  }
+
+  cardSyntax(): CardSyntax {
+    return {
+      deckTag: 'flashcards',
+      inline: '::',
+      inlineBoth: ':::',
+      multi: '?',
+      multiBoth: '??',
+      clozeHighlight: true,
+      clozeBraces: true,
+      clozeBold: false,
+      folderDecks: false
+    };
+  }
+
+  writesSrComments(): boolean {
+    return false;
+  }
+
+  studyOverview(nowMs: number): StudyOverview {
+    const names: string[] = [];
+    for (const c of this.cards) {
+      const parent = c.deck.lastIndexOf('/') > 0 ? c.deck.substring(0, c.deck.lastIndexOf('/')) : '';
+      for (const d of [c.deck, parent]) {
+        if (d.length > 0 && names.indexOf(d) < 0) {
+          names.push(d);
+        }
+      }
+    }
+    names.sort();
+    const decks = names.map((d: string): DeckCount => {
+      return {
+        deck: d,
+        name: d.substring(d.lastIndexOf('/') + 1),
+        depth: d.split('/').length - 1,
+        new: this.waiting(d).length,
+        learning: 0,
+        due: 0,
+        total: this.cards.filter((c: StudyCard) => inDeck(c, d)).length,
+        preset: 'Default'
+      };
+    });
+    return {
+      decks: decks,
+      streak: this.ratings.length === 0 ? 0 : 1,
+      bestStreak: 1,
+      studiedToday: this.ratings.length,
+      dailyGoal: 20,
+      nextDueMs: this.rated.size === 0 ? null : nowMs + DAY_MS
+    };
+  }
+
+  studyQueue(deck: string, extraNew: number, nowMs: number): StudyQueue {
+    const w = this.waiting(deck);
+    return {
+      cards: w,
+      new: w.length,
+      learning: 0,
+      due: 0,
+      nextDueMs: w.length === 0 && this.rated.size > 0 ? nowMs + DAY_MS : null
+    };
+  }
+
+  studyPractice(deck: string, count: number, nowMs: number): StudyCard[] {
+    return this.cards.filter((c: StudyCard) => inDeck(c, deck)).slice(0, count);
+  }
+
+  studyPreview(card: string, nowMs: number): RatingPreview[] {
+    const steps: number[] = [MINUTE_MS, 6 * MINUTE_MS, 10 * MINUTE_MS, 4 * DAY_MS];
+    return steps.map((ms: number, i: number): RatingPreview => {
+      return { rating: i + 1, dueMs: nowMs + ms, intervalMs: ms };
+    });
+  }
+
+  studyCardState(card: string, nowMs: number): CardStateInfo {
+    const at = this.rated.get(card);
+    return {
+      phase: at === undefined ? 'new' : 'review',
+      step: 0,
+      stability: null,
+      difficulty: null,
+      dueMs: at === undefined ? nowMs : at + DAY_MS,
+      lastMs: at === undefined ? null : at,
+      ratings: this.ratings.filter((r: StubRating) => r.card === card).length,
+      lapses: 0,
+      suspended: this.suspended.has(card),
+      buriedUntilMs: null
+    };
+  }
+
+  studyRate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo {
+    this.rated.set(card, nowMs);
+    this.ratings.push(new StubRating(card, rating, nowMs));
+    return this.studyCardState(card, nowMs);
+  }
+
+  studyUndo(nowMs: number): string | null {
+    const last = this.ratings.pop();
+    if (last === undefined) {
+      return null;
+    }
+    this.rated.delete(last.card);
+    return last.card;
+  }
+
+  studySuspend(card: string, suspend: boolean, nowMs: number): void {
+    if (suspend) {
+      this.suspended.add(card);
+    } else {
+      this.suspended.delete(card);
+    }
+  }
+
+  studyBury(card: string, nowMs: number): void {
+    this.suspended.add(card);
+  }
+
+  studyReset(card: string, nowMs: number): void {
+    this.rated.delete(card);
+  }
+
+  studySpreadBacklog(deck: string, days: number, nowMs: number): number {
+    return 0;
+  }
+
+  studySummary(deck: string, sinceMs: number): StudySummary {
+    const mine = this.ratings.filter((r: StubRating) => r.atMs >= sinceMs);
+    const by: number[] = [1, 2, 3, 4].map((n: number) => mine.filter((r: StubRating) => r.rating === n).length);
+    const cards: string[] = [];
+    for (const r of mine) {
+      if (cards.indexOf(r.card) < 0) {
+        cards.push(r.card);
+      }
+    }
+    return {
+      cards: cards.length,
+      ratings: mine.length,
+      ms: mine.length * 8000,
+      rightPercent: mine.length === 0 ? 0 : Math.floor(100 * mine.filter((r: StubRating) => r.rating > 1).length /
+        mine.length),
+      byRating: by
+    };
+  }
+
+  studyStats(deck: string, days: number, nowMs: number): StudyStats {
+    const heatmap = zeros(365);
+    heatmap[364] = this.ratings.length;
+    const right = zeros(days);
+    const again = zeros(days);
+    if (days > 0) {
+      right[days - 1] = this.ratings.filter((r: StubRating) => r.rating > 1).length;
+      again[days - 1] = this.ratings.filter((r: StubRating) => r.rating === 1).length;
+    }
+    const forecast = zeros(30);
+    forecast[1] = this.rated.size;
+    const start = new Date(nowMs - 364 * DAY_MS);
+    return {
+      heatmap: heatmap,
+      heatmapStart: `${start.getFullYear()}-${(start.getMonth() + 1).toString().padStart(2, '0')}-${start.getDate()
+        .toString().padStart(2, '0')}`,
+      rightPerDay: right,
+      againPerDay: again,
+      months: [],
+      retention: [],
+      retentionPeriod: null,
+      targetRetention: 0.9,
+      forecast: forecast,
+      stability: zeros(9),
+      difficulty: zeros(10),
+      ratingsPeriod: this.ratings.length,
+      ratingsPerDay: days > 0 ? this.ratings.length / days : 0,
+      msPerCard: this.ratings.length === 0 ? 0 : 8000,
+      minutesPerDay: 0,
+      streak: this.ratings.length === 0 ? 0 : 1,
+      bestStreak: 1,
+      totalCards: this.cards.length,
+      newCards: this.cards.length - this.rated.size,
+      learningCards: 0,
+      youngCards: this.rated.size,
+      matureCards: 0,
+      suspendedCards: this.suspended.size
+    };
+  }
+
+  studyPresets(): StudyPreset[] {
+    return [{
+      name: 'Default',
+      w: [],
+      retention: 0.9,
+      decks: [],
+      newPerDay: 20,
+      reviewsPerDay: 200,
+      learningSteps: [1, 10],
+      relearningSteps: [10],
+      maxInterval: 36500,
+      order: 'reviews-first',
+      buttons: 4,
+      autoTrain: true,
+      trainedAtMs: 0,
+      errorBefore: null,
+      errorAfter: null
+    }];
+  }
+
+  setStudyPreset(preset: StudyPreset): void {
+  }
+
+  removeStudyPreset(name: string): void {
+  }
+
+  studyTrainingDue(preset: string, nowMs: number): boolean {
+    return false;
+  }
+
+  studyTrain(preset: string, nowMs: number): TrainReport {
+    throw new Error('Training needs the native core.');
+  }
+
+  studyResetParameters(preset: string): void {
+  }
+}
