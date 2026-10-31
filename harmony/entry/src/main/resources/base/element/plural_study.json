@@ -1,0 +1,108 @@
+{
+  "plural": [
+    {
+      "name": "study_days_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d day"
+        },
+        {
+          "quantity": "other",
+          "value": "%d days"
+        }
+      ]
+    },
+    {
+      "name": "study_best_days",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Best %d day"
+        },
+        {
+          "quantity": "other",
+          "value": "Best %d days"
+        }
+      ]
+    },
+    {
+      "name": "study_best_colon",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Best: %d day"
+        },
+        {
+          "quantity": "other",
+          "value": "Best: %d days"
+        }
+      ]
+    },
+    {
+      "name": "study_streak_of",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Streak of %d day"
+        },
+        {
+          "quantity": "other",
+          "value": "Streak of %d days"
+        }
+      ]
+    },
+    {
+      "name": "study_card_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d card"
+        },
+        {
+          "quantity": "other",
+          "value": "%d cards"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_waiting",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d card is waiting"
+        },
+        {
+          "quantity": "other",
+          "value": "%d cards are waiting"
+        }
+      ]
+    },
+    {
+      "name": "study_seen",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Seen %d time"
+        },
+        {
+          "quantity": "other",
+          "value": "Seen %d times"
+        }
+      ]
+    },
+    {
+      "name": "study_about_minutes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "about %d minute"
+        },
+        {
+          "quantity": "other",
+          "value": "about %d minutes"
+        }
+      ]
+    }
+  ]
+}
