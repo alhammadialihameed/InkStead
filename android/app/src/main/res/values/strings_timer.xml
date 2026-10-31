@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The study timer and focus mode (LRN-09, LRN-10). -->
+<resources>
+    <string name="timer_focus">Focus</string>
+    <string name="timer_short_break">Short break</string>
+    <string name="timer_long_break">Long break</string>
+    <string name="timer_stopwatch">Stopwatch</string>
+    <string name="timer_block_of">Block %1$d of %2$d</string>
+    <string name="timer_paused">Paused</string>
+    <string name="timer_next">%s next</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_skip">Skip to the next phase</string>
+    <string name="timer_stop">Stop timer</string>
+    <string name="timer_block_done">Focus block done</string>
+    <string name="timer_time_for_break">Time for a break.</string>
+    <string name="timer_break_over">Break is over</string>
+    <string name="timer_ready_next">Ready for the next block?</string>
+    <string name="timer_channel_countdown">Study timer</string>
+    <string name="timer_channel_end">End of a block or break</string>
+    <string name="timer_study_timer">Study timer</string>
+    <string name="timer_start_study">Start study timer</string>
+    <string name="focus_mode">Focus mode</string>
+    <string name="focus_leave">Leave focus</string>
+    <string name="focus_show_toolbar">Show toolbar</string>
+    <string name="timer_settings">Study timer and focus</string>
+    <string name="timer_set_block">Study block</string>
+    <string name="timer_set_short">Short break</string>
+    <string name="timer_set_long">Long break</string>
+    <string name="timer_set_long_every">Focus blocks before a long break</string>
+    <string name="timer_set_auto_continue">Start the next phase by itself</string>
+    <string name="timer_set_daily_line">Add a line to the daily note</string>
+    <string name="timer_set_focus_with_timer">Start focus mode with the timer</string>
+    <string name="timer_set_sound">Sound at the end of a block</string>
+    <string name="timer_set_dnd">Turn on Do Not Disturb in focus mode</string>
+    <string name="timer_set_dnd_body">Needs access to Do Not Disturb. Afterwards it is put back as it was.</string>
+    <string name="timer_set_pin">Pin the screen in focus mode</string>
+    <string name="timer_study_time">Study time</string>
+    <plurals name="timer_minutes_blocks">
+        <item quantity="one">%1$d min in %2$d block</item>
+        <item quantity="other">%1$d min in %2$d blocks</item>
+    </plurals>
+</resources>

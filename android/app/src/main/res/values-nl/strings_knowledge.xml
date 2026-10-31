@@ -118,7 +118,7 @@
     <string name="kb_reminders_channel">Herinneringen</string>
     <string name="kb_reminders_channel_body">Herinneringen voor je taken</string>
     <string name="kb_exact_title">Herinneringen op tijd laten afgaan?</string>
-    <string name="kb_exact_body">Zonder dit kan Android een herinnering tot tien minuten later laten afgaan. Inkstead gebruikt het alleen voor herinneringen die jij instelt.</string>
+    <string name="kb_exact_body">Zonder dit kan Android een herinnering tot tien minuten later laten afgaan. Inkstead gebruikt het alleen voor herinneringen die jij instelt en het einde van een blok van de studietimer.</string>
     <string name="kb_exact_allow">Toestaan</string>
     <string name="kb_not_now">Niet nu</string>
     <string name="kb_list_view">Lijst</string>

@@ -343,6 +343,11 @@ private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionReq
                 Spacer(Modifier.size(Spacing.s2))
                 Text(stringResource(R.string.study_start))
             }
+            OutlinedButton(onClick = { StudyTimer.start("focus", "") }, modifier = Modifier.heightIn(min = 48.dp).testTag("studyTimer")) {
+                Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(Spacing.s2))
+                Text(stringResource(R.string.timer_study_timer))
+            }
             OutlinedButton(onClick = onQuiz, modifier = Modifier.heightIn(min = 48.dp).testTag("studyQuiz")) {
                 Icon(painterResource(R.drawable.ic_callout_help), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(Spacing.s2))
