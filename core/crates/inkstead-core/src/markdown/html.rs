@@ -9,7 +9,8 @@
 //!   `internal-link`. A link to a missing note becomes
 //!   `inkstead://open?create=<name>`, class `internal-link unresolved`.
 //! - Tags become `<a class="tag" href="inkstead://tag/a/b">#a/b</a>`.
-//! - Images in the library get `file://` URLs; `![[photo.png|300]]` sets the
+//! - Images in the library, `![](photo.png)` or `![[photo.png]]`, become
+//!   `img.embed-image` with a `file://` URL; `![[photo.png|300]]` sets the
 //!   width (`300x200` both sizes).
 //! - `![[Note]]` and `![[Note#Heading]]` show that note or section inside a
 //!   `div.embed-note`, three levels deep at most; a cycle gives
@@ -596,7 +597,7 @@ fn render_plain(
                 };
                 node.data_mut().value = NodeValue::Link(l);
             }
-            NodeValue::Image(mut l) => {
+            NodeValue::Image(l) => {
                 if l.url.is_empty() || has_scheme(&l.url) {
                     continue;
                 }
@@ -605,8 +606,22 @@ fn render_plain(
                     .filter(|p| ctx.resolver.contains(p))
                     .or_else(|| ctx.resolver.resolve(&path, note_path));
                 if let Some(found) = found {
-                    l.url = file_url(ctx.root, &found);
-                    node.data_mut().value = NodeValue::Image(l);
+                    // Raw HTML, as for `![[...]]`: safe rendering blanks `file://` sources.
+                    let alt = text_of(node);
+                    let alt = if alt.is_empty() {
+                        paths::name(&found).to_owned()
+                    } else {
+                        alt
+                    };
+                    let html = format!(
+                        "<img class=\"embed-image\" src=\"{}\" alt=\"{}\" />",
+                        escape(&file_url(ctx.root, &found)),
+                        escape(&alt)
+                    );
+                    for child in node.children().collect::<Vec<_>>() {
+                        child.detach();
+                    }
+                    node.data_mut().value = NodeValue::Raw(html);
                 }
             }
             NodeValue::Text(t) if !in_code_or_link(node) => {
@@ -824,6 +839,27 @@ mod tests {
         assert!(!html.contains("<script>"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("embed-cycle"));
+    }
+
+    #[test]
+    fn markdown_images() {
+        let html = ctx_render(
+            "![a photo](../img/photo.png) ![](photo.png) ![x](https://e.com/a.png) ![y](nope.png)\n",
+        );
+        assert!(
+            html.contains(
+                "<img class=\"embed-image\" src=\"file:///lib/img/photo.png\" alt=\"a photo\" />"
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "<img class=\"embed-image\" src=\"file:///lib/img/photo.png\" alt=\"photo.png\" />"
+            ),
+            "{html}"
+        );
+        assert!(html.contains("src=\"https://e.com/a.png\""), "{html}");
+        assert!(!html.contains("src=\"\""), "{html}");
     }
 
     #[test]
