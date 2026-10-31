@@ -83,7 +83,7 @@ pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;
 pub use edit::{PageChange, PageEditor, StrokeView};
 pub use error::{Error, Result};
-pub use history::{DiffKind, DiffSpan, NoteVersion, VersionReason};
+pub use history::{DiffKind, DiffSpan, NoteVersion, PageVersion, VersionReason};
 pub use ids::{DeviceId, ItemId, LayerId, NotebookId, ObjectId, PageId, StrokeId};
 pub use index::api::{IndexStatus, LinkRef, SearchHit, TagCount};
 pub use ink::inkj::InkjFile;

@@ -25,6 +25,11 @@
 //! first opened, after 10 minutes of editing, when it is closed, before a
 //! large change (a restore, a paste or delete of more than 5,000
 //! characters, a change made outside Inkstead) and after a restore.
+//!
+//! Notebook pages and the annotations of a PDF or EPUB keep versions the
+//! same way, each page on its own (see [`pages`]): the text of a page
+//! version is its `.inkj` file, `hist:<page id>` lists them. The
+//! annotations of a document are kept as JSON in `hist:ann-<item id>`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -44,6 +49,10 @@ use crate::library::{DEVICE_NAME_KEY, Library};
 use crate::paths;
 use crate::util::now_ms;
 
+pub mod pages;
+
+pub use pages::PageVersion;
+
 const PREFIX: &str = "hist:";
 const MINUTE_MS: i64 = 60_000;
 const HOUR_MS: i64 = 60 * MINUTE_MS;
@@ -52,6 +61,8 @@ const DAY_MS: i64 = 24 * HOUR_MS;
 pub const EDIT_INTERVAL_MS: i64 = 10 * MINUTE_MS;
 /// A paste or delete this long (characters) saves a version first.
 pub const LARGE_CHANGE: usize = 5_000;
+/// Erasing more strokes than this at once saves a version first.
+pub const LARGE_ERASE: usize = 100;
 /// Most compressed text kept per note; the oldest unnamed versions go
 /// first beyond it.
 pub const MAX_BYTES: i64 = 16 * 1024 * 1024;
@@ -135,12 +146,20 @@ pub struct DiffSpan {
     pub text: String,
 }
 
-/// The id of a note's version list, from the note's document id.
-fn list_doc_id(note_doc: &str) -> Option<String> {
-    note_doc
-        .strip_prefix("md:")
-        .filter(|item| item.starts_with("i-"))
-        .map(|item| format!("{PREFIX}{item}"))
+/// The id of a version list, from the document it keeps versions of: a
+/// note (`md:<item id>`), a notebook page (`page:<page id>`) or the
+/// annotations of a document (`ann:<item id>`).
+pub(crate) fn list_doc_id(doc: &str) -> Option<String> {
+    if let Some(item) = doc.strip_prefix("md:") {
+        item.starts_with("i-").then(|| format!("{PREFIX}{item}"))
+    } else if let Some(page) = doc.strip_prefix("page:") {
+        page.starts_with("p-").then(|| format!("{PREFIX}{page}"))
+    } else if let Some(item) = doc.strip_prefix("ann:") {
+        item.starts_with("i-")
+            .then(|| format!("{PREFIX}ann-{item}"))
+    } else {
+        None
+    }
 }
 
 fn text_doc_id(list_doc: &str, version: &str) -> String {
@@ -394,7 +413,7 @@ impl History {
     }
 
     /// Saves a version of `text` now. Returns its id.
-    fn write(
+    pub(crate) fn write(
         &self,
         list_doc: &str,
         text: &str,
@@ -494,6 +513,12 @@ impl History {
     /// A note was opened for editing: a note with no versions gets its
     /// first one, so the state before any edit can come back.
     pub(crate) fn opened(&self, note_doc: &str, text: &str) -> Result<()> {
+        self.opened_with(note_doc, || text.to_owned())
+    }
+
+    /// [`History::opened`], making the text only when it is needed.
+    pub(crate) fn opened_with(&self, doc: &str, text: impl FnOnce() -> String) -> Result<()> {
+        let note_doc = doc;
         let Some(list_doc) = list_doc_id(note_doc) else {
             return Ok(());
         };
@@ -501,8 +526,9 @@ impl History {
         let latest = match latest {
             Some(h) => Some(h),
             None => {
-                self.write(&list_doc, text, VersionReason::First, None, now_ms())?;
-                Some(hash(text))
+                let text = text();
+                self.write(&list_doc, &text, VersionReason::First, None, now_ms())?;
+                Some(hash(&text))
             }
         };
         self.sessions()
@@ -556,6 +582,14 @@ impl History {
         Ok(())
     }
 
+    /// True when `doc` was changed since its newest version and no version
+    /// was saved for it yet.
+    pub(crate) fn is_dirty(&self, doc: &str) -> bool {
+        self.sessions()
+            .get(doc)
+            .is_some_and(|s| s.dirty_since.is_some())
+    }
+
     /// Drops every version of a note deleted for good.
     pub(crate) fn forget(&self, note_doc: &str) -> Result<()> {
         let Some(list_doc) = list_doc_id(note_doc) else {
@@ -576,6 +610,60 @@ impl History {
         self.sessions().remove(note_doc);
         Ok(())
     }
+}
+
+/// The versions in a list, newest first. Empty when the list is new.
+pub(crate) fn versions_in(log: &CrdtLog, list_doc: &str) -> Result<Vec<NoteVersion>> {
+    if !log.has_doc(list_doc)? {
+        return Ok(Vec::new());
+    }
+    let list = List::load(log, list_doc.to_owned())?;
+    let txn = list.state.doc.transact();
+    let me = log.device().to_string();
+    Ok(list
+        .entries(&txn)
+        .into_iter()
+        .rev()
+        .map(|e| NoteVersion {
+            name: list.name(&txn, &e.id),
+            this_device: e.device == me,
+            id: e.id,
+            time_ms: e.time_ms,
+            device_id: e.device,
+            device_name: e.device_name,
+            reason: e.reason,
+            restored_from_ms: e.from_ms,
+            length: e.length,
+        })
+        .collect())
+}
+
+/// The text of a version, after checking its id.
+pub(crate) fn checked_text(log: &CrdtLog, list_doc: &str, version: &str) -> Result<String> {
+    if !valid_version_id(version) {
+        return Err(Error::InvalidArgument(format!(
+            "{version:?} is not a version id"
+        )));
+    }
+    read_text(log, list_doc, version)
+}
+
+/// Names a version in a list, or clears its name with an empty one.
+pub(crate) fn name_in(log: &CrdtLog, list_doc: &str, version: &str, name: &str) -> Result<()> {
+    let list = List::load(log, list_doc.to_owned())?;
+    let name = name.trim();
+    {
+        let mut txn = list.state.doc.transact_mut_with(origin::LOCAL_UI);
+        if list.versions.get(&txn, version).is_none() {
+            return Err(Error::NotFound(format!("version {version}")));
+        }
+        if name.is_empty() {
+            list.names.remove(&mut txn, version);
+        } else {
+            list.names.insert(&mut txn, version, any_string(name));
+        }
+    }
+    list.state.flush(log)
 }
 
 /// The text documents of pruned versions, which compaction can leave out.
@@ -681,39 +769,13 @@ impl Library {
     /// The saved versions of a note, newest first.
     pub fn note_versions(&self, path: &str) -> Result<Vec<NoteVersion>> {
         let (_, list_doc) = self.version_list(path)?;
-        if !self.log().has_doc(&list_doc)? {
-            return Ok(Vec::new());
-        }
-        let list = List::load(self.log(), list_doc)?;
-        let txn = list.state.doc.transact();
-        let me = self.device_id().to_string();
-        Ok(list
-            .entries(&txn)
-            .into_iter()
-            .rev()
-            .map(|e| NoteVersion {
-                name: list.name(&txn, &e.id),
-                this_device: e.device == me,
-                id: e.id,
-                time_ms: e.time_ms,
-                device_id: e.device,
-                device_name: e.device_name,
-                reason: e.reason,
-                restored_from_ms: e.from_ms,
-                length: e.length,
-            })
-            .collect())
+        versions_in(self.log(), &list_doc)
     }
 
     /// The text of a version.
     pub fn version_text(&self, path: &str, version: &str) -> Result<String> {
         let (_, list_doc) = self.version_list(path)?;
-        if !valid_version_id(version) {
-            return Err(Error::InvalidArgument(format!(
-                "{version:?} is not a version id"
-            )));
-        }
-        read_text(self.log(), &list_doc, version)
+        checked_text(self.log(), &list_doc, version)
     }
 
     /// What changed in a version, word by word, against the version saved
@@ -764,20 +826,7 @@ impl Library {
     /// empty one. Named versions are never pruned.
     pub fn name_version(&self, path: &str, version: &str, name: &str) -> Result<()> {
         let (_, list_doc) = self.version_list(path)?;
-        let list = List::load(self.log(), list_doc)?;
-        let name = name.trim();
-        {
-            let mut txn = list.state.doc.transact_mut_with(origin::LOCAL_UI);
-            if list.versions.get(&txn, version).is_none() {
-                return Err(Error::NotFound(format!("version {version}")));
-            }
-            if name.is_empty() {
-                list.names.remove(&mut txn, version);
-            } else {
-                list.names.insert(&mut txn, version, any_string(name));
-            }
-        }
-        list.state.flush(self.log())
+        name_in(self.log(), &list_doc, version, name)
     }
 
     /// Saves a version of the note if it changed since the newest one. The

@@ -96,6 +96,9 @@ pub struct Notebook {
     /// The device's recorder, when opened through the library; editors
     /// stamp new items with it.
     pub(crate) recorder: Option<crate::audio::Recorder>,
+    /// Version history, when opened through the library; editors save
+    /// versions of their pages with it (ORG-12).
+    pub(crate) history: Option<Arc<crate::history::History>>,
 }
 
 impl Notebook {
@@ -125,6 +128,7 @@ impl Notebook {
             outline,
             audio,
             recorder: None,
+            history: None,
         })
     }
 
@@ -311,7 +315,7 @@ impl Notebook {
             .collect()
     }
 
-    fn page_path(&self, id: &PageId) -> PathBuf {
+    pub(crate) fn page_path(&self, id: &PageId) -> PathBuf {
         self.dir().join(format!("{id}.inkj"))
     }
 
@@ -388,7 +392,7 @@ impl Notebook {
         Error::NotFound(format!("page {id} in notebook {}", self.id))
     }
 
-    fn live_entry(&self, id: &PageId) -> Result<(usize, PageEntry)> {
+    pub(crate) fn live_entry(&self, id: &PageId) -> Result<(usize, PageEntry)> {
         self.pages()
             .into_iter()
             .enumerate()
@@ -470,7 +474,7 @@ impl Notebook {
         Ok(id)
     }
 
-    fn is_rtl(&self) -> bool {
+    pub(crate) fn is_rtl(&self) -> bool {
         self.direction() == Direction::Rtl
     }
 
@@ -656,6 +660,9 @@ impl Notebook {
         new_editor.set_locked(self.page_locked(id));
         if let Some(recorder) = &self.recorder {
             new_editor.set_audio_source(recorder.clone(), self.id.clone());
+        }
+        if let Some(history) = &self.history {
+            new_editor.set_history(Arc::clone(history));
         }
         let editor = Arc::new(Mutex::new(new_editor));
         editors.insert(id.clone(), Arc::downgrade(&editor));

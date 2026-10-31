@@ -750,6 +750,7 @@ impl Library {
     pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
         let mut book = Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)?;
         book.recorder = Some(self.recorder.clone());
+        book.history = Some(Arc::clone(&self.history));
         Ok(book)
     }
 
