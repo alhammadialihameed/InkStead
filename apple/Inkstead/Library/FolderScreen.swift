@@ -79,6 +79,11 @@ struct FolderScreen: View {
     @State private var dropTarget: String?
     // M5: questions about the folder or the library (AUD-17).
     @State private var asking: AISheet?
+    // M8: export and import (SYN-21, SYN-22).
+    @State private var exchange = ExchangeController()
+    /// The open picker is for a vault or archive, not for files; kept until
+    /// its result arrives, after the picker clears its flags.
+    @State private var pickerIsExchange = false
 
     init(path: String) {
         self.path = path
@@ -96,17 +101,32 @@ struct FolderScreen: View {
     var body: some View {
         content
             .background(colors.surface)
+            .background { ExchangeHost(controller: exchange) }
             .navigationTitle(title)
             .toolbar { toolbar }
             .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)") {
                 await load()
             }
             .onChange(of: options) { _, new in new.save(for: path) }
+            .onChange(of: importing) { _, on in if on { pickerIsExchange = false } }
+            .onChange(of: exchange.picking) { _, kind in if kind != nil { pickerIsExchange = true } }
             .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
                 if path.isEmpty { recentActivity += 1 }
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: ImportTypes.all, allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result {
+            // One picker for files, vaults and archives: SwiftUI shows only one
+            // fileImporter per screen.
+            .fileImporter(
+                isPresented: Binding(
+                    get: { importing || exchange.picking != nil },
+                    set: { if !$0 { importing = false; exchange.picking = nil } }
+                ),
+                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? ImportTypes.all,
+                allowsMultipleSelection: exchange.picking == nil
+            ) { result in
+                guard case .success(let urls) = result else { return }
+                if pickerIsExchange, let url = urls.first {
+                    exchange.picked(url, store: store)
+                } else {
                     store.importDocuments(urls, into: path)
                 }
             }
@@ -286,11 +306,28 @@ struct FolderScreen: View {
             }
             .accessibilityIdentifier("library.layout")
 
-            Button {
-                importing = true
+            Menu {
+                Button { importing = true } label: { Label("Files…", systemImage: "doc.on.doc") }
+                    .accessibilityIdentifier("import.files")
+                if store.backend is ExchangeBackend {
+                    Button { exchange.pick(.vault, into: path) } label: { Label("Obsidian vault or folder…", systemImage: "folder") }
+                        .accessibilityIdentifier("import.vault")
+                    Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
+                        .accessibilityIdentifier("import.zip")
+                    Divider()
+                    Button { exchange.export(path, as: .zip, store: store) } label: {
+                        if path.isEmpty {
+                            Label("Export library as .zip", systemImage: "square.and.arrow.up")
+                        } else {
+                            Label("Export folder as .zip", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    .accessibilityIdentifier("export.folder")
+                }
             } label: {
                 Label("Import", systemImage: "square.and.arrow.down")
             }
+            .disabled(store.backend == nil)
             .accessibilityIdentifier("library.import")
 
             Menu {
@@ -325,6 +362,7 @@ struct FolderScreen: View {
             Label("Rename", systemImage: "pencil")
         }
         Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
         Divider()
         Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
     }
