@@ -332,11 +332,15 @@ impl PageEditor {
         &self.page
     }
 
-    /// Saves versions of this page from now on. A page with no versions
-    /// gets its first one, so the state before any edit can come back.
+    /// Saves versions of this page from now on. A page with content but no
+    /// versions gets its first one, so the state before any edit can come
+    /// back. An empty page gets it with its first saved edit instead, so
+    /// leafing through a long PDF adds no versions.
     pub(crate) fn set_history(&mut self, history: std::sync::Arc<crate::history::History>) {
-        // Version history must never keep a page from opening.
-        let _ = history.opened(&self.doc_id(), &self.page.to_inkj().to_json());
+        if !self.entries.is_empty() || !self.objects.is_empty() {
+            // Version history must never keep a page from opening.
+            let _ = history.opened_with(&self.doc_id(), || self.page.to_inkj().to_json());
+        }
         self.versions = Some(history);
     }
 

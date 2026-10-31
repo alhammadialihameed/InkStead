@@ -8,8 +8,8 @@
 //! newest first. The ink of a PDF is a notebook too (see
 //! [`crate::document`]), so its pages keep versions the same way.
 //!
-//! An open page saves a version when it is first opened, after 10 minutes
-//! of editing, before more than [`super::LARGE_ERASE`] strokes are erased
+//! An open page saves a version when it is first opened (or, when it was
+//! empty, with its first saved edit), after 10 minutes of editing, before more than [`super::LARGE_ERASE`] strokes are erased
 //! at once, around a restore, and when the app closes the notebook
 //! ([`Notebook::checkpoint_pages`]).
 
@@ -29,7 +29,7 @@ use crate::ids::{PageId, StrokeId};
 use crate::ink::inkj::InkjFile;
 use crate::ink::{Color, Stroke};
 use crate::objects::{ObjectJson, id_of};
-use crate::util::{b64_encode, now_ms};
+use crate::util::now_ms;
 
 /// Strokes added or changed in a version, when changes are shown.
 const ADDED: (u8, u8, u8) = (0x2E, 0x9E, 0x4F);
@@ -124,30 +124,6 @@ fn object_diff(now: &[ObjectJson], then: &[ObjectJson]) -> (Vec<ObjectJson>, Vec
     )
 }
 
-/// Puts a picture (a PDF page, PNG) under the ink of a page SVG, right
-/// above the paper.
-fn with_background(svg: &str, png: &[u8], width: f64, height: f64) -> String {
-    let image = format!(
-        "<image x=\"0\" y=\"0\" width=\"{width}\" height=\"{height}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"/>\n",
-        b64_encode(png)
-    );
-    // The paper is the first rect after the opening tag.
-    match svg
-        .find("<rect")
-        .and_then(|at| svg[at..].find("/>").map(|end| at + end + 2))
-    {
-        Some(at) => {
-            let at = if svg[at..].starts_with('\n') {
-                at + 1
-            } else {
-                at
-            };
-            format!("{}{image}{}", &svg[..at], &svg[at..])
-        }
-        None => svg.to_owned(),
-    }
-}
-
 impl Notebook {
     /// The version list of a page that is not deleted.
     fn page_list(&self, id: &PageId) -> Result<String> {
@@ -181,14 +157,12 @@ impl Notebook {
 
     /// The SVG of a page as it was in `version`, its visible layers only.
     /// With `changes`, strokes added or changed since the version before
-    /// are green and removed ones red. `background` goes under the ink (a
-    /// PDF page, `(png, width, height)` in pt).
+    /// are green and removed ones red.
     pub(crate) fn page_version_svg(
         &self,
         id: &PageId,
         version: &str,
         changes: bool,
-        background: Option<(&[u8], f64, f64)>,
     ) -> Result<String> {
         let list = self.page_list(id)?;
         let mut file = self.page_version_file(id, &list, version)?;
@@ -215,11 +189,7 @@ impl Notebook {
             self.is_rtl(),
         );
         editor.set_layers(self.layer_states(id));
-        let svg = editor.svg();
-        Ok(match background {
-            Some((png, w, h)) => with_background(&svg, png, w, h),
-            None => svg,
-        })
+        Ok(editor.svg())
     }
 
     /// A PNG of a page as it was in `version`, `scale` pixels per pt. See
@@ -234,6 +204,8 @@ impl Notebook {
         self.version_png(id, version, scale, changes, None)
     }
 
+    /// [`Notebook::page_version_png`] with a picture (a PDF page,
+    /// `(png, width, height)` in pt) laid over the paper.
     pub(crate) fn version_png(
         &self,
         id: &PageId,
@@ -242,8 +214,8 @@ impl Notebook {
         changes: bool,
         background: Option<(&[u8], f64, f64)>,
     ) -> Result<Vec<u8>> {
-        let svg = self.page_version_svg(id, version, changes, background)?;
-        let png = crate::render::svg_to_png_in(&svg, scale, Some(&self.dir()));
+        let svg = self.page_version_svg(id, version, changes)?;
+        let png = crate::render::svg_to_png_on(&svg, scale, Some(&self.dir()), background);
         if png.is_empty() {
             return Err(Error::InvalidArgument(
                 "the page is too large to draw at this scale".into(),
@@ -355,10 +327,17 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_page_saves_its_first_version() {
+    fn the_first_edit_saves_the_first_version() {
         let (_dir, _lib, book, page) = setup();
         let nb = lock(&book);
         let editor = nb.open_editor(&page).unwrap();
+        // An empty page gets no version just for being opened.
+        assert!(nb.page_versions().unwrap().is_empty());
+        {
+            let mut ed = lock(&editor);
+            ed.add_stroke(pen(), line(100.0)).unwrap();
+            ed.save().unwrap();
+        }
         let versions = nb.page_versions().unwrap();
         assert_eq!(versions.len(), 1);
         assert_eq!(versions[0].page_id.as_ref(), Some(&page));
@@ -381,7 +360,7 @@ mod tests {
             ed.save().unwrap();
             a.id
         };
-        assert!(nb.checkpoint_pages().unwrap());
+        // The first save already saved this state.
         assert!(!nb.checkpoint_pages().unwrap());
         let then = lock(&editor).page().strokes();
         let v = nb.page_versions().unwrap()[0].version.id.clone();
@@ -417,6 +396,7 @@ mod tests {
             ed.add_stroke(pen(), line(10.0 + i as f64)).unwrap();
         }
         ed.save().unwrap();
+        ed.add_stroke(pen(), line(400.0)).unwrap();
         let ids: Vec<StrokeId> = ed.strokes().into_iter().map(|s| s.id).collect();
         ed.delete(&ids);
         drop(ed);
@@ -426,7 +406,7 @@ mod tests {
         let file = nb
             .page_version_file(&page, &list, &versions[0].version.id)
             .unwrap();
-        assert_eq!(file.strokes.len(), crate::history::LARGE_ERASE + 1);
+        assert_eq!(file.strokes.len(), crate::history::LARGE_ERASE + 2);
     }
 
     #[test]
@@ -449,25 +429,41 @@ mod tests {
         }
         nb.checkpoint_pages().unwrap();
         let v = nb.page_versions().unwrap()[0].version.id.clone();
-        let plain = nb.page_version_svg(&page, &v, false, None).unwrap();
+        let plain = nb.page_version_svg(&page, &v, false).unwrap();
         assert!(!plain.contains("#2E9E4F") && !plain.to_uppercase().contains("2E9E4F"));
-        let marked = nb
-            .page_version_svg(&page, &v, true, None)
-            .unwrap()
-            .to_uppercase();
+        let marked = nb.page_version_svg(&page, &v, true).unwrap().to_uppercase();
         assert!(marked.contains("2E9E4F"), "added stroke is green");
         assert!(marked.contains("D63B3B"), "removed stroke is red");
         let png = nb.page_version_png(&page, &v, 0.5, true).unwrap();
         assert!(png.starts_with(b"\x89PNG"));
-        let with = with_background(&plain, b"png", 100.0, 200.0);
-        assert!(with.contains("data:image/png;base64,cG5n"));
+    }
+
+    #[test]
+    fn the_pdf_page_shows_under_the_ink() {
+        let (_dir, _lib, book, page) = setup();
+        let nb = lock(&book);
+        let editor = nb.open_editor(&page).unwrap();
+        lock(&editor).add_stroke(pen(), line(100.0)).unwrap();
+        nb.checkpoint_pages().unwrap();
+        let v = nb.page_versions().unwrap()[0].version.id.clone();
+        let red = crate::render::svg_to_png(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\" fill=\"#FF0000\"/></svg>",
+            1.0,
+        );
+        let plain = nb.version_png(&page, &v, 0.25, false, None).unwrap();
+        let on = nb
+            .version_png(&page, &v, 0.25, false, Some((&red, 100.0, 100.0)))
+            .unwrap();
+        assert_ne!(plain, on, "the picture shows on the page");
     }
 
     #[test]
     fn names_and_deleted_pages() {
         let (_dir, lib, book, page) = setup();
         let nb = lock(&book);
-        drop(nb.open_editor(&page).unwrap());
+        let editor = nb.open_editor(&page).unwrap();
+        lock(&editor).add_stroke(pen(), line(100.0)).unwrap();
+        nb.checkpoint_pages().unwrap();
         let v = nb.page_versions().unwrap()[0].version.id.clone();
         nb.name_page_version(&page, &v, " Before the exam ")
             .unwrap();

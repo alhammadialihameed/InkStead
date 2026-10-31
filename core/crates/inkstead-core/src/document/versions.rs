@@ -562,13 +562,14 @@ mod tests {
         doc.set_page_size(0, 595.28, 841.89);
         doc.set_page_size(1, 595.28, 841.89);
         let (book, page) = doc.ink_page(1).unwrap();
+        let editor = lock(&book).open_editor(&page).unwrap();
         {
-            let nb = lock(&book);
-            let editor = nb.open_editor(&page).unwrap();
             let mut ed = lock(&editor);
             ed.add_stroke(pen(), horizontal(300.0)).unwrap();
             ed.save().unwrap();
         }
+        doc.close().unwrap();
+        lock(&editor).add_stroke(pen(), horizontal(400.0)).unwrap();
         let _ = doc.add_highlight(
             AnnKind::Highlight,
             Some(0),
@@ -589,9 +590,7 @@ mod tests {
             .unwrap();
         assert!(png.starts_with(b"\x89PNG"));
         doc.restore_version(Some(&page), &first).unwrap();
-        let nb = lock(&book);
-        assert!(nb.open_page(&page).unwrap().strokes().is_empty());
-        drop(nb);
+        assert_eq!(lock(&editor).page().strokes().len(), 1);
         doc.name_version(Some(&page), &first, "Blank").unwrap();
     }
 

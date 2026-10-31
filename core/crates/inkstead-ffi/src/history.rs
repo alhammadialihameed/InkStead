@@ -346,15 +346,14 @@ mod tests {
                 t_ms: i * 8,
             })
             .collect();
-        page.add_stroke(
-            crate::StrokeStyle {
-                tool: crate::PenTool::Fountain,
-                color: "#1A1A1A".into(),
-                width: 1.5,
-            },
-            points,
-        )
-        .unwrap();
+        let pen = || crate::StrokeStyle {
+            tool: crate::PenTool::Fountain,
+            color: "#1A1A1A".into(),
+            width: 1.5,
+        };
+        page.add_stroke(pen(), points.clone()).unwrap();
+        page.save().unwrap();
+        page.add_stroke(pen(), points).unwrap();
         page.save().unwrap();
         assert!(book.checkpoint_pages().unwrap());
         let versions = book.page_versions().unwrap();
@@ -367,7 +366,7 @@ mod tests {
         assert!(png.starts_with(b"\x89PNG"));
         book.restore_page_version(first.clone(), versions[1].version.id.clone())
             .unwrap();
-        assert!(page.strokes().is_empty());
+        assert_eq!(page.strokes().len(), 1);
         book.name_page_version(first, versions[1].version.id.clone(), "Empty".into())
             .unwrap();
         assert!(optional_page(Some("nope".into())).is_err());
