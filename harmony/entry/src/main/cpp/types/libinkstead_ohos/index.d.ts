@@ -427,7 +427,7 @@ export interface SortOrder {
 }
 
 /** M8: something the notebook import could not take over, or not exactly. */
-export interface ImportIssue {
+export interface NotebookIssue {
   /** One of the codes in docs/formats/goodnotes-notability.md. */
   code: string;
   count: number;
@@ -444,7 +444,7 @@ export interface NotebookImport {
   strokes: number;
   images: number;
   texts: number;
-  issues: ImportIssue[];
+  issues: NotebookIssue[];
 }
 
 export interface LibraryItem {

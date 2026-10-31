@@ -10,7 +10,7 @@ use crate::{InkLibrary, InksteadError};
 
 /// Something that was not taken over, or not exactly.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ImportIssue {
+pub struct NotebookIssue {
     /// `shape-as-ink`, `shape-fill`, `unknown-element`,
     /// `unreadable-stroke`, `image-format`, `missing-attachment`, `audio`,
     /// `text-style`, `template`, `pdf-split` or `pdf-page-repeated`; see
@@ -32,7 +32,7 @@ pub struct NotebookImport {
     pub strokes: u32,
     pub images: u32,
     pub texts: u32,
-    pub issues: Vec<ImportIssue>,
+    pub issues: Vec<NotebookIssue>,
 }
 
 impl From<imp::NotebookImport> for NotebookImport {
@@ -48,7 +48,7 @@ impl From<imp::NotebookImport> for NotebookImport {
             issues: r
                 .issues
                 .into_iter()
-                .map(|i| ImportIssue {
+                .map(|i| NotebookIssue {
                     code: i.code,
                     count: i.count,
                     pages: i.pages,
