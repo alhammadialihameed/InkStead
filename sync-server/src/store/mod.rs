@@ -87,6 +87,9 @@ pub struct NewPerson {
     pub box_pk: Vec<u8>,
     /// Hash of the invite token, when registration needs one.
     pub invite_hash: Option<Vec<u8>>,
+    /// An open space invite, which also lets one new person register
+    /// (collaboration, `docs/collaboration.md`).
+    pub space_invite: Option<Vec<u8>>,
     pub require_invite: bool,
     pub max_persons: u64,
 }
@@ -179,6 +182,33 @@ pub struct Usage {
     pub blob_bytes: u64,
 }
 
+/// An invite to a space (`docs/collaboration.md`).
+#[derive(Debug, Clone)]
+pub struct SpaceInvite {
+    pub invite_id: Vec<u8>,
+    pub space_id: Vec<u8>,
+    pub role: i32,
+    pub created_by: Vec<u8>,
+    pub expires_at: i64,
+    pub max_uses: u32,
+    pub uses: u32,
+    pub confirm: bool,
+}
+
+/// A request to join a space through an invite.
+#[derive(Debug, Clone)]
+pub struct JoinRequestRow {
+    pub request_id: Vec<u8>,
+    pub invite_id: Vec<u8>,
+    pub space_id: Vec<u8>,
+    pub person_id: Vec<u8>,
+    pub sealed: Vec<u8>,
+    pub created_at: i64,
+    /// `None` while waiting; then accepted or not.
+    pub accepted: Option<bool>,
+    pub answer: Option<Vec<u8>>,
+}
+
 /// Everything the server persists.
 pub trait Store: Send + Sync + 'static {
     fn healthy(&self) -> BoxFut<'_, bool>;
@@ -215,6 +245,58 @@ pub trait Store: Send + Sync + 'static {
         expires_at: i64,
         now: i64,
     ) -> BoxFut<'_, StoreResult<()>>;
+
+    // Space invites and join requests (collaboration).
+    fn create_space_invite(
+        &self,
+        invite: SpaceInvite,
+        now: i64,
+    ) -> BoxFut<'_, StoreResult<Created>>;
+    /// The invite if it is open at `now`: not revoked, not expired, not
+    /// used up.
+    fn open_space_invite<'a>(
+        &'a self,
+        invite_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>>;
+    /// The invite, open or not (revoked ones excepted).
+    fn space_invite<'a>(
+        &'a self,
+        invite_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>>;
+    fn space_invites<'a>(
+        &'a self,
+        space_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<Vec<SpaceInvite>>>;
+    fn revoke_space_invite<'a>(
+        &'a self,
+        space_id: &'a [u8],
+        invite_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<()>>;
+    /// Stores a request and counts one use of its invite. The same
+    /// request again is `Existing`; a used-up invite is `Conflict`.
+    fn add_join_request(&self, request: JoinRequestRow) -> BoxFut<'_, StoreResult<Created>>;
+    fn join_request<'a>(
+        &'a self,
+        request_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Option<JoinRequestRow>>>;
+    /// Unanswered requests of a space.
+    fn join_requests<'a>(
+        &'a self,
+        space_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Vec<JoinRequestRow>>>;
+    fn answer_join_request<'a>(
+        &'a self,
+        request_id: &'a [u8],
+        accepted: bool,
+        answer: Vec<u8>,
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<()>>;
+    /// Deletes invites expired or revoked before `cutoff`, and requests
+    /// answered before it or whose invite is gone.
+    fn cleanup_invites(&self, cutoff: i64) -> BoxFut<'_, StoreResult<u64>>;
 
     // Spaces and membership.
     fn create_space(

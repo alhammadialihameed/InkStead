@@ -322,57 +322,7 @@ impl Api {
                 None,
             )
             .await?;
-        let mut list = DeviceList::default();
-        let mut prev: Vec<u8> = Vec::new();
-        let mut entries: Vec<DeviceListEntry> = Vec::new();
-        for (i, item) in v["entries"].as_array().into_iter().flatten().enumerate() {
-            let bytes = field(item, "entry")?;
-            let sig = field(item, "sig")?;
-            if !verify(person_id, &device_entry_signing_bytes(&bytes), &sig) {
-                return Err(sync_err("the device list has a bad signature"));
-            }
-            let entry = DeviceListEntry::decode(bytes.as_slice())
-                .map_err(|_| sync_err("the device list can't be read"))?;
-            if entry.idx != i as u64 || entry.prev_hash != prev {
-                return Err(sync_err("the device list is not a valid chain"));
-            }
-            prev = blake3::hash(&bytes).as_bytes().to_vec();
-            entries.push(entry);
-        }
-        list.next_idx = entries.len() as u64;
-        list.head_hash = prev;
-        let seen: std::collections::HashMap<Vec<u8>, i64> = v["devices"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|d| {
-                let pk = d["device_pk"].as_str().and_then(b64_decode)?;
-                Some((pk, d["last_seen_ms"].as_i64().unwrap_or(0)))
-            })
-            .collect();
-        for entry in entries {
-            match DeviceAction::try_from(entry.action) {
-                Ok(DeviceAction::Add) => {
-                    list.devices.retain(|d| d.device_pk != entry.device_pk);
-                    list.devices.push(ListedDevice {
-                        last_seen_ms: seen.get(&entry.device_pk).copied().unwrap_or(0),
-                        device_pk: entry.device_pk,
-                        box_pk: entry.box_pk,
-                        sealed_meta: entry.sealed_meta,
-                        revoked: false,
-                    });
-                }
-                Ok(DeviceAction::Remove) => {
-                    for d in &mut list.devices {
-                        if d.device_pk == entry.device_pk {
-                            d.revoked = true;
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        Ok(list)
+        parse_device_list(person_id, &v)
     }
 
     /// Appends one entry to the person's device list.
@@ -459,6 +409,62 @@ impl Api {
         .await?;
         Ok(())
     }
+}
+
+/// Checks a device list as the server sends it (`entries` and `devices`)
+/// against the person's identity key.
+pub(crate) fn parse_device_list(person_id: &[u8], v: &Value) -> Result<DeviceList> {
+    let mut list = DeviceList::default();
+    let mut prev: Vec<u8> = Vec::new();
+    let mut entries: Vec<DeviceListEntry> = Vec::new();
+    for (i, item) in v["entries"].as_array().into_iter().flatten().enumerate() {
+        let bytes = field(item, "entry")?;
+        let sig = field(item, "sig")?;
+        if !verify(person_id, &device_entry_signing_bytes(&bytes), &sig) {
+            return Err(sync_err("the device list has a bad signature"));
+        }
+        let entry = DeviceListEntry::decode(bytes.as_slice())
+            .map_err(|_| sync_err("the device list can't be read"))?;
+        if entry.idx != i as u64 || entry.prev_hash != prev {
+            return Err(sync_err("the device list is not a valid chain"));
+        }
+        prev = blake3::hash(&bytes).as_bytes().to_vec();
+        entries.push(entry);
+    }
+    list.next_idx = entries.len() as u64;
+    list.head_hash = prev;
+    let seen: std::collections::HashMap<Vec<u8>, i64> = v["devices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|d| {
+            let pk = d["device_pk"].as_str().and_then(b64_decode)?;
+            Some((pk, d["last_seen_ms"].as_i64().unwrap_or(0)))
+        })
+        .collect();
+    for entry in entries {
+        match DeviceAction::try_from(entry.action) {
+            Ok(DeviceAction::Add) => {
+                list.devices.retain(|d| d.device_pk != entry.device_pk);
+                list.devices.push(ListedDevice {
+                    last_seen_ms: seen.get(&entry.device_pk).copied().unwrap_or(0),
+                    device_pk: entry.device_pk,
+                    box_pk: entry.box_pk,
+                    sealed_meta: entry.sealed_meta,
+                    revoked: false,
+                });
+            }
+            Ok(DeviceAction::Remove) => {
+                for d in &mut list.devices {
+                    if d.device_pk == entry.device_pk {
+                        d.revoked = true;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(list)
 }
 
 enum Body {

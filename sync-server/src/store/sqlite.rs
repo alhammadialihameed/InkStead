@@ -17,7 +17,8 @@ use sqlx::{Row as _, Sqlite, Transaction};
 use super::*;
 
 /// Schema migrations, applied in order. Never edit an applied one; add a new one.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE persons (
     person_id BLOB PRIMARY KEY,
     created_at INTEGER NOT NULL,
@@ -125,7 +126,67 @@ CREATE TABLE recovery (
     bundle BLOB NOT NULL,
     updated_at INTEGER NOT NULL
 );
-"#];
+"#,
+    r#"
+CREATE TABLE space_invites (
+    invite_id BLOB PRIMARY KEY,
+    space_id BLOB NOT NULL,
+    role INTEGER NOT NULL,
+    created_by BLOB NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    max_uses INTEGER NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    confirm INTEGER NOT NULL,
+    revoked_at INTEGER
+);
+CREATE INDEX space_invites_space ON space_invites (space_id);
+CREATE TABLE join_requests (
+    request_id BLOB PRIMARY KEY,
+    invite_id BLOB NOT NULL,
+    space_id BLOB NOT NULL,
+    person_id BLOB NOT NULL,
+    sealed BLOB NOT NULL,
+    created_at INTEGER NOT NULL,
+    answered_at INTEGER,
+    accepted INTEGER,
+    answer BLOB
+);
+CREATE INDEX join_requests_space ON join_requests (space_id);
+"#,
+];
+
+const INVITE_COLUMNS: &str =
+    "invite_id, space_id, role, created_by, expires_at, max_uses, uses, confirm";
+
+fn invite_row(row: &sqlx::sqlite::SqliteRow) -> SpaceInvite {
+    SpaceInvite {
+        invite_id: row.get(0),
+        space_id: row.get(1),
+        role: row.get(2),
+        created_by: row.get(3),
+        expires_at: row.get(4),
+        max_uses: row.get::<i64, _>(5) as u32,
+        uses: row.get::<i64, _>(6) as u32,
+        confirm: row.get(7),
+    }
+}
+
+const REQUEST_COLUMNS: &str =
+    "request_id, invite_id, space_id, person_id, sealed, created_at, accepted, answer";
+
+fn request_row(row: &sqlx::sqlite::SqliteRow) -> JoinRequestRow {
+    JoinRequestRow {
+        request_id: row.get(0),
+        invite_id: row.get(1),
+        space_id: row.get(2),
+        person_id: row.get(3),
+        sealed: row.get(4),
+        created_at: row.get(5),
+        accepted: row.get(6),
+        answer: row.get(7),
+    }
+}
 
 pub struct SqliteStore {
     writer: SqlitePool,
@@ -299,7 +360,18 @@ impl SqliteStore {
                 ));
             }
         }
-        if p.require_invite {
+        let space_invite_ok = match &p.space_invite {
+            Some(id) => sqlx::query(
+                "SELECT 1 FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses",
+            )
+            .bind(id)
+            .bind(now)
+            .fetch_optional(&mut *tx)
+            .await?
+            .is_some(),
+            None => false,
+        };
+        if p.require_invite && !space_invite_ok {
             let Some(hash) = &p.invite_hash else {
                 return Err(StoreError::Forbidden("an invite is required".into()));
             };
@@ -491,6 +563,8 @@ impl SqliteStore {
             "membership",
             "members",
             "blobs",
+            "space_invites",
+            "join_requests",
             "spaces",
         ] {
             sqlx::query(&format!("DELETE FROM {table} WHERE space_id = ?"))
@@ -1117,6 +1191,248 @@ impl Store for SqliteStore {
                 .execute(&self.writer)
                 .await?;
             Ok(())
+        })
+    }
+
+    fn create_space_invite(
+        &self,
+        invite: SpaceInvite,
+        now: i64,
+    ) -> BoxFut<'_, StoreResult<Created>> {
+        Box::pin(async move {
+            let mut tx = self.writer.begin().await?;
+            let existing = sqlx::query("SELECT space_id FROM space_invites WHERE invite_id = ?")
+                .bind(&invite.invite_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+            if let Some(row) = existing {
+                let space: Vec<u8> = row.get(0);
+                return if space == invite.space_id {
+                    Ok(Created::Existing)
+                } else {
+                    Err(StoreError::Conflict("invite id in use".into()))
+                };
+            }
+            sqlx::query(
+                "INSERT INTO space_invites (invite_id, space_id, role, created_by, created_at, expires_at, max_uses, confirm) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&invite.invite_id)
+            .bind(&invite.space_id)
+            .bind(invite.role)
+            .bind(&invite.created_by)
+            .bind(now)
+            .bind(invite.expires_at)
+            .bind(i64::from(invite.max_uses))
+            .bind(invite.confirm)
+            .execute(&mut *tx)
+            .await?;
+            tx.commit().await?;
+            Ok(Created::New)
+        })
+    }
+
+    fn open_space_invite<'a>(
+        &'a self,
+        invite_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>> {
+        Box::pin(async move {
+            Ok(sqlx::query(&format!(
+                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses"
+            ))
+            .bind(invite_id)
+            .bind(now)
+            .fetch_optional(&self.reader)
+            .await?
+            .map(|row| invite_row(&row)))
+        })
+    }
+
+    fn space_invite<'a>(
+        &'a self,
+        invite_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Option<SpaceInvite>>> {
+        Box::pin(async move {
+            Ok(sqlx::query(&format!(
+                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE invite_id = ? AND revoked_at IS NULL"
+            ))
+            .bind(invite_id)
+            .fetch_optional(&self.reader)
+            .await?
+            .map(|row| invite_row(&row)))
+        })
+    }
+
+    fn space_invites<'a>(
+        &'a self,
+        space_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<Vec<SpaceInvite>>> {
+        Box::pin(async move {
+            Ok(sqlx::query(&format!(
+                "SELECT {INVITE_COLUMNS} FROM space_invites WHERE space_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses ORDER BY created_at"
+            ))
+            .bind(space_id)
+            .bind(now)
+            .fetch_all(&self.reader)
+            .await?
+            .iter()
+            .map(invite_row)
+            .collect())
+        })
+    }
+
+    fn revoke_space_invite<'a>(
+        &'a self,
+        space_id: &'a [u8],
+        invite_id: &'a [u8],
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<()>> {
+        Box::pin(async move {
+            let mut tx = self.writer.begin().await?;
+            let done = sqlx::query(
+                "UPDATE space_invites SET revoked_at = ? WHERE invite_id = ? AND space_id = ? AND revoked_at IS NULL",
+            )
+            .bind(now)
+            .bind(invite_id)
+            .bind(space_id)
+            .execute(&mut *tx)
+            .await?;
+            if done.rows_affected() == 0 {
+                return Err(StoreError::NotFound);
+            }
+            sqlx::query("DELETE FROM join_requests WHERE invite_id = ? AND answered_at IS NULL")
+                .bind(invite_id)
+                .execute(&mut *tx)
+                .await?;
+            tx.commit().await?;
+            Ok(())
+        })
+    }
+
+    fn add_join_request(&self, request: JoinRequestRow) -> BoxFut<'_, StoreResult<Created>> {
+        Box::pin(async move {
+            let mut tx = self.writer.begin().await?;
+            let existing =
+                sqlx::query("SELECT invite_id, person_id FROM join_requests WHERE request_id = ?")
+                    .bind(&request.request_id)
+                    .fetch_optional(&mut *tx)
+                    .await?;
+            if let Some(row) = existing {
+                let invite: Vec<u8> = row.get(0);
+                let person: Vec<u8> = row.get(1);
+                return if invite == request.invite_id && person == request.person_id {
+                    Ok(Created::Existing)
+                } else {
+                    Err(StoreError::Conflict("request id in use".into()))
+                };
+            }
+            let used = sqlx::query(
+                "UPDATE space_invites SET uses = uses + 1 WHERE invite_id = ? AND space_id = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses",
+            )
+            .bind(&request.invite_id)
+            .bind(&request.space_id)
+            .bind(request.created_at)
+            .execute(&mut *tx)
+            .await?;
+            if used.rows_affected() != 1 {
+                return Err(StoreError::Conflict(
+                    "the invite is unknown, expired or used up".into(),
+                ));
+            }
+            sqlx::query(
+                "INSERT INTO join_requests (request_id, invite_id, space_id, person_id, sealed, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&request.request_id)
+            .bind(&request.invite_id)
+            .bind(&request.space_id)
+            .bind(&request.person_id)
+            .bind(&request.sealed)
+            .bind(request.created_at)
+            .execute(&mut *tx)
+            .await?;
+            tx.commit().await?;
+            Ok(Created::New)
+        })
+    }
+
+    fn join_request<'a>(
+        &'a self,
+        request_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Option<JoinRequestRow>>> {
+        Box::pin(async move {
+            Ok(sqlx::query(&format!(
+                "SELECT {REQUEST_COLUMNS} FROM join_requests WHERE request_id = ?"
+            ))
+            .bind(request_id)
+            .fetch_optional(&self.reader)
+            .await?
+            .map(|row| request_row(&row)))
+        })
+    }
+
+    fn join_requests<'a>(
+        &'a self,
+        space_id: &'a [u8],
+    ) -> BoxFut<'a, StoreResult<Vec<JoinRequestRow>>> {
+        Box::pin(async move {
+            Ok(sqlx::query(&format!(
+                "SELECT {REQUEST_COLUMNS} FROM join_requests WHERE space_id = ? AND answered_at IS NULL ORDER BY created_at"
+            ))
+            .bind(space_id)
+            .fetch_all(&self.reader)
+            .await?
+            .iter()
+            .map(request_row)
+            .collect())
+        })
+    }
+
+    fn answer_join_request<'a>(
+        &'a self,
+        request_id: &'a [u8],
+        accepted: bool,
+        answer: Vec<u8>,
+        now: i64,
+    ) -> BoxFut<'a, StoreResult<()>> {
+        Box::pin(async move {
+            let done = sqlx::query(
+                "UPDATE join_requests SET answered_at = ?, accepted = ?, answer = ? WHERE request_id = ? AND answered_at IS NULL",
+            )
+            .bind(now)
+            .bind(accepted)
+            .bind(answer)
+            .bind(request_id)
+            .execute(&self.writer)
+            .await?;
+            if done.rows_affected() != 1 {
+                return Err(StoreError::Conflict(
+                    "the request was answered already".into(),
+                ));
+            }
+            Ok(())
+        })
+    }
+
+    fn cleanup_invites(&self, cutoff: i64) -> BoxFut<'_, StoreResult<u64>> {
+        Box::pin(async move {
+            let mut tx = self.writer.begin().await?;
+            let invites =
+                sqlx::query("DELETE FROM space_invites WHERE expires_at < ? OR revoked_at < ?")
+                    .bind(cutoff)
+                    .bind(cutoff)
+                    .execute(&mut *tx)
+                    .await?
+                    .rows_affected();
+            let requests = sqlx::query(
+                "DELETE FROM join_requests WHERE answered_at < ? OR invite_id NOT IN (SELECT invite_id FROM space_invites)",
+            )
+            .bind(cutoff)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+            tx.commit().await?;
+            Ok(invites + requests)
         })
     }
 

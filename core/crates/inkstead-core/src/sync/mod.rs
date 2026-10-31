@@ -14,6 +14,7 @@
 
 pub(crate) mod blobs;
 pub(crate) mod cloud;
+pub(crate) mod collab;
 pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
@@ -22,10 +23,17 @@ pub(crate) mod http;
 pub(crate) mod lan;
 pub(crate) mod mesh;
 pub(crate) mod pairing;
+pub(crate) mod presence;
 pub(crate) mod roster;
 pub(crate) mod store;
 pub(crate) mod trace;
 pub(crate) mod transport;
+
+pub use collab::{
+    Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
+    parse_invite_link, start_invite_join,
+};
+pub use presence::{CursorRange, LiveStroke, PagePoint, Peer};
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -208,11 +216,14 @@ pub(crate) async fn upload_recovery(api: &Api, token: &str, shared: &Shared) -> 
     Ok(())
 }
 
-/// Registers the person, this device and the library space (the first
-/// device of a library). Safe to repeat.
-pub(crate) async fn register(engine: &Engine) -> Result<()> {
-    let cfg = engine.config();
-    let api = &engine.api;
+/// Registers the person with this device as its first device and returns
+/// the device's token. A space invite id stands in for a server invite
+/// (`docs/collaboration.md` 3.2). Safe to repeat.
+pub(crate) async fn register_person(
+    api: &Api,
+    cfg: &SyncConfig,
+    space_invite: Option<&[u8]>,
+) -> Result<String> {
     let device = cfg.device();
     let identity = cfg.shared.identity();
     let meta = seal_meta(
@@ -246,6 +257,9 @@ pub(crate) async fn register(engine: &Engine) -> Result<()> {
     if let Some(invite) = &cfg.invite {
         body["invite"] = json!(invite);
     }
+    if let Some(id) = space_invite {
+        body["space_invite"] = json!(b64_encode(id));
+    }
     let v = api
         .json(Method::POST, "/v1/persons", None, Some(body))
         .await?;
@@ -257,6 +271,17 @@ pub(crate) async fn register(engine: &Engine) -> Result<()> {
         token.clone(),
         v["expires_ms"].as_i64().unwrap_or(now_ms() + 3_000_000),
     );
+    Ok(token)
+}
+
+/// Registers the person, this device and the library space (the first
+/// device of a library). Safe to repeat.
+pub(crate) async fn register(engine: &Engine) -> Result<()> {
+    let cfg = engine.config();
+    let api = &engine.api;
+    let device = cfg.device();
+    let identity = cfg.shared.identity();
+    let token = register_person(api, &cfg, None).await?;
     let member = MembershipEntry {
         idx: 0,
         prev_hash: Vec::new(),
@@ -721,27 +746,11 @@ async fn revoke(engine: &Arc<Engine>, device_pk: &[u8]) -> Result<()> {
             Vec::new(),
         )
         .await?;
-    // A new key for the devices that remain.
-    let epoch = cfg.shared.current_epoch() + 1;
-    let key: [u8; 32] = random();
-    let list = engine.refresh_devices().await?;
-    let mut boxes = Vec::new();
-    for d in list.active() {
-        boxes.push(json!({ "device": b64_encode(&d.device_pk), "sealed": b64_encode(&seal(&key, &d.box_pk)?) }));
-    }
-    engine
-        .api
-        .json(
-            Method::PUT,
-            &format!("/v1/spaces/{}/keyboxes", b64_encode(&cfg.shared.space_id)),
-            Some(&token),
-            Some(json!({ "epoch": epoch, "keyboxes": boxes })),
-        )
-        .await?;
-    engine.update_config(|c| c.shared.set_key(epoch, &key))?;
-    upload_recovery(&engine.api, &token, &engine.config().shared).await?;
-    engine.sync_now();
-    Ok(())
+    // A new key for the devices that remain, other people's included
+    // (docs/collaboration.md 9).
+    engine.refresh_devices().await?;
+    let _ = collab::refresh_members(engine).await;
+    collab::rotate_key(engine).await
 }
 
 /// Prepares `target_dir` for a library that comes from another device:
