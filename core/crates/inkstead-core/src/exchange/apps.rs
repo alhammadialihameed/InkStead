@@ -91,14 +91,20 @@ pub(super) fn reserve_note(dir: &Path, title: &str) -> Result<String> {
 /// Picks a free path for an attachment of the note `note`. Returns the
 /// path on disk and the path relative to the import's top folder.
 pub(super) fn place_attachment(top: &Path, note: &str, name: &str) -> Result<(PathBuf, String)> {
-    let dir = top.join(ATTACHMENTS).join(note);
+    let folder = link_safe(note);
+    let dir = top.join(ATTACHMENTS).join(&folder);
     fs::create_dir_all(&dir).at(&dir)?;
     let (stem, ext) = crate::paths::split_ext(name);
     let suffix = ext
-        .map(|e| format!(".{}", safe_file_stem(e)))
+        .map(|e| format!(".{}", link_safe(&safe_file_stem(e))))
         .unwrap_or_default();
-    let file = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
-    Ok((dir.join(&file), format!("{ATTACHMENTS}/{note}/{file}")))
+    let file = unique_name(&dir, &link_safe(&safe_file_stem(stem)), &suffix)?;
+    Ok((dir.join(&file), format!("{ATTACHMENTS}/{folder}/{file}")))
+}
+
+/// A name that can stand in `![[...]]`: no brackets, `#`, `^` or `|`.
+fn link_safe(name: &str) -> String {
+    name.replace(['[', ']', '#', '^', '|'], "-")
 }
 
 /// Writes an attachment of the note `note` and returns its path relative
@@ -119,15 +125,18 @@ pub(super) fn destination(href: &str) -> String {
     }
 }
 
-/// Markdown that shows an attachment: a picture inline, anything else as
-/// a link with its file name.
+/// Markdown that shows an attachment: a picture as an embed, as Inkstead
+/// writes pasted pictures, anything else as a link with its file name.
 pub(super) fn embed(rel: &str, image: bool) -> String {
-    let dest = encode_destination(rel);
     if image {
-        format!("![]({dest})")
+        format!("![[{rel}]]")
     } else {
         let name = rel.rsplit('/').next().unwrap_or(rel);
-        format!("[{}]({dest})", name.replace(['[', ']'], ""))
+        format!(
+            "[{}]({})",
+            name.replace(['[', ']'], ""),
+            encode_destination(rel)
+        )
     }
 }
 

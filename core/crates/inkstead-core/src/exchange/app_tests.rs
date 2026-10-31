@@ -156,9 +156,9 @@ fn evernote_notebook_becomes_a_folder_of_notes() {
          source: \"https://example.org/lijst\"\n\
          ---\n\n\
          **Mee**nemen & niet vergeten:\n\n\
-         - [x] Paspoort\n\n\
+         - [x] Paspoort\n\
          - [ ] Oplader\n\n\
-         ![](attachments/Packlijst/foto.png)\n\n\
+         ![[attachments/Packlijst/foto.png]]\n\n\
          Zie [Amsterdam](Amsterdam.md) en [Weg](evernote:///view/123/s1/bbbb/bbbb/).\n\n\
          قائمة السفر\n\n\
          - Eén\n\
@@ -304,7 +304,7 @@ fn onenote_web_page_becomes_a_note_with_pictures() {
          **Celkern** bevat het DNA.\n\n\
          - Mitochondriën\n\
          - Ribosomen\n\n\
-         ![](attachments/Biologie%20–%20cellen/image001.png)\n\n\
+         ![[attachments/Biologie – cellen/image001.png]]\n\n\
          [Planten](onenote:#Planten&section-id={1})\n"
     );
     assert_eq!(
@@ -328,4 +328,18 @@ fn source_by_file_name() {
     assert_eq!(app_export_source("Page.mht"), Some(ImportSource::OneNote));
     assert_eq!(app_export_source("Page.mhtml"), Some(ImportSource::OneNote));
     assert_eq!(app_export_source("Notebook.onepkg"), None);
+}
+
+#[test]
+fn imported_pictures_show_in_the_reading_view() {
+    let src = tempfile::tempdir().unwrap();
+    let path = src.path().join("Reizen.enex");
+    fs::write(&path, enex()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    lib.import_app_export(&path, "").unwrap();
+    let text = fs::read_to_string(dir.path().join("Reizen/Packlijst.md")).unwrap();
+    let html = lib.markdown_html(&text, "Reizen/Packlijst.md").unwrap();
+    assert!(html.contains("src=\"file://"), "{html}");
+    assert!(html.contains("attachments/Packlijst/foto.png"), "{html}");
 }

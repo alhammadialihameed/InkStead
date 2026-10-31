@@ -690,6 +690,10 @@ impl<'r> Converter<'r> {
                 let mark = if checked { "[x] " } else { "[ ] " };
                 let in_item = matches!(self.stack.last(), Some((_, Open::Item)));
                 if self.line_start || self.buf().is_empty() || self.breaks > 0 {
+                    // Lines of to-dos one after another stay one list.
+                    if !in_item && self.breaks > 0 && last_line(self.buf()).starts_with("- [") {
+                        self.breaks = 1;
+                    }
                     if in_item {
                         self.write_raw(mark);
                     } else {
@@ -1001,6 +1005,11 @@ impl<'r> Converter<'r> {
     }
 }
 
+/// The last line of `s` that has text.
+fn last_line(s: &str) -> &str {
+    s.trim_end().rsplit('\n').next().unwrap_or("")
+}
+
 /// Drops a hard break (`\` at the end of a line) that ends a paragraph or
 /// the note, where it would show as a backslash.
 fn soft_breaks(md: &str) -> String {
@@ -1141,7 +1150,7 @@ mod tests {
     fn todos() {
         assert_eq!(
             md("<div><en-todo checked=\"true\"/>done</div><div><en-todo/>open</div>"),
-            "- [x] done\n\n- [ ] open\n"
+            "- [x] done\n- [ ] open\n"
         );
         assert_eq!(
             md(
