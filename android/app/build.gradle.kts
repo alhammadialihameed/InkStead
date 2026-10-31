@@ -118,6 +118,18 @@ val hasAiBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M7 study API (flashcards, the FSRS schedule, quizzes and
+ * the study timer). NativeStudy then compiles; without it, StudyBridge uses the stub.
+ */
+val hasStudyBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("studyOverview", "studyRate", "cardMarks", "quizFromDeck", "timerTick").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -199,6 +211,8 @@ android {
             if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
             // NativeAi adapts the M5 AI API (AiBridge loads it by name).
             if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
+            // NativeStudy adapts the M7 study API (StudyBridge loads it by name).
+            if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

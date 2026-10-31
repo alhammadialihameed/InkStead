@@ -1,0 +1,815 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.study
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.content.edit
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Radius
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.knowledge.KbIconButton
+import android.text.format.DateUtils
+import kotlin.math.roundToInt
+
+/*
+ * A review session (LRN-05, flow 6 "Review" A1): the card with its question, a scratch area to
+ * write the answer first, the turn, and the rating buttons with the time until the card comes
+ * back. With a keyboard, Space turns, 1 to 4 rate, U undoes, E opens the card in its note and S
+ * suspends. After the last card a summary shows the session and the streak.
+ */
+
+/** What to study in a session. */
+data class StudySessionRequest(val deck: String, val title: String, val practice: Boolean = false)
+
+/** The state of one session; [load] and the actions run the core off the main thread. */
+class ReviewModel(private val repository: InkRepository, val request: StudySessionRequest) {
+    var card by mutableStateOf<Flashcard?>(null)
+        private set
+    var previews by mutableStateOf<List<RatingPreviewInfo>>(emptyList())
+        private set
+    var state by mutableStateOf<CardStateInfo?>(null)
+        private set
+    var flipped by mutableStateOf(false)
+    var done by mutableIntStateOf(0)
+        private set
+    var total by mutableIntStateOf(0)
+        private set
+    var finished by mutableStateOf(false)
+        private set
+    var summary by mutableStateOf<StudySummaryInfo?>(null)
+        private set
+    var streak by mutableIntStateOf(0)
+        private set
+    var nextDueMs by mutableStateOf<Long?>(null)
+        private set
+    var failed by mutableStateOf<String?>(null)
+    val scratch = ScratchModel()
+    val startMs = System.currentTimeMillis()
+    private var shownAt = startMs
+    private var extraNew = 0
+    private var practice = ArrayDeque<Flashcard>()
+
+    suspend fun start() {
+        if (request.practice) {
+            practice = ArrayDeque(runCatching { repository.studying { practice(request.deck, 20, System.currentTimeMillis()) } }.getOrDefault(emptyList()))
+            total = practice.size
+        }
+        next()
+    }
+
+    /** Loads the queue and shows its first card, or the summary. */
+    suspend fun next() {
+        scratch.clear()
+        flipped = false
+        if (request.practice) {
+            val c = practice.removeFirstOrNull() ?: return finish()
+            card = c
+            previews = emptyList()
+            shownAt = System.currentTimeMillis()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val (queue, preview, cardState) = repository.studying {
+            val q = runCatching { queue(request.deck, extraNew, now) }.getOrDefault(StudyQueueInfo())
+            val first = q.cards.firstOrNull()
+            Triple(
+                q,
+                first?.let { runCatching { preview(it.id, now) }.getOrNull() }.orEmpty(),
+                first?.let { runCatching { cardState(it.id, now) }.getOrNull() },
+            )
+        }
+        total = maxOf(total, done + queue.cards.size)
+        val first = queue.cards.firstOrNull()
+        if (first == null) {
+            nextDueMs = queue.nextDueMs
+            return finish()
+        }
+        card = first
+        previews = preview
+        state = cardState
+        shownAt = System.currentTimeMillis()
+    }
+
+    private suspend fun finish() {
+        card = null
+        finished = true
+        val (s, o) = repository.studying {
+            runCatching { summary(request.deck, startMs) }.getOrNull() to runCatching { overview(System.currentTimeMillis()) }.getOrNull()
+        }
+        summary = s
+        streak = o?.streak ?: 0
+    }
+
+    suspend fun rate(rating: Int) {
+        val c = card ?: return
+        if (!flipped && !request.practice) {
+            flipped = true
+            return
+        }
+        if (request.practice) {
+            done++
+            return next()
+        }
+        val ms = (System.currentTimeMillis() - shownAt).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        runCatching { repository.studying { rate(c.id, rating, ms, System.currentTimeMillis()) } }
+            .onSuccess { done++ }
+            .onFailure { failed = it.message ?: it.javaClass.simpleName }
+        next()
+    }
+
+    suspend fun undo() {
+        if (request.practice) return
+        runCatching { repository.studying { undo(System.currentTimeMillis()) } }
+            .onSuccess {
+                if (it != null) {
+                    done = (done - 1).coerceAtLeast(0)
+                    finished = false
+                    summary = null
+                }
+            }
+            .onFailure { failed = it.message }
+        next()
+    }
+
+    suspend fun suspendCard() {
+        val c = card ?: return
+        if (request.practice) return
+        runCatching { repository.studying { suspend(c.id, true, System.currentTimeMillis()) } }
+        next()
+    }
+
+    suspend fun bury() {
+        val c = card ?: return
+        if (request.practice) return
+        runCatching { repository.studying { bury(c.id, System.currentTimeMillis()) } }
+        next()
+    }
+
+    suspend fun studyMoreNew() {
+        extraNew += 10
+        finished = false
+        summary = null
+        next()
+    }
+}
+
+/** Settings of the review screen kept on this device. */
+object ReviewPreferences {
+    private const val FILE = "study"
+    const val SHOW_SCRATCH = "showScratch"
+    const val SHOW_INTERVALS = "showIntervals"
+
+    fun get(context: Context, key: String): Boolean = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(key, true)
+
+    fun set(context: Context, key: String, value: Boolean) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putBoolean(key, value) }
+}
+
+/** The session over the whole window. [onOpen] opens a card's note at its line. */
+@Composable
+fun ReviewSessionDialog(
+    repository: InkRepository,
+    request: StudySessionRequest,
+    onDismiss: () -> Unit,
+    onOpen: (String, Int) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        // The dialog's window draws behind the system bars: give them icons that show on the page.
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val view = LocalView.current
+        val light = LocalInkColors.current.surface.luminance() > 0.5f
+        SideEffect {
+            window?.let {
+                WindowCompat.getInsetsController(it, view).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
+        ReviewSession(repository, request, onDismiss, onOpen)
+    }
+}
+
+@Composable
+fun ReviewSession(
+    repository: InkRepository,
+    request: StudySessionRequest,
+    onClose: () -> Unit,
+    onOpen: (String, Int) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val model = remember(request) { ReviewModel(repository, request) }
+    val focus = remember { FocusRequester() }
+    var showScratch by remember { mutableStateOf(ReviewPreferences.get(context, ReviewPreferences.SHOW_SCRATCH)) }
+    var showIntervals by remember { mutableStateOf(ReviewPreferences.get(context, ReviewPreferences.SHOW_INTERVALS)) }
+    val speech = rememberCardSpeech()
+
+    LaunchedEffect(model) {
+        model.start()
+        runCatching { focus.requestFocus() }
+    }
+    DisposableEffect(Unit) { onDispose { CardImages.clear() } }
+
+    fun open() {
+        model.card?.let { onOpen(it.path, it.line) }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(ink.surface)
+            .systemBarsPadding()
+            .focusRequester(focus)
+            .focusable()
+            .onKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown || model.finished) return@onKeyEvent false
+                val twoButtons = request.practice || model.previews.size == 2
+                when (e.key) {
+                    Key.Spacebar -> model.flipped = !model.flipped
+                    Key.One -> scope.launch { model.rate(1) }
+                    Key.Two -> scope.launch { model.rate(if (twoButtons) 3 else 2) }
+                    Key.Three -> if (!twoButtons) scope.launch { model.rate(3) }
+                    Key.Four -> if (!twoButtons) scope.launch { model.rate(4) }
+                    Key.U -> scope.launch { model.undo() }
+                    Key.E -> open()
+                    Key.S -> scope.launch { model.suspendCard() }
+                    else -> return@onKeyEvent false
+                }
+                true
+            }
+            .testTag("studySession"),
+    ) {
+        ReviewTopBar(
+            model = model,
+            showScratch = showScratch,
+            showIntervals = showIntervals,
+            onClose = onClose,
+            onOpen = ::open,
+            onScratch = {
+                showScratch = it
+                ReviewPreferences.set(context, ReviewPreferences.SHOW_SCRATCH, it)
+            },
+            onIntervals = {
+                showIntervals = it
+                ReviewPreferences.set(context, ReviewPreferences.SHOW_INTERVALS, it)
+            },
+        )
+        LinearProgressIndicator(
+            progress = { if (model.total == 0) 0f else model.done.toFloat() / model.total },
+            color = ink.accent,
+            trackColor = ink.surfaceSunken,
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+        )
+        val card = model.card
+        when {
+            model.finished -> SessionSummary(model, onDone = onClose, onMore = { scope.launch { model.studyMoreNew() } })
+            card != null -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s6),
+            ) {
+                val width = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+                FlashcardView(card, model.flipped, model.state, repository, width, onSpeak = { speech.speak(card, model.flipped) }) {
+                    model.flipped = !model.flipped
+                }
+                if (showScratch && !model.flipped) ScratchArea(model.scratch, width)
+                RatingRow(model, showIntervals, width) { r -> scope.launch { model.rate(r) } }
+            }
+        }
+    }
+
+    model.failed?.let { message ->
+        AlertDialog(
+            onDismissRequest = { model.failed = null },
+            title = { Text(stringResource(R.string.study_rating_failed)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { model.failed = null }) { Text(stringResource(R.string.study_ok)) } },
+        )
+    }
+}
+
+@Composable
+private fun ReviewTopBar(
+    model: ReviewModel,
+    showScratch: Boolean,
+    showIntervals: Boolean,
+    onClose: () -> Unit,
+    onOpen: () -> Unit,
+    onScratch: (Boolean) -> Unit,
+    onIntervals: (Boolean) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3),
+    ) {
+        KbIconButton(R.drawable.ic_close, stringResource(R.string.study_close), tag = "studyClose", onClick = onClose)
+        Column(Modifier.weight(1f).padding(start = Spacing.s1)) {
+            Text(stringResource(R.string.study), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+            Text(model.request.title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val shown = maxOf(model.total, 1)
+        Text(
+            stringResource(R.string.study_of, minOf(model.done + 1, shown), shown),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s2),
+        )
+        KbIconButton(R.drawable.ic_undo, stringResource(R.string.study_undo), enabled = model.done > 0 && !model.request.practice, tag = "studyUndo") {
+            scope.launch { model.undo() }
+        }
+        KbIconButton(R.drawable.ic_kb_pen, stringResource(R.string.study_edit_card), enabled = model.card != null, tag = "studyEdit", onClick = onOpen)
+        Box {
+            KbIconButton(R.drawable.ic_more, stringResource(R.string.study_more), enabled = model.card != null, tag = "studyMore") { menu = true }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (!model.request.practice) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.study_bury)) }, onClick = {
+                        menu = false
+                        scope.launch { model.bury() }
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.study_suspend)) }, modifier = Modifier.testTag("studySuspend"), onClick = {
+                        menu = false
+                        scope.launch { model.suspendCard() }
+                    })
+                }
+                DropdownMenuItem(text = { Text(stringResource(R.string.study_open_source)) }, onClick = {
+                    menu = false
+                    onOpen()
+                })
+                HorizontalDivider(color = ink.outline)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.study_show_scratch)) },
+                    trailingIcon = { Checkbox(checked = showScratch, onCheckedChange = null) },
+                    onClick = { onScratch(!showScratch) },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.study_show_intervals)) },
+                    trailingIcon = { Checkbox(checked = showIntervals, onCheckedChange = null) },
+                    onClick = { onIntervals(!showIntervals) },
+                )
+            }
+        }
+    }
+}
+
+/** The card itself: the question, then the answer below a rule once turned, with a 3D turn. */
+@Composable
+fun FlashcardView(
+    card: Flashcard,
+    flipped: Boolean,
+    state: CardStateInfo?,
+    repository: InkRepository,
+    modifier: Modifier = Modifier,
+    onSpeak: () -> Unit,
+    onTap: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val turn by animateFloatAsState(if (flipped) 360f else 0f, spring(dampingRatio = 0.86f, stiffness = 200f), label = "turn")
+    val shape = RoundedCornerShape(Radius.xl)
+    val turnLabel = stringResource(R.string.study_turn)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        modifier = modifier
+            .heightIn(min = 280.dp)
+            .graphicsLayer {
+                rotationY = turn
+                cameraDistance = 12 * density
+            }
+            .shadow(6.dp, shape, ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.06f))
+            .background(ink.surfaceRaised, shape)
+            .border(1.dp, ink.outline, shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClickLabel = turnLabel, onClick = onTap)
+            .semantics { customActions = listOf(CustomAccessibilityAction(turnLabel) { onTap(); true }) }
+            .padding(Spacing.s6)
+            .testTag("studyCard"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.weight(1f)) {
+                Text(
+                    card.deck.replace("/", " · ").uppercase(StudyFormat.locale(context)),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Text("· " + kindLabel(card), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+            KbIconButton(R.drawable.ic_waveform, stringResource(R.string.study_read_aloud), tint = ink.onSurfaceMuted, tag = "studySpeak", onClick = onSpeak)
+        }
+        if (card.isOcclusion) {
+            OcclusionCard(card, flipped, repository)
+        } else {
+            CardSide(if (flipped && card.isCloze) card.back else card.front, card.path, repository, cloze = card.isCloze)
+            if (flipped && !card.isCloze) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    Text(stringResource(R.string.study_answer_label), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
+                    Box(Modifier.weight(1f).height(1.dp).background(ink.outline))
+                }
+                CardSide(card.back, card.path, repository, prominent = false, modifier = Modifier.testTag("studyAnswer"))
+            }
+        }
+        Spacer(Modifier.weight(1f, fill = false))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (card.source != null) {
+                Text(stringResource(R.string.study_from_handwriting), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+            Spacer(Modifier.weight(1f))
+            val last = state?.lastMs
+            if (state != null && state.ratings > 0 && last != null) {
+                val ago = DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                Text(pluralStringResource(R.plurals.study_seen, state.ratings, state.ratings, ago), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun kindLabel(card: Flashcard): String = stringResource(
+    when (card.form) {
+        "cloze" -> R.string.study_cloze
+        "occlusion" -> R.string.study_tape
+        "inline-both", "multi-both" -> R.string.study_both_ways
+        else -> if (card.front.contains("![[")) R.string.study_handwriting else R.string.study_basic
+    },
+)
+
+/** An occlusion card: the image with its shapes covered, the asked one in red; turned, it comes off. */
+@Composable
+private fun OcclusionCard(card: Flashcard, revealed: Boolean, repository: InkRepository) {
+    val ink = LocalInkColors.current
+    var image by remember(card.image) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(card.image) {
+        val target = card.image ?: return@LaunchedEffect
+        image = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CardImages.load(repository, target, "") }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Text(stringResource(R.string.study_occlusion_question), style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold), color = ink.onSurface)
+        image?.let { bitmap ->
+            val ratio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
+            Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).background(ink.page, RoundedCornerShape(Radius.s))) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(ratio.takeIf { it > 0f && it.isFinite() } ?: 1f)) {
+                    drawImage(bitmap, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                    for (mask in card.masks) {
+                        val asked = mask.id == card.asked
+                        if ((revealed && asked) || (card.mode == "hide-one-guess-one" && !asked)) continue
+                        val color = if (asked) Color.Red.copy(alpha = 0.85f) else Color.Gray.copy(alpha = 0.85f)
+                        if (mask.shape == "path") {
+                            val path = occlusionPath(mask.d, size.width, size.height)
+                            drawPath(path, color)
+                        } else {
+                            drawRoundRect(
+                                color,
+                                topLeft = Offset((mask.x * size.width).toFloat(), (mask.y * size.height).toFloat()),
+                                size = Size((mask.width * size.width).toFloat(), (mask.height * size.height).toFloat()),
+                                cornerRadius = CornerRadius(3.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (revealed) {
+            Text(
+                card.back.ifEmpty { stringResource(R.string.study_no_label) },
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = ReadingFont, textDirection = TextDirection.Content),
+                color = ink.onSurface,
+            )
+        }
+    }
+}
+
+/** An SVG-style path (`M x y L x y … Z`) in coordinates relative to the image. */
+internal fun occlusionPath(d: String, width: Float, height: Float): Path {
+    val path = Path()
+    val tokens = d.replace("M", " M ").replace("L", " L ").replace("Z", " Z ").replace(",", " ").split(' ').filter { it.isNotEmpty() }
+    var i = 0
+    var cmd = "M"
+    while (i < tokens.size) {
+        val t = tokens[i]
+        when (t) {
+            "M", "L" -> { cmd = t; i++; continue }
+            "Z" -> { path.close(); i++; continue }
+        }
+        val x = t.toFloatOrNull()
+        val y = tokens.getOrNull(i + 1)?.toFloatOrNull()
+        if (x == null || y == null) {
+            i++
+            continue
+        }
+        if (cmd == "M") {
+            path.moveTo(x * width, y * height)
+            cmd = "L"
+        } else {
+            path.lineTo(x * width, y * height)
+        }
+        i += 2
+    }
+    return path
+}
+
+@Composable
+private fun ScratchArea(scratch: ScratchModel, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(Radius.l)
+    Column(modifier.background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape).clip(shape)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s1)) {
+            Text(stringResource(R.string.study_scratch), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
+            TextButton(onClick = { scratch.clear() }, enabled = !scratch.isEmpty) { Text(stringResource(R.string.study_clear)) }
+        }
+        HorizontalDivider(color = ink.outline)
+        ScratchPad(scratch, ink = ink.onSurface, line = ink.outline)
+    }
+}
+
+@Composable
+private fun RatingRow(model: ReviewModel, showIntervals: Boolean, modifier: Modifier, onRate: (Int) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    if (!model.flipped && !model.request.practice) {
+        Button(
+            onClick = { model.flipped = true },
+            colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+            shape = RoundedCornerShape(Radius.m),
+            modifier = modifier.heightIn(min = 48.dp).testTag("studyFlip"),
+        ) {
+            Text(stringResource(R.string.study_show_answer), style = MaterialTheme.typography.titleMedium)
+        }
+        return
+    }
+    val ratings = if (model.request.practice) listOf(1, 3) else model.previews.map { it.rating }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        for (rating in ratings) {
+            val interval = if (showIntervals) model.previews.firstOrNull { it.rating == rating }?.let { StudyFormat.interval(context, it.intervalMs) } else null
+            RatingButton(rating, ratings.size == 2, interval, Modifier.weight(1f)) { onRate(rating) }
+        }
+    }
+}
+
+@Composable
+private fun RatingButton(rating: Int, twoButtons: Boolean, interval: String?, modifier: Modifier, onClick: () -> Unit) {
+    val color = StudyColors.rating(rating)
+    val shape = RoundedCornerShape(Radius.m)
+    val title = stringResource(
+        if (twoButtons) {
+            if (rating == 1) R.string.study_wrong else R.string.study_right
+        } else {
+            when (rating) {
+                1 -> R.string.study_again
+                2 -> R.string.study_hard
+                4 -> R.string.study_easy
+                else -> R.string.study_good
+            }
+        },
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .background(color.copy(alpha = 0.14f), shape)
+            .border(1.dp, color.copy(alpha = 0.45f), shape)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = interval?.let { "$title, $it" } ?: title }
+            .padding(vertical = Spacing.s2)
+            .testTag("studyRate$rating"),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = color)
+        if (interval != null) Text(interval, style = MaterialTheme.typography.labelSmall, color = color.copy(alpha = 0.8f))
+    }
+}
+
+/** After the last card (flow 6 "Stats" A2). */
+@Composable
+private fun SessionSummary(model: ReviewModel, onDone: () -> Unit, onMore: () -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val s = model.summary ?: StudySummaryInfo()
+    val shape = RoundedCornerShape(Radius.xl)
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.s8), contentAlignment = Alignment.TopCenter) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            modifier = Modifier
+                .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .background(ink.surfaceRaised, shape)
+                .border(1.dp, ink.outline, shape)
+                .padding(Spacing.s8)
+                .testTag("studySummary"),
+        ) {
+            if (model.streak > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    StreakChip(model.streak)
+                    Text(stringResource(R.string.study_one_more_day), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                }
+            }
+            Text(
+                stringResource(R.string.study_done_today, model.request.title),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = ReadingFont, fontWeight = FontWeight.SemiBold),
+                color = ink.onSurface,
+            )
+            model.nextDueMs?.let {
+                Text(stringResource(R.string.study_next_back, StudyFormat.whenDue(context, it)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s8)) {
+                Figure(stringResource(R.string.study_cards_label), "${s.cards}")
+                Figure(stringResource(R.string.study_time), stringResource(R.string.study_min, (s.ms / 60_000.0).roundToInt().coerceAtLeast(1)))
+                Figure(stringResource(R.string.study_right), "${s.rightPercent} %")
+            }
+            RatingBar(s.byRating)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                OutlinedButton(onClick = onMore, enabled = !model.request.practice, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
+                    Text(stringResource(R.string.study_more_new), maxLines = 2)
+                }
+                Button(
+                    onClick = onDone,
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("studyDone"),
+                ) {
+                    Text(stringResource(R.string.study_done))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Figure(title: String, value: String) {
+    val ink = LocalInkColors.current
+    Column {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = ink.onSurface)
+    }
+}
+
+/** Again, Hard, Good and Easy as one bar with a legend. */
+@Composable
+fun RatingBar(counts: List<Int>) {
+    val ink = LocalInkColors.current
+    val total = counts.sum().coerceAtLeast(1)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Radius.full)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            counts.forEachIndexed { i, n ->
+                if (n > 0) Box(Modifier.weight(n.toFloat() / total).fillMaxSize().background(StudyColors.rating(i + 1)))
+            }
+            if (counts.sum() == 0) Box(Modifier.weight(1f).fillMaxSize().background(ink.surfaceSunken))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            listOf(R.string.study_again, R.string.study_hard, R.string.study_good, R.string.study_easy).forEachIndexed { i, name ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(Modifier.size(8.dp).background(StudyColors.rating(i + 1), RoundedCornerShape(2.dp)))
+                    Text("${stringResource(name)} ${counts.getOrElse(i) { 0 }}", style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}
+
+/** The streak as a small chip with a flame. */
+@Composable
+fun StreakChip(days: Int) {
+    val ink = LocalInkColors.current
+    val label = pluralStringResource(R.plurals.study_streak_of, days, days)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .background(ink.warningContainer, RoundedCornerShape(Radius.full))
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s1),
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_callout_flame),
+            contentDescription = null,
+            tint = ink.onSurface,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(pluralStringResource(R.plurals.study_days_count, days, days), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurface)
+    }
+}
+
+/** Reads cards aloud with the system voice (LRN-05 step 8). */
+class CardSpeech(context: Context) {
+    private var ready = false
+    private val tts = TextToSpeech(context.applicationContext) { ready = it == TextToSpeech.SUCCESS }
+
+    fun speak(card: Flashcard, back: Boolean) {
+        if (!ready) return
+        val text = (if (back) card.back else card.front).lineSequence()
+            .filter { CardPiece.embedTarget(it.trim()) == null }
+            .joinToString(" ")
+            .replace("[...]", "…").replace("==", "")
+        if (text.isBlank()) return
+        val arabic = text.any { it.code in 0x0600..0x06FF }
+        tts.language = if (arabic) java.util.Locale.forLanguageTag("ar") else java.util.Locale.getDefault()
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, card.id)
+    }
+
+    fun shutdown() = tts.shutdown()
+}
+
+@Composable
+private fun rememberCardSpeech(): CardSpeech {
+    val context = LocalContext.current
+    val speech = remember { CardSpeech(context) }
+    DisposableEffect(speech) { onDispose { speech.shutdown() } }
+    return speech
+}

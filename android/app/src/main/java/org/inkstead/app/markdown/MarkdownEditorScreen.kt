@@ -97,6 +97,8 @@ import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
+import org.inkstead.app.study.CardMarkGutter
+import org.inkstead.app.study.CardMarkIcons
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.PlaceholderScreen
 import org.inkstead.app.ui.folderLabel
@@ -226,6 +228,7 @@ private fun NoteEditor(
         }
     }
     val blockEnv = rememberBlockEnv(repository, path, dark, value.text) { navigation.onOpenPath(it, null) }
+    val cardMarks = org.inkstead.app.study.rememberCardMarks(repository, path, value.text)
     val focus = remember { FocusRequester() }
     val title = session.title
 
@@ -573,11 +576,13 @@ private fun NoteEditor(
                                 visualTransformation = MarkdownTransformation(styled, formulas),
                                 onTextLayout = { textLayout = it },
                                 decorationBox = { inner ->
-                                    Box(Modifier.inlineFormulas(formulas) { textLayout }) {
+                                    Box {
                                         if (value.text.isEmpty()) {
                                             Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }
-                                        inner()
+                                        Box(Modifier.padding(end = if (cardMarks.isEmpty()) 0.dp else CardMarkGutter).inlineFormulas(formulas) { textLayout }) { inner() }
+                                        // M7: the card icon after each flashcard's first line.
+                                        CardMarkIcons(cardMarks, textLayout)
                                     }
                                 },
                                 modifier = Modifier
