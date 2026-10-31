@@ -12,7 +12,7 @@ Legend: **ready** means the components exist, **prototype** means the screen is 
 | PDF and ePub (04) | Toolbar, PageThumbnail, Popover, Banner | new: PDF text selection and highlight menu, outline panel, extra margin, ePub reader settings, excerpt pen, form fields |
 | Audio and recognition (05) | Toast, Banner, SyncStatus pattern | new: recording bar, audio player with speed, waveform scrubber, transcript view, voice chat bubbles, AI panel, consent sheet, AI log |
 | Study and tasks (06) | Checkbox, Motion (counts, streak) | new: flashcard, review buttons, study statistics, streak calendar, timer, focus mode, todo.txt and calendar.txt screens |
-| Library and search (07) | ListRow, NotebookTile, SearchField, Tag, EmptyState, Tabs | new: search results with snippets and filters, quick switcher, version history, trash, import flow and report, quick capture |
+| Library and search (07) | ListRow, NotebookTile, SearchField, Tag, EmptyState, Tabs, import report (flow 1, Report A2) | new: search results with snippets and filters, quick switcher, version history, trash, quick capture |
 | Sync (08) | SyncStatus, Banner, Sheet, Switch | new: pairing with QR code, recovery code, device list, sharing and roles, presence cursors, plan and payment sheet |
 | Interface (09) and platforms (10) | Themes, Motion, Tabs, Toolbar, app frame ([app-frame.md](app-frame.md)) | prototype: settings screens, app lock, onboarding (hand, first library, first note, tips), Tasks screen, scanning, phone layouts, dark theme with page choice ([dark-pages.md](dark-pages.md)). new: document tabs, quick switcher, split view layouts |
 

@@ -117,7 +117,9 @@ panel is read-only.
 - [ ] Free sync through OneDrive, and iCloud for Apple-only libraries
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
 - [ ] Version history per note
-- [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
+- [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
+  core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
+  its tests but hasn't run on a device.
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors
 - [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19)
 - [ ] Optional per-file encryption
