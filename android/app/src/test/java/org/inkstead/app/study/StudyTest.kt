@@ -92,4 +92,33 @@ class StudyTest {
         assertEquals(listOf(0, 2, 3, 7), lineStarts("a\n\nbcd\n"))
         assertFalse(lineStarts("").isEmpty())
     }
+
+    @Test
+    fun cardDraftsAreReadyWhenBothSidesAreThere() {
+        val side = LassoSide(InkSelectionInfo("nb", "p1", listOf("s1"), org.inkstead.app.ink.InkRect(0f, 0f, 10f, 10f)), null)
+        assertFalse(CardDraft().ready(written = false))
+        assertFalse(CardDraft(question = side, answerMode = CardDraft.AnswerMode.Type, answerText = "  ").ready(false))
+        assertTrue(CardDraft(question = side, answerMode = CardDraft.AnswerMode.Type, answerText = "ATP").ready(false))
+        assertFalse(CardDraft(question = side, answerMode = CardDraft.AnswerMode.Select).ready(false))
+        assertTrue(CardDraft(question = side, answerMode = CardDraft.AnswerMode.Select, answer = side).ready(false))
+        assertTrue(CardDraft(question = side, answerMode = CardDraft.AnswerMode.Write).ready(written = true))
+    }
+
+    @Test
+    fun cardsFromHandwritingMarkTheirPage() {
+        val study = StubStudyLibrary()
+        val box = org.inkstead.app.ink.InkRect(10f, 20f, 30f, 40f)
+        val sel = InkSelectionInfo("Biology", "p1", listOf("s1"), box)
+        val made = study.makeInkCard(NewInkCardInfo(InkCardSide.Selection(sel), InkCardSide.Text("ATP")))
+        assertEquals("Flashcards/Biology.md", made.deckFile)
+        assertEquals(listOf(box), study.pageCardMarks("Biology", "p1").map { it.bbox })
+    }
+
+    @Test
+    fun writtenInkKeepsItsStrokesInPoints() {
+        val ink = writtenInk(listOf(listOf(androidx.compose.ui.geometry.Offset(20f, 40f), androidx.compose.ui.geometry.Offset(40f, 40f)), emptyList()), density = 2f)
+        assertEquals(1, ink.size)
+        assertEquals(10f, ink[0].points[0].x)
+        assertEquals(20f, ink[0].points[1].x)
+    }
 }
