@@ -34,7 +34,7 @@ struct EncryptionSettingsView: View {
         List {
             if !info.isSetUp {
                 Section {
-                    Text(verbatim: EL.tr("Encrypt single notes or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
+                    Text(verbatim: EL.tr("Encrypt notes, notebooks or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                     Button(EL.tr("Choose a password")) { sheet = .setUp }

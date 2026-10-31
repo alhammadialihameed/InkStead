@@ -202,7 +202,7 @@
     },
     {
       "name": "enc_settings_intro",
-      "value": "Encrypt single notes or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."
+      "value": "Encrypt notes, notebooks or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."
     },
     {
       "name": "enc_needs_core",

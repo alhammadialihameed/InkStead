@@ -202,7 +202,7 @@
     },
     {
       "name": "enc_settings_intro",
-      "value": "Versleutel losse notities of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in back-ups en in cloudmappen tot je ze ontgrendelt. Pdf's en andere bestanden kunnen nog niet versleuteld worden."
+      "value": "Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in back-ups en in cloudmappen tot je ze ontgrendelt. Pdf's en andere bestanden kunnen nog niet versleuteld worden."
     },
     {
       "name": "enc_needs_core",
