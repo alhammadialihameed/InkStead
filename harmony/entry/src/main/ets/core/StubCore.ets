@@ -20,6 +20,7 @@ import {
   InkNote,
   InkNotebook,
   NoteVersion,
+  PageVersion,
   DiffSpan,
   InkPage,
   InkPoint,
@@ -2149,6 +2150,27 @@ class StubNotebook implements InkNotebook, CanvasNotebook {
     const h = page.kind === 'whiteboard' ? A4_HEIGHT : page.height;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">` +
       `<rect width="${w}" height="${h}" fill="#ffffff"/>${boxes.join('')}${paths.join('')}</svg>`;
+  }
+
+  // Version history of pages (ORG-12) is the core's; the stub keeps none.
+  pageVersions(): PageVersion[] {
+    return [];
+  }
+
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes {
+    throw new Error('Version history needs the core');
+  }
+
+  restorePageVersion(pageId: string, version: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  namePageVersion(pageId: string, version: string, name: string): void {
+    throw new Error('Version history needs the core');
+  }
+
+  checkpointPages(): boolean {
+    return false;
   }
 
   summaryOf(page: StubPageData): PageSummaryM4 {

@@ -103,6 +103,38 @@
     {
       "name": "history_cancel",
       "value": "Cancel"
+    },
+    {
+      "name": "history_empty_hint_notebook",
+      "value": "Versions of each page are saved while you write and when you close the notebook."
+    },
+    {
+      "name": "history_empty_hint_document",
+      "value": "Versions are saved while you annotate and when you close the document."
+    },
+    {
+      "name": "history_page",
+      "value": "Page %d"
+    },
+    {
+      "name": "history_page_plain",
+      "value": "Page"
+    },
+    {
+      "name": "history_annotations",
+      "value": "Annotations"
+    },
+    {
+      "name": "history_restore_text_page",
+      "value": "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back."
+    },
+    {
+      "name": "history_restore_text_annotations",
+      "value": "The highlights, notes and bookmarks become this version. What they are now is kept as a version."
+    },
+    {
+      "name": "history_page_image",
+      "value": "The page as it was"
     }
   ]
 }
