@@ -32,6 +32,21 @@ export class InkLibrary {
   listFolder(path: string, sort: SortOrder): LibraryItem[];
   /** Throws when the item is not there. */
   item(path: string): LibraryItem;
+  // M9: folder colors and symbols, notebook covers, pins (stored in the manifest, synced).
+  /** A name from folderColors(), or null to remove it. Throws for anything but a folder. */
+  setFolderColor(path: string, color: string | null): LibraryItem;
+  /** A name from folderSymbols(), or null to remove it. */
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem;
+  /** Pins a note, notebook, file or folder to the top of its folder and the home screen. */
+  setPinned(path: string, pinned: boolean): LibraryItem;
+  /** The pinned items, in the order they were pinned. */
+  pinnedItems(): LibraryItem[];
+  /** 'page', 'builtin:<id>' or null for the default. Throws for an encrypted notebook. */
+  setNotebookCover(path: string, cover: string | null): LibraryItem;
+  /** PNG, JPEG or WebP, at most 8 MB; ext may be ''. */
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem;
+  /** The cover as PNG (or the stored JPEG/WebP); null for the default cover or an encrypted notebook. */
+  notebookCover(path: string, widthPx: number): Uint8Array | null;
   createFolder(parent: string, name: string): LibraryItem;
   /** A new note '<title>.md' that starts with '# <title>'. */
   createNote(parent: string, title: string): LibraryItem;
@@ -359,6 +374,19 @@ export class InkPage {
 export const strokeOutline: (style: StrokeStyle, points: InkPoint[]) => number[];
 /** 'blank', 'lined', 'dotted', 'grid' */
 export const builtinTemplates: () => string[];
+/** M9: folder colors as palette names. */
+export const folderColors: () => string[];
+/** M9: folder symbols. */
+export const folderSymbols: () => string[];
+/** M9: one built-in notebook cover; color is '#RRGGBB'. */
+export interface BuiltinCover {
+  id: string;
+  name: string;
+  color: string;
+}
+export const builtinCovers: () => BuiltinCover[];
+/** M9: a built-in cover as PNG, widthPx wide; empty for an unknown id. */
+export const builtinCoverPng: (id: string, widthPx: number) => Uint8Array;
 
 // M2: the library tree, trash, Markdown notes and search.
 
@@ -377,6 +405,16 @@ export interface LibraryItem {
   childCount: number;
   /** Set for notebooks. */
   notebookId?: string;
+  /** An encrypted note, notebook or folder (SYN-23). */
+  encrypted: boolean;
+  /** M9: a folder's color, a name from folderColors(). */
+  color?: string | null;
+  /** M9: a folder's symbol, a name from folderSymbols(). */
+  symbol?: string | null;
+  /** M9: a notebook's cover: 'page', 'builtin:<id>' or 'image:assets/...'; null for the default. */
+  cover?: string | null;
+  /** M9: pinned to the top of its folder and the home screen. */
+  pinned?: boolean;
 }
 
 export type SortField = 'name' | 'modified' | 'created' | 'size' | 'kind';
