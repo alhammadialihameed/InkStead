@@ -189,7 +189,11 @@ struct ReviewSessionView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let model {
-                topBar(model)
+                if FocusMode.shared.isActive {
+                    HStack { LeaveFocusButton(); Spacer() }.padding(Tokens.Spacing.s3)
+                } else {
+                    topBar(model)
+                }
                 ProgressView(value: Double(model.done), total: Double(max(model.total, 1)))
                     .tint(colors.accent)
                     .accessibilityLabel(Text(SL.tr("\(model.done) of \(model.total)")))
@@ -211,6 +215,8 @@ struct ReviewSessionView: View {
             }
         }
         .onDisappear { CardImageCache.shared.clear() }
+        .statusBarHidden(FocusMode.shared.isActive)
+        .studyTimerOverlay()
     }
 
     private func topBar(_ model: ReviewModel) -> some View {
@@ -246,12 +252,15 @@ struct ReviewSessionView: View {
                     }
                 }
                 Divider()
+                Button { FocusMode.shared.isActive = true } label: { SLabel("Focus mode", systemImage: "scope") }
+                    .accessibilityIdentifier("study.focus")
                 Toggle(isOn: $showScratch) { Text(s: "Show scratch area") }
                 Toggle(isOn: $showIntervals) { Text(s: "Show next interval on buttons") }
             } label: {
                 Image(systemName: "ellipsis")
             }
             .accessibilityLabel(Text(s: "More"))
+            .accessibilityIdentifier("study.more")
             .disabled(model.card == nil)
             // S suspends without opening the menu.
             Button { Task { await model.suspend() } } label: { EmptyView() }

@@ -286,6 +286,11 @@ struct StudyScreen: View {
                 .tint(colors.accent)
                 .disabled(model.overview.waiting == 0)
                 .accessibilityIdentifier("study.start")
+                Button { StudyTimer.shared.start("focus", subject: "") } label: {
+                    SLabel("Study timer", systemImage: "timer")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("study.timer")
                 Button { settingUpQuiz = true } label: {
                     SLabel("Quiz", systemImage: "questionmark.square")
                 }

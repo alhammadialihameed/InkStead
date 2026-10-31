@@ -38,13 +38,16 @@ private struct LibraryChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
+            .studyTimerOverlay()
+            .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
+            .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)
             .environment(store)
             .task { store.load() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { store.reindex() }
             }
-            .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
+            .fullScreenCover(item: editorItem, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) { item in
                 Group {
                     switch item {
                     case .note(let path, let line):
@@ -77,6 +80,7 @@ private struct LibraryChrome: ViewModifier {
                     }
                 }
                 .environment(store)
+                .studyTimerOverlay()
                 .inkThemed()
                 .pairingRequestPrompt(store, isCovering: true)
             }
