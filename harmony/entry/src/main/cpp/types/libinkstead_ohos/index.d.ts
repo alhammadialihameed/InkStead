@@ -214,6 +214,11 @@ export interface InkLibrary {
   /** DOC-12, the core's HTML route: turns the page's HTML into `<title>.pdf` in `parent`. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
   /**
+   * M8: imports a Goodnotes (.goodnotes) or Notability (.note) notebook into `parent`: a
+   * notebook for the pages on paper, a PDF with its ink for pages written on a PDF.
+   */
+  importNotebook(sourcePath: string, parent: string): NotebookImport;
+  /**
    * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
    * Keys: source-url, saved, author, published (web pages), source-original,
    * conversion-method (Office files); other keys are ignored. Throws when the
@@ -401,6 +406,27 @@ export interface SortOrder {
   foldersFirst: boolean;
 }
 
+/** M8: something the notebook import could not take over, or not exactly. */
+export interface ImportIssue {
+  /** One of the codes in docs/formats/goodnotes-notability.md. */
+  code: string;
+  count: number;
+  /** Pages from 1; empty for the notebook as a whole. */
+  pages: number[];
+}
+
+export interface NotebookImport {
+  /** `goodnotes` or `notability`. */
+  format: string;
+  title: string;
+  items: LibraryItem[];
+  pages: number;
+  strokes: number;
+  images: number;
+  texts: number;
+  issues: ImportIssue[];
+}
+
 export interface LibraryItem {
   path: string;
   /** Display name: the file stem for notes, the title for notebooks. */
@@ -498,6 +524,7 @@ export interface InkNote {
 
 /** Version of the Rust core, for example "0.1.0". */
 export const coreVersion: () => string;
+export const isNotebookFile: (name: string) => boolean;
 export const newDeviceId: () => string;
 export const openLibrary: (path: string) => InkLibrary;
 export const openLibraryAsDevice: (path: string, deviceId: string) => InkLibrary;

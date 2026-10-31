@@ -69,6 +69,8 @@ final class LibraryStore {
     private(set) var lastMove: PathChange?
     var toast: LibraryToast?
     var errorMessage: String?
+    /// What came of a Goodnotes or Notability import, shown once.
+    var notebookImportSummary: String?
     var showsQuickSwitcher = false
     /// A folder to show, from the quick switcher; the shell navigates to it.
     var folderRequest: String?

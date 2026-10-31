@@ -43,6 +43,14 @@ val hasDocumentBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M8 notebook import (InkLibrary.importNotebook).
+ * NativeNotebookImport then compiles; without it, Goodnotes and Notability files are copied.
+ */
+val hasImportBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.contains(Regex("fun `?importNotebook`?\\(")) == true
+
+/**
  * True when the bindings also carry the M6 knowledge API (rich blocks, templates, bases, tasks,
  * slides, quick capture). NativeKnowledge then compiles; without it, KnowledgeBridge uses the stub.
  */
@@ -187,6 +195,8 @@ android {
             if (hasCoreBindings) kotlin.directories += "src/native/kotlin"
             // NativeDocuments adapts the M3 document API (DocumentBridge loads it by name).
             if (hasDocumentBindings) kotlin.directories += "src/nativedoc/kotlin"
+            // NativeNotebookImport adapts the M8 notebook import (NotebookImportBridge).
+            if (hasImportBindings) kotlin.directories += "src/nativeimport/kotlin"
             // NativeKnowledge adapts the M6 API (KnowledgeBridge loads it by name).
             if (hasKnowledgeBindings) kotlin.directories += "src/nativeknowledge/kotlin"
             // NativeCanvas adapts the M4 canvas API (CanvasBridge loads it by name).

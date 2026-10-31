@@ -32,6 +32,7 @@ png = { workspace = true, optional = true }
 zip.workspace = true
 flate2.workspace = true
 roxmltree.workspace = true
+plist.workspace = true
 sha2.workspace = true
 rustybuzz.workspace = true
 unicode-bidi.workspace = true
