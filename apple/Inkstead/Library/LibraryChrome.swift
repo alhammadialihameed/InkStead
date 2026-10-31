@@ -40,9 +40,16 @@ private struct LibraryChrome: ViewModifier {
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
             .handoffBanner(store)
             .environment(store)
-            .task { store.load() }
+            .task {
+                store.load()
+                BackupScheduler.shared.store = store
+                BackupScheduler.shared.runIfDue()
+            }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { store.reindex() }
+                if phase == .active {
+                    store.reindex()
+                    BackupScheduler.shared.runIfDue()
+                }
             }
             .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
                 Group {

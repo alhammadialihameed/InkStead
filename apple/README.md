@@ -221,7 +221,7 @@ the code (simulators have no camera).
 ## Same Wi-Fi and own cloud sync (M2b part 2)
 
 Settings › Sync and devices › Turn on sync opens "Choose how to sync": Inkstead Sync (shown, not available yet),
-Google Drive, Dropbox, your own server, or the same Wi-Fi only. With sync on, the same screen gets a Same Wi-Fi
+Google Drive, OneDrive, Dropbox, your own server, or the same Wi-Fi only. With sync on, the same screen gets a Same Wi-Fi
 section (switch, devices seen on the network) and a Your own cloud section (add or disconnect a provider). The
 sidebar card shows the active ways as small icons, and its details list them under Connection.
 
@@ -239,28 +239,53 @@ sidebar card shows the active ways as small icons, and its details list them und
   refreshes the token; the app only shows the provider's page with `ASWebAuthenticationSession` and passes the
   redirect back. A second device without a server uses Join through your own cloud: it signs in to the same
   account and waits until a device that already syncs lets it in (Add a device open there).
-- **Own cloud sync: client ids.** None are in the source. A build without them shows Google Drive and Dropbox
-  disabled with "Not configured in this build". To set them, pass them to `scripts/generate.sh`, which writes
+- **Own cloud sync: client ids.** None are in the source. A build without them shows Google Drive, OneDrive and
+  Dropbox disabled with "Not configured in this build". To set them, pass them to `scripts/generate.sh`, which writes
   them into the generated project as build settings; `Inkstead/Info.plist` picks them up:
 
   ```sh
   INKSTEAD_GOOGLE_CLIENT_ID=123-abc.apps.googleusercontent.com \
   INKSTEAD_DROPBOX_APP_KEY=abcdefghijklmno \
+  INKSTEAD_ONEDRIVE_CLIENT_ID=00000000-0000-0000-0000-000000000000 \
   ./scripts/generate.sh
   ```
 
   `xcodebuild ... INKSTEAD_GOOGLE_CLIENT_ID=...` works too. Google: an OAuth client of type iOS with bundle id
   `org.inkstead.app`, scopes `drive.appdata` and `drive.file`; its redirect is the reversed client id
   (`com.googleusercontent.apps.123-abc:/oauth2redirect`), made by the app. Dropbox: an app with "App folder"
-  access; add `db-<app key>://oauth` to its redirect URIs. Either redirect can be overridden with
-  `INKSTEAD_GOOGLE_REDIRECT_URI` or `INKSTEAD_DROPBOX_REDIRECT_URI`.
+  access; add `db-<app key>://oauth` to its redirect URIs. OneDrive (M8): a Microsoft Entra app registration for
+  personal and work or school accounts with the delegated permissions `Files.ReadWrite.AppFolder` and
+  `offline_access`, and an iOS/macOS platform for bundle id `org.inkstead.app`, which gives the redirect
+  `msauth.org.inkstead.app://auth`. Each redirect can be overridden with `INKSTEAD_GOOGLE_REDIRECT_URI`,
+  `INKSTEAD_DROPBOX_REDIRECT_URI` or `INKSTEAD_ONEDRIVE_REDIRECT_URI`.
 - Without the core, the stub fakes both: with LAN sync on, one tablet ("Galaxy Tab S9 FE") is always nearby, and
   a configured provider signs in without a browser.
 
 To check on the Mac and devices: the local network prompt appears on first use and two devices find each other
 (also with the server down); a second advertiser on the same network with another library is ignored by the
-core; sign-in with a real Google and Dropbox client, including cancelling the sheet; joining through the cloud
-while Add a device is open on the other device.
+core; sign-in with a real Google, Dropbox and OneDrive client, including cancelling the sheet; joining through
+the cloud while Add a device is open on the other device.
+
+## Backups to WebDAV and Nextcloud (M8)
+
+Settings › Backup sets up a WebDAV server or Nextcloud for the open library (SYN-19): server address, user name
+and an app password. The core checks the sign-in (a bare Nextcloud address finds the user's files folder) and
+keeps the address and user; the password goes into the Keychain (`org.inkstead.app.webdav`, one entry per server
+and user, this device only, readable after the first unlock so a background backup can read it) and never into
+the core. With a server set up the page shows Back up now with the last backup time and error, Automatic backup
+(Off, Every day, Every week) and Restore.
+
+- `Settings/BackupScheduler.swift` runs a due backup when the app comes to the front, and asks for a
+  `BGProcessingTask` (`org.inkstead.app.backup`, needs a network and power) a few hours later. Test it in the
+  debugger with `e -l objc -- (void)[[BGTaskScheduler sharedScheduler]
+  _simulateLaunchForTaskWithIdentifier:@"org.inkstead.app.backup"]`.
+- Restore lists the backups on the server and restores one as a new library through `LibrarySwitch`: the
+  current library moves to "Earlier libraries" as when joining, nothing comes back into the restored one, and
+  the restored library is connected to the same server.
+- Without the core the stub fakes a server: any password but "wrong" works, and the list starts with two
+  older backups.
+
+The format and the API are in `docs/formats/webdav-backup.md`.
 
 ## PDF and ePub (M3)
 
