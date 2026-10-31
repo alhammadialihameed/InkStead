@@ -145,6 +145,8 @@ class ItemActions(
     val onRename: (LibraryItem) -> Unit,
     val onMove: (LibraryItem) -> Unit,
     val onTrash: (LibraryItem) -> Unit,
+    /** M8: export in a format; null hides Export. */
+    val onExport: ((LibraryItem, org.inkstead.app.exchange.ExportFormat) -> Unit)? = null,
 )
 
 @Composable
@@ -154,6 +156,9 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
         DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
         DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
+        actions.onExport?.let { export ->
+            ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
+        }
         HorizontalDivider(color = LocalInkColors.current.outline)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },

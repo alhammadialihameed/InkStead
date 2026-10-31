@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16). -->
+<resources>
+    <string name="ex_exporting">Exporting…</string>
+    <string name="ex_importing">Importing…</string>
+    <string name="ex_export_failed">The export did not work</string>
+    <string name="ex_import_failed">The import did not work. Nothing was added.</string>
+    <string name="ex_export_pdf">Export as PDF</string>
+    <string name="ex_export_png">Export as PNG images</string>
+    <string name="ex_export_markdown">Export as Markdown</string>
+    <string name="ex_export_zip">Export as .zip</string>
+    <string name="ex_import_files">Files…</string>
+    <string name="ex_import_vault">Obsidian vault or folder…</string>
+    <string name="ex_import_zip">.zip archive…</string>
+    <string name="ex_export_library">Export library as .zip</string>
+    <string name="ex_export_folder">Export folder as .zip</string>
+    <string name="ex_report_title">%1$s is in your library</string>
+    <string name="ex_report_from_obsidian">Imported from an Obsidian vault into the folder %1$s.</string>
+    <string name="ex_report_from_inkstead">Imported from an Inkstead export into the folder %1$s.</string>
+    <string name="ex_report_from_folder">Imported into the folder %1$s.</string>
+    <string name="ex_stat_notes">Notes</string>
+    <string name="ex_stat_notebooks">Notebooks</string>
+    <string name="ex_stat_files">Pictures and files</string>
+    <string name="ex_stat_relinked">Links updated</string>
+    <string name="ex_report_clean">Everything came over. Nothing needs a look.</string>
+    <string name="ex_report_look">Things to look at</string>
+    <string name="ex_report_save">Save full report</string>
+    <string name="ex_report_show">Show in library</string>
+    <string name="ex_report_file">Import report</string>
+    <string name="ex_finding_links">Links that reach nothing: %1$d</string>
+    <string name="ex_finding_links_detail">They pointed at notes or files that were not in the import. Tapping one creates the note.</string>
+    <string name="ex_finding_unsafe">Left out for safety: %1$d</string>
+    <string name="ex_finding_unsafe_detail">Their path pointed outside the folder, or they were links to other places on the device.</string>
+    <string name="ex_finding_encrypted">Protected with a password: %1$d</string>
+    <string name="ex_finding_encrypted_detail">Unzip them with the password in another app, then import the folder.</string>
+    <string name="ex_finding_unreadable">Could not be read: %1$d</string>
+    <string name="ex_finding_unreadable_detail">The files may be damaged or still downloading.</string>
+    <string name="ex_finding_settings">Settings of the other app stay there</string>
+    <string name="ex_finding_settings_detail">Inkstead keeps its own settings, so .obsidian and .inkstead were not copied.</string>
+    <string name="ex_finding_trash">Obsidian\'s trash was left out</string>
+    <string name="ex_finding_trash_detail">Notes you deleted in Obsidian stay deleted.</string>
+    <string name="ex_finding_plugins">Plugins Inkstead does not run</string>
+    <string name="ex_finding_plugins_detail">%1$s. Their blocks show as plain text or code.</string>
+</resources>

@@ -192,12 +192,15 @@ fun LibraryScreen(
         }
     }
     val startImport = { importer.launch(IMPORT_TYPES) }
+    // M8: export and import (SYN-21, SYN-22); null without the core API.
+    val exchange = rememberExchange(repository, snackbar)
 
     val actions = ItemActions(
         onOpen = onOpen,
         onRename = { dialog = FolderDialog.Rename(it) },
         onMove = { dialog = FolderDialog.Move(it) },
         onTrash = { item -> trashWithUndo(repository, item, snackbar, scope, context, ::showError) },
+        onExport = exchange?.let { ex -> { item, format -> ex.export(item.path, format) } },
     )
 
     val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
@@ -209,6 +212,7 @@ fun LibraryScreen(
             onFolder = onFolder,
             onView = ::setView,
             onImport = startImport,
+            exchange = exchange,
             onNew = { kind ->
                 dialog = when (kind) {
                     ItemKind.Folder -> FolderDialog.NewFolder
@@ -255,6 +259,7 @@ fun LibraryScreen(
         }
     }
 
+    exchange?.let { ExchangeDialogs(it, onShowFolder = onFolder) }
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
     when (val d = dialog) {
         null -> Unit
@@ -343,12 +348,16 @@ private fun FolderToolbar(
     onFolder: (String) -> Unit,
     onView: (FolderView) -> Unit,
     onImport: () -> Unit,
+    exchange: Exchange? = null,
     onNew: (ItemKind) -> Unit,
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     var sortMenu by remember { mutableStateOf(false) }
     var newMenu by remember { mutableStateOf(false) }
+    var importMenu by remember { mutableStateOf(false) }
+    // Without the M8 API Import opens the file picker straight away, as before.
+    val openImport = { if (exchange == null) onImport() else importMenu = true }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On phones Import and New lose their labels so the breadcrumb keeps some room.
         val compact = maxWidth < 600.dp
@@ -373,14 +382,25 @@ private fun FolderToolbar(
                     contentDescription = stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid),
                 )
             }
-            if (compact) {
-                IconButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
-                    Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
+            Box {
+                if (compact) {
+                    IconButton(onClick = openImport, modifier = Modifier.testTag("importButton")) {
+                        Icon(painterResource(R.drawable.ic_import), contentDescription = stringResource(R.string.import_action))
+                    }
+                } else {
+                    TextButton(onClick = openImport, modifier = Modifier.testTag("importButton")) {
+                        Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface)
+                        Text(stringResource(R.string.import_action), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
+                    }
                 }
-            } else {
-                TextButton(onClick = onImport, modifier = Modifier.testTag("importButton")) {
-                    Icon(painterResource(R.drawable.ic_import), contentDescription = null, tint = ink.onSurface)
-                    Text(stringResource(R.string.import_action), color = ink.onSurface, modifier = Modifier.padding(start = Spacing.s1))
+                if (exchange != null) {
+                    ImportMenu(
+                        folder = folder,
+                        expanded = importMenu,
+                        onDismiss = { importMenu = false },
+                        onFiles = onImport,
+                        exchange = exchange,
+                    )
                 }
             }
             Box {
@@ -419,6 +439,38 @@ private fun FolderToolbar(
                 }
             }
         }
+    }
+}
+
+/** Import from files, a vault or a .zip, and the folder (or the library) as a .zip. */
+@Composable
+private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit, onFiles: () -> Unit, exchange: Exchange) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("importMenu")) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.ex_import_files)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+            onClick = { onDismiss(); onFiles() },
+            modifier = Modifier.testTag("importFiles"),
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.ex_import_vault)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+            onClick = { onDismiss(); exchange.importVault(folder) },
+            modifier = Modifier.testTag("importVault"),
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.ex_import_zip)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+            onClick = { onDismiss(); exchange.importArchive(folder) },
+            modifier = Modifier.testTag("importZip"),
+        )
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text(stringResource(if (folder.isEmpty()) R.string.ex_export_library else R.string.ex_export_folder)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+            onClick = { onDismiss(); exchange.export(folder, org.inkstead.app.exchange.ExportFormat.Zip) },
+            modifier = Modifier.testTag("exportFolder"),
+        )
     }
 }
 
