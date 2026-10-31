@@ -427,7 +427,7 @@ export interface SortOrder {
 }
 
 /** M8: something the notebook import could not take over, or not exactly. */
-export interface ImportIssue {
+export interface NotebookIssue {
   /** One of the codes in docs/formats/goodnotes-notability.md. */
   code: string;
   count: number;
@@ -444,7 +444,7 @@ export interface NotebookImport {
   strokes: number;
   images: number;
   texts: number;
-  issues: ImportIssue[];
+  issues: NotebookIssue[];
 }
 
 export interface LibraryItem {
@@ -1022,7 +1022,7 @@ export const exportFormats: (kind: ItemKind) => ExportFormat[];
 export type ImportSource = 'inkstead' | 'obsidian' | 'folder';
 export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSettings' | 'trash' | 'unresolvedLink';
 
-export interface ExchangeIssue {
+export interface ImportIssue {
   kind: ImportIssueKind;
   /** The entry in the source, or for a link the item path of the note. */
   path: string;
@@ -1041,7 +1041,7 @@ export interface ImportReport {
   /** Links rewritten so they still reach the imported item. */
   relinked: number;
   /** At most 200; issueCount counts them all. */
-  issues: ExchangeIssue[];
+  issues: ImportIssue[];
   issueCount: number;
   unresolvedLinks: number;
   /** Obsidian community plugins Inkstead does not run. */

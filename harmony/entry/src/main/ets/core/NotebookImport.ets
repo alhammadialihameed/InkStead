@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { resourceManager } from '@kit.LocalizationKit';
-import { ImportIssue, InkLibrary, LibraryItem, NotebookImport } from 'libinkstead_ohos.so';
+import { InkLibrary, LibraryItem, NotebookImport, NotebookIssue } from 'libinkstead_ohos.so';
 import { isNativeCore } from './CoreBridge';
 import { normItem } from './LibraryApi';
 
@@ -44,7 +44,7 @@ const ISSUE_KEYS: Record<string, string> = {
 /** What was imported and what was not, one line each. */
 export function notebookSummary(rm: resourceManager.ResourceManager, r: NotebookImport): string {
   const lines: string[] = [rm.getStringByNameSync('nbi_summary', r.title, r.pages, r.strokes)];
-  r.issues.forEach((issue: ImportIssue) => {
+  r.issues.forEach((issue: NotebookIssue) => {
     const key = ISSUE_KEYS[issue.code] ?? 'nbi_other';
     let line = rm.getStringByNameSync(key, issue.count);
     if (issue.pages.length > 0) {

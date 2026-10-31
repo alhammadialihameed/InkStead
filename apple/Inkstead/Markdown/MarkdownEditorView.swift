@@ -142,10 +142,10 @@ struct MarkdownEditorView: View {
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
-    // M8: Export (SYN-21).
-    @State private var exchange = ExchangeController()
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    // M8: Export (SYN-21).
+    @State private var exchange = ExchangeController()
 
     private var isCompact: Bool { sizeClass == .compact }
 

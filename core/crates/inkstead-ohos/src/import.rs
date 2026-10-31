@@ -15,7 +15,7 @@ use crate::library::LibraryItem;
 use crate::{InkLibrary, to_js_error};
 
 #[napi(object)]
-pub struct ImportIssue {
+pub struct NotebookIssue {
     pub code: String,
     pub count: u32,
     pub pages: Vec<u32>,
@@ -30,7 +30,7 @@ pub struct NotebookImport {
     pub strokes: u32,
     pub images: u32,
     pub texts: u32,
-    pub issues: Vec<ImportIssue>,
+    pub issues: Vec<NotebookIssue>,
 }
 
 impl From<imp::NotebookImport> for NotebookImport {
@@ -46,7 +46,7 @@ impl From<imp::NotebookImport> for NotebookImport {
             issues: r
                 .issues
                 .into_iter()
-                .map(|i| ImportIssue {
+                .map(|i| NotebookIssue {
                     code: i.code,
                     count: i.count,
                     pages: i.pages,
