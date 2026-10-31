@@ -42,6 +42,7 @@ mod speech;
 mod sync;
 mod tasks;
 mod transport;
+mod workspace;
 
 pub use ai::*;
 pub use audio::*;
@@ -57,6 +58,7 @@ pub use recognize::*;
 pub use speech::*;
 pub use sync::*;
 pub use transport::*;
+pub use workspace::*;
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
