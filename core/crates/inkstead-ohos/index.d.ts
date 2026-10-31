@@ -2454,3 +2454,74 @@ export interface InkLibrary {
 /** A freehand shape (page points within width by height) as a relative 'M … Z' path. */
 export const occlusionFreeformPath: (points: InkPoint[], width: number, height: number) => string;
 // --- end M7 cards from handwriting ---
+
+// --- M7 quizzes ---
+// Quizzes (LRN-08) from a deck or a quiz file (a note tagged #quiz). The core picks the
+// questions and their distractors, checks typed answers, records the results in
+// '.inkstead/study/quiz-results.jsonl', and exports a quiz as one HTML file.
+
+export interface QuizQuestion {
+  id: string;
+  /** 'choice', 'true-false', 'type', 'write' or 'match'. */
+  kind: string;
+  prompt: string;
+  options: string[];
+  /** Choice: the right options. True or false: [0] true, [1] false. */
+  correct: number[];
+  statement: string | null;
+  accepted: string[];
+  left: string[];
+  right: string[];
+  /** Match: right[pairOf[i]] belongs to left[i]. */
+  pairOf: number[];
+  cards: string[];
+  imageAnswer: boolean;
+}
+
+export interface Quiz {
+  /** The quiz file, or 'deck:<deck>'. */
+  source: string;
+  title: string;
+  questions: QuizQuestion[];
+  /** Seconds, 0 for none. */
+  timeLimit: number;
+}
+
+export interface QuizOptions {
+  count: number;
+  kinds: string[];
+  hardOnly: boolean;
+  shuffle: boolean;
+  timeLimit: number;
+  seed: number;
+}
+
+export interface QuizAnswer {
+  question: string;
+  cards: string[];
+  right: boolean;
+}
+
+export interface QuizResult {
+  quiz: string;
+  tMs: number;
+  score: number;
+  of: number;
+  wrong: string[];
+}
+
+export interface InkLibrary {
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz;
+  quizFromFile(path: string, options: QuizOptions): Quiz;
+  /** Records a finished quiz; with countsAsReview the cards asked are rated Good or Again. */
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult;
+  quizResults(quiz: string): QuizResult[];
+  /** One HTML file that works offline; lang 'en', 'nl' or 'ar'. */
+  quizHtml(quiz: Quiz, lang: string): string;
+}
+
+/** 10 questions of multiple choice, type and mix and match, shuffled. */
+export const defaultQuizOptions: () => QuizOptions;
+/** 'right', 'almost' (one letter off: "count it?") or 'wrong'. */
+export const checkQuizAnswer: (given: string, accepted: string[]) => string;
+// --- end M7 quizzes ---

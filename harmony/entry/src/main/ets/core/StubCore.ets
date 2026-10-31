@@ -137,6 +137,10 @@ import {
   NewOcclusionCard,
   OcclusionMask,
   PageCardMark,
+  Quiz,
+  QuizAnswer,
+  QuizOptions,
+  QuizResult,
   CardStateInfo,
   CardSyntax,
   RatingPreview,
@@ -4016,6 +4020,26 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard {
     return this.studyStub.occlusionFromTape(notebook, page, deckFile, png);
+  }
+
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz {
+    return this.studyStub.quizFromDeck(deck, options, nowMs);
+  }
+
+  quizFromFile(path: string, options: QuizOptions): Quiz {
+    return this.studyStub.quizFromFile(path, options);
+  }
+
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult {
+    return this.studyStub.quizFinish(quiz, answers, countsAsReview, nowMs);
+  }
+
+  quizResults(quiz: string): QuizResult[] {
+    return this.studyStub.quizResults(quiz);
+  }
+
+  quizHtml(quiz: Quiz, lang: string): string {
+    return this.studyStub.quizHtml(quiz, lang);
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
