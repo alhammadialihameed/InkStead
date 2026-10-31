@@ -258,7 +258,7 @@ final class LibraryStore {
     ) {
         guard let backend else { return }
         // An encrypted note opens only after unlocking (SYN-23).
-        if entry.encrypted, entry.kind == .note, !backend.encryptionInfo().isUnlocked {
+        if entry.encrypted, entry.kind == .note || entry.kind == .notebook, !backend.encryptionInfo().isUnlocked {
             encryptionPrompt = .unlock(then: .open(entry))
             return
         }

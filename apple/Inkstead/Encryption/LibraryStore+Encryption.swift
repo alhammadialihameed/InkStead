@@ -52,6 +52,8 @@ enum EncryptionMenu: Equatable {
         switch item.kind {
         case .note where item.path.lowercased().hasSuffix(".md") || item.encrypted:
             item.encrypted ? .decrypt : .encrypt
+        case .notebook:
+            item.encrypted ? .decrypt : .encrypt
         case .folder where !item.path.isEmpty:
             item.encrypted ? .decrypt : .encrypt
         default:
@@ -66,8 +68,11 @@ extension LibraryStore {
         let wasUnlocked = encryption.isUnlocked
         encryption = backend.encryptionInfo()
         if wasUnlocked && !encryption.isUnlocked {
-            // An encrypted note can't stay on screen once locked.
+            // An encrypted note or notebook can't stay on screen once locked.
             if case .note(let path, _) = presented, path.lowercased().hasSuffix(".md.age") {
+                closePresented()
+            } else if case .notebook = presented, let path = presentedPath,
+                      encryption.encryptedNotebooks.contains(path) {
                 closePresented()
             }
             show(EL.tr("Encrypted notes locked"))
@@ -94,7 +99,7 @@ extension LibraryStore {
             encryptionPrompt = .setUp(then: .encrypt(entry))
         } else if !info.isUnlocked {
             encryptionPrompt = .unlock(then: .encrypt(entry))
-        } else if entry.kind == .folder {
+        } else if entry.kind == .folder || entry.kind == .notebook {
             encryptionConfirm = .encrypt(entry)
         } else {
             perform(.encrypt(entry))
@@ -118,7 +123,7 @@ extension LibraryStore {
         switch action {
         case .open(let entry):
             open(path: entry.path)
-        case .encrypt(let entry) where entry.kind == .folder:
+        case .encrypt(let entry) where entry.kind == .folder || entry.kind == .notebook:
             encryptionConfirm = action
         case .encrypt:
             perform(action)
@@ -189,18 +194,25 @@ private struct EncryptionPrompts: ViewModifier {
     }
 
     private var confirmTitle: String {
-        if case .decrypt = store.encryptionConfirm { return EL.tr("Remove encryption?") }
-        return EL.tr("Encrypt this folder?")
+        switch store.encryptionConfirm {
+        case .decrypt: EL.tr("Remove encryption?")
+        case .encrypt(let entry) where entry.kind == .notebook: EL.tr("Encrypt this notebook?")
+        default: EL.tr("Encrypt this folder?")
+        }
     }
 
     private func confirmMessage(_ action: EncryptionAction) -> String {
         switch action {
         case .decrypt(let entry) where entry.kind == .folder:
             EL.tr("The notes in this folder are stored as plain text again.")
+        case .decrypt(let entry) where entry.kind == .notebook:
+            EL.tr("The notebook is stored without encryption again.")
         case .decrypt:
             EL.tr("The note is stored as plain text again.")
+        case .encrypt(let entry) where entry.kind == .notebook:
+            EL.tr("Its pages, images and recordings are encrypted.")
         default:
-            EL.tr("Its Markdown notes, and notes you add to it later, are encrypted. Notebooks and other files in it stay as they are.")
+            EL.tr("Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are.")
         }
     }
 
@@ -247,7 +259,8 @@ private struct EncryptionPrompts: ViewModifier {
     }
 }
 
-/// The lock screen for encrypted notes.
+/// The lock screen for encrypted notes. With Face ID turned on for this
+/// library it asks for a face first, and the password stays as the way back.
 struct EncryptionUnlockScreen: View {
     let backend: EncryptionBackend
     let hasRecoveryCode: Bool
@@ -256,6 +269,9 @@ struct EncryptionUnlockScreen: View {
     let onCancel: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @State private var usesBiometrics = false
+    @State private var notice: String?
+    @State private var asked = false
 
     var body: some View {
         let backend = backend
@@ -269,6 +285,22 @@ struct EncryptionUnlockScreen: View {
             failure: { EncryptionFailure($0).message },
             onCancel: onCancel
         ) {
+            if usesBiometrics {
+                Button {
+                    Task { await unlockWithBiometrics() }
+                } label: {
+                    Label(EL.tr("Use \(BiometricKey.name)"), systemImage: BiometricKey.kind == .touchID ? "touchid" : "faceid")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.accent)
+                .accessibilityIdentifier("lock.biometric")
+            }
+            if let notice {
+                Text(verbatim: notice)
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+            }
             if hasRecoveryCode {
                 Button(EL.tr("Forgot your password?"), action: onForgot)
                     .font(.subheadline)
@@ -278,6 +310,35 @@ struct EncryptionUnlockScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.surface)
+        .task {
+            usesBiometrics = BiometricKey.kind != nil && BiometricKey.isEnabled(libraryID: backend.encryptionLibraryID)
+            // Ask once when the screen opens; the button asks again.
+            if usesBiometrics && !asked {
+                asked = true
+                await unlockWithBiometrics()
+            }
+        }
+    }
+
+    private func unlockWithBiometrics() async {
+        let backend = backend
+        switch await BiometricKey.read(libraryID: backend.encryptionLibraryID, reason: EL.tr("Unlock encrypted notes")) {
+        case .key(let key):
+            do {
+                try await Task.detached { try backend.unlockEncryption(key: key) }.value
+                onUnlock()
+            } catch {
+                // The key no longer fits this library (it was set up again).
+                BiometricKey.remove(libraryID: backend.encryptionLibraryID)
+                usesBiometrics = false
+                notice = EL.tr("\(BiometricKey.name) can no longer open your encrypted notes. Enter your password.")
+            }
+        case .cancelled:
+            break
+        case .invalidated:
+            usesBiometrics = false
+            notice = EL.tr("\(BiometricKey.name) can no longer open your encrypted notes. Enter your password.")
+        }
     }
 }
 

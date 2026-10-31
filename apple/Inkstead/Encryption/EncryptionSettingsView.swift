@@ -24,6 +24,7 @@ struct EncryptionSettingsView: View {
     }
 
     @State private var sheet: Sheet?
+    @State private var biometricsOn = false
     @State private var confirmsRemoveCode = false
     @State private var error: String?
 
@@ -33,7 +34,7 @@ struct EncryptionSettingsView: View {
         List {
             if !info.isSetUp {
                 Section {
-                    Text(verbatim: EL.tr("Encrypt single notes or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. Notebooks and PDFs can't be encrypted yet."))
+                    Text(verbatim: EL.tr("Encrypt single notes or folders with a password. They stay unreadable on this iPad, in backups and in cloud folders until you unlock them. PDFs and other files can't be encrypted yet."))
                         .font(.subheadline)
                         .foregroundStyle(colors.onSurfaceMuted)
                     Button(EL.tr("Choose a password")) { sheet = .setUp }
@@ -70,6 +71,20 @@ struct EncryptionSettingsView: View {
                 } footer: {
                     Text(verbatim: EL.tr("Encrypted notes lock again when you haven't used them for this long."))
                 }
+                if BiometricKey.kind != nil {
+                    Section {
+                        Toggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(
+                            get: { biometricsOn },
+                            set: { on in Task { await setBiometrics(on) } }
+                        ))
+                        .disabled(!info.isUnlocked && !biometricsOn)
+                        .accessibilityIdentifier("encryption.biometric")
+                    } footer: {
+                        Text(verbatim: info.isUnlocked || biometricsOn
+                            ? EL.tr("Your password is still needed after a new face or fingerprint is added.")
+                            : EL.tr("Unlock first to turn this on."))
+                    }
+                }
                 Section {
                     HStack {
                         Text(verbatim: EL.tr("Recovery code"))
@@ -90,6 +105,9 @@ struct EncryptionSettingsView: View {
                 }
                 Section {
                     Text(verbatim: notesCount)
+                    if !info.encryptedNotebooks.isEmpty {
+                        Text(verbatim: notebooksCount)
+                    }
                     ForEach(info.encryptedFolders, id: \.self) { folder in
                         Label(LibraryPath.lastComponent(folder), systemImage: "folder")
                     }
@@ -104,7 +122,10 @@ struct EncryptionSettingsView: View {
             }
         }
         .navigationTitle(Text(verbatim: EL.tr("Encrypted notes")))
-        .onAppear { store.refreshEncryption() }
+        .onAppear {
+            store.refreshEncryption()
+            if let id = store.backend?.encryptionLibraryID { biometricsOn = BiometricKey.isEnabled(libraryID: id) }
+        }
         .sheet(item: $sheet) { sheet in
             Group {
                 if let backend = store.backend { content(sheet, backend: backend) }
@@ -120,6 +141,11 @@ struct EncryptionSettingsView: View {
         } message: {
             Text(verbatim: EL.tr("Without it, a forgotten password can't be recovered."))
         }
+    }
+
+    private var notebooksCount: String {
+        let n = info.encryptedNotebooks.count
+        return n == 1 ? EL.tr("1 notebook") : EL.tr("\(n) notebooks")
     }
 
     private var notesCount: String {
@@ -173,6 +199,25 @@ struct EncryptionSettingsView: View {
             } catch {
                 self.error = EncryptionFailure(error).message
             }
+        }
+    }
+
+    /// Keeps the key behind Face ID, or forgets it. Turning it on needs the
+    /// library unlocked, since the core gives the key out only then.
+    private func setBiometrics(_ on: Bool) async {
+        guard let backend = store.backend else { return }
+        let id = backend.encryptionLibraryID
+        if !on {
+            BiometricKey.remove(libraryID: id)
+            biometricsOn = false
+            return
+        }
+        do {
+            let key = try backend.encryptionKey()
+            biometricsOn = await BiometricKey.save(key, libraryID: id, reason: EL.tr("Unlock encrypted notes"))
+            error = biometricsOn ? nil : EL.tr("\(BiometricKey.name) could not be turned on.")
+        } catch {
+            self.error = EncryptionFailure(error).message
         }
     }
 
