@@ -13,6 +13,27 @@ object StubStudy : StudyCore {
     override val isNative: Boolean = false
 
     override fun library(library: InkLibraryHandle): StudyLibrary = StubStudyLibrary()
+
+    override fun defaultQuizSettings(): QuizSettings = QuizSettings()
+
+    /** Case and the space around the answer do not count; one letter off is `almost`. */
+    override fun checkAnswer(given: String, accepted: List<String>): String {
+        val g = given.trim().lowercase()
+        if (g.isEmpty()) return "wrong"
+        val answers = accepted.map { it.trim().lowercase() }
+        return when {
+            g in answers -> "right"
+            answers.any { it.length > 3 && oneEditApart(g, it) } -> "almost"
+            else -> "wrong"
+        }
+    }
+
+    private fun oneEditApart(a: String, b: String): Boolean {
+        if (kotlin.math.abs(a.length - b.length) > 1) return false
+        var i = 0
+        while (i < minOf(a.length, b.length) && a[i] == b[i]) i++
+        return a.drop(i + if (a.length >= b.length) 1 else 0) == b.drop(i + if (b.length >= a.length) 1 else 0)
+    }
 }
 
 internal class StubStudyLibrary : StudyLibrary {
@@ -134,6 +155,29 @@ internal class StubStudyLibrary : StudyLibrary {
 
     override fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo =
         throw IllegalStateException("No tape on this page")
+
+    private val results = mutableListOf<QuizResultInfo>()
+
+    /** Typed questions of the sample cards, without the core's choice and match questions. */
+    override fun quizFromDeck(deck: String, settings: QuizSettings, nowMs: Long): QuizInfo {
+        val asked = cards.filter { !it.isCloze && (deck.isEmpty() || it.deck == deck || it.deck.startsWith("$deck/")) }.take(settings.count)
+        val questions = if ("type" in settings.kinds) asked.map { QuizQuestionInfo(it.id, "type", it.front, accepted = listOf(it.back), cards = listOf(it.id)) } else emptyList()
+        return QuizInfo("deck:$deck", deck.ifEmpty { "All decks" }, questions, settings.timeLimit)
+    }
+
+    override fun quizFromFile(path: String, settings: QuizSettings): QuizInfo =
+        throw IllegalStateException("Quiz files need the core")
+
+    override fun quizFinish(quiz: String, answers: List<QuizAnswerInfo>, countsAsReview: Boolean, nowMs: Long): QuizResultInfo {
+        if (countsAsReview) answers.forEach { a -> a.cards.forEach { rate(it, if (a.right) 3 else 1, 0, nowMs) } }
+        return QuizResultInfo(quiz, nowMs, answers.count { it.right }, answers.size, answers.filter { !it.right }.map { it.question })
+            .also { results += it }
+    }
+
+    override fun quizResults(quiz: String): List<QuizResultInfo> = results.filter { quiz.isEmpty() || it.quiz == quiz }
+
+    override fun quizHtml(quiz: QuizInfo, lang: String): String =
+        throw IllegalStateException("Export needs the core")
 
     private companion object {
         const val MINUTE_MS = 60_000L
