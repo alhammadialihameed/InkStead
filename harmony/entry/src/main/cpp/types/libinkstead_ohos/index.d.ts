@@ -2615,3 +2615,89 @@ export const defaultQuizOptions: () => QuizOptions;
 /** 'right', 'almost' (one letter off: "count it?") or 'wrong'. */
 export const checkQuizAnswer: (given: string, accepted: string[]) => string;
 // --- end M7 quizzes ---
+
+// --- M7 study timer and focus mode ---
+// The study timer (LRN-09) is a state machine in the core with its end time in UTC, kept in the
+// synced study state, so it runs on with the app closed and shows on every device. Its settings
+// are the synced settings 'study.timer.*'; the sessions go to '.inkstead/study/sessions.jsonl'.
+// Focus mode (LRN-10) is per device, in '.inkstead/state/focus-<device>.json', so a crash can be
+// undone on the next start.
+
+export interface TimerState {
+  /** 'focus', 'short-break', 'long-break', 'stopwatch', or ''. */
+  phase: string;
+  running: boolean;
+  paused: boolean;
+  endsAtMs: number;
+  remainingMs: number;
+  elapsedMs: number;
+  durationMs: number;
+  subject: string;
+  block: number;
+  longEvery: number;
+  /** The phase to start next, when a phase ended without auto-continue. */
+  next: string;
+  device: string;
+}
+
+export interface TimerTick {
+  state: TimerState;
+  /** The phase that just ended, for the end signal. */
+  ended: string | null;
+}
+
+export interface TimerSettings {
+  focusMin: number;
+  shortMin: number;
+  longMin: number;
+  longEvery: number;
+  autoContinue: boolean;
+  dailyLine: boolean;
+}
+
+export interface StudySession {
+  subject: string;
+  startMs: number;
+  minutes: number;
+  /** 'focus' or 'stopwatch'. */
+  kind: string;
+}
+
+export interface SubjectTime {
+  subject: string;
+  minutes: number;
+  blocks: number;
+}
+
+export interface TimerStats {
+  minutesPerDay: number[];
+  subjects: SubjectTime[];
+  minutes: number;
+  blocks: number;
+}
+
+/** Focus mode on this device, still there after a crash. */
+export interface FocusRecord {
+  sinceMs: number;
+  /** Android's Do Not Disturb filter before focus mode; null on HarmonyOS. */
+  dndBefore: number | null;
+}
+
+export interface InkLibrary {
+  timerSettings(): TimerSettings;
+  timer(nowMs: number): TimerState;
+  timerStart(phase: string, subject: string, nowMs: number): TimerState;
+  timerPause(nowMs: number): TimerState;
+  timerResume(nowMs: number): TimerState;
+  /** The session it recorded, if any. */
+  timerStop(nowMs: number): StudySession | null;
+  timerSkip(nowMs: number): TimerState;
+  /** Call when a phase should have ended: records it and moves on. */
+  timerTick(nowMs: number): TimerTick;
+  studySessions(): StudySession[];
+  timerStats(days: number, nowMs: number): TimerStats;
+  focusBegin(dndBefore: number | null, nowMs: number): void;
+  focusEnd(): FocusRecord | null;
+  focusStatus(): FocusRecord | null;
+}
+// --- end M7 study timer and focus mode ---
