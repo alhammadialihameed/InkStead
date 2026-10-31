@@ -1,0 +1,108 @@
+{
+  "plural": [
+    {
+      "name": "study_days_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d dag"
+        },
+        {
+          "quantity": "other",
+          "value": "%d dagen"
+        }
+      ]
+    },
+    {
+      "name": "study_best_days",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Beste %d dag"
+        },
+        {
+          "quantity": "other",
+          "value": "Beste %d dagen"
+        }
+      ]
+    },
+    {
+      "name": "study_best_colon",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Beste: %d dag"
+        },
+        {
+          "quantity": "other",
+          "value": "Beste: %d dagen"
+        }
+      ]
+    },
+    {
+      "name": "study_streak_of",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Reeks van %d dag"
+        },
+        {
+          "quantity": "other",
+          "value": "Reeks van %d dagen"
+        }
+      ]
+    },
+    {
+      "name": "study_card_count",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d kaart"
+        },
+        {
+          "quantity": "other",
+          "value": "%d kaarten"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_waiting",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d kaart wacht"
+        },
+        {
+          "quantity": "other",
+          "value": "%d kaarten wachten"
+        }
+      ]
+    },
+    {
+      "name": "study_seen",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d keer gezien"
+        },
+        {
+          "quantity": "other",
+          "value": "%d keer gezien"
+        }
+      ]
+    },
+    {
+      "name": "study_about_minutes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "ongeveer %d minuut"
+        },
+        {
+          "quantity": "other",
+          "value": "ongeveer %d minuten"
+        }
+      ]
+    }
+  ]
+}

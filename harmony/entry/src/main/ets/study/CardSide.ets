@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { fileIo as fs } from '@kit.CoreFileKit';
+import { OcclusionMask, StudyCard } from 'libinkstead_ohos.so';
+import { firstStrongIsRtl, folderOf } from '../common/Format';
+import { libraryRootPath } from '../core/CoreBridge';
+import { ReadingFont } from '../design/ReadingFont';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { CardPiece, cardPieces, InlineRun, inlineRuns, scaledPath } from './StudyFormat';
+
+/** The file of an embed, next to its note or from the library root; '' when it is not there. */
+export function cardImageUri(target: string, notePath: string): string {
+  const root = libraryRootPath();
+  if (root.length === 0 || target.length === 0) {
+    return '';
+  }
+  const folder = folderOf(notePath);
+  const tries: string[] = folder.length > 0 ? [`${folder}/${target}`, target] : [target];
+  for (const rel of tries) {
+    const abs = `${root}/${rel}`;
+    try {
+      if (fs.accessSync(abs)) {
+        return `file://${abs}`;
+      }
+    } catch (e) {
+      // Not readable: try the next place.
+    }
+  }
+  return '';
+}
+
+/** One paragraph of a side, with its own text direction (an Arabic question, a Dutch answer). */
+class Paragraph {
+  key: string;
+  runs: InlineRun[];
+  rtl: boolean;
+
+  constructor(key: string, text: string, cloze: boolean) {
+    this.key = key;
+    this.runs = inlineRuns(text, cloze);
+    this.rtl = firstStrongIsRtl(text);
+  }
+}
+
+class SidePiece {
+  key: string;
+  kind: string;
+  image: string;
+  paragraphs: Paragraph[];
+
+  constructor(key: string, kind: string, image: string, paragraphs: Paragraph[]) {
+    this.key = key;
+    this.kind = kind;
+    this.image = image;
+    this.paragraphs = paragraphs;
+  }
+}
+
+function sidePieces(markdown: string, notePath: string, cloze: boolean): SidePiece[] {
+  return cardPieces(markdown).map((p: CardPiece, i: number): SidePiece => {
+    if (p.kind === 'image') {
+      return new SidePiece(`${i}:${p.value}`, 'image', cardImageUri(p.value, notePath), []);
+    }
+    const paragraphs = p.value.split('\n').map((line: string, j: number) => new Paragraph(`${i}.${j}`, line, cloze));
+    return new SidePiece(`${i}:t`, 'text', '', paragraphs);
+  });
+}
+
+/**
+ * One side of a card: Markdown in the reading font, image embeds (handwriting snapshots as SVG,
+ * pictures) drawn inline, and cloze gaps shown as a soft box or filled in. `prominent` is a front.
+ */
+@Component
+export struct CardSide {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop @Watch('rebuild') markdown: string = '';
+  @Prop notePath: string = '';
+  @Prop prominent: boolean = true;
+  @Prop cloze: boolean = false;
+  @State pieces: SidePiece[] = [];
+
+  aboutToAppear(): void {
+    this.rebuild();
+  }
+
+  rebuild(): void {
+    this.pieces = sidePieces(this.markdown, this.notePath, this.cloze);
+  }
+
+  build() {
+    Column({ space: Spacing.s3 }) {
+      ForEach(this.pieces, (p: SidePiece) => {
+        if (p.kind === 'image') {
+          if (p.image.length > 0) {
+            Image(p.image)
+              .objectFit(ImageFit.Contain)
+              .width('100%')
+              .constraintSize({ maxHeight: this.prominent ? 220 : 180 })
+              .backgroundColor(this.c().page)
+              .borderRadius(Radius.s)
+              .alt($r('app.string.study_handwriting'))
+          } else {
+            Text($r('app.string.study_handwriting'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+        } else {
+          ForEach(p.paragraphs, (para: Paragraph) => {
+            this.paragraph(para)
+          }, (para: Paragraph) => para.key)
+        }
+      }, (p: SidePiece) => p.key)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  paragraph(para: Paragraph) {
+    Text() {
+      ForEach(para.runs, (r: InlineRun, i: number) => {
+        Span(r.text)
+          .fontFamily(r.code ? 'monospace' : ReadingFont.family(this.weight(r), r.italic))
+          .fontWeight(this.weight(r))
+          .fontColor(r.gap ? this.c().onAccentContainer : this.c().onSurface)
+          .textBackgroundStyle({ color: r.gap ? this.c().accentContainer : Color.Transparent, radius: 4 })
+      }, (r: InlineRun, i: number) => `${i}:${r.text}`)
+    }
+    .width('100%')
+    .fontSize(this.prominent ? 24 : 20)
+    .lineHeight(this.prominent ? 32 : 28)
+    .direction(para.rtl ? Direction.Rtl : Direction.Ltr)
+    .textAlign(TextAlign.Start)
+  }
+
+  private weight(r: InlineRun): number {
+    return r.bold ? 700 : this.prominent ? 600 : 400;
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** An occlusion card: the picture with its shapes covered, the asked one in red; turned, it comes off. */
+@Component
+export struct OcclusionPicture {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop card: StudyCard;
+  @Prop revealed: boolean = false;
+  @State boxWidth: number = 0;
+  @State boxHeight: number = 0;
+
+  build() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image(cardImageUri(this.card.image ?? '', this.card.path))
+        .objectFit(ImageFit.Fill)
+        .width('100%')
+        .onAreaChange((o: Area, n: Area) => {
+          this.boxWidth = Number(n.width);
+          this.boxHeight = Number(n.height);
+        })
+      ForEach(this.shown(), (m: OcclusionMask) => {
+        if (m.shape === 'path') {
+          Path()
+            .commands(scaledPath(m.d, vp2px(this.boxWidth), vp2px(this.boxHeight)))
+            .fill(this.maskColor(m))
+            .width(this.boxWidth)
+            .height(this.boxHeight)
+        } else {
+          Column()
+            .position({ x: m.x * this.boxWidth, y: m.y * this.boxHeight })
+            .width(m.width * this.boxWidth)
+            .height(m.height * this.boxHeight)
+            .backgroundColor(this.maskColor(m))
+            .borderRadius(3)
+        }
+      }, (m: OcclusionMask) => `${m.id}:${this.revealed}:${this.boxWidth}`)
+    }
+    .width('100%')
+    .constraintSize({ maxHeight: 360 })
+    .backgroundColor(this.c().page)
+    .borderRadius(Radius.s)
+    .clip(true)
+    .direction(Direction.Ltr)
+  }
+
+  private shown(): OcclusionMask[] {
+    return this.card.masks.filter((m: OcclusionMask) => {
+      const asked = m.id === this.card.asked;
+      return !((this.revealed && asked) || (this.card.mode === 'hide-one-guess-one' && !asked));
+    });
+  }
+
+  private maskColor(m: OcclusionMask): string {
+    return m.id === this.card.asked ? '#D9E53935' : '#D9888888';
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

@@ -8,6 +8,7 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   CalloutType,
+  CardMark,
   LibraryItem,
   MdSpan,
   NaturalDate,
@@ -73,6 +74,8 @@ import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf } from '../ai/AiDevice';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
+import { cardMarkInfo, cardMarkLine, hasWarning, noteCardMarks } from '../study/CardMarks';
+import { Study } from '../study/StudyCore';
 
 const RESTYLE_DELAY_MS = 150;
 const INFO_WIDTH = 320;
@@ -174,6 +177,9 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.rtl') @Watch('onLook') layoutRtl: boolean = false;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
+  @StorageProp('inkstead.libraryVersion') @Watch('loadCardMarks') libraryVersion: number = 0;
+  /** The note's card blocks (LRN-03), read again after each save. */
+  @State cardMarks: CardMark[] = [];
   @Prop @Watch('onPathChange') notePath: string = '';
   /** Line to put the cursor on after opening (from search), or -1. */
   @Prop initialLine: number = -1;
@@ -244,6 +250,7 @@ export struct MarkdownEditor {
       hilog.warn(0x0000, 'Inkstead', 'keyboard avoid mode: %{public}s', errorText(e));
     }
     this.load();
+    this.loadCardMarks();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
     this.renderListener = RenderService.shared().addListener((key: string) => this.onRendered(key));
   }
@@ -463,6 +470,18 @@ export struct MarkdownEditor {
       })
       .id('noteViewMenu')
 
+      if (this.cardMarks.length > 0) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: KIcons.cards, color: hasWarning(this.cardMarks) ? this.c().warning : this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.study_note_cards'))
+        .bindMenu(this.cardsMenu())
+        .id('noteCards')
+      }
+
       Button({ type: ButtonType.Circle, stateEffect: true }) {
         InkIcon({ path: IconPaths.info, color: this.infoOpen ? this.c().onAccentContainer : this.c().onSurface })
       }
@@ -491,6 +510,31 @@ export struct MarkdownEditor {
     .width('100%')
     .height(Size.toolbarHeight)
     .padding(edges(Spacing.s2, Spacing.s2, 0, 0))
+  }
+
+  /** The card blocks of the note; a tap goes to the block. */
+  @Builder
+  cardsMenu() {
+    Menu() {
+      MenuItemGroup({ header: $r('app.string.study_note_cards') }) {
+        ForEach(this.cardMarks, (m: CardMark) => {
+          MenuItem({
+            content: cardMarkLine(this.session.text, m.line),
+            labelInfo: cardMarkInfo(getContext(this), m)
+          })
+            .onClick(() => this.jumpTo(offsetOfLine(this.session.text, m.line)))
+        }, (m: CardMark) => `${m.id}:${m.line}:${m.warning ?? ''}`)
+      }
+    }
+  }
+
+  loadCardMarks(): void {
+    const path = this.session.path;
+    if (path.length === 0) {
+      this.cardMarks = [];
+      return;
+    }
+    this.cardMarks = noteCardMarks(() => Study.of(getContext(this)).cardMarks(path));
   }
 
   @Builder

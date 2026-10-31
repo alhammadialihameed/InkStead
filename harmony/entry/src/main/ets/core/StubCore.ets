@@ -128,6 +128,21 @@ import {
   VoiceNoteStart
 } from 'libinkstead_ohos.so';
 import { StubSpeech } from './StubSpeech';
+// M7 study
+import {
+  CardMark,
+  CardStateInfo,
+  CardSyntax,
+  RatingPreview,
+  StudyCard,
+  StudyOverview,
+  StudyPreset,
+  StudyQueue,
+  StudyStats,
+  StudySummary,
+  TrainReport
+} from 'libinkstead_ohos.so';
+import { StubStudy } from '../study/StubStudy';
 // M5
 import {
   AudioHit,
@@ -3863,6 +3878,102 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   speechModelsDir(): string {
     return '';
+  }
+
+  // M7 study: a sample deck in memory (study/StubStudy.ets).
+
+  private studyStub: StubStudy = new StubStudy();
+
+  cardMarks(path: string): CardMark[] {
+    return this.studyStub.cardMarks(path);
+  }
+
+  cardYamlError(path: string): boolean {
+    return this.studyStub.cardYamlError(path);
+  }
+
+  cardSyntax(): CardSyntax {
+    return this.studyStub.cardSyntax();
+  }
+
+  writesSrComments(): boolean {
+    return this.studyStub.writesSrComments();
+  }
+
+  studyOverview(nowMs: number): StudyOverview {
+    return this.studyStub.studyOverview(nowMs);
+  }
+
+  studyQueue(deck: string, extraNew: number, nowMs: number): StudyQueue {
+    return this.studyStub.studyQueue(deck, extraNew, nowMs);
+  }
+
+  studyPractice(deck: string, count: number, nowMs: number): StudyCard[] {
+    return this.studyStub.studyPractice(deck, count, nowMs);
+  }
+
+  studyPreview(card: string, nowMs: number): RatingPreview[] {
+    return this.studyStub.studyPreview(card, nowMs);
+  }
+
+  studyCardState(card: string, nowMs: number): CardStateInfo {
+    return this.studyStub.studyCardState(card, nowMs);
+  }
+
+  studyRate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo {
+    return this.studyStub.studyRate(card, rating, ms, nowMs);
+  }
+
+  studyUndo(nowMs: number): string | null {
+    return this.studyStub.studyUndo(nowMs);
+  }
+
+  studySuspend(card: string, suspend: boolean, nowMs: number): void {
+    this.studyStub.studySuspend(card, suspend, nowMs);
+  }
+
+  studyBury(card: string, nowMs: number): void {
+    this.studyStub.studyBury(card, nowMs);
+  }
+
+  studyReset(card: string, nowMs: number): void {
+    this.studyStub.studyReset(card, nowMs);
+  }
+
+  studySpreadBacklog(deck: string, days: number, nowMs: number): number {
+    return this.studyStub.studySpreadBacklog(deck, days, nowMs);
+  }
+
+  studySummary(deck: string, sinceMs: number): StudySummary {
+    return this.studyStub.studySummary(deck, sinceMs);
+  }
+
+  studyStats(deck: string, days: number, nowMs: number): StudyStats {
+    return this.studyStub.studyStats(deck, days, nowMs);
+  }
+
+  studyPresets(): StudyPreset[] {
+    return this.studyStub.studyPresets();
+  }
+
+  setStudyPreset(preset: StudyPreset): void {
+    this.studyStub.setStudyPreset(preset);
+  }
+
+  removeStudyPreset(name: string): void {
+    this.studyStub.removeStudyPreset(name);
+  }
+
+  studyTrainingDue(preset: string, nowMs: number): boolean {
+    return this.studyStub.studyTrainingDue(preset, nowMs);
+  }
+
+  studyTrain(preset: string, nowMs: number): TrainReport {
+    return this.studyStub.studyTrain(preset, nowMs);
+  }
+
+  studyResetParameters(preset: string): void {
+    this.studyStub.studyResetParameters(preset);
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.

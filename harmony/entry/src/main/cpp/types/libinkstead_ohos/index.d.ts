@@ -2223,3 +2223,233 @@ export interface InkLibrary {
 export const aiEstimateTokens: (text: string) => number;
 export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
 // --- end M5 AI ---
+
+// --- M7 study ---
+// Flashcards written in Markdown (LRN-03), spaced repetition with FSRS (LRN-04), study sessions
+// and statistics (LRN-05). Cards are named `c_…`; `c_….r` is the other way round and `c_….g<n>`
+// is cloze gap group n. Decks are paths such as 'biology/cell' ('' is every deck). Times are Unix
+// ms from the device clock; a missing value is null. Ratings are 1 Again, 2 Hard, 3 Good, 4 Easy.
+// Study changes notify the observer with kind 'settings' and path 'study'. Methods throw an Error
+// with a readable message.
+
+export interface OcclusionMask {
+  id: number;
+  /** 'rect' or 'path'. */
+  shape: string;
+  /** Relative to the picture, 0 to 1. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** For 'path': 'M x y L x y … Z' in relative coordinates. */
+  d: string;
+  label: string | null;
+}
+
+/** A card to review: one side of a card block. */
+export interface StudyCard {
+  id: string;
+  block: string;
+  path: string;
+  /** First line of the card in its note, from 0. */
+  line: number;
+  deck: string;
+  /** 'inline', 'inline-both', 'multi', 'multi-both', 'cloze' or 'occlusion'. */
+  form: string;
+  side: number;
+  /** Markdown. A cloze front shows '[...]' (or the hint) for its gaps; the back marks them '==…=='. */
+  front: string;
+  back: string;
+  /** Occlusion: the picture's library path. */
+  image: string | null;
+  masks: OcclusionMask[];
+  /** Occlusion: 'hide-all-guess-one' or 'hide-one-guess-one'. */
+  mode: string;
+  /** Occlusion: the mask asked. */
+  asked: number;
+  /** Cards made from handwriting: the notebook page they came from. */
+  source: string | null;
+}
+
+/** A card block in a note, for the editor. */
+export interface CardMark {
+  id: string;
+  line: number;
+  endLine: number;
+  form: string;
+  deck: string;
+  /** Cards it gives; 0 without an answer. */
+  sides: number;
+  /** 'no-answer', 'duplicate' or null. */
+  warning: string | null;
+}
+
+/** The settings that change what is a card. */
+export interface CardSyntax {
+  /** Without '#'. */
+  deckTag: string;
+  inline: string;
+  inlineBoth: string;
+  multi: string;
+  multiBoth: string;
+  clozeHighlight: boolean;
+  clozeBraces: boolean;
+  clozeBold: boolean;
+  folderDecks: boolean;
+}
+
+export interface DeckCount {
+  deck: string;
+  name: string;
+  depth: number;
+  new: number;
+  learning: number;
+  due: number;
+  total: number;
+  preset: string;
+}
+
+export interface StudyOverview {
+  decks: DeckCount[];
+  streak: number;
+  bestStreak: number;
+  studiedToday: number;
+  dailyGoal: number;
+  nextDueMs: number | null;
+}
+
+export interface StudyQueue {
+  cards: StudyCard[];
+  new: number;
+  learning: number;
+  due: number;
+  nextDueMs: number | null;
+}
+
+export interface RatingPreview {
+  rating: number;
+  dueMs: number;
+  /** From now. */
+  intervalMs: number;
+}
+
+/** Where a card stands. */
+export interface CardStateInfo {
+  /** 'new', 'learning', 'review' or 'relearning'. */
+  phase: string;
+  step: number;
+  stability: number | null;
+  difficulty: number | null;
+  dueMs: number;
+  lastMs: number | null;
+  ratings: number;
+  lapses: number;
+  suspended: boolean;
+  buriedUntilMs: number | null;
+}
+
+export interface StudySummary {
+  cards: number;
+  ratings: number;
+  ms: number;
+  rightPercent: number;
+  /** Again, Hard, Good, Easy. */
+  byRating: number[];
+}
+
+export interface StudyStats {
+  /** One count a day for a year, the last is today. */
+  heatmap: number[];
+  heatmapStart: string;
+  rightPerDay: number[];
+  againPerDay: number[];
+  months: string[];
+  retention: number[];
+  retentionPeriod: number | null;
+  targetRetention: number;
+  forecast: number[];
+  /** Upper edges in days: 1, 3, 7, 14, 30, 90, 180, 365, then more. */
+  stability: number[];
+  difficulty: number[];
+  ratingsPeriod: number;
+  ratingsPerDay: number;
+  msPerCard: number;
+  minutesPerDay: number;
+  streak: number;
+  bestStreak: number;
+  totalCards: number;
+  newCards: number;
+  learningCards: number;
+  youngCards: number;
+  matureCards: number;
+  suspendedCards: number;
+}
+
+/** The FSRS settings of a preset. */
+export interface StudyPreset {
+  name: string;
+  /** 21 parameters, or empty for the defaults. */
+  w: number[];
+  retention: number;
+  decks: string[];
+  newPerDay: number;
+  reviewsPerDay: number;
+  /** Minutes. */
+  learningSteps: number[];
+  relearningSteps: number[];
+  maxInterval: number;
+  /** 'reviews-first', 'mixed' or 'new-first'. */
+  order: string;
+  /** 4 or 2. */
+  buttons: number;
+  autoTrain: boolean;
+  trainedAtMs: number;
+  errorBefore: number | null;
+  errorAfter: number | null;
+}
+
+export interface TrainReport {
+  preset: string;
+  reviews: number;
+  /** Prediction error in percent, before and after. */
+  errorBefore: number;
+  errorAfter: number;
+  applied: boolean;
+}
+
+export interface InkLibrary {
+  cardMarks(path: string): CardMark[];
+  /** True when the note's front matter does not parse, so its deck tag may be missed. */
+  cardYamlError(path: string): boolean;
+  cardSyntax(): CardSyntax;
+  /** True when the Obsidian Spaced Repetition plugin is in the vault, so '<!--SR:…-->' is written. */
+  writesSrComments(): boolean;
+  studyOverview(nowMs: number): StudyOverview;
+  /** The cards to review now in the deck and its subdecks; extraNew adds new cards past the limit. */
+  studyQueue(deck: string, extraNew: number, nowMs: number): StudyQueue;
+  /** "Practice more": cards most at risk first. They are not rated. */
+  studyPractice(deck: string, count: number, nowMs: number): StudyCard[];
+  studyPreview(card: string, nowMs: number): RatingPreview[];
+  studyCardState(card: string, nowMs: number): CardStateInfo;
+  /** ms: time on the card. */
+  studyRate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo;
+  /** Takes back this device's last rating; returns its card. */
+  studyUndo(nowMs: number): string | null;
+  studySuspend(card: string, suspend: boolean, nowMs: number): void;
+  /** Hides the card until the next study day. */
+  studyBury(card: string, nowMs: number): void;
+  studyReset(card: string, nowMs: number): void;
+  /** Spreads the overdue cards over days; returns how many moved. */
+  studySpreadBacklog(deck: string, days: number, nowMs: number): number;
+  /** This device's ratings in the deck since sinceMs. */
+  studySummary(deck: string, sinceMs: number): StudySummary;
+  studyStats(deck: string, days: number, nowMs: number): StudyStats;
+  studyPresets(): StudyPreset[];
+  setStudyPreset(preset: StudyPreset): void;
+  removeStudyPreset(name: string): void;
+  studyTrainingDue(preset: string, nowMs: number): boolean;
+  /** Trains the preset's parameters on the reviews; long, run it while the device charges. */
+  studyTrain(preset: string, nowMs: number): TrainReport;
+  studyResetParameters(preset: string): void;
+}
+// --- end M7 study ---

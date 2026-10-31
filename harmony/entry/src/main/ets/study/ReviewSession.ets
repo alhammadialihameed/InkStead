@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { curves } from '@kit.ArkUI';
+import { KeyCode } from '@kit.InputKit';
+import { RatingPreview, StudyCard } from 'libinkstead_ohos.so';
+import { InkIcon } from '../components/InkIcon';
+import { ReadingFont } from '../design/ReadingFont';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { DeviceStore } from '../knowledge/DeviceStore';
+import { CardSide, OcclusionPicture } from './CardSide';
+import { ReviewModel } from './ReviewModel';
+import { ScratchModel, ScratchPad } from './ScratchPad';
+import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
+import { Figure, RatingBar, ratingName, StreakChip } from './StudyPieces';
+import { agoText, intervalText, plural, str, strArgs, whenDue } from './StudyText';
+
+const SHOW_SCRATCH = 'study.showScratch';
+const SHOW_INTERVALS = 'study.showIntervals';
+
+function kindName(card: StudyCard): Resource {
+  switch (card.form) {
+    case 'cloze':
+      return $r('app.string.study_cloze');
+    case 'occlusion':
+      return $r('app.string.study_tape');
+    case 'inline-both':
+    case 'multi-both':
+      return $r('app.string.study_both_ways');
+    default:
+      return card.front.indexOf('![[') >= 0 ? $r('app.string.study_handwriting') : $r('app.string.study_basic');
+  }
+}
+
+/**
+ * A review session over the whole window (LRN-05, flow 6 "Review" A1): the card with its
+ * question, a scratch area to write the answer first, the turn, and the rating buttons with the
+ * time until the card comes back. With a keyboard, Space turns, 1 to 4 rate, U undoes, E opens
+ * the card in its note and S suspends. After the last card a summary shows the session and the
+ * streak.
+ */
+@Component
+export struct ReviewSession {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @ObjectLink model: ReviewModel;
+  @State scratch: ScratchModel = new ScratchModel();
+  @State showScratch: boolean = true;
+  @State showIntervals: boolean = true;
+  @State turn: number = 0;
+  onClose: () => void = () => {
+  };
+  onOpen: (path: string, line: number) => void = () => {
+  };
+
+  aboutToAppear(): void {
+    const ctx = getContext(this);
+    this.showScratch = DeviceStore.get(ctx, SHOW_SCRATCH, '1') === '1';
+    this.showIntervals = DeviceStore.get(ctx, SHOW_INTERVALS, '1') === '1';
+  }
+
+  build() {
+    Column() {
+      this.topBar()
+      Progress({ value: this.model.done, total: Math.max(1, this.model.total), type: ProgressType.Linear })
+        .width('100%')
+        .height(3)
+        .color(this.c().accent)
+        .backgroundColor(this.c().surfaceSunken)
+        .style({ strokeWidth: 3 })
+      if (this.model.finished) {
+        this.summaryView()
+      } else if (this.model.card !== undefined) {
+        Scroll() {
+          Column({ space: Spacing.s4 }) {
+            this.cardView(this.model.card as StudyCard)
+            if (this.showScratch && !this.model.flipped) {
+              this.scratchArea()
+            }
+            this.ratingRow()
+          }
+          .width('100%')
+          .constraintSize({ maxWidth: 720 })
+          .padding(Spacing.s6)
+        }
+        .layoutWeight(1)
+        .width('100%')
+        .align(Alignment.Top)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+    .padding({ top: 24 })
+    .focusable(true)
+    .defaultFocus(true)
+    .onKeyEvent((e: KeyEvent) => this.onKey(e))
+    .bindPopup(this.model.failed.length > 0, {
+      message: `${str(getContext(this), $r('app.string.study_rating_failed'))}: ${this.model.failed}`,
+      onStateChange: (s) => {
+        if (!s.isVisible) {
+          this.model.failed = '';
+        }
+      }
+    })
+    .id('studySession')
+  }
+
+  @Builder
+  topBar() {
+    Row({ space: Spacing.s1 }) {
+      this.iconButton(IconPaths.close, $r('app.string.study_close'), true, 'studyClose', () => this.onClose())
+      Column() {
+        Text($r('app.string.study')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+        Text(this.model.request.title)
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: Spacing.s1 })
+
+      Text($r('app.string.study_of', Math.min(this.model.done + 1, Math.max(1, this.model.total)),
+        Math.max(1, this.model.total)))
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding({ left: Spacing.s2, right: Spacing.s2 })
+      this.iconButton(IconPaths.undo, $r('app.string.study_undo'), this.model.done > 0 && !this.model.request.practice,
+        'studyUndo', () => this.model.undo())
+      this.iconButton(IconPaths.rename, $r('app.string.study_edit_card'), this.model.card !== undefined, 'studyEdit',
+        () => this.open())
+      Button({ type: ButtonType.Circle }) {
+        InkIcon({ path: IconPaths.more, color: this.c().onSurface })
+      }
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
+      .backgroundColor(Color.Transparent)
+      .enabled(this.model.card !== undefined)
+      .accessibilityText($r('app.string.study_more'))
+      .bindMenu(this.moreMenu())
+      .id('studyMore')
+    }
+    .width('100%')
+    .height(60)
+    .padding({ left: Spacing.s3, right: Spacing.s3 })
+  }
+
+  @Builder
+  moreMenu() {
+    Menu() {
+      if (!this.model.request.practice) {
+        MenuItem({ content: $r('app.string.study_bury') }).onClick(() => this.model.bury())
+        MenuItem({ content: $r('app.string.study_suspend') })
+          .onClick(() => this.model.suspendCard())
+          .id('studySuspend')
+      }
+      MenuItem({ content: $r('app.string.study_open_source') }).onClick(() => this.open())
+      MenuItemGroup() {
+        MenuItem({ content: $r('app.string.study_show_scratch') })
+          .selectIcon(true)
+          .selected(this.showScratch)
+          .onClick(() => {
+            this.showScratch = !this.showScratch;
+            DeviceStore.put(getContext(this), SHOW_SCRATCH, this.showScratch ? '1' : '0');
+          })
+        MenuItem({ content: $r('app.string.study_show_intervals') })
+          .selectIcon(true)
+          .selected(this.showIntervals)
+          .onClick(() => {
+            this.showIntervals = !this.showIntervals;
+            DeviceStore.put(getContext(this), SHOW_INTERVALS, this.showIntervals ? '1' : '0');
+          })
+      }
+    }
+  }
+
+  @Builder
+  iconButton(icon: string, label: Resource, enabled: boolean, id: string, action: () => void) {
+    Button({ type: ButtonType.Circle }) {
+      InkIcon({ path: icon, color: enabled ? this.c().onSurface : this.c().outlineStrong })
+    }
+    .width(Size.hitTarget)
+    .height(Size.hitTarget)
+    .backgroundColor(Color.Transparent)
+    .enabled(enabled)
+    .accessibilityText(label)
+    .onClick(action)
+    .id(id)
+  }
+
+  /** The card itself: the question, then the answer below a rule once turned, with a turn. */
+  @Builder
+  cardView(card: StudyCard) {
+    Column({ space: Spacing.s4 }) {
+      Row({ space: Spacing.s2 }) {
+        Text(deckTitle(card.deck).split(' / ').join(' · ').toLocaleUpperCase())
+          .fontSize(TypeSize.caption)
+          .fontWeight(FontWeights.headline)
+          .letterSpacing(0.6)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .flexShrink(1)
+        Text(`· ${str(getContext(this), kindName(card))}`)
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+
+      if (card.form === 'occlusion') {
+        Text($r('app.string.study_occlusion_question'))
+          .fontSize(TypeSize.title)
+          .fontFamily(ReadingFont.SEMIBOLD)
+          .fontColor(this.c().onSurface)
+          .width('100%')
+        OcclusionPicture({ card: card, revealed: this.model.flipped })
+        if (this.model.flipped) {
+          Text(card.back.length > 0 ? card.back : str(getContext(this), $r('app.string.study_no_label')))
+            .fontSize(TypeSize.title)
+            .fontFamily(ReadingFont.REGULAR)
+            .fontColor(this.c().onSurface)
+            .width('100%')
+            .id('studyAnswer')
+        }
+      } else {
+        CardSide({
+          markdown: this.model.flipped && card.form === 'cloze' ? card.back : card.front,
+          notePath: card.path,
+          cloze: card.form === 'cloze'
+        })
+        if (this.model.flipped && card.form !== 'cloze') {
+          Row({ space: Spacing.s2 }) {
+            Text($r('app.string.study_answer_label'))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().accent)
+            Divider().layoutWeight(1).color(this.c().outline)
+          }
+          .width('100%')
+
+          Column() {
+            CardSide({ markdown: card.back, notePath: card.path, prominent: false })
+          }
+          .width('100%')
+          .id('studyAnswer')
+        }
+      }
+      Blank()
+      Row() {
+        if (card.source !== null) {
+          Text($r('app.string.study_from_handwriting')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+        }
+        Blank()
+        if (this.model.state !== undefined && this.model.state.ratings > 0 && this.model.state.lastMs !== null) {
+          Text(this.seenText())
+            .fontSize(TypeSize.caption)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .constraintSize({ minHeight: 280 })
+    .padding(Spacing.s6)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.xl })
+    .shadow({ radius: 12, color: '#0F000000', offsetY: 4 })
+    .rotate({ y: 1, angle: this.turn })
+    .onClick(() => this.flip())
+    .accessibilityText($r('app.string.study_turn'))
+    .id('studyCard')
+  }
+
+  private seenText(): string {
+    const s = this.model.state;
+    if (s === undefined || s.lastMs === null) {
+      return '';
+    }
+    const ctx = getContext(this);
+    return `${plural(ctx, $r('app.plural.study_seen'), s.ratings)} · ${strArgs(ctx, $r('app.string.study_last'),
+      [agoText(s.lastMs)])}`;
+  }
+
+  @Builder
+  scratchArea() {
+    Column() {
+      Row() {
+        Text($r('app.string.study_scratch'))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .layoutWeight(1)
+        Button($r('app.string.study_clear'), { type: ButtonType.Normal })
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().accent)
+          .backgroundColor(Color.Transparent)
+          .onClick(() => this.scratch.clear())
+      }
+      .width('100%')
+      .padding({ left: Spacing.s4, right: Spacing.s1 })
+
+      Divider().color(this.c().outline)
+      ScratchPad({ model: this.scratch })
+    }
+    .width('100%')
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .clip(true)
+  }
+
+  @Builder
+  ratingRow() {
+    if (!this.model.flipped && !this.model.request.practice) {
+      Button($r('app.string.study_show_answer'), { type: ButtonType.Normal })
+        .width('100%')
+        .height(48)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onAccent)
+        .backgroundColor(this.c().accent)
+        .borderRadius(Radius.m)
+        .onClick(() => this.flip())
+        .id('studyFlip')
+    } else {
+      Row({ space: Spacing.s3 }) {
+        ForEach(this.model.ratings(), (r: number) => {
+          this.ratingButton(r)
+        }, (r: number) => `${r}:${this.model.done}`)
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
+  ratingButton(rating: number) {
+    Column() {
+      Text(ratingName(rating, this.model.twoButtons()))
+        .fontSize(TypeSize.subhead)
+        .fontWeight(FontWeights.headline)
+        .fontColor(StudyColors.rating(rating))
+      if (this.intervalOf(rating).length > 0) {
+        Text(this.intervalOf(rating))
+          .fontSize(TypeSize.caption)
+          .fontColor(withAlpha(StudyColors.rating(rating), 0.8))
+      }
+    }
+    .layoutWeight(1)
+    .constraintSize({ minHeight: 52 })
+    .justifyContent(FlexAlign.Center)
+    .padding({ top: Spacing.s2, bottom: Spacing.s2 })
+    .backgroundColor(withAlpha(StudyColors.rating(rating), 0.14))
+    .border({ width: 1, color: withAlpha(StudyColors.rating(rating), 0.45), radius: Radius.m })
+    .onClick(() => this.rate(rating))
+    .accessibilityGroup(true)
+    .id(`studyRate${rating}`)
+  }
+
+  private intervalOf(rating: number): string {
+    if (!this.showIntervals) {
+      return '';
+    }
+    const p = this.model.previews.find((x: RatingPreview) => x.rating === rating);
+    return p === undefined ? '' : intervalText(getContext(this), p.intervalMs);
+  }
+
+  /** After the last card (flow 6 "Stats" A2). */
+  @Builder
+  summaryView() {
+    Scroll() {
+      Column({ space: Spacing.s4 }) {
+        if (this.model.streak > 0) {
+          Row({ space: Spacing.s2 }) {
+            StreakChip({ days: this.model.streak })
+            Text($r('app.string.study_one_more_day')).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+          }
+        }
+        Text($r('app.string.study_done_today', this.model.request.title))
+          .fontSize(TypeSize.title)
+          .fontFamily(ReadingFont.SEMIBOLD)
+          .fontColor(this.c().onSurface)
+        if (this.model.nextDueMs !== null) {
+          Text($r('app.string.study_next_back', whenDue(getContext(this), this.model.nextDueMs)))
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        Row({ space: Spacing.s8 }) {
+          Figure({ heading: $r('app.string.study_cards_label'), value: `${this.model.summary.cards}` })
+          Figure({
+            heading: $r('app.string.study_time'),
+            value: strArgs(getContext(this), $r('app.string.study_min'),
+              [Math.max(1, Math.round(this.model.summary.ms / 60000))])
+          })
+          Figure({ heading: $r('app.string.study_right'), value: `${this.model.summary.rightPercent} %` })
+        }
+
+        RatingBar({ counts: this.model.summary.byRating })
+        Row({ space: Spacing.s3 }) {
+          Button($r('app.string.study_more_new'), { type: ButtonType.Normal })
+            .layoutWeight(1)
+            .height(44)
+            .fontColor(this.c().accent)
+            .backgroundColor(this.c().surface)
+            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.m })
+            .enabled(!this.model.request.practice)
+            .onClick(() => this.model.studyMoreNew())
+          Button($r('app.string.study_done'), { type: ButtonType.Normal })
+            .layoutWeight(1)
+            .height(44)
+            .fontColor(this.c().onAccent)
+            .backgroundColor(this.c().accent)
+            .borderRadius(Radius.m)
+            .onClick(() => this.onClose())
+            .id('studyDone')
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: 520 })
+      .padding(Spacing.s8)
+      .alignItems(HorizontalAlign.Start)
+      .backgroundColor(this.c().surfaceRaised)
+      .border({ width: 1, color: this.c().outline, radius: Radius.xl })
+      .id('studySummary')
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .padding(Spacing.s8)
+    .align(Alignment.Top)
+  }
+
+  private flip(): void {
+    if (this.model.request.practice && this.model.flipped) {
+      return;
+    }
+    this.model.flipped = !this.model.flipped;
+    this.turn = 90;
+    animateTo({ duration: 320, curve: curves.springMotion(0.42, 0.86) }, () => {
+      this.turn = 0;
+    });
+  }
+
+  private rate(rating: number): void {
+    if (!this.model.flipped && !this.model.request.practice) {
+      this.flip();
+      return;
+    }
+    this.scratch.clear();
+    this.model.rate(rating);
+  }
+
+  private open(): void {
+    const c = this.model.card;
+    if (c !== undefined) {
+      this.onOpen(c.path, c.line);
+    }
+  }
+
+  private onKey(e: KeyEvent): boolean {
+    if (e.type !== KeyType.Down || this.model.finished) {
+      return false;
+    }
+    const two = this.model.twoButtons();
+    switch (e.keyCode) {
+      case KeyCode.KEYCODE_SPACE:
+        this.flip();
+        return true;
+      case KeyCode.KEYCODE_1:
+        this.rate(1);
+        return true;
+      case KeyCode.KEYCODE_2:
+        this.rate(two ? 3 : 2);
+        return true;
+      case KeyCode.KEYCODE_3:
+        if (!two) {
+          this.rate(3);
+        }
+        return true;
+      case KeyCode.KEYCODE_4:
+        if (!two) {
+          this.rate(4);
+        }
+        return true;
+      case KeyCode.KEYCODE_U:
+        this.model.undo();
+        return true;
+      case KeyCode.KEYCODE_E:
+        this.open();
+        return true;
+      case KeyCode.KEYCODE_S:
+        this.model.suspendCard();
+        return true;
+      case KeyCode.KEYCODE_ESCAPE:
+        this.onClose();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

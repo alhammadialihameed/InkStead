@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import {
+  CardMark,
+  CardStateInfo,
+  DeckCount,
+  InkLibrary,
+  OcclusionMask,
+  RatingPreview,
+  StudyCard,
+  StudyOverview,
+  StudyPreset,
+  StudyQueue,
+  StudyStats,
+  StudySummary
+} from 'libinkstead_ohos.so';
+import { appLibrary } from '../core/CoreBridge';
+
+// The one place the M7 screens talk to the core. The stub library implements the same calls
+// (study/StubStudy.ets), so there is no fallback here; records are copied into plain objects
+// with plain numbers and null for missing values, as KnowledgeCore does for the M6 records.
+
+function optNum(v: number | null | undefined): number | null {
+  return v === undefined || v === null ? null : Number(v);
+}
+
+function optStr(v: string | null | undefined): string | null {
+  return v === undefined || v === null ? null : v;
+}
+
+function nums(v: number[] | undefined): number[] {
+  return (v ?? []).map((n: number) => Number(n));
+}
+
+export function normMask(m: OcclusionMask): OcclusionMask {
+  return {
+    id: Number(m.id),
+    shape: m.shape,
+    x: Number(m.x),
+    y: Number(m.y),
+    width: Number(m.width),
+    height: Number(m.height),
+    d: m.d ?? '',
+    label: optStr(m.label)
+  };
+}
+
+export function normCard(c: StudyCard): StudyCard {
+  return {
+    id: c.id,
+    block: c.block,
+    path: c.path,
+    line: Number(c.line),
+    deck: c.deck,
+    form: c.form,
+    side: Number(c.side),
+    front: c.front,
+    back: c.back,
+    image: optStr(c.image),
+    masks: (c.masks ?? []).map((m: OcclusionMask) => normMask(m)),
+    mode: c.mode ?? '',
+    asked: Number(c.asked),
+    source: optStr(c.source)
+  };
+}
+
+function normDeck(d: DeckCount): DeckCount {
+  return {
+    deck: d.deck,
+    name: d.name,
+    depth: Number(d.depth),
+    new: Number(d.new),
+    learning: Number(d.learning),
+    due: Number(d.due),
+    total: Number(d.total),
+    preset: d.preset
+  };
+}
+
+function normState(s: CardStateInfo): CardStateInfo {
+  return {
+    phase: s.phase,
+    step: Number(s.step),
+    stability: optNum(s.stability),
+    difficulty: optNum(s.difficulty),
+    dueMs: Number(s.dueMs),
+    lastMs: optNum(s.lastMs),
+    ratings: Number(s.ratings),
+    lapses: Number(s.lapses),
+    suspended: s.suspended === true,
+    buriedUntilMs: optNum(s.buriedUntilMs)
+  };
+}
+
+/** New, learning and due cards of a deck together. */
+export function waitingIn(d: DeckCount): number {
+  return d.new + d.learning + d.due;
+}
+
+function parentOf(deck: string): string {
+  const i = deck.lastIndexOf('/');
+  return i > 0 ? deck.substring(0, i) : '';
+}
+
+/** The decks on the shelf: those without subdecks. */
+export function shelfOf(o: StudyOverview): DeckCount[] {
+  return o.decks.filter((d: DeckCount) => !o.decks.some((x: DeckCount) => parentOf(x.deck) === d.deck));
+}
+
+/** Every card waiting today: the top-level decks' counts already hold their subdecks. */
+export function waitingToday(o: StudyOverview): number {
+  let n = 0;
+  for (const d of o.decks) {
+    if (d.depth === 0) {
+      n += waitingIn(d);
+    }
+  }
+  return n;
+}
+
+export function emptyOverview(): StudyOverview {
+  return {
+    decks: [],
+    streak: 0,
+    bestStreak: 0,
+    studiedToday: 0,
+    dailyGoal: 0,
+    nextDueMs: null
+  };
+}
+
+export function emptySummary(): StudySummary {
+  return { cards: 0, ratings: 0, ms: 0, rightPercent: 0, byRating: [0, 0, 0, 0] };
+}
+
+/** The study calls of the app's open library. */
+export class Study {
+  private lib: InkLibrary;
+
+  constructor(lib: InkLibrary) {
+    this.lib = lib;
+  }
+
+  static of(context: common.Context): Study {
+    return new Study(appLibrary(context));
+  }
+
+  cardMarks(path: string): CardMark[] {
+    return this.lib.cardMarks(path).map((m: CardMark): CardMark => {
+      return {
+        id: m.id,
+        line: Number(m.line),
+        endLine: Number(m.endLine),
+        form: m.form,
+        deck: m.deck,
+        sides: Number(m.sides),
+        warning: optStr(m.warning)
+      };
+    });
+  }
+
+  overview(nowMs: number): StudyOverview {
+    const o = this.lib.studyOverview(nowMs);
+    return {
+      decks: o.decks.map((d: DeckCount) => normDeck(d)),
+      streak: Number(o.streak),
+      bestStreak: Number(o.bestStreak),
+      studiedToday: Number(o.studiedToday),
+      dailyGoal: Number(o.dailyGoal),
+      nextDueMs: optNum(o.nextDueMs)
+    };
+  }
+
+  queue(deck: string, extraNew: number, nowMs: number): StudyQueue {
+    const q = this.lib.studyQueue(deck, extraNew, nowMs);
+    return {
+      cards: q.cards.map((c: StudyCard) => normCard(c)),
+      new: Number(q.new),
+      learning: Number(q.learning),
+      due: Number(q.due),
+      nextDueMs: optNum(q.nextDueMs)
+    };
+  }
+
+  practice(deck: string, count: number, nowMs: number): StudyCard[] {
+    return this.lib.studyPractice(deck, count, nowMs).map((c: StudyCard) => normCard(c));
+  }
+
+  preview(card: string, nowMs: number): RatingPreview[] {
+    return this.lib.studyPreview(card, nowMs).map((p: RatingPreview): RatingPreview => {
+      return { rating: Number(p.rating), dueMs: Number(p.dueMs), intervalMs: Number(p.intervalMs) };
+    });
+  }
+
+  cardState(card: string, nowMs: number): CardStateInfo {
+    return normState(this.lib.studyCardState(card, nowMs));
+  }
+
+  rate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo {
+    return normState(this.lib.studyRate(card, rating, Math.max(0, Math.min(Math.round(ms), 2147483647)), nowMs));
+  }
+
+  undo(nowMs: number): string | null {
+    return optStr(this.lib.studyUndo(nowMs));
+  }
+
+  suspend(card: string, suspend: boolean, nowMs: number): void {
+    this.lib.studySuspend(card, suspend, nowMs);
+  }
+
+  bury(card: string, nowMs: number): void {
+    this.lib.studyBury(card, nowMs);
+  }
+
+  summary(deck: string, sinceMs: number): StudySummary {
+    const s = this.lib.studySummary(deck, sinceMs);
+    return {
+      cards: Number(s.cards),
+      ratings: Number(s.ratings),
+      ms: Number(s.ms),
+      rightPercent: Number(s.rightPercent),
+      byRating: nums(s.byRating)
+    };
+  }
+
+  stats(deck: string, days: number, nowMs: number): StudyStats {
+    const s = this.lib.studyStats(deck, days, nowMs);
+    return {
+      heatmap: nums(s.heatmap),
+      heatmapStart: s.heatmapStart ?? '',
+      rightPerDay: nums(s.rightPerDay),
+      againPerDay: nums(s.againPerDay),
+      months: s.months ?? [],
+      retention: nums(s.retention),
+      retentionPeriod: optNum(s.retentionPeriod),
+      targetRetention: Number(s.targetRetention),
+      forecast: nums(s.forecast),
+      stability: nums(s.stability),
+      difficulty: nums(s.difficulty),
+      ratingsPeriod: Number(s.ratingsPeriod),
+      ratingsPerDay: Number(s.ratingsPerDay),
+      msPerCard: Number(s.msPerCard),
+      minutesPerDay: Number(s.minutesPerDay),
+      streak: Number(s.streak),
+      bestStreak: Number(s.bestStreak),
+      totalCards: Number(s.totalCards),
+      newCards: Number(s.newCards),
+      learningCards: Number(s.learningCards),
+      youngCards: Number(s.youngCards),
+      matureCards: Number(s.matureCards),
+      suspendedCards: Number(s.suspendedCards)
+    };
+  }
+
+  /** The preset trained last on the user's own reviews, if any. */
+  trainedPreset(): StudyPreset | undefined {
+    let best: StudyPreset | undefined = undefined;
+    for (const p of this.lib.studyPresets()) {
+      const at = Number(p.trainedAtMs);
+      if (at > 0 && optNum(p.errorBefore) !== null && optNum(p.errorAfter) !== null &&
+        (best === undefined || at > Number(best.trainedAtMs))) {
+        best = p;
+      }
+    }
+    return best;
+  }
+}
