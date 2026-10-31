@@ -572,3 +572,7 @@ What a server-side implementer needs to know:
 - A client may receive an envelope from the server that it already got over the LAN or from a cloud folder; it skips it by `(sender_device, client_msg_id)` and still advances `last_seq`.
 - `client_msg_id` values are assigned when an update is sealed, before it is pushed; a reconnecting client pushes the same envelope ids again, as before.
 - A device added through a cloud folder to a library that has a server is registered on the server by the device that approved it (`ADD` entry and keyboxes), exactly as in a server pairing.
+
+## Collaboration (M8)
+
+Shared libraries use this protocol unchanged: other people are members of the space with a role (4.4), their devices get keyboxes (4.5), and presence travels as `Awareness` (5.5). The additions for invites, join requests and the member list (`/v1/spaces/{sid}/invites`, `/v1/invites/{iid}`, `/v1/spaces/{sid}/requests`, `/v1/spaces/{sid}/members`, and `space_invite` in `POST /v1/persons`) and the presence plaintext are specified in [collaboration.md](collaboration.md#server-additions). `GET /v1/info` lists `"collaboration": true`.
