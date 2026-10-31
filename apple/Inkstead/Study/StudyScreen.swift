@@ -1,0 +1,644 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// The Study place of flow 6 (LRN-05): today's plan with the cards up next,
+// the daily goal, the week and the last three months, and the decks as a
+// shelf with their new, learning and due counts. Statistics are the second
+// tab. A session runs full screen over it.
+
+@MainActor
+@Observable
+final class StudyModel {
+    let library: LibraryBackend
+    private(set) var overview = StudyOverviewInfo()
+    private(set) var upNext: [FlashcardEntry] = []
+    private(set) var samples: [String: FlashcardEntry] = [:]
+    /// The phase of each card up next: new, learning or review.
+    private(set) var phases: [String: String] = [:]
+    private(set) var stats = StudyStatsInfo()
+    private(set) var loaded = false
+    var errorMessage: String?
+
+    init(library: LibraryBackend) {
+        self.library = library
+    }
+
+    func load() async {
+        guard let study = library.study else { return }
+        let now = Date().studyMs
+        let result = await Task.detached { () -> (StudyOverviewInfo, StudyQueueInfo, StudyStatsInfo, [String: FlashcardEntry], [String: String])? in
+            guard let overview = try? study.studyOverview(nowMs: now) else { return nil }
+            let queue = (try? study.studyQueue(deck: "", extraNew: 0, nowMs: now)) ?? StudyQueueInfo()
+            let stats = (try? study.studyStats(deck: "", days: 7, nowMs: now)) ?? StudyStatsInfo()
+            // A card to show on each deck of the shelf.
+            var samples: [String: FlashcardEntry] = [:]
+            for deck in overview.decks where Self.isLeaf(deck, in: overview.decks) {
+                let q = try? study.studyQueue(deck: deck.deck, extraNew: 0, nowMs: now)
+                if let card = q?.cards.first ?? (try? study.studyPractice(deck: deck.deck, count: 1, nowMs: now))?.first {
+                    samples[deck.deck] = card
+                }
+            }
+            var phases: [String: String] = [:]
+            for card in queue.cards.prefix(5) {
+                phases[card.id] = (try? study.studyCardState(card: card.id, nowMs: now))?.phase
+            }
+            return (overview, queue, stats, samples, phases)
+        }.value
+        if let (overview, queue, stats, samples, phases) = result {
+            self.phases = phases
+            self.overview = overview
+            self.upNext = Array(queue.cards.prefix(5))
+            self.stats = stats
+            self.samples = samples
+        }
+        loaded = true
+    }
+
+    nonisolated static func isLeaf(_ deck: DeckEntry, in decks: [DeckEntry]) -> Bool {
+        !decks.contains { $0.parent == deck.deck }
+    }
+
+    var shelf: [DeckEntry] { overview.decks.filter { Self.isLeaf($0, in: overview.decks) } }
+
+    /// About how long today's cards take, from the time per card so far.
+    var minutes: Int {
+        let perCard = stats.msPerCard > 0 ? Double(stats.msPerCard) : 9_000
+        return max(1, Int((Double(overview.waiting) * perCard / 60_000).rounded()))
+    }
+
+    /// Creates `Flashcards/<name>.md` with the deck tag and returns its path.
+    func newDeck(named name: String) throws -> String {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { throw StubError.invalid("name") }
+        if (try? library.item("Flashcards")) == nil {
+            _ = try library.createFolder(in: "", name: "Flashcards")
+        }
+        let entry = try library.createNote(in: "Flashcards", title: clean)
+        let note = try library.openNote(entry.path)
+        let tag = clean.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.joined(separator: "-")
+        try note.setText("#flashcards/\(tag)\n\nQuestion::Answer\n")
+        try note.save()
+        return entry.path
+    }
+}
+
+/// What to study in a session.
+struct StudySessionRequest: Identifiable, Hashable {
+    var deck: String
+    var title: String
+    var practice = false
+    var id: String { deck + (practice ? "#practice" : "") }
+}
+
+struct StudyScreen: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var model: StudyModel?
+    @State private var tab = Tab.decks
+    @State private var session: StudySessionRequest?
+    @State private var naming = false
+    @State private var newName = ""
+
+    enum Tab: Hashable { case decks, statistics }
+
+    var body: some View {
+        Group {
+            if let model {
+                VStack(spacing: 0) {
+                    header(model)
+                    Divider()
+                    switch tab {
+                    case .decks: decks(model)
+                    case .statistics: StudyStatsView(library: model.library)
+                    }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(colors.surface)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if model == nil, let backend = store.backend { model = StudyModel(library: backend) }
+            await model?.load()
+        }
+        .onChange(of: store.revision) { _, _ in Task { await model?.load() } }
+        .onChange(of: store.studyRevision) { _, _ in Task { await model?.load() } }
+        .fullScreenCover(item: $session, onDismiss: { Task { await model?.load() } }) { request in
+            if let backend = store.backend {
+                ReviewSessionView(library: backend, request: request) { path, line in
+                    session = nil
+                    store.open(path: path, line: line)
+                }
+                .inkThemed()
+            }
+        }
+        .alert(Text(s: "New deck"), isPresented: $naming) {
+            TextField(SL.tr("Name"), text: $newName)
+            Button(SL.tr("Create")) { createDeck() }
+            Button(SL.tr("Cancel"), role: .cancel) {}
+        } message: {
+            Text(s: "A deck is a note tagged #flashcards. Write a card as Question::Answer.")
+        }
+    }
+
+    private func createDeck() {
+        guard let model else { return }
+        do {
+            let path = try model.newDeck(named: newName)
+            newName = ""
+            store.open(path: path)
+        } catch {
+            model.errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: Header
+
+    private func header(_ model: StudyModel) -> some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Text(s: "Study")
+                .font(.largeTitle.bold())
+                .foregroundStyle(colors.onSurface)
+            if model.overview.streak > 0 {
+                StreakChip(days: model.overview.streak)
+            }
+            Spacer()
+            Picker(selection: $tab) {
+                Text(s: "Decks").tag(Tab.decks)
+                Text(s: "Statistics").tag(Tab.statistics)
+            } label: {
+                EmptyView()
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 220)
+            .accessibilityIdentifier("study.tabs")
+            if sizeClass != .compact {
+                Button {
+                    naming = true
+                } label: {
+                    SLabel("New deck", systemImage: "plus")
+                }
+                .buttonStyle(.bordered)
+            }
+            Button {
+                session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
+            } label: {
+                SLabel("Study all", systemImage: "play")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(colors.accent)
+            .disabled(model.overview.waiting == 0)
+            .accessibilityIdentifier("study.all")
+        }
+        .padding(.horizontal, Tokens.Spacing.s6)
+        .padding(.vertical, Tokens.Spacing.s4)
+    }
+
+    // MARK: Decks tab
+
+    @ViewBuilder
+    private func decks(_ model: StudyModel) -> some View {
+        if model.loaded && model.overview.decks.isEmpty {
+            ContentUnavailableView {
+                SLabel("No flashcards yet", systemImage: "rectangle.on.rectangle")
+            } description: {
+                Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
+            } actions: {
+                Button { naming = true } label: { Text(s: "New deck") }
+                    .buttonStyle(.borderedProminent)
+                    .tint(colors.accent)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
+                    if sizeClass == .compact {
+                        today(model)
+                        sideColumn(model)
+                    } else {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
+                            today(model).frame(maxWidth: .infinity, alignment: .leading)
+                            sideColumn(model).frame(width: 260)
+                        }
+                    }
+                    shelf(model)
+                }
+                .padding(Tokens.Spacing.s6)
+                .frame(maxWidth: 1100)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func today(_ model: StudyModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            Text(Date().formatted(Date.FormatStyle(date: .complete, time: .omitted).locale(AppSettings.shared.locale)))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+            Group {
+                if model.overview.waiting > 0 {
+                    Text(SL.tr("\(model.overview.waiting) cards are waiting, about \(model.minutes) minutes."))
+                } else {
+                    Text(s: "All done for today.")
+                }
+            }
+            .font(.reading(.largeTitle, weight: .semibold))
+            .foregroundStyle(colors.onSurface)
+            .fixedSize(horizontal: false, vertical: true)
+            if model.overview.waiting == 0, let next = model.overview.nextDueMs {
+                Text(SL.tr("The next card comes back \(SL.when(ms: next))."))
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
+            HStack(spacing: Tokens.Spacing.s3) {
+                Button {
+                    session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
+                } label: {
+                    SLabel("Start studying", systemImage: "play")
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .padding(.vertical, Tokens.Spacing.s2)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(colors.accent)
+                .disabled(model.overview.waiting == 0)
+                .accessibilityIdentifier("study.start")
+                if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
+                    Button {
+                        session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
+                    } label: {
+                        SLabel("Practice more", systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            if !model.upNext.isEmpty {
+                upNext(model)
+            }
+        }
+    }
+
+    private func upNext(_ model: StudyModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text(s: "UP NEXT")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .padding(.top, Tokens.Spacing.s4)
+            ForEach(model.upNext) { card in
+                HStack(spacing: Tokens.Spacing.s3) {
+                    Circle().fill(color(of: card, model)).frame(width: 7, height: 7)
+                    Text(firstLine(card.front))
+                        .font(.reading(.body))
+                        .lineLimit(1)
+                        .foregroundStyle(colors.onSurface)
+                    Spacer()
+                    Text(card.deck.components(separatedBy: "/").last ?? card.deck)
+                        .font(.caption)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .padding(.vertical, Tokens.Spacing.s3)
+                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+            }
+        }
+    }
+
+    private func color(of card: FlashcardEntry, _ model: StudyModel) -> Color {
+        switch model.phases[card.id] {
+        case "new": StudyColors.new
+        case "learning", "relearning": StudyColors.learning
+        default: StudyColors.due
+        }
+    }
+
+    private func firstLine(_ markdown: String) -> String {
+        for piece in CardPiece.parse(markdown) {
+            if case .text(let t) = piece {
+                return t.components(separatedBy: "\n").first?.replacingOccurrences(of: "[...]", with: "…") ?? t
+            }
+        }
+        return SL.tr("Handwriting")
+    }
+
+    private func sideColumn(_ model: StudyModel) -> some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            if model.overview.dailyGoal > 0 {
+                GoalCard(done: model.overview.studiedToday, goal: model.overview.dailyGoal)
+            }
+            WeekCard(days: Array(model.stats.rightPerDay.indices.map { model.stats.rightPerDay[$0] + model.stats.againPerDay[$0] }), best: model.overview.bestStreak)
+            HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13)
+        }
+    }
+
+    // MARK: Shelf
+
+    private func shelf(_ model: StudyModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            HStack {
+                Text(s: "Decks").font(.title3.weight(.semibold)).foregroundStyle(colors.onSurface)
+                Spacer()
+                CountLegend()
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Tokens.Spacing.s6)], spacing: Tokens.Spacing.s6) {
+                ForEach(model.shelf) { deck in
+                    Button {
+                        session = StudySessionRequest(deck: deck.deck, title: deck.deck.replacingOccurrences(of: "/", with: " / "))
+                    } label: {
+                        DeckTile(deck: deck, parent: deck.parent, sample: model.samples[deck.deck], library: model.library)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("study.deck.\(deck.deck)")
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Pieces
+
+struct StreakChip: View {
+    let days: Int
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Label {
+            Text(SL.tr("\(days) days"))
+        } icon: {
+            Image(systemName: "flame")
+        }
+        .font(.footnote.weight(.semibold))
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .padding(.vertical, Tokens.Spacing.s1 + 2)
+        .background(colors.warningContainer, in: Capsule())
+        .foregroundStyle(colors.onSurface)
+        .accessibilityLabel(Text(SL.tr("Streak of \(days) days")))
+    }
+}
+
+struct CountLegend: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            dot(StudyColors.new, "New")
+            dot(StudyColors.learning, "Learning")
+            dot(StudyColors.due, "Due")
+        }
+        .font(.caption)
+        .foregroundStyle(colors.onSurfaceMuted)
+    }
+
+    private func dot(_ color: Color, _ key: LocalizedStringKey) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(s: key)
+        }
+    }
+}
+
+struct DeckCounts: View {
+    let deck: DeckEntry
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        if deck.waiting == 0 {
+            Label { Text(s: "All done today") } icon: { Image(systemName: "checkmark") }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(StudyColors.due)
+        } else {
+            HStack(spacing: Tokens.Spacing.s3) {
+                count(deck.new, StudyColors.new)
+                count(deck.learning, StudyColors.learning)
+                count(deck.due, StudyColors.due)
+            }
+            .font(.caption.monospacedDigit().weight(.semibold))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(SL.tr("\(deck.new) new, \(deck.learning) learning, \(deck.due) due")))
+        }
+    }
+
+    private func count(_ n: Int, _ color: Color) -> some View {
+        Text(n == 0 ? "–" : "\(n)").foregroundStyle(n == 0 ? colors.onSurfaceMuted : color)
+    }
+}
+
+struct DeckTile: View {
+    let deck: DeckEntry
+    let parent: String?
+    let sample: FlashcardEntry?
+    let library: LibraryBackend
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            ZStack(alignment: .topTrailing) {
+                // A small stack of cards.
+                RoundedRectangle(cornerRadius: Tokens.Radius.l)
+                    .fill(colors.surfaceRaised)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .offset(y: -6)
+                    .padding(.horizontal, 10)
+                RoundedRectangle(cornerRadius: Tokens.Radius.l)
+                    .fill(colors.surfaceRaised)
+                    .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+                    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                    .overlay {
+                        Group {
+                            if let sample {
+                                CardSideView(
+                                    markdown: sample.front, notePath: sample.path, library: library,
+                                    prominent: false, cloze: sample.isCloze
+                                )
+                                .lineLimit(3)
+                                .multilineTextAlignment(.center)
+                            } else {
+                                Image(systemName: "rectangle.on.rectangle").font(.title).foregroundStyle(colors.onSurfaceMuted)
+                            }
+                        }
+                        .padding(Tokens.Spacing.s4)
+                        .allowsHitTesting(false)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l))
+                if deck.due > 0 {
+                    Text("\(deck.due)")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(StudyColors.due, in: Capsule())
+                        .foregroundStyle(.white)
+                        .padding(Tokens.Spacing.s3)
+                }
+            }
+            .frame(height: 140)
+            Text(deck.name)
+                .font(.headline)
+                .foregroundStyle(colors.onSurface)
+                .lineLimit(1)
+            HStack {
+                Text(parent.map { "\($0.components(separatedBy: "/").last ?? $0) · " } ?? "")
+                    + Text(SL.tr("\(deck.total) cards"))
+                Spacer()
+                DeckCounts(deck: deck)
+            }
+            .font(.caption)
+            .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct GoalCard: View {
+    let done: Int
+    let goal: Int
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let share = goal > 0 ? min(1, Double(done) / Double(goal)) : 0
+        HStack(spacing: Tokens.Spacing.s4) {
+            ZStack {
+                Circle().stroke(colors.surfaceSunken, lineWidth: 7)
+                Circle().trim(from: 0, to: share).stroke(colors.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int(share * 100)) %").font(.subheadline.weight(.semibold))
+            }
+            .frame(width: 64, height: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s: "Daily goal").font(.subheadline.weight(.semibold))
+                Text(SL.tr("\(done) of \(goal) cards done")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+            }
+            Spacer()
+        }
+        .studyCard()
+    }
+}
+
+struct WeekCard: View {
+    /// Ratings on each of the last 7 days, today last.
+    let days: [Int]
+    let best: Int
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                Text(s: "This week").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(SL.tr("Best: \(best) days")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+            }
+            HStack(spacing: 0) {
+                ForEach(Array(days.suffix(7).enumerated()), id: \.offset) { index, count in
+                    let date = Calendar.current.date(byAdding: .day, value: index - 6, to: Date()) ?? Date()
+                    VStack(spacing: 4) {
+                        ZStack {
+                            Circle().fill(count > 0 ? colors.accent : Color.clear)
+                            Circle().strokeBorder(colors.accent, style: StrokeStyle(lineWidth: 1.2, dash: count > 0 ? [] : [3, 2]))
+                            if count > 0 {
+                                Image(systemName: "checkmark").font(.caption2.bold()).foregroundStyle(colors.onAccent)
+                            }
+                        }
+                        .frame(width: 26, height: 26)
+                        Text(date.formatted(Date.FormatStyle().weekday(.narrow).locale(AppSettings.shared.locale)))
+                            .font(.caption2)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .studyCard()
+    }
+}
+
+struct HeatmapCard: View {
+    /// Ratings per day, oldest first, today last.
+    let counts: [Int]
+    let title: String
+    let columns: Int
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                Text(title).font(.subheadline.weight(.semibold))
+                Spacer()
+                HeatLegend()
+            }
+            Heatmap(counts: counts, rows: 7)
+                .frame(height: CGFloat(7) * 14)
+        }
+        .studyCard()
+    }
+}
+
+struct HeatLegend: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(s: "Less")
+            ForEach(0..<5) { level in
+                RoundedRectangle(cornerRadius: 2).fill(Heatmap.color(level: level, colors: colors)).frame(width: 9, height: 9)
+            }
+            Text(s: "More")
+        }
+        .fixedSize()
+        .font(.caption2)
+        .foregroundStyle(colors.onSurfaceMuted)
+    }
+}
+
+/// Days as squares in columns of a week, today at the bottom right.
+struct Heatmap: View {
+    let counts: [Int]
+    let rows: Int
+    @Environment(\.inkColors) private var colors
+
+    static func color(level: Int, colors: Tokens.Color) -> Color {
+        switch level {
+        case 0: colors.surfaceSunken
+        case 1: colors.accent.opacity(0.25)
+        case 2: colors.accent.opacity(0.45)
+        case 3: colors.accent.opacity(0.7)
+        default: colors.accent
+        }
+    }
+
+    var body: some View {
+        Canvas { ctx, size in
+            let cols = Int((Double(counts.count) / Double(rows)).rounded(.up))
+            guard cols > 0 else { return }
+            let gap: CGFloat = 3
+            let side = min((size.width - gap * CGFloat(cols - 1)) / CGFloat(cols), (size.height - gap * CGFloat(rows - 1)) / CGFloat(rows))
+            let top = counts.max() ?? 0
+            for (i, n) in counts.enumerated() {
+                let col = i / rows
+                let row = i % rows
+                let level = n == 0 || top == 0 ? 0 : min(4, 1 + Int(Double(n) / Double(top) * 3.99))
+                let r = CGRect(x: CGFloat(col) * (side + gap), y: CGFloat(row) * (side + gap), width: side, height: side)
+                ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(Self.color(level: level, colors: colors)))
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(SL.tr("Studied on \(counts.filter { $0 > 0 }.count) of \(counts.count) days")))
+    }
+}
+
+extension View {
+    /// A raised card of the study screens.
+    func studyCard() -> some View {
+        modifier(StudyCardStyle())
+    }
+}
+
+private struct StudyCardStyle: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        content
+            .padding(Tokens.Spacing.s4)
+            .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: Tokens.Radius.l))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
+    }
+}
