@@ -199,3 +199,47 @@ data class PageCardMarkInfo(
     val side: String,
     val bbox: org.inkstead.app.ink.InkRect,
 )
+
+/** One question of a quiz (LRN-08). */
+data class QuizQuestionInfo(
+    val id: String,
+    /** `choice`, `true-false`, `type`, `write` or `match`. */
+    val kind: String,
+    val prompt: String,
+    val options: List<String> = emptyList(),
+    /** Choice: the right options. True or false: `[0]` true, `[1]` false. */
+    val correct: List<Int> = emptyList(),
+    val statement: String? = null,
+    val accepted: List<String> = emptyList(),
+    val left: List<String> = emptyList(),
+    val right: List<String> = emptyList(),
+    /** Match: `right[pairOf[i]]` belongs to `left[i]`. */
+    val pairOf: List<Int> = emptyList(),
+    val cards: List<String> = emptyList(),
+    val imageAnswer: Boolean = false,
+)
+
+data class QuizInfo(
+    /** The quiz file, or `deck:<deck>`. */
+    val source: String,
+    val title: String,
+    val questions: List<QuizQuestionInfo>,
+    /** Seconds, 0 for none. */
+    val timeLimit: Int = 0,
+) {
+    val isDeck: Boolean get() = source.startsWith("deck:")
+}
+
+data class QuizSettings(
+    val count: Int = 10,
+    val kinds: List<String> = listOf("choice", "type", "match"),
+    val hardOnly: Boolean = false,
+    val shuffle: Boolean = true,
+    /** Seconds, 0 for none. */
+    val timeLimit: Int = 0,
+    val seed: Long = 0,
+)
+
+data class QuizAnswerInfo(val question: String, val cards: List<String>, val right: Boolean)
+
+data class QuizResultInfo(val quiz: String, val tMs: Long, val score: Int, val of: Int, val wrong: List<String>)

@@ -15,6 +15,12 @@ interface StudyCore {
 
     /** The M7 calls of an open library; [library] must come from the same core. */
     fun library(library: InkLibraryHandle): StudyLibrary
+
+    /** The default quiz settings: 10 questions of multiple choice, type and mix and match. */
+    fun defaultQuizSettings(): QuizSettings
+
+    /** Compares a typed answer: `right`, `almost` (one letter off) or `wrong`. */
+    fun checkAnswer(given: String, accepted: List<String>): String
 }
 
 /** The M7 calls on an open library. Paths are library paths; [nowMs] is the device clock. */
@@ -83,4 +89,21 @@ interface StudyLibrary {
 
     /** "Make occlusion cards from tape" for a whole page. */
     fun occlusionFromTape(notebook: String, page: String, deckFile: String): MadeCardInfo
+
+    // Quizzes (LRN-08)
+
+    /** A quiz from the cards of [deck] and its subdecks (`""` for all). */
+    fun quizFromDeck(deck: String, settings: QuizSettings, nowMs: Long): QuizInfo
+
+    /** A quiz from a note tagged `#quiz`. */
+    fun quizFromFile(path: String, settings: QuizSettings): QuizInfo
+
+    /** Records a finished quiz; with [countsAsReview] the cards asked are rated Good or Again. */
+    fun quizFinish(quiz: String, answers: List<QuizAnswerInfo>, countsAsReview: Boolean, nowMs: Long): QuizResultInfo
+
+    /** Finished quizzes of a quiz file or deck (`""` for all). */
+    fun quizResults(quiz: String): List<QuizResultInfo>
+
+    /** "Export as HTML": one file that runs offline in any browser. */
+    fun quizHtml(quiz: QuizInfo, lang: String): String
 }

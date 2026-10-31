@@ -128,6 +128,8 @@ fun StudyScreen(
     var tab by remember { mutableIntStateOf(0) }
     var session by remember { mutableStateOf<StudySessionRequest?>(null) }
     var naming by remember { mutableStateOf(false) }
+    var settingUpQuiz by remember { mutableStateOf(false) }
+    var quiz by remember { mutableStateOf<Pair<QuizInfo, Boolean>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     val allDecks = stringResource(R.string.study_all_decks)
     val practiceTitle = stringResource(R.string.study_practice)
@@ -164,11 +166,11 @@ fun StudyScreen(
                 ) {
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                            Today(h, Modifier.weight(1f), onStudy = { session = it }, allDecks = allDecks, practiceTitle = practiceTitle)
+                            Today(h, Modifier.weight(1f), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, allDecks = allDecks, practiceTitle = practiceTitle)
                             SideColumn(h, Modifier.width(280.dp))
                         }
                     } else {
-                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, allDecks = allDecks, practiceTitle = practiceTitle)
+                        Today(h, Modifier.fillMaxWidth(), onStudy = { session = it }, onQuiz = { settingUpQuiz = true }, allDecks = allDecks, practiceTitle = practiceTitle)
                         SideColumn(h, Modifier.fillMaxWidth())
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -212,6 +214,23 @@ fun StudyScreen(
                 onOpenPath(path, line)
             },
         )
+    }
+    if (settingUpQuiz) {
+        QuizSetupDialog(
+            repository = repository,
+            decks = home?.overview?.decks.orEmpty(),
+            onDismiss = { settingUpQuiz = false },
+            onStart = { q, counts ->
+                settingUpQuiz = false
+                quiz = q to counts
+            },
+        )
+    }
+    quiz?.let { (q, counts) ->
+        QuizRunDialog(repository, q, counts) {
+            quiz = null
+            reload++
+        }
     }
     if (naming) {
         TextPromptDialog(
@@ -285,7 +304,7 @@ private fun StudyHeader(home: StudyHome?, tab: Int, onTab: (Int) -> Unit, onNewD
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionRequest) -> Unit, allDecks: String, practiceTitle: String) {
+private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionRequest) -> Unit, onQuiz: () -> Unit, allDecks: String, practiceTitle: String) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val o = home.overview
@@ -323,6 +342,11 @@ private fun Today(home: StudyHome, modifier: Modifier, onStudy: (StudySessionReq
                 Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(Spacing.s2))
                 Text(stringResource(R.string.study_start))
+            }
+            OutlinedButton(onClick = onQuiz, modifier = Modifier.heightIn(min = 48.dp).testTag("studyQuiz")) {
+                Icon(painterResource(R.drawable.ic_callout_help), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(Spacing.s2))
+                Text(stringResource(R.string.study_quiz))
             }
             if (o.waiting == 0) {
                 OutlinedButton(onClick = { onStudy(StudySessionRequest("", practiceTitle, practice = true)) }, modifier = Modifier.heightIn(min = 48.dp).testTag("studyPractice")) {
