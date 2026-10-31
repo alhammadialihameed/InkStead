@@ -164,6 +164,16 @@ struct NotebookEditorView: View {
         // Read mode hides the status bar too (PAG-20).
         .statusBarHidden(model.readMode)
         .modifier(CanvasEditorSheets(model: model))
+        // M7: the card panel beside the page and the occlusion editor.
+        .inspector(isPresented: Binding(get: { model.cardDraft != nil }, set: { if !$0 { model.endCards() } })) {
+            FlashcardPanel(model: model)
+                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        .sheet(isPresented: Binding(get: { model.occlusionDraft != nil }, set: { if !$0 { model.occlusionDraft = nil } })) {
+            OcclusionEditor(model: model)
+                .presentationSizing(.page)
+                .inkThemed()
+        }
         .onAppear {
             model.notebookPath = store?.presentedPath ?? ""
             model.refreshBacklinks()
