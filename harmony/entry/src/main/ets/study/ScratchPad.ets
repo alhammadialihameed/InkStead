@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { ThemeColors } from '../design/Tokens';
+
+/** What was written on the scratch area; the session clears it on each card. */
+@Observed
+export class ScratchModel {
+  strokes: number[][] = [];
+  revision: number = 0;
+
+  clear(): void {
+    this.strokes = [];
+    this.revision++;
+  }
+
+  isEmpty(): boolean {
+    return this.strokes.length === 0;
+  }
+}
+
+/**
+ * A lined area to write the answer before turning the card (flow 6 "Review" A1). Plain strokes
+ * with a finger or the pen; nothing is saved.
+ */
+@Component
+export struct ScratchPad {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @ObjectLink @Watch('redraw') model: ScratchModel;
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  private current: number[] = [];
+
+  build() {
+    Canvas(this.ctx)
+      .width('100%')
+      .height(180)
+      .onReady(() => this.redraw())
+      .onTouch((e: TouchEvent) => {
+        const t = e.touches[0];
+        if (t === undefined) {
+          return;
+        }
+        if (e.type === TouchType.Down) {
+          this.current = [t.x, t.y];
+          this.model.strokes.push(this.current);
+        } else if (e.type === TouchType.Move) {
+          const n = this.current.length;
+          this.current.push(t.x, t.y);
+          this.ctx.beginPath();
+          this.ctx.moveTo(this.current[n - 2], this.current[n - 1]);
+          this.ctx.lineTo(t.x, t.y);
+          this.ctx.stroke();
+        } else if (e.type === TouchType.Up) {
+          this.model.revision++;
+        }
+      })
+      .id('studyScratch')
+  }
+
+  redraw(): void {
+    const w = this.ctx.width;
+    const h = this.ctx.height;
+    this.ctx.clearRect(0, 0, w, h);
+    this.ctx.strokeStyle = this.c().outline;
+    this.ctx.lineWidth = 1;
+    for (let y = 36; y < h; y += 36) {
+      this.ctx.beginPath();
+      this.ctx.moveTo(16, y);
+      this.ctx.lineTo(w - 16, y);
+      this.ctx.stroke();
+    }
+    this.ctx.strokeStyle = this.c().onSurface;
+    this.ctx.lineWidth = 2.2;
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    for (const s of this.model.strokes) {
+      if (s.length < 4) {
+        continue;
+      }
+      this.ctx.beginPath();
+      this.ctx.moveTo(s[0], s[1]);
+      for (let i = 2; i + 1 < s.length; i += 2) {
+        this.ctx.lineTo(s[i], s[i + 1]);
+      }
+      this.ctx.stroke();
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
