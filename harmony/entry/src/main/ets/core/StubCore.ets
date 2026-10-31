@@ -136,6 +136,7 @@ import {
   NewInkCard,
   NewOcclusionCard,
   OcclusionMask,
+  FocusRecord,
   PageCardMark,
   Quiz,
   QuizAnswer,
@@ -148,8 +149,13 @@ import {
   StudyOverview,
   StudyPreset,
   StudyQueue,
+  StudySession,
   StudyStats,
   StudySummary,
+  TimerSettings,
+  TimerState,
+  TimerStats,
+  TimerTick,
   TrainReport
 } from 'libinkstead_ohos.so';
 import { StubStudy } from '../study/StubStudy';
@@ -4040,6 +4046,58 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   quizHtml(quiz: Quiz, lang: string): string {
     return this.studyStub.quizHtml(quiz, lang);
+  }
+
+  timerSettings(): TimerSettings {
+    return this.studyStub.timerSettings();
+  }
+
+  timer(nowMs: number): TimerState {
+    return this.studyStub.timer(nowMs);
+  }
+
+  timerStart(phase: string, subject: string, nowMs: number): TimerState {
+    return this.studyStub.timerStart(phase, subject, nowMs);
+  }
+
+  timerPause(nowMs: number): TimerState {
+    return this.studyStub.timerPause(nowMs);
+  }
+
+  timerResume(nowMs: number): TimerState {
+    return this.studyStub.timerResume(nowMs);
+  }
+
+  timerStop(nowMs: number): StudySession | null {
+    return this.studyStub.timerStop(nowMs);
+  }
+
+  timerSkip(nowMs: number): TimerState {
+    return this.studyStub.timerSkip(nowMs);
+  }
+
+  timerTick(nowMs: number): TimerTick {
+    return this.studyStub.timerTick(nowMs);
+  }
+
+  studySessions(): StudySession[] {
+    return this.studyStub.studySessions();
+  }
+
+  timerStats(days: number, nowMs: number): TimerStats {
+    return this.studyStub.timerStats(days, nowMs);
+  }
+
+  focusBegin(dndBefore: number | null, nowMs: number): void {
+    this.studyStub.focusBegin(dndBefore, nowMs);
+  }
+
+  focusEnd(): FocusRecord | null {
+    return this.studyStub.focusEnd();
+  }
+
+  focusStatus(): FocusRecord | null {
+    return this.studyStub.focusStatus();
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.

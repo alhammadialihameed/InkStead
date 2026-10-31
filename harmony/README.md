@@ -651,6 +651,34 @@ M7 block of `index.d.ts`); the stub library answers with a small sample deck fro
 - Tests: the Quiz suite (the answer check, a deck quiz that counts as review, choice, true or
   false and mix and match, the right answers in the results).
 
+## Study timer and focus mode (M7, LRN-09 and LRN-10)
+
+- The timer lives in the core, with its end time in the synced study state, so it runs on with
+  the app closed and a timer started on another device shows here too (`StudyTimer`). Start it
+  from "Study timer" in the Study place, or "Start study timer" in a notebook's menu (the
+  notebook is the subject).
+- The floating timer (`StudyTimerOverlay`) sits in a corner over every screen, also over a
+  review and a quiz; drag it to another corner. Its button pauses and resumes; a long press
+  offers skip, stop and focus mode. After a phase without "start the next by itself" it shows
+  "Short break next" with Start.
+- Signals: a notification counts down to the end of the phase, and the end is a timer reminder
+  (`reminderAgentManager`), which the system rings with the app closed; it is published again
+  whenever the timer changes. When the app settles a phase that no reminder rang for, it shows
+  the end itself.
+- Focus mode (`FocusMode`): from a notebook's menu (or Ctrl+Shift+F), the More menu of a review,
+  or the timer's menu, and with the timer when that is set. The system bars go away, the screen
+  stays on, a notebook hides its title bar and page panel (the pens stay), and task reminders
+  wait until it ends (they are taken back from the system and come back after). "Leave focus" at
+  the top, or Back, ends it. A focus mode left behind by a crash ends on the next start.
+- Settings › Study timer and focus: the block and break lengths, blocks before a long break,
+  starting the next phase by itself, a line in the daily note, the sound at the end, and focus
+  mode with the timer (synced settings `study.timer.*` and `study.focus.withTimer`).
+- Statistics: a card with the study time a day and the subjects with the most time.
+- Not on HarmonyOS: Do Not Disturb and pinning the screen in focus mode. Apps cannot change
+  them here, so the settings are not offered.
+- Tests: the Timer suite (a focus block and its break, stop, skip, the stopwatch, focus records,
+  the settings and names).
+
 ## To check on a device (M7 study)
 
 Built with `hvigorw assembleHap` and tested with the local hypium suites; there is no tablet
@@ -665,3 +693,6 @@ image for this region, so nothing ran on a device. Check:
    card marks on the page, and the occlusion editor's drag to add a shape.
 6. A quiz with a time limit, the back gesture during a quiz, mix and match with long items,
    and Export as HTML.
+7. The timer reminder with the app closed (sound on and off), the countdown notification
+   (`isCountDown`), dragging the timer to each corner, and focus mode: the system bars, the
+   screen staying on, task reminders held back and coming back after.

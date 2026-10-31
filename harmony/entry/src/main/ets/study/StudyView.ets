@@ -19,10 +19,12 @@ import { ReviewModel, StudyRequest } from './ReviewModel';
 import { QuizModel } from './QuizModel';
 import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
 import { ReviewSession } from './ReviewSession';
+import { StudyTimer } from './StudyTimer';
 import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
 import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
 import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
 import { StudyStatsView } from './StudyStatsView';
+import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
 import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
 
 class UpNext {
@@ -217,18 +219,25 @@ export struct StudyView {
 
   @Builder
   sessionCover() {
-    if (this.session !== undefined) {
-      ReviewSession({
-        model: this.session,
-        onClose: () => {
-          this.sessionShown = false;
-        },
-        onOpen: (path: string, line: number) => {
-          this.sessionShown = false;
-          this.onOpenHit(path, line);
-        }
-      })
+    Stack() {
+      if (this.session !== undefined) {
+        ReviewSession({
+          model: this.session,
+          onClose: () => {
+            this.sessionShown = false;
+          },
+          onOpen: (path: string, line: number) => {
+            this.sessionShown = false;
+            this.onOpenHit(path, line);
+          }
+        })
+      }
+      // The cover is above the window's own timer.
+      StudyTimerOverlay()
+      LeaveFocusButton()
     }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -248,14 +257,20 @@ export struct StudyView {
 
   @Builder
   quizCover() {
-    if (this.quiz !== undefined) {
-      QuizRun({
-        model: this.quiz,
-        onClose: () => {
-          this.quizShown = false;
-        }
-      })
+    Stack() {
+      if (this.quiz !== undefined) {
+        QuizRun({
+          model: this.quiz,
+          onClose: () => {
+            this.quizShown = false;
+          }
+        })
+      }
+      StudyTimerOverlay()
+      LeaveFocusButton()
     }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -272,6 +287,19 @@ export struct StudyView {
       this.chip($r('app.string.study_statistics'), this.tab === 1, 'studyTabStats', () => {
         this.tab = 1;
       })
+      Button() {
+        Row({ space: Spacing.s1 }) {
+          InkIcon({ path: KIcons.timer, color: this.c().accent, iconSize: 18 })
+          Text($r('app.string.timer_study_timer')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
+        }
+      }
+      .type(ButtonType.Capsule)
+      .height(40)
+      .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
+      .backgroundColor(this.c().surface)
+      .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+      .onClick(() => StudyTimer.start('focus', ''))
+      .id('studyTimer')
       if (this.overview.decks.length > 0) {
         Button() {
           Row({ space: Spacing.s1 }) {

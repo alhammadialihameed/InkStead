@@ -1,0 +1,152 @@
+{
+  "string": [
+    {
+      "name": "timer_focus",
+      "value": "تركيز"
+    },
+    {
+      "name": "timer_short_break",
+      "value": "استراحة قصيرة"
+    },
+    {
+      "name": "timer_long_break",
+      "value": "استراحة طويلة"
+    },
+    {
+      "name": "timer_stopwatch",
+      "value": "ساعة إيقاف"
+    },
+    {
+      "name": "timer_block_of",
+      "value": "الفترة %d من %d"
+    },
+    {
+      "name": "timer_paused",
+      "value": "متوقف مؤقتًا"
+    },
+    {
+      "name": "timer_next",
+      "value": "التالي: %s"
+    },
+    {
+      "name": "timer_start",
+      "value": "ابدأ"
+    },
+    {
+      "name": "timer_pause",
+      "value": "إيقاف مؤقت"
+    },
+    {
+      "name": "timer_resume",
+      "value": "متابعة"
+    },
+    {
+      "name": "timer_skip",
+      "value": "الانتقال إلى المرحلة التالية"
+    },
+    {
+      "name": "timer_stop",
+      "value": "إيقاف المؤقت"
+    },
+    {
+      "name": "timer_block_done",
+      "value": "انتهت فترة التركيز"
+    },
+    {
+      "name": "timer_time_for_break",
+      "value": "حان وقت الاستراحة."
+    },
+    {
+      "name": "timer_break_over",
+      "value": "انتهت الاستراحة"
+    },
+    {
+      "name": "timer_ready_next",
+      "value": "مستعد للفترة التالية؟"
+    },
+    {
+      "name": "timer_channel_countdown",
+      "value": "مؤقت الدراسة"
+    },
+    {
+      "name": "timer_channel_end",
+      "value": "نهاية فترة أو استراحة"
+    },
+    {
+      "name": "timer_study_timer",
+      "value": "مؤقت الدراسة"
+    },
+    {
+      "name": "timer_start_study",
+      "value": "بدء مؤقت الدراسة"
+    },
+    {
+      "name": "focus_mode",
+      "value": "وضع التركيز"
+    },
+    {
+      "name": "focus_leave",
+      "value": "الخروج من التركيز"
+    },
+    {
+      "name": "focus_show_toolbar",
+      "value": "إظهار شريط الأدوات"
+    },
+    {
+      "name": "timer_settings",
+      "value": "مؤقت الدراسة والتركيز"
+    },
+    {
+      "name": "timer_set_block",
+      "value": "فترة الدراسة"
+    },
+    {
+      "name": "timer_set_short",
+      "value": "استراحة قصيرة"
+    },
+    {
+      "name": "timer_set_long",
+      "value": "استراحة طويلة"
+    },
+    {
+      "name": "timer_set_long_every",
+      "value": "فترات التركيز قبل الاستراحة الطويلة"
+    },
+    {
+      "name": "timer_set_auto_continue",
+      "value": "بدء المرحلة التالية تلقائيًا"
+    },
+    {
+      "name": "timer_set_daily_line",
+      "value": "إضافة سطر إلى الملاحظة اليومية"
+    },
+    {
+      "name": "timer_set_focus_with_timer",
+      "value": "بدء وضع التركيز مع المؤقت"
+    },
+    {
+      "name": "timer_set_sound",
+      "value": "صوت عند نهاية الفترة"
+    },
+    {
+      "name": "timer_set_dnd",
+      "value": "تشغيل عدم الإزعاج في وضع التركيز"
+    },
+    {
+      "name": "timer_set_dnd_body",
+      "value": "يحتاج إلى الوصول إلى عدم الإزعاج، ثم يُعاد كما كان."
+    },
+    {
+      "name": "timer_set_pin",
+      "value": "تثبيت الشاشة في وضع التركيز"
+    },
+    {
+      "name": "timer_study_time",
+      "value": "وقت الدراسة"
+    },
+    {
+      "name": "timer_minutes_short",
+      "value": "%d د"
+    }
+  ]
+}
