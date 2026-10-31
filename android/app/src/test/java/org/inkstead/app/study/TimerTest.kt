@@ -61,4 +61,24 @@ class TimerTest {
         assertEquals(FocusRecordInfo(5, 1), study.focusEnd())
         assertNull(study.focusStatus())
     }
+
+    @Test
+    fun theTimeShownRoundsUpAndPausesStill() {
+        val running = TimerStateInfo("focus", running = true, endsAtMs = 10 * minute, durationMs = 25 * minute)
+        assertEquals(600L, StudyTimer.seconds(running, 0))
+        assertEquals(1L, StudyTimer.seconds(running, 10 * minute - 400))
+        assertEquals(0L, StudyTimer.seconds(running, 11 * minute))
+        val paused = running.copy(paused = true, remainingMs = 90_000)
+        assertEquals(90L, StudyTimer.seconds(paused, 5 * minute))
+        val stopwatch = TimerStateInfo("stopwatch", running = true, paused = true, elapsedMs = 125_000)
+        assertEquals(125L, StudyTimer.seconds(stopwatch, 0))
+    }
+
+    @Test
+    fun subjectsAreShownByName() {
+        assertEquals("Biology", StudyTimer.subjectName("Courses/Biology.ink"))
+        assertEquals("Notes", StudyTimer.subjectName("Notes.md"))
+        assertEquals("cell", StudyTimer.subjectName("cell"))
+        assertEquals("", StudyTimer.subjectName(""))
+    }
 }

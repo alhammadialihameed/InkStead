@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The study timer and focus mode (LRN-09, LRN-10). -->
+<resources>
+    <string name="timer_focus">Focus</string>
+    <string name="timer_short_break">Korte pauze</string>
+    <string name="timer_long_break">Lange pauze</string>
+    <string name="timer_stopwatch">Stopwatch</string>
+    <string name="timer_block_of">Blok %1$d van %2$d</string>
+    <string name="timer_paused">Gepauzeerd</string>
+    <string name="timer_next">Hierna: %s</string>
+    <string name="timer_start">Beginnen</string>
+    <string name="timer_pause">Pauzeren</string>
+    <string name="timer_resume">Doorgaan</string>
+    <string name="timer_skip">Naar de volgende fase</string>
+    <string name="timer_stop">Timer stoppen</string>
+    <string name="timer_block_done">Focusblok klaar</string>
+    <string name="timer_time_for_break">Tijd voor een pauze.</string>
+    <string name="timer_break_over">De pauze is voorbij</string>
+    <string name="timer_ready_next">Klaar voor het volgende blok?</string>
+    <string name="timer_channel_countdown">Studietimer</string>
+    <string name="timer_channel_end">Einde van een blok of pauze</string>
+    <string name="timer_study_timer">Studietimer</string>
+    <string name="timer_start_study">Studietimer starten</string>
+    <string name="focus_mode">Focusmodus</string>
+    <string name="focus_leave">Focus verlaten</string>
+    <string name="focus_show_toolbar">Werkbalk tonen</string>
+    <string name="timer_settings">Studietimer en focus</string>
+    <string name="timer_set_block">Studieblok</string>
+    <string name="timer_set_short">Korte pauze</string>
+    <string name="timer_set_long">Lange pauze</string>
+    <string name="timer_set_long_every">Focusblokken voor een lange pauze</string>
+    <string name="timer_set_auto_continue">Volgende fase vanzelf starten</string>
+    <string name="timer_set_daily_line">Regel in de dagnotitie zetten</string>
+    <string name="timer_set_focus_with_timer">Focusmodus starten met de timer</string>
+    <string name="timer_set_sound">Geluid aan het eind van een blok</string>
+    <string name="timer_set_dnd">Niet storen aanzetten in focusmodus</string>
+    <string name="timer_set_dnd_body">Vraagt toegang tot Niet storen. Daarna wordt het teruggezet zoals het was.</string>
+    <string name="timer_set_pin">Scherm vastzetten in focusmodus</string>
+    <string name="timer_study_time">Studietijd</string>
+    <plurals name="timer_minutes_blocks">
+        <item quantity="one">%1$d min in %2$d blok</item>
+        <item quantity="other">%1$d min in %2$d blokken</item>
+    </plurals>
+</resources>
