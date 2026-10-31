@@ -151,6 +151,10 @@ entry/
       BackupSettingsView.ets          the page: connect, back up now, schedule, restore, disconnect
       BackupCenter.ets                core calls, app passwords in the Asset Store, scheduled backups
       BackupModel.ets                 settings, error text, server line, schedules (pure, tested)
+    location/                       Settings › Library location: a library in a cloud folder (M8):
+      LocationSettingsView.ets        the page: where the library is, open or create one in a folder
+      LibraryLocation.ets             folder picker, permissions, switching, rescans every 30 s
+      LocationModel.ets               picker paths, new library names, provider, status line (pure, tested)
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
   src/test/                       local unit tests (hypium)
@@ -607,3 +611,28 @@ yet".
   stub's backups) and the OneDrive cases in the Lan suite.
 - Not checked on a device yet: the page in light and dark, Arabic and Dutch, a real Nextcloud,
   restoring a large backup and switching to it.
+
+## Libraries in cloud folders (M8)
+
+Settings › Library location opens or creates a library in a folder picked with
+`DocumentViewPicker` (`selectMode: FOLDER`), such as one Huawei Drive syncs, and opens it directly
+with `openLibraryInCloudFolder` (`docs/cloud-folders.md`). The picker URI becomes a path through
+`fileUri.FileUri`; "New library in a folder…" makes a subfolder with the typed name.
+`DeviceSettings` keeps the path, the URI and that it is a cloud folder.
+
+- Permission: the app tries `fileShare.persistPermission` after picking and
+  `fileShare.activatePermission` at each start, before Index opens the library. Both need
+  `ohos.permission.FILE_ACCESS_PERSIST`, which only AppGallery Connect grants, so it is not in
+  `module.json5`. Without it the page says "Inkstead can open this folder until the app closes.",
+  and after a restart the library on this tablet stands in while the page offers "Pick it again".
+- `rescan()` runs when the app comes to the foreground, every 30 seconds while it is there, and on
+  "Check now". The binding is synchronous and a library object cannot go to a worker, so it runs on
+  the UI thread after a `setTimeout`.
+- Folder selection is documented for 2-in-1 devices (`SystemCapability.FileManagement.
+  UserFileService.FolderSelection`). The app asks for a folder anyway and says "Pick a folder." when
+  the picker gives something else.
+- Strings: `resources/{base,nl,ar}/element/string_location.json` and `plural_location.json`.
+- Tests: the Location suite and the iCloud case in the Lan suite.
+- Not checked on a device yet: the picker on a tablet, Huawei Drive folders, the permission
+  without FILE_ACCESS_PERSIST, two devices sharing one folder, the page in light and dark, Arabic
+  and Dutch.

@@ -217,6 +217,13 @@ export interface InkLibrary {
   cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): SyncStatus | Promise<SyncStatus>;
   disableCloudSync(provider: CloudProvider): void;
 
+  // M8: a library in a cloud folder (docs/cloud-folders.md)
+  isCloudFolder(): boolean;
+  /** Reads other devices' log records, then the folder. Synchronous. */
+  rescan(): CloudFolderStatus;
+  /** As of the last scan. */
+  cloudFolderStatus(): CloudFolderStatus;
+
   // M8: WebDAV and Nextcloud backups
   backupSettings(): BackupSettings;
   /** Checks the sign-in, makes the Inkstead folder, keeps the address and user (not the password). */
@@ -291,7 +298,8 @@ export interface InkLibrary {
 // M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
 // 'googledrive', and 'google_drive' or 'GoogleDrive' are read the same way).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
+/** 'icloud' comes only from Apple devices' libraries; HarmonyOS never offers it. */
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive' | 'icloud';
 
 export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
@@ -599,6 +607,21 @@ export const noteProperties: (text: string) => NoteProperty[];
  * the library). Creates the library when it is missing.
  */
 export const openLibraryWith: (path: string, appDataDir: string, deviceId: string) => InkLibrary;
+/**
+ * M8. Opens (or creates) a library in a folder a cloud provider syncs, picked with the
+ * DocumentViewPicker. Other devices' changes come in with InkLibrary.rescan.
+ */
+export const openLibraryInCloudFolder: (path: string, appDataDir: string, deviceId: string | null) => InkLibrary;
+/** M8. `Notes/Diagram (conflict Tablet 2026-10-31 1405).png`. */
+export const conflictCopyName: (path: string, deviceName: string, atMs: number) => string;
+
+/** M8. A library in a cloud folder. */
+export interface CloudFolderStatus {
+  /** Items the provider has not brought to this device yet. */
+  notLocal: string[];
+  /** Items that changed outside and wait to settle. */
+  waiting: string[];
+}
 /**
  * New device: starts joining with a QR payload or the typed code (with `serverUrl`). The device
  * keys go to `appDataDir`, as with openLibraryWith. Resolves once this device's keys are sent;

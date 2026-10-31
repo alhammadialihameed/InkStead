@@ -1,0 +1,92 @@
+{
+  "string": [
+    {
+      "name": "settings_library_group",
+      "value": "Library"
+    },
+    {
+      "name": "loc_title",
+      "value": "Library location"
+    },
+    {
+      "name": "loc_your_library",
+      "value": "Your library is"
+    },
+    {
+      "name": "loc_on_this_tablet",
+      "value": "On this tablet"
+    },
+    {
+      "name": "loc_open_folder",
+      "value": "Open a library in a folder…"
+    },
+    {
+      "name": "loc_new_in_folder",
+      "value": "New library in a folder…"
+    },
+    {
+      "name": "loc_name",
+      "value": "Name"
+    },
+    {
+      "name": "loc_confirm_title",
+      "value": "Open this library?"
+    },
+    {
+      "name": "loc_confirm_body",
+      "value": "The library on this tablet stays as it is. You can switch back here."
+    },
+    {
+      "name": "loc_open",
+      "value": "Open"
+    },
+    {
+      "name": "loc_up_to_date",
+      "value": "Up to date"
+    },
+    {
+      "name": "loc_check_now",
+      "value": "Check now"
+    },
+    {
+      "name": "loc_checking_now",
+      "value": "Checking…"
+    },
+    {
+      "name": "loc_use_device",
+      "value": "Use the library on this tablet"
+    },
+    {
+      "name": "loc_footer",
+      "value": "Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept."
+    },
+    {
+      "name": "loc_lost",
+      "value": "Inkstead can't reach this folder any more."
+    },
+    {
+      "name": "loc_pick_again",
+      "value": "Pick it again"
+    },
+    {
+      "name": "loc_until_close",
+      "value": "Inkstead can open this folder until the app closes."
+    },
+    {
+      "name": "loc_not_a_folder",
+      "value": "Pick a folder."
+    },
+    {
+      "name": "loc_failed",
+      "value": "Couldn't open the library: %s"
+    },
+    {
+      "name": "loc_opened_toast",
+      "value": "Opened %s"
+    },
+    {
+      "name": "loc_device_toast",
+      "value": "Using the library on this tablet"
+    }
+  ]
+}
