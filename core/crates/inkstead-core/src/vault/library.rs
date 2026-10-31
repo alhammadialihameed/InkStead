@@ -16,6 +16,7 @@ use super::{
 };
 use crate::crdt::origin;
 use crate::doc::note::note_doc_id;
+use crate::doc::notebook::BOOK_FILE;
 use crate::error::{Error, IoContext, Result};
 use crate::ids::ItemId;
 use crate::library::{ChangeKind, INKSTEAD_DIR, Library};
@@ -37,6 +38,8 @@ pub struct EncryptionStatus {
     pub encrypted_notes: Vec<String>,
     /// Item paths of the encrypted folders.
     pub encrypted_folders: Vec<String>,
+    /// Item paths of the encrypted notebooks.
+    pub encrypted_notebooks: Vec<String>,
 }
 
 impl Library {
@@ -78,9 +81,17 @@ impl Library {
             .as_ref()
             .and_then(|s| s.recipient.parse::<age::x25519::Recipient>().ok());
         vault.set_recipient(recipient);
+        vault.set_notebooks(
+            setting
+                .as_ref()
+                .map(|s| s.notebooks.iter().cloned().collect())
+                .unwrap_or_default(),
+        );
+        self.refresh_sealed_notebooks(&self.tree());
         if let Some(setting) = &setting {
             // Best effort: a read-only library folder still works.
             let _ = self.write_key_files(setting);
+            let _ = self.sync_notebook_folders();
         }
         Ok(())
     }
@@ -116,6 +127,18 @@ impl Library {
             })
             .unwrap_or_default();
         folders.sort();
+        let ids = self.log().vault().notebooks();
+        let mut notebooks: Vec<String> = tree
+            .paths
+            .iter()
+            .filter(|(item, _)| {
+                tree.entry(item)
+                    .and_then(|e| e.notebook.as_ref())
+                    .is_some_and(|nb| ids.contains(nb))
+            })
+            .map(|(_, p)| p.clone())
+            .collect();
+        notebooks.sort();
         Ok(EncryptionStatus {
             set_up: setting.is_some(),
             unlocked: self.log().vault().is_unlocked(),
@@ -125,6 +148,7 @@ impl Library {
                 .map_or(DEFAULT_AUTO_LOCK, |s| s.auto_lock_minutes),
             encrypted_notes: notes,
             encrypted_folders: folders,
+            encrypted_notebooks: notebooks,
         })
     }
 
@@ -153,6 +177,7 @@ impl Library {
             },
             auto_lock_minutes: DEFAULT_AUTO_LOCK,
             folders: Vec::new(),
+            notebooks: Vec::new(),
         };
         self.save_encryption_setting(&setting)?;
         self.log().vault().unlock(identity)?;
@@ -218,6 +243,7 @@ impl Library {
                 .extend(pending);
         }
         self.write_dirty()?;
+        self.sync_notebook_folders()?;
         // A note moved to `.md.age` by another device before this one had
         // the key may still be in the clear.
         for path in self.tree().paths.values() {
@@ -315,6 +341,15 @@ impl Library {
                 self.forget_note(&path);
             }
         }
+        for book in self.open_notebooks() {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            if vault.is_sealed(&crate::doc::notebook::book_doc_id(book.id())) {
+                if let Err(e) = book.save_open_editors().and_then(|_| book.save()) {
+                    result = Err(e);
+                }
+                self.forget_notebook(book.id());
+            }
+        }
         vault.lock();
         self.notify_encryption();
         result
@@ -396,6 +431,12 @@ impl Library {
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => rel,
             ItemKind::Note => self.encrypt_note_locked(&rel)?,
+            ItemKind::Notebook => {
+                if !item.encrypted {
+                    self.switch_notebook(&rel, true)?;
+                }
+                rel
+            }
             ItemKind::Folder if !rel.is_empty() => {
                 let id = self
                     .id_locked(&rel)
@@ -416,6 +457,9 @@ impl Library {
                 for note in notes {
                     self.encrypt_note_locked(&note)?;
                 }
+                for book in self.notebooks_within(&rel, false) {
+                    self.switch_notebook(&book, true)?;
+                }
                 let mut setting = self.require_setting()?;
                 if !setting.folders.contains(&id.to_string()) {
                     setting.folders.push(id.to_string());
@@ -425,7 +469,7 @@ impl Library {
             }
             _ => {
                 return Err(Error::InvalidArgument(format!(
-                    "{rel} is not a Markdown note or a folder"
+                    "{rel} is not a Markdown note, a notebook or a folder"
                 )));
             }
         };
@@ -450,6 +494,12 @@ impl Library {
         let target = match item.kind {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
             ItemKind::Note => rel,
+            ItemKind::Notebook => {
+                if item.encrypted {
+                    self.switch_notebook(&rel, false)?;
+                }
+                rel
+            }
             ItemKind::Folder => {
                 let notes: Vec<String> = self
                     .tree()
@@ -460,6 +510,9 @@ impl Library {
                     .collect();
                 for note in notes {
                     self.decrypt_note_locked(&note)?;
+                }
+                for book in self.notebooks_within(&rel, true) {
+                    self.switch_notebook(&book, false)?;
                 }
                 if let Some(id) = self.id_locked(&rel) {
                     let mut setting = self.require_setting()?;
@@ -473,7 +526,7 @@ impl Library {
             }
             _ => {
                 return Err(Error::InvalidArgument(format!(
-                    "{rel} is not a Markdown note or a folder"
+                    "{rel} is not a Markdown note, a notebook or a folder"
                 )));
             }
         };
@@ -561,8 +614,18 @@ impl Library {
         self.follow_move(rel, target);
         // What waits to be sent goes in its new form: sealed records under
         // `sealed:<doc>`, or the whole state in the clear.
+        self.requeue(self.note_docs(&id)?, encrypt)?;
+        self.index_refresh(&[rel, target]);
+        self.rename_recents(rel, target);
+        Ok(())
+    }
+
+    /// What waits to be sent for `docs` goes in its new form: sealed
+    /// records under `sealed:<doc>`, or the whole state in the clear.
+    fn requeue(&self, docs: Vec<String>, encrypt: bool) -> Result<()> {
+        let vault = self.log().vault();
         let now = now_ms();
-        for doc in self.note_docs(&id)? {
+        for doc in docs {
             let sealed_doc = format!("{SEALED_PREFIX}{doc}");
             let (from, to) = if encrypt {
                 (doc.as_str(), sealed_doc.as_str())
@@ -584,8 +647,6 @@ impl Library {
             self.cache.push_outbox(to, &data, now)?;
         }
         self.hub.outbox_wake.notify_one();
-        self.index_refresh(&[rel, target]);
-        self.rename_recents(rel, target);
         Ok(())
     }
 
@@ -620,6 +681,135 @@ impl Library {
         Ok(())
     }
 
+    /// The sealed set and folders of encrypted notebooks, from the tree:
+    /// the notebook id and its page ids (from the file names, so they are
+    /// known while locked too). Keys added since (a new page) are kept.
+    pub(crate) fn refresh_sealed_notebooks(&self, tree: &crate::manifest::Tree) {
+        let vault = self.log().vault();
+        let ids = vault.notebooks();
+        let mut keys: HashSet<String> = HashSet::new();
+        let mut dirs: HashSet<std::path::PathBuf> = HashSet::new();
+        if !ids.is_empty() {
+            for (item, path) in &tree.paths {
+                let Some(nb) = tree
+                    .entry(item)
+                    .filter(|e| e.kind == ItemKind::Notebook)
+                    .and_then(|e| e.notebook.clone())
+                else {
+                    continue;
+                };
+                if !ids.contains(&nb) {
+                    continue;
+                }
+                let dir = paths::fs_path(self.root(), path);
+                keys.extend(page_ids_on_disk(&dir));
+                keys.insert(nb);
+                dirs.insert(dir);
+            }
+        }
+        vault.set_sealed_dirs(dirs);
+        vault.set_sealed_books(keys);
+    }
+
+    /// Brings notebook folders in line with the setting after another
+    /// device encrypted or decrypted a notebook: an encrypted one's files
+    /// are encrypted at once (that needs only the recipient), a decrypted
+    /// one's when this device is unlocked.
+    pub(crate) fn sync_notebook_folders(&self) -> Result<()> {
+        let vault = self.log().vault();
+        let ids = vault.notebooks();
+        let tree = self.tree();
+        for (item, path) in &tree.paths {
+            let Some(nb) = tree
+                .entry(item)
+                .filter(|e| e.kind == ItemKind::Notebook)
+                .and_then(|e| e.notebook.clone())
+            else {
+                continue;
+            };
+            let dir = paths::fs_path(self.root(), path);
+            let sealed_files = super::files::folder_is_sealed(&dir);
+            if ids.contains(&nb)
+                && !sealed_files
+                && dir.join(BOOK_FILE).is_file()
+                && vault.is_set_up()
+            {
+                super::files::seal_folder(vault, &dir)?;
+            } else if !ids.contains(&nb) && sealed_files && vault.is_unlocked() {
+                super::files::open_folder(vault, &dir)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Encrypts or decrypts one notebook; the tree lock is held.
+    fn switch_notebook(&self, rel: &str, encrypt: bool) -> Result<()> {
+        let id = self
+            .id_locked(rel)
+            .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
+        let nb = self
+            .tree()
+            .entry(&id)
+            .and_then(|e| e.notebook.clone())
+            .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
+        let nb_id = crate::ids::NotebookId::parse(&nb)
+            .map_err(|e| Error::InvalidArgument(e.to_string()))?;
+        // Unsaved edits go to disk first, in the form they had.
+        if let Some(book) = self.open_notebook_if_live(&nb_id) {
+            let book = book.lock().unwrap_or_else(|e| e.into_inner());
+            book.save_open_editors()?;
+            book.save()?;
+        }
+        let pages = self.notebook_page_ids(&nb_id)?;
+        let dir = paths::fs_path(self.root(), rel);
+        let vault = self.log().vault();
+        let mut setting = self.require_setting()?;
+        setting.notebooks.retain(|n| *n != nb);
+        if encrypt {
+            setting.notebooks.push(nb.clone());
+        }
+        let mut ids = vault.notebooks();
+        if encrypt {
+            ids.insert(nb.clone());
+            vault.set_notebooks(ids);
+            vault.add_sealed_book_key(&nb);
+            for p in &pages {
+                vault.add_sealed_book_key(p.as_str());
+            }
+            vault.add_sealed_dir(&dir);
+            super::files::seal_folder(vault, &dir)?;
+        } else {
+            ids.remove(&nb);
+            vault.set_notebooks(ids);
+            vault.remove_sealed_dir(&dir);
+            super::files::open_folder(vault, &dir)?;
+            self.refresh_sealed_notebooks(&self.tree());
+        }
+        self.save_encryption_setting(&setting)?;
+        let mut docs = vec![crate::doc::notebook::book_doc_id(&nb_id)];
+        docs.extend(pages.iter().map(crate::doc::page::page_doc_id));
+        self.requeue(docs, encrypt)?;
+        self.index_refresh(&[rel]);
+        Ok(())
+    }
+
+    /// Paths of the notebooks at and below `rel` that are encrypted (or,
+    /// with `encrypted` false, that are not).
+    fn notebooks_within(&self, rel: &str, encrypted: bool) -> Vec<String> {
+        let tree = self.tree();
+        let mut out: Vec<String> = tree
+            .within(rel)
+            .into_iter()
+            .filter(|(id, p)| {
+                tree.entry(id).is_some_and(|e| e.kind == ItemKind::Notebook)
+                    && super::files::folder_is_sealed(&paths::fs_path(self.root(), p)) == encrypted
+            })
+            .map(|(_, p)| p.to_owned())
+            .collect();
+        out.sort();
+        out
+    }
+
     /// Notes created in an encrypted folder are encrypted at once.
     pub(crate) fn encrypt_if_in_folder(&self, rel: &str) -> Result<String> {
         if !self.in_encrypted_folder(rel) || is_encrypted_path(rel) || !rel.ends_with(".md") {
@@ -629,4 +819,24 @@ impl Library {
         self.reseal_log()?;
         Ok(target)
     }
+}
+
+/// Page ids from the file names in a notebook folder, `p-<id>.inkj` or
+/// `p-<id>.inkj.age`.
+fn page_ids_on_disk(dir: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .filter_map(|n| {
+            let n = n
+                .strip_suffix(super::ENCRYPTED_EXT)
+                .unwrap_or(&n)
+                .to_owned();
+            n.strip_suffix(".inkj").map(str::to_owned)
+        })
+        .filter(|n| n.starts_with("p-"))
+        .collect()
 }

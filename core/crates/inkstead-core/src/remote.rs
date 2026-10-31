@@ -264,7 +264,7 @@ impl Library {
             return f(&book, true).map(Some);
         }
         let dir = paths::fs_path(self.root(), path);
-        if !dir.join(BOOK_FILE).is_file() {
+        if !crate::vault::files::file_exists(&dir.join(BOOK_FILE)) {
             return Ok(None);
         }
         let book = Notebook::open(Arc::clone(self.log()), dir)?;

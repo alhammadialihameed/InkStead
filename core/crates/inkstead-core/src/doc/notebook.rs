@@ -157,7 +157,7 @@ impl Notebook {
     /// log has nothing for that id yet, `book.json` is imported.
     pub(crate) fn open(log: Arc<CrdtLog>, dir: PathBuf) -> Result<Self> {
         let path = dir.join(BOOK_FILE);
-        let bytes = fs::read(&path).at(&path)?;
+        let bytes = crate::vault::files::read_file(&path)?;
         let book = BookFile::parse(&bytes, &path)?;
         let notebook = Self::load(log, book.id.clone(), dir)?;
         if notebook.state.is_new() {
@@ -445,6 +445,11 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, at)?;
         let id = PageId::generate();
+        // A page of an encrypted notebook is sealed from its first record.
+        let vault = self.log.vault();
+        if vault.is_sealed(&book_doc_id(&self.id)) {
+            vault.add_sealed_book_key(id.as_str());
+        }
         let (width, height) = size.dimensions(orientation);
         let page = Page::create(
             Arc::clone(&self.log),
@@ -538,6 +543,9 @@ impl Notebook {
         let live = self.pages();
         let order = self.key_at(&live, index + 1)?;
         let new_id = PageId::generate();
+        if self.log.vault().is_sealed(&book_doc_id(&self.id)) {
+            self.log.vault().add_sealed_book_key(new_id.as_str());
+        }
         let page = Page::create(
             Arc::clone(&self.log),
             new_id.clone(),
@@ -625,6 +633,21 @@ impl Notebook {
         self.save()
     }
 
+    /// Saves every page the app has open.
+    pub(crate) fn save_open_editors(&self) -> Result<()> {
+        let open: Vec<Arc<Mutex<PageEditor>>> = self
+            .editors
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .filter_map(Weak::upgrade)
+            .collect();
+        for editor in open {
+            editor.lock().unwrap_or_else(|e| e.into_inner()).save()?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn cached_editor(&self, id: &PageId) -> Option<Arc<Mutex<PageEditor>>> {
         self.editors
             .lock()
@@ -667,7 +690,7 @@ impl Notebook {
     pub fn page_svg(&self, id: &PageId) -> Result<String> {
         let (_, entry) = self.live_entry(id)?;
         let path = svg_path(&self.page_path(id));
-        match fs::read_to_string(&path) {
+        match crate::vault::files::read_to_string(&path) {
             Ok(svg) => return Ok(svg),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(e).at(&path),

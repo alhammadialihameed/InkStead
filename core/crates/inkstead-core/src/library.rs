@@ -352,6 +352,13 @@ impl Library {
             speech: crate::speech::Speech::default(),
             history,
         };
+        crate::vault::files::register(&lib.root, lib.log.vault());
+        lib.log.vault().set_mirror_root(Some(match lib.data_dir() {
+            Some(dir) => dir.join("unlocked"),
+            None => std::env::temp_dir().join(format!("inkstead-unlocked-{}", lib.info.id)),
+        }));
+        // Copies left by a crash while unlocked.
+        lib.log.vault().clear_mirror();
         lib.load_encryption()?;
         lib.startup()?;
         Ok(lib)
@@ -390,6 +397,7 @@ impl Library {
         let tree = Arc::new(compute_tree(self.manifest.entries()));
         *slot = Some(Arc::clone(&tree));
         self.log.vault().set_sealed(Self::sealed_items(&tree));
+        self.refresh_sealed_notebooks(&tree);
         tree
     }
 
@@ -490,6 +498,11 @@ impl Library {
 
     pub(crate) fn register_note(&self, path: &str, note: &Arc<Note>) {
         lock(&self.notes).insert(path.to_owned(), Arc::downgrade(note));
+    }
+
+    /// Drops the shared copy of a notebook, so the next open loads it again.
+    pub(crate) fn forget_notebook(&self, id: &NotebookId) {
+        lock(&self.notebooks).remove(id);
     }
 
     pub(crate) fn forget_note(&self, path: &str) {
@@ -732,7 +745,7 @@ impl Library {
         });
         if let Some((_, path)) = found {
             let dir = paths::fs_path(&self.root, path);
-            if dir.join(BOOK_FILE).is_file() {
+            if crate::vault::files::file_exists(&dir.join(BOOK_FILE)) {
                 return Ok(dir);
             }
         }

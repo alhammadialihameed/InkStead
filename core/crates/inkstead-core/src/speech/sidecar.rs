@@ -7,7 +7,6 @@
 //! `.vtt` reads on its own.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -131,12 +130,12 @@ pub fn library_paths_for(audio: &str) -> (String, String) {
 /// Reads the transcript next to `audio`, `None` when there is none.
 pub fn read(audio: &Path) -> Result<Option<Stored>> {
     let (vtt_path, json_path) = paths_for(audio);
-    let vtt = match fs::read_to_string(&vtt_path) {
+    let vtt = match crate::vault::files::read_to_string(&vtt_path) {
         Ok(t) => t,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e).at(&vtt_path),
     };
-    let side: Option<Sidecar> = match fs::read(&json_path) {
+    let side: Option<Sidecar> = match crate::vault::files::read(&json_path) {
         Ok(b) => serde_json::from_slice::<Sidecar>(&b)
             .ok()
             .filter(|s| s.format == FORMAT),
@@ -224,11 +223,7 @@ pub fn write(audio: &Path, stored: &Stored) -> Result<bool> {
 pub fn remove(audio: &Path) -> Result<()> {
     let (vtt, json) = paths_for(audio);
     for p in [vtt, json] {
-        match fs::remove_file(&p) {
-            Ok(()) => {}
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(e).at(&p),
-        }
+        crate::vault::files::remove_file(&p)?;
     }
     Ok(())
 }

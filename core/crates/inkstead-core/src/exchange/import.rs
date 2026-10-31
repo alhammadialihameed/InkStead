@@ -510,7 +510,7 @@ fn staged_items(dir: &Path, rel: &str) -> Vec<(String, crate::ItemKind)> {
         let inner = paths::join(rel, &name);
         if ft.is_dir() {
             if name.ends_with(&format!(".{NOTEBOOK_EXTENSION}"))
-                && entry.path().join(BOOK_FILE).is_file()
+                && crate::vault::files::file_exists(&entry.path().join(BOOK_FILE))
             {
                 out.push((inner, crate::ItemKind::Notebook));
             } else {
