@@ -176,15 +176,18 @@ val hasExchangeBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
- * True when the bindings also carry the M8 per-file encryption API (SYN-23). NativeEncryption
- * then compiles, and NativeCore reads the encrypted flag of library items; without it the item
+ * True when the bindings also carry the M8 per-file encryption API (SYN-23), with the key calls
+ * the biometric unlock uses. NativeEncryption then compiles, and NativeCore reads the encrypted flag of library items; without it the item
  * menu offers no encryption and Settings has no Encrypted notes row (EncryptionBridge.support is
  * null).
  */
 val hasEncryptionBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle", "encryptItem", "decryptItem").all { name ->
+        listOf(
+            "passwordStrength", "encryptionStatus", "setUpEncryption", "unlockEncryption", "lockEncryptionIfIdle",
+            "encryptItem", "decryptItem", "encryptionKey", "unlockEncryptionWithKey",
+        ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

@@ -238,7 +238,7 @@ export interface InkLibrary {
   /** Resolves to the recovery code (shown once) when recoveryCode is true, else null. */
   setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null>;
   unlockEncryption(password: string): Promise<void>;
-  /** For a later biometric unlock: the key from encryptionKey(). */
+  /** Biometric unlock: the key from encryptionKey(). A key that no longer fits fails with `wrong password`. */
   unlockEncryptionWithKey(key: string): Promise<void>;
   /** Only while unlocked. */
   encryptionKey(): string;
@@ -254,7 +254,11 @@ export interface InkLibrary {
   /** Call every 30 seconds in the foreground and with true when the app leaves. True when it locked. */
   lockEncryptionIfIdle(inBackground: boolean): boolean;
   isEncrypted(path: string): boolean;
-  /** A Markdown note or a folder; resolves to the item under its new path. */
+  /**
+   * A Markdown note, a notebook (X.ink, its files get .age) or a folder (with its notes and
+   * notebooks); resolves to the item under its new path. Opening an encrypted notebook while
+   * locked fails with `locked: …`, like a note.
+   */
   encryptItem(path: string): Promise<LibraryItem>;
   decryptItem(path: string): Promise<LibraryItem>;
 
@@ -491,7 +495,7 @@ export interface LibraryItem {
   childCount: number;
   /** Notebooks only, for openNotebook. */
   notebookId?: string | null;
-  /** An encrypted note (path ends in .md.age, name without it) or folder (M8, SYN-23). */
+  /** An encrypted note (path ends in .md.age, name without it), notebook or folder (M8, SYN-23). */
   encrypted?: boolean;
 }
 
@@ -666,6 +670,8 @@ export interface EncryptionStatus {
   encryptedNotes: string[];
   /** Paths of the encrypted folders. */
   encryptedFolders: string[];
+  /** Item paths of the encrypted notebooks. */
+  encryptedNotebooks?: string[];
 }
 
 /** How strong a password is, 0 to 4; new passwords need at least 2. */

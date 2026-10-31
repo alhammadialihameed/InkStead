@@ -526,7 +526,12 @@ impl Library {
                 "a voice note is being recorded; finish it first".into(),
             ));
         }
-        let dir = self.notebook_dir(notebook)?.join(DIR);
+        let mut dir = self.notebook_dir(notebook)?.join(DIR);
+        // An encrypted notebook records into the app's private storage; the
+        // finished recording is encrypted into the notebook (SYN-23).
+        if let Some(vault) = crate::vault::files::sealed_for(&dir.join("x")) {
+            dir = vault.mirror_dir(&dir)?;
+        }
         self.recorder.start(
             notebook.clone(),
             dir,
@@ -622,6 +627,13 @@ impl Library {
     pub fn stop_recording(&self) -> Result<StopResult> {
         let session = self.recorder.take(clock_ms())?;
         let (recording, _) = finalize(&session.dir, session.recording, false)?;
+        let book_audio = self.notebook_dir(&session.notebook)?.join(DIR);
+        if session.dir != book_audio {
+            let from = session.dir.join(&recording.file);
+            let bytes = fs::read(&from).at(&from)?;
+            fs::create_dir_all(&book_audio).at(&book_audio)?;
+            write_atomic(&book_audio.join(&recording.file), &bytes)?;
+        }
         self.save_recording(&session.notebook, &recording)?;
         Ok(StopResult {
             notebook: session.notebook,

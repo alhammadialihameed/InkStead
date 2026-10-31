@@ -2828,6 +2828,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     if (book === undefined) {
       throw new Error(`no notebook ${id}`);
     }
+    // An encrypted notebook needs the library unlocked, like a note.
+    const node = this.tree.under('').find((n: StubNode) => n.kind === 'notebook' && n.notebookId === id);
+    if (node !== undefined) {
+      this.vault.opening(node);
+    }
     return book;
   }
 
@@ -2860,11 +2865,13 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   createNotebookIn(parent: string, title: string): LibraryItem {
+    const encrypt = this.vault.encryptsNewNote(parent);
     const book = new StubNotebook(newId('n'), title, this.seedPages);
     this.books.push(book);
     const node = new StubNode(this.tree.newPath(parent, `${title.trim()}.ink`), 'notebook');
     node.notebookId = book.id();
     node.title = title;
+    node.encrypted = encrypt;
     return this.tree.toItem(this.tree.add(node));
   }
 

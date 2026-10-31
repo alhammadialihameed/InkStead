@@ -2,7 +2,6 @@
 
 //! `p-<ULID>.text.json` and `<file>.ocr.json`.
 
-use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -108,7 +107,7 @@ pub fn text_path(notebook_dir: &Path, page: &PageId) -> PathBuf {
 }
 
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path, format: &str) -> Result<Option<T>> {
-    let bytes = match fs::read(path) {
+    let bytes = match crate::vault::files::read(path) {
         Ok(b) => b,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e).at(path),

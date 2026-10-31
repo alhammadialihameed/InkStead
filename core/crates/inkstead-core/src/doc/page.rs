@@ -15,7 +15,6 @@
 //!   (see [`crate::objects::store`]). M1 documents hold whole objects as
 //!   one value; those are converted on their first edit.
 
-use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -78,7 +77,7 @@ impl Page {
         let page = Self::load(log, id, path)?;
         if page.state.is_new() {
             let path = page.path();
-            match fs::read(&path) {
+            match crate::vault::files::read(&path) {
                 Ok(bytes) => {
                     let file = InkjFile::parse(&bytes, &path)?;
                     if file.page.id != page.id {
@@ -104,6 +103,11 @@ impl Page {
         width: Option<f64>,
         height: Option<f64>,
     ) -> Result<Self> {
+        // A page made in an encrypted notebook is sealed from its first
+        // record (SYN-23).
+        if crate::vault::files::sealed_for(&path).is_some() {
+            log.vault().add_sealed_book_key(id.as_str());
+        }
         let page = Self::load(log, id, path)?;
         page.import(&InkjFile::new(page.id.clone(), width, height));
         Ok(page)
@@ -112,6 +116,9 @@ impl Page {
     /// Creates a page document from a file's header and content (M4: a
     /// handwriting block with its paper).
     pub(crate) fn create_from(log: Arc<CrdtLog>, file: &InkjFile, path: PathBuf) -> Result<Self> {
+        if crate::vault::files::sealed_for(&path).is_some() {
+            log.vault().add_sealed_book_key(file.page.id.as_str());
+        }
         let page = Self::load(log, file.page.id.clone(), path)?;
         page.import(file);
         Ok(page)

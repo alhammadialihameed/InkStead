@@ -16,12 +16,23 @@ extension EncryptionInfo {
             hasRecoveryCode: status.hasRecoveryCode,
             autoLockMinutes: Int(status.autoLockMinutes),
             encryptedNotes: status.encryptedNotes,
-            encryptedFolders: status.encryptedFolders
+            encryptedFolders: status.encryptedFolders,
+            encryptedNotebooks: status.encryptedNotebooks
         )
     }
 }
 
 extension CoreLibraryBackend {
+    var encryptionLibraryID: String { library.id() }
+
+    func encryptionKey() throws -> String {
+        try library.encryptionKey()
+    }
+
+    func unlockEncryption(key: String) throws {
+        try library.unlockEncryptionWithKey(key: key)
+    }
+
     func encryptionInfo() -> EncryptionInfo {
         (try? library.encryptionStatus()).map(EncryptionInfo.init) ?? .off
     }

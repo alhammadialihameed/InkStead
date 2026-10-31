@@ -484,8 +484,8 @@ struct Index {
   }
 
   /**
-   * The library locked (auto-lock, Lock now, or another device): an open encrypted note closes
-   * back to the library, and notes to go back to that are encrypted are forgotten.
+   * The library locked (auto-lock, Lock now, or another device): an open encrypted note or
+   * notebook closes back to the library, and notes to go back to that are encrypted are forgotten.
    */
   onEncryptionLocked(): void {
     const api = LibraryApi.of(getContext(this));
@@ -494,14 +494,23 @@ struct Index {
       return item !== undefined && item.encrypted === true;
     };
     this.noteHistory = this.noteHistory.filter((p: string) => !encrypted(p));
+    let closed = false;
     if (this.openNote.length > 0 && encrypted(this.openNote)) {
       this.openNoteLine = -1;
       this.openNote = '';
+      closed = true;
+    }
+    if (this.openNotebook.length > 0 && encrypted(this.openNotebookPath)) {
+      this.openNotebook = '';
+      this.openNotebookPage = '';
+      closed = true;
+    }
+    if (closed) {
       this.toast($r('app.string.enc_locked_toast'));
     }
   }
 
-  /** Opening an encrypted note while locked shows the unlock screen first, then opens it. */
+  /** Opening an encrypted note or notebook while locked shows the unlock screen first, then opens it. */
   private unlockFirst(item: LibraryItem, open: () => void): boolean {
     if (!EncryptionCenter.needsUnlock(item)) {
       return false;
@@ -550,6 +559,9 @@ struct Index {
         const id = item.notebookId;
         if (id === undefined || id === null || id.length === 0) {
           this.toast($r('app.string.notebook_open_failed'));
+          return;
+        }
+        if (this.unlockFirst(item, () => this.openItem(item, line, pageId))) {
           return;
         }
         api.markOpened(item.path);

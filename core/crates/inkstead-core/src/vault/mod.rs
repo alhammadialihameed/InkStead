@@ -13,6 +13,7 @@
 //! holds the recipient, the keys while unlocked and the set of items whose
 //! documents are sealed.
 
+pub(crate) mod files;
 mod library;
 #[cfg(test)]
 mod tests;
@@ -94,6 +95,9 @@ pub(crate) struct Setting {
     /// Item ids of encrypted folders.
     #[serde(default)]
     pub folders: Vec<String>,
+    /// Ids (`b-…`) of encrypted notebooks.
+    #[serde(default)]
+    pub notebooks: Vec<String>,
 }
 
 fn default_auto_lock() -> u32 {
@@ -136,8 +140,16 @@ fn record_key(identity: &age::x25519::Identity) -> [u8; 32] {
 struct State {
     recipient: Option<age::x25519::Recipient>,
     keys: Option<Keys>,
-    /// Item ids whose documents are sealed.
+    /// Item ids of encrypted notes, whose documents are sealed.
     sealed: HashSet<String>,
+    /// Ids of encrypted notebooks and of their pages.
+    sealed_books: HashSet<String>,
+    /// Ids of encrypted notebooks, from the synced setting.
+    notebooks: HashSet<String>,
+    /// Folders of encrypted notebooks (absolute).
+    sealed_dirs: HashSet<std::path::PathBuf>,
+    /// Where decrypted copies for the apps go (app-private storage).
+    mirror_root: Option<std::path::PathBuf>,
     /// Sealed documents that changed while locked; their files are written
     /// at the next unlock.
     pending: HashSet<String>,
@@ -158,11 +170,14 @@ impl Default for Vault {
     }
 }
 
-/// The item id a document belongs to, for the documents that can be
-/// sealed: `md:<id>`, `hist:<id>` and `hist:<id>:<version>`.
+/// The key a document is sealed under: the item id for a note's
+/// `md:<id>`, `hist:<id>` and `hist:<id>:<version>`, the notebook id for
+/// `book:<id>` and the page id for `page:<id>`.
 pub(crate) fn item_of(doc_id: &str) -> Option<&str> {
-    if let Some(id) = doc_id.strip_prefix("md:") {
-        return Some(id);
+    for prefix in ["md:", "book:", "page:"] {
+        if let Some(id) = doc_id.strip_prefix(prefix) {
+            return Some(id);
+        }
     }
     let rest = doc_id.strip_prefix("hist:")?;
     Some(rest.split(':').next().unwrap_or(rest))
@@ -247,6 +262,7 @@ impl Vault {
 
     pub(crate) fn lock(&self) {
         self.write().keys = None;
+        self.clear_mirror();
     }
 
     /// The identity as text, for the system keystore; only while unlocked.
@@ -260,6 +276,51 @@ impl Vault {
         self.write().sealed = items;
     }
 
+    pub(crate) fn set_notebooks(&self, ids: HashSet<String>) {
+        self.write().notebooks = ids;
+    }
+
+    /// Ids of the encrypted notebooks.
+    pub(crate) fn notebooks(&self) -> HashSet<String> {
+        self.read().notebooks.clone()
+    }
+
+    pub(crate) fn set_sealed_dirs(&self, dirs: HashSet<std::path::PathBuf>) {
+        self.write().sealed_dirs = dirs;
+    }
+
+    pub(crate) fn add_sealed_dir(&self, dir: &Path) {
+        self.write().sealed_dirs.insert(dir.to_owned());
+    }
+
+    pub(crate) fn remove_sealed_dir(&self, dir: &Path) {
+        self.write().sealed_dirs.remove(dir);
+    }
+
+    /// True for a path inside an encrypted notebook's folder.
+    pub(crate) fn in_sealed_dir(&self, path: &Path) -> bool {
+        self.read()
+            .sealed_dirs
+            .iter()
+            .any(|d| path != d && path.starts_with(d))
+    }
+
+    pub(crate) fn set_mirror_root(&self, root: Option<std::path::PathBuf>) {
+        self.write().mirror_root = root;
+    }
+
+    pub(crate) fn mirror_root(&self) -> Option<std::path::PathBuf> {
+        self.read().mirror_root.clone()
+    }
+
+    pub(crate) fn set_sealed_books(&self, keys: HashSet<String>) {
+        self.write().sealed_books = keys;
+    }
+
+    pub(crate) fn add_sealed_book_key(&self, key: &str) {
+        self.write().sealed_books.insert(key.to_owned());
+    }
+
     pub(crate) fn add_sealed(&self, item: &str) {
         self.write().sealed.insert(item.to_owned());
     }
@@ -270,12 +331,18 @@ impl Vault {
 
     /// True when `doc_id`'s records are sealed.
     pub fn is_sealed(&self, doc_id: &str) -> bool {
-        item_of(doc_id).is_some_and(|item| self.read().sealed.contains(item))
+        item_of(doc_id).is_some_and(|key| {
+            let state = self.read();
+            state.sealed.contains(key) || state.sealed_books.contains(key)
+        })
     }
 
     /// Remembers an encrypted note that changed while locked.
     pub(crate) fn mark_pending(&self, doc_id: &str) {
-        if doc_id.starts_with("md:") {
+        if ["md:", "book:", "page:"]
+            .iter()
+            .any(|p| doc_id.starts_with(p))
+        {
             self.write().pending.insert(doc_id.to_owned());
         }
     }

@@ -1142,7 +1142,7 @@ impl Library {
                     )?;
                     note.save()?;
                 }
-                ItemKind::Notebook if abs.join(BOOK_FILE).is_file() => {
+                ItemKind::Notebook if crate::vault::files::file_exists(&abs.join(BOOK_FILE)) => {
                     let book = Notebook::open(Arc::clone(self.log()), abs)?;
                     book.save()?;
                     book.write_pages()?;

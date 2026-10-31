@@ -106,6 +106,14 @@ struct EntryTile: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             ZStack {
                 switch entry.kind {
+                case .notebook where entry.encrypted:
+                    // No cover colour from the notebook: just the lock (SYN-23).
+                    coverShape.fill(colors.accentContainer)
+                        .overlay {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: 30, weight: .semibold))
+                                .foregroundStyle(colors.onAccentContainer)
+                        }
                 case .notebook:
                     coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
                 case .note:

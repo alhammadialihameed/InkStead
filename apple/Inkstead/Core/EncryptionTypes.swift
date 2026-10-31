@@ -20,6 +20,7 @@ struct EncryptionInfo: Equatable {
     var autoLockMinutes = 5
     var encryptedNotes: [String] = []
     var encryptedFolders: [String] = []
+    var encryptedNotebooks: [String] = []
 
     static let off = EncryptionInfo()
 }
@@ -114,7 +115,13 @@ enum StubEncryptionError: Error {
 /// Encryption of the open library. The calls marked as slow run scrypt
 /// (about a second) or rewrite the log: call them off the main thread.
 protocol EncryptionBackend: AnyObject {
+    /// The library's id, for keeping its key behind Face ID.
+    var encryptionLibraryID: String { get }
     func encryptionInfo() -> EncryptionInfo
+    /// The key to keep behind Face ID; only while unlocked.
+    func encryptionKey() throws -> String
+    /// Unlocks with a key kept behind Face ID. Slow.
+    func unlockEncryption(key: String) throws
     /// 0 (very weak) to 4 (strong).
     func passwordStrength(_ password: String) -> Int
     /// Chooses the password and unlocks; returns the recovery code if one was asked for. Slow.

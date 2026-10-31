@@ -156,7 +156,7 @@ pub(crate) fn svg_to_png_on(
                 let base = base.as_ref()?;
                 let rel = crate::paths::normalize(href).ok()?;
                 let path = crate::paths::fs_path(base, &rel);
-                let bytes = std::fs::read(&path).ok()?;
+                let bytes = crate::vault::files::read(&path).ok()?;
                 let mime = match crate::paths::split_ext(&rel).1.map(str::to_lowercase) {
                     Some(e) if e == "png" => "image/png",
                     Some(e) if e == "jpg" || e == "jpeg" => "image/jpeg",

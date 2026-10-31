@@ -25,12 +25,20 @@ export struct LockScreen {
   /** The link under the button; '' hides it. */
   @Prop forgotLabel: ResourceStr = '';
   @Prop cancelLabel: ResourceStr = '';
+  /** A second way in under the button (fingerprint or face); '' hides it. */
+  @Prop altLabel: ResourceStr = '';
+  /** Its icon path (IconPaths); '' for none. */
+  @Prop altIcon: string = '';
+  /** A note above the field in the warning colour (say, why the second way stopped working). */
+  @Prop notice: ResourceStr = '';
   /** Lets screens and tests tell the fields of several lock screens apart. */
   @Prop idPrefix: string = 'lock';
   @State password: string = '';
   onSubmit: (password: string) => void = () => {
   };
   onForgot: () => void = () => {
+  };
+  onAlt: () => void = () => {
   };
   onCancel: () => void = () => {
   };
@@ -55,6 +63,17 @@ export struct LockScreen {
         .fontSize(TypeSize.callout)
         .fontColor(this.c().onSurfaceMuted)
         .textAlign(TextAlign.Center)
+      if (this.notice !== '') {
+        Text(this.notice)
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().warning)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .padding(Spacing.s3)
+          .borderRadius(Radius.m)
+          .backgroundColor(this.c().warningContainer)
+          .id(`${this.idPrefix}Notice`)
+      }
 
       Column({ space: Spacing.s1 }) {
         Text(this.passwordLabel)
@@ -106,6 +125,25 @@ export struct LockScreen {
       .onClick(() => this.submit())
       .id(`${this.idPrefix}Submit`)
 
+      if (this.altLabel !== '') {
+        Button() {
+          Row({ space: Spacing.s2 }) {
+            if (this.altIcon !== '') {
+              InkIcon({ path: this.altIcon, iconSize: 20, color: this.c().accent })
+            }
+            Text(this.altLabel)
+              .fontColor(this.c().accent)
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.callout)
+          }
+        }
+        .width('100%')
+        .height(Size.hitTarget + 4)
+        .backgroundColor(this.c().accentContainer)
+        .enabled(!this.busy)
+        .onClick(() => this.onAlt())
+        .id(`${this.idPrefix}Alt`)
+      }
       if (this.forgotLabel !== '') {
         Text(this.forgotLabel)
           .fontSize(TypeSize.callout)

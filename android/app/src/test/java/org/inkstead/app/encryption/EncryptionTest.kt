@@ -66,12 +66,13 @@ class EncryptionTest {
     }
 
     @Test
-    fun theMenuOffersEncryptionOnNotesAndFoldersOnly() {
+    fun theMenuOffersEncryptionOnNotesNotebooksAndFoldersOnly() {
         assertEquals(EncryptionMenuEntry.Encrypt, EncryptionText.menuEntry(item(ItemKind.Note), available = true))
         assertEquals(EncryptionMenuEntry.Encrypt, EncryptionText.menuEntry(item(ItemKind.Folder), available = true))
+        assertEquals(EncryptionMenuEntry.Encrypt, EncryptionText.menuEntry(item(ItemKind.Notebook), available = true))
         assertEquals(EncryptionMenuEntry.RemoveEncryption, EncryptionText.menuEntry(item(ItemKind.Note, encrypted = true), available = true))
         assertEquals(EncryptionMenuEntry.RemoveEncryption, EncryptionText.menuEntry(item(ItemKind.Folder, encrypted = true), available = true))
-        assertNull(EncryptionText.menuEntry(item(ItemKind.Notebook), available = true))
+        assertEquals(EncryptionMenuEntry.RemoveEncryption, EncryptionText.menuEntry(item(ItemKind.Notebook, encrypted = true), available = true))
         assertNull(EncryptionText.menuEntry(item(ItemKind.File), available = true))
         assertNull(EncryptionText.menuEntry(item(ItemKind.Note), available = false))
     }
@@ -117,7 +118,7 @@ class EncryptionTest {
     }
 
     @Test
-    fun aFolderAsksFirstAndCoversItsNotesAndNewOnes() = runBlocking {
+    fun aFolderAsksFirstAndCoversItsNotesNotebooksAndNewOnes() = runBlocking {
         setUp()
         val folder = library.createFolder("", "Private")
         val inside = library.createNote(folder.path, "One")
@@ -127,11 +128,47 @@ class EncryptionTest {
         model.confirm()
         assertTrue(library.item(folder.path).encrypted)
         assertTrue(library.item(inside.path).encrypted)
-        assertFalse(library.item(notebook.path).encrypted)
+        assertTrue(library.item(notebook.path).encrypted)
         assertTrue(library.createNote(folder.path, "Later").encrypted)
+        assertTrue(library.createNotebookIn(folder.path, "Later sketches").encrypted)
         model.refresh()
         assertEquals(listOf("Private"), EncryptionText.folderNames(model.status))
         assertEquals(2, model.status.encryptedNotes.size)
+    }
+
+    @Test
+    fun aNotebookAsksFirstThenEncryptsAndOpensOnlyWhenUnlocked() = runBlocking {
+        setUp()
+        val notebook = library.createNotebookIn("", "Sketches")
+        assertTrue(model.open(notebook))
+        model.encrypt(notebook)
+        assertEquals(EncryptionStep.ConfirmEncryptNotebook(notebook), model.step)
+        model.confirm()
+        assertNull(model.step)
+        assertEquals(EncryptionMessage.Encrypted, model.takeMessage())
+        val encrypted = library.item(notebook.path)
+        assertTrue(encrypted.encrypted)
+        assertTrue(EncryptionText.needsUnlockToOpen(encrypted))
+
+        model.lockNow()
+        assertEquals(1, model.lockCount)
+        assertFalse(model.open(encrypted))
+        assertEquals(EncryptionStep.Unlock(PendingAction.Open(encrypted)), model.step)
+        assertTrue(model.unlock(good))
+        assertEquals(encrypted, model.takeOpen())
+
+        model.decrypt(encrypted)
+        assertEquals(EncryptionStep.ConfirmRemove(encrypted), model.step)
+        model.confirm()
+        assertFalse(library.item(notebook.path).encrypted)
+    }
+
+    @Test
+    fun pdfsAndOtherFilesNeverNeedTheLock() {
+        assertFalse(EncryptionText.needsUnlockToOpen(item(ItemKind.File, encrypted = true)))
+        assertFalse(EncryptionText.needsUnlockToOpen(item(ItemKind.Folder, encrypted = true)))
+        assertFalse(EncryptionText.needsUnlockToOpen(item(ItemKind.Notebook)))
+        assertTrue(EncryptionText.needsUnlockToOpen(item(ItemKind.Note, encrypted = true)))
     }
 
     @Test

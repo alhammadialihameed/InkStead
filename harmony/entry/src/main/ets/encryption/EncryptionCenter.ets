@@ -5,14 +5,17 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { InkLibrary, LibraryItem } from 'libinkstead_ohos.so';
 import { appLibrary, errorText, isLibraryOpen, libraryHasEncryption } from '../core/CoreBridge';
 import { normItem } from '../core/LibraryApi';
+import { BiometricResult, BiometricUnlock, BiometricUnlockResult } from './BiometricUnlock';
 import {
   AUTO_LOCK_TICK_MS,
   ENCRYPTION_LOCKED_KEY,
   ENCRYPTION_SHEET_KEY,
   ENCRYPTION_VERSION_KEY,
   EncryptionView,
-  lockedBetween
+  lockedBetween,
+  opensEncrypted
 } from './EncryptionModel';
+import { SystemFlagStore, SystemKeyStore } from './SystemBiometrics';
 
 // The app's side of encrypted notes (M8, SYN-23): the calls the screens make, the auto-lock
 // timer, and the one sheet (set-up, unlock, change password, recovery code) that Index shows for
@@ -44,6 +47,7 @@ export class EncryptionCenter {
   private static timer: number = -1;
   private static last: EncryptionView = new EncryptionView();
   private static then: (() => void) | undefined = undefined;
+  private static bio: BiometricUnlock | undefined = undefined;
 
   /** At start: remember the state and run the auto-lock timer while the app is in front. */
   static start(context: common.Context): void {
@@ -81,7 +85,7 @@ export class EncryptionCenter {
 
   /** Whether opening this item needs the unlock screen first. */
   static needsUnlock(item: LibraryItem): boolean {
-    return item.encrypted === true && `${item.kind}` === 'note' && !EncryptionCenter.view().unlocked;
+    return opensEncrypted(item) && !EncryptionCenter.view().unlocked;
   }
 
   // Auto-lock
@@ -241,7 +245,7 @@ export class EncryptionCenter {
     EncryptionCenter.onChange();
   }
 
-  /** Encrypts a Markdown note or a folder; resolves to the item under its new path. */
+  /** Encrypts a Markdown note, a notebook or a folder; resolves to the item under its new path. */
   static async encrypt(path: string): Promise<LibraryItem> {
     try {
       return normItem(await EncryptionCenter.required().encryptItem(path));
@@ -260,6 +264,103 @@ export class EncryptionCenter {
     } finally {
       EncryptionCenter.onChange();
     }
+  }
+
+  // Unlock with fingerprint or face (see BiometricUnlock)
+
+  /** The fingerprint or face unlock; a test may put one with fake stores in its place. */
+  static biometrics(): BiometricUnlock | undefined {
+    if (EncryptionCenter.bio === undefined && EncryptionCenter.context !== undefined) {
+      const context = EncryptionCenter.context;
+      EncryptionCenter.bio = new BiometricUnlock(new SystemKeyStore(), new SystemFlagStore(context));
+    }
+    return EncryptionCenter.bio;
+  }
+
+  static setBiometrics(bio: BiometricUnlock | undefined): void {
+    EncryptionCenter.bio = bio;
+  }
+
+  /** The device has a fingerprint or face that can unlock (Settings shows the toggle). */
+  static biometricsOffered(): boolean {
+    const bio = EncryptionCenter.biometrics();
+    return bio !== undefined && bio.offered();
+  }
+
+  /** Turned on for this library on this device. */
+  static biometricsOn(): boolean {
+    const bio = EncryptionCenter.biometrics();
+    return bio !== undefined && bio.isOn(EncryptionCenter.libraryId());
+  }
+
+  /** Needs the library unlocked: keeps its key behind the fingerprint or face. */
+  static async turnOnBiometrics(): Promise<BiometricResult> {
+    const bio = EncryptionCenter.biometrics();
+    const lib = EncryptionCenter.lib();
+    if (bio === undefined || lib === undefined) {
+      return 'failed';
+    }
+    let key = '';
+    try {
+      key = lib.encryptionKey();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'encryption: encryptionKey failed: %{public}s', messageOf(e));
+      return 'failed';
+    }
+    try {
+      return await bio.turnOn(EncryptionCenter.libraryId(), key, EncryptionCenter.promptReason());
+    } finally {
+      bump(ENCRYPTION_VERSION_KEY);
+    }
+  }
+
+  static turnOffBiometrics(): void {
+    EncryptionCenter.biometrics()?.turnOff(EncryptionCenter.libraryId());
+    bump(ENCRYPTION_VERSION_KEY);
+  }
+
+  /** Asks for the fingerprint or face and unlocks with the kept key. */
+  static async unlockWithBiometrics(): Promise<BiometricUnlockResult> {
+    const bio = EncryptionCenter.biometrics();
+    const lib = EncryptionCenter.lib();
+    if (bio === undefined || lib === undefined) {
+      return 'off';
+    }
+    try {
+      const result = await bio.unlock(EncryptionCenter.libraryId(), EncryptionCenter.promptReason(),
+        (key: string) => lib.unlockEncryptionWithKey(key));
+      if (result === 'invalidated') {
+        hilog.info(0x0000, 'Inkstead', 'encryption: the fingerprint or face key no longer works');
+      }
+      return result;
+    } finally {
+      EncryptionCenter.onChange();
+    }
+  }
+
+  private static libraryId(): string {
+    const lib = EncryptionCenter.lib();
+    if (lib === undefined) {
+      return '';
+    }
+    try {
+      return lib.id();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** "Unlock encrypted notes", the system prompt's title. */
+  private static promptReason(): string {
+    const context = EncryptionCenter.context;
+    try {
+      if (context !== undefined) {
+        return context.resourceManager.getStringSync($r('app.string.enc_bio_reason').id);
+      }
+    } catch (e) {
+      // Falls back to English.
+    }
+    return 'Unlock encrypted notes';
   }
 
   private static required(): InkLibrary {

@@ -230,7 +230,9 @@ pub(crate) fn classify(
         return None;
     }
     Some(if is_dir {
-        if name.ends_with(".ink") && dir.join(name).join(BOOK_FILE).is_file() {
+        if name.ends_with(".ink")
+            && crate::vault::files::file_exists(&dir.join(name).join(BOOK_FILE))
+        {
             ItemKind::Notebook
         } else {
             ItemKind::Folder
@@ -314,12 +316,21 @@ impl Library {
                         .strip_suffix(".ink")
                         .unwrap_or(&file_name)
                         .to_owned();
+                    // An encrypted notebook (SYN-23): the id is in the manifest.
+                    item.notebook_id = self
+                        .tree()
+                        .id_at(rel)
+                        .and_then(|id| self.tree().entry(id).and_then(|e| e.notebook.clone()));
                 }
+                item.encrypted = crate::vault::files::folder_is_sealed(abs);
                 item.size = dir_size(abs);
                 let mut newest = 0;
                 for entry in fs::read_dir(abs).at(abs)?.filter_map(|e| e.ok()) {
                     let name = entry.file_name();
                     let name = name.to_string_lossy();
+                    let name = name
+                        .strip_suffix(crate::vault::ENCRYPTED_EXT)
+                        .unwrap_or(&name);
                     if (name == BOOK_FILE || name.ends_with(".inkj"))
                         && let Ok(m) = entry.metadata()
                     {

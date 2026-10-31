@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Encrypted notes and folders (M8, SYN-23). -->
+<!-- Encrypted notes, notebooks and folders, and unlock with fingerprint or face (M8, SYN-23). -->
 <resources>
     <string name="enc_encrypt_action">Encrypt…</string>
     <string name="enc_remove_action">Remove encryption</string>
@@ -9,7 +9,7 @@
     <string name="enc_toast_removed">Encryption removed</string>
     <string name="enc_toast_locked">Encrypted notes locked</string>
     <string name="enc_folder_confirm_title">Encrypt this folder?</string>
-    <string name="enc_folder_confirm_text">Its Markdown notes, and notes you add to it later, are encrypted. Notebooks and other files in it stay as they are.</string>
+    <string name="enc_folder_confirm_text">Its notes and notebooks, and those you add later, are encrypted. PDFs and other files stay as they are.</string>
     <string name="enc_remove_title">Remove encryption?</string>
     <string name="enc_remove_note_text">The note is stored as plain text again.</string>
     <string name="enc_remove_folder_text">The notes in this folder are stored as plain text again.</string>
@@ -51,7 +51,7 @@
     <string name="enc_value_locked">Locked</string>
     <string name="enc_value_unlocked">Unlocked</string>
     <string name="enc_on">On</string>
-    <string name="enc_settings_intro">Encrypt single notes or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. Notebooks and PDFs can\'t be encrypted yet.</string>
+    <string name="enc_settings_intro">Encrypt notes, notebooks or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can\'t be encrypted yet.</string>
     <string name="enc_status_section">Status</string>
     <string name="enc_lock_now">Lock now</string>
     <string name="enc_lock_after">Lock after</string>
@@ -72,4 +72,13 @@
     <string name="enc_recovery_footer">Without a recovery code, a forgotten password means the encrypted notes are lost.</string>
     <string name="enc_encrypted_section">Encrypted</string>
     <string name="enc_encrypted_footer">Other devices finish encrypting when they unlock.</string>
+    <string name="enc_notebook_confirm_title">Encrypt this notebook?</string>
+    <string name="enc_notebook_confirm_text">Its pages, images and recordings are encrypted.</string>
+    <string name="enc_remove_notebook_text">The notebook is stored without encryption again.</string>
+    <string name="enc_biometric_toggle">Unlock with fingerprint or face</string>
+    <string name="enc_biometric_footer">Your password is still needed after a new face or fingerprint is added.</string>
+    <string name="enc_biometric_unlock_first">Unlock first to turn this on.</string>
+    <string name="enc_biometric_use">Use fingerprint or face</string>
+    <string name="enc_biometric_prompt_title">Unlock encrypted notes</string>
+    <string name="enc_biometric_invalidated">Your fingerprint or face can no longer open your encrypted notes. Enter your password.</string>
 </resources>

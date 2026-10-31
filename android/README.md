@@ -350,17 +350,31 @@ gives NativeCore the `encrypted` flag of library items (older bindings get
 `src/nativeplain/kotlin`, which reports every item as plain). With an older native core the
 item menu has no encryption and Settings has no Encrypted notes row.
 
-- Library: a lock next to the name of an encrypted note or folder; an encrypted note's tile
-  shows a lock and "Encrypted" instead of a preview.
-- Item menu: "Encrypt…" on a Markdown note or folder, "Remove encryption" on an encrypted one,
-  with the confirms from the spec. Without a password yet the set-up sheet comes first; while
+- Library: a lock next to the name of an encrypted note, notebook or folder; an encrypted note's
+  tile shows a lock and "Encrypted" instead of a preview, an encrypted notebook's a plain cover
+  with a lock.
+- Item menu: "Encrypt…" on a Markdown note, notebook or folder (not on PDFs, EPUBs or other
+  files), "Remove encryption" on an encrypted one, with the confirms from the spec. Without a password yet the set-up sheet comes first; while
   locked, the lock screen (`ui/LockScreen`, kept generic for the M9 app lock).
-- Opening an encrypted note while locked shows the lock screen; the note opens after unlocking.
+- Opening an encrypted note or notebook while locked shows the lock screen; it opens after
+  unlocking. A notebook opened from a search hit, a handoff or an ink link goes the same way,
+  and then opens where it was left rather than at that page.
 - Auto-lock: `AppSync` calls `lockEncryptionIfIdle(false)` every 30 seconds while the app is in
   front and `lockEncryptionIfIdle(true)` when it goes to the background. When the library
   locks (also reported by the core as a Settings change with the path `encryption`), an open
-  encrypted note closes and "Encrypted notes locked" shows.
-- Not done yet: biometric unlock, encrypted notebooks.
+  encrypted note or notebook closes and "Encrypted notes locked" shows. The status lists no
+  notebooks, so the frame asks the item whether the open notebook is encrypted.
+- Unlock with fingerprint or face: Settings › Encrypted notes has the toggle when the device has
+  a strong biometric (`BiometricManager`, `BIOMETRIC_STRONG`). Turning it on needs the library
+  unlocked; the core's `encryptionKey()` is encrypted with an AES-GCM key in the Android Keystore
+  (`setUserAuthenticationRequired(true)`, `setInvalidatedByBiometricEnrollment(true)`, strong
+  biometric for every use) through `BiometricPrompt.CryptoObject`, and the ciphertext and IV go
+  to the private preferences `inkstead-encryption-biometric` under the library id. The lock
+  screen asks once when it opens and offers "Use fingerprint or face"; the key goes to
+  `unlockEncryptionWithKey`. A key the Keystore invalidated, or one the core refuses, is deleted
+  and the lock screen asks for the password. `encryption/BiometricApi.kt` has the flow without
+  Android imports (tested on the JVM); `BiometricKeystore.kt` the Keystore, prompt and
+  preferences.
 
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 
