@@ -343,7 +343,13 @@ impl Library {
         } else {
             safe_file_stem(paths::name(rel))
         };
-        let dest = dest_dir.join(unique_name(dest_dir, &top, ".zip")?);
+        // A whole library is named like a backup (SYN-19): "Inkstead <name> <date>".
+        let file_stem = if rel.is_empty() {
+            format!("Inkstead {top} {}", chrono::Local::now().format("%Y-%m-%d"))
+        } else {
+            top.clone()
+        };
+        let dest = dest_dir.join(unique_name(dest_dir, &file_stem, ".zip")?);
         let tmp = dest.with_extension("zip.inkstead-tmp");
         let result = (|| {
             let mut zip = ZipOut::create(&tmp)?;
