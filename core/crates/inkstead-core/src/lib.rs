@@ -111,7 +111,7 @@ pub use sync::{
     DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, recover_library,
     start_join,
 };
-pub use sync::start_join_from_cloud;
+pub use sync::{start_join_from_cloud, start_join_from_folder};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

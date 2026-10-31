@@ -690,6 +690,7 @@ fn first_device(provider: CloudProvider) -> Device {
         CloudProvider::GoogleDrive => Transport::GoogleDrive,
         CloudProvider::Dropbox => Transport::Dropbox,
         CloudProvider::OneDrive => Transport::OneDrive,
+        CloudProvider::ICloud => Transport::ICloud,
     };
     wait_until("the first upload", 15_000, || {
         device.lib.sync_status().transports.contains(&transport)
@@ -950,4 +951,88 @@ fn sign_in_needs_a_client_id() {
     let req = inkstead_core::cloud_auth_start_for_join(CloudProvider::Dropbox, "", REDIRECT);
     let err = req.unwrap_err().to_string();
     assert!(err.contains("not configured"), "{err}");
+}
+
+/// iCloud (M8): the mailbox is a folder that iCloud syncs; here both
+/// devices use the same folder, as iCloud would make it look.
+#[test]
+fn icloud_folder_two_devices() {
+    let container = tempfile::tempdir().unwrap();
+    let folder = container.path().join("Sync");
+    let folder = folder.to_str().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.set_lan_enabled(false).unwrap();
+    a.create_note("", "Cells").unwrap();
+    // No sign-in for a folder provider.
+    assert!(
+        a.cloud_auth_start(CloudProvider::ICloud, "x", REDIRECT)
+            .is_err()
+    );
+    assert!(
+        a.enable_folder_sync(CloudProvider::GoogleDrive, folder, "iPad", "ipados")
+            .is_err()
+    );
+    a.enable_folder_sync(CloudProvider::ICloud, folder, "Study iPad", "ipados")
+        .unwrap();
+    // Again on the next launch: nothing changes.
+    a.enable_folder_sync(CloudProvider::ICloud, folder, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("the first upload", 15_000, || {
+        a.sync_status().transports.contains(&Transport::ICloud)
+    });
+    let a = Device {
+        lib: a,
+        _root: root,
+        data,
+    };
+    assert!(a.cloud_json().contains("\"icloud\""));
+
+    // A file iCloud has not downloaded yet is left alone.
+    fs::write(container.path().join("Sync/.later.bin.icloud"), b"stand-in").unwrap();
+
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let pending = inkstead_core::start_join_from_folder(
+        CloudProvider::ICloud,
+        folder,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "iPhone",
+        "ios",
+    )
+    .unwrap();
+    wait_until("the request on A", 20_000, || {
+        a.lib.pairing_request().is_some()
+    });
+    assert_eq!(
+        a.lib.pairing_request().unwrap().confirm_code,
+        pending.confirm_code()
+    );
+    a.lib.answer_pairing(true).unwrap();
+    let b = Device {
+        lib: pending.finish().unwrap(),
+        _root: root,
+        data,
+    };
+    wait_until("the note on B", 20_000, || {
+        b.read("Cells.md").as_deref() == Some("# Cells\n")
+    });
+    let note = b.lib.open_note("Cells.md").unwrap();
+    note.replace(8, 0, "Nucleus\n").unwrap();
+    note.save().unwrap();
+    wait_until("B's edit on A", 20_000, || {
+        a.read("Cells.md").as_deref() == Some("# Cells\nNucleus\n")
+    });
+    assert!(b.cloud_json().contains("Sync"));
+    b.lib.disable_cloud_sync(CloudProvider::ICloud).unwrap();
+    assert!(!b.cloud_json().contains("icloud"));
 }

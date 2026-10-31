@@ -25,6 +25,9 @@ pub enum Transport {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    /// iCloud: only Apple devices sync through it, but a library this
+    /// device shares may use it.
+    ICloud,
 }
 
 impl From<core::Transport> for Transport {
@@ -35,6 +38,7 @@ impl From<core::Transport> for Transport {
             core::Transport::GoogleDrive => Transport::GoogleDrive,
             core::Transport::Dropbox => Transport::Dropbox,
             core::Transport::OneDrive => Transport::OneDrive,
+            core::Transport::ICloud => Transport::ICloud,
         }
     }
 }

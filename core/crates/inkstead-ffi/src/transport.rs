@@ -21,6 +21,8 @@ pub enum Transport {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    /// The app's iCloud container (Apple devices only).
+    ICloud,
 }
 
 impl From<core::Transport> for Transport {
@@ -31,6 +33,7 @@ impl From<core::Transport> for Transport {
             core::Transport::GoogleDrive => Transport::GoogleDrive,
             core::Transport::Dropbox => Transport::Dropbox,
             core::Transport::OneDrive => Transport::OneDrive,
+            core::Transport::ICloud => Transport::ICloud,
         }
     }
 }
@@ -40,6 +43,9 @@ pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    /// A folder in the app's iCloud container; turned on with
+    /// `enable_folder_sync`, not by signing in.
+    ICloud,
 }
 
 impl From<CloudProvider> for core::CloudProvider {
@@ -48,6 +54,7 @@ impl From<CloudProvider> for core::CloudProvider {
             CloudProvider::GoogleDrive => core::CloudProvider::GoogleDrive,
             CloudProvider::Dropbox => core::CloudProvider::Dropbox,
             CloudProvider::OneDrive => core::CloudProvider::OneDrive,
+            CloudProvider::ICloud => core::CloudProvider::ICloud,
         }
     }
 }
@@ -159,6 +166,28 @@ pub fn start_join_from_cloud(
     Ok(JoinPending::wrap(inner))
 }
 
+/// Joins a library through a folder provider (iCloud): the other device's
+/// user sees the request and compares `confirm_code`.
+#[uniffi::export]
+pub fn start_join_from_folder(
+    provider: CloudProvider,
+    folder: String,
+    target_dir: String,
+    app_data_dir: String,
+    device_name: String,
+    platform: String,
+) -> Result<Arc<JoinPending>, InksteadError> {
+    let inner = core::start_join_from_folder(
+        provider.into(),
+        &folder,
+        &target_dir,
+        &app_data_dir,
+        &device_name,
+        &platform,
+    )?;
+    Ok(JoinPending::wrap(inner))
+}
+
 #[uniffi::export]
 impl InkLibrary {
     /// Installs (or with `None` removes) the app's LAN discovery.
@@ -221,6 +250,22 @@ impl InkLibrary {
         Ok(self
             .inner
             .cloud_auth_finish(&redirect_url, &device_name, &platform)?
+            .into())
+    }
+
+    /// Syncs through a folder provider (iCloud): `folder` is
+    /// `<ubiquity container>/Sync` on this device. Turns sync on first when
+    /// it was off; call it again on each launch with the current path.
+    pub fn enable_folder_sync(
+        &self,
+        provider: CloudProvider,
+        folder: String,
+        device_name: String,
+        platform: String,
+    ) -> Result<crate::sync::SyncStatus, InksteadError> {
+        Ok(self
+            .inner
+            .enable_folder_sync(provider.into(), &folder, &device_name, &platform)?
             .into())
     }
 
