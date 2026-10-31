@@ -3,7 +3,7 @@
 import { LengthMetrics } from '@kit.ArkUI';
 import { intl } from '@kit.LocalizationKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DeckCount, StudyPreset, StudyStats } from 'libinkstead_ohos.so';
+import { DeckCount, StudyPreset, StudyStats, SubjectTime, TimerStats } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { errorText } from '../core/CoreBridge';
@@ -14,6 +14,7 @@ import { Study } from './StudyCore';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
 import { HeatLegend, Heatmap } from './StudyPieces';
 import { amountText, plural, str, strArgs, studyLocale } from './StudyText';
+import { subjectName } from './StudyTimer';
 
 class StatTile {
   key: string;
@@ -75,6 +76,7 @@ export struct StudyStatsView {
   @State stats: StudyStats | undefined = undefined;
   @State decks: DeckCount[] = [];
   @State trained: StudyPreset | undefined = undefined;
+  @State time: TimerStats | undefined = undefined;
   @State areaWidth: number = 0;
 
   aboutToAppear(): void {
@@ -88,6 +90,7 @@ export struct StudyStatsView {
       this.stats = study.stats(this.deck, this.days, now);
       this.decks = study.overview(now).decks;
       this.trained = study.trainedPreset();
+      this.time = study.timerStats(this.days, now);
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'study stats failed: %{public}s', errorText(e));
     }
@@ -148,6 +151,10 @@ export struct StudyStatsView {
             this.forecastChart(this.stats as StudyStats)
           }
           .width('100%')
+
+          if (this.time !== undefined && (this.time as TimerStats).minutes > 0) {
+            this.studyTime(this.time as TimerStats)
+          }
 
           if (this.trainedNote().length > 0) {
             Row({ space: Spacing.s3 }) {
@@ -308,6 +315,50 @@ export struct StudyStatsView {
     .padding(Spacing.s4)
     .backgroundColor(this.c().surfaceRaised)
     .border({ width: 1, color: this.c().outline, radius: Radius.l })
+  }
+
+  /** Minutes a day with the study timer, and the subjects with the most time (LRN-09). */
+  @Builder
+  studyTime(t: TimerStats) {
+    Column({ space: Spacing.s3 }) {
+      Row() {
+        Text($r('app.string.timer_study_time'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        Text(this.minutesBlocks(t.minutes, t.blocks)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+
+      this.barChart(bars(t.minutesPerDay, []), withAlpha(this.c().accent, 0.6), this.c().accent, '')
+      this.axis([-(t.minutesPerDay.length - 1), -Math.floor(t.minutesPerDay.length / 2), 0])
+      ForEach(t.subjects.slice().sort((a: SubjectTime, b: SubjectTime) => b.minutes - a.minutes).slice(0, 5),
+        (x: SubjectTime) => {
+          Row() {
+            Text(x.subject.length > 0 ? subjectName(x.subject) : '–')
+              .fontSize(TypeSize.subhead)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text(this.minutesBlocks(x.minutes, x.blocks)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+          }
+          .width('100%')
+        }, (x: SubjectTime) => `${x.subject}:${x.minutes}`)
+    }
+    .width('100%')
+    .padding(Spacing.s4)
+    .backgroundColor(this.c().surfaceRaised)
+    .border({ width: 1, color: this.c().outline, radius: Radius.l })
+    .id('studyTimeCard')
+  }
+
+  /** "95 min in 4 blocks". */
+  private minutesBlocks(minutes: number, blocks: number): string {
+    const ctx = getContext(this);
+    return `${strArgs(ctx, $r('app.string.timer_minutes_short'), [minutes])} ${plural(ctx, $r('app.plural.timer_in_blocks'),
+      blocks)}`;
   }
 
   /** Bars from the start edge; the lower part of each is drawn in its own color. */
