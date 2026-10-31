@@ -596,6 +596,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private let audioMarksLayer = CAShapeLayer()
     /// M5: boxes around the words a search hit found (AUD-14).
     private let searchLayer = CAShapeLayer()
+    /// Small card icons at strokes that became flashcards (LRN-06).
+    private let cardMarksLayer = CAShapeLayer()
     private let eventsLayer = CALayer()
     private let selectionContentLayer = CALayer()
     private let guidesLayer = CAShapeLayer()
@@ -715,7 +717,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         contentLayer.position = .zero
         contentLayer.actions = quiet
         layer.addSublayer(contentLayer)
-        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
+        for sublayer in [dryLayer, audioLayer, audioMarksLayer, searchLayer, cardMarksLayer, eventsLayer, selectionContentLayer, guidesLayer, trailLayer, wetLayer, wetMirrorLayer,
                          previewLayer, rulerLayer, rulerTicksLayer, mirrorLayer, lassoLayer, selectionBoxLayer,
                          cursorLayer, laserLayer, zoomBoxLayer] {
             sublayer.anchorPoint = .zero
@@ -732,6 +734,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         searchLayer.fillColor = UIColor(red: 1, green: 0.882, blue: 0.302, alpha: 0.35).cgColor
         searchLayer.strokeColor = UIColor(red: 0.85, green: 0.69, blue: 0, alpha: 0.9).cgColor
         searchLayer.lineWidth = 1.5
+        cardMarksLayer.fillColor = UIColor.systemBackground.withAlphaComponent(0.9).cgColor
+        cardMarksLayer.strokeColor = UIColor.systemTeal.cgColor
+        cardMarksLayer.lineWidth = 1.2
         wetLayer.fillRule = .nonZero
         wetMirrorLayer.fillRule = .nonZero
         trailLayer.fillColor = nil
@@ -2375,6 +2380,21 @@ extension InkPageView {
             path.addRoundedRect(in: box.insetBy(dx: -3, dy: -2), cornerWidth: 3, cornerHeight: 3)
         }
         searchLayer.path = path
+    }
+
+    /// Draws a small pair of cards at the top trailing corner of each box.
+    func setCardMarks(_ boxes: [CGRect]) {
+        guard !boxes.isEmpty else {
+            cardMarksLayer.path = nil
+            return
+        }
+        let path = CGMutablePath()
+        for box in boxes {
+            let back = CGRect(x: box.maxX + 4, y: box.minY - 10, width: 14, height: 10)
+            path.addRoundedRect(in: back, cornerWidth: 2, cornerHeight: 2)
+            path.addRoundedRect(in: back.offsetBy(dx: -3, dy: 3), cornerWidth: 2, cornerHeight: 2)
+        }
+        cardMarksLayer.path = path
     }
 
     func setAudioMarks(_ ids: [String]) {

@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+// The "New flashcard" panel beside the page (flow 6 "Make" A1 and A2): the
+// question from the lasso, the answer selected on the page, typed or
+// written, the deck, the direction, text recognition and quick mode.
+
+struct FlashcardPanel: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+    @State private var decks: [String] = []
+    private let written = ScratchModel()
+
+    var body: some View {
+        if let draft = model.cardDraft {
+            content(draft)
+        }
+    }
+
+    private func binding<T>(_ key: WritableKeyPath<CardDraft, T>) -> Binding<T> {
+        Binding(
+            get: { model.cardDraft?[keyPath: key] ?? CardDraft()[keyPath: key] },
+            set: { model.cardDraft?[keyPath: key] = $0 }
+        )
+    }
+
+    private func content(_ draft: CardDraft) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(s: draft.quick ? "Quick mode" : "New flashcard").font(.headline)
+                Spacer()
+                Button { model.endCards() } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel(Text(s: "Close"))
+            }
+            .padding(Tokens.Spacing.s4)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                    if draft.quick {
+                        quickHint(draft)
+                    }
+                    section(SL.tr("Question, from your lasso")) {
+                        sidePicture(draft.question, empty: SL.tr("Lasso the question on the page"))
+                    }
+                    Toggle(SL.tr("Convert question to text"), isOn: binding(\.convertQuestion))
+                    if draft.convertQuestion {
+                        TextField(SL.tr("Recognized text, check it before saving"), text: binding(\.questionText), axis: .vertical)
+                            .textFieldStyle(.roundedBorder)
+                            .task(id: draft.question?.selection) { await recognizeQuestion() }
+                    }
+                    section(SL.tr("Answer")) {
+                        Picker(selection: binding(\.answerMode)) {
+                            Text(s: "Select on page").tag(CardDraft.AnswerMode.select)
+                            Text(s: "Type").tag(CardDraft.AnswerMode.type)
+                            Text(s: "Write").tag(CardDraft.AnswerMode.write)
+                        } label: { EmptyView() }
+                            .pickerStyle(.segmented)
+                            .onChange(of: draft.answerMode) { _, mode in
+                                model.cardDraft?.waitingForAnswer = mode == .select && model.cardDraft?.answer == nil
+                            }
+                        switch draft.answerMode {
+                        case .select:
+                            sidePicture(draft.answer, empty: SL.tr("Lasso the answer on any page"))
+                            Toggle(SL.tr("Convert answer to text"), isOn: binding(\.convertAnswer))
+                        case .type:
+                            TextField(SL.tr("Answer"), text: binding(\.answerText), axis: .vertical)
+                                .lineLimit(2...6)
+                                .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("card.answerText")
+                        case .write:
+                            ScratchPad(model: written, library: model.library, revision: written.revision, lined: false,
+                                       ink: UIColor(colors.onSurface), line: UIColor(colors.outline))
+                                .frame(height: 140)
+                                .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline))
+                        }
+                    }
+                    section(SL.tr("Deck")) {
+                        Menu {
+                            ForEach(decks, id: \.self) { file in
+                                Button(file) { model.cardDraft?.deckFile = file }
+                            }
+                        } label: {
+                            HStack {
+                                Image(systemName: "rectangle.on.rectangle")
+                                Text(draft.deckFile.isEmpty ? SL.tr("This notebook's deck") : draft.deckFile)
+                                    .lineLimit(1)
+                                Spacer()
+                                Image(systemName: "chevron.down")
+                            }
+                            .padding(Tokens.Spacing.s3)
+                            .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+                        }
+                    }
+                    HStack {
+                        Text(s: "Direction")
+                        Spacer()
+                        Picker(selection: binding(\.bothWays)) {
+                            Text(s: "One way").tag(false)
+                            Text(s: "Both ways").tag(true)
+                        } label: { EmptyView() }
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: 220)
+                    }
+                    Toggle(isOn: Binding(
+                        get: { model.cardDraft?.quick ?? false },
+                        set: { on in
+                            model.cardDraft?.quick = on
+                            if on { model.cardDraft?.answerMode = .select; model.cardDraft?.waitingForAnswer = model.cardDraft?.answer == nil }
+                        }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s: "Quick mode")
+                            Text(s: "Next lasso is a question, then its answer").font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                        }
+                    }
+                }
+                .padding(Tokens.Spacing.s4)
+            }
+            Divider()
+            HStack(spacing: Tokens.Spacing.s3) {
+                Button { model.endCards() } label: {
+                    Text(s: draft.quick ? "Done" : "Cancel").frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.bordered)
+                Button {
+                    let strokes = written.strokes
+                    Task { await model.saveFlashcard(written: strokes) }
+                } label: {
+                    Label(draft.bothWays ? SL.tr("Save 2 cards") : SL.tr("Save card"), systemImage: "checkmark")
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(colors.accent)
+                .disabled(!draft.ready || draft.saving || (draft.answerMode == .write && written.isEmpty))
+                .accessibilityIdentifier("card.save")
+            }
+            .padding(Tokens.Spacing.s4)
+        }
+        .background(colors.surface)
+        .task { loadDecks() }
+        .onChange(of: model.canvasSelection) { _, selection in
+            if !selection.strokes.isEmpty, model.cardDraft?.waitingForAnswer == true || model.cardDraft?.question == nil {
+                model.lassoForCard()
+            }
+        }
+    }
+
+    private func quickHint(_ draft: CardDraft) -> some View {
+        HStack {
+            Image(systemName: "bolt")
+            Text(draft.question == nil ? SL.tr("Lasso a question") : SL.tr("Now lasso its answer"))
+            Spacer()
+            Text(SL.tr("\(model.quickCards) made")).foregroundStyle(colors.onSurfaceMuted)
+        }
+        .font(.subheadline)
+        .padding(Tokens.Spacing.s3)
+        .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
+            content()
+        }
+    }
+
+    @ViewBuilder
+    private func sidePicture(_ side: LassoSide?, empty: String) -> some View {
+        Group {
+            if let image = side?.image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxHeight: 120)
+                    .frame(maxWidth: .infinity)
+            } else {
+                Label(empty, systemImage: "lasso")
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+        }
+        .padding(Tokens.Spacing.s2)
+        .background(colors.page, in: RoundedRectangle(cornerRadius: Tokens.Radius.m))
+        .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m).stroke(colors.outline, style: StrokeStyle(lineWidth: 1, dash: side == nil ? [4, 3] : [])))
+    }
+
+    private func recognizeQuestion() async {
+        guard let image = model.cardDraft?.question?.image, model.cardDraft?.questionText.isEmpty == true else { return }
+        let text = await NotebookEditorModel.readText(image)
+        model.cardDraft?.questionText = text
+    }
+
+    /// Deck files in `Flashcards/`, the notebook's own first.
+    private func loadDecks() {
+        var files: [String] = []
+        if let own = model.cardDraft?.deckFile, !own.isEmpty { files.append(own) }
+        let entries = (try? model.library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        for entry in entries where entry.path.hasSuffix(".md") && !files.contains(entry.path) {
+            files.append(entry.path)
+        }
+        decks = files
+    }
+}
+
+/// The occlusion editor (flow 6 "Tape" A1): drag rectangles over the
+/// picture; each becomes a card. Labels make them searchable.
+struct OcclusionEditor: View {
+    @Bindable var model: NotebookEditorModel
+    @Environment(\.inkColors) private var colors
+    @Environment(\.dismiss) private var dismiss
+    @State private var dragStart: CGPoint?
+    @State private var dragRect: CGRect?
+
+    var body: some View {
+        NavigationStack {
+            if let draft = model.occlusionDraft {
+                VStack(spacing: Tokens.Spacing.s4) {
+                    Text(s: "Drag over the parts to hide. Each shape is a card.")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    canvas(draft)
+                    Picker(selection: Binding(get: { draft.hideAll }, set: { model.occlusionDraft?.hideAll = $0 })) {
+                        Text(s: "Hide all, guess one").tag(true)
+                        Text(s: "Hide one, guess one").tag(false)
+                    } label: { EmptyView() }
+                        .pickerStyle(.segmented)
+                    List {
+                        ForEach(draft.shapes) { shape in
+                            HStack {
+                                Text("\(shape.id)").font(.headline.monospacedDigit()).frame(width: 28)
+                                TextField(SL.tr("Label (the answer)"), text: Binding(
+                                    get: { shape.label ?? "" },
+                                    set: { text in
+                                        guard let i = model.occlusionDraft?.shapes.firstIndex(where: { $0.id == shape.id }) else { return }
+                                        model.occlusionDraft?.shapes[i].label = text.isEmpty ? nil : text
+                                    }
+                                ))
+                            }
+                        }
+                        .onDelete { model.occlusionDraft?.shapes.remove(atOffsets: $0) }
+                    }
+                    .listStyle(.plain)
+                    .frame(minHeight: 120)
+                }
+                .padding(Tokens.Spacing.s4)
+                .navigationTitle(SL.tr("Occlusion card"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(SL.tr("Cancel")) { model.occlusionDraft = nil }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(SL.tr("Save \(draft.shapes.count) cards")) {
+                            Task { await model.saveOcclusion() }
+                        }
+                        .disabled(draft.shapes.isEmpty)
+                        .accessibilityIdentifier("occlusion.save")
+                    }
+                }
+            }
+        }
+    }
+
+    private func canvas(_ draft: OcclusionDraft) -> some View {
+        GeometryReader { geo in
+            let size = fitted(draft.side.image?.size ?? CGSize(width: 4, height: 3), in: geo.size)
+            let origin = CGPoint(x: (geo.size.width - size.width) / 2, y: (geo.size.height - size.height) / 2)
+            ZStack(alignment: .topLeading) {
+                if let image = draft.side.image {
+                    Image(uiImage: image).resizable().frame(width: size.width, height: size.height)
+                }
+                ForEach(draft.shapes) { shape in
+                    OcclusionMaskShape(mask: shape)
+                        .fill(Color.gray.opacity(0.75))
+                        .overlay(OcclusionMaskShape(mask: shape).stroke(colors.accent, lineWidth: 1.5))
+                        .frame(width: size.width, height: size.height)
+                    Text("\(shape.id)")
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .position(x: shape.rect.midX * size.width, y: shape.rect.midY * size.height)
+                }
+                if let r = dragRect {
+                    Rectangle().stroke(colors.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                        .frame(width: r.width, height: r.height)
+                        .offset(x: r.minX, y: r.minY)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .offset(x: origin.x, y: origin.y)
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            // The whole area takes the drag, so a thin picture is easy to
+            // cover; the shape is clipped to the picture.
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .onChanged { value in
+                        let a = CGPoint(x: value.startLocation.x - origin.x, y: value.startLocation.y - origin.y)
+                        let b = CGPoint(x: value.location.x - origin.x, y: value.location.y - origin.y)
+                        dragRect = CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+                            .intersection(CGRect(origin: .zero, size: size))
+                    }
+                    .onEnded { _ in
+                        defer { dragRect = nil }
+                        guard let r = dragRect, !r.isNull, r.width > 2, r.height > 2, size.width > 0, size.height > 0 else { return }
+                        let rel = CGRect(x: r.minX / size.width, y: r.minY / size.height, width: r.width / size.width, height: r.height / size.height)
+                        let next = (model.occlusionDraft?.shapes.map(\.id).max() ?? 0) + 1
+                        model.occlusionDraft?.shapes.append(OcclusionShape(id: next, shape: "rect", rect: rel, d: "", label: nil))
+                    }
+            )
+            .background(colors.page)
+        }
+        .frame(minHeight: 320)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("occlusion.canvas")
+    }
+
+    private func fitted(_ image: CGSize, in box: CGSize) -> CGSize {
+        guard image.width > 0, image.height > 0 else { return box }
+        let scale = min(box.width / image.width, box.height / image.height)
+        return CGSize(width: image.width * scale, height: image.height * scale)
+    }
+}

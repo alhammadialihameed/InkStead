@@ -26,6 +26,8 @@ final class ReviewModel {
     private(set) var streak = 0
     private(set) var nextDueMs: Int64?
     var message: String?
+    /// Bumped when card images were drawn again.
+    private(set) var imageRevision = 0
     let scratch = ScratchModel()
     let startMs = Date().studyMs
     private var shownAt = Date()
@@ -145,6 +147,19 @@ final class ReviewModel {
         await next()
     }
 
+    /// Draws a handwriting card's images again from its strokes (LRN-06).
+    func updateFromSource() {
+        guard let card else { return }
+        do {
+            try library.study?.updateInkCard(deckFile: card.path, block: card.block)
+            CardImageCache.shared.clear()
+            message = nil
+            imageRevision += 1
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
     func studyMoreNew() async {
         extraNew += 10
         finished = false
@@ -226,6 +241,9 @@ struct ReviewSessionView: View {
                 Button { Task { await model.suspend() } } label: { SLabel("Suspend", systemImage: "pause.circle") }
                 if let card = model.card {
                     Button { onOpen(card.path, card.line) } label: { SLabel("Open source", systemImage: "arrow.up.right.square") }
+                    if card.source != nil {
+                        Button { model.updateFromSource() } label: { SLabel("Update from source", systemImage: "arrow.clockwise") }
+                    }
                 }
                 Divider()
                 Toggle(isOn: $showScratch) { Text(s: "Show scratch area") }
@@ -254,6 +272,7 @@ struct ReviewSessionView: View {
                 FlashcardView(card: card, flipped: model.flipped, state: model.state, library: library) {
                     model.flip()
                 }
+                .id("\(card.id)-\(model.imageRevision)")
                 .frame(maxWidth: 720)
                 if showScratch && !model.flipped {
                     scratchArea(model)
