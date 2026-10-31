@@ -193,7 +193,12 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     val encryption = remember(repository) {
         org.inkstead.app.encryption.EncryptionModels.of(repository)?.let { org.inkstead.app.encryption.EncryptionActions(it, encryptionScope) }
     }
-    androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.encryption.LocalEncryption provides encryption) {
+    // M8: shared libraries, invites and presence (SYN-24 to SYN-26).
+    val collab = remember { org.inkstead.app.collab.CollabBridge.support?.let { org.inkstead.app.collab.CollabActions(it) } }
+    androidx.compose.runtime.CompositionLocalProvider(
+        org.inkstead.app.encryption.LocalEncryption provides encryption,
+        org.inkstead.app.collab.LocalCollab provides collab,
+    ) {
         AppFrameBody(layout, coreVersion, repository, encryption)
         encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
     }
@@ -227,6 +232,7 @@ private fun AppFrameBody(
     // Settings › Encrypted notes (M8).
     var showEncryption by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
+    val collab = org.inkstead.app.collab.LocalCollab.current
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
     val search = rememberSearchState()
@@ -431,6 +437,64 @@ private fun AppFrameBody(
         }
     }
 
+    // M8: an invite link from outside (inkstead://join?…) opens the join screen with it.
+    val invite = org.inkstead.app.collab.PendingInvite.link
+    LaunchedEffect(invite, collab) {
+        val link = invite ?: return@LaunchedEffect
+        if (collab == null) return@LaunchedEffect
+        org.inkstead.app.collab.PendingInvite.link = null
+        collab.joinLink = link
+    }
+    // Sharing a folder or note, or joining, opens another library: back to its list.
+    fun libraryChanged() {
+        syncCode = null
+        showSettings = false
+        docCode = null
+        go(Place.AllNotes)
+    }
+    if (collab != null) {
+        collab.sharing?.let { item ->
+            org.inkstead.app.collab.ShareItemDialog(
+                repository = repository,
+                item = item,
+                onDismiss = { collab.sharing = null },
+                onShared = {
+                    collab.sharing = null
+                    libraryChanged()
+                    collab.shareSheetOpen = true
+                },
+            )
+        }
+        if (collab.shareSheetOpen) org.inkstead.app.collab.ShareSheet(repository, onDismiss = { collab.shareSheetOpen = false })
+        val joinLink = collab.joinLink
+        if (joinLink != null) {
+            org.inkstead.app.collab.JoinScreen(
+                repository = repository,
+                actions = collab,
+                initialLink = joinLink,
+                onBack = { collab.joinLink = null },
+                onJoined = {
+                    collab.joinLink = null
+                    collab.librariesOpen = false
+                    libraryChanged()
+                },
+            )
+            return
+        }
+        if (collab.librariesOpen) {
+            org.inkstead.app.collab.LibrariesScreen(
+                repository = repository,
+                actions = collab,
+                onBack = { collab.librariesOpen = false },
+                onLibraryChanged = {
+                    collab.librariesOpen = false
+                    libraryChanged()
+                },
+            )
+            return
+        }
+    }
+
     // Back closes the editor, then Settings, then walks up the folders to All notes.
     BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
@@ -474,6 +538,7 @@ private fun AppFrameBody(
             },
             startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
             openAddDevice = code == "add",
+            onShareLibrary = collab?.let { c -> { c.shareSheetOpen = true } },
         )
         return
     }
@@ -611,6 +676,12 @@ private fun AppFrameBody(
             onAddDevice = {
                 syncCode = "add"
                 onDone()
+            },
+            onOpenLibraries = collab?.let { c ->
+                {
+                    c.librariesOpen = true
+                    onDone()
+                }
             },
         )
     }

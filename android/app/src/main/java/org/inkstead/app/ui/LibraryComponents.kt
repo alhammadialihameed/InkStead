@@ -179,6 +179,16 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
             )
             null -> Unit
         }
+        // M8: a folder, note or notebook becomes a shared library of its own (SYN-24).
+        val collab = org.inkstead.app.collab.LocalCollab.current
+        if (collab != null && org.inkstead.app.collab.CollabText.canShareItem(item)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.collab_share_item)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+                onClick = { onDismiss(); collab.share(item) },
+                modifier = Modifier.testTag("menuShareWithPeople"),
+            )
+        }
         HorizontalDivider(color = LocalInkColors.current.outline)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_trash), color = LocalInkColors.current.danger) },

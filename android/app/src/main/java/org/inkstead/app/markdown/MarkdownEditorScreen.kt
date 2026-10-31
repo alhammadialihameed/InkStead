@@ -125,6 +125,7 @@ import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.tasks.ChecklistView
 import org.inkstead.app.tasks.isChecklist
 import org.inkstead.app.slides.SlidesPdf
+import org.inkstead.app.collab.peerCursors
 
 /** Where the editor sends the user. */
 class NoteNavigation(
@@ -235,6 +236,15 @@ private fun NoteEditor(
     val blockEnv = rememberBlockEnv(repository, path, dark, value.text) { navigation.onOpenPath(it, null) }
     val focus = remember { FocusRequester() }
     val title = session.title
+
+    // M8: presence (SYN-26). This note is on screen; others see the cursor, and this screen
+    // shows theirs and who else has the note open.
+    val collab = org.inkstead.app.collab.rememberCollabService(repository)
+    org.inkstead.app.collab.PresenceView(collab, path)
+    LaunchedEffect(collab, value.selection) {
+        runCatching { collab?.presenceCursor(org.inkstead.app.collab.CursorRange(value.selection.start, value.selection.end)) }
+    }
+    val peersHere = org.inkstead.app.collab.CollabText.peersOn(org.inkstead.app.collab.rememberPeers(repository, collab), path)
 
     // A reminder typed or changed in the text (`(@2026-10-27 09:00)`) is scheduled once the note
     // has saved; only the picker used to schedule, so typed reminders waited for the next restart.
@@ -499,6 +509,7 @@ private fun NoteEditor(
                 },
             )
             HorizontalDivider(color = ink.outline)
+            org.inkstead.app.collab.PeerAvatars(peersHere, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
             dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
                 if (wide && outlineOpen) {
@@ -576,15 +587,31 @@ private fun NoteEditor(
                                             .padding(horizontal = Spacing.s6, vertical = Spacing.s4),
                                     )
                                 }
-                            } else BasicTextField(
+                            } else {
+                                val transformation = MarkdownTransformation(styled, formulas)
+                                // Other people's cursors sit on the laid-out text, so their offsets go through
+                                // the same mapping as the field's (inline formulas take less room).
+                                val withCursors = peersHere.any { it.cursor != null }
+                                val mapping = remember(transformation, value.text, withCursors) {
+                                    if (!withCursors) {
+                                        androidx.compose.ui.text.input.OffsetMapping.Identity
+                                    } else {
+                                        transformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping
+                                    }
+                                }
+                                BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
                                 textStyle = MarkdownBodyStyle.copy(color = ink.onSurface),
                                 cursorBrush = SolidColor(ink.accent),
-                                visualTransformation = MarkdownTransformation(styled, formulas),
+                                visualTransformation = transformation,
                                 onTextLayout = { textLayout = it },
                                 decorationBox = { inner ->
-                                    Box(Modifier.inlineFormulas(formulas) { textLayout }) {
+                                    Box(
+                                        Modifier
+                                            .inlineFormulas(formulas) { textLayout }
+                                            .peerCursors(peersHere, value.text.length, mapping) { textLayout },
+                                    ) {
                                         if (value.text.isEmpty()) {
                                             Text(stringResource(R.string.editor_placeholder), style = MarkdownBodyStyle, color = ink.onSurfaceMuted)
                                         }
@@ -597,7 +624,8 @@ private fun NoteEditor(
                                     .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
                                     .focusRequester(focus)
                                     .testTag("noteText"),
-                            )
+                                )
+                            }
                         }
                         AnimatedVisibility(visible = suggestions.isNotEmpty() || queryText != null) {
                             LinkSuggestions(

@@ -65,6 +65,11 @@ object PendingLink {
 
     fun take(intent: Intent?) {
         val data = intent?.dataString ?: return
+        // M8: an invite link opens the join screen instead (SYN-25).
+        if (org.inkstead.app.collab.CollabText.looksLikeInvite(data)) {
+            org.inkstead.app.collab.PendingInvite.link = data
+            return
+        }
         if (data.startsWith("inkstead://")) uri = data
     }
 }

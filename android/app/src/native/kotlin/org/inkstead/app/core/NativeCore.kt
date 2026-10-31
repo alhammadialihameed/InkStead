@@ -589,12 +589,15 @@ private fun FfiPairingRequest.toApp() = PairingRequest(deviceName = deviceName, 
 
 private fun FfiHandoff.toApp() = Handoff(path = path, pageId = pageId, deviceName = deviceName, atMs = atMs)
 
-private fun FfiChangeKind.toApp(): ChangeKind = when (this) {
-    FfiChangeKind.TREE -> ChangeKind.Tree
-    FfiChangeKind.DOCUMENT -> ChangeKind.Document
-    FfiChangeKind.STATUS -> ChangeKind.Status
-    FfiChangeKind.SETTINGS -> ChangeKind.Settings
-    FfiChangeKind.HANDOFF -> ChangeKind.Handoff
+// By name, so older bindings without the M8 kinds (Presence, Members) compile too.
+private fun FfiChangeKind.toApp(): ChangeKind = when (name) {
+    "TREE" -> ChangeKind.Tree
+    "DOCUMENT" -> ChangeKind.Document
+    "SETTINGS" -> ChangeKind.Settings
+    "HANDOFF" -> ChangeKind.Handoff
+    "PRESENCE" -> ChangeKind.Presence
+    "MEMBERS" -> ChangeKind.Members
+    else -> ChangeKind.Status
 }
 
 private fun FfiLibraryChange.toApp() = LibraryChange(kind = kind.toApp(), path = path)
