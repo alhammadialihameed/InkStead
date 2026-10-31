@@ -539,3 +539,22 @@ Design: [cloud-folders.md](../docs/cloud-folders.md). A library in a folder that
 | `mirror_plan(remote, device_name) -> [MirrorStep]`, `mirror_done(step, remote)` | UniFFI only: plans and records a two-way copy between the working copy and a folder the app reaches without a path (Android SAF). |
 | `enable_folder_sync(provider, folder, device_name, platform) -> SyncStatus` | UniFFI only: syncs through `<iCloud container>/Sync`, turning sync on when it was off; call again on each launch with the current path. |
 | `start_join_from_folder(provider, folder, target_dir, app_data_dir, device_name, platform) -> JoinPending` | UniFFI only: joins a library that syncs through that folder. |
+
+## API added in M9 (local graph of a note)
+
+The note with the items it links to and the items that link to it, out to one, two or three links, for a graph panel next to the note (`inkstead-core/src/graph/`). The core walks the links in the index and lays the graph out, so the apps only draw it and all three show the same picture.
+
+| Call | What it does |
+|---|---|
+| `local_graph(path, GraphOptions) -> LocalGraph` | `GraphOptions`: `depth` (1 to 3), `show_missing` (links to notes that don't exist yet), `tags` and `folders` (keep only items with one of the tags or in one of the folders, below included; empty for all), `max_nodes` (0 for 300). |
+
+`LocalGraph` has `nodes` (the note first, then by depth and path), `edges` (`from`, `to` by node index, `both` when the two link to each other), `tags` and `folders` found around the note before filtering (for the filter menu) and `truncated` when nodes were left out. A `GraphNode` has `path` (for a missing note the link target), `title`, `kind` (`note`, `notebook`, `file`, `missing`), `depth`, `encrypted`, `locked`, `links` (edges at the node) and `x`, `y`, with the note at (0, 0) and about one point per unit.
+
+- Links go both ways and to any depth through the index; links between items of the last ring are shown too. Pictures and other files shown inside a note (`![[photo.jpg]]`) are not nodes; linked PDFs and notebooks are. A filtered-out item also hides what lies behind it.
+- The layout is force-directed (Fruchterman and Reingold) with starting places taken from a hash of each path, a fixed visiting order and only `+ - * /` and `sqrt`, so the same graph gets the same positions on every device and each time it opens; a note that gains a link keeps most of its picture. Rounds are cut for big graphs to stay within about 12 million force steps.
+- An encrypted note that is locked shows with its file name only, as in the library, and without its links or tags. Unlocked, its links are read from the note itself.
+- At most 3,000 items are looked at and 300 shown, the nearest first.
+
+Tests: `tests/graph.rs` (depths, links both ways, the outer ring, tag, folder and missing-note filters, the same layout after reopening, notebooks and PDFs but not pictures, a locked note leaks nothing, a library of 4,000 notes) and unit tests of the layout in `src/graph/tests.rs`. In a debug build on an M-series Mac the 4,000-note library takes 15 ms at depth 1, 29 ms at depth 2 and 0.4 s at depth 3 (300 nodes, 712 edges).
+
+HarmonyOS: `localGraph(path, options)` with `maxNodes` optional. See `crates/inkstead-ohos/index.d.ts`.
