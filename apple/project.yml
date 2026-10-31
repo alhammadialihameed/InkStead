@@ -93,6 +93,8 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait"
         # The library is the app's Documents folder, shown in Files (ORG-01).
         INFOPLIST_KEY_UIFileSharingEnabled: YES
+        # M7: the study timer's Live Activity (LRN-09).
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         # Permission prompts; translated in Resources/InfoPlist.xcstrings.
         INFOPLIST_KEY_NSCameraUsageDescription: "Inkstead uses the camera to take photos for your pages and to read the pairing code shown on your other device."
