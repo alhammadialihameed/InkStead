@@ -128,6 +128,8 @@ export interface InkLibrary {
   importArchive(zipPath: string, parent: string): ImportReport;
   /** A folder (an Obsidian vault) as a copy into a new folder in parent. */
   importFolder(sourcePath: string, parent: string): ImportReport;
+  /** An Evernote `.enex` or a OneNote `.mht` as a new folder of notes. */
+  importAppExport(path: string, parent: string): ImportReport;
   openNote(path: string): InkNote;
   /** Reading view HTML for a note's text; links resolve in this library (block ids hidden). */
   markdownHtml(text: string, notePath: string): string;
@@ -1019,8 +1021,11 @@ export const svgToPng: (svg: string, scale: number) => Uint8Array;
 export type ExportFormat = 'pdf' | 'png' | 'markdown' | 'zip';
 /** What an item of this kind can be exported as, in menu order. */
 export const exportFormats: (kind: ItemKind) => ExportFormat[];
-export type ImportSource = 'inkstead' | 'obsidian' | 'folder';
-export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSettings' | 'trash' | 'unresolvedLink';
+export type ImportSource = 'inkstead' | 'obsidian' | 'folder' | 'evernote' | 'onenote';
+export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSettings' | 'trash' | 'unresolvedLink'
+  | 'encryptedText' | 'missingAttachment' | 'unsupported' | 'appLink';
+/** `evernote` for `.enex`, `onenote` for `.mht` and `.mhtml`. */
+export const appExportSource: (name: string) => ImportSource | undefined;
 
 export interface ImportIssue {
   kind: ImportIssueKind;

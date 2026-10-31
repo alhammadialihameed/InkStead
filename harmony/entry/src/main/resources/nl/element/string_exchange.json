@@ -159,6 +159,70 @@
     {
       "name": "ex_finding_plugins_detail",
       "value": "%s. Hun blokken worden als gewone tekst of code getoond."
+    },
+    {
+      "name": "ex_import_apps",
+      "value": "Uit een andere app"
+    },
+    {
+      "name": "ex_import_evernote_hint",
+      "value": "Exporteer een notitieboek als .enex"
+    },
+    {
+      "name": "ex_import_onenote_hint",
+      "value": "Sla een pagina op als webpagina in één bestand (.mht)"
+    },
+    {
+      "name": "ex_import_niman_hint",
+      "value": "Kies de map met Markdown-notities"
+    },
+    {
+      "name": "ex_import_noteful_hint",
+      "value": "Exporteer notitieboeken als PDF"
+    },
+    {
+      "name": "ex_import_starnote_hint",
+      "value": "Exporteer notities als PDF"
+    },
+    {
+      "name": "ex_report_from_evernote",
+      "value": "Uit Evernote geïmporteerd in de map %s."
+    },
+    {
+      "name": "ex_report_from_onenote",
+      "value": "Uit OneNote geïmporteerd in de map %s."
+    },
+    {
+      "name": "ex_finding_encrypted_text",
+      "value": "Versleutelde tekst weggelaten: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_text_detail",
+      "value": "Ontsleutel de tekst in Evernote en exporteer de notitie opnieuw om hem mee te nemen."
+    },
+    {
+      "name": "ex_finding_missing",
+      "value": "Afbeeldingen of bestanden die in de export ontbreken: %d"
+    },
+    {
+      "name": "ex_finding_missing_detail",
+      "value": "De notitie toonde ze, maar ze zaten niet in de export."
+    },
+    {
+      "name": "ex_finding_unsupported",
+      "value": "Ingesloten inhoud weggelaten: %d"
+    },
+    {
+      "name": "ex_finding_unsupported_detail",
+      "value": "Frames en ingesloten objecten komen niet mee. De rest van de notitie wel."
+    },
+    {
+      "name": "ex_finding_app_links",
+      "value": "Links naar notities buiten de export: %d"
+    },
+    {
+      "name": "ex_finding_app_links_detail",
+      "value": "Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen."
     }
   ]
 }

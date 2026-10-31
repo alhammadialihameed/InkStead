@@ -56,6 +56,10 @@ pub enum ImportSource {
     Obsidian,
     /// Any other `.zip` or folder.
     Folder,
+    /// An Evernote export (`.enex`), one notebook per file.
+    Evernote,
+    /// A OneNote page or section saved as a web page (`.mht`).
+    OneNote,
 }
 
 /// Why something was not taken over.
@@ -75,6 +79,16 @@ pub enum ImportIssueKind {
     Trash,
     /// A link whose target is not in the import.
     UnresolvedLink,
+    /// Encrypted text in a note (Evernote's `en-crypt`); left out.
+    EncryptedText,
+    /// A picture or file that a note shows but the export does not hold.
+    MissingAttachment,
+    /// Content Inkstead does not show (an embedded object or frame); the
+    /// detail names it.
+    Unsupported,
+    /// A link to a note in the other app that is not in this export; its
+    /// text is kept.
+    AppLink,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,7 +123,7 @@ pub struct ImportReport {
 }
 
 impl ImportReport {
-    fn new(source: ImportSource) -> Self {
+    pub(super) fn new(source: ImportSource) -> Self {
         ImportReport {
             source,
             folder: String::new(),
@@ -125,7 +139,7 @@ impl ImportReport {
         }
     }
 
-    fn issue(&mut self, kind: ImportIssueKind, path: &str, detail: &str) {
+    pub(super) fn issue(&mut self, kind: ImportIssueKind, path: &str, detail: &str) {
         self.issue_count += 1;
         if kind == ImportIssueKind::UnresolvedLink {
             self.unresolved_links += 1;
@@ -141,7 +155,7 @@ impl ImportReport {
 }
 
 /// Removes the staging folder when the import ends, however it ends.
-struct Staging(PathBuf);
+pub(super) struct Staging(pub(super) PathBuf);
 
 impl Drop for Staging {
     fn drop(&mut self) {
@@ -203,7 +217,7 @@ impl Library {
         self.finish_import(&top, &name, parent, report)
     }
 
-    fn staging(&self) -> Result<Staging> {
+    pub(super) fn staging(&self) -> Result<Staging> {
         let tmp = self.root().join(INKSTEAD_DIR).join(IMPORT_TMP);
         let dir = tmp.join(crate::util::hex(&crate::sync::crypto::random::<8>()));
         fs::create_dir_all(&dir).at(&dir)?;
@@ -212,7 +226,7 @@ impl Library {
 
     /// Checks and fixes the unpacked folder `top`, then moves it to
     /// `<parent>/<name>` (" (2)" when taken) and reads it into the library.
-    fn finish_import(
+    pub(super) fn finish_import(
         &self,
         top: &Path,
         name: &str,

@@ -2874,6 +2874,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     throw new Error('Import needs the core');
   }
 
+  importAppExport(path: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
+  }
+
   trashItem(path: string): TrashEntry {
     return this.tree.trashItem(path);
   }

@@ -9,8 +9,8 @@ import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
 import { errorText } from '../core/CoreBridge';
-import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges } from '../core/ExchangeBridge';
-import { freshCacheDir, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
+import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
+import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -436,6 +436,25 @@ export struct LibraryView {
         MenuItem({ content: $r('app.string.ex_import_zip') })
           .onClick(() => this.importFromZip())
           .id('importZip')
+        if (this.importsAppExports()) {
+          MenuItemGroup({ header: $r('app.string.ex_import_apps') }) {
+            MenuItem({ content: 'Evernote', labelInfo: $r('app.string.ex_import_evernote_hint') })
+              .onClick(() => this.importAppExport(['.enex']))
+              .id('importEvernote')
+            MenuItem({ content: 'OneNote', labelInfo: $r('app.string.ex_import_onenote_hint') })
+              .onClick(() => this.importAppExport(['.mht', '.mhtml']))
+              .id('importOneNote')
+            MenuItem({ content: 'Niman', labelInfo: $r('app.string.ex_import_niman_hint') })
+              .onClick(() => this.importFromFolder())
+              .id('importNiman')
+            MenuItem({ content: 'Noteful', labelInfo: $r('app.string.ex_import_noteful_hint') })
+              .onClick(() => this.importFiles(['.pdf']))
+              .id('importNoteful')
+            MenuItem({ content: 'StarNote', labelInfo: $r('app.string.ex_import_starnote_hint') })
+              .onClick(() => this.importFiles(['.pdf']))
+              .id('importStarNote')
+          }
+        }
         MenuItem({ content: this.folderPath.length === 0 ? $r('app.string.ex_export_library') : $r('app.string.ex_export_folder') })
           .onClick(() => this.exportItem(this.folderPath, 'zip'))
           .id('exportFolder')
@@ -784,11 +803,12 @@ export struct LibraryView {
   }
 
   /** ORG-15 single files: copies each picked file into the app cache, then into this folder. */
-  private importFiles(): void {
+  /** `suffixes` narrows the picker, for example to the PDF exports of Noteful and StarNote. */
+  private importFiles(suffixes?: string[]): void {
     const context = getContext(this) as common.UIAbilityContext;
     const options = new picker.DocumentSelectOptions();
     options.maxSelectNumber = 20;
-    options.fileSuffixFilters = IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES);
+    options.fileSuffixFilters = suffixes ?? IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES);
     const documentPicker = new picker.DocumentViewPicker(context);
     documentPicker.select(options).then((uris: string[]) => {
       let imported = 0;
@@ -846,6 +866,10 @@ export struct LibraryView {
 
   // M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16)
 
+  private importsAppExports(): boolean {
+    return libraryImportsAppExports(this.api().raw());
+  }
+
   private exchanges(): boolean {
     return libraryExchanges(this.api().raw());
   }
@@ -885,6 +909,22 @@ export struct LibraryView {
     }).catch((e: Error) => {
       removeDir(dir);
       this.fail('importArchive', e);
+    });
+  }
+
+  /** An Evernote `.enex` or a OneNote `.mht` (ORG-19). */
+  private importAppExport(suffixes: string[]): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickFile(context, dir, suffixes).then((file: string | undefined) => {
+      if (file !== undefined) {
+        this.runImport(dir, () => this.api().raw().importAppExport(file, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importAppExport', e);
     });
   }
 
@@ -934,7 +974,8 @@ export struct LibraryView {
     importFindings(report).forEach((f: ImportFinding) => {
       lines.push('');
       const title = findingTitle(f);
-      lines.push(f.count > 0 && (f.id === 'links' || f.id === 'unsafe' || f.id === 'encrypted' || f.id === 'unreadable') ?
+      lines.push(f.count > 0 && (f.id === 'links' || f.id === 'unsafe' || f.id === 'encrypted' || f.id === 'unreadable' ||
+        f.id === 'encryptedText' || f.id === 'missing' || f.id === 'unsupported' || f.id === 'appLinks') ?
         res.getStringSync(title.id, f.count) : res.getStringSync(title.id));
       f.entries.forEach((e: string) => lines.push(`  ${e}`));
     });

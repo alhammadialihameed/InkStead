@@ -75,6 +75,8 @@ struct FolderScreen: View {
     @State private var renameText = ""
     @State private var moving: LibraryEntry?
     @State private var importing = false
+    /// The picker shows only PDFs: an export of Noteful or StarNote.
+    @State private var importingPDF = false
     @State private var savingWebPage = false
     @State private var savedWebPage: LibraryEntry?
     @State private var dropTarget: String?
@@ -99,6 +101,41 @@ struct FolderScreen: View {
         [GridItem(.adaptive(minimum: sizeClass == .compact ? 104 : 132, maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
     }
 
+    /// Import from other note apps (ORG-19), each with what to export
+    /// there first.
+    private var fromAnotherApp: some View {
+        Menu {
+            Button { exchange.pick(.evernote, into: path) } label: {
+                Text(verbatim: "Evernote")
+                Text("Export a notebook as .enex")
+            }
+            .accessibilityIdentifier("import.evernote")
+            Button { exchange.pick(.onenote, into: path) } label: {
+                Text(verbatim: "OneNote")
+                Text("Save a page as a single file web page (.mht)")
+            }
+            .accessibilityIdentifier("import.onenote")
+            Button { exchange.pick(.niman, into: path) } label: {
+                Text(verbatim: "Niman")
+                Text("Pick its folder of Markdown notes")
+            }
+            .accessibilityIdentifier("import.niman")
+            Button { importingPDF = true; importing = true } label: {
+                Text(verbatim: "Noteful")
+                Text("Export notebooks as PDF")
+            }
+            .accessibilityIdentifier("import.noteful")
+            Button { importingPDF = true; importing = true } label: {
+                Text(verbatim: "StarNote")
+                Text("Export notes as PDF")
+            }
+            .accessibilityIdentifier("import.starnote")
+        } label: {
+            Label("From another app", systemImage: "arrow.down.app")
+        }
+        .accessibilityIdentifier("import.apps")
+    }
+
     var body: some View {
         content
             .background(colors.surface)
@@ -109,7 +146,9 @@ struct FolderScreen: View {
                 await load()
             }
             .onChange(of: options) { _, new in new.save(for: path) }
-            .onChange(of: importing) { _, on in if on { pickerIsExchange = false } }
+            .onChange(of: importing) { _, on in
+                if on { pickerIsExchange = false } else { importingPDF = false }
+            }
             .onChange(of: exchange.picking) { _, kind in if kind != nil { pickerIsExchange = true } }
             .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
                 if path.isEmpty { recentActivity += 1 }
@@ -121,7 +160,7 @@ struct FolderScreen: View {
                     get: { importing || exchange.picking != nil },
                     set: { if !$0 { importing = false; exchange.picking = nil } }
                 ),
-                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? ImportTypes.all,
+                allowedContentTypes: exchange.picking.map(ExchangeController.contentTypes) ?? (importingPDF ? [.pdf] : ImportTypes.all),
                 allowsMultipleSelection: exchange.picking == nil
             ) { result in
                 guard case .success(let urls) = result else { return }
@@ -315,6 +354,7 @@ struct FolderScreen: View {
                         .accessibilityIdentifier("import.vault")
                     Button { exchange.pick(.archive, into: path) } label: { Label(".zip archive…", systemImage: "doc.zipper") }
                         .accessibilityIdentifier("import.zip")
+                    fromAnotherApp
                     Divider()
                     Button { exchange.export(path, as: .zip, store: store) } label: {
                         if path.isEmpty {

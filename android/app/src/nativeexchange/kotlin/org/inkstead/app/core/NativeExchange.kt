@@ -27,6 +27,9 @@ object NativeExchange : ExchangeSupport {
 
     override fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport =
         lib(library).importFolder(sourcePath, parent).app()
+
+    override fun importAppExport(library: InkLibraryHandle, path: String, parent: String): ImportReport =
+        lib(library).importAppExport(path, parent).app()
 }
 
 private fun ExportFormat.ffi(): FfiFormat = when (this) {
@@ -41,6 +44,8 @@ private fun FfiReport.app() = ImportReport(
         FfiSource.INKSTEAD -> ImportSource.Inkstead
         FfiSource.OBSIDIAN -> ImportSource.Obsidian
         FfiSource.FOLDER -> ImportSource.Folder
+        FfiSource.EVERNOTE -> ImportSource.Evernote
+        FfiSource.ONE_NOTE -> ImportSource.OneNote
     },
     folder = folder,
     notes = notes.toInt(),
@@ -57,6 +62,10 @@ private fun FfiReport.app() = ImportReport(
                 FfiIssueKind.APP_SETTINGS -> ImportIssueKind.AppSettings
                 FfiIssueKind.TRASH -> ImportIssueKind.Trash
                 FfiIssueKind.UNRESOLVED_LINK -> ImportIssueKind.UnresolvedLink
+                FfiIssueKind.ENCRYPTED_TEXT -> ImportIssueKind.EncryptedText
+                FfiIssueKind.MISSING_ATTACHMENT -> ImportIssueKind.MissingAttachment
+                FfiIssueKind.UNSUPPORTED -> ImportIssueKind.Unsupported
+                FfiIssueKind.APP_LINK -> ImportIssueKind.AppLink
             },
             path = issue.path,
             detail = issue.detail,

@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -222,6 +223,7 @@ fun LibraryScreen(
             onFolder = onFolder,
             onView = ::setView,
             onImport = startImport,
+            onImportPdf = { importer.launch(arrayOf("application/pdf")) },
             exchange = exchange,
             onNew = { kind ->
                 dialog = when (kind) {
@@ -366,6 +368,7 @@ private fun FolderToolbar(
     onFolder: (String) -> Unit,
     onView: (FolderView) -> Unit,
     onImport: () -> Unit,
+    onImportPdf: () -> Unit = onImport,
     exchange: Exchange? = null,
     onNew: (ItemKind) -> Unit,
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
@@ -417,6 +420,7 @@ private fun FolderToolbar(
                         expanded = importMenu,
                         onDismiss = { importMenu = false },
                         onFiles = onImport,
+                        onPdf = onImportPdf,
                         exchange = exchange,
                     )
                 }
@@ -460,9 +464,12 @@ private fun FolderToolbar(
     }
 }
 
-/** Import from files, a vault or a .zip, and the folder (or the library) as a .zip. */
+/**
+ * Import from files, a vault or a .zip, from other note apps (ORG-19), and the folder (or the
+ * library) as a .zip.
+ */
 @Composable
-private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit, onFiles: () -> Unit, exchange: Exchange) {
+private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit, onFiles: () -> Unit, onPdf: () -> Unit, exchange: Exchange) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("importMenu")) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.ex_import_files)) },
@@ -483,6 +490,18 @@ private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit,
             modifier = Modifier.testTag("importZip"),
         )
         HorizontalDivider()
+        Text(
+            stringResource(R.string.ex_import_apps),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalInkColors.current.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        )
+        AppImportItem("Evernote", R.string.ex_import_evernote_hint, "importEvernote") { onDismiss(); exchange.importAppExport(folder) }
+        AppImportItem("OneNote", R.string.ex_import_onenote_hint, "importOneNote") { onDismiss(); exchange.importAppExport(folder) }
+        AppImportItem("Niman", R.string.ex_import_niman_hint, "importNiman") { onDismiss(); exchange.importVault(folder) }
+        AppImportItem("Noteful", R.string.ex_import_noteful_hint, "importNoteful") { onDismiss(); onPdf() }
+        AppImportItem("StarNote", R.string.ex_import_starnote_hint, "importStarNote") { onDismiss(); onPdf() }
+        HorizontalDivider()
         DropdownMenuItem(
             text = { Text(stringResource(if (folder.isEmpty()) R.string.ex_export_library else R.string.ex_export_folder)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
@@ -490,6 +509,21 @@ private fun ImportMenu(folder: String, expanded: Boolean, onDismiss: () -> Unit,
             modifier = Modifier.testTag("exportFolder"),
         )
     }
+}
+
+/** One app in the Import menu: its name, and what to export there first. */
+@Composable
+private fun AppImportItem(app: String, @StringRes hint: Int, tag: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(app)
+                Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted)
+            }
+        },
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+    )
 }
 
 /** All notes › School › Lab notes. Each part opens that folder. */

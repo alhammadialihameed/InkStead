@@ -218,6 +218,12 @@ export struct ImportReportView {
     if (this.report.source === 'inkstead') {
       return $r('app.string.ex_report_from_inkstead', this.report.folder);
     }
+    if (this.report.source === 'evernote') {
+      return $r('app.string.ex_report_from_evernote', this.report.folder);
+    }
+    if (this.report.source === 'onenote') {
+      return $r('app.string.ex_report_from_onenote', this.report.folder);
+    }
     return $r('app.string.ex_report_from_folder', this.report.folder);
   }
 
@@ -247,6 +253,14 @@ export struct ImportReportView {
         return $r('app.string.ex_finding_settings_detail');
       case 'trash':
         return $r('app.string.ex_finding_trash_detail');
+      case 'encryptedText':
+        return $r('app.string.ex_finding_encrypted_text_detail');
+      case 'missing':
+        return $r('app.string.ex_finding_missing_detail');
+      case 'unsupported':
+        return $r('app.string.ex_finding_unsupported_detail');
+      case 'appLinks':
+        return $r('app.string.ex_finding_app_links_detail');
       default:
         return $r('app.string.ex_finding_plugins_detail', this.report.plugins.join(', '));
     }
@@ -272,6 +286,14 @@ export function findingTitle(f: ImportFinding): Resource {
       return $r('app.string.ex_finding_settings');
     case 'trash':
       return $r('app.string.ex_finding_trash');
+    case 'encryptedText':
+      return $r('app.string.ex_finding_encrypted_text', f.count);
+    case 'missing':
+      return $r('app.string.ex_finding_missing', f.count);
+    case 'unsupported':
+      return $r('app.string.ex_finding_unsupported', f.count);
+    case 'appLinks':
+      return $r('app.string.ex_finding_app_links', f.count);
     default:
       return $r('app.string.ex_finding_plugins');
   }

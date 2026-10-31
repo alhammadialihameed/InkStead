@@ -11,6 +11,9 @@ import UniformTypeIdentifiers
 final class ExchangeController {
     enum Picking: Identifiable {
         case archive, vault
+        /// Exports of other note apps (ORG-19): an Evernote `.enex`, a
+        /// OneNote `.mht`, Niman's folder of Markdown notes.
+        case evernote, onenote, niman
         var id: Self { self }
     }
 
@@ -25,7 +28,14 @@ final class ExchangeController {
     private var pending = Picking.archive
 
     static func contentTypes(_ kind: Picking) -> [UTType] {
-        kind == .vault ? [.folder] : [.zip]
+        switch kind {
+        case .vault, .niman: [.folder]
+        case .archive: [.zip]
+        // The type the system gives the extension; without an app that
+        // declares it, a dynamic type that the picker matches by extension.
+        case .evernote: ["enex"].compactMap { UTType(filenameExtension: $0) }
+        case .onenote: ["mht", "mhtml"].compactMap { UTType(filenameExtension: $0) }
+        }
     }
 
     func pick(_ kind: Picking, into folder: String) {
@@ -68,9 +78,11 @@ final class ExchangeController {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 do {
                     let path = url.path(percentEncoded: false)
-                    return .success(kind == .vault
-                        ? try backend.importFolder(at: path, into: parent)
-                        : try backend.importArchive(at: path, into: parent))
+                    switch kind {
+                    case .vault, .niman: return .success(try backend.importFolder(at: path, into: parent))
+                    case .archive: return .success(try backend.importArchive(at: path, into: parent))
+                    case .evernote, .onenote: return .success(try backend.importAppExport(at: path, into: parent))
+                    }
                 } catch {
                     return .failure(error)
                 }
@@ -260,6 +272,8 @@ struct ImportReportSheet: View {
         case .obsidian: return "Imported from an Obsidian vault into the folder \(folder)."
         case .inkstead: return "Imported from an Inkstead export into the folder \(folder)."
         case .folder: return "Imported into the folder \(folder)."
+        case .evernote: return "Imported from Evernote into the folder \(folder)."
+        case .onenote: return "Imported from OneNote into the folder \(folder)."
         }
     }
 
@@ -417,6 +431,46 @@ struct ImportFinding: Identifiable {
                 titleText: "Could not be read: \(n)", title: "Could not be read: \(n)",
                 detail: "The files may be damaged or still downloading.",
                 entries: unreadable.map(\.path)
+            ))
+        }
+        let encryptedText = issues(.encryptedText)
+        if !encryptedText.isEmpty {
+            let n = encryptedText.count
+            out.append(ImportFinding(
+                id: "encryptedText", icon: "lock",
+                titleText: "Encrypted text left out: \(n)", title: "Encrypted text left out: \(n)",
+                detail: "Decrypt the text in Evernote and export the note again to bring it over.",
+                entries: encryptedText.map(\.path)
+            ))
+        }
+        let missing = issues(.missingAttachment)
+        if !missing.isEmpty {
+            let n = missing.count
+            out.append(ImportFinding(
+                id: "missing", icon: "photo.badge.exclamationmark",
+                titleText: "Pictures or files missing from the export: \(n)", title: "Pictures or files missing from the export: \(n)",
+                detail: "The note showed them, but the export did not contain them.",
+                entries: missing.map(\.path)
+            ))
+        }
+        let unsupported = issues(.unsupported)
+        if !unsupported.isEmpty {
+            let n = unsupported.count
+            out.append(ImportFinding(
+                id: "unsupported", icon: "square.dashed",
+                titleText: "Embedded content left out: \(n)", title: "Embedded content left out: \(n)",
+                detail: "Frames and embedded objects do not come over. The rest of the note does.",
+                entries: unsupported.map { "\($0.path): \($0.detail)" }
+            ))
+        }
+        let appLinks = issues(.appLink)
+        if !appLinks.isEmpty {
+            let n = appLinks.count
+            out.append(ImportFinding(
+                id: "appLinks", icon: "link",
+                titleText: "Links to notes outside the export: \(n)", title: "Links to notes outside the export: \(n)",
+                detail: "They still open the other app. Export those notes too to link them here.",
+                entries: appLinks.map { "\($0.path): \($0.detail)" }
             ))
         }
         if !issues(.appSettings).isEmpty {

@@ -42,4 +42,21 @@
     <string name="ex_finding_trash_detail">تبقى الملاحظات التي حذفتها في Obsidian محذوفة.</string>
     <string name="ex_finding_plugins">إضافات لا يشغّلها Inkstead</string>
     <string name="ex_finding_plugins_detail">‏%1$s. تظهر كتلها كنص عادي أو كرمز.</string>
+    <!-- ORG-19: other note apps. -->
+    <string name="ex_import_apps">من تطبيق آخر</string>
+    <string name="ex_import_evernote_hint">صدّر دفترًا بصيغة ‎.enex</string>
+    <string name="ex_import_onenote_hint">احفظ صفحة كصفحة ويب بملف واحد (‎.mht)</string>
+    <string name="ex_import_niman_hint">اختر مجلد ملاحظات Markdown</string>
+    <string name="ex_import_noteful_hint">صدّر الدفاتر بصيغة PDF</string>
+    <string name="ex_import_starnote_hint">صدّر الملاحظات بصيغة PDF</string>
+    <string name="ex_report_from_evernote">استُورد من Evernote إلى المجلد %1$s.</string>
+    <string name="ex_report_from_onenote">استُورد من OneNote إلى المجلد %1$s.</string>
+    <string name="ex_finding_encrypted_text">نص مشفّر لم يُستورد: %1$d</string>
+    <string name="ex_finding_encrypted_text_detail">فُكّ تشفير النص في Evernote ثم صدّر الملاحظة من جديد لنقله.</string>
+    <string name="ex_finding_missing">صور أو ملفات غير موجودة في التصدير: %1$d</string>
+    <string name="ex_finding_missing_detail">كانت الملاحظة تعرضها، لكن التصدير لم يتضمنها.</string>
+    <string name="ex_finding_unsupported">محتوى مضمَّن لم يُستورد: %1$d</string>
+    <string name="ex_finding_unsupported_detail">الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل.</string>
+    <string name="ex_finding_app_links">روابط إلى ملاحظات خارج التصدير: %1$d</string>
+    <string name="ex_finding_app_links_detail">ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا.</string>
 </resources>
