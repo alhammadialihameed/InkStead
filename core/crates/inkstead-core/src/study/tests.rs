@@ -925,6 +925,35 @@ mod quizzes {
     }
 
     #[test]
+    fn deck_quizzes_leave_out_occlusion_cards() {
+        let (_d, _a, lib) = lib();
+        deck(&lib);
+        write(
+            &lib,
+            "",
+            "Heart",
+            "#flashcards/history\n\n![[_media/heart-e5f6.png]]\n```inkstead-occlusion\nmode: hide-all-guess-one\nmasks:\n  - { id: 1, shape: rect, box: [0.12, 0.30, 0.20, 0.06], label: \"Left atrium\" }\n```\n",
+        );
+        let quiz = lib
+            .quiz_from_deck(
+                "history",
+                &QuizOptions {
+                    seed: 5,
+                    count: 50,
+                    kinds: vec![CHOICE.into(), TYPE.into(), MATCH.into()],
+                    ..QuizOptions::default()
+                },
+                NOW,
+            )
+            .unwrap();
+        for q in &quiz.questions {
+            assert!(!q.prompt.contains("heart-e5f6"), "{q:?}");
+            assert!(q.right.iter().all(|r| !r.is_empty()), "{q:?}");
+            assert!(q.kind != TYPE || !q.accepted.is_empty(), "{q:?}");
+        }
+    }
+
+    #[test]
     fn results_and_reviews() {
         let (_d, _a, lib) = lib();
         deck(&lib);
