@@ -366,6 +366,30 @@ ORG-12. Format: [version-history.md](../docs/formats/version-history.md). Versio
 
 HarmonyOS: the same calls in camelCase, with string values for the enums (`'before-change'`, `'added'`, ...). See `crates/inkstead-ohos/index.d.ts`.
 
+## API added in M8 (real-time collaboration)
+
+SYN-24 to SYN-26. Design and protocol additions: [collaboration.md](../docs/collaboration.md). A shared library is a library whose space has more than one person; its edits travel like those of one person's devices, so open notes and pages get other people's changes through `take_remote_edits` and `take_remote_change` as before. Needs sync with a server. `ChangeKind` gains `presence` (read `peers`) and `members` (read `members` and `join_requests`).
+
+Records and enums: `MemberRole` (`owner`, `admin`, `editor`, `reader`), `Member` (`person_id`, `name`, `color` ARGB, `role`, `this_person`, `online`), `Invite` (`id`, `link`, `role`, `expires_ms`, `max_uses`, `uses`, `confirm`), `JoinRequest` (`id`, `name`, `platform`, `role`, `confirm_code`, `created_ms`), `InviteLink` (`server_url`, `library_name`), `LibraryFolder` (`path`, `id`, `name`), `Peer` (`person_id`, `name`, `color`, `item`, `page`, `cursor`, `pointer`, `tool`, `stroke`, `last_seen_ms`), `CursorRange` (`anchor`, `head`, UTF-16), `PagePoint` (`x`, `y`, page coordinates), `LiveStroke` (`color`, `width`, `points` as x, y, pressure). Object `InviteJoin` with `confirm_code()`, `library_name()`, `role()`, `wait(timeout_ms)` and `cancel()`.
+
+| Call | What it does |
+|---|---|
+| `create_invite(role, confirm, valid_hours, max_uses)`, `invites()`, `revoke_invite(id)` | Invites with a link `inkstead://join?v=1&s=…&k=…&n=…`. Owners and admins. Blocking. |
+| `join_requests()`, `check_join_requests()`, `answer_join_request(id, accept)` | Who asks to join, with the 6-digit code both screens show. Requests are looked for every 10 s while an invite is open. |
+| `start_invite_join(link, target_dir, app_data_dir, person_name, device_name, platform)` | Opens a link: a new person for that library and a request. Then `InviteJoin.wait` until the library is in `target_dir`. Blocking. |
+| `parse_invite_link(link)`, `libraries_in(dir)` | Whether a link is an invite; the libraries in the app's folder of shared libraries. |
+| `members()`, `my_role()`, `refresh_members()`, `is_shared()` | The people, checked from the signed membership log and their signed device lists. |
+| `set_member_role(person_id, role)`, `remove_member(person_id)` | Removing someone gives everyone else a new library key. Blocking. |
+| `display_name()`, `set_display_name(name)` | The name others see. |
+| `share_item(path, target_dir, person_name)` | Makes a new library from a folder or note, on the same server, and moves the item to the trash. Blocking. |
+| `presence_view(item, page)`, `presence_cursor(range)`, `presence_pointer(point, tool)` | What this device shows; the core rates and sends it. |
+| `presence_stroke_begin(color, width)`, `presence_stroke_points(points)`, `presence_stroke_end()` | A stroke in progress, every sample may be passed. |
+| `presence_leave()`, `set_presence_visible(visible)`, `peers()` | Leaving; "Show my presence"; the other people here now. |
+
+Tests: `tests/collab.rs` starts the real server: two people type into the same note at the same time and end with the same text; cursors and strokes in progress reach the other person; a reader's changes stay on the reader's device; a removed person neither gets nor sends changes after the key rotation; sharing a folder makes a library of it.
+
+HarmonyOS: the same calls in camelCase; the blocking ones return Promises. See `crates/inkstead-ohos/index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
