@@ -23,6 +23,7 @@ mod audio;
 mod backup;
 mod canvas;
 mod document;
+mod encryption;
 mod exchange;
 mod history;
 mod import;

@@ -12,6 +12,7 @@ mod audio;
 mod backup;
 mod canvas;
 mod document;
+mod encryption;
 mod exchange;
 mod history;
 mod import;
@@ -33,6 +34,7 @@ pub use ai::*;
 pub use audio::*;
 pub use canvas::*;
 pub use document::*;
+pub use encryption::*;
 pub use exchange::*;
 pub use history::*;
 pub use ink::*;
@@ -67,6 +69,15 @@ pub enum InksteadError {
     /// pairing or recovery).
     #[error("{detail}")]
     Sync { detail: String },
+    /// An encrypted note was opened while the library is locked (SYN-23).
+    #[error("{detail}")]
+    Locked { detail: String },
+    /// The password or recovery code for encrypted notes is wrong.
+    #[error("{detail}")]
+    WrongPassword { detail: String },
+    /// A new password for encrypted notes is too easy to guess.
+    #[error("{detail}")]
+    WeakPassword { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -82,6 +93,9 @@ impl From<core::Error> for InksteadError {
             core::Error::InvalidArgument(_) => InksteadError::InvalidArgument { detail },
             core::Error::Crdt { .. } | core::Error::Sync(_) => InksteadError::Sync { detail },
             core::Error::Index(_) => InksteadError::Io { detail },
+            core::Error::Locked => InksteadError::Locked { detail },
+            core::Error::WrongPassword => InksteadError::WrongPassword { detail },
+            core::Error::WeakPassword => InksteadError::WeakPassword { detail },
         }
     }
 }
