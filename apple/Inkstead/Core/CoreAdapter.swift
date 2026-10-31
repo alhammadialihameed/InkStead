@@ -324,7 +324,7 @@ extension LibraryEntry {
         self.init(
             path: item.path, name: item.name, kind: EntryKind(item.kind), parent: item.parent,
             modifiedMs: item.modifiedMs, createdMs: item.createdMs, size: item.size,
-            childCount: Int(item.childCount), notebookID: item.notebookId
+            childCount: Int(item.childCount), notebookID: item.notebookId, encrypted: item.encrypted
         )
     }
 }

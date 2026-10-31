@@ -129,7 +129,8 @@ final class StubLibraryBackend: LibraryBackend {
         return LibraryEntry(
             path: node.path, name: node.displayName, kind: node.kind, parent: LibraryPath.parent(node.path),
             modifiedMs: node.modifiedMs, createdMs: node.createdMs, size: size,
-            childCount: children, notebookID: node.notebook?.id
+            childCount: children, notebookID: node.notebook?.id,
+            encrypted: StubEncryptionState.shared.isEncrypted(node.path)
         )
     }
 
@@ -437,6 +438,7 @@ final class StubLibraryBackend: LibraryBackend {
         try locked {
             let node = try lookup(path)
             guard node.kind == .note else { throw StubError.invalid("not a note: \(path)") }
+            if StubEncryptionState.shared.isLockedNote(node.path) { throw StubEncryptionError.locked }
             return StubNoteBackend(node: node)
         }
     }

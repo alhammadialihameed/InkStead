@@ -183,6 +183,10 @@ extension LibraryStore {
         case .status:
             refreshSyncStatus()
         case .settings:
+            if event.path == "encryption" {
+                refreshEncryption()
+                return
+            }
             AppSettings.shared.pullSynced()
             settingsRevision += 1
         case .handoff:

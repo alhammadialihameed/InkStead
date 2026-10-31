@@ -93,6 +93,15 @@ final class LibraryStore {
     var remoteDocument: RemoteDocumentChange?
     /// Bumped when synced settings changed elsewhere (pen box, theme).
     var settingsRevision = 0
+
+    // Encryption (M8); the methods are in Encryption/LibraryStore+Encryption.swift.
+
+    /// The library's encryption state, refreshed on every encryption event.
+    var encryption = EncryptionInfo.off
+    /// A password screen over the library: choose, unlock, recover, or the new recovery code.
+    var encryptionPrompt: EncryptionPrompt?
+    /// An encryption change waiting for the person to confirm it.
+    var encryptionConfirm: EncryptionAction?
     /// The path of the item `presented` shows, for positions (SYN-11).
     var presentedPath: String?
     /// A page to open once the notebook editor is up (from "Continue").
@@ -160,6 +169,7 @@ final class LibraryStore {
                 }
             }
             isLoaded = true
+            refreshEncryption()
             attachIndex()
             startSync()
             repairRecordings()
@@ -247,6 +257,11 @@ final class LibraryStore {
         searchBoxes: [CGRect] = []
     ) {
         guard let backend else { return }
+        // An encrypted note opens only after unlocking (SYN-23).
+        if entry.encrypted, entry.kind == .note, !backend.encryptionInfo().isUnlocked {
+            encryptionPrompt = .unlock(then: .open(entry))
+            return
+        }
         if entry.kind != .folder {
             presentedOrigin = origin
             presentedPath = entry.path

@@ -28,6 +28,8 @@ struct LibraryEntry: Identifiable, Hashable {
     var childCount: Int
     /// Notebooks only, for opening them with `openNotebook(id:)`.
     var notebookID: String?
+    /// An encrypted note or folder (M8, SYN-23).
+    var encrypted = false
 
     var id: String { path }
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedMs) / 1000) }
@@ -262,9 +264,13 @@ enum LibraryPath {
         folder.isEmpty || path == folder || path.hasPrefix(folder + "/")
     }
 
-    /// The file stem: "Cells" for "Courses/Cells.md".
+    /// The file stem: "Cells" for "Courses/Cells.md", and for an encrypted
+    /// note's "Courses/Cells.md.age".
     static func stem(_ path: String) -> String {
         let name = lastComponent(path)
+        if name.lowercased().hasSuffix(".md.age"), name.count > 7 {
+            return String(name.dropLast(7))
+        }
         guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
         return String(name[..<dot])
     }
