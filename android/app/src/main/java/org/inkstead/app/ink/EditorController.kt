@@ -701,6 +701,18 @@ class EditorController(
         }
     }
 
+    /** The notebook's version history (ORG-12), when the core has it; null for a PDF's ink. */
+    val versionHistory: org.inkstead.app.history.VersionSource? by lazy {
+        org.inkstead.app.history.PageHistoryBridge.forNotebook(notebook)
+    }
+
+    /** A page was restored from version history: shows the change, on that page. */
+    fun pageRestored(pageId: String?) {
+        reloadPages()
+        pollRemote()
+        if (pageId != null && pageId != state.currentPage.id) goToPageId(pageId)
+    }
+
     /** Writes every open page now, for example when the app goes to the background. */
     fun saveAll() {
         openPages.keys.forEach { scheduleSave(it, now = true) }

@@ -41,7 +41,7 @@ object NativeHistory : HistoryFactory {
         override fun checkpointNote(path: String): Boolean = lib.checkpointNote(path)
     }
 
-    private fun FfiNoteVersion.toApp() = NoteVersion(
+    internal fun FfiNoteVersion.toApp() = NoteVersion(
         id = id,
         timeMs = timeMs,
         deviceName = deviceName,

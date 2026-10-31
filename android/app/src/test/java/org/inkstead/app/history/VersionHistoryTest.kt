@@ -73,4 +73,26 @@ class VersionHistoryTest {
         assertEquals(listOf("b"), spans.filter { it.kind == DiffKind.REMOVED }.map { it.text })
         assertEquals(listOf("x"), spans.filter { it.kind == DiffKind.ADDED }.map { it.text })
     }
+
+    @Test
+    fun noteSourceShowsTextOrChanges() {
+        val item = lib.createNote("", "Essay")
+        val note = lib.openNote(item.path)
+        note.setText("one two")
+        note.save()
+        val source = NoteVersionSource(history, item.path)
+        assertEquals(VersionSourceKind.NOTE, source.kind)
+        val version = source.versions().single()
+        assertEquals(VersionPart.Note, version.part)
+        assertEquals("one two", (source.content(version, changes = false) as VersionContent.Text).text)
+        assertTrue(source.content(version, changes = true) is VersionContent.Changes)
+    }
+
+    @Test
+    fun pageHistoryNeedsTheCore() {
+        assertNull(PageHistoryBridge.load(coreIsNative = false))
+        assertNull(PageHistoryBridge.load(className = "org.inkstead.app.history.Missing", coreIsNative = true))
+        assertEquals("p-1", VersionPart.Page("p-1", 0).pageId)
+        assertNull(VersionPart.Annotations.pageId)
+    }
 }

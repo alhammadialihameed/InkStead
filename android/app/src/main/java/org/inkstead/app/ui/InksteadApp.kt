@@ -728,6 +728,7 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
         onDispose {
             repository.removeDocumentListener(listener)
             controller?.close()
+            controller?.let { org.inkstead.app.history.PageHistoryBridge.checkpointLater(it.notebookHandle) }
             repository.changed()
         }
     }
