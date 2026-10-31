@@ -103,6 +103,8 @@ pub enum ChangeKind {
     Status,
     Settings,
     Handoff,
+    Presence,
+    Members,
 }
 
 #[napi(object)]
@@ -120,6 +122,8 @@ impl From<core::LibraryChange> for LibraryChange {
                 core::ChangeKind::Status => ChangeKind::Status,
                 core::ChangeKind::Settings => ChangeKind::Settings,
                 core::ChangeKind::Handoff => ChangeKind::Handoff,
+                core::ChangeKind::Presence => ChangeKind::Presence,
+                core::ChangeKind::Members => ChangeKind::Members,
             },
             path: c.path,
         }

@@ -167,6 +167,11 @@ pub enum ChangeKind {
     Settings,
     /// Another device has a newer position: read `handoff`.
     Handoff,
+    /// Someone else's presence changed: read `peers`.
+    Presence,
+    /// People, invites or join requests of a shared library changed: read
+    /// `members` and `join_requests`.
+    Members,
 }
 
 impl From<core::ChangeKind> for ChangeKind {
@@ -177,6 +182,8 @@ impl From<core::ChangeKind> for ChangeKind {
             core::ChangeKind::Status => ChangeKind::Status,
             core::ChangeKind::Settings => ChangeKind::Settings,
             core::ChangeKind::Handoff => ChangeKind::Handoff,
+            core::ChangeKind::Presence => ChangeKind::Presence,
+            core::ChangeKind::Members => ChangeKind::Members,
         }
     }
 }
