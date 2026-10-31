@@ -76,6 +76,7 @@ Document `study`, synced like every other document:
 - `meta` (map): `schema`.
 - `reviews` (array): one map per event, in the order they were added. Fields: `card`, `deck`, `t` (Unix ms), `kind`, `dev` (device id); for ratings also `rating` (1 Again, 2 Hard, 3 Good, 4 Easy), `elapsed` (days since the card's previous rating), `ms` (time on the card, at most 60,000), `due` (Unix ms, the due time worked out when the rating was given) and `n` (the card's number of ratings before this one); for `bury` `until` (Unix ms).
 - `presets` (map): preset name → JSON of the preset (below).
+- `quizResults` (array): one map per finished quiz (see [Quizzes](#quizzes)).
 
 `kind` is `learn` (a new or learning card), `review`, `relearn` (a forgotten card in its relearning steps), `manual` (due set by hand, as when a backlog is spread), `suspend`, `unsuspend`, `bury` or `reset`. Undo takes the event out of the array again.
 
@@ -90,6 +91,36 @@ Document `study`, synced like every other document:
 This is the only study file that cannot be rebuilt from the notes, so it belongs in every backup. A library opened with these files but without its log gets the history back from them.
 
 `.inkstead/study/fsrs.json`: the presets, `{"presets":{"Default":{"w":[…],"retention":0.9,"decks":[],…}}}`. Fields: `w` (the 21 FSRS-6 parameters, empty for the defaults), `retention` (0.70 to 0.97), `decks` (decks and their subdecks that use it), `newPerDay` (20), `reviewsPerDay` (200), `learningSteps` (minutes, `[1, 10]`), `relearningSteps` (`[10]`), `maxInterval` (days, 36,500), `order` (`reviews-first`, `mixed` or `new-first`), `buttons` (4 or 2), `autoTrain`, `trainedAt`, `trainedAtReviews`, `errorBefore` and `errorAfter` (prediction error in percent). `Default` applies to every deck no other preset lists.
+
+## Quizzes
+
+A quiz file is a note tagged `#quiz` (LRN-08):
+
+```markdown
+---
+tags: [quiz]
+quiz: { shuffle: true, timeLimit: 600 }
+---
+## Which organelle makes ATP?
+- [ ] Ribosome
+- [x] Mitochondrion
+- [ ] Golgi apparatus
+
+## What is the capital of Iraq?
+> Answer: Baghdad | بغداد
+```
+
+Each `##` heading is a question. A task list makes it multiple choice, `[x]` marking the right options; `> Answer:` (also `Antwoord:` and `الإجابة:`) makes it an open question, with accepted answers split at `|`. `timeLimit` is in seconds. Headings without options or an answer are skipped.
+
+A quiz from a deck takes its cards: multiple choice with three wrong answers from other cards of the deck, of the same kind where possible (years with years, numbers with numbers, short text with short text, pictures with pictures); true or false with the card's own answer or another one; typed or written answers; and mix and match with 4 to 6 pairs. A deck of fewer than 4 cards gets typed and true-or-false questions only. The choice of cards and the order come from a seed, so the same seed gives the same quiz on every platform.
+
+Typed and recognized answers are compared without case, accents, punctuation and extra spaces, with Arabic letters folded as in search. One letter off in a word of five letters or more is "almost right".
+
+Generated questions (opt-in, with an AI engine, Q-LRN-12) are saved as a draft, `Quizzes/<note> (draft).md`, with `draft: true` and a link to the note in `source`; only well-formed questions are kept.
+
+Finished quizzes go into the `quizResults` array of the study document and `.inkstead/study/quiz-results.jsonl`: `{"quiz":"Quizzes/Biology Ch3.md","t":"2026-10-25T09:40:00Z","score":8,"of":10,"wrong":["…"],"dev":"d_…"}`; a quiz from a deck is `deck:<deck>`. They change the schedule only with "Counts as review": Good for a right answer, Again for a wrong one.
+
+"Export as HTML" gives one file with the questions, the checking and the score, pictures inlined, nothing loaded from the internet.
 
 ## Scheduling
 
