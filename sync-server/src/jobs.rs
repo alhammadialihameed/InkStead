@@ -13,6 +13,10 @@ use crate::util::now_ms;
 /// Blobs neither uploaded nor reported live for this long are deleted.
 pub const BLOB_GRACE_MS: i64 = 7 * 24 * 3_600_000;
 
+/// Invites and join requests are kept this long after they expire or are
+/// answered.
+pub const INVITE_GRACE_MS: i64 = 7 * 24 * 3_600_000;
+
 pub fn spawn(state: Arc<AppState>) {
     let every = Duration::from_secs(state.cfg.maintenance_interval_secs.max(1));
     tokio::spawn(async move {
@@ -48,6 +52,11 @@ pub async fn run_maintenance(state: &AppState, now: i64) {
             }
         }
         Err(err) => tracing::error!("blob cleanup failed: {err}"),
+    }
+    match state.store.cleanup_invites(now - INVITE_GRACE_MS).await {
+        Ok(n) if n > 0 => tracing::info!(rows = n, "removed old invites and join requests"),
+        Ok(_) => {}
+        Err(err) => tracing::error!("invite cleanup failed: {err}"),
     }
     state.auth.cleanup();
     state.limiter.cleanup();

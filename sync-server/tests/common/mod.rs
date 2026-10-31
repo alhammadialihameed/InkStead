@@ -251,6 +251,18 @@ pub async fn register(
     device: &mut Device,
     invite: Option<&str>,
 ) -> (u16, Value) {
+    register_with(http, person, device, invite, None).await
+}
+
+/// [`register`] with a space invite id instead of, or besides, a server
+/// invite.
+pub async fn register_with(
+    http: &Http,
+    person: &mut Person,
+    device: &mut Device,
+    invite: Option<&str>,
+    space_invite: Option<&[u8]>,
+) -> (u16, Value) {
     let entry = person.device_entry(pb::DeviceAction::Add, device);
     let ch = challenge(http, &device.pk()).await;
     let url = "http://test";
@@ -265,6 +277,7 @@ pub async fn register(
             json!({
                 "identity_pk": b64(&person.id()),
                 "invite": invite,
+                "space_invite": space_invite.map(b64),
                 "device_entry": entry,
                 "challenge": b64(&ch),
                 "time_ms": 5,
