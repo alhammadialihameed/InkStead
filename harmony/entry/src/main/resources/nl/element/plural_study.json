@@ -79,6 +79,84 @@
       ]
     },
     {
+      "name": "study_made",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d gemaakt"
+        },
+        {
+          "quantity": "other",
+          "value": "%d gemaakt"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_made",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d kaart gemaakt"
+        },
+        {
+          "quantity": "other",
+          "value": "%d kaarten gemaakt"
+        }
+      ]
+    },
+    {
+      "name": "study_save_n",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d kaart bewaren"
+        },
+        {
+          "quantity": "other",
+          "value": "%d kaarten bewaren"
+        }
+      ]
+    },
+    {
+      "name": "study_occlusion_saved",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d afdekkaart bewaard"
+        },
+        {
+          "quantity": "other",
+          "value": "%d afdekkaarten bewaard"
+        }
+      ]
+    },
+    {
+      "name": "study_from_tape",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d afdekkaart maken van tape"
+        },
+        {
+          "quantity": "other",
+          "value": "%d afdekkaarten maken van tape"
+        }
+      ]
+    },
+    {
+      "name": "study_page_cards",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d kaart van deze pagina"
+        },
+        {
+          "quantity": "other",
+          "value": "%d kaarten van deze pagina"
+        }
+      ]
+    },
+    {
       "name": "study_seen",
       "value": [
         {

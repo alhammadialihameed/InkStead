@@ -377,6 +377,122 @@
       "value": "All done today"
     },
     {
+      "name": "study_make_flashcard",
+      "value": "Make flashcard"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "Occlusion card"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "New flashcard"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "Quick mode"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "Question, from your lasso"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "Lasso the question on the page"
+    },
+    {
+      "name": "study_answer",
+      "value": "Answer"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "Select on page"
+    },
+    {
+      "name": "study_type",
+      "value": "Type"
+    },
+    {
+      "name": "study_write",
+      "value": "Write"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "Lasso the answer on any page"
+    },
+    {
+      "name": "study_deck",
+      "value": "Deck"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "This notebook's deck"
+    },
+    {
+      "name": "study_direction",
+      "value": "Direction"
+    },
+    {
+      "name": "study_one_way",
+      "value": "One way"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "Next lasso is a question, then its answer"
+    },
+    {
+      "name": "study_save_card",
+      "value": "Save card"
+    },
+    {
+      "name": "study_save_two",
+      "value": "Save 2 cards"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "Lasso a question"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "Now lasso its answer"
+    },
+    {
+      "name": "study_saved",
+      "value": "Flashcard saved"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "Nothing selected"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "Drag over the parts to hide. Each shape is a card."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "Hide all, guess one"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "Hide one, guess one"
+    },
+    {
+      "name": "study_label",
+      "value": "Label (the answer)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "Update from source"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "Delete shape %s"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "Could not save the card"
+    },
+    {
       "name": "study_goal_done",
       "value": "%d of %d cards done"
     },
