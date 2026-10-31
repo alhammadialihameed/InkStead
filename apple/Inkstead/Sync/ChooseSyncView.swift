@@ -155,7 +155,7 @@ struct SyncSetupPoint: View {
 
 // MARK: - Own cloud
 
-/// "Use your Google Drive" or "Use your Dropbox" (SYN-29): what Inkstead may
+/// "Use your Google Drive", "Use your OneDrive" or "Use your Dropbox" (SYN-29): what Inkstead may
 /// do there, then sign-in in the system browser. On the first device this
 /// turns on sync and shows the recovery code; with sync already on, the
 /// cloud is added next to the other ways.

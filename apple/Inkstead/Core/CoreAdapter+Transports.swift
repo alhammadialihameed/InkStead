@@ -16,6 +16,7 @@ extension SyncTransport {
         case .server: self = .server
         case .lan: self = .lan
         case .googleDrive: self = .googleDrive
+        case .oneDrive: self = .oneDrive
         case .dropbox: self = .dropbox
         }
     }
@@ -25,6 +26,7 @@ extension CloudService {
     var core: InksteadCore.CloudProvider {
         switch self {
         case .googleDrive: .googleDrive
+        case .oneDrive: .oneDrive
         case .dropbox: .dropbox
         }
     }
