@@ -218,6 +218,23 @@ final class MarkdownEditorModel {
         afterChange()
     }
 
+    // MARK: Version history (M8)
+
+    /// Takes the note's text after a version was restored. The core made
+    /// the change and saved it.
+    func takeRestoredText() {
+        syncFromNote()
+        isDirty = false
+    }
+
+    /// Saves a version when the note closes, if it changed (ORG-12).
+    func checkpoint() {
+        let library = library, path = path
+        Task.detached(priority: .utility) {
+            _ = try? library.history?.checkpointNote(path)
+        }
+    }
+
     // MARK: Remote edits (M2b)
 
     /// Applies what other devices typed into this note, keeping the cursor
