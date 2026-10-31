@@ -116,7 +116,9 @@ panel is read-only.
 - [ ] WebDAV and Nextcloud backup
 - [ ] Free sync through OneDrive, and iCloud for Apple-only libraries
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
-- [ ] Version history per note
+- [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
+  with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
+  annotations are still to do.
 - [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors
 - [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19)
