@@ -539,6 +539,8 @@ fun transportLabel(transport: Transport, status: SyncStatus): String = when (tra
     Transport.Lan -> stringResource(R.string.lan_title)
     Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox ->
         TransportText.providerName(TransportText.providerOf(transport) ?: CloudProvider.GoogleDrive)
+    // A product name, the same in every language.
+    Transport.ICloud -> "iCloud"
 }
 
 @DrawableRes

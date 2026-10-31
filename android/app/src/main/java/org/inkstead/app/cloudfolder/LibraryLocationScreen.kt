@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.cloudfolder
+
+import android.net.Uri
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+
+/** What the folder picker was opened for. */
+private enum class Pick { Open, New, Again }
+
+/**
+ * Settings › Library location (M8, docs/cloud-folders.md): where the library is, opening or
+ * making a library in a folder another app syncs, its status, and going back to the library on
+ * this tablet. [onLibraryChanged] runs after another library was opened.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryLocationScreen(onBack: () -> Unit, onLibraryChanged: () -> Unit) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val location = CloudFolderSync.location
+    var pick by rememberSaveable { mutableStateOf<Pick?>(null) }
+    // The folder picked for Open or New, waiting for "Open this library?".
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickedFor by rememberSaveable { mutableStateOf<Pick?>(null) }
+    var name by rememberSaveable { mutableStateOf(CloudFolderText.DEFAULT_NAME) }
+    var busy by rememberSaveable { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = !busy) { onBack() }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val reason = pick
+        pick = null
+        if (uri == null || reason == null) return@rememberLauncherForActivityResult
+        if (reason == Pick.Again) {
+            scope.launch { runCatching { CloudFolderSync.pickAgain(uri) }.onFailure { Log.w("Inkstead", "Pick again failed", it) } }
+        } else {
+            failed = false
+            name = CloudFolderText.DEFAULT_NAME
+            picked = uri.toString()
+            pickedFor = reason
+        }
+    }
+
+    fun launch(reason: Pick) {
+        pick = reason
+        runCatching { picker.launch(null) }.onFailure { pick = null }
+    }
+
+    fun open(uri: String, reason: Pick) {
+        busy = true
+        failed = false
+        scope.launch {
+            runCatching { CloudFolderSync.open(Uri.parse(uri), if (reason == Pick.New) name else null) }
+                .onSuccess { onLibraryChanged() }
+                .onFailure {
+                    Log.w("Inkstead", "Opening a library in a folder failed", it)
+                    failed = true
+                }
+            busy = false
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.location_title), style = MaterialTheme.typography.titleLarge) },
+                navigationIcon = {
+                    IconButton(onClick = { if (!busy) onBack() }, modifier = Modifier.testTag("locationBack")) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.back))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ink.surface,
+                    titleContentColor = ink.onSurface,
+                    navigationIconContentColor = ink.onSurface,
+                ),
+            )
+        },
+        containerColor = ink.surface,
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+            ) {
+                SectionTitle(stringResource(R.string.location_your_library), top = false)
+                Card {
+                    Place(location)
+                    if (location != null) {
+                        HorizontalDivider(color = ink.outline)
+                        FolderStatus(location, onPickAgain = { launch(Pick.Again) })
+                    }
+                }
+
+                Spacer(Modifier.height(Spacing.s6))
+                Card {
+                    NavRow(R.drawable.ic_folder, stringResource(R.string.location_open_folder), enabled = !busy, tag = "locationOpen") { launch(Pick.Open) }
+                    HorizontalDivider(color = ink.outline)
+                    NavRow(R.drawable.ic_plus, stringResource(R.string.location_new_folder), enabled = !busy, tag = "locationNew") { launch(Pick.New) }
+                    if (location != null) {
+                        HorizontalDivider(color = ink.outline)
+                        NavRow(R.drawable.ic_device, stringResource(R.string.location_use_device), enabled = !busy, tag = "locationUseDevice") {
+                            busy = true
+                            scope.launch {
+                                runCatching { CloudFolderSync.useDeviceLibrary() }
+                                    .onSuccess { onLibraryChanged() }
+                                    .onFailure { Log.w("Inkstead", "Going back to the library on this device failed", it) }
+                                busy = false
+                            }
+                        }
+                    }
+                }
+                if (busy) {
+                    Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.accent)
+                        Text(
+                            stringResource(R.string.location_opening),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                            modifier = Modifier.padding(start = Spacing.s2),
+                        )
+                    }
+                }
+                if (failed) {
+                    Text(
+                        stringResource(R.string.location_open_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.danger,
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2).testTag("locationFailed"),
+                    )
+                }
+                Footer(stringResource(R.string.location_footer))
+                Footer(stringResource(R.string.location_footer_android))
+            }
+        }
+    }
+
+    val uri = picked
+    val reason = pickedFor
+    if (uri != null && reason != null) {
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            title = { Text(stringResource(R.string.location_confirm_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.location_confirm_text))
+                    if (reason == Pick.New) {
+                        Spacer(Modifier.height(Spacing.s4))
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.location_name_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            modifier = Modifier.fillMaxWidth().testTag("locationName"),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        picked = null
+                        open(uri, reason)
+                    },
+                    modifier = Modifier.testTag("confirm"),
+                ) { Text(stringResource(R.string.location_open), color = ink.accent) }
+            },
+            dismissButton = { TextButton(onClick = { picked = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+/** "On this tablet", or the folder's name with the app it belongs to below it. */
+@Composable
+private fun Place(location: LibraryLocation?) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag("locationPlace"),
+    ) {
+        Icon(
+            painterResource(if (location == null) R.drawable.ic_device else R.drawable.ic_folder),
+            contentDescription = null,
+            tint = ink.accent,
+            modifier = Modifier.size(22.dp),
+        )
+        Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
+            if (location == null) {
+                Text(stringResource(R.string.location_on_device), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            } else {
+                // Isolated, so a Latin folder name keeps its order in Arabic.
+                Text("⁨${location.name}⁩", style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                location.provider?.let {
+                    Text("⁨$it⁩", style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}
+
+/** The status line and Check now, or the lost access and Pick it again. */
+@Composable
+private fun FolderStatus(location: LibraryLocation, onPickAgain: () -> Unit) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val state = CloudFolderSync.state
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Icon(
+                painterResource(
+                    when (state) {
+                        FolderState.UpToDate -> R.drawable.ic_synced
+                        is FolderState.Waiting, is FolderState.Checking -> R.drawable.ic_syncing
+                        FolderState.Unreachable -> R.drawable.ic_alert
+                    },
+                ),
+                contentDescription = null,
+                tint = if (state == FolderState.Unreachable) ink.danger else ink.onSurfaceMuted,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                statusText(state, location.provider),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (state == FolderState.Unreachable) ink.danger else ink.onSurfaceMuted,
+                modifier = Modifier.padding(start = Spacing.s2).testTag("locationStatus"),
+            )
+        }
+        Spacer(Modifier.height(Spacing.s3))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state == FolderState.Unreachable) {
+                Button(
+                    onClick = onPickAgain,
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.testTag("locationPickAgain"),
+                ) { Text(stringResource(R.string.location_pick_again)) }
+            } else {
+                OutlinedButton(
+                    onClick = { scope.launch { CloudFolderSync.checkNow() } },
+                    enabled = !CloudFolderSync.checking,
+                    modifier = Modifier.testTag("locationCheckNow"),
+                ) { Text(stringResource(R.string.location_check_now), color = ink.accent) }
+                if (CloudFolderSync.checking) {
+                    CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp, color = ink.accent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun statusText(state: FolderState, provider: String?): String = when (state) {
+    FolderState.UpToDate -> stringResource(R.string.location_up_to_date)
+    is FolderState.Waiting -> {
+        val files = pluralStringResource(R.plurals.location_files, state.count, state.count)
+        if (provider != null) stringResource(R.string.location_waiting_from, files, "⁨$provider⁩") else stringResource(R.string.location_waiting, files)
+    }
+    is FolderState.Checking -> pluralStringResource(R.plurals.location_checking, state.count, state.count)
+    FolderState.Unreachable -> stringResource(R.string.location_unreachable)
+}
+
+@Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, top: Boolean = true) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(start = Spacing.s4, top = if (top) Spacing.s6 else 0.dp, bottom = Spacing.s2),
+    )
+}
+
+@Composable
+private fun Footer(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+    )
+}
+
+@Composable
+private fun NavRow(@DrawableRes icon: Int, title: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = Size.hitTarget)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
+            .testTag(tag),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f).padding(start = Spacing.s3))
+    }
+}

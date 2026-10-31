@@ -177,6 +177,19 @@ val hasEncryptionBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry libraries in cloud folders (M8, docs/cloud-folders.md).
+ * NativeCloudFolder then compiles; without it Settings has no Library location row
+ * (CloudFolderBridge.support is null).
+ */
+val hasCloudFolderBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("openLibraryInCloudFolder", "mirrorPlan", "mirrorDone", "rescan", "cloudFolderStatus").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -274,6 +287,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativeplain/kotlin"
             }
+            // NativeCloudFolder adapts the M8 cloud folder API (CloudFolderBridge loads it by name).
+            if (hasCloudFolderBindings) kotlin.directories += "src/nativecloudfolder/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

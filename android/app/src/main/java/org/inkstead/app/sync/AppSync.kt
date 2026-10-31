@@ -53,6 +53,8 @@ object AppSync {
         ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(app, repository))
         monitor?.stop()
         monitor = NetworkMonitor(app) { online -> repository.setOnline(online) }.also { it.start() }
+        // M8: a library in a cloud folder is mirrored while the app runs.
+        org.inkstead.app.cloudfolder.CloudFolderSync.attach(app, repository)
     }
 
     /**
@@ -103,6 +105,8 @@ object AppSync {
                 scope.launch { repository.prepare(firstTime = false) }
             }
             started = true
+            // M8: a library in a cloud folder is mirrored now and every minute in front.
+            org.inkstead.app.cloudfolder.CloudFolderSync.foreground()
             // M8: a scheduled backup that is due runs now (SYN-19), also when the app opens.
             scope.launch { runCatching { BackupRunner.runIfDue(app, repository, updateSchedule = true) } }
             autoLock?.cancel()
@@ -118,6 +122,7 @@ object AppSync {
 
         override fun onStop(owner: LifecycleOwner) {
             repository.pause()
+            org.inkstead.app.cloudfolder.CloudFolderSync.background()
             autoLock?.cancel()
             autoLock = null
             // "When you leave Inkstead" locks now; the other choices count from the last use.

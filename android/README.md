@@ -163,6 +163,10 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   redirect and its parameters, service types and TXT records) and `StubTransportsTest` (the
   stub's peer nearby, LAN on and off, signing in to a cloud, a cloud next to a server, joining
   through a cloud); `AppFrameTest` turns on Same Wi-Fi only and switches LAN off and on.
+- M8 libraries in cloud folders: `FolderMirrorTest` (a mirror run against a folder in memory:
+  pull, push, deletes and folders on both sides, keep both, a failing step, a folder that can't
+  be reached, the first copy into an empty working copy, status lines) and
+  `StubCloudFolderTest` (the stub's cloud folder library).
 - Compose UI (`app/src/androidTest`): `AppFrameTest` (frames, settings, turning on sync with the
   stub, recovery code, add a device, a new notebook opens
   the ink editor, a new note opens the Markdown editor, trash and restore, search finds a note,
@@ -339,6 +343,23 @@ can be tried without one.
   pruning after several days, and a refused password showing the server's message.
 - The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
   data.
+
+## Libraries in cloud folders (M8)
+
+Settings › Library location opens or makes a library in a folder picked with
+`ACTION_OPEN_DOCUMENT_TREE` (any provider that offers document trees: device storage, SD
+cards, Nextcloud and others), as in `docs/cloud-folders.md`, "Android". Android gives no path for
+such a folder, so the library lives in a working copy in `files/libraries/<name>`, opened with
+`openLibraryInCloudFolder`, and `FolderMirror` copies changes both ways through
+`SafFolderTree` (DocumentsContract): list the folder, `mirrorPlan`, each step with `mirrorDone`,
+then `rescan`. `CloudFolderSync` runs it when the library opens, when the app comes to the
+foreground, every 60 seconds in front, about 4 seconds after a change and on "Check now". The
+tree URI (with a persisted permission), the working copy and the names are kept in the
+`inkstead` preferences; on launch that library opens instead of the one on the device. "Use the
+library on this tablet" opens the device library again; nothing is copied or deleted. A lost
+permission shows "Inkstead can't reach this folder any more." with "Pick it again".
+`NativeCloudFolder` (`src/nativecloudfolder`) compiles only with bindings that have the API;
+without it Settings has no Library location row. The stub opens such libraries in memory.
 
 ## Encrypted notes (M8, SYN-23)
 
