@@ -85,6 +85,15 @@ pub struct LibraryItem {
     pub notebook_id: Option<String>,
     /// An encrypted note (`.md.age`) or folder (SYN-23).
     pub encrypted: bool,
+    /// M9: a folder's color, a palette name (`crate::looks::FOLDER_COLORS`).
+    pub color: Option<String>,
+    /// M9: a folder's symbol (`crate::looks::FOLDER_SYMBOLS`).
+    pub symbol: Option<String>,
+    /// M9: a notebook's cover: `page`, `builtin:<id>` or `image:assets/...`;
+    /// `None` for the default. Draw it with `Library::notebook_cover`.
+    pub cover: Option<String>,
+    /// M9: pinned to the top of its folder and to the home screen.
+    pub pinned: bool,
 }
 
 /// A note's name without `.md` or `.md.age`.
@@ -327,7 +336,12 @@ impl Library {
             child_count: 0,
             notebook_id: None,
             encrypted: false,
+            color: None,
+            symbol: None,
+            cover: None,
+            pinned: false,
         };
+        self.fill_looks(&mut item);
         match kind {
             ItemKind::Note => {
                 item.name = note_stem(&file_name).to_owned();
@@ -416,9 +430,9 @@ impl Library {
         Ok((item.path, abs))
     }
 
-    /// The visible items of a folder, sorted. Hidden entries (names starting
-    /// with `.`, `.inksteadignore` matches, symbolic links, PDF and EPUB
-    /// companions) are left out.
+    /// The visible items of a folder, sorted, pinned items first (M9).
+    /// Hidden entries (names starting with `.`, `.inksteadignore` matches,
+    /// symbolic links, PDF and EPUB companions) are left out.
     pub fn list_folder(&self, path: &str, sort: SortOrder) -> Result<Vec<LibraryItem>> {
         let (rel, _) = self.folder_dir(path)?;
         let mut items = Vec::new();
@@ -433,6 +447,8 @@ impl Library {
             }
         }
         sort_items(&mut items, sort);
+        // Stable, so each group keeps the chosen order.
+        items.sort_by_key(|i| !i.pinned);
         Ok(items)
     }
 
