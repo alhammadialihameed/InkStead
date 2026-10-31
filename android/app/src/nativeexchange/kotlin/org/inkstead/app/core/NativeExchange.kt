@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.core
+
+import org.inkstead.app.exchange.ExchangeSupport
+import org.inkstead.app.exchange.ExportFormat
+import org.inkstead.app.exchange.ImportIssue
+import org.inkstead.app.exchange.ImportIssueKind
+import org.inkstead.app.exchange.ImportReport
+import org.inkstead.app.exchange.ImportSource
+import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.core.ExportFormat as FfiFormat
+import org.inkstead.core.ImportIssueKind as FfiIssueKind
+import org.inkstead.core.ImportReport as FfiReport
+import org.inkstead.core.ImportSource as FfiSource
+
+/** Adapts export and import of the core (M8) to [ExchangeSupport]. */
+object NativeExchange : ExchangeSupport {
+    private fun lib(library: InkLibraryHandle) =
+        (library as? NativeLibrary)?.lib ?: throw IllegalStateException("not a core library")
+
+    override fun export(library: InkLibraryHandle, path: String, format: ExportFormat, destDir: String, dpi: Int, withHistory: Boolean): List<String> =
+        lib(library).exportItem(path, format.ffi(), destDir, dpi.coerceAtLeast(0).toUInt(), withHistory)
+
+    override fun importArchive(library: InkLibraryHandle, zipPath: String, parent: String): ImportReport =
+        lib(library).importArchive(zipPath, parent).app()
+
+    override fun importFolder(library: InkLibraryHandle, sourcePath: String, parent: String): ImportReport =
+        lib(library).importFolder(sourcePath, parent).app()
+}
+
+private fun ExportFormat.ffi(): FfiFormat = when (this) {
+    ExportFormat.Pdf -> FfiFormat.PDF
+    ExportFormat.Png -> FfiFormat.PNG
+    ExportFormat.Markdown -> FfiFormat.MARKDOWN
+    ExportFormat.Zip -> FfiFormat.ZIP
+}
+
+private fun FfiReport.app() = ImportReport(
+    source = when (source) {
+        FfiSource.INKSTEAD -> ImportSource.Inkstead
+        FfiSource.OBSIDIAN -> ImportSource.Obsidian
+        FfiSource.FOLDER -> ImportSource.Folder
+    },
+    folder = folder,
+    notes = notes.toInt(),
+    notebooks = notebooks.toInt(),
+    files = files.toInt(),
+    folders = folders.toInt(),
+    relinked = relinked.toInt(),
+    issues = issues.map { issue ->
+        ImportIssue(
+            kind = when (issue.kind) {
+                FfiIssueKind.UNSAFE_PATH -> ImportIssueKind.UnsafePath
+                FfiIssueKind.ENCRYPTED -> ImportIssueKind.Encrypted
+                FfiIssueKind.UNREADABLE -> ImportIssueKind.Unreadable
+                FfiIssueKind.APP_SETTINGS -> ImportIssueKind.AppSettings
+                FfiIssueKind.TRASH -> ImportIssueKind.Trash
+                FfiIssueKind.UNRESOLVED_LINK -> ImportIssueKind.UnresolvedLink
+            },
+            path = issue.path,
+            detail = issue.detail,
+        )
+    },
+    issueCount = issueCount.toInt(),
+    unresolvedLinks = unresolvedLinks.toInt(),
+    plugins = plugins,
+)

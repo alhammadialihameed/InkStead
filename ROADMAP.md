@@ -124,7 +124,9 @@ panel is read-only.
 - [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
   with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
   annotations are still to do.
-- [ ] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip
+- [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
+  core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
+  its tests but hasn't run on a device.
 - [ ] Import Goodnotes and Notability notebooks with the ink kept as vectors. Goodnotes is checked
   against real notebooks; Notability only against notes built to its description, as no real note
   was available. HarmonyOS screens not tested on a device.

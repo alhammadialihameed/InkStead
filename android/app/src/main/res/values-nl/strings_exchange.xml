@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16). -->
+<resources>
+    <string name="ex_exporting">Exporteren…</string>
+    <string name="ex_importing">Importeren…</string>
+    <string name="ex_export_failed">Het exporteren is niet gelukt</string>
+    <string name="ex_import_failed">Het importeren is niet gelukt. Er is niets toegevoegd.</string>
+    <string name="ex_export_pdf">Exporteren als pdf</string>
+    <string name="ex_export_png">Exporteren als PNG-afbeeldingen</string>
+    <string name="ex_export_markdown">Exporteren als Markdown</string>
+    <string name="ex_export_zip">Exporteren als .zip</string>
+    <string name="ex_import_files">Bestanden…</string>
+    <string name="ex_import_vault">Obsidian-kluis of map…</string>
+    <string name="ex_import_zip">.zip-archief…</string>
+    <string name="ex_export_library">Bibliotheek exporteren als .zip</string>
+    <string name="ex_export_folder">Map exporteren als .zip</string>
+    <string name="ex_report_title">%1$s staat in je bibliotheek</string>
+    <string name="ex_report_from_obsidian">Geïmporteerd uit een Obsidian-kluis in de map %1$s.</string>
+    <string name="ex_report_from_inkstead">Geïmporteerd uit een Inkstead-export in de map %1$s.</string>
+    <string name="ex_report_from_folder">Geïmporteerd in de map %1$s.</string>
+    <string name="ex_stat_notes">Notities</string>
+    <string name="ex_stat_notebooks">Notitieboeken</string>
+    <string name="ex_stat_files">Afbeeldingen en bestanden</string>
+    <string name="ex_stat_relinked">Links bijgewerkt</string>
+    <string name="ex_report_clean">Alles is overgekomen. Er hoeft niets nagekeken te worden.</string>
+    <string name="ex_report_look">Om na te kijken</string>
+    <string name="ex_report_save">Volledig rapport bewaren</string>
+    <string name="ex_report_show">Toon in bibliotheek</string>
+    <string name="ex_report_file">Importrapport</string>
+    <string name="ex_finding_links">Links die nergens heen gaan: %1$d</string>
+    <string name="ex_finding_links_detail">Ze wezen naar notities of bestanden die niet in de import zaten. Tik op zo\'n link om de notitie te maken.</string>
+    <string name="ex_finding_unsafe">Voor de veiligheid weggelaten: %1$d</string>
+    <string name="ex_finding_unsafe_detail">Hun pad wees buiten de map, of het waren koppelingen naar andere plekken op het apparaat.</string>
+    <string name="ex_finding_encrypted">Beveiligd met een wachtwoord: %1$d</string>
+    <string name="ex_finding_encrypted_detail">Pak ze met het wachtwoord uit in een andere app en importeer daarna de map.</string>
+    <string name="ex_finding_unreadable">Niet te lezen: %1$d</string>
+    <string name="ex_finding_unreadable_detail">De bestanden zijn misschien beschadigd of worden nog gedownload.</string>
+    <string name="ex_finding_settings">Instellingen van de andere app blijven daar</string>
+    <string name="ex_finding_settings_detail">Inkstead houdt eigen instellingen bij, dus .obsidian en .inkstead zijn niet gekopieerd.</string>
+    <string name="ex_finding_trash">De prullenbak van Obsidian is weggelaten</string>
+    <string name="ex_finding_trash_detail">Notities die je in Obsidian hebt verwijderd, blijven verwijderd.</string>
+    <string name="ex_finding_plugins">Plug-ins die Inkstead niet uitvoert</string>
+    <string name="ex_finding_plugins_detail">%1$s. Hun blokken worden als gewone tekst of code getoond.</string>
+</resources>

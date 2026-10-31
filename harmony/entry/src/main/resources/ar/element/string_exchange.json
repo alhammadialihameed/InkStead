@@ -1,0 +1,164 @@
+{
+  "string": [
+    {
+      "name": "ex_exporting",
+      "value": "جارٍ التصدير…"
+    },
+    {
+      "name": "ex_importing",
+      "value": "جارٍ الاستيراد…"
+    },
+    {
+      "name": "ex_export_failed",
+      "value": "تعذّر التصدير"
+    },
+    {
+      "name": "ex_import_failed",
+      "value": "تعذّر الاستيراد. لم يُضف أي شيء."
+    },
+    {
+      "name": "ex_export_pdf",
+      "value": "تصدير بصيغة PDF"
+    },
+    {
+      "name": "ex_export_png",
+      "value": "تصدير كصور PNG"
+    },
+    {
+      "name": "ex_export_markdown",
+      "value": "تصدير بصيغة Markdown"
+    },
+    {
+      "name": "ex_export_zip",
+      "value": "تصدير بصيغة ‎.zip"
+    },
+    {
+      "name": "ex_import_files",
+      "value": "ملفات…"
+    },
+    {
+      "name": "ex_import_vault",
+      "value": "خزنة Obsidian أو مجلد…"
+    },
+    {
+      "name": "ex_import_zip",
+      "value": "أرشيف ‎.zip…"
+    },
+    {
+      "name": "ex_export_library",
+      "value": "تصدير المكتبة بصيغة ‎.zip"
+    },
+    {
+      "name": "ex_export_folder",
+      "value": "تصدير المجلد بصيغة ‎.zip"
+    },
+    {
+      "name": "ex_report_title",
+      "value": "‏%s موجود الآن في مكتبتك"
+    },
+    {
+      "name": "ex_report_from_obsidian",
+      "value": "استُورد من خزنة Obsidian إلى المجلد %s."
+    },
+    {
+      "name": "ex_report_from_inkstead",
+      "value": "استُورد من ملف تصدير Inkstead إلى المجلد %s."
+    },
+    {
+      "name": "ex_report_from_folder",
+      "value": "استُورد إلى المجلد %s."
+    },
+    {
+      "name": "ex_stat_notes",
+      "value": "الملاحظات"
+    },
+    {
+      "name": "ex_stat_notebooks",
+      "value": "الدفاتر"
+    },
+    {
+      "name": "ex_stat_files",
+      "value": "الصور والملفات"
+    },
+    {
+      "name": "ex_stat_relinked",
+      "value": "روابط محدَّثة"
+    },
+    {
+      "name": "ex_report_clean",
+      "value": "نُقل كل شيء. لا شيء يحتاج إلى مراجعة."
+    },
+    {
+      "name": "ex_report_look",
+      "value": "أمور تحتاج إلى مراجعة"
+    },
+    {
+      "name": "ex_report_save",
+      "value": "حفظ التقرير كاملًا"
+    },
+    {
+      "name": "ex_report_show",
+      "value": "عرض في المكتبة"
+    },
+    {
+      "name": "ex_report_file",
+      "value": "تقرير الاستيراد"
+    },
+    {
+      "name": "ex_finding_links",
+      "value": "روابط لا تؤدي إلى شيء: %d"
+    },
+    {
+      "name": "ex_finding_links_detail",
+      "value": "كانت تشير إلى ملاحظات أو ملفات لم تكن ضمن الاستيراد. اضغط على أحدها لإنشاء الملاحظة."
+    },
+    {
+      "name": "ex_finding_unsafe",
+      "value": "حُذفت حفاظًا على الأمان: %d"
+    },
+    {
+      "name": "ex_finding_unsafe_detail",
+      "value": "كان مسارها يشير إلى خارج المجلد، أو كانت روابط إلى أماكن أخرى على الجهاز."
+    },
+    {
+      "name": "ex_finding_encrypted",
+      "value": "محمية بكلمة مرور: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_detail",
+      "value": "فك ضغطها بكلمة المرور في تطبيق آخر، ثم استورد المجلد."
+    },
+    {
+      "name": "ex_finding_unreadable",
+      "value": "تعذّرت قراءتها: %d"
+    },
+    {
+      "name": "ex_finding_unreadable_detail",
+      "value": "ربما تكون الملفات تالفة أو ما زالت قيد التنزيل."
+    },
+    {
+      "name": "ex_finding_settings",
+      "value": "إعدادات التطبيق الآخر تبقى فيه"
+    },
+    {
+      "name": "ex_finding_settings_detail",
+      "value": "يحتفظ Inkstead بإعداداته الخاصة، لذلك لم يُنسخ ‎.obsidian و‎.inkstead."
+    },
+    {
+      "name": "ex_finding_trash",
+      "value": "تُركت سلة مهملات Obsidian"
+    },
+    {
+      "name": "ex_finding_trash_detail",
+      "value": "تبقى الملاحظات التي حذفتها في Obsidian محذوفة."
+    },
+    {
+      "name": "ex_finding_plugins",
+      "value": "إضافات لا يشغّلها Inkstead"
+    },
+    {
+      "name": "ex_finding_plugins_detail",
+      "value": "‏%s. تظهر كتلها كنص عادي أو كرمز."
+    }
+  ]
+}

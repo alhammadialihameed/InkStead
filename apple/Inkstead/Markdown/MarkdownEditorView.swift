@@ -144,6 +144,8 @@ struct MarkdownEditorView: View {
     @State private var aiSheet: AISheet?
     // M8: version history (ORG-12).
     @State private var showsHistory = false
+    // M8: Export (SYN-21).
+    @State private var exchange = ExchangeController()
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -162,7 +164,8 @@ struct MarkdownEditorView: View {
                 onHistory: { model.saveNow(); showsHistory = true },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
-                onAsk: { openAI(ask: true) }
+                onAsk: { openAI(ask: true) },
+                exchange: exchange
             )
             HStack(spacing: 0) {
                 if showsOutline && !isCompact {
@@ -175,6 +178,7 @@ struct MarkdownEditorView: View {
             }
         }
         .background(colors.surface)
+        .background { ExchangeHost(controller: exchange) }
         .inspector(isPresented: $showsInfo) {
             NoteInfoPanel(model: model, onOpenNote: onOpenNote, onClose: { showsInfo = false })
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
@@ -535,6 +539,8 @@ private struct MarkdownTitleBar: View {
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // M8
+    let exchange: ExchangeController
 
     @Environment(\.inkColors) private var colors
 
@@ -606,6 +612,7 @@ private struct MarkdownTitleBar: View {
                 }
                 Button { onRename() } label: { Label("Rename", systemImage: "pencil") }
                 Button { onMove() } label: { Label("Move to…", systemImage: "folder") }
+                ExportMenu(path: model.path, kind: .note, controller: exchange) { model.saveNow() }
                 Divider()
                 Button { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
                 Button { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }

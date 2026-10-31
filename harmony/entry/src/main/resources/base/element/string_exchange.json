@@ -1,0 +1,164 @@
+{
+  "string": [
+    {
+      "name": "ex_exporting",
+      "value": "Exporting…"
+    },
+    {
+      "name": "ex_importing",
+      "value": "Importing…"
+    },
+    {
+      "name": "ex_export_failed",
+      "value": "The export did not work"
+    },
+    {
+      "name": "ex_import_failed",
+      "value": "The import did not work. Nothing was added."
+    },
+    {
+      "name": "ex_export_pdf",
+      "value": "Export as PDF"
+    },
+    {
+      "name": "ex_export_png",
+      "value": "Export as PNG images"
+    },
+    {
+      "name": "ex_export_markdown",
+      "value": "Export as Markdown"
+    },
+    {
+      "name": "ex_export_zip",
+      "value": "Export as .zip"
+    },
+    {
+      "name": "ex_import_files",
+      "value": "Files…"
+    },
+    {
+      "name": "ex_import_vault",
+      "value": "Obsidian vault or folder…"
+    },
+    {
+      "name": "ex_import_zip",
+      "value": ".zip archive…"
+    },
+    {
+      "name": "ex_export_library",
+      "value": "Export library as .zip"
+    },
+    {
+      "name": "ex_export_folder",
+      "value": "Export folder as .zip"
+    },
+    {
+      "name": "ex_report_title",
+      "value": "%s is in your library"
+    },
+    {
+      "name": "ex_report_from_obsidian",
+      "value": "Imported from an Obsidian vault into the folder %s."
+    },
+    {
+      "name": "ex_report_from_inkstead",
+      "value": "Imported from an Inkstead export into the folder %s."
+    },
+    {
+      "name": "ex_report_from_folder",
+      "value": "Imported into the folder %s."
+    },
+    {
+      "name": "ex_stat_notes",
+      "value": "Notes"
+    },
+    {
+      "name": "ex_stat_notebooks",
+      "value": "Notebooks"
+    },
+    {
+      "name": "ex_stat_files",
+      "value": "Pictures and files"
+    },
+    {
+      "name": "ex_stat_relinked",
+      "value": "Links updated"
+    },
+    {
+      "name": "ex_report_clean",
+      "value": "Everything came over. Nothing needs a look."
+    },
+    {
+      "name": "ex_report_look",
+      "value": "Things to look at"
+    },
+    {
+      "name": "ex_report_save",
+      "value": "Save full report"
+    },
+    {
+      "name": "ex_report_show",
+      "value": "Show in library"
+    },
+    {
+      "name": "ex_report_file",
+      "value": "Import report"
+    },
+    {
+      "name": "ex_finding_links",
+      "value": "Links that reach nothing: %d"
+    },
+    {
+      "name": "ex_finding_links_detail",
+      "value": "They pointed at notes or files that were not in the import. Tapping one creates the note."
+    },
+    {
+      "name": "ex_finding_unsafe",
+      "value": "Left out for safety: %d"
+    },
+    {
+      "name": "ex_finding_unsafe_detail",
+      "value": "Their path pointed outside the folder, or they were links to other places on the device."
+    },
+    {
+      "name": "ex_finding_encrypted",
+      "value": "Protected with a password: %d"
+    },
+    {
+      "name": "ex_finding_encrypted_detail",
+      "value": "Unzip them with the password in another app, then import the folder."
+    },
+    {
+      "name": "ex_finding_unreadable",
+      "value": "Could not be read: %d"
+    },
+    {
+      "name": "ex_finding_unreadable_detail",
+      "value": "The files may be damaged or still downloading."
+    },
+    {
+      "name": "ex_finding_settings",
+      "value": "Settings of the other app stay there"
+    },
+    {
+      "name": "ex_finding_settings_detail",
+      "value": "Inkstead keeps its own settings, so .obsidian and .inkstead were not copied."
+    },
+    {
+      "name": "ex_finding_trash",
+      "value": "Obsidian's trash was left out"
+    },
+    {
+      "name": "ex_finding_trash_detail",
+      "value": "Notes you deleted in Obsidian stay deleted."
+    },
+    {
+      "name": "ex_finding_plugins",
+      "value": "Plugins Inkstead does not run"
+    },
+    {
+      "name": "ex_finding_plugins_detail",
+      "value": "%s. Their blocks show as plain text or code."
+    }
+  ]
+}

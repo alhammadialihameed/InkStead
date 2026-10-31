@@ -10,7 +10,9 @@ import {
   CloudProvider,
   CoreBytes,
   DeviceInfo,
+  ExportFormat,
   Handoff,
+  ImportReport,
   IndexStatus,
   InkDocument,
   InkLibrary,
@@ -2857,6 +2859,19 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     const node = new StubNode(this.tree.newPath(parent, fileName), isText ? 'note' : 'file');
     node.text = isText ? `Imported from ${name}.\n` : '';
     return this.tree.toItem(this.tree.add(node));
+  }
+
+  // M8: export and import need the core; the app hides them with the stub.
+  exportItem(path: string, format: ExportFormat, destDir: string, dpi: number, withHistory: boolean): string[] {
+    throw new Error('Export needs the core');
+  }
+
+  importArchive(zipPath: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
+  }
+
+  importFolder(sourcePath: string, parent: string): ImportReport {
+    throw new Error('Import needs the core');
   }
 
   trashItem(path: string): TrashEntry {

@@ -121,6 +121,13 @@ export interface InkLibrary {
   emptyTrash(): void;
   /** Returns the number of entries deleted. */
   purgeTrash(retentionDays: number): number;
+  // M8: export and import
+  /** Writes into destDir and returns the files written; dpi 0 means 300. "" exports the whole library. */
+  exportItem(path: string, format: ExportFormat, destDir: string, dpi: number, withHistory: boolean): string[];
+  /** A .zip (Inkstead export, zipped vault or folder) into a new folder in parent. */
+  importArchive(zipPath: string, parent: string): ImportReport;
+  /** A folder (an Obsidian vault) as a copy into a new folder in parent. */
+  importFolder(sourcePath: string, parent: string): ImportReport;
   openNote(path: string): InkNote;
   /** Reading view HTML for a note's text; links resolve in this library (block ids hidden). */
   markdownHtml(text: string, notePath: string): string;
@@ -1007,6 +1014,39 @@ export const highlightCode: (lang: string, code: string, dark: boolean, firstLin
 export const codeLanguages: () => string[];
 /** Empty when the SVG cannot be read. */
 export const svgToPng: (svg: string, scale: number) => Uint8Array;
+
+// M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16).
+export type ExportFormat = 'pdf' | 'png' | 'markdown' | 'zip';
+/** What an item of this kind can be exported as, in menu order. */
+export const exportFormats: (kind: ItemKind) => ExportFormat[];
+export type ImportSource = 'inkstead' | 'obsidian' | 'folder';
+export type ImportIssueKind = 'unsafePath' | 'encrypted' | 'unreadable' | 'appSettings' | 'trash' | 'unresolvedLink';
+
+export interface ImportIssue {
+  kind: ImportIssueKind;
+  /** The entry in the source, or for a link the item path of the note. */
+  path: string;
+  /** For a link: its target as written. */
+  detail: string;
+}
+
+export interface ImportReport {
+  source: ImportSource;
+  /** Item path of the new folder. */
+  folder: string;
+  notes: number;
+  notebooks: number;
+  files: number;
+  folders: number;
+  /** Links rewritten so they still reach the imported item. */
+  relinked: number;
+  /** At most 200; issueCount counts them all. */
+  issues: ImportIssue[];
+  issueCount: number;
+  unresolvedLinks: number;
+  /** Obsidian community plugins Inkstead does not run. */
+  plugins: string[];
+}
 /** Moment format ('dddd D MMMM YYYY') in 'en', 'nl', 'ar' or 'ar-arab'. */
 export const formatDate: (pattern: string, ms: number, lang: string) => string;
 /** "tomorrow at 5pm", "morgen om 9 uur", "every Monday" (English, Dutch, Arabic). */

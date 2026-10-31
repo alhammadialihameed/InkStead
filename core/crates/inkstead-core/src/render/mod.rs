@@ -120,6 +120,14 @@ fn fonts() -> Arc<usvg::fontdb::Database> {
 /// SVG unit). Images that point outside the SVG are not loaded. Empty when
 /// the SVG cannot be read or the bitmap would be too large.
 pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
+    svg_to_png_in(svg, scale, None)
+}
+
+/// [`svg_to_png`] for a page SVG whose pictures are files next to it:
+/// relative hrefs are loaded from `base` (an ink page's notebook folder),
+/// but only when they stay inside it.
+pub(crate) fn svg_to_png_in(svg: &str, scale: f32, base: Option<&std::path::Path>) -> Vec<u8> {
+    let base = base.map(std::path::Path::to_path_buf);
     let scale = if scale.is_finite() && scale > 0.0 {
         scale.min(16.0)
     } else {
@@ -130,7 +138,21 @@ pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
         fontdb: fonts(),
         image_href_resolver: usvg::ImageHrefResolver {
             resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(|_, _| None),
+            resolve_string: Box::new(move |href, opts| {
+                let base = base.as_ref()?;
+                let rel = crate::paths::normalize(href).ok()?;
+                let path = crate::paths::fs_path(base, &rel);
+                let bytes = std::fs::read(&path).ok()?;
+                let mime = match crate::paths::split_ext(&rel).1.map(str::to_lowercase) {
+                    Some(e) if e == "png" => "image/png",
+                    Some(e) if e == "jpg" || e == "jpeg" => "image/jpeg",
+                    Some(e) if e == "gif" => "image/gif",
+                    Some(e) if e == "webp" => "image/webp",
+                    Some(e) if e == "svg" => "image/svg+xml",
+                    _ => "",
+                };
+                (usvg::ImageHrefResolver::default_data_resolver())(mime, Arc::new(bytes), opts)
+            }),
         },
         ..usvg::Options::default()
     };
