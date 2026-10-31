@@ -91,6 +91,13 @@ class NoteSession(
         saver.schedule(note.path(), saveDelayMs) { saveNow() }
     }
 
+    /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
+    fun reload(): String {
+        text = note.text()
+        dirty = false
+        return text
+    }
+
     /** Saves on the calling thread. */
     fun saveNow() {
         try {

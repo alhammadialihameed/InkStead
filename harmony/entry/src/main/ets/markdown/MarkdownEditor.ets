@@ -10,6 +10,7 @@ import {
   CalloutType,
   LibraryItem,
   MdSpan,
+  NoteVersion,
   NaturalDate,
   NoteProperty,
   TaskFields,
@@ -73,6 +74,8 @@ import { RenderedPicture, RenderService } from './RenderService';
 import { aiIsOn, aiOf } from '../ai/AiDevice';
 import { insertBlock, insertOffset, offsetOfLine, targetOf, SourceTarget } from '../ai/AiModel';
 import { AiPanel } from '../ai/AiPanel';
+import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
+import { HistoryApi } from '../history/HistoryLogic';
 
 const RESTYLE_DELAY_MS = 150;
 const INFO_WIDTH = 320;
@@ -212,6 +215,8 @@ export struct MarkdownEditor {
   @State inkRequest: InkBlockRequest = new InkBlockRequest('', '', '', 0);
   /** M5: the AI panel (AUD-16, AUD-17), 'summary' or 'ask'. */
   @State aiSheet: boolean = false;
+  // M8: version history (ORG-12).
+  @State historySheet: boolean = false;
   @State aiMode: string = 'summary';
 
   private session: NoteSession = new NoteSession();
@@ -256,6 +261,7 @@ export struct MarkdownEditor {
     clearTimeout(this.refoldTimer);
     clearTimeout(this.readingTimer);
     this.session.close();
+    this.checkpoint(this.session.path);
     this.nameFromHeading(this.session.path);
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET);
@@ -372,6 +378,16 @@ export struct MarkdownEditor {
         backgroundColor: this.c().surface,
         onDisappear: () => {
           this.inkSheet = false;
+        }
+      })
+      .bindSheet($$this.historySheet, this.historySheetContent(), {
+        height: SheetSize.LARGE,
+        width: '92%',
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.history_title') },
+        onDisappear: () => {
+          this.historySheet = false;
         }
       })
       .bindSheet($$this.aiSheet, this.aiSheetContent(), {
@@ -541,6 +557,12 @@ export struct MarkdownEditor {
         MenuItem({ content: $r('app.string.kn_next_daily') })
           .onClick(() => this.openAdjacentDaily(1))
       }
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.session.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
       MenuItem({ content: $r('app.string.rename') })
         .onClick(() => {
           this.renaming = true;
@@ -1289,6 +1311,42 @@ export struct MarkdownEditor {
     this.applyStyledText(edit.caret);
     clearTimeout(this.restyleTimer);
     this.restyleTimer = setTimeout(() => this.refresh(false), RESTYLE_DELAY_MS);
+  }
+
+  @Builder
+  historySheetContent() {
+    if (this.historySheet) {
+      HistoryPanel({
+        path: this.session.path,
+        onRestored: (version: NoteVersion) => this.afterRestore(version)
+      })
+    }
+  }
+
+  /** A version was restored: the core changed the note, so the editor takes its text again. */
+  private afterRestore(version: NoteVersion): void {
+    this.historySheet = false;
+    const caret = this.richReady ? this.caretText() : 0;
+    this.session.reload();
+    this.spans = markdownSpans(this.session.text);
+    this.refresh(false);
+    this.applyStyledText(Math.min(caret, this.session.text.length));
+    promptAction.showToast({
+      message: $r('app.string.history_restored_toast', versionMoment(version.timeMs)),
+      duration: 3000
+    });
+  }
+
+  /** Closing the note saves a version when it changed (ORG-12). */
+  private checkpoint(path: string): void {
+    if (path.length === 0) {
+      return;
+    }
+    try {
+      new HistoryApi(appLibrary(getContext(this))).checkpointNote(path);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'checkpointNote failed: %{public}s', errorText(e));
+    }
   }
 
   private undoRedo(back: boolean): void {

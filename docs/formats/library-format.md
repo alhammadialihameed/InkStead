@@ -432,6 +432,7 @@ Every notebook, page and note is a Yrs document (the Rust port of Yjs). The read
 | `page:<page-id>` | `meta`, `strokes`, `objects`, see [ink-format.md](ink-format.md#the-page-in-the-crdt) |
 | `md:<item-id>` | `body` (text: the whole file), `meta` (map: `schema`) |
 | `ann:<item-id>` | Annotations of a PDF or EPUB (M3), see [annotation-format.md](annotation-format.md#crdt-document-annitem-id) |
+| `hist:<item-id>`, `hist:<item-id>:<version-id>` | Version history of a note (M8), see [version-history.md](version-history.md) |
 | `manifest` | `meta`, `entries`, see [Manifest](#manifest) |
 | `settings` | `meta`, `penbox`, `values`, `positions`, `playback`, see [Pen box and synced settings](#pen-box-and-synced-settings) |
 
@@ -463,7 +464,7 @@ u32 LE   CRC-32C (Castagnoli) of the payload
 | Kind | Data |
 |---|---|
 | 1 `update` | a Yrs update, v1 encoding |
-| 2 `checkpoint` | reserved for version markers (ORG-12); not written yet, skipped by readers |
+| 2 `checkpoint` | reserved; not written, skipped by readers. Version history uses documents of its own ([version-history.md](version-history.md)) |
 | 3 `snapshot` | the full state of a document as one Yrs v1 update; read like an update |
 | 4 `packed` | in packs only: the compacted state of a document, a zstd-compressed Yrs v1 update |
 
@@ -475,9 +476,8 @@ Updates that arrive from other devices through sync are appended to this device'
 
 ### Packs and compaction
 
-A device compacts its own folder (SYN-03) when the app pauses and its segments hold at least 2,000 records or 16 MiB. Every document's records from its segments and older packs are merged into one state and written as a `packed` record in a new pack `pack-NNNNNN.pack` (header `INKSTPAK`, format version u32 LE = 1, then records as in a segment). The pack is written atomically (a temporary file, synced, then renamed) before the old segments and packs are deleted. Documents of items deleted for good are left out. Other devices' folders are never touched. Packs have no trailing index; readers build one in memory when they open the log.
+A device compacts its own folder (SYN-03) when the app pauses and its segments hold at least 2,000 records or 16 MiB. Every document's records from its segments and older packs are merged into one state and written as a `packed` record in a new pack `pack-NNNNNN.pack` (header `INKSTPAK`, format version u32 LE = 1, then records as in a segment). The pack is written atomically (a temporary file, synced, then renamed) before the old segments and packs are deleted. The texts of pruned versions are left out ([version-history.md](version-history.md#pruning)). Other devices' folders are never touched. Packs have no trailing index; readers build one in memory when they open the log.
 
-Not written yet: version markers (ORG-12).
 
 ## Manifest
 

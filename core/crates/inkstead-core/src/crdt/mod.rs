@@ -30,6 +30,8 @@ pub mod origin {
     pub const MATERIALIZER: &str = "materializer";
     /// Bringing back an item or a version.
     pub const RESTORE: &str = "restore";
+    /// Versions saved for version history (ORG-12).
+    pub const HISTORY: &str = "history";
     /// Updates from other devices that the sync engine has already written
     /// to the log; they are not written again.
     pub const REMOTE_LOGGED: &str = "remote-logged";

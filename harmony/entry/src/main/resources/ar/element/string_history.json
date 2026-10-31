@@ -1,0 +1,108 @@
+{
+  "string": [
+    {
+      "name": "history_title",
+      "value": "سجل الإصدارات"
+    },
+    {
+      "name": "history_menu",
+      "value": "سجل الإصدارات"
+    },
+    {
+      "name": "history_empty",
+      "value": "لا توجد إصدارات بعد"
+    },
+    {
+      "name": "history_empty_hint",
+      "value": "تُحفظ الإصدارات أثناء الكتابة وعند إغلاق الملاحظة."
+    },
+    {
+      "name": "history_choose",
+      "value": "اختر إصدارًا لعرضه."
+    },
+    {
+      "name": "history_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "history_yesterday",
+      "value": "أمس"
+    },
+    {
+      "name": "history_first",
+      "value": "الإصدار الأول"
+    },
+    {
+      "name": "history_edited",
+      "value": "تم التعديل"
+    },
+    {
+      "name": "history_before_change",
+      "value": "قبل تغيير كبير"
+    },
+    {
+      "name": "history_external",
+      "value": "تم التغيير خارج Inkstead"
+    },
+    {
+      "name": "history_restored_from",
+      "value": "مستعاد من %s"
+    },
+    {
+      "name": "history_restored",
+      "value": "مستعاد"
+    },
+    {
+      "name": "history_this_device",
+      "value": "هذا الجهاز"
+    },
+    {
+      "name": "history_other_device",
+      "value": "جهاز آخر"
+    },
+    {
+      "name": "history_restore_title",
+      "value": "استعادة هذا الإصدار؟"
+    },
+    {
+      "name": "history_restore_text",
+      "value": "يصبح نص الملاحظة هذا الإصدار. يُحفظ النص الحالي كإصدار، ويمكنك التراجع عن الاستعادة."
+    },
+    {
+      "name": "history_restore",
+      "value": "استعادة"
+    },
+    {
+      "name": "history_restore_version",
+      "value": "استعادة هذا الإصدار"
+    },
+    {
+      "name": "history_name_version",
+      "value": "تسمية الإصدار"
+    },
+    {
+      "name": "history_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "history_save",
+      "value": "حفظ"
+    },
+    {
+      "name": "history_name_hint",
+      "value": "تُحفظ الإصدارات المسماة حتى تحذف الملاحظة."
+    },
+    {
+      "name": "history_show_changes",
+      "value": "إظهار التغييرات"
+    },
+    {
+      "name": "history_restored_toast",
+      "value": "تمت استعادة إصدار %s"
+    },
+    {
+      "name": "history_cancel",
+      "value": "إلغاء"
+    }
+  ]
+}
