@@ -182,7 +182,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
         async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        // Focus mode holds Inkstead's own notifications, but not the
+        // timer's end signal (LRN-10 step 3).
+        let id = notification.request.identifier
+        let focused = await MainActor.run { FocusMode.shared.isActive }
+        if focused && id != StudyTimer.notificationID { return [.list] }
+        return [.banner, .sound, .list]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

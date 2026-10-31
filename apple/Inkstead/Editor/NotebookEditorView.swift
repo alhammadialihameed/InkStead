@@ -80,8 +80,12 @@ struct NotebookEditorView: View {
 
     private var isCompact: Bool { sizeClass == .compact }
 
+    /// Focus mode (LRN-10): the title bar and the page panel go.
+    private var focused: Bool { FocusMode.shared.isActive }
+
     var body: some View {
         VStack(spacing: 0) {
+            if !focused {
             EditorTitleBar(
                 model: model, isCompact: isCompact, backTitle: backTitle, showsPanel: showsPanel,
                 onBack: onClose,
@@ -92,8 +96,9 @@ struct NotebookEditorView: View {
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) }
             )
+            }
             HStack(spacing: 0) {
-                if showsPanel && !isCompact {
+                if showsPanel && !isCompact && !focused {
                     PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change($0) })
                         .frame(width: 300)
                         .transition(.move(edge: .leading).combined(with: .opacity))
@@ -162,7 +167,21 @@ struct NotebookEditorView: View {
             model.reloadPresets()
         }
         // Read mode hides the status bar too (PAG-20).
-        .statusBarHidden(model.readMode)
+        .statusBarHidden(model.readMode || focused)
+        .persistentSystemOverlays(focused ? .hidden : .automatic)
+        .overlay(alignment: .topLeading) {
+            if focused {
+                LeaveFocusButton().padding(Tokens.Spacing.s4)
+            }
+        }
+        .animation(Tokens.Motion.easeOut.animation(duration: Tokens.Motion.medium), value: focused)
+        // ⌘⇧F turns focus mode on and off.
+        .background {
+            Button("") { FocusMode.shared.isActive.toggle() }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
         .modifier(CanvasEditorSheets(model: model))
         // M7: the card panel beside the page and the occlusion editor.
         .inspector(isPresented: Binding(get: { model.cardDraft != nil }, set: { if !$0 { model.endCards() } })) {

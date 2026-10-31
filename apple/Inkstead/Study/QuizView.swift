@@ -274,6 +274,7 @@ struct QuizRunView: View {
         }
         .background(colors.surface)
         .persistentSystemOverlays(.hidden)
+        .studyTimerOverlay()
         .task {
             if model == nil { model = QuizModel(library: library, quiz: quiz, countsAsReview: countsAsReview) }
         }

@@ -17,6 +17,8 @@ final class StudyStatsModel {
     private(set) var stats = StudyStatsInfo()
     private(set) var decks: [DeckEntry] = []
     private(set) var training: StudyPresetEntry?
+    /// Time with the study timer (LRN-09 step 8).
+    private(set) var time = TimerStatsInfo()
 
     init(library: LibraryBackend) {
         self.library = library
@@ -25,15 +27,17 @@ final class StudyStatsModel {
     func load() async {
         guard let study = library.study else { return }
         let (days, deck, now) = (days, deck, Date().studyMs)
-        let loaded = await Task.detached { () -> (StudyStatsInfo, [DeckEntry], StudyPresetEntry?) in
+        let loaded = await Task.detached { () -> (StudyStatsInfo, [DeckEntry], StudyPresetEntry?, TimerStatsInfo) in
             let stats = (try? study.studyStats(deck: deck, days: days, nowMs: now)) ?? StudyStatsInfo()
             let decks = (try? study.studyOverview(nowMs: now))?.decks ?? []
             let trained = (try? study.studyPresets())?.first { $0.errorAfter != nil && $0.trainedAtMs > 0 }
-            return (stats, decks, trained)
+            let time = (try? study.timerStats(days: days, nowMs: now)) ?? TimerStatsInfo()
+            return (stats, decks, trained, time)
         }.value
         stats = loaded.0
         decks = loaded.1
         training = loaded.2
+        time = loaded.3
     }
 }
 
@@ -110,6 +114,9 @@ struct StudyStatsView: View {
                     reviewsChart(s)
                     forecastChart(s)
                 }
+                if model.time.minutes > 0 {
+                    studyTime(model.time)
+                }
                 if let trained = model.training, let before = trained.errorBefore, let after = trained.errorAfter, after < before {
                     Label {
                         Text(SL.tr("Inkstead trained the scheduler on your reviews. Prediction error went from \(String(format: "%.1f", before)) % to \(String(format: "%.1f", after)) %."))
@@ -132,6 +139,31 @@ struct StudyStatsView: View {
     static func amount(_ v: Float) -> String {
         if v > 0 && v < 0.1 { return SL.tr("< 1") }
         return v >= 10 || v == 0 ? "\(Int(v.rounded()))" : String(format: "%.1f", v)
+    }
+
+    private func studyTime(_ t: TimerStatsInfo) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+            HStack {
+                Text(s: "Study time").font(.headline)
+                Spacer()
+                Text(SL.tr("\(t.minutes) min in \(t.blocks) blocks")).font(.caption).foregroundStyle(colors.onSurfaceMuted)
+            }
+            Chart(Array(t.minutesPerDay.enumerated()), id: \.offset) { item in
+                BarMark(x: .value("Day", item.offset), y: .value("Minutes", item.element))
+                    .foregroundStyle(colors.accent.opacity(0.7))
+            }
+            .chartXAxis(.hidden)
+            .frame(height: 100)
+            ForEach(Array(t.subjects.prefix(5).enumerated()), id: \.offset) { _, subject in
+                HStack {
+                    Text(subject.0.isEmpty ? SL.tr("No subject") : StudyTimer.subjectName(subject.0))
+                    Spacer()
+                    Text(SL.tr("\(subject.1) min")).monospacedDigit().foregroundStyle(colors.onSurfaceMuted)
+                }
+                .font(.subheadline)
+            }
+        }
+        .studyCard()
     }
 
     private func tile(_ title: String, _ value: String, _ note: String) -> some View {
