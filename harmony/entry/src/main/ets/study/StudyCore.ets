@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { common } from '@kit.AbilityKit';
-import {
+import inkstead, {
   CardMark,
   CardStateInfo,
   DeckCount,
   InkLibrary,
+  InkPoint,
+  MadeCard,
+  NewInkCard,
+  NewOcclusionCard,
   OcclusionMask,
+  PageCardMark,
   RatingPreview,
   StudyCard,
   StudyOverview,
@@ -15,7 +20,7 @@ import {
   StudyStats,
   StudySummary
 } from 'libinkstead_ohos.so';
-import { appLibrary } from '../core/CoreBridge';
+import { appLibrary, isNativeLibrary } from '../core/CoreBridge';
 
 // The one place the M7 screens talk to the core. The stub library implements the same calls
 // (study/StubStudy.ets), so there is no fallback here; records are copied into plain objects
@@ -91,6 +96,29 @@ function normState(s: CardStateInfo): CardStateInfo {
     suspended: s.suspended === true,
     buriedUntilMs: optNum(s.buriedUntilMs)
   };
+}
+
+function normMade(m: MadeCard): MadeCard {
+  return { deckFile: m.deckFile, block: m.block, line: Number(m.line) };
+}
+
+/**
+ * A freehand shape (page points in a box of width by height) as a relative 'M … Z' path. The
+ * core simplifies it; without the core every fourth point is kept.
+ */
+export function freeformPath(points: InkPoint[], width: number, height: number): string {
+  if (isNativeLibrary() && inkstead !== undefined && typeof inkstead.occlusionFreeformPath === 'function') {
+    return inkstead.occlusionFreeformPath(points, width, height);
+  }
+  if (points.length < 3 || width <= 0 || height <= 0) {
+    return '';
+  }
+  const parts: string[] = [];
+  for (let i = 0; i < points.length; i += 4) {
+    const p = points[i];
+    parts.push(`${parts.length === 0 ? 'M' : 'L'}${(p.x / width).toFixed(4)} ${(p.y / height).toFixed(4)}`);
+  }
+  return `${parts.join(' ')} Z`;
 }
 
 /** New, learning and due cards of a deck together. */
@@ -264,5 +292,37 @@ export class Study {
       }
     }
     return best;
+  }
+
+  // Cards from handwriting (LRN-06, LRN-07)
+
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard {
+    return normMade(this.lib.makeInkCard(card, questionPng, answerPng));
+  }
+
+  defaultDeckFile(notebook: string): string {
+    return this.lib.defaultDeckFile(notebook);
+  }
+
+  updateInkCard(deckFile: string, block: string): void {
+    this.lib.updateInkCard(deckFile, block);
+  }
+
+  pageCardMarks(notebook: string, page: string): PageCardMark[] {
+    return this.lib.pageCardMarks(notebook, page).map((m: PageCardMark): PageCardMark => {
+      return { deckFile: m.deckFile, block: m.block, side: m.side, bbox: nums(m.bbox) };
+    });
+  }
+
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard {
+    return normMade(this.lib.makeOcclusionCard(card, png));
+  }
+
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[] {
+    return this.lib.pageTapeMasks(notebook, page, area).map((m: OcclusionMask) => normMask(m));
+  }
+
+  occlusionFromTape(notebook: string, page: string, deckFile: string): MadeCard {
+    return normMade(this.lib.occlusionFromTape(notebook, page, deckFile, null));
   }
 }

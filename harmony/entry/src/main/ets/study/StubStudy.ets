@@ -2,6 +2,13 @@
 
 import {
   CardMark,
+  CornellBlock,
+  InkSelection,
+  MadeCard,
+  NewInkCard,
+  NewOcclusionCard,
+  OcclusionMask,
+  PageCardMark,
   CardStateInfo,
   CardSyntax,
   DeckCount,
@@ -78,6 +85,8 @@ export class StubStudy {
   private rated: Map<string, number> = new Map<string, number>();
   private suspended: Set<string> = new Set<string>();
   private ratings: StubRating[] = [];
+  private pageMarks: PageCardMark[] = [];
+  private made: number = 0;
 
   private waiting(deck: string): StudyCard[] {
     return this.cards.filter((c: StudyCard) => inDeck(c, deck) && !this.rated.has(c.id) &&
@@ -320,5 +329,70 @@ export class StubStudy {
   }
 
   studyResetParameters(preset: string): void {
+  }
+
+  // Cards from handwriting (LRN-06, LRN-07): the stub keeps the marks it made, so the editor can
+  // be tried without the core. Its cards have no pictures.
+
+  private addCard(deckFile: string, front: string, back: string, form: string, source: InkSelection | null): MadeCard {
+    this.made++;
+    const id = `c_made${this.made}`;
+    const deck = deckFile.substring(deckFile.lastIndexOf('/') + 1).replace(/\.md$/, '').toLowerCase();
+    const card = stubCard(id, deckFile, this.made * 2, deck, front, back, form);
+    card.source = source === null ? null : `${source.notebook}#${source.page}`;
+    this.cards.push(card);
+    return { deckFile: deckFile, block: id, line: this.made * 2 };
+  }
+
+  private mark(sel: InkSelection | null, deckFile: string, block: string, side: string): void {
+    if (sel !== null && sel.bbox.length === 4) {
+      this.pageMarks.push({ deckFile: deckFile, block: block, side: side, bbox: sel.bbox.slice() });
+    }
+  }
+
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard {
+    const back = card.answer.kind === 'text' ? (card.answer.text ?? '') : 'Handwriting';
+    const made = this.addCard(card.deckFile, card.question.text ?? 'Handwriting', back,
+      card.bothWays ? 'inline-both' : 'inline', card.question.selection);
+    this.mark(card.question.selection, card.deckFile, made.block, 'question');
+    this.mark(card.answer.selection, card.deckFile, made.block, 'answer');
+    return made;
+  }
+
+  defaultDeckFile(notebook: string): string {
+    const leaf = notebook.substring(notebook.lastIndexOf('/') + 1).replace(/\.ink$/, '');
+    return `Flashcards/${leaf.length > 0 ? leaf : 'Cards'}.md`;
+  }
+
+  updateInkCard(deckFile: string, block: string): void {
+  }
+
+  pageCardMarks(notebook: string, page: string): PageCardMark[] {
+    return this.pageMarks.filter((m: PageCardMark) => this.cards.some((c: StudyCard) => c.id === m.block &&
+      c.source === `${notebook}#${page}`));
+  }
+
+  cornellCards(notebook: string, page: string, cue: number, summary: number): CornellBlock[] {
+    return [];
+  }
+
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard {
+    if (card.masks.length === 0) {
+      throw new Error('An occlusion card needs at least one shape.');
+    }
+    const made = this.addCard(card.deckFile, '', '', 'occlusion', card.selection);
+    this.mark(card.selection, card.deckFile, made.block, 'question');
+    return made;
+  }
+
+  setOcclusionMasks(deckFile: string, block: string, masks: OcclusionMask[], mode: string): void {
+  }
+
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[] {
+    return [];
+  }
+
+  occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard {
+    throw new Error('Tape on a page becomes cards with the native core.');
   }
 }

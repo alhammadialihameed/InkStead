@@ -131,6 +131,12 @@ import { StubSpeech } from './StubSpeech';
 // M7 study
 import {
   CardMark,
+  CornellBlock,
+  MadeCard,
+  NewInkCard,
+  NewOcclusionCard,
+  OcclusionMask,
+  PageCardMark,
   CardStateInfo,
   CardSyntax,
   RatingPreview,
@@ -3974,6 +3980,42 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   studyResetParameters(preset: string): void {
     this.studyStub.studyResetParameters(preset);
+  }
+
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard {
+    return this.studyStub.makeInkCard(card, questionPng, answerPng);
+  }
+
+  defaultDeckFile(notebook: string): string {
+    return this.studyStub.defaultDeckFile(notebook);
+  }
+
+  updateInkCard(deckFile: string, block: string): void {
+    this.studyStub.updateInkCard(deckFile, block);
+  }
+
+  pageCardMarks(notebook: string, page: string): PageCardMark[] {
+    return this.studyStub.pageCardMarks(notebook, page);
+  }
+
+  cornellCards(notebook: string, page: string, cue: number, summary: number): CornellBlock[] {
+    return this.studyStub.cornellCards(notebook, page, cue, summary);
+  }
+
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard {
+    return this.studyStub.makeOcclusionCard(card, png);
+  }
+
+  setOcclusionMasks(deckFile: string, block: string, masks: OcclusionMask[], mode: string): void {
+    this.studyStub.setOcclusionMasks(deckFile, block, masks, mode);
+  }
+
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[] {
+    return this.studyStub.pageTapeMasks(notebook, page, area);
+  }
+
+  occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard {
+    return this.studyStub.occlusionFromTape(notebook, page, deckFile, png);
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.
