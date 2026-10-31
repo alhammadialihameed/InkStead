@@ -289,12 +289,34 @@ private fun AppFrameBody(
         placeCode = p.encode()
     }
 
+    /**
+     * Opens notebook [item] at [pageId]. An encrypted notebook asks for the password first while
+     * locked; after unlocking it opens where it was left (the page is not kept).
+     */
+    fun openNotebook(item: LibraryItem, pageId: String? = null) {
+        val id = item.notebookId ?: return
+        fun show() {
+            scope.launch { runCatching { repository.io { markOpened(item.path) } } }
+            docCode = OpenDoc.Notebook(id, item.path, pageId).encode()
+        }
+        if (encryption != null && org.inkstead.app.encryption.EncryptionText.needsUnlockToOpen(item)) {
+            scope.launch { if (encryption.model.open(item)) show() }
+        } else {
+            show()
+        }
+    }
+
     fun open(item: LibraryItem, line: Int? = null) {
-        // An encrypted note asks for the password first while locked; it opens after unlocking.
+        // An encrypted note or notebook asks for the password first while locked; it opens after
+        // unlocking.
         if (encryption != null && item.encrypted && item.kind == ItemKind.Note) {
             scope.launch {
                 if (encryption.model.open(item)) docCode = OpenDoc.Note(item.path, line).encode()
             }
+            return
+        }
+        if (item.kind == ItemKind.Notebook && item.encrypted) {
+            openNotebook(item)
             return
         }
         org.inkstead.app.reader.ReaderTrace.opened()
@@ -343,8 +365,7 @@ private fun AppFrameBody(
                 scope.launch {
                     runCatching { repository.io { item(target.path) } }
                         .onSuccess { item ->
-                            val id = item.notebookId
-                            if (id != null) docCode = OpenDoc.Notebook(id, item.path, target.pageId).encode() else open(item)
+                            if (item.notebookId != null) openNotebook(item, target.pageId) else open(item)
                         }
                         .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
                 }
@@ -377,9 +398,8 @@ private fun AppFrameBody(
         scope.launch {
             runCatching { repository.io { item(handoff.path) } }
                 .onSuccess { item ->
-                    val id = item.notebookId
-                    if (item.kind == ItemKind.Notebook && id != null) {
-                        docCode = OpenDoc.Notebook(id, item.path, handoff.pageId).encode()
+                    if (item.kind == ItemKind.Notebook && item.notebookId != null) {
+                        openNotebook(item, handoff.pageId)
                     } else {
                         open(item)
                     }
@@ -416,15 +436,20 @@ private fun AppFrameBody(
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
         val model = encryption.model
-        // The note unlocking was for.
+        // The note or notebook unlocking was for.
         LaunchedEffect(model.openRequest) { model.takeOpen()?.let { open(it) } }
-        // A lock closes an open encrypted note back to the library.
+        // A lock closes an open encrypted note or notebook back to the library.
         var seenLocks by remember { mutableStateOf(model.lockCount) }
         LaunchedEffect(model.lockCount) {
             if (model.lockCount == seenLocks) return@LaunchedEffect
             seenLocks = model.lockCount
-            val note = OpenDoc.decode(docCode) as? OpenDoc.Note ?: return@LaunchedEffect
-            if (org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, note.path)) {
+            val encrypted = when (val open = OpenDoc.decode(docCode)) {
+                is OpenDoc.Note -> org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, open.path)
+                // The status lists no notebooks; the item says whether it, or a folder above, is encrypted.
+                is OpenDoc.Notebook -> runCatching { repository.io { item(open.path) } }.getOrNull()?.encrypted == true
+                else -> false
+            }
+            if (encrypted) {
                 docCode = null
                 snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
             }
@@ -514,7 +539,7 @@ private fun AppFrameBody(
                 when (t.kind) {
                     "page" -> scope.launch {
                         runCatching { repository.io { item(t.path) } }
-                            .onSuccess { item -> item.notebookId?.let { docCode = OpenDoc.Notebook(it, item.path, t.pageId).encode() } }
+                            .onSuccess { item -> openNotebook(item, t.pageId) }
                             .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
                     }
                     "document" -> docCode = OpenDoc.Document(t.path, t.page).encode()

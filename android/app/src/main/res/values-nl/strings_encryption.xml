@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Encrypted notes and folders (M8, SYN-23). -->
+<!-- Encrypted notes, notebooks and folders, and unlock with fingerprint or face (M8, SYN-23). -->
 <resources>
     <string name="enc_encrypt_action">Versleutelen…</string>
     <string name="enc_remove_action">Versleuteling verwijderen</string>
@@ -9,7 +9,7 @@
     <string name="enc_toast_removed">Versleuteling verwijderd</string>
     <string name="enc_toast_locked">Versleutelde notities vergrendeld</string>
     <string name="enc_folder_confirm_title">Deze map versleutelen?</string>
-    <string name="enc_folder_confirm_text">De Markdown-notities erin, en notities die je er later aan toevoegt, worden versleuteld. Notitieboeken en andere bestanden erin blijven zoals ze zijn.</string>
+    <string name="enc_folder_confirm_text">De notities en notitieboeken erin, en die je er later aan toevoegt, worden versleuteld. Pdf\'s en andere bestanden blijven zoals ze zijn.</string>
     <string name="enc_remove_title">Versleuteling verwijderen?</string>
     <string name="enc_remove_note_text">De notitie wordt weer als gewone tekst bewaard.</string>
     <string name="enc_remove_folder_text">De notities in deze map worden weer als gewone tekst bewaard.</string>
@@ -51,7 +51,7 @@
     <string name="enc_value_locked">Vergrendeld</string>
     <string name="enc_value_unlocked">Ontgrendeld</string>
     <string name="enc_on">Aan</string>
-    <string name="enc_settings_intro">Versleutel losse notities of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in reservekopieën en in cloudmappen tot je ze ontgrendelt. Notitieboeken en pdf\'s kunnen nog niet worden versleuteld.</string>
+    <string name="enc_settings_intro">Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in reservekopieën en in cloudmappen tot je ze ontgrendelt. Pdf\'s en andere bestanden kunnen nog niet versleuteld worden.</string>
     <string name="enc_status_section">Status</string>
     <string name="enc_lock_now">Nu vergrendelen</string>
     <string name="enc_lock_after">Vergrendelen na</string>
@@ -72,4 +72,13 @@
     <string name="enc_recovery_footer">Zonder herstelcode betekent een vergeten wachtwoord dat de versleutelde notities verloren zijn.</string>
     <string name="enc_encrypted_section">Versleuteld</string>
     <string name="enc_encrypted_footer">Andere apparaten maken het versleutelen af zodra ze worden ontgrendeld.</string>
+    <string name="enc_notebook_confirm_title">Dit notitieboek versleutelen?</string>
+    <string name="enc_notebook_confirm_text">De pagina\'s, afbeeldingen en opnames erin worden versleuteld.</string>
+    <string name="enc_remove_notebook_text">Het notitieboek wordt weer onversleuteld bewaard.</string>
+    <string name="enc_biometric_toggle">Ontgrendelen met vingerafdruk of gezicht</string>
+    <string name="enc_biometric_footer">Na het toevoegen van een nieuw gezicht of een nieuwe vingerafdruk is je wachtwoord weer nodig.</string>
+    <string name="enc_biometric_unlock_first">Ontgrendel eerst om dit aan te zetten.</string>
+    <string name="enc_biometric_use">Vingerafdruk of gezicht gebruiken</string>
+    <string name="enc_biometric_prompt_title">Versleutelde notities ontgrendelen</string>
+    <string name="enc_biometric_invalidated">Je vingerafdruk of gezicht kan je versleutelde notities niet meer openen. Voer je wachtwoord in.</string>
 </resources>

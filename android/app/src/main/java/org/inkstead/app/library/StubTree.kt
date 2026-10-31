@@ -17,7 +17,7 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         var text: String = "",
         var size: Long = 0,
         val notebookId: String? = null,
-        /** M8: set by the stub's encryption on notes and folders. */
+        /** M8: set by the stub's encryption on notes, notebooks and folders. */
         var encrypted: Boolean = false,
     )
 
@@ -62,10 +62,14 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         encrypted = isEncrypted(n),
     )
 
-    /** A note is encrypted on its own or by a folder above it, as the core does for new notes. */
+    /**
+     * A note or notebook is encrypted on its own or by a folder above it, as the core does for
+     * new ones.
+     */
     fun isEncrypted(n: Node): Boolean = when (n.kind) {
         ItemKind.Folder -> n.encrypted
-        ItemKind.Note -> n.encrypted || LibraryPaths.ancestry(LibraryPaths.parentOf(n.path)).any { find(it)?.encrypted == true }
+        ItemKind.Note, ItemKind.Notebook ->
+            n.encrypted || LibraryPaths.ancestry(LibraryPaths.parentOf(n.path)).any { find(it)?.encrypted == true }
         else -> false
     }
 
@@ -73,15 +77,19 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
     fun encryptedPaths(kind: ItemKind): List<String> = nodes.values.filter { it.kind == kind && isEncrypted(it) }.map { it.path }
 
     /**
-     * Encrypts or decrypts a note, or a folder with the notes in it. Notebooks and other files
-     * stay as they are.
+     * Encrypts or decrypts a note, a notebook, or a folder with the notes and notebooks in it.
+     * PDFs and other files stay as they are.
      */
     fun setEncrypted(path: String, encrypted: Boolean): Node {
         val n = node(path)
-        require(n.kind == ItemKind.Note || n.kind == ItemKind.Folder) { "Only notes and folders can be encrypted." }
+        require(n.kind == ItemKind.Note || n.kind == ItemKind.Notebook || n.kind == ItemKind.Folder) {
+            "Only notes, notebooks and folders can be encrypted."
+        }
         n.encrypted = encrypted
         if (n.kind == ItemKind.Folder) {
-            nodes.values.filter { it.kind == ItemKind.Note && LibraryPaths.isInside(it.path, n.path) }.forEach { it.encrypted = encrypted }
+            nodes.values
+                .filter { (it.kind == ItemKind.Note || it.kind == ItemKind.Notebook) && LibraryPaths.isInside(it.path, n.path) }
+                .forEach { it.encrypted = encrypted }
         }
         return n
     }

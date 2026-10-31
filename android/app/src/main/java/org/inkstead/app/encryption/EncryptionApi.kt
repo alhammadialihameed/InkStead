@@ -11,7 +11,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
 
 /*
- * Encrypted notes and folders (M8, SYN-23), as in docs/formats/encryption.md. The app's copy of
+ * Encrypted notes, notebooks and folders (M8, SYN-23), as in docs/formats/encryption.md. The app's copy of
  * the core's types: NativeEncryption maps them to the bindings. No Android imports, so the logic
  * is tested on the JVM.
  */
@@ -88,11 +88,23 @@ interface EncryptionService {
     /** Locks when the library has not been used for its auto-lock time. True when it locked. */
     fun lockIfIdle(inBackground: Boolean): Boolean
 
-    /** Encrypts a Markdown note, or the notes of a folder and those made in it later. */
+    /**
+     * Encrypts a Markdown note, a notebook, or the notes and notebooks of a folder and those
+     * made in it later.
+     */
     fun encrypt(path: String): LibraryItem
 
-    /** Removes the encryption from a note, or from a folder and its notes. */
+    /** Removes the encryption from a note or notebook, or from a folder and what is in it. */
     fun decrypt(path: String): LibraryItem
+
+    /** The library's id, which the key kept behind biometrics is filed under. */
+    fun libraryId(): String
+
+    /** The key to keep behind biometrics. Needs the library unlocked. */
+    fun encryptionKey(): String
+
+    /** Unlocks with a key from [encryptionKey]; a key that does not fit fails as WrongPassword. */
+    fun unlockWithKey(key: String)
 }
 
 /** The encryption side of the core. */
@@ -152,12 +164,12 @@ object EncryptionText {
         if (password.isEmpty()) 0f else (score.coerceIn(0, 4) + 1) / 5f
 
     /**
-     * The entry for [item]: Markdown notes and folders only, never notebooks, PDFs or other
+     * The entry for [item]: Markdown notes, notebooks and folders, never PDFs, EPUBs or other
      * files. Null when encryption is not available in this build.
      */
     fun menuEntry(item: LibraryItem, available: Boolean): EncryptionMenuEntry? = when {
         !available -> null
-        item.kind != ItemKind.Note && item.kind != ItemKind.Folder -> null
+        !canEncrypt(item.kind) -> null
         item.encrypted -> EncryptionMenuEntry.RemoveEncryption
         else -> EncryptionMenuEntry.Encrypt
     }
@@ -179,6 +191,13 @@ object EncryptionText {
         )
     }
 
+    /** Kinds of item that can be encrypted on their own or that need the password to open. */
+    fun canEncrypt(kind: ItemKind): Boolean = kind == ItemKind.Note || kind == ItemKind.Notebook || kind == ItemKind.Folder
+
+    /** True when opening [item] needs the library unlocked: an encrypted note or notebook. */
+    fun needsUnlockToOpen(item: LibraryItem): Boolean =
+        item.encrypted && (item.kind == ItemKind.Note || item.kind == ItemKind.Notebook)
+
     /** A recovery code as typed: spaces and line breaks dropped, the rest left to the core. */
     fun cleanCode(code: String): String = code.filterNot { it.isWhitespace() }
 
@@ -195,8 +214,8 @@ object EncryptionText {
 }
 
 /**
- * The stub core's encryption: a password and an optional recovery code in memory, and a flag on
- * the stub tree's nodes, so the screens can be tried and tested without a native core. The
+ * The stub core's encryption: a password, an identity and an optional recovery code in memory,
+ * and a flag on the stub tree's nodes, so the screens can be tried and tested without a native core. The
  * strength score is a rough guess from the length and the kinds of characters; the core uses
  * zxcvbn.
  */
@@ -234,6 +253,8 @@ class StubEncryption(private val clock: () -> Long = System::currentTimeMillis) 
         private var autoLock = 5
         private var lastUse = clock()
         private var codes = 0
+        private var identity: String? = null
+        private val id = "stub-" + Integer.toHexString(System.identityHashCode(library))
 
         private fun used() {
             lastUse = clock()
@@ -269,6 +290,7 @@ class StubEncryption(private val clock: () -> Long = System::currentTimeMillis) 
             requireStrong(password)
             this.password = password
             this.recoveryCode = if (recoveryCode) makeCode() else null
+            identity = "AGE-SECRET-KEY-STUB-" + makeCode()
             unlocked = true
             used()
             this.recoveryCode
@@ -333,6 +355,19 @@ class StubEncryption(private val clock: () -> Long = System::currentTimeMillis) 
             requireUnlocked()
             used()
             library.setEncrypted(path, false)
+        }
+
+        override fun libraryId(): String = id
+
+        override fun encryptionKey(): String = synchronized(library) {
+            requireUnlocked()
+            identity ?: throw EncryptionException(EncryptionFailure.Locked)
+        }
+
+        override fun unlockWithKey(key: String) = synchronized(library) {
+            if (identity == null || identity != key) throw EncryptionException(EncryptionFailure.WrongPassword)
+            unlocked = true
+            used()
         }
     }
 }

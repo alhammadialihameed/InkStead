@@ -55,6 +55,12 @@ private class NativeEncryptionService(private val lib: InkLibrary) : EncryptionS
     override fun encrypt(path: String): LibraryItem = mapped { lib.encryptItem(path).toApp() }
 
     override fun decrypt(path: String): LibraryItem = mapped { lib.decryptItem(path).toApp() }
+
+    override fun libraryId(): String = mapped { lib.id() }
+
+    override fun encryptionKey(): String = mapped { lib.encryptionKey() }
+
+    override fun unlockWithKey(key: String) = mapped { lib.unlockEncryptionWithKey(key) }
 }
 
 /** The three errors the screens word themselves; the rest keep the core's sentence. */
