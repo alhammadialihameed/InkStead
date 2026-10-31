@@ -103,6 +103,38 @@
     {
       "name": "history_cancel",
       "value": "Annuleren"
+    },
+    {
+      "name": "history_empty_hint_notebook",
+      "value": "Van elke pagina worden versies bewaard terwijl je schrijft en wanneer je het notitieboek sluit."
+    },
+    {
+      "name": "history_empty_hint_document",
+      "value": "Versies worden bewaard terwijl je aantekeningen maakt en wanneer je het document sluit."
+    },
+    {
+      "name": "history_page",
+      "value": "Pagina %d"
+    },
+    {
+      "name": "history_page_plain",
+      "value": "Pagina"
+    },
+    {
+      "name": "history_annotations",
+      "value": "Aantekeningen"
+    },
+    {
+      "name": "history_restore_text_page",
+      "value": "De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug."
+    },
+    {
+      "name": "history_restore_text_annotations",
+      "value": "De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard."
+    },
+    {
+      "name": "history_page_image",
+      "value": "De pagina zoals hij was"
     }
   ]
 }

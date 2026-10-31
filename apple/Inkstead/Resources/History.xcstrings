@@ -24,6 +24,29 @@
         }
       }
     },
+    "Annotations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التعليقات التوضيحية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annotations"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aantekeningen"
+          }
+        }
+      }
+    },
     "Another device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -208,6 +231,29 @@
         }
       }
     },
+    "Named versions are kept until you delete it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ النسخ المسماة حتى تحذفه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Named versions are kept until you delete it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versies met een naam blijven bewaard tot je het verwijdert."
+          }
+        }
+      }
+    },
     "Named versions are kept until you delete the note." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +296,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nog geen versies"
+          }
+        }
+      }
+    },
+    "Page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina"
+          }
+        }
+      }
+    },
+    "Page %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagina %lld"
           }
         }
       }
@@ -461,6 +553,29 @@
         }
       }
     },
+    "The highlights, notes and bookmarks become this version. What they are now is kept as a version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصبح التظليلات والملاحظات والإشارات المرجعية هذه النسخة. تُحفظ حالتها الحالية كنسخة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The highlights, notes and bookmarks become this version. What they are now is kept as a version."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard."
+          }
+        }
+      }
+    },
     "The note's text becomes this version. The text it has now is kept as a version, and Undo takes the restore back." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -480,6 +595,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De tekst van de notitie wordt deze versie. De huidige tekst blijft bewaard als versie, en met Ongedaan maken draai je het terugzetten terug."
+          }
+        }
+      }
+    },
+    "The page as it was" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصفحة كما كانت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page as it was"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pagina zoals hij was"
+          }
+        }
+      }
+    },
+    "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصبح الصفحة هذه النسخة. يُحفظ محتواها الحالي كنسخة، ويُلغي التراجع الاستعادة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The page becomes this version. What it has now is kept as a version, and Undo takes the restore back."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug."
           }
         }
       }
@@ -553,6 +714,29 @@
         }
       }
     },
+    "Versions are saved while you annotate and when you close the document." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ النسخ أثناء إضافة التعليقات وعند إغلاق المستند."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions are saved while you annotate and when you close the document."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versies worden bewaard terwijl je aantekeningen maakt en wanneer je het document sluit."
+          }
+        }
+      }
+    },
     "Versions are saved while you write and when you close the note." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -572,6 +756,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versies worden bewaard terwijl je schrijft en als je de notitie sluit."
+          }
+        }
+      }
+    },
+    "Versions of each page are saved while you write and when you close the notebook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ نسخ كل صفحة أثناء الكتابة وعند إغلاق الدفتر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions of each page are saved while you write and when you close the notebook."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van elke pagina worden versies bewaard terwijl je schrijft en wanneer je het notitieboek sluit."
           }
         }
       }

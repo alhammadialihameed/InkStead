@@ -2426,4 +2426,37 @@ export interface InkLibrary {
   /** Call when a note is closed. True when a version was saved. */
   checkpointNote(path: string): boolean;
 }
+
+/** A version of a notebook page, or (pageId null) of a document's annotations. */
+export interface PageVersion {
+  pageId: string | null;
+  /** Position among the notebook's pages, or the PDF page of a document's ink, from 0. */
+  page: number | null;
+  version: NoteVersion;
+}
+
+export interface InkNotebook {
+  /** The versions of every page, newest first. */
+  pageVersions(): PageVersion[];
+  /** PNG of the page as it was; with changes, added strokes green and removed ones red. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes;
+  /** A normal edit that syncs; an open page gets it from takeRemoteChange. */
+  restorePageVersion(pageId: string, version: string): void;
+  namePageVersion(pageId: string, version: string, name: string): void;
+  /** Call when the notebook is closed. True when a version was saved. */
+  checkpointPages(): boolean;
+}
+
+export interface InkDocument {
+  /** Annotation and ink versions, newest first; closeDocument saves the last ones. */
+  versions(): PageVersion[];
+  /** The annotations as they were, as Markdown text. */
+  annotationsVersionText(version: string): string;
+  annotationsVersionChanges(version: string): DiffSpan[];
+  /** PNG of an ink page as it was, on its PDF page when the core can draw PDFs. */
+  pageVersionPng(pageId: string, version: string, scale: number, changes: boolean): CoreBytes;
+  /** pageId null restores the annotations. Read highlights and ink again afterwards. */
+  restoreVersion(pageId: string | null, version: string): void;
+  nameVersion(pageId: string | null, version: string, name: string): void;
+}
 // --- end M8 version history ---

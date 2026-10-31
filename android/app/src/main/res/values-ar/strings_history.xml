@@ -28,4 +28,13 @@
     <string name="history_show_changes">إظهار التغييرات</string>
     <string name="history_restored_toast">تمت استعادة إصدار %1$s</string>
     <string name="history_failed">حدث خطأ ما</string>
+    <string name="history_empty_hint_notebook">تُحفظ نسخ كل صفحة أثناء الكتابة وعند إغلاق الدفتر.</string>
+    <string name="history_empty_hint_document">تُحفظ النسخ أثناء إضافة التعليقات وعند إغلاق المستند.</string>
+    <string name="history_page">الصفحة %1$d</string>
+    <string name="history_page_plain">صفحة</string>
+    <string name="history_annotations">التعليقات التوضيحية</string>
+    <string name="history_restore_text_page">تصبح الصفحة هذه النسخة. يُحفظ محتواها الحالي كنسخة، ويُلغي التراجع الاستعادة.</string>
+    <string name="history_restore_text_annotations">تصبح التظليلات والملاحظات والإشارات المرجعية هذه النسخة. تُحفظ حالتها الحالية كنسخة.</string>
+    <string name="history_name_hint_item">تُحفظ النسخ المسماة حتى تحذفه.</string>
+    <string name="history_page_image">الصفحة كما كانت</string>
 </resources>

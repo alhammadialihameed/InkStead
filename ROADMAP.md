@@ -121,9 +121,10 @@ panel is read-only.
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
   Google Drive and Dropbox. iCloud is still to do.
 - [ ] Libraries in iCloud Drive, Google Drive, OneDrive, Huawei Drive
-- [ ] Version history per note. Done for Markdown and text notes on all three platforms (timeline, preview
-  with changes, restore, names; the HarmonyOS screens are not tested on a device). Notebook pages and PDF
-  annotations are still to do.
+- [x] Version history per note: Markdown and text notes, notebook pages, and the annotations and ink of PDFs, on
+  all three platforms (timeline, preview with changes, restore, names). A notebook's pages each keep their own
+  versions in one timeline; page previews mark added strokes green and removed ones red. The HarmonyOS screens
+  are not tested on a device, and EPUB annotations keep versions in the core but have no screen yet.
 - [x] Export to PDF, PNG, Markdown and .zip; import from Obsidian and .zip. A note's PDF is text only for now (the
   core's text PDF, no pictures); importing a password-protected .zip is not supported. HarmonyOS builds and passes
   its tests but hasn't run on a device.

@@ -3,7 +3,8 @@
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { DocHit, DocRect, FormField, Highlight, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import { DocHit, DocRect, FormField, Highlight, NoteVersion, OutlineEntry, PenPreset } from 'libinkstead_ohos.so';
+import { HistoryPanel } from '../history/HistoryPanel';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings, FingerDrawing } from '../common/DeviceSettings';
 import { snippetRuns, SnippetRun } from '../common/TextUtil';
@@ -109,6 +110,7 @@ export struct PdfReader {
   @State marginFraction: number = MARGIN_DEFAULT_FRACTION;
   @State marginAll: boolean = false;
   @State exportSheet: boolean = false;
+  @State historySheet: boolean = false;
   @State exportFlatten: boolean = true;
   @State exporting: boolean = false;
 
@@ -279,6 +281,16 @@ export struct PdfReader {
         this.exportSheet = false;
       }
     })
+    .bindSheet($$this.historySheet, this.historySheetContent(), {
+      height: SheetSize.LARGE,
+      width: '92%',
+      dragBar: true,
+      backgroundColor: this.c().surface,
+      title: { title: $r('app.string.history_title') },
+      onDisappear: () => {
+        this.historySheet = false;
+      }
+    })
     .keyboardShortcut('f', [ModifierKey.CTRL], () => {
       this.searchOpen = true;
     })
@@ -356,8 +368,28 @@ export struct PdfReader {
   }
 
   @Builder
+  historySheetContent() {
+    if (this.historySheet && this.session !== undefined) {
+      HistoryPanel({
+        source: this.session.versionSource(),
+        onRestored: (version: NoteVersion) => {
+          this.historySheet = false;
+          this.session?.pullRemote();
+          this.refreshAnnotations();
+        }
+      })
+    }
+  }
+
+  @Builder
   moreMenu() {
     Menu() {
+      MenuItem({ content: $r('app.string.history_menu') })
+        .onClick(() => {
+          this.session?.saveNow();
+          this.historySheet = true;
+        })
+        .id('versionHistory')
       MenuItem({ content: $r('app.string.doc_extra_margin') })
         .onClick(() => this.openMargin())
       MenuItem({ content: $r('app.string.doc_export') })

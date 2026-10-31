@@ -89,7 +89,7 @@ extension CoreLibraryBackend: DocumentLibrary {
 // MARK: - Document
 
 final class CoreDocumentBackend: DocumentBackend {
-    private let document: InkDocument
+    let document: InkDocument
     let path: String
 
     init(_ document: InkDocument, path: String) {

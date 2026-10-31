@@ -17,6 +17,7 @@ struct PDFReaderView: View {
     @State private var pageEntry = ""
     @State private var showsExport = false
     @State private var showsMargin = false
+    @State private var showsHistory = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -96,6 +97,14 @@ struct PDFReaderView: View {
             if phase != .active { model.saveNow() }
         }
         .onDisappear { model.saveNow() }
+        .sheet(isPresented: $showsHistory) {
+            if let source = DocumentVersionSource(document: model.backend) {
+                VersionHistorySheet(source: source) { _ in
+                    model.pullRemoteChanges()
+                }
+                .inkThemed()
+            }
+        }
         .onChange(of: model.currentPage, initial: true) { _, page in
             store?.notePosition(pageID: String(page))
         }
@@ -278,6 +287,15 @@ struct PDFReaderView: View {
             Button { askingPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
             Button { showsMargin = true } label: { Label("Extra margin", systemImage: "rectangle.righthalf.inset.filled") }
             Button { showsExport = true } label: { Label("Export as PDF", systemImage: "square.and.arrow.up") }
+            if model.hasHistory {
+                Button {
+                    model.flushSaves()
+                    showsHistory = true
+                } label: {
+                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("reader.history")
+            }
             if model.hasForm {
                 Toggle(isOn: Binding(get: { model.showsFormFields }, set: {
                     model.showsFormFields = $0

@@ -42,7 +42,21 @@ data class NoteVersion(
     val restoredFromMs: Long?,
     /** Length in UTF-16 code units. */
     val length: Int,
+    /** What the version is of, in a notebook or document. */
+    val part: VersionPart = VersionPart.Note,
 )
+
+/** What a version is of: a note, a notebook page (or the ink on a PDF page), or a document's annotations. */
+sealed interface VersionPart {
+    data object Note : VersionPart
+
+    /** [number] is the page's position, from 0. */
+    data class Page(val id: String, val number: Int?) : VersionPart
+
+    data object Annotations : VersionPart
+}
+
+val VersionPart.pageId: String? get() = (this as? VersionPart.Page)?.id
 
 enum class DiffKind { SAME, ADDED, REMOVED }
 

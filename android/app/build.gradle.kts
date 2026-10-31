@@ -150,6 +150,19 @@ val hasHistoryBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry version history of notebook pages and of PDF annotations and
+ * ink (M8, ORG-12). NativePageHistory then compiles; without it notebooks and documents show no
+ * version history.
+ */
+val hasPageHistoryBindings: Boolean = hasHistoryBindings && hasDocumentBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("pageVersions", "pageVersionPng", "checkpointPages", "annotationsVersionText").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry the M8 export and import API. NativeExchange then compiles;
  * without it the Export menu and the vault and .zip imports stay hidden (ExchangeBridge.support
  * is null).
@@ -265,6 +278,8 @@ android {
             if (hasBackupBindings) kotlin.directories += "src/nativebackup/kotlin"
             // NativeHistory adapts the M8 version history API (HistoryBridge loads it by name).
             if (hasHistoryBindings) kotlin.directories += "src/nativehistory/kotlin"
+            // NativePageHistory adapts the version history of notebooks and documents (PageHistoryBridge).
+            if (hasPageHistoryBindings) kotlin.directories += "src/nativepagehistory/kotlin"
             // NativeExchange adapts the M8 export and import API (ExchangeBridge loads it by name).
             if (hasExchangeBindings) kotlin.directories += "src/nativeexchange/kotlin"
             // NativeEncryption adapts the M8 encryption API (EncryptionBridge loads it by name).

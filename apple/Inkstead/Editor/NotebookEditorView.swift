@@ -71,6 +71,7 @@ struct NotebookEditorView: View {
     @State private var paperSheet: PaperSheet?
     // M5: summaries and questions (AUD-16, AUD-17).
     @State private var aiSheet: AISheet?
+    @State private var showsHistory = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -90,7 +91,11 @@ struct NotebookEditorView: View {
                 onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change(id) } },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
-                onAsk: { openAI(ask: true) }
+                onAsk: { openAI(ask: true) },
+                onHistory: {
+                    model.flushSaves()
+                    showsHistory = true
+                }
             )
             HStack(spacing: 0) {
                 if showsPanel && !isCompact {
@@ -126,6 +131,14 @@ struct NotebookEditorView: View {
                 .environment(store)
                 .inkThemed()
         }
+        .sheet(isPresented: $showsHistory) {
+            if let source = NotebookVersionSource(notebook: model.notebook) {
+                VersionHistorySheet(source: source) { version in
+                    model.pageRestored(version.part.pageID)
+                }
+                .inkThemed()
+            }
+        }
         .alert(
             "Something went wrong",
             isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })
@@ -139,6 +152,7 @@ struct NotebookEditorView: View {
         }
         .onDisappear {
             model.saveNow()
+            model.checkpointVersions()
             model.audioEditorClosed()
         }
         .modifier(EditorAudioModifiers(model: model))
@@ -323,6 +337,8 @@ private struct EditorTitleBar: View {
     let aiService: AIService?
     let onSummarize: () -> Void
     let onAsk: () -> Void
+    // M8
+    let onHistory: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -476,6 +492,12 @@ private struct EditorTitleBar: View {
                 .accessibilityIdentifier("editor.addPage")
             if model.hasCanvas {
                 Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+            }
+            if model.hasHistory {
+                Button(action: onHistory) {
+                    Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
+                }
+                .accessibilityIdentifier("editor.history")
             }
             if let page = model.currentPage {
                 Button("Duplicate page", systemImage: "plus.square.on.square") { model.duplicatePage(page.id) }

@@ -28,4 +28,13 @@
     <string name="history_show_changes">Wijzigingen tonen</string>
     <string name="history_restored_toast">Versie van %1$s teruggezet</string>
     <string name="history_failed">Er ging iets mis</string>
+    <string name="history_empty_hint_notebook">Van elke pagina worden versies bewaard terwijl je schrijft en wanneer je het notitieboek sluit.</string>
+    <string name="history_empty_hint_document">Versies worden bewaard terwijl je aantekeningen maakt en wanneer je het document sluit.</string>
+    <string name="history_page">Pagina %1$d</string>
+    <string name="history_page_plain">Pagina</string>
+    <string name="history_annotations">Aantekeningen</string>
+    <string name="history_restore_text_page">De pagina wordt deze versie. Wat er nu op staat, wordt als versie bewaard, en Ongedaan maken draait het herstellen terug.</string>
+    <string name="history_restore_text_annotations">De markeringen, notities en bladwijzers worden deze versie. Hoe ze nu zijn, wordt als versie bewaard.</string>
+    <string name="history_name_hint_item">Versies met een naam blijven bewaard tot je het verwijdert.</string>
+    <string name="history_page_image">De pagina zoals hij was</string>
 </resources>

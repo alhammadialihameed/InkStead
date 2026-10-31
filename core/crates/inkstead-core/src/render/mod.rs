@@ -127,6 +127,20 @@ pub fn svg_to_png(svg: &str, scale: f32) -> Vec<u8> {
 /// relative hrefs are loaded from `base` (an ink page's notebook folder),
 /// but only when they stay inside it.
 pub(crate) fn svg_to_png_in(svg: &str, scale: f32, base: Option<&std::path::Path>) -> Vec<u8> {
+    svg_to_png_on(svg, scale, base, None)
+}
+
+/// [`svg_to_png_in`] with a picture (PNG) laid over the whole SVG in
+/// multiply mode, stretched to its `(width, height)` in SVG units: white
+/// paper takes the picture, and ink and the picture's dark parts both stay
+/// visible. Used for an ink page on its PDF page. A picture that cannot be
+/// read is left out.
+pub(crate) fn svg_to_png_on(
+    svg: &str,
+    scale: f32,
+    base: Option<&std::path::Path>,
+    backdrop: Option<(&[u8], f64, f64)>,
+) -> Vec<u8> {
     let base = base.map(std::path::Path::to_path_buf);
     let scale = if scale.is_finite() && scale > 0.0 {
         scale.min(16.0)
@@ -173,6 +187,27 @@ pub(crate) fn svg_to_png_in(svg: &str, scale: f32, base: Option<&std::path::Path
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
+    if let Some((png, width, height)) = backdrop
+        && let Ok(picture) = tiny_skia::Pixmap::decode_png(png)
+        && width > 0.0
+        && height > 0.0
+    {
+        let sx = (width as f32 * scale) / picture.width() as f32;
+        let sy = (height as f32 * scale) / picture.height() as f32;
+        let paint = tiny_skia::PixmapPaint {
+            blend_mode: tiny_skia::BlendMode::Multiply,
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..tiny_skia::PixmapPaint::default()
+        };
+        pixmap.draw_pixmap(
+            0,
+            0,
+            picture.as_ref(),
+            &paint,
+            tiny_skia::Transform::from_scale(sx, sy),
+            None,
+        );
+    }
     pixmap.encode_png().unwrap_or_default()
 }
 

@@ -468,12 +468,24 @@ impl Page {
     /// Writes new changes to this device's log, then rewrites the `.inkj`
     /// file if its content changed.
     pub fn save(&self) -> Result<()> {
+        self.save_inkj().map(drop)
+    }
+
+    /// [`Page::save`], returning the `.inkj` text.
+    pub(crate) fn save_inkj(&self) -> Result<String> {
         self.state.flush(&self.log)?;
         let json = self.to_inkj().to_json();
         let path = self.path();
         write_if_changed(&path, json.as_bytes())?;
         self.log.wrote_file(&path, json.as_bytes());
-        Ok(())
+        Ok(json)
+    }
+
+    /// Sets the paper size if it differs (a restored version).
+    pub(crate) fn set_size_if_changed(&self, width: Option<f64>, height: Option<f64>) {
+        if self.width() != width || self.height() != height {
+            self.set_size(width, height);
+        }
     }
 
     /// State vector for sync (Yrs v1 encoding).

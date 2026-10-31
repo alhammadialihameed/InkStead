@@ -569,6 +569,31 @@ final class NotebookEditorModel {
         try? notebook.pageSVG(pageID: id)
     }
 
+    // MARK: - Version history (ORG-12)
+
+    /// True when the notebook keeps versions of its pages (the core does).
+    var hasHistory: Bool { notebook.history != nil }
+
+    /// A page was restored from version history: shows it, with the change.
+    func pageRestored(_ id: String?) {
+        guard let id else { return }
+        thumbnails.invalidate(id)
+        try? reloadPages()
+        if currentPage?.id == id {
+            pullRemoteStrokes()
+        } else if let index = pages.firstIndex(where: { $0.id == id }) {
+            saveNow()
+            do { try open(index: index) } catch { report(error) }
+        }
+    }
+
+    /// Saves a version of every page changed since its newest version, after
+    /// the pending writes. Called when the editor closes.
+    func checkpointVersions() {
+        guard let history = notebook.history else { return }
+        Self.saveQueue.async { _ = try? history.checkpointPages() }
+    }
+
     // MARK: - Remote changes (M2b)
 
     /// Takes what other devices changed: strokes on the open page, and the

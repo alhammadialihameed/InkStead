@@ -28,4 +28,13 @@
     <string name="history_show_changes">Show changes</string>
     <string name="history_restored_toast">Restored the version from %1$s</string>
     <string name="history_failed">Something went wrong</string>
+    <string name="history_empty_hint_notebook">Versions of each page are saved while you write and when you close the notebook.</string>
+    <string name="history_empty_hint_document">Versions are saved while you annotate and when you close the document.</string>
+    <string name="history_page">Page %1$d</string>
+    <string name="history_page_plain">Page</string>
+    <string name="history_annotations">Annotations</string>
+    <string name="history_restore_text_page">The page becomes this version. What it has now is kept as a version, and Undo takes the restore back.</string>
+    <string name="history_restore_text_annotations">The highlights, notes and bookmarks become this version. What they are now is kept as a version.</string>
+    <string name="history_name_hint_item">Named versions are kept until you delete it.</string>
+    <string name="history_page_image">The page as it was</string>
 </resources>

@@ -37,6 +37,7 @@ import {
   saveHighlightEdit,
   toCorePage
 } from './DocModel';
+import { DocumentVersionSource, VersionSource } from '../history/HistoryLogic';
 import { PkOverlay } from './PdfKitDuck';
 import { PdfKitEngine } from './PdfKitEngine';
 import { findInRuns, snippetFor, TextSelection } from './PdfText';
@@ -587,6 +588,11 @@ export class PdfSession {
       this.fail('redo', e);
     }
     return step.page;
+  }
+
+  /** The versions of the annotations and the ink (ORG-12). */
+  versionSource(): VersionSource {
+    return new DocumentVersionSource(this.doc);
   }
 
   /** Strokes from other devices on the pages that are open (M2b sync). Returns true on a change. */

@@ -12,6 +12,7 @@
 //! The companions follow the file when it is renamed or moved, and are not
 //! listed as items of their own.
 
+mod versions;
 pub mod web;
 
 use std::collections::{BTreeMap, HashMap};
@@ -250,6 +251,8 @@ pub struct Document {
     chapters: Vec<(String, String)>,
     md: Mutex<MdState>,
     lang: Mutex<String>,
+    /// Version history of the annotations and the ink (ORG-12).
+    history: Arc<crate::history::History>,
 }
 
 impl std::fmt::Debug for Document {
@@ -391,9 +394,11 @@ impl Library {
             chapters,
             md: Mutex::new(MdState::default()),
             lang: Mutex::new(lang),
+            history: Arc::clone(&self.history),
         });
         // Take in edits made to the Markdown file while it was closed.
         doc.read_markdown()?;
+        doc.versions_opened();
         lock(registry()).insert(reg_key(self.root(), &item), Arc::downgrade(&doc));
         Ok(doc)
     }
@@ -764,12 +769,13 @@ impl Document {
         }
         let dir = companion(&self.abs(), ".ink");
         let title = self.title();
-        let book = Notebook::open_or_create_with_id(
+        let mut book = Notebook::open_or_create_with_id(
             Arc::clone(&self.log),
             dir,
             ink_notebook_id(&self.item),
             &title,
         )?;
+        book.history = Some(Arc::clone(&self.history));
         let book = Arc::new(Mutex::new(book));
         *slot = Some(Arc::clone(&book));
         Ok(book)
@@ -1347,7 +1353,8 @@ impl Document {
 
     /// Like [`Document::save`], and always writes the reading position.
     pub fn close(&self) -> Result<()> {
-        self.save_with(true)
+        self.save_with(true)?;
+        self.checkpoint_versions()
     }
 
     fn save_with(&self, close: bool) -> Result<()> {
@@ -1379,6 +1386,7 @@ impl Document {
     /// After every change: store it in the log and rewrite the Markdown.
     fn changed(&self) -> Result<()> {
         lock(&self.ann).flush(&self.log)?;
+        self.versions_saved();
         self.write_markdown(None)
     }
 
