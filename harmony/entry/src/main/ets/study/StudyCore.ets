@@ -12,6 +12,11 @@ import inkstead, {
   NewOcclusionCard,
   OcclusionMask,
   PageCardMark,
+  Quiz,
+  QuizAnswer,
+  QuizOptions,
+  QuizQuestion,
+  QuizResult,
   RatingPreview,
   StudyCard,
   StudyOverview,
@@ -119,6 +124,86 @@ export function freeformPath(points: InkPoint[], width: number, height: number):
     parts.push(`${parts.length === 0 ? 'M' : 'L'}${(p.x / width).toFixed(4)} ${(p.y / height).toFixed(4)}`);
   }
   return `${parts.join(' ')} Z`;
+}
+
+/** The default quiz: 10 questions of multiple choice, type and mix and match, shuffled. */
+export function defaultQuizOptions(): QuizOptions {
+  if (isNativeLibrary() && inkstead !== undefined && typeof inkstead.defaultQuizOptions === 'function') {
+    const o = inkstead.defaultQuizOptions();
+    return {
+      count: Number(o.count),
+      kinds: o.kinds.slice(),
+      hardOnly: o.hardOnly === true,
+      shuffle: o.shuffle === true,
+      timeLimit: Number(o.timeLimit),
+      seed: Number(o.seed)
+    };
+  }
+  return { count: 10, kinds: ['choice', 'type', 'match'], hardOnly: false, shuffle: true, timeLimit: 0, seed: 0 };
+}
+
+function oneEditApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) {
+    return false;
+  }
+  let i = 0;
+  while (i < a.length && i < b.length && a.charAt(i) === b.charAt(i)) {
+    i++;
+  }
+  if (a.length === b.length) {
+    return a.substring(i + 1) === b.substring(i + 1);
+  }
+  return a.length > b.length ? a.substring(i + 1) === b.substring(i) : a.substring(i) === b.substring(i + 1);
+}
+
+/**
+ * Checks a typed answer: 'right', 'almost' (one letter off: "count it?") or 'wrong'. The core
+ * also ignores accents, punctuation and Arabic marks; without it, case and the space around the
+ * answer do not count.
+ */
+export function checkQuizAnswer(given: string, accepted: string[]): string {
+  if (isNativeLibrary() && inkstead !== undefined && typeof inkstead.checkQuizAnswer === 'function') {
+    return inkstead.checkQuizAnswer(given, accepted);
+  }
+  const g = given.trim().toLowerCase();
+  if (g.length === 0) {
+    return 'wrong';
+  }
+  const answers = accepted.map((a: string) => a.trim().toLowerCase());
+  if (answers.indexOf(g) >= 0) {
+    return 'right';
+  }
+  return answers.some((a: string) => a.length > 3 && oneEditApart(g, a)) ? 'almost' : 'wrong';
+}
+
+function normQuestion(q: QuizQuestion): QuizQuestion {
+  return {
+    id: q.id,
+    kind: q.kind,
+    prompt: q.prompt,
+    options: q.options ?? [],
+    correct: nums(q.correct),
+    statement: optStr(q.statement),
+    accepted: q.accepted ?? [],
+    left: q.left ?? [],
+    right: q.right ?? [],
+    pairOf: nums(q.pairOf),
+    cards: q.cards ?? [],
+    imageAnswer: q.imageAnswer === true
+  };
+}
+
+function normQuiz(q: Quiz): Quiz {
+  return {
+    source: q.source,
+    title: q.title,
+    questions: q.questions.map((x: QuizQuestion) => normQuestion(x)),
+    timeLimit: Number(q.timeLimit)
+  };
+}
+
+function normResult(r: QuizResult): QuizResult {
+  return { quiz: r.quiz, tMs: Number(r.tMs), score: Number(r.score), of: Number(r.of), wrong: r.wrong ?? [] };
 }
 
 /** New, learning and due cards of a deck together. */
@@ -324,5 +409,27 @@ export class Study {
 
   occlusionFromTape(notebook: string, page: string, deckFile: string): MadeCard {
     return normMade(this.lib.occlusionFromTape(notebook, page, deckFile, null));
+  }
+
+  // Quizzes (LRN-08)
+
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz {
+    return normQuiz(this.lib.quizFromDeck(deck, options, nowMs));
+  }
+
+  quizFromFile(path: string, options: QuizOptions): Quiz {
+    return normQuiz(this.lib.quizFromFile(path, options));
+  }
+
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult {
+    return normResult(this.lib.quizFinish(quiz, answers, countsAsReview, nowMs));
+  }
+
+  quizResults(quiz: string): QuizResult[] {
+    return this.lib.quizResults(quiz).map((r: QuizResult) => normResult(r));
+  }
+
+  quizHtml(quiz: Quiz, lang: string): string {
+    return this.lib.quizHtml(quiz, lang);
   }
 }
