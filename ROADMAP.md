@@ -136,10 +136,10 @@ panel is read-only.
   OneNote here to make test files) and sign-in through Microsoft Graph, ink recovered from PDF exports, and
   the native backups of Noteful and StarNote (no public format or samples). See
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
-- [ ] Optional per-file encryption. Markdown notes and folders on all three platforms: the age format, one password
-  per library with an optional recovery code, auto-lock, and sealed records so sync, version history, backups and
-  search keep them encrypted. Notebooks, unlocking with Face ID or a fingerprint, and encrypting a backup as a whole
-  are still to do; the HarmonyOS screens are not tested on a device.
+- [ ] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
+  password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
+  fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. Encrypting a
+  backup as a whole is still to do; the HarmonyOS screens are not tested on a device.
 - [ ] Real-time collaboration
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
