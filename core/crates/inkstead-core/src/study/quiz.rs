@@ -614,7 +614,13 @@ impl Library {
         let pool: Vec<&CardEntry> = st
             .cards
             .iter()
-            .filter(|c| in_deck(&c.card.deck, deck))
+            // An occlusion card hides parts of a picture: it has no answer
+            // to choose, type or match.
+            .filter(|c| {
+                in_deck(&c.card.deck, deck)
+                    && c.card.form != CardForm::Occlusion
+                    && !answer_of(c).is_empty()
+            })
             .collect();
         if pool.is_empty() {
             return Err(Error::InvalidArgument("this deck has no cards".into()));
