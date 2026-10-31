@@ -597,27 +597,66 @@ pub(crate) fn pruned_docs(log: &CrdtLog) -> Result<HashSet<String>> {
     Ok(out)
 }
 
-/// Word-level changes from `old` to `new`.
+/// Word-level changes from `old` to `new`. Within a run of changes the
+/// removed text comes first, then the added text; spaces between two
+/// changed words belong to the change, so the result reads as whole
+/// phrases rather than alternating words.
 pub fn word_diff(old: &str, new: &str) -> Vec<DiffSpan> {
     let diff = TextDiff::configure()
         .algorithm(Algorithm::Myers)
         .deadline(Instant::now() + DIFF_TIME)
         .diff_words(old, new);
+    let raw: Vec<(DiffKind, &str)> = diff
+        .iter_all_changes()
+        .map(|c| {
+            let kind = match c.tag() {
+                ChangeTag::Equal => DiffKind::Same,
+                ChangeTag::Insert => DiffKind::Added,
+                ChangeTag::Delete => DiffKind::Removed,
+            };
+            (kind, c.value())
+        })
+        .collect();
     let mut out: Vec<DiffSpan> = Vec::new();
-    for change in diff.iter_all_changes() {
-        let kind = match change.tag() {
-            ChangeTag::Equal => DiffKind::Same,
-            ChangeTag::Insert => DiffKind::Added,
-            ChangeTag::Delete => DiffKind::Removed,
-        };
-        match out.last_mut() {
-            Some(last) if last.kind == kind => last.text.push_str(change.value()),
-            _ => out.push(DiffSpan {
-                kind,
-                text: change.value().to_owned(),
-            }),
+    let mut removed = String::new();
+    let mut added = String::new();
+    let flush = |out: &mut Vec<DiffSpan>, removed: &mut String, added: &mut String| {
+        for (kind, text) in [(DiffKind::Removed, removed), (DiffKind::Added, added)] {
+            if !text.is_empty() {
+                out.push(DiffSpan {
+                    kind,
+                    text: std::mem::take(text),
+                });
+            }
+        }
+    };
+    for (i, &(kind, text)) in raw.iter().enumerate() {
+        let changed = |k: Option<&(DiffKind, &str)>| k.is_some_and(|(k, _)| *k != DiffKind::Same);
+        let gap = kind == DiffKind::Same
+            && text.trim().is_empty()
+            && i > 0
+            && changed(raw.get(i - 1))
+            && changed(raw.get(i + 1));
+        match kind {
+            _ if gap => {
+                removed.push_str(text);
+                added.push_str(text);
+            }
+            DiffKind::Removed => removed.push_str(text),
+            DiffKind::Added => added.push_str(text),
+            DiffKind::Same => {
+                flush(&mut out, &mut removed, &mut added);
+                match out.last_mut() {
+                    Some(last) if last.kind == DiffKind::Same => last.text.push_str(text),
+                    _ => out.push(DiffSpan {
+                        kind,
+                        text: text.to_owned(),
+                    }),
+                }
+            }
         }
     }
+    flush(&mut out, &mut removed, &mut added);
     out
 }
 
@@ -987,6 +1026,37 @@ mod tests {
         let entry = lib.trash_item(&item.path).unwrap();
         lib.delete_trash(&entry.id).unwrap();
         assert!(!pruned_docs(lib.log()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn word_diff_keeps_phrases_together() {
+        let d = word_diff("# Plan\n", "Read chapter three and make cards\n");
+        assert_eq!(
+            d,
+            vec![
+                DiffSpan {
+                    kind: DiffKind::Removed,
+                    text: "# Plan".into()
+                },
+                DiffSpan {
+                    kind: DiffKind::Added,
+                    text: "Read chapter three and make cards".into()
+                },
+                DiffSpan {
+                    kind: DiffKind::Same,
+                    text: "\n".into()
+                },
+            ]
+        );
+        let d = word_diff("the quick fox jumps", "the slow brown fox jumps");
+        let text = |k| {
+            d.iter()
+                .filter(|s| s.kind == k)
+                .map(|s| s.text.as_str())
+                .collect::<String>()
+        };
+        assert_eq!(text(DiffKind::Removed), "quick");
+        assert_eq!(text(DiffKind::Added), "slow brown");
     }
 
     #[test]
