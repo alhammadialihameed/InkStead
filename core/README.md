@@ -350,6 +350,21 @@ Not built in yet: the local model. llama.cpp (through `llama-cpp-2`) needs a C++
 
 HarmonyOS: the same API with string values for the enums. `AiPlan.run(decision, onText)`, `AiChat.prepare(question, scope, path, key)`, `testConnection` and `updateIndex` return Promises; failures throw an `Error` whose message is `<kind>|<detail>`. See `crates/inkstead-ohos/index.d.ts`.
 
+## API added in M8 (version history)
+
+ORG-12. Format: [version-history.md](../docs/formats/version-history.md). Versions of Markdown and text notes are saved by the core while a note opened through `open_note` is edited and saved; the apps only call `checkpoint_note` when a note closes.
+
+| Call | What it does |
+|---|---|
+| `note_versions(path)` | `NoteVersion`s, newest first: id, time, device id and name, `this_device`, `reason` (`First`, `Edited`, `BeforeChange`, `Restored`, `External`), name, `restored_from_ms`, length. |
+| `version_text(path, version)` | The text of a version, for the preview. |
+| `version_changes(path, version)` | `DiffSpan`s (`Same`, `Added`, `Removed`) against the version before it, word by word. |
+| `restore_version(path, version)` | Makes the note's text that of the version, as a normal edit that syncs and can be undone. An open editor reads the note's text again. |
+| `name_version(path, version, name)` | Names a version; an empty name clears it. Named versions are never pruned. |
+| `checkpoint_note(path)` | Saves a version if the note changed since the newest one. True when it did. |
+
+HarmonyOS: the same calls in camelCase, with string values for the enums (`'before-change'`, `'added'`, ...). See `crates/inkstead-ohos/index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only
