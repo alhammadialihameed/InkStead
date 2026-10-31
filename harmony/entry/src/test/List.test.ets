@@ -18,6 +18,7 @@ import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import aiTest from './Ai.test';
 import backupTest from './Backup.test';
+import notebookImportTest from './NotebookImport.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -38,4 +39,5 @@ export default function testsuite() {
   searchMathTest();
   aiTest();
   backupTest();
+  notebookImportTest();
 }

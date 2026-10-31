@@ -302,7 +302,7 @@ fn one_line(s: &str) -> String {
     out
 }
 
-fn page_order(page: u32) -> String {
+pub(crate) fn page_order(page: u32) -> String {
     const DIGITS: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     let n = page.min(62 * 62 * 62 - 1) as usize;
     let mut s = String::from("c");
@@ -320,7 +320,7 @@ fn page_of_ink_id(id: &str) -> Option<u32> {
     id.rsplit('-').next()?.parse::<u32>().ok()?.checked_sub(1)
 }
 
-fn companion(abs: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn companion(abs: &Path, suffix: &str) -> PathBuf {
     let mut name = abs.file_name().unwrap_or_default().to_os_string();
     name.push(suffix);
     abs.with_file_name(name)

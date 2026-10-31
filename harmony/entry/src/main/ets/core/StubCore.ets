@@ -25,6 +25,7 @@ import {
   LibraryItem,
   LibraryObserver,
   LinkRef,
+  NotebookImport,
   NotebookSummary,
   PageChange,
   PageSummary,
@@ -2953,6 +2954,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.documents.set(path, doc);
     }
     return doc;
+  }
+
+  /** The stub has no notebook importer; the app copies the file instead. */
+  importNotebook(sourcePath: string, parent: string): NotebookImport {
+    throw new Error('Importing notebooks needs the native core');
   }
 
   importWebPage(url: string, html: string, parent: string): LibraryItem {

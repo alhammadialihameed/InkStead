@@ -48,6 +48,7 @@ enum ImportTypes {
         var types: [UTType] = [.plainText, .text, .image]
         if let markdown = UTType("net.daringfireball.markdown") { types.insert(markdown, at: 0) }
         types.append(contentsOf: DocumentFileTypes.importable)
+        types.append(contentsOf: NotebookFileTypes.pickerTypes)
         return types
     }
 }

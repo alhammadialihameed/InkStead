@@ -1,0 +1,64 @@
+{
+  "string": [
+    {
+      "name": "nbi_title",
+      "value": "Notitieboek geïmporteerd"
+    },
+    {
+      "name": "nbi_summary",
+      "value": "“%s”: %d pagina’s, %d lijnen"
+    },
+    {
+      "name": "nbi_shape_as_ink",
+      "value": "Vormen omgezet in lijnen: %d"
+    },
+    {
+      "name": "nbi_shape_fill",
+      "value": "Vulling van vormen weggelaten: %d"
+    },
+    {
+      "name": "nbi_unknown_element",
+      "value": "Onderdelen die niet te lezen waren: %d"
+    },
+    {
+      "name": "nbi_unreadable_stroke",
+      "value": "Lijnen die niet te lezen waren: %d"
+    },
+    {
+      "name": "nbi_image_format",
+      "value": "Afbeeldingen in een formaat dat Inkstead niet kan tonen: %d"
+    },
+    {
+      "name": "nbi_missing_attachment",
+      "value": "Afbeeldingen of pdf’s die in het bestand ontbreken: %d"
+    },
+    {
+      "name": "nbi_audio",
+      "value": "Opnamen niet geïmporteerd: %d"
+    },
+    {
+      "name": "nbi_text_style",
+      "value": "Tekstvakken met eenvoudigere opmaak: %d"
+    },
+    {
+      "name": "nbi_template",
+      "value": "Gekleurd papier wit gemaakt: %d"
+    },
+    {
+      "name": "nbi_pdf_split",
+      "value": "Pagina’s op een pdf, nu in die pdf: %d"
+    },
+    {
+      "name": "nbi_pdf_page_repeated",
+      "value": "Pagina’s op dezelfde pdf-pagina, samengevoegd: %d"
+    },
+    {
+      "name": "nbi_other",
+      "value": "Overige dingen niet geïmporteerd: %d"
+    },
+    {
+      "name": "nbi_pages",
+      "value": "(pagina’s %s)"
+    }
+  ]
+}

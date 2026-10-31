@@ -108,6 +108,17 @@ private struct LibraryChrome: ViewModifier {
             } message: {
                 Text(verbatim: store.errorMessage ?? "")
             }
+            .alert(
+                Text(verbatim: NotebookImportL10n.tr("Notebook imported")),
+                isPresented: Binding(
+                    get: { store.notebookImportSummary != nil && store.errorMessage == nil },
+                    set: { if !$0 { store.notebookImportSummary = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: store.notebookImportSummary ?? "")
+            }
     }
 }
 

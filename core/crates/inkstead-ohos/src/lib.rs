@@ -23,6 +23,7 @@ mod audio;
 mod backup;
 mod canvas;
 mod document;
+mod import;
 mod ink;
 mod inkblock;
 mod knowledge;
