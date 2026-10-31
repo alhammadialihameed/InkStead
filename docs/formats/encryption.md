@@ -59,7 +59,7 @@ The core also writes the two age files into the library, as `.inkstead/keys/iden
 
 The core never stores the password or the identity on the device. With "Unlock with Face ID" (iPad; Touch ID or Optic ID by device) or "Unlock with fingerprint or face" (Android, HarmonyOS) on, the app asks the core for the identity while unlocked (`encryption_key`) and keeps it in the system keystore behind biometric access control, per library id (`InkLibrary.id`), on this device only:
 
-- iPad: a Keychain item with `SecAccessControlCreateWithFlags(.biometryCurrentSet)` and `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`.
+- iPad: a Keychain item with `SecAccessControlCreateWithFlags(.biometryCurrentSet)` and `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` (biometrics need a passcode already).
 - Android: encrypted with an AES-GCM key from the Android Keystore with `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)` (strong biometrics), through `BiometricPrompt.CryptoObject`; the ciphertext is in the app's private preferences.
 - HarmonyOS: an Asset Store item with `AUTH_TYPE: ANY`, `ACCESSIBILITY: DEVICE_FIRST_UNLOCKED` and `REQUIRE_PASSWORD_SET`, read with an auth token from User Authentication Kit (fingerprint or face at ATL3). The enrolment state is kept with the "on" flag, and a change counts as invalidation.
 
