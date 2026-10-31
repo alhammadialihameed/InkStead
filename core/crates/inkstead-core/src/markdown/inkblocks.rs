@@ -25,7 +25,12 @@ pub struct InkBlockRef {
 impl Library {
     /// Where an embed target points, as an item path: next to the note,
     /// from the library root, or (for a bare wikilink name) anywhere.
-    fn embed_path(&self, note_rel: &str, target: &str, wikilink: bool) -> Option<String> {
+    pub(crate) fn embed_path(
+        &self,
+        note_rel: &str,
+        target: &str,
+        wikilink: bool,
+    ) -> Option<String> {
         let folder = paths::parent(note_rel);
         let mut candidates = Vec::new();
         if let Some(r) = paths::resolve_relative(folder, target) {

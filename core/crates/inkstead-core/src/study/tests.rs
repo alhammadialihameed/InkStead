@@ -537,3 +537,259 @@ fn a_big_library_stays_fast() {
     );
     assert!(rate.as_secs_f64() < 0.1, "rating {rate:?}");
 }
+
+mod ink_cards {
+    use super::*;
+    use crate::ink::{Color, InkPoint, StrokeStyle, Tool};
+    use crate::study::cards::HIDE_ALL;
+    use crate::study::ink::{InkSelection, InkSide, NewInkCard};
+    use crate::study::occlusion::{NewOcclusionCard, OcclusionImage, freeform_path, simplify};
+
+    /// A straight stroke: tool, from, to.
+    type Line = (Tool, (f64, f64), (f64, f64));
+
+    /// A notebook with one page; returns its id, the page id and the ids
+    /// of the strokes drawn by `draw` (tool, from, to).
+    fn notebook(lib: &Library, draw: &[Line]) -> (String, String, Vec<String>) {
+        let nb = lib.create_notebook("Biology").unwrap();
+        let book = lib
+            .open_notebook_shared(&crate::NotebookId::parse(&nb.id).unwrap())
+            .unwrap();
+        let book = book.lock().unwrap();
+        let page = book.page_summaries()[0].id.clone();
+        let editor = book.open_editor(&page).unwrap();
+        let mut editor = editor.lock().unwrap();
+        let mut ids = Vec::new();
+        for (tool, a, b) in draw {
+            let width = if *tool == Tool::Tape { 14.0 } else { 1.5 };
+            let style = StrokeStyle::for_pen(tool.clone(), Color::rgba(20, 20, 20, 255), width);
+            let points: Vec<InkPoint> = (0..=10)
+                .map(|i| {
+                    let f = f64::from(i) / 10.0;
+                    InkPoint::new(a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f, i * 8)
+                        .with_pressure(0.5)
+                })
+                .collect();
+            ids.push(
+                editor
+                    .add_stroke(style, points)
+                    .unwrap()
+                    .id
+                    .as_str()
+                    .to_owned(),
+            );
+        }
+        editor.save().unwrap();
+        book.save().unwrap();
+        (nb.id, page.as_str().to_owned(), ids)
+    }
+
+    #[test]
+    fn a_card_from_two_lassos() {
+        let (_d, _a, lib) = lib();
+        let (nb, page, ids) = notebook(
+            &lib,
+            &[
+                (Tool::Ballpoint, (60.0, 100.0), (200.0, 104.0)),
+                (Tool::Ballpoint, (60.0, 300.0), (220.0, 302.0)),
+            ],
+        );
+        let sel = |i: usize, y: f64| InkSelection {
+            notebook: nb.clone(),
+            page: page.clone(),
+            strokes: vec![ids[i].clone()],
+            bbox: [55.0, y - 10.0, 225.0, y + 10.0],
+            png: None,
+        };
+        let made = lib
+            .make_ink_card(&NewInkCard {
+                question: InkSide::Selection {
+                    selection: sel(0, 100.0),
+                    text: None,
+                },
+                answer: InkSide::Selection {
+                    selection: sel(1, 300.0),
+                    text: Some("Mitochondrion".into()),
+                },
+                deck_file: String::new(),
+                both_ways: false,
+                include_background: false,
+            })
+            .unwrap();
+        assert_eq!(made.deck_file, "Flashcards/Biology.md");
+        let text = std::fs::read_to_string(lib.root().join(&made.deck_file)).unwrap();
+        assert!(
+            text.starts_with("#flashcards/Biology\n\n![[_media/biology-p001-"),
+            "{text}"
+        );
+        assert!(
+            text.contains(".svg]]\n?\nMitochondrion\n[[Biology.ink#page="),
+            "{text}"
+        );
+        assert!(text.contains("|Source: Biology, p. 1]]"));
+        // The image holds the stroke and is readable SVG.
+        let media = std::fs::read_dir(lib.root().join("Flashcards/_media"))
+            .unwrap()
+            .count();
+        assert_eq!(media, 1);
+        // It is a card to review, and the page shows its icon.
+        let q = lib.study_queue("", 0, NOW).unwrap();
+        assert_eq!(q.cards.len(), 1);
+        assert_eq!(q.cards[0].back, "Mitochondrion");
+        assert!(
+            q.cards[0]
+                .source
+                .as_deref()
+                .is_some_and(|s| s.starts_with("Biology.ink#page=p-"))
+        );
+        let marks = lib.page_card_marks(&nb, &page).unwrap();
+        assert_eq!(marks.len(), 1);
+        assert_eq!(marks[0].side, "question");
+        assert_eq!(marks[0].block, made.block);
+        // Update from source: the same strokes, drawn again.
+        lib.update_ink_card(&made.deck_file, &made.block).unwrap();
+        // A typed card with no page fails without a deck.
+        assert!(
+            lib.make_ink_card(&NewInkCard {
+                question: InkSide::Text("Q".into()),
+                answer: InkSide::Text("A".into()),
+                deck_file: String::new(),
+                both_ways: true,
+                include_background: false,
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn cornell_page_blocks() {
+        let (_d, _a, lib) = lib();
+        // Cue column up to 30% of 595 pt; two cues with answers beside.
+        let (nb, page, _) = notebook(
+            &lib,
+            &[
+                (Tool::Ballpoint, (30.0, 120.0), (150.0, 122.0)),
+                (Tool::Ballpoint, (220.0, 120.0), (500.0, 121.0)),
+                (Tool::Ballpoint, (220.0, 145.0), (480.0, 146.0)),
+                (Tool::Ballpoint, (30.0, 300.0), (140.0, 301.0)),
+                (Tool::Ballpoint, (220.0, 305.0), (520.0, 306.0)),
+                // In the summary at the bottom.
+                (Tool::Ballpoint, (30.0, 800.0), (500.0, 801.0)),
+            ],
+        );
+        let blocks = lib.cornell_cards(&nb, &page, 0.3, 0.9).unwrap();
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0].question.strokes.len(), 1);
+        assert_eq!(blocks[0].answer.strokes.len(), 2);
+        assert_eq!(blocks[1].answer.strokes.len(), 1);
+    }
+
+    #[test]
+    fn occlusion_cards_from_tape() {
+        let (_d, _a, lib) = lib();
+        let (nb, page, _) = notebook(
+            &lib,
+            &[
+                (Tool::Ballpoint, (60.0, 100.0), (300.0, 100.0)),
+                (Tool::Tape, (80.0, 200.0), (180.0, 200.0)),
+                (Tool::Tape, (250.0, 200.0), (350.0, 200.0)),
+                (Tool::Tape, (80.0, 400.0), (180.0, 400.0)),
+            ],
+        );
+        let masks = lib.page_tape_masks(&nb, &page, None).unwrap();
+        assert_eq!(masks.len(), 3);
+        assert!(masks[0].rect[0] < masks[1].rect[0]);
+        assert!(masks[1].rect[1] < masks[2].rect[1]);
+        let made = lib.occlusion_from_tape(&nb, &page, "", None).unwrap();
+        let text = std::fs::read_to_string(lib.root().join(&made.deck_file)).unwrap();
+        assert!(text.contains("```inkstead-occlusion\nmode: hide-all-guess-one\nmasks:\n  - { id: 1, shape: rect, box: ["), "{text}");
+        let q = lib.study_queue("", 0, NOW).unwrap();
+        // One new card of a block a day.
+        assert_eq!(q.new, 1);
+        let st = lib.study_states(NOW).unwrap();
+        let occ: Vec<_> = st
+            .cards
+            .iter()
+            .filter(|c| c.card.form == CardForm::Occlusion)
+            .collect();
+        assert_eq!(occ.len(), 3);
+        assert_eq!(occ[1].card.asked, 2);
+        assert!(
+            occ[0]
+                .card
+                .image
+                .as_deref()
+                .is_some_and(|p| p.ends_with(".svg"))
+        );
+        assert!(
+            lib.root()
+                .join(occ[0].card.image.as_deref().unwrap())
+                .is_file()
+        );
+        // Labels, a freeform shape and the other mode.
+        let mut m = masks.clone();
+        m[0].label = Some("Left \"atrium\"".into());
+        m.push(OcclusionMask {
+            id: 4,
+            shape: "path".into(),
+            rect: [0.0; 4],
+            d: freeform_path(
+                &[(40.0, 70.0), (52.0, 71.0), (51.0, 75.0), (50.0, 80.0)],
+                100.0,
+                100.0,
+            ),
+            label: Some("Apex".into()),
+        });
+        lib.set_occlusion_masks(&made.deck_file, &made.block, &m, "hide-one-guess-one")
+            .unwrap();
+        let st = lib.study_states(NOW).unwrap();
+        let occ: Vec<_> = st
+            .cards
+            .iter()
+            .filter(|c| c.card.form == CardForm::Occlusion)
+            .collect();
+        assert_eq!(occ.len(), 4);
+        assert_eq!(occ[0].card.back, "Left \"atrium\"");
+        assert_eq!(occ[0].card.mode, "hide-one-guess-one");
+        assert_eq!(occ[3].card.masks[3].d, "M0.4 0.7 L0.52 0.71 L0.5 0.8 Z");
+        // A picture from the app.
+        let made = lib
+            .make_occlusion_card(&NewOcclusionCard {
+                image: OcclusionImage::Png(vec![0x89, b'P', b'N', b'G']),
+                masks: m[..1].to_vec(),
+                mode: HIDE_ALL.into(),
+                deck_file: "Flashcards/Heart.md".into(),
+                notebook: None,
+            })
+            .unwrap();
+        assert_eq!(made.deck_file, "Flashcards/Heart.md");
+    }
+
+    #[test]
+    fn polygons_get_simpler() {
+        let line: Vec<(f64, f64)> = (0..=10).map(|i| (f64::from(i), 0.0)).collect();
+        assert_eq!(simplify(&line, 0.1), [(0.0, 0.0), (10.0, 0.0)]);
+        let corner = [(0.0, 0.0), (5.0, 0.01), (10.0, 0.0), (10.0, 10.0)];
+        assert_eq!(
+            simplify(&corner, 0.1),
+            [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)]
+        );
+    }
+
+    #[test]
+    fn occlusion_blocks_parse() {
+        let text = "#flashcards\n\nIntro::x\n\n![[_media/heart-e5f6.png]]\n```inkstead-occlusion\nmode: hide-all-guess-one\nmasks:\n  - { id: 1, shape: rect, box: [0.12, 0.30, 0.20, 0.06], label: \"Left atrium\" }\n  - { id: 2, shape: rect, box: [0.55, 0.32, 0.22, 0.06], label: \"Right atrium\" }\n  - { id: 3, shape: path, d: \"M0.40 0.70 L0.52 0.71 L0.50 0.80 Z\", label: \"Apex\" }\n  - { id: 2, shape: rect, box: [0.5, 0.5, 0.1, 0.1] }\n```\n<!--SR:!2026-10-29,4,270!2026-10-30,5,270!2026-10-27,1,230-->\n\nAfter::card\n\n```inkstead-occlusion\nno image above\n```\n";
+        let f = parse("Flashcards/Heart.md", text, &syntax());
+        let forms: Vec<CardForm> = f.blocks.iter().map(|b| b.form).collect();
+        assert_eq!(
+            forms,
+            [CardForm::Inline, CardForm::Occlusion, CardForm::Inline]
+        );
+        let o = &f.blocks[1];
+        assert_eq!(o.sides(), 3);
+        assert_eq!(o.schedule.len(), 3);
+        assert_eq!(o.side(1).1, "Right atrium");
+        assert_eq!(o.masks[2].d, "M0.40 0.70 L0.52 0.71 L0.50 0.80 Z");
+        assert_eq!(o.lines, 4..12);
+    }
+}

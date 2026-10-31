@@ -197,6 +197,7 @@ mod tests {
             id: id.into(),
             at,
             question: q.into(),
+            source: None,
         }
     }
 
