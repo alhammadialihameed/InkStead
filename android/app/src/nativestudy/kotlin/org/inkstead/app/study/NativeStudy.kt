@@ -22,6 +22,7 @@ import org.inkstead.core.QuizAnswer as FfiQuizAnswer
 import org.inkstead.core.QuizOptions as FfiQuizOptions
 import org.inkstead.core.QuizQuestion as FfiQuizQuestion
 import org.inkstead.core.QuizResult as FfiQuizResult
+import org.inkstead.core.TimerState as FfiTimerState
 import org.inkstead.core.checkQuizAnswer
 import org.inkstead.core.defaultQuizOptions
 
@@ -150,7 +151,51 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
     override fun quizResults(quiz: String): List<QuizResultInfo> = lib.quizResults(quiz).map { it.toApp() }
 
     override fun quizHtml(quiz: QuizInfo, lang: String): String = lib.quizHtml(quiz.toFfi(), lang)
+
+    override fun timerSettings(): TimerSettingsInfo = lib.timerSettings().let {
+        TimerSettingsInfo(it.focusMin.toInt(), it.shortMin.toInt(), it.longMin.toInt(), it.longEvery.toInt(), it.autoContinue, it.dailyLine)
+    }
+
+    override fun timer(nowMs: Long): TimerStateInfo = lib.timer(nowMs).toApp()
+
+    override fun timerStart(phase: String, subject: String, nowMs: Long): TimerStateInfo = lib.timerStart(phase, subject, nowMs).toApp()
+
+    override fun timerPause(nowMs: Long): TimerStateInfo = lib.timerPause(nowMs).toApp()
+
+    override fun timerResume(nowMs: Long): TimerStateInfo = lib.timerResume(nowMs).toApp()
+
+    override fun timerStop(nowMs: Long): StudySessionInfo? =
+        lib.timerStop(nowMs)?.let { StudySessionInfo(it.subject, it.startMs, it.minutes.toInt(), it.kind) }
+
+    override fun timerSkip(nowMs: Long): TimerStateInfo = lib.timerSkip(nowMs).toApp()
+
+    override fun timerTick(nowMs: Long): Pair<TimerStateInfo, String?> = lib.timerTick(nowMs).let { it.state.toApp() to it.ended }
+
+    override fun timerStats(days: Int, nowMs: Long): TimerStatsInfo = lib.timerStats(days.u(), nowMs).let { s ->
+        TimerStatsInfo(s.minutesPerDay.map(UInt::toInt), s.subjects.map { SubjectTimeInfo(it.subject, it.minutes.toInt(), it.blocks.toInt()) }, s.minutes.toInt(), s.blocks.toInt())
+    }
+
+    override fun focusBegin(dndBefore: Int?, nowMs: Long) = lib.focusBegin(dndBefore, nowMs)
+
+    override fun focusEnd(): FocusRecordInfo? = lib.focusEnd()?.let { FocusRecordInfo(it.sinceMs, it.dndBefore) }
+
+    override fun focusStatus(): FocusRecordInfo? = lib.focusStatus()?.let { FocusRecordInfo(it.sinceMs, it.dndBefore) }
 }
+
+private fun FfiTimerState.toApp() = TimerStateInfo(
+    phase = phase,
+    running = running,
+    paused = paused,
+    endsAtMs = endsAtMs,
+    remainingMs = remainingMs,
+    elapsedMs = elapsedMs,
+    durationMs = durationMs,
+    subject = subject,
+    block = block.toInt(),
+    longEvery = longEvery.toInt(),
+    next = next,
+    device = device,
+)
 
 private fun QuizSettings.toFfi() = FfiQuizOptions(count.u(), kinds, hardOnly, shuffle, timeLimit.u(), seed.coerceAtLeast(0).toULong())
 

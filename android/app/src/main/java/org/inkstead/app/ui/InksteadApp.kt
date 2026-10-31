@@ -43,6 +43,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import org.inkstead.app.study.StudyTimerOverlay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -144,8 +145,31 @@ fun InksteadApp() {
         !repository.ready -> StartupScreen(onRetry = { scope.launch { repository.start() } })
         else -> {
             val layout = AppLayout.from(currentWindowAdaptiveInfo().windowSizeClass)
+            // M7: the study timer over every screen, and focus mode (LRN-09, LRN-10).
+            LaunchedEffect(repository) { org.inkstead.app.study.StudyTimer.attach(context, repository) }
+            val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(lifecycle) {
+                // Phases that ended while the app was away are settled when it comes back.
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) org.inkstead.app.study.StudyTimer.refresh()
+                }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
+            }
+            org.inkstead.app.study.FocusModeHost()
+            // Back leaves focus mode, unless a screen has its own use for it first.
+            androidx.activity.compose.BackHandler(enabled = org.inkstead.app.study.FocusMode.active) {
+                org.inkstead.app.study.FocusMode.request(false)
+            }
             CompositionLocalProvider(LocalInkRepository provides repository) {
-                AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+                Box(Modifier.fillMaxSize()) {
+                    AppFrame(layout = layout, coreVersion = { CoreBridge.version })
+                    StudyTimerOverlay()
+                    // The way out of focus mode, over the library and the editors (LRN-10 step 6).
+                    if (org.inkstead.app.study.FocusMode.active) {
+                        org.inkstead.app.study.LeaveFocusButton(Modifier.align(Alignment.TopCenter).padding(top = InkTokens.Spacing.s3))
+                    }
+                }
             }
         }
     }

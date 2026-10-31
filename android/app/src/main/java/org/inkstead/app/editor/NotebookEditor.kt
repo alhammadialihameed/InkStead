@@ -124,7 +124,10 @@ fun NotebookEditorScreen(
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
     val reading = cv?.state?.readMode == true
-    ImmersiveWhile(reading)
+    // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
+    val focused = org.inkstead.app.study.FocusMode.active
+    val bare = reading || focused
+    ImmersiveWhile(bare)
 
     val messages = MessageTexts.load(context)
     fun show(text: String) {
@@ -227,6 +230,7 @@ fun NotebookEditorScreen(
             cv?.state?.editing != null -> cv.canvas.stopEditing()
             cv?.dialog == CanvasDialog.InkBlockScratch -> cv.dialog = CanvasDialog.None
             reading -> cv?.canvas?.setReadMode(false)
+            focused -> org.inkstead.app.study.FocusMode.request(false)
             cv?.shapePanel == true -> cv.shapePanel = false
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
@@ -294,6 +298,8 @@ fun NotebookEditorScreen(
                         if (text != null && !cv.canvas.paste(text, x, y) && cv.state.prefs.typingStartsTextBox) guarded { cv.canvas.addTextBox(x - 120f, y, text) }
                         true
                     }
+                    // Ctrl+Shift+F turns focus mode on and off.
+                    e.key == Key.F && e.isShiftPressed -> { org.inkstead.app.study.FocusMode.toggle(); true }
                     e.key == Key.Z && e.isShiftPressed -> { guarded { controller.redo() }; true }
                     e.key == Key.Z -> { guarded { controller.undo() }; true }
                     e.key == Key.Y -> { guarded { controller.redo() }; true }
@@ -304,7 +310,7 @@ fun NotebookEditorScreen(
     ) {
         val compact = maxWidth < 600.dp
         Column(Modifier.fillMaxSize()) {
-            if (!reading) TitleBar(
+            if (!bare) TitleBar(
                 state = state,
                 compact = compact,
                 panelOpen = panelOpen,
@@ -326,13 +332,14 @@ fun NotebookEditorScreen(
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                     cards?.let { c -> org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show) }
+                    org.inkstead.app.study.TimerMenuItems(controller.notebookPath, close)
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
             )
-            if (!reading) HorizontalDivider(color = ink.outline)
+            if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                if (panelOpen && !reading) {
+                if (panelOpen && !bare) {
                     val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                     if (cv != null) {
                         CanvasSidebar(cv.canvas, cv.state, onOutlineHere = {

@@ -118,7 +118,7 @@
     <string name="kb_reminders_channel">Reminders</string>
     <string name="kb_reminders_channel_body">Reminders for your tasks</string>
     <string name="kb_exact_title">Ring reminders on time?</string>
-    <string name="kb_exact_body">Without this, Android may ring a reminder up to ten minutes late. Inkstead only uses it for the reminders you set.</string>
+    <string name="kb_exact_body">Without this, Android may ring a reminder up to ten minutes late. Inkstead only uses it for the reminders you set and the end of a study timer block.</string>
     <string name="kb_exact_allow">Allow</string>
     <string name="kb_not_now">Not now</string>
     <string name="kb_list_view">List</string>

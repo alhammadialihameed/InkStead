@@ -401,7 +401,7 @@ class QuizModel(private val repository: InkRepository, quiz: QuizInfo, val count
 /** The quiz over the whole window. */
 @Composable
 fun QuizRunDialog(repository: InkRepository, quiz: QuizInfo, countsAsReview: Boolean, onDismiss: () -> Unit) {
-    FullScreenDialog(onDismiss) { QuizRun(repository, quiz, countsAsReview, onDismiss) }
+    FullScreenDialog(onDismiss, timer = true) { QuizRun(repository, quiz, countsAsReview, onDismiss) }
 }
 
 @Composable

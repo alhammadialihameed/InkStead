@@ -106,4 +106,36 @@ interface StudyLibrary {
 
     /** "Export as HTML": one file that runs offline in any browser. */
     fun quizHtml(quiz: QuizInfo, lang: String): String
+
+    // The study timer and focus mode (LRN-09, LRN-10)
+
+    fun timerSettings(): TimerSettingsInfo
+
+    fun timer(nowMs: Long): TimerStateInfo
+
+    /** Starts `focus`, `short-break`, `long-break` or `stopwatch` for [subject]. */
+    fun timerStart(phase: String, subject: String, nowMs: Long): TimerStateInfo
+
+    fun timerPause(nowMs: Long): TimerStateInfo
+
+    fun timerResume(nowMs: Long): TimerStateInfo
+
+    /** Stops the timer; returns the session when it counted (a minute or more). */
+    fun timerStop(nowMs: Long): StudySessionInfo?
+
+    fun timerSkip(nowMs: Long): TimerStateInfo
+
+    /** Settles a phase that ended; the second value is the phase that just ended, if any. */
+    fun timerTick(nowMs: Long): Pair<TimerStateInfo, String?>
+
+    fun timerStats(days: Int, nowMs: Long): TimerStatsInfo
+
+    /** Focus mode starts on this device; [dndBefore] is the Do Not Disturb filter to restore. */
+    fun focusBegin(dndBefore: Int?, nowMs: Long)
+
+    /** Focus mode ends; returns the record, to restore Do Not Disturb. */
+    fun focusEnd(): FocusRecordInfo?
+
+    /** Focus mode as recorded on this device, e.g. after a crash. */
+    fun focusStatus(): FocusRecordInfo?
 }

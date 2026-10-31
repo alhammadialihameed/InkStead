@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -70,6 +72,8 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
     var stats by remember { mutableStateOf(StudyStatsInfo()) }
     var decks by remember { mutableStateOf<List<DeckInfo>>(emptyList()) }
     var trained by remember { mutableStateOf<TrainedPreset?>(null) }
+    // Time with the study timer (LRN-09 step 8).
+    var time by remember { mutableStateOf(TimerStatsInfo()) }
     var deckMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(days, deck, repository.revision, repository.settingsRevision) {
@@ -84,6 +88,7 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
         stats = s
         decks = d
         trained = t
+        time = repository.studying { runCatching { timerStats(days, now) }.getOrDefault(TimerStatsInfo()) }
     }
 
     Column(
@@ -156,6 +161,7 @@ fun StudyStatsView(repository: InkRepository, modifier: Modifier = Modifier) {
                 }
             }
         }
+        if (time.minutes > 0) StudyTimeCard(time)
         val t = trained
         val before = t?.errorBefore
         val after = t?.errorAfter
@@ -218,6 +224,38 @@ private fun ForecastChart(forecast: List<Int>, modifier: Modifier) {
         }
         Bars(forecast, null, ink.accent.copy(alpha = 0.45f), ink.accent.copy(alpha = 0.45f), firstColor = StudyColors.today)
         DayAxis(listOf(0, 14, 29))
+    }
+}
+
+/** Minutes with the study timer per day, and the subjects with the most time. */
+@Composable
+private fun StudyTimeCard(t: TimerStatsInfo) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().studyCard().testTag("studyTime")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.timer_study_time), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Text(pluralStringResource(R.plurals.timer_minutes_blocks, t.blocks, t.minutes, t.blocks), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        // Oldest day first, as the reviews chart; today is the last bar.
+        val n = t.minutesPerDay.size.coerceAtLeast(1)
+        Bars(t.minutesPerDay, null, ink.accent.copy(alpha = 0.7f), ink.accent.copy(alpha = 0.7f))
+        DayAxis(listOf(-(n - 1), -(n / 2), 0))
+        val top = t.subjects.maxOfOrNull { it.minutes }?.coerceAtLeast(1) ?: 1
+        for (subject in t.subjects.sortedByDescending { it.minutes }.take(5)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+                Text(
+                    StudyTimer.subjectName(subject.subject).ifEmpty { "–" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.width(140.dp),
+                )
+                Box(Modifier.weight(1f).height(8.dp)) {
+                    Box(Modifier.fillMaxWidth(subject.minutes.toFloat() / top).fillMaxHeight().background(ink.accent.copy(alpha = 0.7f), RoundedCornerShape(4.dp)))
+                }
+                Text(stringResource(R.string.study_min_text, subject.minutes.toString()), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+        }
     }
 }
 

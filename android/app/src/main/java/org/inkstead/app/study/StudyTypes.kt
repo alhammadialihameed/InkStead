@@ -243,3 +243,48 @@ data class QuizSettings(
 data class QuizAnswerInfo(val question: String, val cards: List<String>, val right: Boolean)
 
 data class QuizResultInfo(val quiz: String, val tMs: Long, val score: Int, val of: Int, val wrong: List<String>)
+
+/** The study timer now (LRN-09). One timer runs per library; its times are in the synced state. */
+data class TimerStateInfo(
+    /** `focus`, `short-break`, `long-break`, `stopwatch`, or empty. */
+    val phase: String = "",
+    val running: Boolean = false,
+    val paused: Boolean = false,
+    val endsAtMs: Long = 0,
+    val remainingMs: Long = 0,
+    val elapsedMs: Long = 0,
+    val durationMs: Long = 0,
+    /** The notebook, folder or tag the time goes to. */
+    val subject: String = "",
+    val block: Int = 0,
+    val longEvery: Int = 4,
+    /** The phase to start next, when a phase ended without auto-continue. */
+    val next: String = "",
+    val device: String = "",
+) {
+    /** Shown while running, or while a next phase waits to be started. */
+    val visible: Boolean get() = running || next.isNotEmpty()
+}
+
+data class TimerSettingsInfo(
+    val focusMin: Int = 25,
+    val shortMin: Int = 5,
+    val longMin: Int = 15,
+    val longEvery: Int = 4,
+    val autoContinue: Boolean = false,
+    val dailyLine: Boolean = false,
+)
+
+data class StudySessionInfo(val subject: String, val startMs: Long, val minutes: Int, val kind: String)
+
+data class SubjectTimeInfo(val subject: String, val minutes: Int, val blocks: Int)
+
+data class TimerStatsInfo(
+    val minutesPerDay: List<Int> = emptyList(),
+    val subjects: List<SubjectTimeInfo> = emptyList(),
+    val minutes: Int = 0,
+    val blocks: Int = 0,
+)
+
+/** Focus mode on this device (LRN-10), kept by the core so it is still known after a crash. */
+data class FocusRecordInfo(val sinceMs: Long, val dndBefore: Int?)

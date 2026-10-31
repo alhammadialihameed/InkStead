@@ -69,6 +69,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.luminance
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -87,7 +91,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
@@ -276,12 +279,15 @@ fun ReviewSessionDialog(
     onDismiss: () -> Unit,
     onOpen: (String, Int) -> Unit,
 ) {
-    FullScreenDialog(onDismiss) { ReviewSession(repository, request, onDismiss, onOpen) }
+    FullScreenDialog(onDismiss, timer = true) { ReviewSession(repository, request, onDismiss, onOpen) }
 }
 
-/** A dialog over the whole screen, system bars included; [content] pads itself for the bars. */
+/**
+ * A dialog over the whole screen, system bars included; [content] pads itself for the bars. With
+ * [timer] the study timer floats over it, and focus mode hides the bars here too (LRN-09, LRN-10).
+ */
 @Composable
-internal fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun FullScreenDialog(onDismiss: () -> Unit, timer: Boolean = false, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -298,7 +304,29 @@ internal fun FullScreenDialog(onDismiss: () -> Unit, content: @Composable () -> 
                 }
             }
         }
-        content()
+        if (timer) {
+            val focused = FocusMode.active
+            DisposableEffect(window, focused) {
+                val ctl = window?.let { WindowCompat.getInsetsController(it, view) }
+                if (focused) {
+                    ctl?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    ctl?.hide(WindowInsetsCompat.Type.systemBars())
+                    window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                onDispose {
+                    if (focused) {
+                        ctl?.show(WindowInsetsCompat.Type.systemBars())
+                        window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize()) {
+                content()
+                StudyTimerOverlay()
+            }
+        } else {
+            content()
+        }
     }
 }
 
@@ -323,6 +351,8 @@ fun ReviewSession(
         runCatching { focus.requestFocus() }
     }
     DisposableEffect(Unit) { onDispose { CardImages.clear() } }
+    // Back leaves focus mode first.
+    androidx.activity.compose.BackHandler(enabled = FocusMode.active) { FocusMode.request(false) }
 
     fun open() {
         model.card?.let { onOpen(it.path, it.line) }
@@ -353,7 +383,12 @@ fun ReviewSession(
             }
             .testTag("studySession"),
     ) {
-        ReviewTopBar(
+        // Focus mode (LRN-10): only the card is left, and a small way out.
+        if (FocusMode.active) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
+                LeaveFocusButton()
+            }
+        } else ReviewTopBar(
             model = model,
             showScratch = showScratch,
             showIntervals = showIntervals,
@@ -463,6 +498,10 @@ private fun ReviewTopBar(
                     })
                 }
                 HorizontalDivider(color = ink.outline)
+                DropdownMenuItem(text = { Text(stringResource(R.string.focus_mode)) }, modifier = Modifier.testTag("studyFocus"), onClick = {
+                    menu = false
+                    FocusMode.request(true)
+                })
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.study_show_scratch)) },
                     trailingIcon = { Checkbox(checked = showScratch, onCheckedChange = null) },
