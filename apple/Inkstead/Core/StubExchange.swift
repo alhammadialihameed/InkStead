@@ -32,6 +32,10 @@ extension StubLibraryBackend: ExchangeBackend {
         throw StubError.invalid("importing a .zip needs the core")
     }
 
+    func importAppExport(at path: String, into parent: String) throws -> ImportReport {
+        throw StubError.invalid("importing from another app needs the core")
+    }
+
     func importFolder(at sourcePath: String, into parent: String) throws -> ImportReport {
         let source = URL(fileURLWithPath: sourcePath)
         let fm = FileManager.default

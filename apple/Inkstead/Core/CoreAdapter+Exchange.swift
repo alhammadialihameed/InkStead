@@ -26,6 +26,8 @@ extension ImportReport {
                 case .inkstead: .inkstead
                 case .obsidian: .obsidian
                 case .folder: .folder
+                case .evernote: .evernote
+                case .oneNote: .onenote
                 }
             }(),
             folder: report.folder,
@@ -40,6 +42,10 @@ extension ImportReport {
                 case .appSettings: .appSettings
                 case .trash: .trash
                 case .unresolvedLink: .unresolvedLink
+                case .encryptedText: .encryptedText
+                case .missingAttachment: .missingAttachment
+                case .unsupported: .unsupported
+                case .appLink: .appLink
                 }
                 return ImportIssue(kind: kind, path: issue.path, detail: issue.detail)
             },
@@ -64,6 +70,10 @@ extension CoreLibraryBackend: ExchangeBackend {
 
     func importFolder(at sourcePath: String, into parent: String) throws -> ImportReport {
         try ImportReport(library.importFolder(sourcePath: sourcePath, parent: parent))
+    }
+
+    func importAppExport(at path: String, into parent: String) throws -> ImportReport {
+        try ImportReport(library.importAppExport(path: path, parent: parent))
     }
 }
 #endif

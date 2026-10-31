@@ -2809,6 +2809,29 @@
         }
       }
     },
+    "Decrypt the text in Evernote and export the note again to bring it over." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decrypt the text in Evernote and export the note again to bring it over."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontsleutel de tekst in Evernote en exporteer de notitie opnieuw om hem mee te nemen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُكّ تشفير النص في Evernote ثم صدّر الملاحظة من جديد لنقله."
+          }
+        }
+      }
+    },
     "Delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3369,6 +3392,29 @@
         }
       }
     },
+    "Embedded content left out: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Embedded content left out: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingesloten inhoud weggelaten: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "محتوى مضمَّن لم يُستورد: %lld"
+          }
+        }
+      }
+    },
     "Empty the trash?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3422,6 +3468,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أجزاء مشفّرة"
+          }
+        }
+      }
+    },
+    "Encrypted text left out: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted text left out: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde tekst weggelaten: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نص مشفّر لم يُستورد: %lld"
           }
         }
       }
@@ -3864,6 +3933,29 @@
         }
       }
     },
+    "Export a notebook as .enex" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export a notebook as .enex"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer een notitieboek als .enex"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر دفترًا بصيغة ‎.enex"
+          }
+        }
+      }
+    },
     "Export as PDF" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3906,6 +3998,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تصدير سجل التشخيص"
+          }
+        }
+      }
+    },
+    "Export notebooks as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export notebooks as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer notitieboeken als PDF"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر الدفاتر بصيغة PDF"
+          }
+        }
+      }
+    },
+    "Export notes as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export notes as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporteer notities als PDF"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صدّر الملاحظات بصيغة PDF"
           }
         }
       }
@@ -4155,6 +4293,29 @@
         }
       }
     },
+    "Frames and embedded objects do not come over. The rest of the note does." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frames and embedded objects do not come over. The rest of the note does."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frames en ingesloten objecten komen niet mee. De rest van de notitie wel."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإطارات والكائنات المضمَّنة لا تُنقل. بقية الملاحظة تُنقل."
+          }
+        }
+      }
+    },
     "Free sync through storage you already have. Changes arrive within a few seconds." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4254,6 +4415,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "من كل الملاحظات"
+          }
+        }
+      }
+    },
+    "From another app" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From another app"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit een andere app"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من تطبيق آخر"
           }
         }
       }
@@ -4978,6 +5162,52 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Imported from Evernote into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from Evernote into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit Evernote geïmporteerd in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من Evernote إلى المجلد %@."
+          }
+        }
+      }
+    },
+    "Imported from OneNote into the folder %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imported from OneNote into the folder %@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit OneNote geïmporteerd in de map %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استُورد من OneNote إلى المجلد %@."
           }
         }
       }
@@ -5814,6 +6044,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "الروابط الصادرة"
+          }
+        }
+      }
+    },
+    "Links to notes outside the export: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links to notes outside the export: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links naar notities buiten de export: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "روابط إلى ملاحظات خارج التصدير: %lld"
           }
         }
       }
@@ -7869,6 +8122,52 @@
         }
       }
     },
+    "Pick its folder of Markdown notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick its folder of Markdown notes"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de map met Markdown-notities"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر مجلد ملاحظات Markdown"
+          }
+        }
+      }
+    },
+    "Pictures or files missing from the export: %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pictures or files missing from the export: %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afbeeldingen of bestanden die in de export ontbreken: %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صور أو ملفات غير موجودة في التصدير: %lld"
+          }
+        }
+      }
+    },
     "Pin a note to keep it here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8768,6 +9067,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "حفظ"
+          }
+        }
+      }
+    },
+    "Save a page as a single file web page (.mht)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a page as a single file web page (.mht)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sla een pagina op als webpagina in één bestand (.mht)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ صفحة كصفحة ويب بملف واحد (‎.mht)"
           }
         }
       }
@@ -10348,6 +10670,29 @@
         }
       }
     },
+    "The note showed them, but the export did not contain them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note showed them, but the export did not contain them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De notitie toonde ze, maar ze zaten niet in de export."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كانت الملاحظة تعرضها، لكن التصدير لم يتضمنها."
+          }
+        }
+      }
+    },
     "The PDF as it came in, without your notes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10803,6 +11148,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تُنقل إلى مجلد باسم «%@» في المكتبة التي تنضم إليها وتُزامَن مع أجهزتك الأخرى."
+          }
+        }
+      }
+    },
+    "They still open the other app. Export those notes too to link them here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They still open the other app. Export those notes too to link them here."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze openen nog de andere app. Exporteer die notities ook om ze hier te koppelen."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما زالت تفتح التطبيق الآخر. صدّر تلك الملاحظات أيضًا لربطها هنا."
           }
         }
       }

@@ -23,11 +23,13 @@ enum ExportFormat: String, CaseIterable, Identifiable, Hashable {
 }
 
 enum ImportSource: Hashable {
-    case inkstead, obsidian, folder
+    case inkstead, obsidian, folder, evernote, onenote
 }
 
 enum ImportIssueKind: Hashable {
     case unsafePath, encrypted, unreadable, appSettings, trash, unresolvedLink
+    // From other note apps (ORG-19).
+    case encryptedText, missingAttachment, unsupported, appLink
 }
 
 struct ImportIssue: Hashable, Identifiable {
@@ -66,4 +68,7 @@ protocol ExchangeBackend: AnyObject {
     func export(_ path: String, as format: ExportFormat, to destDir: String, dpi: Int, withHistory: Bool) throws -> [String]
     func importArchive(at zipPath: String, into parent: String) throws -> ImportReport
     func importFolder(at sourcePath: String, into parent: String) throws -> ImportReport
+    /// An Evernote notebook (`.enex`) or a OneNote page saved as a web page
+    /// (`.mht`) as a new folder of notes (ORG-19).
+    func importAppExport(at path: String, into parent: String) throws -> ImportReport
 }
