@@ -562,6 +562,11 @@ mod tests {
         doc.set_page_size(0, 595.28, 841.89);
         doc.set_page_size(1, 595.28, 841.89);
         let (book, page) = doc.ink_page(1).unwrap();
+        // A page turned to but not written on keeps no version.
+        let (_, blank) = doc.ink_page(0).unwrap();
+        lock(&lock(&book).open_editor(&blank).unwrap())
+            .save()
+            .unwrap();
         let editor = lock(&book).open_editor(&page).unwrap();
         {
             let mut ed = lock(&editor);

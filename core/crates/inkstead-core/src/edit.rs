@@ -348,6 +348,12 @@ impl PageEditor {
         self.versions.as_ref()
     }
 
+    /// False for a new empty page (a PDF page only turned to): it gets no
+    /// versions until something is written on it.
+    pub(crate) fn keeps_versions(&self, history: &crate::history::History) -> bool {
+        !self.entries.is_empty() || !self.objects.is_empty() || history.has_versions(&self.doc_id())
+    }
+
     /// The page's document id.
     pub(crate) fn doc_id(&self) -> String {
         crate::doc::page::page_doc_id(self.page.id())
@@ -1216,9 +1222,15 @@ impl PageEditor {
     /// Writes the page to the log, then the `.inkj` file and the SVG
     /// preview next to it, each only when its content changed.
     pub fn save(&self) -> Result<()> {
+        // Only a save with new edits counts for version history: apps also
+        // save pages that were only looked at.
+        let edited = self.page.has_unsaved_changes();
         let json = self.page.save_inkj()?;
-        if let Some(history) = &self.versions {
-            let _ = history.saved(&self.doc_id(), &json);
+        if edited && let Some(history) = &self.versions {
+            let doc = self.doc_id();
+            if self.keeps_versions(history) {
+                let _ = history.saved(&doc, &json);
+            }
         }
         self.write_svg()
     }

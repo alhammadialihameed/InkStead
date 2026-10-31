@@ -287,9 +287,12 @@ impl Notebook {
         for (id, editor) in open {
             let ed = lock(&editor);
             ed.save()?;
+            done.insert(id.clone());
+            if !ed.keeps_versions(&history) {
+                continue;
+            }
             let json = ed.page().to_inkj().to_json();
             saved |= history.checkpoint(&page_doc_id(&id), &json, VersionReason::Edited)?;
-            done.insert(id);
         }
         // Pages whose editor is already gone but whose last edits have no
         // version yet.
@@ -331,7 +334,10 @@ mod tests {
         let (_dir, _lib, book, page) = setup();
         let nb = lock(&book);
         let editor = nb.open_editor(&page).unwrap();
-        // An empty page gets no version just for being opened.
+        // An empty page gets no version just for being opened, saved or
+        // closed.
+        lock(&editor).save().unwrap();
+        assert!(!nb.checkpoint_pages().unwrap());
         assert!(nb.page_versions().unwrap().is_empty());
         {
             let mut ed = lock(&editor);

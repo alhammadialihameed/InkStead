@@ -582,6 +582,17 @@ impl History {
         Ok(())
     }
 
+    /// True when `doc` has a version list.
+    pub(crate) fn has_versions(&self, doc: &str) -> bool {
+        let known = self
+            .sessions()
+            .get(doc)
+            .and_then(|s| s.last_hash.clone())
+            .flatten()
+            .is_some();
+        known || list_doc_id(doc).is_some_and(|list| self.log.has_doc(&list).unwrap_or(false))
+    }
+
     /// True when `doc` was changed since its newest version and no version
     /// was saved for it yet.
     pub(crate) fn is_dirty(&self, doc: &str) -> bool {
