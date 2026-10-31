@@ -4,11 +4,13 @@ import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { LibraryItem, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { ExportFormat, ImportReport, LibraryItem, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
 import { errorText } from '../core/CoreBridge';
+import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges } from '../core/ExchangeBridge';
+import { freshCacheDir, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
@@ -22,6 +24,7 @@ import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { InkIcon } from './InkIcon';
 import { ItemSource, itemKey } from './ItemSource';
+import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReportView';
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
@@ -104,6 +107,9 @@ export struct LibraryView {
   @State webImportFull: boolean = false;
   /** M6 "+" entries: 'checklist', 'template' or 'base' while its sheet is open. */
   @State knowledgeAction: string = '';
+  /** M8: the progress card's message while an export or import runs, and the last import's report. */
+  @State exchangeBusy: ResourceStr = '';
+  @State importReport: ImportReport | null = null;
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -264,6 +270,24 @@ export struct LibraryView {
         })
       }
 
+      if (this.importReport !== null) {
+        ImportReportView({
+          report: this.importReport,
+          onClose: () => {
+            this.importReport = null;
+          },
+          onShow: (folder: string) => {
+            this.importReport = null;
+            this.folderPath = folder;
+          },
+          onSave: () => this.saveReport()
+        })
+      }
+
+      if (this.exchangeBusy !== '') {
+        ExchangeProgress({ message: this.exchangeBusy })
+      }
+
       if (this.movePath.length > 0) {
         FolderPicker({
           folders: this.moveFolders,
@@ -398,6 +422,17 @@ export struct LibraryView {
         .onClick(() => this.startPrompt('newFolder', '', this.newFolderName()))
       MenuItem({ content: $r('app.string.import'), labelInfo: $r('app.string.import_hint') })
         .onClick(() => this.importFiles())
+      if (this.exchanges()) {
+        MenuItem({ content: $r('app.string.ex_import_vault') })
+          .onClick(() => this.importFromFolder())
+          .id('importVault')
+        MenuItem({ content: $r('app.string.ex_import_zip') })
+          .onClick(() => this.importFromZip())
+          .id('importZip')
+        MenuItem({ content: this.folderPath.length === 0 ? $r('app.string.ex_export_library') : $r('app.string.ex_export_folder') })
+          .onClick(() => this.exportItem(this.folderPath, 'zip'))
+          .id('exportFolder')
+      }
       MenuItem({ content: $r('app.string.web_import'), labelInfo: $r('app.string.web_import_hint') })
         .onClick(() => {
           this.webImportFull = false;
@@ -570,6 +605,13 @@ export struct LibraryView {
         .onClick(() => this.startPrompt('rename', item.path, item.name))
       MenuItem({ content: $r('app.string.move_to_ellipsis') })
         .onClick(() => this.startMove(item))
+      if (this.exchanges()) {
+        ForEach(exportFormatsOf(item.kind), (format: ExportFormat) => {
+          MenuItem({ content: exportLabel(format) })
+            .onClick(() => this.exportItem(item.path, format))
+            .id(`export-${format}`)
+        }, (format: ExportFormat) => format)
+      }
       MenuItem({ content: $r('app.string.move_to_trash') })
         .onClick(() => this.moveToTrash(item))
     }
@@ -780,6 +822,109 @@ export struct LibraryView {
     });
   }
 
+  // M8: export and import (SYN-21, SYN-22, ORG-15, ORG-16)
+
+  private exchanges(): boolean {
+    return libraryExchanges(this.api().raw());
+  }
+
+  /** Writes the export into the cache, then lets the user save it (DocumentViewPicker.save). */
+  private exportItem(path: string, format: ExportFormat): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    this.exchangeBusy = $r('app.string.ex_exporting');
+    // The core call blocks; the next frame shows the progress card first.
+    setTimeout(() => {
+      let dir = '';
+      let files: string[] = [];
+      try {
+        dir = freshCacheDir(context, 'export');
+        files = this.api().raw().exportItem(path, format, dir, 300, false);
+      } catch (e) {
+        this.exchangeBusy = '';
+        this.fail('exportItem', e);
+        return;
+      }
+      this.exchangeBusy = '';
+      saveExports(context, files).catch((e: Error) => {
+        hilog.warn(0x0000, 'Inkstead', 'save picker failed: %{public}s', e.message);
+      }).finally(() => removeDir(dir));
+    }, 50);
+  }
+
+  private importFromZip(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickZip(context, dir).then((zip: string | undefined) => {
+      if (zip !== undefined) {
+        this.runImport(dir, () => this.api().raw().importArchive(zip, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importArchive', e);
+    });
+  }
+
+  private importFromFolder(): void {
+    const context = getContext(this) as common.UIAbilityContext;
+    const dir = freshCacheDir(context, 'import');
+    pickFolder(context, dir).then((folder: string | undefined) => {
+      if (folder !== undefined) {
+        this.runImport(dir, () => this.api().raw().importFolder(folder, this.folderPath));
+      } else {
+        removeDir(dir);
+      }
+    }).catch((e: Error) => {
+      removeDir(dir);
+      this.fail('importFolder', e);
+    });
+  }
+
+  private runImport(dir: string, call: () => ImportReport): void {
+    this.exchangeBusy = $r('app.string.ex_importing');
+    setTimeout(() => {
+      try {
+        this.importReport = call();
+        bumpLibrary();
+      } catch (e) {
+        this.fail('import', e);
+      }
+      this.exchangeBusy = '';
+      removeDir(dir);
+    }, 50);
+  }
+
+  /** The report as a text file, saved where the user picks. */
+  private saveReport(): void {
+    const report = this.importReport;
+    if (report === null) {
+      return;
+    }
+    const context = getContext(this) as common.UIAbilityContext;
+    const res = context.resourceManager;
+    const name = report.folder.substring(report.folder.lastIndexOf('/') + 1);
+    const lines: string[] = [res.getStringSync($r('app.string.ex_report_title').id, name), ''];
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_notes').id)}: ${report.notes}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_notebooks').id)}: ${report.notebooks}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_files').id)}: ${report.files}`);
+    lines.push(`${res.getStringSync($r('app.string.ex_stat_relinked').id)}: ${report.relinked}`);
+    importFindings(report).forEach((f: ImportFinding) => {
+      lines.push('');
+      const title = findingTitle(f);
+      lines.push(f.count > 0 && (f.id === 'links' || f.id === 'unsafe' || f.id === 'encrypted' || f.id === 'unreadable') ?
+        res.getStringSync(title.id, f.count) : res.getStringSync(title.id));
+      f.entries.forEach((e: string) => lines.push(`  ${e}`));
+    });
+    try {
+      const dir = freshCacheDir(context, 'export');
+      const file = writeTextFile(dir, `${res.getStringSync($r('app.string.ex_report_file').id)} ${name}.txt`, lines.join('\n'));
+      saveExports(context, [file]).finally(() => removeDir(dir));
+    } catch (e) {
+      this.fail('saveReport', e);
+    }
+  }
+
   /** DOC-12: checks the address, then saves the page as a PDF in this folder. */
   private startWebImport(text: string): void {
     this.webPromptOpen = false;
@@ -841,5 +986,18 @@ export struct LibraryView {
 
   private c(): ThemeColors {
     return inkColors(this.colorMode);
+  }
+}
+
+function exportLabel(format: ExportFormat): Resource {
+  switch (format) {
+    case 'pdf':
+      return $r('app.string.ex_export_pdf');
+    case 'png':
+      return $r('app.string.ex_export_png');
+    case 'markdown':
+      return $r('app.string.ex_export_markdown');
+    default:
+      return $r('app.string.ex_export_zip');
   }
 }
