@@ -59,6 +59,8 @@ rstar = "=0.13.0"
 cc = "=1.10.0"
 # M4 planners: ISO weeks and the Hijri Umm al-Qura calendar (Unicode-3.0).
 icu_calendar = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
+# M7 study: FSRS-6 scheduling and on-device training (BSD-3-Clause).
+fsrs = { version = "=6.6.2", default-features = false }
 
 [profile.release]
 lto = true

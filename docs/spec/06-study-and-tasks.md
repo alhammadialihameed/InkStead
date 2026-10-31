@@ -241,7 +241,7 @@ The ==ribosome== makes proteins.
 
 - Plugin detection: the vault has `.obsidian/plugins/obsidian-spaced-repetition/` and the plugin is listed in `.obsidian/community-plugins.json`. The core checks on open and through the file watcher.
 - The comment `<!--SR:!date,interval,ease-->` follows the Obsidian plugin exactly. Bidirectional or multi-gap cards get several blocks in a row. Inkstead writes the due date, the interval in days, and an ease value derived from FSRS difficulty (see LRN-04), so the user can keep reviewing in Obsidian.
-- Card identity: in the CRDT of each markdown file the core keeps a card table (Yrs `Map`) with a fixed ID per card (`c_<ULID>`) and a `StickyIndex` at the card's position. Edits in Inkstead move the index along, so the ID stays. After edits outside Inkstead the core re-matches on text (same question, or over 80% similarity at the same position). No extra IDs go into the markdown file.
+- Card identity: in the CRDT of each markdown file the core keeps a card table (Yrs `Map`) with a fixed ID per card (`c_` and 26 characters, derived from the note, the question and its occurrence, so two devices that find the same new card give it the same ID) and a `StickyIndex` at the card's position. Edits in Inkstead move the index along, so the ID stays. After edits outside Inkstead the core re-matches on text (same question, or over 80% similarity at the same position). No extra IDs go into the markdown file. Details in [study-format.md](../formats/study-format.md).
 - Sync: the markdown file and card table sync together as one CRDT document.
 
 **Platform notes**
@@ -311,7 +311,7 @@ The ==ribosome== makes proteins.
 
 - `kind` is `learn`, `review`, `relearn`, `manual`, `suspend`, `unsuspend`, `bury` or `reset`.
 - Parameters per deck preset in `.inkstead/study/fsrs.json` (`{"presets":{"Default":{"w":[…21 numbers…],"retention":0.9,"decks":["biology"]}}}`), synced.
-- Current state per card (stability, difficulty, due date) in the index (`index.sqlite` (app-private storage, ORG-08), table `srs_state`), rebuildable from the history.
+- Current state per card (stability, difficulty, due date) is worked out from the history and kept in memory while the history stays the same (100,000 reviews replay in well under a second), so there is no table in the index for it.
 - Due date and interval also in the markdown file, in vaults with the Spaced Repetition plugin (LRN-03).
 
 **Platform notes**
@@ -365,7 +365,7 @@ The ==ribosome== makes proteins.
 - Each rating: one line in the review history (LRN-04), plus the updated `<!--SR:…-->` in the markdown file in vaults with the plugin (LRN-03).
 - Time per card (`ms`) in the history, capped at 60 seconds (longer counts as 60).
 - Statistics are computed from the history; nothing extra is stored.
-- The study streak lives in the index, rebuildable.
+- The study streak is computed from the history too.
 
 **Platform notes**
 - iPad: SwiftUI with `rotation3DEffect` for the flip; scratch area with the same ink engine as notebooks; read aloud with `AVSpeechSynthesizer`; shortcuts with `.keyboardShortcut`; heatmap with Swift Charts.

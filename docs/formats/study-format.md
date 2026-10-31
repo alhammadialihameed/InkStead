@@ -1,0 +1,76 @@
+# Flashcards and study
+
+Inkstead's flashcards are plain Markdown in the syntax of the [Obsidian Spaced Repetition plugin](https://github.com/st3v3nmw/obsidian-spaced-repetition), so a vault that already has cards works right away and the same files keep working in Obsidian (LRN-03). The schedule comes from FSRS-6 (LRN-04, through the crate `fsrs`); the review history is kept in a synced document and mirrored to readable files under `.inkstead/study/`. The code is in `core/crates/inkstead-core/src/study/`.
+
+## Cards
+
+A note holds cards only when it has the deck tag, `#flashcards` by default (setting `study.deckTag`). The tag can be in the front matter (`tags: [flashcards/biology]`, for the whole note) or in the text. In the text, the first tag sets the note's deck, and a line with only tags changes the deck for the cards below it. `#flashcards/biology/cell` is deck `biology/cell`; the plain tag makes a deck named after the note (`Flashcards/Arabic.md` is deck `Arabic`). With `study.folderDecks` on, notes in a folder below `Flashcards/` are cards of that folder's deck even without a tag.
+
+| Form | Example | Cards |
+|---|---|---|
+| One line | `Powerhouse of the cell::Mitochondrion` | 1 |
+| One line, both ways | `Nucleus:::Contains the DNA` | 2 |
+| Several lines | question lines, a line with only `?`, answer lines | 1 |
+| Several lines, both ways | the same with `??` | 2 |
+| Cloze | `The ==ribosome== makes proteins.` or `{{ribosome}}` | 1 per gap |
+| Anki cloze | `{{c1::answer::hint}}`; the same number is one card | 1 per number |
+
+A card ends at a blank line, a heading or a line with only tags. `**bold**` gaps count only with `study.cloze.bold` on; `==…==` and `{{…}}` can be turned off with `study.cloze.highlight` and `study.cloze.braces`. The separators can be changed with `study.separators` (`{"inline":"::","inlineBoth":":::","multi":"?","multiBoth":"??"}`). Separators and gaps inside code blocks and inline code are ignored. A card without a question or answer is shown with a warning and not scheduled; the same question and answer twice in a deck gives a warning, and both are scheduled.
+
+### The schedule comment
+
+In a vault where the Obsidian Spaced Repetition plugin is installed and enabled (`.obsidian/plugins/obsidian-spaced-repetition/` exists and the id is listed in `.obsidian/community-plugins.json`), each rating writes the plugin's comment under the card, exactly as the plugin does:
+
+```markdown
+Nucleus:::Contains the DNA
+<!--SR:!2026-10-28,3,250!2026-11-02,8,270-->
+```
+
+One `!due,interval,ease` block per card of the block, in order. The ease is `round(130 + (10 − difficulty) × 20)`, 130 to 350, from the FSRS difficulty. Blocks are written up to the first card that is still new. Setting `study.writeSr` to `never` stops this. Anywhere else no comment is ever written, so reviewing leaves every note byte for byte the same. A comment that is there already (a vault copied from elsewhere) is read to start a card that has no history in Inkstead: stability from the interval, difficulty from the ease.
+
+### Card ids
+
+Each card block has an id, `c_` and 26 characters, kept in the note's document (`md:<item-id>`), map `cards`: id → map `at` (a Yrs sticky index into `body` at the block's start, v1 encoding) and `q` (the question when the id was given, at most 200 characters). Nothing is added to the Markdown. Typing in Inkstead moves the anchor along with the text, so a card keeps its id and history while it is edited. After an edit outside Inkstead, a block without its own anchor takes the id of a lost anchor with the same question, or one more than 80% alike.
+
+A new id is derived from the note's document id, the question and how many blocks above have the same question, so two devices that find a new card at the same time give it the same id. When two ids still end up anchored at the same block, the lowest is the card's id and the history of both counts.
+
+The cards of a block: the block id for the first side, `<id>.r` for the other way round, `<id>.g<n>` for cloze group `n`.
+
+## The study document
+
+Document `study`, synced like every other document:
+
+- `meta` (map): `schema`.
+- `reviews` (array): one map per event, in the order they were added. Fields: `card`, `deck`, `t` (Unix ms), `kind`, `dev` (device id); for ratings also `rating` (1 Again, 2 Hard, 3 Good, 4 Easy), `elapsed` (days since the card's previous rating), `ms` (time on the card, at most 60,000), `due` (Unix ms, the due time worked out when the rating was given) and `n` (the card's number of ratings before this one); for `bury` `until` (Unix ms).
+- `presets` (map): preset name → JSON of the preset (below).
+
+`kind` is `learn` (a new or learning card), `review`, `relearn` (a forgotten card in its relearning steps), `manual` (due set by hand, as when a backlog is spread), `suspend`, `unsuspend`, `bury` or `reset`. Undo takes the event out of the array again.
+
+### Files
+
+`.inkstead/study/reviews-<year>.jsonl`: one line per event, times in RFC 3339 UTC.
+
+```json
+{"card":"c_01JBC4…","deck":"biology/cell","t":"2026-10-25T09:14:03Z","rating":3,"kind":"review","elapsed":4.02,"ms":5400,"dev":"d_7Q…","due":"2026-10-30T03:00:00Z","n":3}
+```
+
+This is the only study file that cannot be rebuilt from the notes, so it belongs in every backup. A library opened with these files but without its log gets the history back from them.
+
+`.inkstead/study/fsrs.json`: the presets, `{"presets":{"Default":{"w":[…],"retention":0.9,"decks":[],…}}}`. Fields: `w` (the 21 FSRS-6 parameters, empty for the defaults), `retention` (0.70 to 0.97), `decks` (decks and their subdecks that use it), `newPerDay` (20), `reviewsPerDay` (200), `learningSteps` (minutes, `[1, 10]`), `relearningSteps` (`[10]`), `maxInterval` (days, 36,500), `order` (`reviews-first`, `mixed` or `new-first`), `buttons` (4 or 2), `autoTrain`, `trainedAt`, `trainedAtReviews`, `errorBefore` and `errorAfter` (prediction error in percent). `Default` applies to every deck no other preset lists.
+
+## Scheduling
+
+Every card's state is worked out from its events, replayed in time order (time, then device, card and kind), so every device with the same history gets the same state. A rating more than an hour in the future counts as given now.
+
+- A new card goes through the learning steps: Again goes back to the first step, Hard repeats the step (halfway to the next on the first one), Good moves on, Easy finishes. After the last step the card is in review. A forgotten card goes through the relearning steps the same way.
+- In review, FSRS works out the next stability and difficulty and the interval at the target retention. Hard is never longer than Good, Easy always longer.
+- An interval of 3 days or more is spread: from 15% of the part between 2.5 and 7 days down to 5% above 20 days, plus a day, with a seed from the card id and its number of ratings. Within that range the rating picks the day with the fewest cards due and stores it as `due`. Replay uses that stored time as long as the card had the same number of ratings before it (`n`); otherwise it takes the seeded day.
+- A study day starts at 04:00 local time (`study.dayStart`). Review cards are due at the start of their day.
+- New cards per day and reviews per day count per preset. Of a two-way card or a cloze card, one new card a day comes up; the next one the day after.
+- Reviews due are shown with the lowest chance of recall first, so after a break the cards most at risk come first. `study_spread_backlog` moves the rest over a number of days.
+
+### Training
+
+Once a preset has 1,000 ratings, `study_training_due` says so, and again after 1,000 more or a month. `study_train` trains the 21 parameters on the device and keeps them only when they predict the history better than the old ones (RMSE over bins). The apps run it in the background while charging. `study_reset_parameters` goes back to the defaults.
+
+The current state of a card is kept in memory, worked out again when the history or the cards change; there is no table in the index for it.

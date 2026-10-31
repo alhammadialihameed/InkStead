@@ -58,6 +58,7 @@ pub mod slides;
 pub mod smartink;
 pub mod speech;
 pub mod stickers;
+pub mod study;
 pub mod sync;
 pub mod tasks;
 pub mod template;
