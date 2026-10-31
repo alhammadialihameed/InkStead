@@ -18,7 +18,7 @@ camerax = "1.4.2"
 zxing = "3.5.3"
 # BiometricPrompt confirms revoking a device (SYN-08).
 biometric = "1.1.0"
-# Custom Tabs for signing in to Google Drive and Dropbox (SYN-29).
+# Custom Tabs for signing in to Google Drive, OneDrive and Dropbox (SYN-29).
 browser = "1.8.0"
 # EPUB (DOC-08): the Readium Kotlin toolkit, pinned. Its navigator is a Fragment.
 readium = "3.3.0"

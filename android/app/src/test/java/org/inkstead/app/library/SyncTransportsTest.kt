@@ -46,6 +46,17 @@ class SyncTransportsTest {
         assertNull(TransportText.providerOf(Transport.Lan))
         assertEquals("Google Drive", TransportText.providerName(CloudProvider.GoogleDrive))
         assertEquals("Dropbox", TransportText.providerName(CloudProvider.Dropbox))
+        assertEquals("OneDrive", TransportText.providerName(CloudProvider.OneDrive))
+        assertEquals(Transport.OneDrive, TransportText.transportOf(CloudProvider.OneDrive))
+    }
+
+    @Test
+    fun oneDriveSitsBetweenGoogleDriveAndDropbox() {
+        assertEquals(listOf(CloudProvider.GoogleDrive, CloudProvider.OneDrive, CloudProvider.Dropbox), CloudProvider.entries)
+        val s = status(null, Transport.Dropbox, Transport.OneDrive, Transport.Lan, Transport.GoogleDrive)
+        assertEquals(listOf(Transport.Lan, Transport.GoogleDrive, Transport.OneDrive, Transport.Dropbox), TransportText.active(s))
+        assertTrue(TransportText.usesCloud(s, CloudProvider.OneDrive))
+        assertFalse(TransportText.usesCloud(status(null, Transport.Dropbox), CloudProvider.OneDrive))
     }
 
     @Test

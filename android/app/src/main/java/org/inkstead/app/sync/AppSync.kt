@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import org.inkstead.app.backup.BackupRunner
 import org.inkstead.app.editor.InkRepository
 
 /**
@@ -47,7 +48,7 @@ object AppSync {
         }
         if (attached === repository) return
         attached = repository
-        ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(repository))
+        ProcessLifecycleOwner.get().lifecycle.addObserver(Foreground(app, repository))
         monitor?.stop()
         monitor = NetworkMonitor(app) { online -> repository.setOnline(online) }.also { it.start() }
     }
@@ -87,7 +88,7 @@ object AppSync {
     }
 
     /** The app (not an activity) went to the background or came back. */
-    private class Foreground(private val repository: InkRepository) : DefaultLifecycleObserver {
+    private class Foreground(private val app: Context, private val repository: InkRepository) : DefaultLifecycleObserver {
         // The first start is the app opening; the library starts syncing when it opens.
         private var started = false
 
@@ -97,6 +98,8 @@ object AppSync {
                 scope.launch { repository.prepare(firstTime = false) }
             }
             started = true
+            // M8: a scheduled backup that is due runs now (SYN-19), also when the app opens.
+            scope.launch { runCatching { BackupRunner.runIfDue(app, repository, updateSchedule = true) } }
         }
 
         override fun onStop(owner: LifecycleOwner) {

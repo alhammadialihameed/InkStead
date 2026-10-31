@@ -118,6 +118,18 @@ val hasAiBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M8 backup API (WebDAV and Nextcloud, SYN-19 and SYN-22).
+ * NativeBackup then compiles; without it Settings has no Backup row (BackupBridge.support is null).
+ */
+val hasBackupBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("webdavCheck", "listWebdavBackups", "restoreWebdavBackup", "connectWebdav", "backUpNow", "backupDue").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -144,6 +156,7 @@ android {
         // Own cloud sync (SYN-29) and Inkstead Sync. Empty means the option shows as "Not
         // configured in this build". Set them in ~/.gradle/gradle.properties (see README).
         buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString("inkstead.googleDriveClientId"))
+        buildConfigField("String", "ONEDRIVE_CLIENT_ID", buildConfigString("inkstead.onedriveClientId"))
         buildConfigField("String", "DROPBOX_CLIENT_ID", buildConfigString("inkstead.dropboxClientId"))
         buildConfigField("String", "INKSTEAD_SYNC_URL", buildConfigString("inkstead.syncUrl"))
     }
@@ -199,6 +212,8 @@ android {
             if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
             // NativeAi adapts the M5 AI API (AiBridge loads it by name).
             if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
+            // NativeBackup adapts the M8 backup API (BackupBridge loads it by name).
+            if (hasBackupBindings) kotlin.directories += "src/nativebackup/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -236,7 +251,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
     implementation(libs.androidx.biometric)
-    // Signing in to Google Drive and Dropbox (SYN-29).
+    // Signing in to Google Drive, OneDrive and Dropbox (SYN-29).
     implementation(libs.androidx.browser)
     // EPUB reader (DOC-08). PDFs render through pdfium in the core instead.
     implementation(libs.readium.shared)

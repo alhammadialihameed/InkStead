@@ -446,6 +446,24 @@ class InkRepository(
         switchTo { dir -> core.recoverLibrary(recoveryCode, serverUrl, dir, keysDir(), deviceName, SYNC_PLATFORM) }
     }
 
+    /**
+     * Restores a backup (SYN-22) into a new folder and makes it the open library. [restore]
+     * unpacks it into the folder it is given, on the IO dispatcher. The library that was open
+     * stays on disk, untouched, as after a join.
+     */
+    suspend fun openRestored(restore: (String) -> Unit) {
+        switchTo { dir ->
+            try {
+                restore(dir)
+            } catch (e: Throwable) {
+                // The core empties the folder when a restore fails; nothing is left to keep.
+                File(dir).delete()
+                throw e
+            }
+            if (appDataDir != null) core.openLibraryWith(dir, appDataDir, deviceId()) else core.openLibrary(dir, deviceId())
+        }
+    }
+
     // LAN and own cloud (M2b part 2)
 
     /** Turns LAN sync on or off on this device and remembers it. */
