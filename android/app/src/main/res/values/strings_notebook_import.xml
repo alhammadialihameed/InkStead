@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Import of Goodnotes and Notability notebooks (M8). -->
+<resources>
+    <string name="nbi_title">Notebook imported</string>
+    <string name="nbi_summary">“%1$s”: %2$d pages, %3$d strokes</string>
+    <string name="nbi_shape_as_ink">Shapes turned into lines: %1$d</string>
+    <string name="nbi_shape_fill">Shape fills left out: %1$d</string>
+    <string name="nbi_unknown_element">Items that could not be read: %1$d</string>
+    <string name="nbi_unreadable_stroke">Strokes that could not be read: %1$d</string>
+    <string name="nbi_image_format">Pictures in a format Inkstead cannot show: %1$d</string>
+    <string name="nbi_missing_attachment">Pictures or PDFs missing from the file: %1$d</string>
+    <string name="nbi_audio">Recordings not imported: %1$d</string>
+    <string name="nbi_text_style">Text boxes with simpler formatting: %1$d</string>
+    <string name="nbi_template">Colored papers made white: %1$d</string>
+    <string name="nbi_pdf_split">Pages written on a PDF, now in that PDF: %1$d</string>
+    <string name="nbi_pdf_page_repeated">Pages on the same PDF page, put together: %1$d</string>
+    <string name="nbi_other">Other things not imported: %1$d</string>
+    <string name="nbi_pages">(pages %1$s)</string>
+    <string name="nbi_failed">These notebooks could not be imported: %1$s</string>
+</resources>
