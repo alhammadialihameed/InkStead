@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Version history per note (M8, ORG-12): the timeline, a version's text
-//! and changes, restore and names.
+//! and changes, restore and names. Notebooks keep versions per page, and
+//! PDFs and EPUBs of their annotations and ink pages.
 
 use inkstead_core as core;
 
-use crate::{InkLibrary, InksteadError};
+use crate::ink::lock;
+use crate::{InkDocument, InkLibrary, InkNotebook, InksteadError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum VersionReason {
@@ -89,6 +91,151 @@ impl From<core::DiffSpan> for DiffSpan {
             },
             text: s.text,
         }
+    }
+}
+
+/// A version of a notebook page, or of the annotations of a document.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PageVersion {
+    /// The page; `None` for the annotations of a PDF or EPUB.
+    pub page_id: Option<String>,
+    /// The page's position among the notebook's pages, or the PDF page of
+    /// a document's ink, from 0. `None` for annotations.
+    pub page: Option<u32>,
+    pub version: NoteVersion,
+}
+
+impl From<core::PageVersion> for PageVersion {
+    fn from(v: core::PageVersion) -> Self {
+        PageVersion {
+            page_id: v.page_id.map(|p| p.to_string()),
+            page: v.page,
+            version: v.version.into(),
+        }
+    }
+}
+
+fn optional_page(id: Option<String>) -> Result<Option<core::PageId>, InksteadError> {
+    id.map(|p| crate::ink::page_id(&p)).transpose()
+}
+
+#[uniffi::export]
+impl InkNotebook {
+    /// The saved versions of every page, newest first.
+    pub fn page_versions(&self) -> Result<Vec<PageVersion>, InksteadError> {
+        Ok(lock(&self.inner)
+            .page_versions()?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// A PNG of a page as it was in `version`, `scale` pixels per pt. With
+    /// `changes`, strokes added since the version before are green and
+    /// removed ones red.
+    pub fn page_version_png(
+        &self,
+        page_id: String,
+        version: String,
+        scale: f32,
+        changes: bool,
+    ) -> Result<Vec<u8>, InksteadError> {
+        let page = crate::ink::page_id(&page_id)?;
+        Ok(lock(&self.inner).page_version_png(&page, &version, scale, changes)?)
+    }
+
+    /// Makes a page what it was in `version`, as an edit that syncs and that
+    /// Undo in the page takes back. An open page gets the change from
+    /// `take_remote_change`.
+    pub fn restore_page_version(
+        &self,
+        page_id: String,
+        version: String,
+    ) -> Result<(), InksteadError> {
+        let page = crate::ink::page_id(&page_id)?;
+        Ok(lock(&self.inner).restore_page_version(&page, &version)?)
+    }
+
+    /// Names a version of a page, or clears the name with an empty one.
+    pub fn name_page_version(
+        &self,
+        page_id: String,
+        version: String,
+        name: String,
+    ) -> Result<(), InksteadError> {
+        let page = crate::ink::page_id(&page_id)?;
+        Ok(lock(&self.inner).name_page_version(&page, &version, &name)?)
+    }
+
+    /// Saves a version of every page changed since its newest one. Call it
+    /// when the notebook is closed. True when a version was saved.
+    pub fn checkpoint_pages(&self) -> Result<bool, InksteadError> {
+        Ok(lock(&self.inner).checkpoint_pages()?)
+    }
+}
+
+#[uniffi::export]
+impl InkDocument {
+    /// The versions of the annotations and of the ink pages, newest first.
+    /// `close_document` saves the last ones.
+    pub fn versions(&self) -> Result<Vec<PageVersion>, InksteadError> {
+        Ok(self.inner.versions()?.into_iter().map(Into::into).collect())
+    }
+
+    /// The annotations as they were in `version`, as Markdown text.
+    pub fn annotations_version_text(&self, version: String) -> Result<String, InksteadError> {
+        Ok(self.inner.annotations_version_text(&version)?)
+    }
+
+    /// What changed in the annotations in `version`, word by word.
+    pub fn annotations_version_changes(
+        &self,
+        version: String,
+    ) -> Result<Vec<DiffSpan>, InksteadError> {
+        Ok(self
+            .inner
+            .annotations_version_changes(&version)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// A PNG of an ink page as it was in `version`, on its PDF page when
+    /// the core can draw PDFs here.
+    pub fn page_version_png(
+        &self,
+        page_id: String,
+        version: String,
+        scale: f32,
+        changes: bool,
+    ) -> Result<Vec<u8>, InksteadError> {
+        let page = crate::ink::page_id(&page_id)?;
+        Ok(self
+            .inner
+            .page_version_png(&page, &version, scale, changes)?)
+    }
+
+    /// Restores the annotations (`page_id` `None`) or an ink page as they
+    /// were in `version`. Read the highlights and ink again afterwards.
+    pub fn restore_version(
+        &self,
+        page_id: Option<String>,
+        version: String,
+    ) -> Result<(), InksteadError> {
+        let page = optional_page(page_id)?;
+        Ok(self.inner.restore_version(page.as_ref(), &version)?)
+    }
+
+    /// Names a version of the annotations (`page_id` `None`) or of an ink
+    /// page, or clears the name with an empty one.
+    pub fn name_version(
+        &self,
+        page_id: Option<String>,
+        version: String,
+        name: String,
+    ) -> Result<(), InksteadError> {
+        let page = optional_page(page_id)?;
+        Ok(self.inner.name_version(page.as_ref(), &version, &name)?)
     }
 }
 
@@ -179,5 +326,50 @@ mod tests {
         let versions = lib.note_versions(item.path).unwrap();
         assert_eq!(versions[0].reason, VersionReason::Restored);
         assert_eq!(versions.last().unwrap().name.as_deref(), Some("Start"));
+    }
+
+    #[test]
+    fn page_versions_through_the_bindings() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let summary = lib.create_notebook("Physics".into()).unwrap();
+        let book = lib.open_notebook(summary.id).unwrap();
+        let first = book.pages()[0].id.clone();
+        let page = book.open_page(first.clone()).unwrap();
+        let points: Vec<crate::InkPoint> = (0..20)
+            .map(|i| crate::InkPoint {
+                x: 10.0 + i as f32,
+                y: 50.0,
+                pressure: 0.5,
+                altitude: 1.0,
+                azimuth: 0.0,
+                t_ms: i * 8,
+            })
+            .collect();
+        page.add_stroke(
+            crate::StrokeStyle {
+                tool: crate::PenTool::Fountain,
+                color: "#1A1A1A".into(),
+                width: 1.5,
+            },
+            points,
+        )
+        .unwrap();
+        page.save().unwrap();
+        assert!(book.checkpoint_pages().unwrap());
+        let versions = book.page_versions().unwrap();
+        assert_eq!(versions.len(), 2);
+        assert_eq!(versions[0].page_id.as_deref(), Some(first.as_str()));
+        assert_eq!(versions[0].page, Some(0));
+        let png = book
+            .page_version_png(first.clone(), versions[0].version.id.clone(), 1.0, true)
+            .unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        book.restore_page_version(first.clone(), versions[1].version.id.clone())
+            .unwrap();
+        assert!(page.strokes().is_empty());
+        book.name_page_version(first, versions[1].version.id.clone(), "Empty".into())
+            .unwrap();
+        assert!(optional_page(Some("nope".into())).is_err());
     }
 }

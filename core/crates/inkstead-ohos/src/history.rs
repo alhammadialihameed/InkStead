@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Version history per note (M8, ORG-12), the same API as the UniFFI
-//! bindings.
+//! bindings: notes, notebook pages, and the annotations and ink of PDFs
+//! and EPUBs.
 
 use inkstead_core as core;
 use napi_derive_ohos::napi;
 use napi_ohos::Result;
+use napi_ohos::bindgen_prelude::Buffer;
 
+use crate::document::InkDocument;
+use crate::ink::{InkNotebook, lock, page_id};
 use crate::{InkLibrary, to_js_error};
 
 #[napi(string_enum = "kebab-case")]
@@ -82,6 +86,141 @@ impl From<core::DiffSpan> for DiffSpan {
             },
             text: s.text,
         }
+    }
+}
+
+/// A version of a notebook page, or of the annotations of a document
+/// (`pageId` empty).
+#[napi(object)]
+pub struct PageVersion {
+    pub page_id: Option<String>,
+    /// Position among the notebook's pages, or the PDF page, from 0.
+    pub page: Option<u32>,
+    pub version: NoteVersion,
+}
+
+impl From<core::PageVersion> for PageVersion {
+    fn from(v: core::PageVersion) -> Self {
+        PageVersion {
+            page_id: v.page_id.map(|p| p.to_string()),
+            page: v.page,
+            version: v.version.into(),
+        }
+    }
+}
+
+fn optional_page(id: Option<String>) -> Result<Option<core::PageId>> {
+    id.filter(|p| !p.is_empty())
+        .map(|p| page_id(&p))
+        .transpose()
+}
+
+#[napi]
+impl InkNotebook {
+    #[napi]
+    pub fn page_versions(&self) -> Result<Vec<PageVersion>> {
+        lock(&self.inner)
+            .page_versions()
+            .map(|v| v.into_iter().map(Into::into).collect())
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn page_version_png(
+        &self,
+        page_id: String,
+        version: String,
+        scale: f64,
+        changes: bool,
+    ) -> Result<Buffer> {
+        let page = crate::ink::page_id(&page_id)?;
+        lock(&self.inner)
+            .page_version_png(&page, &version, scale as f32, changes)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn restore_page_version(&self, page_id: String, version: String) -> Result<()> {
+        let page = crate::ink::page_id(&page_id)?;
+        lock(&self.inner)
+            .restore_page_version(&page, &version)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn name_page_version(&self, page_id: String, version: String, name: String) -> Result<()> {
+        let page = crate::ink::page_id(&page_id)?;
+        lock(&self.inner)
+            .name_page_version(&page, &version, &name)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn checkpoint_pages(&self) -> Result<bool> {
+        lock(&self.inner).checkpoint_pages().map_err(to_js_error)
+    }
+}
+
+#[napi]
+impl InkDocument {
+    #[napi]
+    pub fn versions(&self) -> Result<Vec<PageVersion>> {
+        self.inner
+            .versions()
+            .map(|v| v.into_iter().map(Into::into).collect())
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn annotations_version_text(&self, version: String) -> Result<String> {
+        self.inner
+            .annotations_version_text(&version)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn annotations_version_changes(&self, version: String) -> Result<Vec<DiffSpan>> {
+        self.inner
+            .annotations_version_changes(&version)
+            .map(|v| v.into_iter().map(Into::into).collect())
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn page_version_png(
+        &self,
+        page_id: String,
+        version: String,
+        scale: f64,
+        changes: bool,
+    ) -> Result<Buffer> {
+        let page = crate::ink::page_id(&page_id)?;
+        self.inner
+            .page_version_png(&page, &version, scale as f32, changes)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn restore_version(&self, page_id: Option<String>, version: String) -> Result<()> {
+        let page = optional_page(page_id)?;
+        self.inner
+            .restore_version(page.as_ref(), &version)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn name_version(
+        &self,
+        page_id: Option<String>,
+        version: String,
+        name: String,
+    ) -> Result<()> {
+        let page = optional_page(page_id)?;
+        self.inner
+            .name_version(page.as_ref(), &version, &name)
+            .map_err(to_js_error)
     }
 }
 
