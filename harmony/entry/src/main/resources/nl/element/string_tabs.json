@@ -1,0 +1,80 @@
+{
+  "string": [
+    {
+      "name": "tabs_library",
+      "value": "Bibliotheek"
+    },
+    {
+      "name": "tabs_new",
+      "value": "Nieuw tabblad"
+    },
+    {
+      "name": "tabs_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "tabs_close_named",
+      "value": "%s sluiten"
+    },
+    {
+      "name": "tabs_close_others",
+      "value": "Andere tabbladen sluiten"
+    },
+    {
+      "name": "tabs_open_beside",
+      "value": "Ernaast openen"
+    },
+    {
+      "name": "tabs_float",
+      "value": "Zwevend"
+    },
+    {
+      "name": "tabs_swap",
+      "value": "Kanten wisselen"
+    },
+    {
+      "name": "tabs_close_split",
+      "value": "Gesplitste weergave sluiten"
+    },
+    {
+      "name": "tabs_beside",
+      "value": "Ernaast"
+    },
+    {
+      "name": "tabs_floating",
+      "value": "Zwevend"
+    },
+    {
+      "name": "tabs_bring_front",
+      "value": "Naar voren halen"
+    },
+    {
+      "name": "tabs_close_window",
+      "value": "Venster sluiten"
+    },
+    {
+      "name": "tabs_resize_window",
+      "value": "Venstergrootte wijzigen"
+    },
+    {
+      "name": "tabs_divider",
+      "value": "Sleep om de twee kanten te verdelen"
+    },
+    {
+      "name": "tabs_drag_selection",
+      "value": "De selectie slepen"
+    },
+    {
+      "name": "tabs_missing",
+      "value": "Dit onderdeel staat niet meer in de bibliotheek."
+    },
+    {
+      "name": "tabs_locked",
+      "value": "Dit onderdeel is versleuteld. Ontgrendel om het te openen."
+    },
+    {
+      "name": "tabs_unlock",
+      "value": "Ontgrendelen"
+    }
+  ]
+}

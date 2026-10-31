@@ -4,10 +4,12 @@ import { ConfigurationConstant } from '@kit.AbilityKit';
 import { LengthMetrics } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { InkPoint, ItemReplay, Peer, PenTool, Rect, ReplaySettings, StrokeView } from 'libinkstead_ohos.so';
-import { CanvasObject, LayerInfo, RulerPose, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
+import { CanvasObject, LayerInfo, RulerPose, selectionSize, StrokeViewM4, TemplateArt } from '../canvas/CanvasApi';
 import { snapRulerAngle } from '../canvas/CanvasBridge';
 import { CanvasHandle } from '../canvas/CanvasHandle';
-import { CanvasInput, canvasClipboard, CanvasToast } from '../canvas/CanvasInput';
+import { CanvasInput, canvasClipboard, CanvasToast, selectionOfChange } from '../canvas/CanvasInput';
+import { encodeImage, PickedImage } from '../canvas/EditorKits';
+import { imageSize, newImage, newTextWith } from '../canvas/Inserts';
 import { drawOrder, objectRect } from '../canvas/CanvasObjects';
 import { drawItems, drawTemplateArt, outlinePath, RenderEnv } from '../canvas/CanvasRenderer';
 import { handlesOf } from '../canvas/SelectionMath';
@@ -38,6 +40,7 @@ import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
 import { argbCss, rgbaToArgb } from '../collab/CollabModel';
+import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
 
 interface ScreenPoint {
   x: number;
@@ -67,6 +70,10 @@ const TICK_MS = 40;
 /** M8: other people's strokes in progress show at this opacity, their pen as a dot this big (vp). */
 const PEER_STROKE_ALPHA = 0.45;
 const PEER_DOT_VP = 6;
+/** M9: the width of a text box made from dropped text, in pt. */
+const DROP_TEXT_W = 240;
+/** M9: each page canvas gets its own id, so a drop point can be measured in the right one. */
+let nextDropId = 0;
 
 /**
  * One page of the notebook on two canvases: the dry layer (paper, template, strokes and objects
@@ -128,6 +135,7 @@ export struct PageCanvas {
   @State private selectionCount: number = 0;
   @State private pasteAt: number[] = [];
   @State private layerList: LayerInfo[] = [];
+  private dropId: string = `pageDrop${nextDropId++}`;
 
   private dry: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private wet: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
@@ -288,6 +296,8 @@ export struct PageCanvas {
     .clip(true)
     .direction(Direction.Ltr) // page content never mirrors (UI-08)
     .backgroundColor(this.c().surfaceSunken)
+    .id(this.dropId)
+    .onDrop((event: DragEvent) => this.dropHere(event))
     .onAreaChange((oldArea: Area, newArea: Area) => {
       const first = this.viewW <= 0 || this.viewH <= 0;
       this.viewW = newArea.width as number;
@@ -302,10 +312,22 @@ export struct PageCanvas {
   @Builder
   selectionBar() {
     Row({ space: 0 }) {
+      // M9: hold and drag the grip to take the selection to the other side of a split view.
+      Text('⠿')
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurfaceMuted)
+        .height(Size.hitTarget)
+        .padding({ start: LengthMetrics.vp(Spacing.s3) })
+        .accessibilityText($r('app.string.tabs_drag_selection'))
+        .id('selectionDrag')
+        .onDragStart((event: DragEvent): DragItemInfo => this.startSelectionDrag(event))
+        .onDragEnd(() => {
+          PaneDrag.sourceId = '';
+        })
       Text($r('app.string.selection_count', this.selectionCount))
         .fontSize(TypeSize.footnote)
         .fontColor(this.c().onSurfaceMuted)
-        .padding({ start: LengthMetrics.vp(Spacing.s3), end: LengthMetrics.vp(Spacing.s2) })
+        .padding({ start: LengthMetrics.vp(Spacing.s2), end: LengthMetrics.vp(Spacing.s2) })
       this.barAction($r('app.string.canvas_cut'), 'selectionCut', () => this.input?.cutSelection())
       this.barAction($r('app.string.canvas_copy'), 'selectionCopy', () => this.input?.copySelection())
       this.barAction($r('app.string.canvas_duplicate'), 'selectionDuplicate', () => this.input?.duplicateSelection())
@@ -625,6 +647,68 @@ export struct PageCanvas {
     } else {
       this.oy = Math.min(PAGE_MARGIN_VP, Math.max(this.viewH - h - PAGE_MARGIN_VP, this.oy));
     }
+  }
+
+  // M9: drag and drop between the sides of a split view
+
+  private startSelectionDrag(event: DragEvent): DragItemInfo {
+    const input = this.input;
+    const session = this.controller?.canvas;
+    const info: DragItemInfo = { extraInfo: 'selection' };
+    if (input === undefined || session === undefined || !input.hasSelection()) {
+      return info;
+    }
+    const fragment = session.copy(input.selection);
+    if (fragment.length === 0) {
+      return info;
+    }
+    PaneDrag.sourceId = this.dropId;
+    event.setData(selectionDragData(fragment, session.fragmentSvg(fragment), getContext(this).cacheDir));
+    return info;
+  }
+
+  /**
+   * Something dropped on the page: a lasso selection from another page is pasted with its top
+   * left corner at the drop point, an image becomes an image object, text becomes a text box.
+   */
+  private dropHere(event: DragEvent): void {
+    const content = readDrop(event);
+    const at = dropPoint(event, this.getUIContext(), this.dropId);
+    const session = this.controller?.canvas;
+    if (content.isEmpty() || at === undefined || session === undefined || !session.available) {
+      event.setResult(DragResult.DROP_DISABLED);
+      return;
+    }
+    const p = this.toPage(at[0], at[1]);
+    if (content.inkj.length > 0) {
+      if (PaneDrag.sourceId === this.dropId) {
+        // Back on its own page: moving is the lasso's job.
+        event.setResult(DragResult.DRAG_CANCELED);
+        return;
+      }
+      const sel = selectionOfChange(session.paste(content.inkj, p.x, p.y));
+      if (selectionSize(sel) > 0) {
+        this.input?.setSelection(sel);
+      }
+    } else if (content.images.length > 0) {
+      encodeImage(content.images[0], this.settings.optimizeImages).then((picked: PickedImage | undefined) => {
+        if (picked === undefined) {
+          return;
+        }
+        const src = session.addAsset(picked.bytes, picked.ext);
+        if (src.length === 0) {
+          this.onToast($r('app.string.toast_failed'));
+          return;
+        }
+        const size = imageSize(picked.width, picked.height, this.pageW);
+        session.addObject(newImage(src, p.x - size[0] / 2, p.y - size[1] / 2, size[0], size[1], ''));
+      }).catch(() => {
+        this.onToast($r('app.string.toast_failed'));
+      });
+    } else {
+      session.addObject(newTextWith(p.x, p.y, DROP_TEXT_W, content.text));
+    }
+    event.setResult(DragResult.DRAG_SUCCESSFUL);
   }
 
   private toPage(x: number, y: number): ScreenPoint {

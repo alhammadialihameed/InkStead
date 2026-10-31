@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { LibraryItem } from 'libinkstead_ohos.so';
+import { LibraryApi } from '../core/LibraryApi';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { isDocPath } from '../document/DocModel';
+import { DocumentView } from '../document/DocumentView';
+import { NotebookEditor } from '../editor/NotebookEditor';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
+import { MarkdownEditor } from '../markdown/MarkdownEditor';
+
+/**
+ * One tab's item in a pane or the floating window: the notebook editor, the Markdown editor, the
+ * PDF or EPUB reader, or the view of a .base, todo.txt or calendar.txt. The workspace makes a new
+ * pane for every item it shows (keyed by path), so the props are only read when it appears.
+ */
+@Component
+export struct TabPane {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop path: string = '';
+  /** The notebook page id or the PDF page (as text) to start on; '' for the saved place. */
+  @Prop page: string = '';
+  /** The line of a note to start at (from search); -1 for the saved place. */
+  @Prop line: number = -1;
+  /** The editor's close or back button: its tab closes. */
+  onClose: () => void = () => {
+  };
+  /** A link to another item (with a notebook page id when it has one). */
+  onOpenPath: (path: string, pageId: string, line: number) => void = () => {
+  };
+  onOpenTag: (tag: string) => void = () => {
+  };
+  /** The note was renamed or moved: its tab follows. */
+  onRenamed: (path: string) => void = () => {
+  };
+  @State private item: LibraryItem | undefined = undefined;
+  @State private locked: boolean = false;
+
+  aboutToAppear(): void {
+    this.item = LibraryApi.of(getContext(this)).find(this.path);
+    this.locked = this.item !== undefined && EncryptionCenter.needsUnlock(this.item);
+  }
+
+  build() {
+    Stack() {
+      if (this.item === undefined) {
+        this.message($r('app.string.tabs_missing'), false)
+      } else if (this.locked) {
+        this.message($r('app.string.tabs_locked'), true)
+      } else if (knowledgeKindOf(this.path).length > 0) {
+        KnowledgeItemView({
+          path: this.path,
+          onClose: () => this.onClose(),
+          onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
+        })
+      } else if (this.item.kind === 'notebook') {
+        NotebookEditor({
+          notebookId: this.item.notebookId ?? '',
+          notebookPath: this.path,
+          initialPageId: this.page,
+          onClose: () => this.onClose(),
+          onOpenPath: (path: string, pageId: string) => this.onOpenPath(path, pageId, -1)
+        })
+      } else if (this.item.kind === 'note') {
+        MarkdownEditor({
+          notePath: this.path,
+          initialLine: this.line,
+          onClose: () => this.onClose(),
+          onOpenNote: (path: string, line: number) => this.onOpenPath(path, '', line),
+          onOpenTag: (tag: string) => this.onOpenTag(tag),
+          onRenamed: (path: string) => this.onRenamed(path)
+        })
+      } else if (isDocPath(this.path)) {
+        DocumentView({
+          docPath: this.path,
+          initialPage: this.page.length > 0 && Number.isFinite(Number(this.page)) ? Number(this.page) : -1,
+          onClose: () => this.onClose(),
+          onOpenNote: (path: string) => this.onOpenPath(path, '', -1)
+        })
+      } else {
+        this.message($r('app.string.cannot_open_file'), false)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  message(text: Resource, unlock: boolean) {
+    Column({ space: Spacing.s4 }) {
+      Text(text)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurfaceMuted)
+        .textAlign(TextAlign.Center)
+      if (unlock) {
+        Button($r('app.string.tabs_unlock'))
+          .fontSize(TypeSize.callout)
+          .id('tabUnlock')
+          .onClick(() => EncryptionCenter.ask('unlock', 'encrypt', () => {
+            this.locked = false;
+          }))
+      }
+      Button($r('app.string.tabs_close'))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().accent)
+        .backgroundColor(Color.Transparent)
+        .onClick(() => this.onClose())
+    }
+    .width('100%')
+    .height('100%')
+    .padding(Spacing.s6)
+    .justifyContent(FlexAlign.Center)
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

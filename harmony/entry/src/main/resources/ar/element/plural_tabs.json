@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "tabs_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d علامة تبويب"
+        },
+        {
+          "quantity": "one",
+          "value": "علامة تبويب واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "علامتا تبويب"
+        },
+        {
+          "quantity": "few",
+          "value": "%d علامات تبويب"
+        },
+        {
+          "quantity": "many",
+          "value": "%d علامة تبويب"
+        },
+        {
+          "quantity": "other",
+          "value": "%d علامة تبويب"
+        }
+      ]
+    }
+  ]
+}

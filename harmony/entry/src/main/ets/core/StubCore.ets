@@ -25,6 +25,7 @@ import {
   IndexStatus,
   InkDocument,
   InkLibrary,
+  Workspace,
   InkNote,
   InkNotebook,
   NoteVersion,
@@ -70,6 +71,7 @@ import {
   SourceHit,
   AiAssistant
 } from 'libinkstead_ohos.so';
+import { closeTabsWhere, copyWorkspace, emptyWorkspace, normalizeWorkspace } from '../workspace/WorkspaceModel';
 import {
   Anchor,
   CanvasLibrary,
@@ -4271,6 +4273,19 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   aiAssistant(): AiAssistant {
     throw new Error('notAvailable|This build of the core has no AI.');
+  }
+
+  // M9 tabs: kept in memory, repaired like the core does; tabs of deleted items drop out on read.
+
+  private openTabs: Workspace = emptyWorkspace();
+
+  workspace(): Workspace {
+    return normalizeWorkspace(closeTabsWhere(this.openTabs, (path: string) => !this.tree.has(path)));
+  }
+
+  setWorkspace(workspace: Workspace): Workspace {
+    this.openTabs = normalizeWorkspace(workspace);
+    return copyWorkspace(this.openTabs);
   }
 }
 
