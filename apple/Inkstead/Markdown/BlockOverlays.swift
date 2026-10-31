@@ -78,6 +78,8 @@ final class BlockOverlayHost {
     private var views: [String: BlockOverlayView] = [:]
     private var placements: [(key: String, start: Int)] = []
     private var foldButtons: [Int: UIButton] = [:]
+    /// Flashcard icons (LRN-03), by card id, with their line's start.
+    private var cardButtons: [String: (start: Int, button: UIButton)] = [:]
     private var checkedButton: UIButton?
     private var checkedStart: Int?
     private var lastWidth: CGFloat = 0
@@ -185,10 +187,44 @@ final class BlockOverlayHost {
         return max(120, textView.bounds.width - inset.left - inset.right - 2 * textView.textContainer.lineFragmentPadding)
     }
 
+    /// Shows a small card icon at the end of the first line of each flashcard;
+    /// its menu tells the deck and any problem with the card.
+    func updateCards(_ cards: [(start: Int, mark: CardMarkEntry)]) {
+        guard let textView else { return }
+        let ids = Set(cards.map(\.mark.id))
+        for (id, entry) in cardButtons where !ids.contains(id) {
+            entry.button.removeFromSuperview()
+            cardButtons[id] = nil
+        }
+        for card in cards {
+            let button = cardButtons[card.mark.id]?.button ?? {
+                let b = UIButton(type: .system)
+                b.showsMenuAsPrimaryAction = true
+                textView.addSubview(b)
+                return b
+            }()
+            let warning = card.mark.warning != nil
+            button.setImage(UIImage(systemName: warning ? "exclamationmark.triangle" : "rectangle.on.rectangle"), for: .normal)
+            button.tintColor = warning ? .systemOrange : .tertiaryLabel
+            let deck = card.mark.deck.replacingOccurrences(of: "/", with: " / ")
+            var lines = [SL.tr("Deck: \(deck)"), SL.tr("\(card.mark.sides) cards")]
+            switch card.mark.warning {
+            case "no-answer": lines.append(SL.tr("This card has no answer and is not scheduled."))
+            case "duplicate": lines.append(SL.tr("The same card is in this deck twice."))
+            default: break
+            }
+            button.menu = UIMenu(title: lines.joined(separator: "\n"), children: [])
+            button.accessibilityLabel = SL.tr("Flashcard") + ", " + lines.joined(separator: ", ")
+            cardButtons[card.mark.id] = (card.start, button)
+        }
+        textView.setNeedsLayout()
+    }
+
     /// True when `point` (in text view coordinates) is on an overlay or one of its buttons.
     func contains(_ point: CGPoint) -> Bool {
         views.values.contains { !$0.isHidden && $0.frame.contains(point) }
             || foldButtons.values.contains { $0.frame.contains(point) }
+            || cardButtons.values.contains { $0.button.frame.contains(point) }
             || (checkedButton?.frame.contains(point) ?? false)
     }
 
@@ -238,6 +274,11 @@ final class BlockOverlayHost {
             button.isHidden = false
             button.frame = CGRect(x: rtl ? line.minX : line.maxX - 44, y: line.minY, width: 44, height: max(28, line.height))
         }
+        for (_, entry) in cardButtons {
+            guard let line = lineFrame(at: entry.start) else { entry.button.isHidden = true; continue }
+            entry.button.isHidden = false
+            entry.button.frame = CGRect(x: rtl ? line.minX - 4 : line.maxX - 24, y: line.minY, width: 28, height: max(24, line.height))
+        }
         if let start = checkedStart, let button = checkedButton, let line = lineFrame(at: start) {
             button.frame = CGRect(x: line.minX, y: line.minY - RichDecoration.checkedHeaderHeight, width: line.width,
                                   height: RichDecoration.checkedHeaderHeight)
@@ -253,6 +294,8 @@ final class BlockOverlayHost {
         foldButtons = [:]
         checkedButton?.removeFromSuperview()
         checkedButton = nil
+        cardButtons.values.forEach { $0.button.removeFromSuperview() }
+        cardButtons = [:]
     }
 }
 
