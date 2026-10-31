@@ -4,7 +4,7 @@ How `inkstead-core` keeps versions of a note (ORG-12, M8). Code: `core/crates/in
 
 ## What a version is
 
-A version is the whole text of a Markdown or text note at one moment. The core keeps the text itself, compressed, rather than a state vector into the note's own document: note documents garbage-collect deleted text, so an old state could not be rebuilt from them.
+A version is the whole text of a Markdown or text note at one moment. Notebook pages and the annotations of a PDF or EPUB keep versions the same way (see [Notebook pages and documents](#notebook-pages-and-documents)). The core keeps the text itself, compressed, rather than a state vector into the note's own document: note documents garbage-collect deleted text, so an old state could not be rebuilt from them.
 
 Versions live in the CRDT log as documents of their own, so they reach every device through sync like any other change, over the server, the local network and the user's own cloud, without a new message type. Every device sees the same history.
 
@@ -61,6 +61,32 @@ The result depends only on the list and the time, so two devices pruning at once
 
 The spec's limit of 10 percent of the library size is not used; the per-note limits above keep the history small without measuring the whole library.
 
+## Notebook pages and documents
+
+Each notebook page keeps its own versions, so a notebook of 500 pages never loads one large list. The apps show the versions of all pages in one timeline, newest first.
+
+| Document id | Holds |
+|---|---|
+| `hist:<page-id>` | The versions of a notebook page, or of the ink on a PDF page (`p-doc-...`). The text of a version is the page's `.inkj` file. |
+| `hist:ann-<item-id>` | The versions of the annotations of a PDF or EPUB. The text of a version is a JSON snapshot (below). |
+
+Both use the same root types, entries, text documents and pruning as notes. A page's list follows the page id, so it stays when pages are moved or the notebook is renamed.
+
+A page saves a version while it is open in an editor:
+
+- `first`: when a page with content is opened and has no versions yet; an empty page gets its first version with its first saved edit, so leafing through a long PDF adds nothing.
+- `edited`: when it has been changed for 10 minutes since its newest version, and when the app closes the notebook (`checkpoint_pages`).
+- `before-change`: before more than 100 strokes are erased at once, and before a restore.
+- `restored`: right after a restore.
+
+A page restore changes the page into the old `.inkj` in one transaction of the page's editor, touching only the strokes and objects that differ: the same stroke ids and points come back, the change syncs, and Undo takes it back.
+
+The annotation snapshot is a JSON object with `annotations` (id, kind, color, page, quads, cfi, chapter, locator, text, before, after, note, created, modified), `bookmarks` (id, page, href, title, created), `excerpts` (id, page, target, created), `free_text`, `sections` and `form`. Reading positions are left out: moving through a document is not a change. The annotations save a version after each change once they have been changed for 10 minutes, and when the document is closed; nothing is saved for a document that was never annotated. A restore deletes, adds or changes only what differs; an annotation whose color or note alone changed keeps its id and merges with edits made elsewhere.
+
+The preview of a page version is a PNG of its visible layers. "Show changes" draws strokes added or changed since the version before in green and draws removed strokes back in red; objects are drawn as they were. The ink of a PDF is drawn with its PDF page laid over it in multiply mode where the core has PDFium, so both the page and the ink show. The preview of an annotation version is the annotations' Markdown text without front matter and anchors, with word changes like a note.
+
+Deleting a document for good prunes the versions of its annotations and ink pages.
+
 ## Not covered yet
 
-Notebook pages, PDF annotations and keyframes of the spec are not versioned yet: only Markdown and text notes are.
+Keyframes of the spec are not used: every version keeps its whole text. The changes of objects (text boxes, pictures) are not marked in page previews.

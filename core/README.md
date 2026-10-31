@@ -364,6 +364,20 @@ ORG-12. Format: [version-history.md](../docs/formats/version-history.md). Versio
 | `name_version(path, version, name)` | Names a version; an empty name clears it. Named versions are never pruned. |
 | `checkpoint_note(path)` | Saves a version if the note changed since the newest one. True when it did. |
 
+Notebook pages and the annotations and ink of PDFs and EPUBs keep versions too. Each page has a version list of its own; the text of a page version is its `.inkj` file, so a restore brings back the same stroke ids and points. Pages save versions while they are open in an editor (first open, or the first saved edit of an empty page, after 10 minutes of editing, before more than 100 strokes are erased at once, around a restore); the apps call `checkpoint_pages` when a notebook closes. A document's annotations are kept as a JSON snapshot; `close_document` saves the last versions of the annotations and the ink. Both return `PageVersion`s: a `NoteVersion` with `page_id` (`None` for annotations) and `page` (the page's position, or the PDF page of the ink, from 0).
+
+| Call | What it does |
+|---|---|
+| `InkNotebook.page_versions()` | The versions of every page that is not deleted, newest first. |
+| `InkNotebook.page_version_png(page_id, version, scale, changes)` | A PNG of the page as it was, `scale` pixels per pt, visible layers only. With `changes`, strokes added or changed since the version before are green and removed ones red. |
+| `InkNotebook.restore_page_version(page_id, version)` | Makes the page what it was, as one edit in the page's editor: it syncs and Undo takes it back. The page as it was is saved as a version first. An open page gets the change from `take_remote_change`. |
+| `InkNotebook.name_page_version(page_id, version, name)` | Names a page version; an empty name clears it. |
+| `InkNotebook.checkpoint_pages()` | Saves a version of every page changed since its newest one. True when it did. |
+| `InkDocument.versions()` | The versions of the annotations and of the ink pages, newest first. |
+| `InkDocument.annotations_version_text(version)`, `annotations_version_changes(version)` | The annotations as they were, as their Markdown text (without front matter and anchors), and the word changes against the version before. |
+| `InkDocument.page_version_png(page_id, version, scale, changes)` | An ink page as it was, drawn on its PDF page where PDFium is available. |
+| `InkDocument.restore_version(page_id, version)`, `name_version(page_id, version, name)` | Restore or name a version of the annotations (`page_id` `None`) or of an ink page. Restoring annotations changes only what differs; an open reader reads its highlights and ink again. |
+
 HarmonyOS: the same calls in camelCase, with string values for the enums (`'before-change'`, `'added'`, ...). See `crates/inkstead-ohos/index.d.ts`.
 
 ## Building for the apps
