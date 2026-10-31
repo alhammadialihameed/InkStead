@@ -10,6 +10,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { DeviceStore } from '../knowledge/DeviceStore';
 import { CardSide, OcclusionPicture } from './CardSide';
+import { FOCUS_KEY, FocusMode } from './FocusMode';
 import { ReviewModel } from './ReviewModel';
 import { ScratchModel, ScratchPad } from './ScratchPad';
 import { deckTitle, StudyColors, withAlpha } from './StudyFormat';
@@ -44,6 +45,7 @@ function kindName(card: StudyCard): Resource {
 export struct ReviewSession {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @ObjectLink model: ReviewModel;
+  @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State scratch: ScratchModel = new ScratchModel();
   @State showScratch: boolean = true;
   @State showIntervals: boolean = true;
@@ -164,6 +166,9 @@ export struct ReviewSession {
           .onClick(() => this.model.updateFromSource())
           .id('studyUpdateSource')
       }
+      MenuItem({ content: this.focus ? $r('app.string.focus_leave') : $r('app.string.focus_mode') })
+        .onClick(() => FocusMode.toggle())
+        .id('studyFocus')
       MenuItemGroup() {
         MenuItem({ content: $r('app.string.study_show_scratch') })
           .selectIcon(true)

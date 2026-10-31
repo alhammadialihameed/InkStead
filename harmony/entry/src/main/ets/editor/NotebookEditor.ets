@@ -92,6 +92,8 @@ import { OcclusionEditor } from '../study/OcclusionEditor';
 import { Study } from '../study/StudyCore';
 import { plural } from '../study/StudyText';
 import { EditorCardsHost } from './EditorCards';
+import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
+import { timerMenuItems } from '../study/StudyTimerViews';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -166,6 +168,8 @@ export struct NotebookEditor {
   /** Flashcards from the lasso and occlusion cards (LRN-06, LRN-07). */
   @State cards: NotebookCards | undefined = undefined;
   @State occlusionShown: boolean = false;
+  /** Focus mode (LRN-10): the title bar and the page panel go away; the pens stay. */
+  @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State canvasTools: boolean = false;
   @State readMode: boolean = false;
   @State pageLocked: boolean = false;
@@ -767,8 +771,10 @@ export struct NotebookEditor {
   build() {
     Stack() {
       Column() {
-        this.titleBar()
-        Divider().color(this.c().outline)
+        if (!this.focus) {
+          this.titleBar()
+          Divider().color(this.c().outline)
+        }
 
         if (this.recording) {
           Column() {
@@ -789,7 +795,7 @@ export struct NotebookEditor {
         }
 
         Row() {
-          if (this.usesPanel() && this.panelOpen) {
+          if (this.usesPanel() && this.panelOpen && !this.focus) {
             Column() {
               this.sidebar(1)
             }
@@ -1000,6 +1006,7 @@ export struct NotebookEditor {
     }
     .width('100%')
     .height('100%')
+    .keyboardShortcut('f', [ModifierKey.CTRL, ModifierKey.SHIFT], () => FocusMode.toggle())
     .bindSheet($$this.sheetOpen, this.canvasSheet(), {
       height: SheetSize.MEDIUM,
       dragBar: true,
@@ -1322,6 +1329,9 @@ export struct NotebookEditor {
         MenuItem({ content: $r('app.string.ai_ask_notebook') })
           .onClick(() => this.openAi('ask'))
           .id('aiAsk')
+      }
+      MenuItemGroup() {
+        timerMenuItems(this.notebookPath)
       }
       MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
         this.fingerItem($r('app.string.finger_auto'), 'auto')
