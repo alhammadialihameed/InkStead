@@ -35,4 +35,18 @@ extension CoreBridge {
         }
         #endif
     }
+
+    /// Restores the backup `name` into the empty folder `path` as a new
+    /// library (SYN-22) and opens it. Waits for the network: call it off the
+    /// main thread.
+    static func restoreBackup(_ config: BackupConfig, password: String, name: String, path: String) throws -> LibraryBackend {
+        #if canImport(InksteadCore)
+        try CoreSync.restoreBackup(url: config.url, user: config.user, password: password, name: name, targetDir: path)
+        return try openLibrary(path: path)
+        #else
+        let stub = StubLibraryBackend.shared
+        _ = try stub.listBackups(password: password)
+        return stub
+        #endif
+    }
 }

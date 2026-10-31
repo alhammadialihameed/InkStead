@@ -94,6 +94,12 @@ export function libraryHasCloud(lib: InkLibrary): boolean {
     typeof lib.cloudAuthFinish === 'function';
 }
 
+/** Whether this library object can back up to WebDAV or Nextcloud (M8); the stub can. */
+export function libraryHasBackup(lib: InkLibrary): boolean {
+  return typeof lib.backupSettings === 'function' && typeof lib.connectWebdav === 'function' &&
+    typeof lib.backUpNow === 'function' && typeof lib.listBackups === 'function';
+}
+
 /** Whether this library object has the sync methods (the stub always has them). */
 export function librarySyncs(lib: InkLibrary): boolean {
   return typeof lib.syncStatus === 'function' && typeof lib.setObserver === 'function';
@@ -358,6 +364,28 @@ export async function recoverInkLibrary(context: common.Context, recoveryCode: s
   const stub = StubLibrary.withSamples();
   stub.enableSync(serverUrl.trim(), deviceName, platform);
   return adopt(context, stub, '', false);
+}
+
+/**
+ * Restores a WebDAV or Nextcloud backup into a new folder and makes it the app's library, like
+ * a join: the library that was open stays in its folder (SYN-22). The restored library has a
+ * new id and sync off. The stub brings a sample library instead.
+ */
+export async function restoreInkBackup(context: common.Context, url: string, user: string, password: string,
+  name: string): Promise<InkLibrary> {
+  if (hasNativeSync() && typeof inkstead.restoreWebdavBackup === 'function') {
+    const dir = newLibraryDir(context);
+    ensureDir(dir);
+    await inkstead.restoreWebdavBackup(url, user, password, name, dir);
+    const keys = libraryDirs(context).keys;
+    ensureDir(keys);
+    const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
+    return adopt(context, lib, dir, true);
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore backups.');
+  }
+  return adopt(context, StubLibrary.withSamples(), '', false);
 }
 
 /** Whether the library is the native one (files on disk) or the in-memory stub. */

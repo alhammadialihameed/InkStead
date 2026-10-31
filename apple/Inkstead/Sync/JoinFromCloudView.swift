@@ -57,7 +57,7 @@ struct JoinFromCloudView: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             Text("Join through your own cloud")
                 .font(.title2.weight(.semibold))
-            Text("For a library that syncs through Google Drive or Dropbox. Your notes, pens and settings come over from your other device.")
+            Text("For a library that syncs through Google Drive, OneDrive or Dropbox. Your notes, pens and settings come over from your other device.")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
             PairingStep(number: 1, title: "On your other device, open Settings › Sync and devices", detail: "Tap Add a device and keep that screen open.")

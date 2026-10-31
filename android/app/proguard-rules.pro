@@ -46,6 +46,8 @@
 
 # AiBridge loads the M5 AI adapter the same way.
 -keep class org.inkstead.app.core.NativeAi { *; }
+# BackupBridge loads the M8 backup adapter the same way.
+-keep class org.inkstead.app.core.NativeBackup { *; }
 
 # HistoryBridge loads the M8 version history adapter the same way.
 -keep class org.inkstead.app.history.NativeHistory { *; }

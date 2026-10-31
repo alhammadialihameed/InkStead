@@ -558,21 +558,19 @@ private fun FfiSyncStatus.toApp() = SyncStatus(
     lastSyncedMs = lastSyncedMs,
     deviceCount = deviceCount.toInt(),
     message = message,
-    transports = transports.map { it.toApp() },
+    transports = transports.mapNotNull { it.toApp() },
     lanPeers = lanPeers.toInt(),
 )
 
-private fun FfiTransport.toApp(): Transport = when (this) {
-    FfiTransport.SERVER -> Transport.Server
-    FfiTransport.LAN -> Transport.Lan
-    FfiTransport.GOOGLE_DRIVE -> Transport.GoogleDrive
-    FfiTransport.DROPBOX -> Transport.Dropbox
-}
+// By name, so this compiles against bindings with and without the M8 ONE_DRIVE. A transport
+// the app does not know yet is left out of the status.
+private fun FfiTransport.toApp(): Transport? =
+    Transport.entries.firstOrNull { it.name.equals(name.replace("_", ""), ignoreCase = true) }
 
-private fun CloudProvider.toFfi(): FfiCloudProvider = when (this) {
-    CloudProvider.GoogleDrive -> FfiCloudProvider.GOOGLE_DRIVE
-    CloudProvider.Dropbox -> FfiCloudProvider.DROPBOX
-}
+// Older bindings have no ONE_DRIVE; asking for it there fails like any other sign-in error.
+private fun CloudProvider.toFfi(): FfiCloudProvider =
+    FfiCloudProvider.entries.firstOrNull { it.name.replace("_", "").equals(name, ignoreCase = true) }
+        ?: throw UnsupportedOperationException("$name is not available in this build.")
 
 private fun FfiCloudAuthRequest.toApp() = CloudAuthRequest(url = url, state = state)
 

@@ -60,7 +60,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Signing in to Google Drive or Dropbox (SYN-29) comes back to
+        <!-- Signing in to Google Drive, OneDrive or Dropbox (SYN-29) comes back to
              org.inkstead.app:/oauth?code=...; this activity hands it to the app and closes. -->
         <activity
             android:name=".sync.OAuthRedirectActivity"

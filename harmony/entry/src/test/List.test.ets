@@ -17,6 +17,7 @@ import audioTest from './Audio.test';
 import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import aiTest from './Ai.test';
+import backupTest from './Backup.test';
 import historyTest from './History.test';
 import notebookImportTest from './NotebookImport.test';
 
@@ -38,6 +39,7 @@ export default function testsuite() {
   speechTest();
   searchMathTest();
   aiTest();
+  backupTest();
   historyTest();
   notebookImportTest();
 }

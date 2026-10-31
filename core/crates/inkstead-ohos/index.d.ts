@@ -115,6 +115,18 @@ export class InkLibrary {
   /** Turns sync on (no server) when it was off. */
   cloudAuthFinish(redirectUrl: string, deviceName: string, platform: string): Promise<SyncStatus>;
   disableCloudSync(provider: CloudProvider): void;
+  // M8: WebDAV and Nextcloud backups
+  backupSettings(): BackupSettings;
+  /** Checks the sign-in, makes the Inkstead folder, keeps the address and user (not the password). */
+  connectWebdav(url: string, user: string, password: string): Promise<BackupSettings>;
+  /** Forgets the server; the backups on it stay. */
+  disconnectWebdav(): void;
+  setBackupSchedule(schedule: BackupSchedule): void;
+  /** A scheduled backup should run now. */
+  backupDue(): boolean;
+  backUpNow(password: string): Promise<BackupEntry>;
+  /** Backups on the server, newest first. */
+  listBackups(password: string): Promise<BackupEntry[]>;
   /** The device waiting to be added (server, LAN or cloud), if any. */
   pairingRequest(): PairingRequest | null;
   answerPairing(accept: boolean): void;
@@ -444,8 +456,8 @@ export const noteProperties: (text: string) => NoteProperty[];
 // M2b part 2: sync without a server (LAN, SYN-09) and through the
 // person's own cloud folder (SYN-29).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
-export type CloudProvider = 'googledrive' | 'dropbox';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface CloudAuthRequest {
   /** Open in the browser; the provider sends the person back to the redirect URI. */
@@ -2133,6 +2145,38 @@ export interface InkLibrary {
 export const aiEstimateTokens: (text: string) => number;
 export const aiDefaultEngine: (ramBytes: number, localAvailable: boolean) => AiEngineKind;
 // --- end M5 AI ---
+
+// M8: backups to WebDAV and Nextcloud (SYN-19) and restoring them (SYN-22). The app keeps the
+// app password in the Asset Store and passes it to each call; the core never stores it.
+
+export type BackupSchedule = 'off' | 'daily' | 'weekly';
+
+export interface BackupSettings {
+  /** The WebDAV folder; empty when no server is set up. */
+  url: string;
+  user: string;
+  schedule: BackupSchedule;
+  /** Unix milliseconds; 0 for never. */
+  lastBackupMs: number;
+  /** Why the last attempt failed; empty after a success. */
+  lastError: string;
+}
+
+export interface BackupEntry {
+  /** Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip (UTC). */
+  name: string;
+  library: string;
+  size: number;
+  createdMs: number;
+}
+
+/** Checks a WebDAV or Nextcloud address and sign-in; resolves to the WebDAV folder that answered. */
+export const webdavCheck: (url: string, user: string, password: string) => Promise<string>;
+/** Every backup on the server, newest first. */
+export const listWebdavBackups: (url: string, user: string, password: string) => Promise<BackupEntry[]>;
+/** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
+export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
+  targetDir: string) => Promise<string>;
 
 // --- M8 version history (ORG-12) ---
 export type VersionReason = 'first' | 'edited' | 'before-change' | 'restored' | 'external';

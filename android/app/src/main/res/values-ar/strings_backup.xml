@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Backups to WebDAV and Nextcloud (M8, SYN-19 and SYN-22). -->
+<resources>
+    <string name="backup_title">النسخ الاحتياطي</string>
+    <string name="backup_intro">انسخ هذه المكتبة احتياطيًا إلى خادم WebDAV الخاص بك أو إلى Nextcloud. كل نسخة احتياطية ملف ‎.zip واحد فيه ملاحظاتك وتاريخها.</string>
+    <string name="backup_server_label">عنوان الخادم</string>
+    <string name="backup_user_label">اسم المستخدم</string>
+    <string name="backup_password_label">كلمة مرور التطبيق</string>
+    <string name="backup_password_footer">في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. تبقى مشفّرة على هذا الجهاز اللوحي.</string>
+    <string name="backup_connect">اتصال</string>
+    <string name="backup_connecting">جارٍ الاتصال…</string>
+    <string name="backup_server_section">الخادم</string>
+    <string name="backup_now">انسخ احتياطيًا الآن</string>
+    <string name="backup_backing_up">جارٍ النسخ الاحتياطي…</string>
+    <string name="backup_last">آخر نسخة احتياطية: %1$s</string>
+    <string name="backup_none_yet">لا توجد نسخة احتياطية بعد</string>
+    <string name="backup_schedule_title">النسخ الاحتياطي التلقائي</string>
+    <string name="backup_schedule_off">متوقف</string>
+    <string name="backup_schedule_daily">كل يوم</string>
+    <string name="backup_schedule_weekly">كل أسبوع</string>
+    <string name="backup_schedule_footer">يحتفظ بآخر 7 نسخ يومية و4 أسبوعية و12 شهرية.</string>
+    <string name="backup_restore_section">الاستعادة</string>
+    <string name="backup_restore_open">الاستعادة من نسخة احتياطية</string>
+    <string name="backup_restore_loading">جارٍ البحث عن النسخ الاحتياطية…</string>
+    <string name="backup_restore_empty">لا توجد نسخ احتياطية على هذا الخادم بعد.</string>
+    <string name="backup_restore_confirm_title">هل تريد استعادة هذه النسخة الاحتياطية؟</string>
+    <string name="backup_restore_confirm_text">تُفتح كمكتبة جديدة. وتُحفظ المكتبة الموجودة على هذا الجهاز اللوحي جانبًا، كما عند الانضمام إلى مكتبة أخرى.</string>
+    <string name="backup_restore_confirm">استعادة</string>
+    <string name="backup_restoring">جارٍ الاستعادة…</string>
+    <string name="backup_retry">حاول مرة أخرى</string>
+    <string name="backup_disconnect">قطع الاتصال</string>
+    <string name="backup_disconnect_title">هل تريد قطع الاتصال بالخادم؟</string>
+    <string name="backup_disconnect_text">تبقى النسخ الاحتياطية الموجودة عليه.</string>
+    <string name="backup_no_password">لم تعد كلمة مرور التطبيق على هذا الجهاز اللوحي. اقطع الاتصال ثم اتصل من جديد.</string>
+</resources>

@@ -11,6 +11,7 @@
 pub mod ai;
 pub mod assets;
 pub mod audio;
+pub mod backup;
 pub mod bases;
 pub mod book;
 pub mod cache;
@@ -70,6 +71,10 @@ pub mod tree;
 mod util;
 pub mod whiteboard;
 
+pub use backup::{
+    BackupEntry, BackupSchedule, BackupSettings, list_webdav_backups, restore_webdav_backup,
+    set_webdav_chunk_for_test, webdav_check,
+};
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use doc::note::Note;
 pub use doc::notebook::{Notebook, PageSummary};

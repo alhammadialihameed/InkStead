@@ -44,12 +44,18 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 
 /**
- * Settings (UI-03): General (language), Appearance (theme), Sync and devices, and About with the
- * core version. Changes apply at once; there is no Save button.
+ * Settings (UI-03): General (language), Appearance (theme), Sync and devices, Backup, and About
+ * with the core version. Changes apply at once; there is no Save button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBack: () -> Unit, onOpenSync: () -> Unit = {}) {
+fun SettingsScreen(
+    settings: AppSettings,
+    coreVersion: CoreBridge.Version,
+    onBack: () -> Unit,
+    onOpenSync: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
+) {
     val ink = LocalInkColors.current
     Scaffold(
         topBar = {
@@ -150,6 +156,16 @@ fun SettingsScreen(settings: AppSettings, coreVersion: CoreBridge.Version, onBac
                         modifier = Modifier.clickable(role = Role.Button, onClick = onOpenSync).testTag("settingsSync"),
                         chevron = true,
                     )
+                    // M8: backups to WebDAV or Nextcloud (SYN-19). Not offered by a core without them.
+                    if (org.inkstead.app.backup.BackupBridge.support != null) {
+                        HorizontalDivider(color = ink.outline)
+                        SettingRow(
+                            R.string.backup_title,
+                            value = null,
+                            modifier = Modifier.clickable(role = Role.Button, onClick = onOpenBackup).testTag("settingsBackup"),
+                            chevron = true,
+                        )
+                    }
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
                 // M5: recording and playback (AUD-01 to AUD-06).

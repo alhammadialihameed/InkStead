@@ -8,7 +8,7 @@ enum SettingsPage: Hashable {
     case sync
 }
 
-/// The settings sheet: language, theme, sync and devices, and About.
+/// The settings sheet: language, theme, sync and devices, backup, and About.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -21,6 +21,13 @@ struct SettingsView: View {
     }
 
     private var settings: AppSettings { AppSettings.shared }
+
+    /// "Off", or the server's host.
+    private var backupStatus: String {
+        _ = BackupScheduler.shared.revision
+        guard let config = store.backend?.backupConfig(), config.isSetUp else { return L10n.tr("Off") }
+        return URL(string: config.url)?.host() ?? config.url
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -72,6 +79,17 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.sync")
+                    NavigationLink {
+                        BackupSettingsView()
+                    } label: {
+                        HStack {
+                            Label("Backup", systemImage: "archivebox")
+                            Spacer()
+                            Text(verbatim: backupStatus)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.backup")
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()
