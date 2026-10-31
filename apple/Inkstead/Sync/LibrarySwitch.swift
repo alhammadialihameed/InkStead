@@ -24,6 +24,8 @@ enum LibrarySwitch {
         case recovery(code: String, serverURL: String)
         /// Through the person's own cloud (SYN-29), after signing in there.
         case cloud(service: CloudService, redirectURL: String)
+        /// Through a folder provider: the app's iCloud container (M8).
+        case folder(service: CloudService)
         /// A backup on the WebDAV server, as a new library (SYN-22).
         case backup(config: BackupConfig, password: String, name: String)
     }
@@ -47,25 +49,32 @@ enum LibrarySwitch {
             store.refreshSyncStatus()
             return
         }
-        let root = LibraryStore.libraryURL
+        // A joined, recovered or restored library always goes on this iPad,
+        // never into a picked folder (M8), which other devices may share.
+        let root = LibraryPlace.deviceURL
         let rootPath = root.path(percentEncoded: false)
         let keep: Set<String>
         if case .backup = source {
             keep = []
+        } else if LibraryStore.isInFolder {
+            keep = Set(((try? FileManager.default.contentsOfDirectory(atPath: rootPath)) ?? []).filter { !$0.hasPrefix(".") })
         } else {
             keep = Set(localItems(in: store).map(\.fileName))
         }
+        let pickedFolder = LibraryPlace.folder
 
         store.backend?.pauseSync()
         store.isSwitchingLibrary = true
         NotificationCenter.default.post(name: LibraryStore.libraryWillChange, object: store)
         store.closeLibrary()
         CoreBridge.forget(path: rootPath)
+        LibraryPlace.folder = nil
 
         let aside: URL
         do {
             aside = try moveAside(root)
         } catch {
+            LibraryPlace.folder = pickedFolder
             finish(store, backend: nil)
             throw error
         }
@@ -80,6 +89,7 @@ enum LibrarySwitch {
             if broughtBack { backend.resumeSync() }
         } catch {
             moveBack(aside, to: root)
+            LibraryPlace.folder = pickedFolder
             finish(store, backend: nil)
             throw error
         }
@@ -103,6 +113,13 @@ enum LibrarySwitch {
             let deviceName = SyncIdentity.deviceName
             let pending = try await Task.detached(priority: .userInitiated) {
                 try CoreBridge.startJoinFromCloud(service, redirectURL: redirectURL, path: path, deviceName: deviceName)
+            }.value
+            return try await finishJoin(pending, waiting: waiting)
+        case .folder(let service):
+            let deviceName = SyncIdentity.deviceName
+            let pending = try await Task.detached(priority: .userInitiated) {
+                guard let folder = ICloudContainer.syncFolder() else { throw ICloudError.unavailable }
+                return try CoreBridge.startJoinFromFolder(service, folder: folder.path(percentEncoded: false), path: path, deviceName: deviceName)
             }.value
             return try await finishJoin(pending, waiting: waiting)
         case .backup(let config, let password, let name):

@@ -9,7 +9,12 @@ package org.inkstead.app.library
  */
 
 /** A way a library syncs. [SyncStatus.transports] lists the ones that are active now. */
-enum class Transport { Server, Lan, GoogleDrive, OneDrive, Dropbox }
+enum class Transport {
+    Server, Lan, GoogleDrive, OneDrive, Dropbox,
+
+    /** The iCloud container of Apple devices (M8). Never offered here; shown as "iCloud". */
+    ICloud,
+}
 
 /** Cloud storage a library can sync through (SYN-29), in the order the screens list them. */
 enum class CloudProvider { GoogleDrive, OneDrive, Dropbox }
@@ -109,7 +114,7 @@ object TransportText {
         Transport.GoogleDrive -> CloudProvider.GoogleDrive
         Transport.OneDrive -> CloudProvider.OneDrive
         Transport.Dropbox -> CloudProvider.Dropbox
-        Transport.Server, Transport.Lan -> null
+        Transport.Server, Transport.Lan, Transport.ICloud -> null
     }
 
     /** The active transports in a fixed order, without repeats. */

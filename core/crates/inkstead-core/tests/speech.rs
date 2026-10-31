@@ -32,6 +32,7 @@ fn setup() -> Setup {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -345,6 +346,7 @@ fn a_crashed_voice_note_is_repaired() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(s.data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

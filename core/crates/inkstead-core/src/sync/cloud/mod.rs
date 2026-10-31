@@ -102,6 +102,9 @@ pub(crate) struct AccountConfig {
     pub redirect_uri: String,
     pub endpoints: Endpoints,
     pub tokens: Tokens,
+    /// For a folder provider (iCloud): the folder on this device.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
 }
 
 impl CloudFile {
@@ -732,16 +735,20 @@ fn start_link(engine: &Arc<Engine>, account: &AccountConfig) {
         return;
     };
     let cfg = engine.config();
-    let acc = Arc::new(Account::new(
-        provider,
-        account.endpoints.clone(),
-        account.client_id.clone(),
-        account.tokens.clone(),
-        persist_tokens(engine.data_dir.clone(), provider),
-    ));
+    let mailbox = if provider.is_folder() {
+        Mailbox::folder(PathBuf::from(&account.folder))
+    } else {
+        Mailbox::new(Arc::new(Account::new(
+            provider,
+            account.endpoints.clone(),
+            account.client_id.clone(),
+            account.tokens.clone(),
+            persist_tokens(engine.data_dir.clone(), provider),
+        )))
+    };
     let link = Arc::new(CloudLink {
         provider,
-        mailbox: Mailbox::new(acc),
+        mailbox,
         engine: Arc::downgrade(engine),
         space: hex(&cfg.shared.space_id),
         me: hex(&cfg.device().public),
@@ -835,6 +842,7 @@ impl Library {
             redirect_uri: pending.redirect_uri.clone(),
             endpoints: pending.endpoints.clone(),
             tokens,
+            folder: String::new(),
         };
         let mut file = CloudFile::load(&engine.data_dir);
         file.upsert(account.clone());
@@ -843,6 +851,81 @@ impl Library {
             .mesh
             .store
             .remove_prefix(&format!("cloud:{}:", provider.key()))?;
+        start_link(&engine, &account);
+        Ok(self.sync_status())
+    }
+
+    /// Starts syncing through a folder provider (iCloud): `folder` is the
+    /// folder on this device, for iCloud `<ubiquity container>/Sync`. Turns
+    /// sync on first (keys, no server) when it was off. Called again with
+    /// the same provider (on each launch, as the container's path may
+    /// change), it only takes the new path.
+    pub fn enable_folder_sync(
+        self: &Arc<Self>,
+        provider: CloudProvider,
+        folder: &str,
+        device_name: &str,
+        platform: &str,
+    ) -> Result<SyncStatus> {
+        if !provider.is_folder() {
+            return Err(Error::InvalidArgument(format!(
+                "{} is turned on by signing in",
+                provider.label()
+            )));
+        }
+        let folder = folder.trim();
+        if folder.is_empty() {
+            return Err(Error::InvalidArgument(format!(
+                "the {} folder is not available",
+                provider.label()
+            )));
+        }
+        if self.sync_engine().is_none() {
+            let name = if device_name.trim().is_empty() {
+                super::transport::default_device_name()
+            } else {
+                device_name
+            };
+            let platform = if platform.trim().is_empty() {
+                super::transport::default_platform()
+            } else {
+                platform
+            };
+            self.enable_sync("", name, platform)?;
+        }
+        let engine = self.engine_for_transports()?;
+        let mut file = CloudFile::load(&engine.data_dir);
+        let known = file
+            .accounts
+            .iter()
+            .find(|a| a.provider == provider.key())
+            .map(|a| a.folder.clone());
+        let running = engine
+            .mesh
+            .clouds
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .any(|c| c.provider == provider);
+        if known.as_deref() == Some(folder) && running {
+            return Ok(self.sync_status());
+        }
+        let account = AccountConfig {
+            provider: provider.key().to_owned(),
+            client_id: String::new(),
+            redirect_uri: String::new(),
+            endpoints: Endpoints::default(),
+            tokens: Tokens::default(),
+            folder: folder.to_owned(),
+        };
+        file.upsert(account.clone());
+        file.save(&engine.data_dir)?;
+        if known.is_none() {
+            engine
+                .mesh
+                .store
+                .remove_prefix(&format!("cloud:{}:", provider.key()))?;
+        }
         start_link(&engine, &account);
         Ok(self.sync_status())
     }
@@ -890,8 +973,10 @@ pub fn cloud_auth_start_for_join(
 /// another device's user to add it.
 pub(crate) struct CloudJoin {
     provider: CloudProvider,
-    pending: oauth::Pending,
-    account: Arc<Account>,
+    /// What goes to `cloud.json`; the tokens are taken from `account` at
+    /// the end, as they may have been refreshed meanwhile.
+    config: Box<AccountConfig>,
+    account: Option<Arc<Account>>,
     mailbox: Mailbox,
     spaces: Vec<String>,
     me: String,
@@ -937,6 +1022,77 @@ pub(crate) async fn start_join(
         Box::new(|_| {}),
     ));
     let mailbox = Mailbox::new(Arc::clone(&account));
+    let config = AccountConfig {
+        provider: provider.key().to_owned(),
+        client_id: pending.client_id.clone(),
+        redirect_uri: pending.redirect_uri.clone(),
+        endpoints: pending.endpoints.clone(),
+        tokens: Tokens::default(),
+        folder: String::new(),
+    };
+    leave_requests(
+        provider,
+        config,
+        Some(account),
+        mailbox,
+        device,
+        boxes,
+        device_name,
+        platform,
+    )
+    .await
+}
+
+/// The new device's side, first half, for a folder provider (iCloud):
+/// finds the libraries in `folder` and leaves a join request in each.
+pub(crate) async fn start_folder_join(
+    provider: CloudProvider,
+    folder: &str,
+    device: &SignKey,
+    boxes: &BoxKey,
+    device_name: &str,
+    platform: &str,
+) -> Result<CloudJoin> {
+    if !provider.is_folder() || folder.trim().is_empty() {
+        return Err(Error::InvalidArgument(format!(
+            "the {} folder is not available",
+            provider.label()
+        )));
+    }
+    let config = AccountConfig {
+        provider: provider.key().to_owned(),
+        client_id: String::new(),
+        redirect_uri: String::new(),
+        endpoints: Endpoints::default(),
+        tokens: Tokens::default(),
+        folder: folder.trim().to_owned(),
+    };
+    let mailbox = Mailbox::folder(PathBuf::from(folder.trim()));
+    leave_requests(
+        provider,
+        config,
+        None,
+        mailbox,
+        device,
+        boxes,
+        device_name,
+        platform,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn leave_requests(
+    provider: CloudProvider,
+    config: AccountConfig,
+    account: Option<Arc<Account>>,
+    mailbox: Mailbox,
+    device: &SignKey,
+    boxes: &BoxKey,
+    device_name: &str,
+    platform: &str,
+) -> Result<CloudJoin> {
+    let fail = |f: Fail| f.into_error(provider);
     let paths = mailbox.list_all().await.map_err(fail)?;
     let spaces: Vec<String> = paths
         .iter()
@@ -992,7 +1148,7 @@ pub(crate) async fn start_join(
     }
     Ok(CloudJoin {
         provider,
-        pending,
+        config: Box::new(config),
         account,
         mailbox,
         spaces,
@@ -1071,16 +1227,11 @@ impl CloudJoin {
         if shared.keys.is_empty() {
             return Err(Error::Sync("the other device sent no library key".into()));
         }
-        Ok(CloudJoined {
-            shared,
-            account: AccountConfig {
-                provider: self.provider.key().to_owned(),
-                client_id: self.pending.client_id.clone(),
-                redirect_uri: self.pending.redirect_uri.clone(),
-                endpoints: self.pending.endpoints.clone(),
-                tokens: self.account.tokens(),
-            },
-        })
+        let mut account = (*self.config).clone();
+        if let Some(a) = &self.account {
+            account.tokens = a.tokens();
+        }
+        Ok(CloudJoined { shared, account })
     }
 }
 

@@ -7,6 +7,7 @@ import {
   BackupSettings,
   ChangeKind,
   CloudAuthRequest,
+  CloudFolderStatus,
   CloudProvider,
   CoreBytes,
   DeviceInfo,
@@ -3345,6 +3346,25 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       this.cloud = '';
       this.notify('status');
     }
+  }
+
+  // M8: a library in a cloud folder. The stub keeps everything in memory, so a folder
+  // library is never waiting for anything.
+
+  /** Set by the app when the stub stands in for a library in a folder (Settings › Library location). */
+  inCloudFolder: boolean = false;
+
+  isCloudFolder(): boolean {
+    return this.inCloudFolder;
+  }
+
+  rescan(): CloudFolderStatus {
+    return this.cloudFolderStatus();
+  }
+
+  cloudFolderStatus(): CloudFolderStatus {
+    const s: CloudFolderStatus = { notLocal: [], waiting: [] };
+    return s;
   }
 
   // M8: WebDAV and Nextcloud backups. Errors carry the core's "sync: " prefix, as the core's do.

@@ -16,6 +16,7 @@ import inkstead, {
   StrokeStyle
 } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
+import { indexDirName } from '../location/LocationModel';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
 import { stubPasswordStrength } from './StubEncryption';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
@@ -77,6 +78,11 @@ export function hasNativeSync(): boolean {
     typeof inkstead.startJoin === 'function' && typeof inkstead.recoverLibrary === 'function';
 }
 
+/** True when the packaged library can open a library in a cloud folder (M8). */
+export function hasNativeCloudFolder(): boolean {
+  return hasNativeSync() && typeof inkstead.openLibraryInCloudFolder === 'function';
+}
+
 /** True when the packaged library can join a library through a cloud folder (M2b part 2). */
 export function hasNativeCloudJoin(): boolean {
   return hasNativeSync() && typeof inkstead.cloudAuthStartForJoin === 'function' &&
@@ -129,25 +135,55 @@ export class LibraryDirs {
   library: string;
   index: string;
   keys: string;
+  /** M8: a folder the person picked, opened in cloud folder mode. */
+  cloudFolder: boolean;
 
-  constructor(library: string, index: string, keys: string) {
+  constructor(library: string, index: string, keys: string, cloudFolder: boolean = false) {
     this.library = library;
     this.index = index;
     this.keys = keys;
+    this.cloudFolder = cloudFolder;
   }
 }
 
+/** M8: the library's folder could not be opened at start; the library on this tablet stands in. */
+let folderUnreachable: boolean = false;
+
+/** Whether the picked folder could not be opened at start (Settings › Library location says so). */
+export function libraryFolderUnreachable(): boolean {
+  return folderUnreachable;
+}
+
+/** Set before the first open when the folder's permission could not be activated. */
+export function setLibraryFolderUnreachable(unreachable: boolean): void {
+  folderUnreachable = unreachable;
+}
+
+/** The library on this tablet: filesDir/library with its index in filesDir/index. */
+export function deviceLibraryDirs(context: common.Context): LibraryDirs {
+  return new LibraryDirs(`${context.filesDir}/library`, `${context.filesDir}/index`, `${context.filesDir}/keys`);
+}
+
 /**
- * The folders for the app's library: filesDir/library by default, or the folder a joined or
- * recovered library went to (DeviceSettings.libraryPath). Each library gets its own index
- * folder. Device keys live in filesDir/keys, which is app-private and outside every library.
+ * The folders for the app's library: filesDir/library by default, the folder a joined or
+ * recovered library went to (DeviceSettings.libraryPath), or a folder the person picked in
+ * Settings › Library location (M8, a cloud folder). Each library gets its own index folder.
+ * Device keys live in filesDir/keys, which is app-private and outside every library.
  */
 export function libraryDirs(context: common.Context): LibraryDirs {
   const chosen = DeviceSettings.libraryPath();
-  const path = chosen.length > 0 ? chosen : `${context.filesDir}/library`;
-  const leaf = path.substring(path.lastIndexOf('/') + 1);
-  const index = chosen.length > 0 ? `${context.filesDir}/index-${leaf}` : `${context.filesDir}/index`;
-  return new LibraryDirs(path, index, `${context.filesDir}/keys`);
+  if (chosen.length === 0) {
+    return deviceLibraryDirs(context);
+  }
+  const keys = `${context.filesDir}/keys`;
+  if (DeviceSettings.libraryInCloudFolder()) {
+    if (folderUnreachable) {
+      return deviceLibraryDirs(context);
+    }
+    return new LibraryDirs(chosen, `${context.filesDir}/${indexDirName(chosen)}`, keys, true);
+  }
+  const leaf = chosen.substring(chosen.lastIndexOf('/') + 1);
+  return new LibraryDirs(chosen, `${context.filesDir}/index-${leaf}`, keys);
 }
 
 /** A new, empty folder for a library that comes in from another device. */
@@ -210,7 +246,10 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
     try {
       let lib: InkLibrary;
       const deviceId = hasNativeSync() ? deviceIdForOpen() : '';
-      if (deviceId.length > 0) {
+      if (dirs.cloudFolder && hasNativeCloudFolder()) {
+        ensureDir(dirs.keys);
+        lib = inkstead.openLibraryInCloudFolder(dirs.library, dirs.keys, deviceId.length > 0 ? deviceId : null);
+      } else if (deviceId.length > 0) {
         ensureDir(dirs.keys);
         lib = inkstead.openLibraryWith(dirs.library, dirs.keys, deviceId);
       } else {
@@ -223,11 +262,21 @@ export function openInkLibrary(dirs: LibraryDirs): InkLibrary {
       return lib;
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'core: openLibrary failed: %{public}s', JSON.stringify(e));
+      if (dirs.cloudFolder) {
+        // The folder is out of reach (permission gone, folder removed): the library on this
+        // tablet stands in, and Settings › Library location offers to pick the folder again.
+        folderUnreachable = true;
+        const filesDir = dirs.keys.substring(0, dirs.keys.lastIndexOf('/'));
+        return openInkLibrary(new LibraryDirs(`${filesDir}/library`, `${filesDir}/index`, dirs.keys));
+      }
     }
   }
-  library = StubLibrary.withSamples();
+  const stub = StubLibrary.withSamples();
+  stub.inCloudFolder = dirs.cloudFolder;
+  library = stub;
   return library;
 }
+
 
 /** The library in the app's files folder (see libraryDirs). */
 export function appLibrary(context: common.Context): InkLibrary {
@@ -243,7 +292,8 @@ export function isLibraryOpen(): boolean {
  * Makes a library that came from a join or recoverLibrary the app's library. The old
  * library's folder stays on disk untouched.
  */
-function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean): InkLibrary {
+function adopt(context: common.Context, lib: InkLibrary, path: string, native: boolean,
+  folderUri: string = '', cloudFolder: boolean = false): InkLibrary {
   const old = library;
   if (old !== undefined && librarySyncs(old)) {
     try {
@@ -259,8 +309,10 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
   library = lib;
   nativeLibrary = native;
   rootPath = native ? path : '';
+  folderUnreachable = false;
   if (native) {
     DeviceSettings.setLibraryPath(path);
+    DeviceSettings.setLibraryFolder(folderUri, cloudFolder);
     // The next start opens this library with openLibraryWith, under the id the core gave it.
     try {
       DeviceSettings.setDeviceId(lib.deviceId());
@@ -270,6 +322,40 @@ function adopt(context: common.Context, lib: InkLibrary, path: string, native: b
     prepare(lib, libraryDirs(context).index);
   }
   return lib;
+}
+
+/**
+ * M8, Settings › Library location: makes the library in `path` the app's library. A folder the
+ * person picked (`cloudFolder`) opens in cloud folder mode, and `folderUri` is kept so the
+ * permission can be activated at the next start; path '' goes back to the library on this
+ * tablet. Nothing is copied or deleted; the library that was open stays in its folder. The stub
+ * brings a fresh sample library that knows whether it stands in for a folder.
+ */
+export function switchInkLibrary(context: common.Context, path: string, folderUri: string,
+  cloudFolder: boolean): InkLibrary {
+  const inFolder = cloudFolder && path.length > 0;
+  if (hasNativeSync()) {
+    if (inFolder && !hasNativeCloudFolder()) {
+      throw new Error('This build of the core cannot open a library in a folder.');
+    }
+    const device = deviceLibraryDirs(context);
+    const dir = path.length > 0 ? path : device.library;
+    ensureDir(dir);
+    ensureDir(device.keys);
+    const deviceId = deviceIdForOpen();
+    const lib: InkLibrary = inFolder ?
+      inkstead.openLibraryInCloudFolder(dir, device.keys, deviceId.length > 0 ? deviceId : null) :
+      inkstead.openLibraryWith(dir, device.keys, deviceId);
+    const adopted = adopt(context, lib, path, true, folderUri, inFolder);
+    rootPath = dir;
+    return adopted;
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot open a library in a folder.');
+  }
+  const stub = StubLibrary.withSamples();
+  stub.inCloudFolder = inFolder;
+  return adopt(context, stub, '', false);
 }
 
 /**

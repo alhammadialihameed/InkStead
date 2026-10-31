@@ -81,6 +81,15 @@ pub struct Record {
     pub data: Vec<u8>,
 }
 
+/// A record another device wrote, found by [`CrdtLog::read_others`]:
+/// `kind` as stored (an update, snapshot, pack or sealed record).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SharedRecord {
+    pub kind: u8,
+    pub doc_id: String,
+    pub data: Vec<u8>,
+}
+
 /// CRC-32C (Castagnoli), as used by the log records.
 pub fn crc32c(data: &[u8]) -> u32 {
     const TABLE: [u32; 256] = {
@@ -646,6 +655,95 @@ impl CrdtLog {
             out.extend(segments(&dir)?.into_iter().map(|(_, p)| p));
         }
         Ok(out)
+    }
+
+    /// Records that other devices wrote to their folders since the last
+    /// call, for a library in a cloud folder whose provider brings them.
+    /// `seen` holds how many bytes of each file were read before, by the
+    /// path relative to the log folder, and is updated. A file that got
+    /// shorter (replaced) is read from the start; files that went away are
+    /// forgotten. Packed and sealed records come as stored; see
+    /// [`SharedRecord`]. The index is not refreshed: call
+    /// [`CrdtLog::refresh`] once the records were looked at.
+    pub fn read_others(&self, seen: &mut HashMap<String, u64>) -> Result<Vec<SharedRecord>> {
+        let own = self.device_dir();
+        let mut out = Vec::new();
+        let mut present = HashSet::new();
+        for path in self.all_files()? {
+            if path.starts_with(&own) {
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(&self.root) else {
+                continue;
+            };
+            let rel = rel.to_string_lossy().replace('\\', "/");
+            present.insert(rel.clone());
+            let bytes = match fs::read(&path) {
+                Ok(b) => b,
+                // Not downloaded or being replaced: next time.
+                Err(_) => continue,
+            };
+            let mut from = seen.get(&rel).copied().unwrap_or(0);
+            if (bytes.len() as u64) < from {
+                from = 0;
+            }
+            if from > 0 && bytes.len() as u64 == from {
+                continue;
+            }
+            let (records, valid) = match parse_located(&bytes, &path, from.max(HEADER_LEN)) {
+                Ok(r) => r,
+                // A file that is not a log (yet): skipped, kept for later.
+                Err(_) => continue,
+            };
+            for (_, r) in records {
+                if !is_content(r.kind) {
+                    continue;
+                }
+                out.push(SharedRecord {
+                    kind: r.kind,
+                    doc_id: r.doc_id,
+                    data: r.data,
+                });
+            }
+            seen.insert(rel, valid.max(from));
+        }
+        seen.retain(|k, _| present.contains(k));
+        Ok(out)
+    }
+
+    /// Turns a record from [`CrdtLog::read_others`] into a Yrs update:
+    /// unpacked and, when sealed, opened (`Locked` while locked).
+    pub fn open_shared(&self, record: &SharedRecord) -> Result<Vec<u8>> {
+        let (mut kind, mut data) = (record.kind, record.data.clone());
+        if kind == RecordKind::Sealed as u8 {
+            (kind, data) = self.vault.open(&record.doc_id, &data)?;
+        }
+        if kind == RecordKind::Packed as u8 {
+            data = zstd::bulk::decompress(&data, 1 << 30).map_err(|e| Error::Format {
+                path: self.root.clone(),
+                message: format!("damaged pack record: {e}"),
+            })?;
+        }
+        Ok(data)
+    }
+
+    /// True when another device's folder has a file that is not on this
+    /// device yet (a cloud provider's stand-in, such as iCloud's
+    /// `.seg-000001.log.icloud`).
+    pub fn others_pending(&self) -> bool {
+        let own = self.device.as_str();
+        let Ok(dirs) = fs::read_dir(&self.root) else {
+            return false;
+        };
+        dirs.filter_map(|d| d.ok())
+            .filter(|d| d.file_name().to_str() != Some(own))
+            .filter_map(|d| fs::read_dir(d.path()).ok())
+            .flat_map(|files| files.filter_map(|f| f.ok()))
+            .any(|f| {
+                f.file_name()
+                    .to_str()
+                    .is_some_and(crate::cloudfolder::is_placeholder_name)
+            })
     }
 
     /// The size of the log.

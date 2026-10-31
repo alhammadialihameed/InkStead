@@ -166,7 +166,7 @@ struct CloudSyncSection: View {
                                 Image(systemName: service.transport.systemImage)
                             }
                             if !service.isConfigured {
-                                Text("Not configured in this build")
+                                Text(verbatim: service.unavailableText)
                                     .font(.caption)
                                     .foregroundStyle(colors.onSurfaceMuted)
                             }

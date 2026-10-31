@@ -16,6 +16,7 @@ pub mod bases;
 pub mod book;
 pub mod cache;
 pub mod capture;
+pub mod cloudfolder;
 pub mod crdt;
 pub mod daily;
 pub mod datenames;
@@ -44,6 +45,7 @@ mod materialize;
 pub mod math;
 pub mod measure;
 pub mod merge;
+pub mod mirror;
 pub mod notetitle;
 pub mod objects;
 pub mod order;
@@ -78,6 +80,7 @@ pub use backup::{
     set_webdav_chunk_for_test, webdav_check,
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};
+pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
 pub use doc::note::Note;
 pub use doc::notebook::{Notebook, PageSummary};
 pub use doc::page::Page;
@@ -96,11 +99,11 @@ pub use library::{
 };
 pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
+pub use mirror::{MirrorAction, MirrorStep, RemoteFile};
 pub use penbox::PenPreset;
 pub use sync::cloud::cloud_auth_start_for_join;
 #[doc(hidden)]
 pub use sync::cloud::oauth::set_cloud_endpoints_for_test;
-pub use sync::start_join_from_cloud;
 pub use sync::transport::{
     CloudAuthRequest, CloudProvider, LAN_SERVICE_TYPE, LanAdapter, LanPeer, Transport,
 };
@@ -108,6 +111,7 @@ pub use sync::{
     DeviceInfo, JoinPending, PairingOffer, PairingRequest, SyncState, SyncStatus, recover_library,
     start_join,
 };
+pub use sync::{start_join_from_cloud, start_join_from_folder};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

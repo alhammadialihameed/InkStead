@@ -17,6 +17,8 @@ export class DeviceSettings {
   private static fingerMode: FingerDrawing = 'auto';
   private static seenPen: boolean = false;
   private static libraryDir: string = '';
+  private static libraryUriValue: string = '';
+  private static libraryInFolder: boolean = false;
   private static device: string = '';
   private static dismissedHandoff: number = 0;
   private static lan: boolean = true;
@@ -29,6 +31,8 @@ export class DeviceSettings {
       DeviceSettings.fingerMode = mode === 'always' || mode === 'never' ? mode as FingerDrawing : 'auto';
       DeviceSettings.seenPen = store.getSync('pen.seen', false) as boolean;
       DeviceSettings.libraryDir = store.getSync('library.path', '') as string;
+      DeviceSettings.libraryUriValue = store.getSync('library.uri', '') as string;
+      DeviceSettings.libraryInFolder = store.getSync('library.cloudFolder', false) as boolean;
       DeviceSettings.device = store.getSync('sync.deviceId', '') as string;
       DeviceSettings.dismissedHandoff = store.getSync('sync.handoffDismissedAt', 0) as number;
       DeviceSettings.lan = store.getSync('sync.lanEnabled', true) as boolean;
@@ -80,6 +84,25 @@ export class DeviceSettings {
   static setLibraryPath(path: string): void {
     DeviceSettings.libraryDir = path;
     DeviceSettings.write('library.path', path);
+  }
+
+  /**
+   * M8: whether the library is in a folder the person picked (a cloud folder, opened in cloud
+   * folder mode), and the picker's URI for it ('' otherwise), to activate the permission again.
+   */
+  static libraryInCloudFolder(): boolean {
+    return DeviceSettings.libraryInFolder && DeviceSettings.libraryDir.length > 0;
+  }
+
+  static libraryUri(): string {
+    return DeviceSettings.libraryInFolder ? DeviceSettings.libraryUriValue : '';
+  }
+
+  static setLibraryFolder(uri: string, cloudFolder: boolean): void {
+    DeviceSettings.libraryUriValue = cloudFolder ? uri : '';
+    DeviceSettings.libraryInFolder = cloudFolder;
+    DeviceSettings.write('library.uri', DeviceSettings.libraryUriValue);
+    DeviceSettings.write('library.cloudFolder', cloudFolder);
   }
 
   /** This install's device id for the core, '' until the first native open. */

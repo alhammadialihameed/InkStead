@@ -232,6 +232,7 @@ fn library() -> (Library, tempfile::TempDir, tempfile::TempDir) {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -377,6 +378,7 @@ fn back_up_to_nextcloud_and_restore() {
         OpenOptions {
             device_id: None,
             app_data_dir: Some(data2.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

@@ -65,7 +65,15 @@ pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 
 /// [`write_atomic`] without the encryption of notebook files.
+///
+/// A file that already holds `bytes` is left alone, so a cloud provider
+/// sees no change when two devices write the same content (M8).
 pub(crate) fn write_atomic_raw(path: &Path, bytes: &[u8]) -> Result<()> {
+    if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+        && fs::read(path).is_ok_and(|existing| existing == bytes)
+    {
+        return Ok(());
+    }
     let dir = path.parent().unwrap_or(Path::new("."));
     let name = path
         .file_name()

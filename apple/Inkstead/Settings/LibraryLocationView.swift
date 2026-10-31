@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Settings › Library location (M8): where the library is, opening or
+/// making one in a folder of iCloud Drive, Google Drive, OneDrive or another
+/// provider, and going back to the library on this iPad.
+struct LibraryLocationView: View {
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    private enum Purpose { case open, new }
+
+    @State private var purpose: Purpose?
+    @State private var isPicking = false
+    @State private var parent: URL?
+    @State private var isNaming = false
+    @State private var newName = "Inkstead"
+    @State private var confirming: LibraryFolder?
+    @State private var failure: String?
+
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    static var onThisDevice: String { isPad ? L10n.tr("On this iPad") : L10n.tr("On this iPhone") }
+    private static var useThisDevice: String {
+        isPad ? L10n.tr("Use the library on this iPad") : L10n.tr("Use the library on this iPhone")
+    }
+    private static var staysHere: String {
+        isPad ? L10n.tr("The library on this iPad stays as it is. You can switch back here.")
+            : L10n.tr("The library on this iPhone stays as it is. You can switch back here.")
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                place
+                if store.folderUnreachable {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        Text("Inkstead can't reach this folder any more.")
+                            .foregroundStyle(colors.danger)
+                        Button("Pick it again") { pick(.open) }
+                            .accessibilityIdentifier("location.pickAgain")
+                    }
+                }
+                if let info = store.cloudFolderInfo {
+                    HStack {
+                        Text(verbatim: statusText(info))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityIdentifier("location.status")
+                        Spacer()
+                        Button("Check now") { store.checkFolderNow() }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("location.checkNow")
+                    }
+                }
+            } header: {
+                Text("Your library is")
+            }
+
+            Section {
+                Button {
+                    pick(.open)
+                } label: {
+                    Label("Open a library in a folder…", systemImage: "folder")
+                }
+                .accessibilityIdentifier("location.open")
+                Button {
+                    pick(.new)
+                } label: {
+                    Label("New library in a folder…", systemImage: "folder.badge.plus")
+                }
+                .accessibilityIdentifier("location.new")
+                if LibraryPlace.folder != nil {
+                    Button {
+                        store.switchLibrary(to: nil)
+                    } label: {
+                        Label {
+                            Text(verbatim: Self.useThisDevice)
+                        } icon: {
+                            Image(systemName: "ipad")
+                        }
+                    }
+                    .accessibilityIdentifier("location.device")
+                }
+            } footer: {
+                Text("Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept.")
+            }
+
+            if let failure {
+                Section {
+                    Text(verbatim: failure)
+                        .foregroundStyle(colors.danger)
+                }
+            }
+        }
+        .navigationTitle(Text("Library location"))
+        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { result in
+            picked(result)
+        }
+        .alert(Text("New library"), isPresented: $isNaming) {
+            TextField(text: $newName) { Text("Name") }
+                .accessibilityIdentifier("location.newName")
+            Button("Create") { createLibrary() }
+            Button("Cancel", role: .cancel) { parent = nil }
+        } message: {
+            Text("Inkstead makes a folder with this name for the library.")
+        }
+        .confirmationDialog(
+            Text("Open this library?"),
+            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Open") {
+                if let folder = confirming { open(folder) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: Self.staysHere)
+        }
+    }
+
+    private var place: some View {
+        HStack(spacing: Tokens.Spacing.s3) {
+            Image(systemName: LibraryStore.isInFolder ? (LibraryPlace.folder?.provider != nil ? "icloud" : "folder") : "ipad")
+                .font(.title3)
+                .foregroundStyle(colors.accent)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if LibraryStore.isInFolder, let folder = LibraryPlace.folder {
+                    Text(verbatim: folder.name)
+                        .font(.body.weight(.semibold))
+                    if let provider = folder.provider {
+                        Text(verbatim: provider)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                    }
+                } else {
+                    Text(verbatim: Self.onThisDevice)
+                        .font(.body.weight(.semibold))
+                    Text("Files shows it under On My iPad › Inkstead.")
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("location.place")
+    }
+
+    private func statusText(_ info: CloudFolderInfo) -> String {
+        if !info.waiting.isEmpty {
+            return L10n.tr("Changes to check: \(info.waiting.count)")
+        }
+        if !info.notLocal.isEmpty {
+            let provider = LibraryPlace.folder?.provider ?? L10n.tr("the provider")
+            return L10n.tr("Files still to come from \(provider): \(info.notLocal.count)")
+        }
+        return L10n.tr("Up to date")
+    }
+
+    private func pick(_ purpose: Purpose) {
+        self.purpose = purpose
+        failure = nil
+        isPicking = true
+    }
+
+    private func picked(_ result: Result<URL, Error>) {
+        switch result {
+        case .success(let url):
+            switch purpose {
+            case .new:
+                parent = url
+                newName = "Inkstead"
+                isNaming = true
+            default:
+                do {
+                    confirming = try LibraryPlace.make(from: url)
+                } catch {
+                    failure = error.userMessage
+                }
+            }
+        case .failure(let error):
+            failure = error.userMessage
+        }
+    }
+
+    private func createLibrary() {
+        guard let parent else { return }
+        self.parent = nil
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "-")
+        guard !name.isEmpty, !name.hasPrefix(".") else { return }
+        do {
+            open(try LibraryPlace.make(from: parent, subpath: name))
+        } catch {
+            failure = error.userMessage
+        }
+    }
+
+    private func open(_ folder: LibraryFolder) {
+        confirming = nil
+        store.switchLibrary(to: folder)
+        if LibraryPlace.folder != folder {
+            failure = L10n.tr("Inkstead can't open a library in this folder.")
+        }
+    }
+}

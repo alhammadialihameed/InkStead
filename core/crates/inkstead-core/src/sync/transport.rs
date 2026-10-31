@@ -27,6 +27,8 @@ pub enum Transport {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    /// The app's iCloud container (M8), on Apple devices.
+    ICloud,
 }
 
 /// A cloud storage provider used as a mailbox (SYN-29).
@@ -35,6 +37,10 @@ pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
     OneDrive,
+    /// A folder in the app's iCloud container that iCloud syncs (M8). No
+    /// sign-in: the app passes the folder to
+    /// [`Library::enable_folder_sync`].
+    ICloud,
 }
 
 impl CloudProvider {
@@ -43,7 +49,14 @@ impl CloudProvider {
             CloudProvider::GoogleDrive => Transport::GoogleDrive,
             CloudProvider::Dropbox => Transport::Dropbox,
             CloudProvider::OneDrive => Transport::OneDrive,
+            CloudProvider::ICloud => Transport::ICloud,
         }
+    }
+
+    /// True for a provider the core reaches as a folder on the device
+    /// rather than through a web API.
+    pub(crate) fn is_folder(self) -> bool {
+        self == CloudProvider::ICloud
     }
 
     /// The name in `cloud.json` and in cache keys.
@@ -52,6 +65,7 @@ impl CloudProvider {
             CloudProvider::GoogleDrive => "google_drive",
             CloudProvider::Dropbox => "dropbox",
             CloudProvider::OneDrive => "onedrive",
+            CloudProvider::ICloud => "icloud",
         }
     }
 
@@ -60,6 +74,7 @@ impl CloudProvider {
             "google_drive" => Some(CloudProvider::GoogleDrive),
             "dropbox" => Some(CloudProvider::Dropbox),
             "onedrive" => Some(CloudProvider::OneDrive),
+            "icloud" => Some(CloudProvider::ICloud),
             _ => None,
         }
     }
@@ -70,6 +85,7 @@ impl CloudProvider {
             CloudProvider::GoogleDrive => "Google Drive",
             CloudProvider::Dropbox => "Dropbox",
             CloudProvider::OneDrive => "OneDrive",
+            CloudProvider::ICloud => "iCloud",
         }
     }
 }

@@ -226,6 +226,8 @@ private fun AppFrameBody(
     var showBackup by rememberSaveable { mutableStateOf(false) }
     // Settings › Encrypted notes (M8).
     var showEncryption by rememberSaveable { mutableStateOf(false) }
+    // Settings › Library location (M8).
+    var showLocation by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
     var showSwitcher by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
@@ -457,7 +459,7 @@ private fun AppFrameBody(
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && !showLocation && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -476,7 +478,7 @@ private fun AppFrameBody(
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption || showLocation) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -515,6 +517,17 @@ private fun AppFrameBody(
         )
         return
     }
+    if (showLocation) {
+        org.inkstead.app.cloudfolder.LibraryLocationScreen(
+            onBack = { showLocation = false },
+            // Another library is open: nothing of the old one stays on screen.
+            onLibraryChanged = {
+                docCode = null
+                go(Place.AllNotes)
+            },
+        )
+        return
+    }
     if (showEncryption && encryption != null) {
         org.inkstead.app.encryption.EncryptionSettingsScreen(encryption, onBack = { showEncryption = false })
         return
@@ -527,6 +540,7 @@ private fun AppFrameBody(
             onOpenSync = { syncCode = SyncPage.Main.name },
             onOpenBackup = { showBackup = true },
             onOpenEncryption = { showEncryption = true },
+            onOpenLocation = { showLocation = true },
         )
         return
     }

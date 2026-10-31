@@ -951,6 +951,7 @@ fn annotations_before_their_pdf() {
         crate::OpenOptions {
             device_id: None,
             app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -1069,6 +1070,7 @@ fn two_devices(
         crate::OpenOptions {
             device_id: None,
             app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
         },
     )
     .unwrap();

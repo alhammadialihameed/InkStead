@@ -501,3 +501,17 @@ Encrypted Markdown notes and folders (SYN-23); format in [encryption.md](../docs
 | `encrypt_item(path)`, `decrypt_item(path) -> LibraryItem` | A Markdown note, or every note in a folder (and notes made in it later). Need the library unlocked. |
 | `is_encrypted(path) -> bool` | For a note or a folder. |
 | `encryption_key()`, `unlock_encryption_with_key(key)` | The key, for an app that keeps it behind biometrics. |
+
+## API added in M8 (libraries in cloud folders, iCloud sync)
+
+Design: [cloud-folders.md](../docs/cloud-folders.md). A library in a folder that a provider syncs (iCloud Drive, a File Provider folder, a picked HarmonyOS folder, the Android working copy) opens in cloud folder mode: other devices' log records come in on `rescan`, stand-ins for files not on the device (`.Name.icloud`) count as the files, and outside changes wait 20 seconds to settle. `CloudProvider` and `Transport` gain `ICloud` (ArkTS transport `'icloud'`), a folder mailbox in the app's iCloud container.
+
+| Call | What it does |
+|---|---|
+| `open_library_in_cloud_folder(path, app_data_dir, device_id)` | Like `open_library_with`, in cloud folder mode. |
+| `InkLibrary.rescan() -> CloudFolderStatus` | Reads other devices' log records, then the folder. `not_local`: items not on the device; `waiting`: items that settle. Blocks briefly; off the main thread. |
+| `is_cloud_folder()`, `cloud_folder_status()` | The mode, and the status of the last scan. |
+| `conflict_copy_name(path, device_name, at_ms)`, `rebuilt_from_log(path)` | A name for the other version of a file a provider kept two of; files rebuilt from the log need none (`rebuilt_from_log` is UniFFI only). |
+| `mirror_plan(remote, device_name) -> [MirrorStep]`, `mirror_done(step, remote)` | UniFFI only: plans and records a two-way copy between the working copy and a folder the app reaches without a path (Android SAF). |
+| `enable_folder_sync(provider, folder, device_name, platform) -> SyncStatus` | UniFFI only: syncs through `<iCloud container>/Sync`, turning sync on when it was off; call again on each launch with the current path. |
+| `start_join_from_folder(provider, folder, target_dir, app_data_dir, device_name, platform) -> JoinPending` | UniFFI only: joins a library that syncs through that folder. |

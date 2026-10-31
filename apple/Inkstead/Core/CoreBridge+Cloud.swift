@@ -36,6 +36,25 @@ extension CoreBridge {
         #endif
     }
 
+    /// Starts joining the library that syncs through a folder provider (the
+    /// iCloud container's `Sync` folder) into the empty folder `path`; then
+    /// `finish` waits for another device's answer.
+    static func startJoinFromFolder(_ service: CloudService, folder: String, path: String, deviceName: String) throws -> PendingJoin {
+        #if canImport(InksteadCore)
+        let pending = try CoreSync.startJoinFromFolder(
+            service, folder: folder, targetDir: path, appDataDir: SyncIdentity.appDataURL.path(percentEncoded: false),
+            deviceName: deviceName, platform: SyncIdentity.platform
+        )
+        return RegisteringJoin(pending, path: path)
+        #else
+        let stub = StubLibraryBackend.shared
+        return StubPendingJoin(delay: 3) {
+            _ = try stub.enableFolderSync(service, folder: folder)
+            return stub
+        }
+        #endif
+    }
+
     /// Restores the backup `name` into the empty folder `path` as a new
     /// library (SYN-22) and opens it. Waits for the network: call it off the
     /// main thread.

@@ -23,6 +23,7 @@ import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
 import encryptionTest from './Encryption.test';
 import biometricTest from './Biometric.test';
+import locationTest from './Location.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -48,4 +49,5 @@ export default function testsuite() {
   exchangeTest();
   encryptionTest();
   biometricTest();
+  locationTest();
 }

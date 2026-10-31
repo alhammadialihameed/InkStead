@@ -563,6 +563,7 @@ impl Library {
     /// The app came back: the folder is read again for changes made
     /// outside Inkstead (SYN-02), and sync reconnects.
     pub fn resume(&self) -> Result<()> {
+        self.ingest_shared_log()?;
         {
             let _guard = self.lock_tree();
             self.write_dirty()?;
@@ -790,6 +791,7 @@ fn finish_join(target_dir: &str, app_data_dir: &str, cfg: SyncConfig) -> Result<
         OpenOptions {
             device_id: None,
             app_data_dir: Some(app_data),
+            ..Default::default()
         },
     )?;
     if let Some(engine) = lib.sync_engine() {
@@ -998,6 +1000,45 @@ pub fn start_join_from_cloud(
         &boxes,
         name,
         platform,
+    ))?;
+    Ok(JoinPending {
+        confirm_code: joining.confirm_code.clone(),
+        state: Mutex::new(Some(JoinState {
+            joining: Joining::Cloud(joining),
+            device_seed,
+            box_seed,
+            device_name: name.to_owned(),
+            platform: platform.to_owned(),
+            target_dir: target_dir.to_owned(),
+            app_data_dir: app_data_dir.to_owned(),
+        })),
+        cancelled: tokio::sync::Notify::new(),
+    })
+}
+
+/// Joins a library on a new device through a folder provider (iCloud,
+/// M8): `folder` is the same folder the library's other devices sync
+/// through (`<ubiquity container>/Sync`). Then the same [`JoinPending`]
+/// flow as [`start_join_from_cloud`].
+pub fn start_join_from_folder(
+    provider: transport::CloudProvider,
+    folder: &str,
+    target_dir: &str,
+    app_data_dir: &str,
+    device_name: &str,
+    platform: &str,
+) -> Result<JoinPending> {
+    platform_ok(platform)?;
+    let name = device_name.trim();
+    if name.is_empty() {
+        return Err(Error::InvalidArgument("give this device a name".into()));
+    }
+    let device_seed: [u8; 32] = random();
+    let box_seed: [u8; 32] = random();
+    let device = SignKey::from_seed(&device_seed);
+    let boxes = BoxKey::from_seed(&box_seed);
+    let joining = runtime().block_on(cloud::start_folder_join(
+        provider, folder, &device, &boxes, name, platform,
     ))?;
     Ok(JoinPending {
         confirm_code: joining.confirm_code.clone(),
