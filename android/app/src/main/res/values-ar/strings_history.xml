@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Version history per note (M8, ORG-12). -->
+<resources>
+    <string name="history_title">سجل الإصدارات</string>
+    <string name="history_menu">سجل الإصدارات</string>
+    <string name="history_empty">لا توجد إصدارات بعد</string>
+    <string name="history_empty_hint">تُحفظ الإصدارات أثناء الكتابة وعند إغلاق الملاحظة.</string>
+    <string name="history_choose">اختر إصدارًا لعرضه.</string>
+    <string name="history_today">اليوم</string>
+    <string name="history_yesterday">أمس</string>
+    <string name="history_first">الإصدار الأول</string>
+    <string name="history_edited">تم التعديل</string>
+    <string name="history_before_change">قبل تغيير كبير</string>
+    <string name="history_external">تم التغيير خارج Inkstead</string>
+    <string name="history_restored_from">مستعاد من %1$s</string>
+    <string name="history_restored">مستعاد</string>
+    <string name="history_this_device">هذا الجهاز</string>
+    <string name="history_other_device">جهاز آخر</string>
+    <string name="history_restore_title">استعادة هذا الإصدار؟</string>
+    <string name="history_restore_text">يصبح نص الملاحظة هذا الإصدار. يُحفظ النص الحالي كإصدار، ويمكنك التراجع عن الاستعادة.</string>
+    <string name="history_restore">استعادة</string>
+    <string name="history_restore_version">استعادة هذا الإصدار</string>
+    <string name="history_name_version">تسمية الإصدار</string>
+    <string name="history_name">الاسم</string>
+    <string name="history_save">حفظ</string>
+    <string name="history_name_hint">تُحفظ الإصدارات المسماة حتى تحذف الملاحظة.</string>
+    <string name="history_show_changes">إظهار التغييرات</string>
+    <string name="history_restored_toast">تمت استعادة إصدار %1$s</string>
+    <string name="history_failed">حدث خطأ ما</string>
+</resources>
