@@ -2617,3 +2617,60 @@ export interface InkLibrary {
   peers(): Peer[];
 }
 // --- end M8 real-time collaboration ---
+
+// --- M9 local graph of a note ---
+export interface GraphOptions {
+  /** Links away from the note, 1 to 3. */
+  depth: number;
+  /** Show links to notes that don't exist yet. */
+  showMissing: boolean;
+  /** Only items with one of these tags (or below); empty for all. */
+  tags: string[];
+  /** Only items in one of these folders (or below); empty for all. */
+  folders: string[];
+  /** Most nodes; 300 when left out. */
+  maxNodes?: number;
+}
+
+export type GraphNodeKind = 'note' | 'notebook' | 'file' | 'missing';
+
+export interface GraphNode {
+  /** Item path; for a missing note the link target. */
+  path: string;
+  title: string;
+  kind: GraphNodeKind;
+  /** 0 for the note itself. */
+  depth: number;
+  encrypted: boolean;
+  /** Encrypted and locked: its links are not shown. */
+  locked: boolean;
+  /** Edges at this node. */
+  links: number;
+  /** The note is at (0, 0); about one vp per unit. */
+  x: number;
+  y: number;
+}
+
+export interface GraphEdge {
+  from: number;
+  to: number;
+  /** The two link to each other. */
+  both: boolean;
+}
+
+export interface LocalGraph {
+  /** The note first. */
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** For the filter menu, before filtering. */
+  tags: string[];
+  /** For the filter menu, before filtering; '' is the root. */
+  folders: string[];
+  truncated: boolean;
+}
+
+export interface InkLibrary {
+  /** The note's links both ways, laid out the same way every time. */
+  localGraph(path: string, options: GraphOptions): LocalGraph;
+}
+// --- end M9 local graph ---

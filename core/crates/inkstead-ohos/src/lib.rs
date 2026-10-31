@@ -27,6 +27,7 @@ mod collab;
 mod document;
 mod encryption;
 mod exchange;
+mod graph;
 mod history;
 mod import;
 mod ink;
