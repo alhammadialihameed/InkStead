@@ -35,6 +35,8 @@ import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReport
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { encryptionActionFor, encryptionErrorKind, ItemEncryptionAction } from '../encryption/EncryptionModel';
 
 const UNDO_MS = 10000;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
@@ -86,6 +88,9 @@ export function badgeFor(item: LibraryItem): string {
 export struct LibraryView {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  /** M8: lock badges and the item menu follow encryption changes (SYN-23). */
+  @StorageProp('inkstead.encryptionVersion') @Watch('onEncryptionChange') encryptionVersion: number = 0;
+  @State encryptionAvailable: boolean = false;
   @Link @Watch('onFolderChange') folderPath: string;
   @Prop columns: number = 2;
   onOpenItem: (item: LibraryItem) => void = () => {
@@ -125,7 +130,12 @@ export struct LibraryView {
   private undoTimer: number = -1;
 
   aboutToAppear(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
     this.onFolderChange();
+  }
+
+  onEncryptionChange(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
   }
 
   aboutToDisappear(): void {
@@ -490,12 +500,26 @@ export struct LibraryView {
   tile(item: LibraryItem) {
     Column() {
       Stack({ alignContent: Alignment.BottomStart }) {
-        Column() {
-          InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+        if (item.kind === 'note' && item.encrypted === true) {
+          // No preview for an encrypted note: a lock and "Encrypted".
+          Column({ space: Spacing.s2 }) {
+            InkIcon({ path: IconPaths.lock, color: this.c().outlineStrong, iconSize: 32 })
+            Text($r('app.string.enc_encrypted'))
+              .fontSize(TypeSize.caption)
+              .fontWeight(FontWeights.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
+        } else {
+          Column() {
+            InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+          }
+          .width('100%')
+          .height('100%')
+          .justifyContent(FlexAlign.Center)
         }
-        .width('100%')
-        .height('100%')
-        .justifyContent(FlexAlign.Center)
         if (item.kind === 'file' && isDocPath(item.path)) {
           DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
         }
@@ -516,14 +540,24 @@ export struct LibraryView {
       .border({ width: 1, color: this.c().outline })
       .backgroundColor(item.kind === 'folder' ? this.c().surfaceSunken : this.c().surfaceRaised)
 
-      Text(item.name)
-        .fontSize(TypeSize.subhead)
-        .fontWeight(FontWeights.headline)
-        .fontFamily(ReadingFont.family(FontWeights.headline, false))
-        .fontColor(this.c().onSurface)
-        .maxLines(2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ top: Spacing.s2 })
+      Row({ space: Spacing.s1 }) {
+        if (item.encrypted === true) {
+          InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
+            .margin({ top: 2 })
+            .accessibilityText($r('app.string.enc_encrypted'))
+        }
+        Text(item.name)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontFamily(ReadingFont.family(FontWeights.headline, false))
+          .fontColor(this.c().onSurface)
+          .maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+      .margin({ top: Spacing.s2 })
       this.metaText(item)
     }
     .alignItems(HorizontalAlign.Start)
@@ -568,11 +602,18 @@ export struct LibraryView {
     Row({ space: Spacing.s3 }) {
       InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted })
       Column() {
-        Text(item.name)
-          .fontSize(TypeSize.body)
-          .fontColor(this.c().onSurface)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Row({ space: Spacing.s1 }) {
+          Text(item.name)
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
+          if (item.encrypted === true) {
+            InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
+              .accessibilityText($r('app.string.enc_encrypted'))
+          }
+        }
         this.metaText(item)
       }
       .alignItems(HorizontalAlign.Start)
@@ -619,9 +660,31 @@ export struct LibraryView {
             .id(`export-${format}`)
         }, (format: ExportFormat) => format)
       }
+      if (this.encryptionAvailable && this.encryptionAction(item) === 'encrypt') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.enc_encrypt_menu')))
+          .onClick(() => this.startEncrypt(item))
+          .id('encryptItem')
+      } else if (this.encryptionAvailable && this.encryptionAction(item) === 'decrypt') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.enc_remove_menu')))
+          .onClick(() => this.startDecrypt(item))
+          .id('decryptItem')
+      }
       MenuItem({ content: $r('app.string.move_to_trash') })
         .onClick(() => this.moveToTrash(item))
     }
+  }
+
+  /** A menu entry with one of the app's line icons, which plain MenuItems can't tint. */
+  @Builder
+  iconMenuRow(icon: string, label: Resource) {
+    Row({ space: Spacing.s3 }) {
+      InkIcon({ path: icon, iconSize: 20, color: this.c().onSurface })
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+    }
+    .constraintSize({ minWidth: 160, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
   }
 
   // Actions
@@ -686,6 +749,11 @@ export struct LibraryView {
       bumpLibrary();
       this.onOpenItem(item);
     } catch (e) {
+      // A note in an encrypted folder is encrypted at once, which needs the key (SYN-23).
+      if (this.encryptionAvailable && encryptionErrorKind(errorText(e)) === 'locked') {
+        EncryptionCenter.ask('unlock', 'encrypt', () => this.newNote());
+        return;
+      }
       this.fail('createNote', e);
     }
   }
@@ -841,6 +909,86 @@ export struct LibraryView {
       }
     }).catch((e: Error) => {
       hilog.warn(0x0000, 'Inkstead', 'document picker failed: %{public}s', e.message);
+    });
+  }
+
+  // M8: encrypted notes and folders (SYN-23)
+
+  private encryptionAction(item: LibraryItem): ItemEncryptionAction {
+    // Files that belong to a PDF (File.pdf.md) are never shown; the rest follows the model.
+    return isDocPath(item.path) ? 'none' : encryptionActionFor(item);
+  }
+
+  /** Set-up sheet when there is no password yet, the unlock screen when locked, then encrypt. */
+  private startEncrypt(item: LibraryItem): void {
+    const v = EncryptionCenter.view();
+    const go = () => this.confirmEncrypt(item);
+    if (!v.setUp) {
+      EncryptionCenter.ask('setup', 'encrypt', go);
+    } else if (!v.unlocked) {
+      EncryptionCenter.ask('unlock', 'encrypt', go);
+    } else {
+      go();
+    }
+  }
+
+  private confirmEncrypt(item: LibraryItem): void {
+    if (item.kind !== 'folder') {
+      this.runEncryption(item, true);
+      return;
+    }
+    promptAction.showDialog({
+      title: $r('app.string.enc_folder_title'),
+      message: $r('app.string.enc_folder_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.enc_encrypt'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runEncryption(item, true);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private startDecrypt(item: LibraryItem): void {
+    EncryptionCenter.whenUnlocked('encrypt', () => this.confirmDecrypt(item));
+  }
+
+  private confirmDecrypt(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.enc_remove_title'),
+      message: item.kind === 'folder' ? $r('app.string.enc_remove_folder_body') : $r('app.string.enc_remove_note_body'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.enc_remove_menu'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runEncryption(item, false);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  /** Encrypts or decrypts with the progress card; a lock in between asks to unlock and tries again. */
+  private runEncryption(item: LibraryItem, encrypt: boolean): void {
+    this.exchangeBusy = encrypt ? $r('app.string.enc_encrypting') : $r('app.string.enc_removing');
+    const call = encrypt ? EncryptionCenter.encrypt(item.path) : EncryptionCenter.decrypt(item.path);
+    call.then(() => {
+      this.exchangeBusy = '';
+      bumpLibrary();
+      this.toast(encrypt ? $r('app.string.enc_encrypted') : $r('app.string.enc_removed'));
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      if (encryptionErrorKind(e.message) === 'locked') {
+        EncryptionCenter.ask('unlock', 'encrypt', () => this.runEncryption(item, encrypt));
+        return;
+      }
+      this.fail(encrypt ? 'encryptItem' : 'decryptItem', e);
     });
   }
 

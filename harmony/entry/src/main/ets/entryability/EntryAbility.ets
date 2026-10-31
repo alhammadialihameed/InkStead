@@ -9,6 +9,7 @@ import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
@@ -40,6 +41,8 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     AppStorage.setOrCreate<number>(AppKeys.BACKGROUND_AT, Date.now());
     SyncCenter.onBackground();
+    // After the editors saved: "When you leave Inkstead" locks encrypted notes now (SYN-23).
+    EncryptionCenter.onBackground();
   }
 
   /**
@@ -48,6 +51,7 @@ export default class EntryAbility extends UIAbility {
    */
   onForeground(): void {
     SyncCenter.onForeground();
+    EncryptionCenter.onForeground();
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
     // M6: tasks may have changed on another device; keep the next 25 reminders in step.
     ReminderScheduler.sync(this.context);

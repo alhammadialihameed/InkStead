@@ -21,6 +21,7 @@ import notebookImportTest from './NotebookImport.test';
 import backupTest from './Backup.test';
 import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
+import encryptionTest from './Encryption.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -44,4 +45,5 @@ export default function testsuite() {
   backupTest();
   historyTest();
   exchangeTest();
+  encryptionTest();
 }

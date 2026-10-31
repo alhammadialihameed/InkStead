@@ -228,6 +228,34 @@ export interface InkLibrary {
   /** Backups on the server, newest first. */
   listBackups(password: string): Promise<BackupEntry[]>;
 
+  // M8: per-file encryption (SYN-23). The calls that run scrypt or rewrite the log return
+  // Promises. Errors start with `locked:` while locked, or read `wrong password` or `the
+  // password is too weak`. The observer gets a 'settings' change with path 'encryption' on every
+  // lock, unlock and setting change.
+  encryptionStatus(): EncryptionStatus;
+  /** Resolves to the recovery code (shown once) when recoveryCode is true, else null. */
+  setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null>;
+  unlockEncryption(password: string): Promise<void>;
+  /** For a later biometric unlock: the key from encryptionKey(). */
+  unlockEncryptionWithKey(key: string): Promise<void>;
+  /** Only while unlocked. */
+  encryptionKey(): string;
+  /** Unlocks with the recovery code and sets a new password. */
+  recoverEncryption(code: string, newPassword: string): Promise<void>;
+  changeEncryptionPassword(oldPassword: string, newPassword: string): Promise<void>;
+  /** Needs the library unlocked; replaces the old code. */
+  newEncryptionRecoveryCode(): Promise<string>;
+  removeEncryptionRecoveryCode(): void;
+  /** 0 (when you leave Inkstead), 1, 5, 15 or 60. */
+  setEncryptionAutoLock(minutes: number): void;
+  lockEncryption(): void;
+  /** Call every 30 seconds in the foreground and with true when the app leaves. True when it locked. */
+  lockEncryptionIfIdle(inBackground: boolean): boolean;
+  isEncrypted(path: string): boolean;
+  /** A Markdown note or a folder; resolves to the item under its new path. */
+  encryptItem(path: string): Promise<LibraryItem>;
+  decryptItem(path: string): Promise<LibraryItem>;
+
   // M3: PDF and EPUB
   /** A PDF or EPUB in the library, by its library path. */
   openDocument(path: string): InkDocument;
@@ -461,6 +489,8 @@ export interface LibraryItem {
   childCount: number;
   /** Notebooks only, for openNotebook. */
   notebookId?: string | null;
+  /** An encrypted note (path ends in .md.age, name without it) or folder (M8, SYN-23). */
+  encrypted?: boolean;
 }
 
 export interface TrashEntry {
@@ -621,6 +651,23 @@ export const listWebdavBackups: (url: string, user: string, password: string) =>
 /** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
 export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
   targetDir: string) => Promise<string>;
+
+// M8: per-file encryption (SYN-23). See docs/formats/encryption.md.
+
+export interface EncryptionStatus {
+  setUp: boolean;
+  unlocked: boolean;
+  hasRecoveryCode: boolean;
+  /** 1, 5, 15 or 60, or 0 for "when you leave Inkstead". */
+  autoLockMinutes: number;
+  /** Paths of the encrypted notes. */
+  encryptedNotes: string[];
+  /** Paths of the encrypted folders. */
+  encryptedFolders: string[];
+}
+
+/** How strong a password is, 0 to 4; new passwords need at least 2. */
+export const passwordStrength: (password: string) => number;
 
 // M3: PDF and EPUB. Positions are PDF points with the origin at the top left of the visible page
 // (CropBox after /Rotate), y down. napi string enums are lowercase like ItemKind; the app

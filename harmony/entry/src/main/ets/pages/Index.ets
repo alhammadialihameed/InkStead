@@ -30,6 +30,9 @@ import { dailyOnLaunch, KnowledgeItemView, knowledgeKindOf } from '../knowledge/
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
 import { SpeechCenter } from '../speech/SpeechCenter';
+import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
+import { EncryptionSheet } from '../encryption/EncryptionSheet';
+import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -56,6 +59,15 @@ struct Index {
   /** Settings › Backup (M8), and 'main' or 'restore' inside it. */
   @State showBackup: boolean = false;
   @State backupPage: string = 'main';
+  /** Settings › Encrypted notes (M8, SYN-23). */
+  @State showEncryption: boolean = false;
+  /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
+  @State encSheet: boolean = false;
+  @State encMode: EncryptionSheetMode = 'setup';
+  @State encPurpose: EncryptionPurpose = 'settings';
+  @State encRequest: number = 0;
+  @StorageProp('inkstead.encryptionSheet') @Watch('onEncryptionSheet') encryptionSheet: number = 0;
+  @StorageProp('inkstead.encryptionLocked') @Watch('onEncryptionLocked') encryptionLocked: number = 0;
   @State showSwitcher: boolean = false;
   @State openNotebook: string = '';
   @State openNotebookPath: string = '';
@@ -81,6 +93,7 @@ struct Index {
   aboutToAppear(): void {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
+    EncryptionCenter.start(getContext(this));
     this.scheduleReindex();
     this.scheduleBackup();
     // AUD-01: a recording interrupted by a crash is repaired at launch.
@@ -112,6 +125,7 @@ struct Index {
     this.showSettings = false;
     this.showSync = false;
     this.showBackup = false;
+    this.showEncryption = false;
     this.showSwitcher = false;
     if (out.item === undefined && out.place.length === 0) {
       return;
@@ -170,6 +184,10 @@ struct Index {
       } else {
         this.showSync = false;
       }
+      return true;
+    }
+    if (this.showEncryption) {
+      this.showEncryption = false;
       return true;
     }
     if (this.showBackup) {
@@ -253,6 +271,15 @@ struct Index {
     .keyboardShortcut('o', [ModifierKey.CTRL], () => {
       this.showSwitcher = true;
     })
+    .bindSheet($$this.encSheet, this.encryptionSheetContent(), {
+      height: SheetSize.LARGE,
+      dragBar: true,
+      backgroundColor: inkColors(this.colorMode).surface,
+      onDisappear: () => {
+        this.encSheet = false;
+        EncryptionCenter.finish(this.encRequest, false);
+      }
+    })
     .bindSheet($$this.askPairing, this.pairingSheet(), {
       height: SheetSize.LARGE,
       dragBar: true,
@@ -272,6 +299,28 @@ struct Index {
           onDone: () => {
             this.askPairing = false;
           }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  encryptionSheetContent() {
+    Column() {
+      // Two identical branches, so a new request starts the sheet afresh even while it is open.
+      if (this.encSheet && this.encRequest % 2 === 0) {
+        EncryptionSheet({
+          mode: this.encMode,
+          purpose: this.encPurpose,
+          onDone: (ok: boolean) => this.encryptionSheetDone(ok)
+        })
+      } else if (this.encSheet) {
+        EncryptionSheet({
+          mode: this.encMode,
+          purpose: this.encPurpose,
+          onDone: (ok: boolean) => this.encryptionSheetDone(ok)
         })
       }
     }
@@ -337,6 +386,12 @@ struct Index {
         },
         onLibraryChanged: () => this.libraryReplaced()
       })
+    } else if (this.showEncryption) {
+      EncryptionSettingsView({
+        onBack: () => {
+          this.showEncryption = false;
+        }
+      })
     } else if (this.showBackup) {
       BackupSettingsView({
         page: $backupPage,
@@ -354,6 +409,9 @@ struct Index {
         onOpenBackup: () => {
           this.backupPage = 'main';
           this.showBackup = true;
+        },
+        onOpenEncryption: () => {
+          this.showEncryption = true;
         }
       })
     } else if (Breakpoints.usesSidebar(this.breakpoint)) {
@@ -405,8 +463,51 @@ struct Index {
     this.place = 'allNotes';
     this.showSync = false;
     this.showBackup = false;
+    this.showEncryption = false;
     this.showSettings = false;
     this.scheduleReindex();
+  }
+
+  /** A screen asked for a sheet for encrypted notes; a newer request replaces an open one. */
+  onEncryptionSheet(): void {
+    this.encMode = EncryptionCenter.sheetMode;
+    this.encPurpose = EncryptionCenter.sheetPurpose;
+    this.encRequest = EncryptionCenter.sheetRequest;
+    this.encSheet = true;
+  }
+
+  private encryptionSheetDone(ok: boolean): void {
+    const request = this.encRequest;
+    this.encSheet = false;
+    // The asking screen may ask for the next sheet at once (unlock, then a new code).
+    EncryptionCenter.finish(request, ok);
+  }
+
+  /**
+   * The library locked (auto-lock, Lock now, or another device): an open encrypted note closes
+   * back to the library, and notes to go back to that are encrypted are forgotten.
+   */
+  onEncryptionLocked(): void {
+    const api = LibraryApi.of(getContext(this));
+    const encrypted = (path: string): boolean => {
+      const item = path.length > 0 ? api.find(path) : undefined;
+      return item !== undefined && item.encrypted === true;
+    };
+    this.noteHistory = this.noteHistory.filter((p: string) => !encrypted(p));
+    if (this.openNote.length > 0 && encrypted(this.openNote)) {
+      this.openNoteLine = -1;
+      this.openNote = '';
+      this.toast($r('app.string.enc_locked_toast'));
+    }
+  }
+
+  /** Opening an encrypted note while locked shows the unlock screen first, then opens it. */
+  private unlockFirst(item: LibraryItem, open: () => void): boolean {
+    if (!EncryptionCenter.needsUnlock(item)) {
+      return false;
+    }
+    EncryptionCenter.ask('unlock', 'encrypt', open);
+    return true;
   }
 
   /** "Continue where you left off": the item and page another device had open (SYN-11). */
@@ -419,6 +520,7 @@ struct Index {
     const page = h.pageId;
     this.showSync = false;
     this.showBackup = false;
+    this.showEncryption = false;
     this.showSettings = false;
     this.openItem(item, -1, page === undefined || page === null ? '' : page);
   }
@@ -458,6 +560,9 @@ struct Index {
         break;
       }
       case 'note':
+        if (this.unlockFirst(item, () => this.openItem(item, line, pageId))) {
+          return;
+        }
         this.noteHistory = [];
         this.openNoteLine = line;
         this.openNote = item.path;
@@ -503,6 +608,9 @@ struct Index {
     }
     if (item.kind !== 'note') {
       this.openItem(item, line);
+      return;
+    }
+    if (this.unlockFirst(item, () => this.followToNote(path, line))) {
       return;
     }
     if (this.openNote.length > 0 && this.openNote !== path) {

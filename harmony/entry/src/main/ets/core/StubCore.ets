@@ -10,6 +10,7 @@ import {
   CloudProvider,
   CoreBytes,
   DeviceInfo,
+  EncryptionStatus,
   ExportFormat,
   Handoff,
   ImportReport,
@@ -102,6 +103,7 @@ import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
+import { StubVault } from './StubEncryption';
 import { stubDocument } from './StubDocument';
 import { stubMarkdownHtml } from './StubMarkdown';
 // M6
@@ -2750,6 +2752,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   };
   private backupFailedMs: number = 0;
   private backups: BackupEntry[] = [];
+  // M8: per-file encryption (SYN-23); flags only, see StubEncryption.ets.
+  private vault: StubVault = new StubVault(this.tree, () => this.notifyPath('settings', 'encryption'));
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -2827,7 +2831,9 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   createNote(parent: string, title: string): LibraryItem {
+    const encrypt = this.vault.encryptsNewNote(parent);
     const node = this.tree.add(new StubNode(this.tree.newPath(parent, `${title.trim()}.md`), 'note'));
+    node.encrypted = encrypt;
     return this.tree.toItem(node);
   }
 
@@ -2903,6 +2909,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     if (node.kind !== 'note') {
       throw new Error(`${path} is not a note`);
     }
+    this.vault.opening(node);
     return new StubNote(node);
   }
 
@@ -3394,6 +3401,74 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     return Promise.resolve(this.backups.slice());
   }
 
+  // M8: per-file encryption (SYN-23). The slow calls resolve after a short wait, like scrypt.
+
+  encryptionStatus(): EncryptionStatus {
+    return this.vault.status();
+  }
+
+  setUpEncryption(password: string, recoveryCode: boolean): Promise<string | null> {
+    return this.vault.setUpEncryption(password, recoveryCode);
+  }
+
+  unlockEncryption(password: string): Promise<void> {
+    return this.vault.unlock(password);
+  }
+
+  unlockEncryptionWithKey(key: string): Promise<void> {
+    return this.vault.unlockWithKey(key);
+  }
+
+  encryptionKey(): string {
+    return this.vault.encryptionKey();
+  }
+
+  recoverEncryption(code: string, newPassword: string): Promise<void> {
+    return this.vault.recover(code, newPassword);
+  }
+
+  changeEncryptionPassword(oldPassword: string, newPassword: string): Promise<void> {
+    return this.vault.changePassword(oldPassword, newPassword);
+  }
+
+  newEncryptionRecoveryCode(): Promise<string> {
+    return this.vault.newRecoveryCode();
+  }
+
+  removeEncryptionRecoveryCode(): void {
+    this.vault.removeRecoveryCode();
+  }
+
+  setEncryptionAutoLock(minutes: number): void {
+    this.vault.setAutoLock(minutes);
+  }
+
+  lockEncryption(): void {
+    this.vault.lock();
+  }
+
+  lockEncryptionIfIdle(inBackground: boolean): boolean {
+    return this.vault.lockIfIdle(inBackground);
+  }
+
+  isEncrypted(path: string): boolean {
+    return this.vault.isEncrypted(path);
+  }
+
+  encryptItem(path: string): Promise<LibraryItem> {
+    return this.vault.encrypt(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  decryptItem(path: string): Promise<LibraryItem> {
+    return this.vault.decrypt(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
   // --- M4 ---
   // Links, whiteboards, stickers, planners and handwriting blocks: the InkLibrary calls of the M4
   // block of index.d.ts.
@@ -3552,11 +3627,15 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   // --- end M4 ---
 
   private notify(kind: ChangeKind): void {
+    this.notifyPath(kind, null);
+  }
+
+  private notifyPath(kind: ChangeKind, path: string | null): void {
     const observer = this.observer;
     if (observer === null) {
       return;
     }
-    const change: LibraryChange = { kind: kind, path: null };
+    const change: LibraryChange = { kind: kind, path: path };
     observer(change);
   }
 

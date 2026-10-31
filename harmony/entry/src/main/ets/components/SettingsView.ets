@@ -17,6 +17,9 @@ import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { KnowledgeSettingsSection } from '../knowledge/KnowledgeSettingsSection';
 import { SpeechSettingsSection } from '../speech/SpeechSettingsSection';
 import { AiSettingsSection } from '../ai/AiSettingsSection';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { EncryptionView } from '../encryption/EncryptionModel';
+import { lockStateText } from '../encryption/EncryptionSettingsView';
 import { InkIcon } from './InkIcon';
 
 function readAppVersion(): string {
@@ -80,7 +83,22 @@ export struct SettingsView {
   };
   onOpenBackup: () => void = () => {
   };
+  onOpenEncryption: () => void = () => {
+  };
+  @StorageProp('inkstead.encryptionVersion') @Watch('reloadEncryption') encryptionVersion: number = 0;
+  @State encryptionAvailable: boolean = false;
+  @State encryption: EncryptionView = new EncryptionView();
   private core: CoreVersion = coreVersion();
+
+  aboutToAppear(): void {
+    this.reloadEncryption();
+  }
+
+  reloadEncryption(): void {
+    this.encryptionAvailable = EncryptionCenter.available();
+    this.encryption = EncryptionCenter.view();
+  }
+
   private appVersion: string = readAppVersion();
 
   build() {
@@ -187,6 +205,26 @@ export struct SettingsView {
             .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
             .onClick(() => this.onOpenBackup())
             .id('settingsBackup')
+            // M8: encrypted notes (SYN-23), under Backup.
+            if (this.encryptionAvailable) {
+              Divider().color(this.c().outline)
+              Row({ space: Spacing.s3 }) {
+                InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+                Text($r('app.string.enc_settings_title'))
+                  .fontSize(TypeSize.body)
+                  .fontColor(this.c().onSurface)
+                  .layoutWeight(1)
+                Text(lockStateText(this.encryption.state()))
+                  .fontSize(TypeSize.body)
+                  .fontColor(this.c().onSurfaceMuted)
+                InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+              }
+              .width('100%')
+              .constraintSize({ minHeight: Size.hitTarget })
+              .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+              .onClick(() => this.onOpenEncryption())
+              .id('settingsEncryption')
+            }
           }
           .width('100%')
           .borderRadius(Radius.l)

@@ -17,6 +17,7 @@ import inkstead, {
 } from 'libinkstead_ohos.so';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
+import { stubPasswordStrength } from './StubEncryption';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 
 /** The core version, and whether it came from the native library. */
@@ -98,6 +99,24 @@ export function libraryHasCloud(lib: InkLibrary): boolean {
 export function libraryHasBackup(lib: InkLibrary): boolean {
   return typeof lib.backupSettings === 'function' && typeof lib.connectWebdav === 'function' &&
     typeof lib.backUpNow === 'function' && typeof lib.listBackups === 'function';
+}
+
+/** Whether this library object can encrypt single notes and folders (M8, SYN-23); the stub can. */
+export function libraryHasEncryption(lib: InkLibrary): boolean {
+  return typeof lib.encryptionStatus === 'function' && typeof lib.setUpEncryption === 'function' &&
+    typeof lib.encryptItem === 'function' && typeof lib.lockEncryptionIfIdle === 'function';
+}
+
+/** How strong a new password for encrypted notes is, 0 to 4 (zxcvbn in the core). */
+export function passwordStrength(password: string): number {
+  if (isNativeCore() && typeof inkstead.passwordStrength === 'function') {
+    try {
+      return Number(inkstead.passwordStrength(password));
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'core: passwordStrength failed: %{public}s', JSON.stringify(e));
+    }
+  }
+  return stubPasswordStrength(password);
 }
 
 /** Whether this library object has the sync methods (the stub always has them). */

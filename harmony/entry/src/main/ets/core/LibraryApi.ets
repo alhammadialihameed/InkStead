@@ -30,7 +30,8 @@ export function normItem(i: LibraryItem): LibraryItem {
     createdMs: Number(i.createdMs),
     size: Number(i.size),
     childCount: Number(i.childCount),
-    notebookId: id === undefined || id === null ? undefined : id
+    notebookId: id === undefined || id === null ? undefined : id,
+    encrypted: i.encrypted === true
   };
 }
 

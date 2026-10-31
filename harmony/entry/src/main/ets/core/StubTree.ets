@@ -34,6 +34,8 @@ export class StubNode {
   /** Notebook title (notebooks keep a title separate from their folder name). */
   title: string = '';
   bytes: number = 0;
+  /** M8: an encrypted note or folder (SYN-23). The stub keeps the path; the core adds .age. */
+  encrypted: boolean = false;
 
   constructor(path: string, kind: ItemKind) {
     this.path = path;
@@ -305,6 +307,17 @@ export class StubTree {
     return join(parent, this.uniqueName(parent, clean));
   }
 
+  /** The item at `path` and everything inside it; every item for ''. */
+  under(path: string): StubNode[] {
+    const list: StubNode[] = [];
+    this.nodes.forEach((n: StubNode) => {
+      if (path.length === 0 || n.path === path || n.path.startsWith(path + '/')) {
+        list.push(n);
+      }
+    });
+    return list;
+  }
+
   notebookNodes(): StubNode[] {
     const list: StubNode[] = [];
     this.nodes.forEach((n: StubNode) => {
@@ -339,7 +352,8 @@ export class StubTree {
       createdMs: node.createdMs,
       size: size,
       childCount: children,
-      notebookId: node.kind === 'notebook' ? node.notebookId : undefined
+      notebookId: node.kind === 'notebook' ? node.notebookId : undefined,
+      encrypted: node.encrypted
     };
   }
 
