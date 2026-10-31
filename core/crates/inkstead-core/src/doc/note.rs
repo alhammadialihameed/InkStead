@@ -192,11 +192,10 @@ impl Note {
         self.lock().path.clone()
     }
 
-    /// The file name without `.md`.
+    /// The file name without `.md` (or `.md.age` for an encrypted note).
     pub fn title(&self) -> String {
         let inner = self.lock();
-        let name = crate::paths::name(&inner.relative_path);
-        name.strip_suffix(".md").unwrap_or(name).to_owned()
+        crate::tree::note_stem(crate::paths::name(&inner.relative_path)).to_owned()
     }
 
     pub fn text(&self) -> String {

@@ -157,6 +157,7 @@ fn an_encrypted_note_leaves_nothing_readable_in_the_library() {
 
     // Unlocked, the note reads and edits as before.
     let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    assert_eq!(note.title(), "Diary");
     assert!(note.text().contains(SECRET));
     note.insert(note.len_utf16(), "Second line\n").unwrap();
     note.save().unwrap();
