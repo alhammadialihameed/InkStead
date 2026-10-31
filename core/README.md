@@ -150,7 +150,7 @@ Records and enums: `SyncState` (`off`, `connecting`, `online`, `offline`, `error
 
 ## API added in M2b part 2 (LAN and cloud sync)
 
-Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`), `CloudProvider` (`googledrive`, `dropbox`), `CloudAuthRequest` (`url`, `state`), `LanPeer` (`device_id`, `name`, `connected`). `SyncStatus` gains `transports` (connected now) and `lan_peers`. Callback interface `LanAdapter` with `start_advertising(service_name, port, txt)`, `stop_advertising()`, `start_browsing()`, `stop_browsing()` (in ArkTS a plain object with these four methods; `txt` is a plain object). Service type `_inkstead._tcp`.
+Records and enums: `Transport` (`server`, `lan`, `googledrive`, `dropbox`, `onedrive`), `CloudProvider` (`googledrive`, `dropbox`, `onedrive`; OneDrive from M8), `CloudAuthRequest` (`url`, `state`), `LanPeer` (`device_id`, `name`, `connected`). `SyncStatus` gains `transports` (connected now) and `lan_peers`. Callback interface `LanAdapter` with `start_advertising(service_name, port, txt)`, `stop_advertising()`, `start_browsing()`, `stop_browsing()` (in ArkTS a plain object with these four methods; `txt` is a plain object). Service type `_inkstead._tcp`.
 
 | Call | What it does |
 |---|---|
@@ -173,6 +173,7 @@ The core has no client ids built in; the apps pass them to `cloud_auth_start`, `
 
 - **Google Drive**: a Google Cloud project with the Drive API on, the scope `https://www.googleapis.com/auth/drive.appdata` on the consent screen, and an OAuth client per app (iOS: bundle id; Android: package name and signing certificate SHA-1; HarmonyOS: an installed-app client with a custom-scheme redirect).
 - **Dropbox**: an app in the Dropbox App Console with "Scoped access" and "App folder", the permissions `files.content.read` and `files.content.write`, and each app's redirect URI added. PKCE needs no app secret.
+- **OneDrive**: an app registration in Microsoft Entra for personal and work or school accounts, a "Mobile and desktop applications" platform with each app's redirect URI, and the delegated Graph permissions `Files.ReadWrite.AppFolder` and `offline_access`. No secret.
 
 Each app keeps its ids in its build settings (see the app's README); they are not secrets, but forks must use their own.
 

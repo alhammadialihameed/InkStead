@@ -26,6 +26,7 @@ pub enum Transport {
     Lan,
     GoogleDrive,
     Dropbox,
+    OneDrive,
 }
 
 /// A cloud storage provider used as a mailbox (SYN-29).
@@ -33,6 +34,7 @@ pub enum Transport {
 pub enum CloudProvider {
     GoogleDrive,
     Dropbox,
+    OneDrive,
 }
 
 impl CloudProvider {
@@ -40,6 +42,7 @@ impl CloudProvider {
         match self {
             CloudProvider::GoogleDrive => Transport::GoogleDrive,
             CloudProvider::Dropbox => Transport::Dropbox,
+            CloudProvider::OneDrive => Transport::OneDrive,
         }
     }
 
@@ -48,6 +51,7 @@ impl CloudProvider {
         match self {
             CloudProvider::GoogleDrive => "google_drive",
             CloudProvider::Dropbox => "dropbox",
+            CloudProvider::OneDrive => "onedrive",
         }
     }
 
@@ -55,6 +59,7 @@ impl CloudProvider {
         match key {
             "google_drive" => Some(CloudProvider::GoogleDrive),
             "dropbox" => Some(CloudProvider::Dropbox),
+            "onedrive" => Some(CloudProvider::OneDrive),
             _ => None,
         }
     }
@@ -64,6 +69,7 @@ impl CloudProvider {
         match self {
             CloudProvider::GoogleDrive => "Google Drive",
             CloudProvider::Dropbox => "Dropbox",
+            CloudProvider::OneDrive => "OneDrive",
         }
     }
 }

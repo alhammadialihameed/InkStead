@@ -444,8 +444,8 @@ export const noteProperties: (text: string) => NoteProperty[];
 // M2b part 2: sync without a server (LAN, SYN-09) and through the
 // person's own cloud folder (SYN-29).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
-export type CloudProvider = 'googledrive' | 'dropbox';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface CloudAuthRequest {
   /** Open in the browser; the provider sends the person back to the redirect URI. */

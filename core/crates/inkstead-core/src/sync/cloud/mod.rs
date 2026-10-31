@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Free sync through the user's own Google Drive or Dropbox (SYN-29).
+//! Free sync through the user's own Google Drive, Dropbox or OneDrive
+//! (SYN-29).
 //!
 //! The provider is a mailbox. Inside the app's own folder, per library
 //! (`<space>` is the space id in hex):

@@ -236,9 +236,9 @@ export interface InkLibrary {
 // M2b part 2. napi string enums are lowercase; the app normalizes them (GoogleDrive arrives as
 // 'googledrive', and 'google_drive' or 'GoogleDrive' are read the same way).
 
-export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox';
+export type Transport = 'server' | 'lan' | 'googledrive' | 'dropbox' | 'onedrive';
 
-export type CloudProvider = 'googledrive' | 'dropbox';
+export type CloudProvider = 'googledrive' | 'dropbox' | 'onedrive';
 
 export interface LanPeer {
   deviceId: string;
