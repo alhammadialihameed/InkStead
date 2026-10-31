@@ -701,10 +701,19 @@ impl Library {
             fresh.save()?;
             return Ok(());
         }
+        // The note as it was, and as it is after the change made outside
+        // Inkstead, both become versions (ORG-12).
+        let doc = note_doc_id(id);
+        let _ =
+            self.history()
+                .checkpoint(&doc, &internal, crate::history::VersionReason::BeforeChange);
         let before = fresh.state_vector();
         fresh.apply_edits(edits, origin::IMPORT)?;
         let update = fresh.encode_since(&before)?;
         fresh.save()?;
+        let _ =
+            self.history()
+                .checkpoint(&doc, &fresh.text(), crate::history::VersionReason::External);
         if let Some(open) = self.open_note_if_live(rel) {
             open.queue_remote(update);
             self.notify(ChangeKind::Document, Some(rel.to_owned()));

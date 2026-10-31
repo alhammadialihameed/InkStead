@@ -41,7 +41,8 @@ pub const MAX_SEGMENT_BYTES: u64 = 8 * 1024 * 1024;
 pub enum RecordKind {
     /// A Yrs update (v1 encoding).
     Update = 1,
-    /// Reserved for version markers (ORG-12). Not written yet.
+    /// Reserved. Version history (ORG-12) keeps its versions in documents
+    /// of their own instead (see `crate::history`).
     Checkpoint = 2,
     /// The full state of a document as one Yrs update (v1 encoding).
     Snapshot = 3,

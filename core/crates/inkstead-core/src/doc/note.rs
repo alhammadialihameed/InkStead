@@ -12,7 +12,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use yrs::undo::{Options as UndoOptions, UndoManager};
 use yrs::{Any, GetString, Map, Origin, ReadTxn, Text, TextRef, Transact};
@@ -49,6 +49,8 @@ struct Inner {
 pub struct Note {
     log: Arc<CrdtLog>,
     hook: Option<SaveHook>,
+    /// Set for notes the apps open, which save versions (ORG-12).
+    history: OnceLock<Arc<crate::history::History>>,
     inner: Mutex<Inner>,
 }
 
@@ -148,6 +150,7 @@ impl Note {
         Ok(Note {
             log,
             hook,
+            history: OnceLock::new(),
             inner: Mutex::new(Inner {
                 relative_path,
                 path,
@@ -219,7 +222,12 @@ impl Note {
         Ok(())
     }
 
+    pub(crate) fn set_history(&self, history: Arc<crate::history::History>) {
+        let _ = self.history.set(history);
+    }
+
     fn replace_locked(
+        &self,
         inner: &mut Inner,
         start: u32,
         len: u32,
@@ -229,6 +237,19 @@ impl Note {
         Self::check_range(inner, start, len)?;
         if len == 0 && text.is_empty() {
             return Ok(());
+        }
+        // A large paste or delete keeps the text from before as a version.
+        if origin == crate::crdt::origin::LOCAL_UI
+            && (len as usize > crate::history::LARGE_CHANGE
+                || text.chars().count() > crate::history::LARGE_CHANGE)
+            && let Some(history) = self.history.get()
+        {
+            let before = inner.body.get_string(&inner.state.doc.transact());
+            let _ = history.checkpoint(
+                &inner.state.doc_id,
+                &before,
+                crate::history::VersionReason::BeforeChange,
+            );
         }
         {
             let mut txn = inner.state.doc.transact_mut_with(origin);
@@ -245,18 +266,18 @@ impl Note {
 
     /// Inserts text at a UTF-16 offset. One undo step.
     pub fn insert(&self, index: u32, text: &str) -> Result<()> {
-        Self::replace_locked(&mut self.lock(), index, 0, text, origin::LOCAL_UI)
+        self.replace_locked(&mut self.lock(), index, 0, text, origin::LOCAL_UI)
     }
 
     /// Deletes `len` UTF-16 code units starting at `index`. One undo step.
     pub fn delete(&self, index: u32, len: u32) -> Result<()> {
-        Self::replace_locked(&mut self.lock(), index, len, "", origin::LOCAL_UI)
+        self.replace_locked(&mut self.lock(), index, len, "", origin::LOCAL_UI)
     }
 
     /// Replaces `len` UTF-16 code units at `start` with `text`, like an edit
     /// in a text view. One undo step.
     pub fn replace(&self, start: u32, len: u32, text: &str) -> Result<()> {
-        Self::replace_locked(&mut self.lock(), start, len, text, origin::LOCAL_UI)
+        self.replace_locked(&mut self.lock(), start, len, text, origin::LOCAL_UI)
     }
 
     /// Replaces the whole text. Only the changed middle part is edited, so
@@ -270,7 +291,7 @@ impl Note {
         let old = inner.body.get_string(&inner.state.doc.transact());
         let (start, len, insert) = diff_utf16(&old, text);
         // The range comes from the text itself, so it is always valid.
-        let _ = Self::replace_locked(&mut inner, start, len, insert, origin);
+        let _ = self.replace_locked(&mut inner, start, len, insert, origin);
     }
 
     /// Applies several replacements (UTF-16 start, length, new text, all
@@ -331,7 +352,7 @@ impl Note {
     /// Writes new changes to this device's log, then rewrites the `.md` file
     /// atomically if its content changed.
     pub fn save(&self) -> Result<()> {
-        let (rel, text) = {
+        let (rel, text, doc_id) = {
             let inner = self.lock();
             inner.state.flush(&self.log)?;
             let text = inner.body.get_string(&inner.state.doc.transact());
@@ -340,10 +361,18 @@ impl Note {
             }
             write_if_changed(&inner.path, text.as_bytes())?;
             self.log.wrote_file(&inner.path, text.as_bytes());
-            (inner.relative_path.clone(), text)
+            (
+                inner.relative_path.clone(),
+                text,
+                inner.state.doc_id.clone(),
+            )
         };
         if let Some(hook) = &self.hook {
             hook(&rel, &text);
+        }
+        if let Some(history) = self.history.get() {
+            // A version that can't be saved must not fail the save.
+            let _ = history.saved(&doc_id, &text);
         }
         Ok(())
     }
