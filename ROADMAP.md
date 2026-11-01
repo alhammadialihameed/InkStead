@@ -160,8 +160,21 @@ panel is read-only.
   pens and strokes in progress in notebooks. Tested in the core with two people typing into the same note at once
   through a real server, and on two iPad simulators against a local server (invite, join with the code, typing at
   the same time, cursors). Android compiles and passes its unit tests; HarmonyOS builds; neither has run on a
-  device. Still to do: LAN between people, a shared item shown in the original library (mount), author colors,
-  "Follow", and other people's carets in Markdown on HarmonyOS (its editor gives no caret positions before API 14).
+  device. Also built, on iPad, Android and HarmonyOS:
+  - LAN between people: members of a shared library find each other on the network and keep editing, and see each
+    other's cursors and pens, without the server; a reader's changes stay with the reader. Tested in the core with
+    three people over a fake LAN after the server stopped. Joining still goes through the server (a LAN-only
+    invite needs a membership log kept by the devices, not built).
+  - Mounts: a shared item shown in a folder of a library. Sharing leaves one where the item was; "Show in My
+    library" puts a library shared with you there. Mounts follow folder renames and go to one's other devices.
+  - Author colors: "Show authors" colors each person's text and strokes, attributed from signed envelopes, never
+    from the server. HarmonyOS lists who wrote which lines instead of coloring the text (its editor can't yet).
+  - Follow: your screen shows the page and the part of it the other person sees, and the leader sees who follows
+    them. HarmonyOS notes follow by moving the caret; it reports no place of its own.
+  Clicked through on an iPad simulator against a local server with a test person from the core (Follow, Show
+  authors, a mount); Android passes its unit tests and HarmonyOS its hypium tests, neither ran on a device.
+  Still to do: other people's carets in Markdown on HarmonyOS (its editor gives no caret positions before API 14),
+  joining over the LAN alone, and trying these on devices.
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
 ## M9: Polish for 1.0
