@@ -49,6 +49,7 @@ import { libraryHasLooks } from '../looks/LooksBridge';
 import { folderColorHex, looksMenuFor, showsCover, withAlpha } from '../looks/LooksModel';
 import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
 import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
+import { shownName, shownNameText } from '../encryption/AppLockView';
 
 const UNDO_MS = 10000;
 /** Width of a tile in the Pinned section on the library home (M9). */
@@ -625,9 +626,15 @@ export struct LibraryView {
             .height('100%')
             .justifyContent(FlexAlign.Center)
           } else if (item.kind === 'notebook' && item.encrypted === true) {
-            // No cover or page preview for an encrypted notebook: a plain cover colour with a lock.
+            // No cover or page preview for an encrypted notebook: a plain cover colour with a lock,
+            // a shield lock for a locked notebook (PAG-25).
             Column() {
-              InkIcon({ path: IconPaths.lock, color: this.c().onAccentContainer, iconSize: 32 })
+              InkIcon({
+                path: item.locked === true ? IconPaths.lockShield : IconPaths.lock,
+                color: this.c().onAccentContainer,
+                iconSize: 32
+              })
+                .accessibilityText(item.locked === true ? $r('app.string.applock_locked_notebook') : $r('app.string.enc_encrypted'))
             }
             .width('100%')
             .height('100%')
@@ -687,7 +694,7 @@ export struct LibraryView {
             .margin({ top: 2 })
             .accessibilityText($r('app.string.enc_encrypted'))
         }
-        Text(item.name)
+        Text(shownName(item))
           .fontSize(TypeSize.subhead)
           .fontWeight(FontWeights.headline)
           .fontFamily(ReadingFont.family(FontWeights.headline, false))
@@ -704,7 +711,7 @@ export struct LibraryView {
     .alignItems(HorizontalAlign.Start)
     .onClick(() => this.onOpenItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
-    .accessibilityText(item.name)
+    .accessibilityText(shownNameText(getContext(this), item))
     .id(`item-${item.path}`)
   }
 
@@ -744,7 +751,7 @@ export struct LibraryView {
       ItemGlyph({ item: item, fallback: this.c().onSurfaceMuted })
       Column() {
         Row({ space: Spacing.s1 }) {
-          Text(item.name)
+          Text(shownName(item))
             .fontSize(TypeSize.body)
             .fontColor(this.c().onSurface)
             .maxLines(1)
@@ -793,8 +800,11 @@ export struct LibraryView {
     Menu() {
       MenuItem({ content: $r('app.string.open') })
         .onClick(() => this.onOpenItem(item))
-      MenuItem({ content: $r('app.string.rename') })
-        .onClick(() => this.startPrompt('rename', item.path, item.name))
+      // A hidden title isn't shown in the rename field either (PAG-25).
+      if (item.titleHidden !== true) {
+        MenuItem({ content: $r('app.string.rename') })
+          .onClick(() => this.startPrompt('rename', item.path, item.name))
+      }
       MenuItem({ content: $r('app.string.move_to_ellipsis') })
         .onClick(() => this.startMove(item))
       if (this.looksAvailable) {

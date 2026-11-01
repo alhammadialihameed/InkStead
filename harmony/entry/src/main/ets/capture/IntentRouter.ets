@@ -92,6 +92,13 @@ export class IntentRouter {
   }
 }
 
+/** The same intent as a typed note: while locked a capture is always a blank Markdown note (UI-26). */
+export function asTypedCapture(raw: string): string {
+  const i = decodeIntent(raw);
+  i.kind = 'note';
+  return encodeIntent(i);
+}
+
 /** Where the UI goes for an intent: an item to open, or a place. */
 export class IntentOutcome {
   item: LibraryItem | undefined = undefined;

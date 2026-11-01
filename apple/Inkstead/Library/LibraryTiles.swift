@@ -135,7 +135,7 @@ struct EntryTile: View {
             }
             .padding(.bottom, Tokens.Spacing.s1)
 
-            Text(entry.name)
+            Text(verbatim: entry.shownName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(wrappingAtLargeSizes: 2)
@@ -166,7 +166,7 @@ private struct NoteCard: View {
             )
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    Text(entry.name)
+                    Text(verbatim: entry.shownName)
                         .font(.reading(.subheadline, weight: .semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(2)
@@ -284,7 +284,7 @@ struct EntryRow: View {
             .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tokens.Spacing.s1) {
-                    Text(entry.name)
+                    Text(verbatim: entry.shownName)
                         .font(.body)
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
@@ -360,7 +360,7 @@ struct RecentTile: View {
             .frame(width: 44, height: 58)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tokens.Spacing.s1) {
-                    Text(entry.name)
+                    Text(verbatim: entry.shownName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)

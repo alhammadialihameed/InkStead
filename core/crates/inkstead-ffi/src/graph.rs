@@ -53,6 +53,8 @@ pub struct GraphNode {
     pub encrypted: bool,
     /// Encrypted and locked: its links are not shown.
     pub locked: bool,
+    /// A locked notebook whose title is hidden: show "Locked notebook".
+    pub title_hidden: bool,
     /// Edges at this node.
     pub links: u32,
     /// The note is at (0, 0); about one point per unit.
@@ -100,6 +102,7 @@ impl From<core::LocalGraph> for LocalGraph {
                     depth: n.depth,
                     encrypted: n.encrypted,
                     locked: n.locked,
+                    title_hidden: n.title_hidden,
                     links: n.links,
                     x: n.x,
                     y: n.y,

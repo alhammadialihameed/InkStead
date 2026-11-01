@@ -539,8 +539,10 @@ impl Library {
         }
         let rows = self.with_index(|index| index.search(&q, limit))?;
         let terms = q.highlight_terms();
+        let hidden = self.hidden_title_paths();
         Ok(rows
             .into_iter()
+            .filter(|(row, _)| !hidden.contains(&row.path))
             .map(|(row, body)| {
                 let (snippet, line) = match &body {
                     Some(body) => snippet(body, &terms),
@@ -570,10 +572,13 @@ impl Library {
             .enumerate()
             .map(|(i, (p, _))| (p, i))
             .collect();
+        // A hidden title isn't found by its name either.
+        let hidden = self.hidden_title_paths();
         let mut scored: Vec<(i64, NameEntry)> = self.with_index(|index| {
             Ok(index
                 .names()?
                 .iter()
+                .filter(|e| !hidden.contains(&e.row.path))
                 .filter_map(|e| {
                     let s = fuzzy_score(&q, &e.folded)?;
                     let bonus = recents

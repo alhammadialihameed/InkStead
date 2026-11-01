@@ -36,6 +36,8 @@ data class GraphNode(
     /** The note is at (0, 0); about one dp per unit. */
     val x: Float,
     val y: Float,
+    /** A locked notebook whose title is hidden: show "Locked notebook" instead of [title]. */
+    val titleHidden: Boolean = false,
 )
 
 /** A link between [from] and [to], indexes into [NoteGraph.nodes]. */

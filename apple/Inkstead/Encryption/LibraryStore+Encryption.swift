@@ -81,6 +81,15 @@ enum EncryptionMenu: Equatable {
 }
 
 extension LibraryStore {
+    /// A tab's title: "Locked notebook" while the core hides the title of
+    /// that locked notebook (PAG-25).
+    func tabTitle(_ tab: OpenTab) -> String {
+        _ = revision
+        guard case .notebook = tab.item, encryption.lockedNotebooks.contains(tab.path),
+              let entry = try? backend?.item(tab.path), entry.titleHidden else { return tab.title }
+        return entry.shownName
+    }
+
     func refreshEncryption() {
         guard let backend else { return }
         let wasUnlocked = encryption.isUnlocked

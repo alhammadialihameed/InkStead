@@ -69,6 +69,10 @@ private class NativeLocks(private val lib: InkLibrary) : LockedNotebookService {
     override fun removeLock(path: String): LibraryItem = mapped { lib.removeNotebookLock(path).toApp() }
 
     override fun lockAll() = mapped { lib.lockNotebooks() }
+
+    override fun showsTitles(): Boolean = mapped { lib.lockedTitlesShown() }
+
+    override fun setShowTitles(show: Boolean) = mapped { lib.showLockedTitles(show) }
 }
 
 private inline fun <T> mapped(block: () -> T): T =

@@ -60,6 +60,8 @@ protocol LockedNotebookBackend: AnyObject {
     func removeNotebookLock(_ path: String) throws -> LibraryEntry
     /// "Lock now": closes every open locked notebook.
     func lockNotebooks() throws
+    /// Whether titles of locked notebooks show while they may not open (synced).
+    func setShowLockedTitles(_ show: Bool) throws
 }
 
 enum AppLockRules {

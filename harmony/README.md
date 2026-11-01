@@ -767,13 +767,19 @@ fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
 - App lock: `EntryAbility` starts it and passes the background and foreground; Index lays the lock
   screen over everything and closes its own sheets when it locks. `setWindowPrivacyMode(true)` while
   the lock is on or a locked notebook is open.
+- Quick capture while locked: with the switch on, a capture (service card, shortcut, link) makes a
+  typed note and Index shows only its editor over the lock screen; Back goes to the lock screen, and
+  the system prompt is taken away while it shows. With the switch off, and for any other launch, the
+  intent waits and runs after unlocking (`lockedIntent` in `AppLockModel.ets`).
 - Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
-  More menu; Index and TabPane ask `notebookAccess` before opening, and a tab whose lock came back
-  closes (or shows Unlock when it is restored). The stub (`core/StubEncryption.ets`) follows the
-  core's rules.
+  More menu, a shield lock on the tile; Index and TabPane ask `notebookAccess` before opening, and a
+  tab whose lock came back closes (or shows a shield and Unlock when it is restored). While the core
+  sets `titleHidden`, the library, Recent, Pinned, the quick switcher, tabs and the graph say "Locked
+  notebook" (`shownName` in `AppLockView.ets`) and the menu has no Rename; Settings › Encrypted notes
+  has "Show titles of locked notebooks" (synced, off). The stub (`core/StubEncryption.ets`) follows
+  the core's rules.
 - Strings: `resources/{base,nl,ar}/element/string_applock.json`.
-- Tests: the AppLockModel and StubLockedNotebooks suites.
+- Tests: the AppLockModel and StubLockedNotebooks suites (rules, captures while locked, hidden titles).
 - Builds and passes the hypium tests; not run on a device yet (the phone and tablet emulator images
-  are China-only). Not checked: the system prompt and the privacy mode in the task view. Quick capture
-  while locked is not offered yet: a capture opens under the lock screen and shows after unlocking,
-  whatever the switch says.
+  are China-only). Not checked: the system prompt, cancelling it for a capture, and the privacy mode
+  in the task view.

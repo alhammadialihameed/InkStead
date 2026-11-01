@@ -3,6 +3,7 @@
 package org.inkstead.app.graph
 
 import org.inkstead.app.core.NativeLibrary
+import org.inkstead.app.core.hidesTitle
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.GraphNodeKind as FfiGraphNodeKind
@@ -42,6 +43,7 @@ object NativeGraph : GraphFactory {
                         depth = it.depth.toInt(),
                         encrypted = it.encrypted,
                         locked = it.locked,
+                        titleHidden = it.hidesTitle(),
                         links = it.links.toInt(),
                         x = it.x,
                         y = it.y,

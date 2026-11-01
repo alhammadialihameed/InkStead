@@ -466,11 +466,18 @@ adapts the bindings and is compiled only when they have `appLockParse`, `noteboo
 - Quick capture: `QuickCaptureActivity` works as before while locked; with "Quick capture while locked"
   off it hands over to Inkstead's lock screen instead.
 - Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
-  More menu. `EncryptionModel` asks the system (`SystemCheck`) before a locked notebook opens, or for
-  the password while the library is locked, and the app frame closes a locked notebook's tab when its
-  grant ends, also tabs restored at launch.
-- Tests: `AppLockTest` (rules, controller, menu, the model's flows on the stub). Clicked through on
-  the tablet emulator (Android 16) with the real core and a screen lock PIN.
+  More menu, a shield lock on the tile with "Locked notebook" for TalkBack. `EncryptionModel` asks the
+  system (`SystemCheck`) before a locked notebook opens, or for the password while the library is
+  locked, and the app frame closes a locked notebook's tab when its grant ends, also tabs restored at
+  launch.
+- Hidden titles: while the core sets `titleHidden`, the library, Recent, Pinned, the quick switcher, the
+  move sheet and the graph say "Locked notebook" (`shownName` in `ui/LibraryComponents.kt`) and the
+  menu has no Rename. Settings › Encrypted notes has "Show titles of locked notebooks" (synced, off).
+  `src/nativelockedtitles/kotlin/NativeLockedTitles` reads the fields and compiles only when the
+  bindings have `setShowLockedTitles`; `src/nativenolockedtitles` stands in otherwise. The stub hides
+  titles the same way (`StubLockedTitles`).
+- Tests: `AppLockTest` (rules, controller, menu, the model's flows and hidden titles on the stub).
+  Clicked through on the tablet emulator (Android 16) with the real core and a screen lock PIN.
 
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 

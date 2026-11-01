@@ -95,6 +95,7 @@ fun GraphPanel(
     var graph by remember { mutableStateOf<NoteGraph?>(null) }
     var view by remember { mutableStateOf(ViewState()) }
     val scope = rememberCoroutineScope()
+    val lockedNotebook = stringResource(R.string.applock_locked_notebook)
     LaunchedEffect(Unit) {
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
@@ -102,6 +103,7 @@ fun GraphPanel(
     LaunchedEffect(path, repository.revision, current) {
         if (current == null) return@LaunchedEffect
         val next = runCatching { repository.io { api.localGraph(path, current) } }.getOrDefault(NoteGraph())
+            .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
     }

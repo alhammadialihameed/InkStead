@@ -1427,6 +1427,29 @@
         }
       }
     },
+    "Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند الإيقاف: يظهر الدفتر المقفل باسم «دفتر مقفل» في المكتبة والأخيرة والبحث وعلامات التبويب والرسم البياني حتى يُفتح. ينطبق هذا على كل أجهزتك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten."
+          }
+        }
+      }
+    },
     "On" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1860,6 +1883,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stel in Instellingen een toegangscode in voor deze iPad om de app-vergrendeling te gebruiken."
+          }
+        }
+      }
+    },
+    "Show titles of locked notebooks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار عناوين الدفاتر المقفلة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show titles of locked notebooks"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titels van vergrendelde notitieboeken tonen"
           }
         }
       }

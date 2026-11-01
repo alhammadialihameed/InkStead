@@ -40,6 +40,12 @@ struct LibraryEntry: Identifiable, Hashable {
     /// M9: a locked notebook (PAG-25), encrypted too. Opening it asks for
     /// Face ID or the passcode; see `LibraryStore.open`.
     var locked = false
+    /// M9: a locked notebook that may not open now, while titles of locked
+    /// notebooks are hidden (the core decides): show `shownName`.
+    var titleHidden = false
+
+    /// The name to show: "Locked notebook" while the title is hidden.
+    var shownName: String { titleHidden ? EL.tr("Locked notebook") : name }
 
     var id: String { path }
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedMs) / 1000) }

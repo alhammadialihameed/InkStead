@@ -99,6 +99,18 @@
     {
       "name": "applock_toast_removed",
       "value": "Lock removed"
+    },
+    {
+      "name": "applock_locked_notebook",
+      "value": "Locked notebook"
+    },
+    {
+      "name": "applock_show_titles",
+      "value": "Show titles of locked notebooks"
+    },
+    {
+      "name": "applock_show_titles_footer",
+      "value": "Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices."
     }
   ]
 }

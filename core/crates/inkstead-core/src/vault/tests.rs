@@ -935,3 +935,89 @@ fn search_and_the_quick_switcher_never_see_inside_a_locked_notebook() {
     assert!(!readable_anywhere(d._data.path(), INK_SECRET));
     assert!(d.lib.notebook_cover("Private/Lab.ink", 200).is_none());
 }
+
+/// A library with the locked notebook `Private/Lab.ink`, closed again,
+/// and a note `Index` that links to it.
+fn with_closed_notebook() -> (Device, tempfile::TempDir) {
+    let (d, _, _) = with_notebook();
+    let cache = tempfile::tempdir().unwrap();
+    d.lib.attach_index(cache.path()).unwrap();
+    let index = d.lib.create_note("", "Index").unwrap();
+    let note = d.lib.open_note(&index.path).unwrap();
+    note.set_text("See [[Private/Lab.ink]].\n");
+    note.save().unwrap();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_notebook("Private/Lab.ink").unwrap();
+    d.lib.mark_opened("Private/Lab.ink").unwrap();
+    d.lib.lock_notebooks().unwrap();
+    d.lib.reindex().unwrap();
+    (d, cache)
+}
+
+#[test]
+fn a_closed_locked_notebook_hides_its_title_until_it_opens() {
+    let (d, _cache) = with_closed_notebook();
+    let path = "Private/Lab.ink";
+    let item = d.lib.item(path).unwrap();
+    assert!(item.locked && item.title_hidden);
+    let listed = d.lib.list_folder("Private", Default::default()).unwrap();
+    assert!(listed.iter().any(|i| i.path == path && i.title_hidden));
+    let recent = d.lib.recent(10).unwrap();
+    assert!(recent.iter().any(|i| i.path == path && i.title_hidden));
+    assert!(d.lib.quick_switch("", 10).unwrap()[0].title_hidden);
+    // Typing its name doesn't find it either: that would tell the title.
+    assert!(d.lib.quick_switch("Lab", 10).unwrap().is_empty());
+    // `Index` names it in its own text, which shows as it is.
+    let hits = d.lib.search("Lab", 10).unwrap();
+    assert!(hits.iter().all(|h| h.path == "Index.md"));
+    assert!(!d.lib.encryption_status().unwrap().show_locked_titles);
+
+    d.lib.grant_notebook(path).unwrap();
+    assert!(!d.lib.item(path).unwrap().title_hidden);
+    assert_eq!(d.lib.quick_switch("Lab", 10).unwrap().len(), 1);
+    d.lib.lock_notebooks().unwrap();
+    assert!(d.lib.item(path).unwrap().title_hidden);
+    // A plain notebook or an encrypted note never hides its name.
+    assert!(!d.lib.item("Index.md").unwrap().title_hidden);
+}
+
+#[test]
+fn the_graph_names_a_closed_locked_notebook_only_when_titles_show() {
+    let (d, _cache) = with_closed_notebook();
+    let node = |d: &Device| {
+        d.lib
+            .local_graph("Index.md", &Default::default())
+            .unwrap()
+            .nodes
+            .into_iter()
+            .find(|n| n.path == "Private/Lab.ink")
+            .unwrap()
+    };
+    let hidden = node(&d);
+    assert!(hidden.locked && hidden.title_hidden);
+    d.lib.set_show_locked_titles(true).unwrap();
+    let shown = node(&d);
+    assert!(shown.locked && !shown.title_hidden);
+}
+
+#[test]
+fn showing_the_titles_is_a_synced_setting_left_out_by_default() {
+    let (a, _, _) = with_notebook();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    let path = "Private/Lab.ink";
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.lock_notebook(path).unwrap();
+    sync(&a.lib, &b.lib);
+    let raw = a.lib.setting(super::SETTING).unwrap().unwrap();
+    assert!(!raw.contains("showLockedTitles"));
+    // Open here, so its title shows; closed on the other device.
+    assert!(!a.lib.item(path).unwrap().title_hidden);
+    assert!(b.lib.item(path).unwrap().title_hidden);
+
+    a.lib.set_show_locked_titles(true).unwrap();
+    assert!(a.lib.encryption_status().unwrap().show_locked_titles);
+    sync(&a.lib, &b.lib);
+    assert!(!b.lib.item(path).unwrap().title_hidden);
+    assert!(b.lib.item(path).unwrap().locked);
+}

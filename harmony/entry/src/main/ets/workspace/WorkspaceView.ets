@@ -41,11 +41,14 @@ export class TabChip {
   path: string;
   name: string;
   icon: string;
+  /** M9: a closed locked notebook whose title is hidden: the chip says "Locked notebook". */
+  hidden: boolean;
 
-  constructor(path: string, name: string, icon: string) {
+  constructor(path: string, name: string, icon: string, hidden: boolean = false) {
     this.path = path;
     this.name = name;
     this.icon = icon;
+    this.hidden = hidden;
   }
 }
 
@@ -71,7 +74,7 @@ function chipOf(api: LibraryApi, path: string): TabChip {
   const item: LibraryItem | undefined = api.find(path);
   const kind = item === undefined ? 'file' : item.kind;
   const icon = kind === 'file' && isDocPath(path) ? IconPaths.reading : iconForKind(kind);
-  return new TabChip(path, item === undefined ? tabName(path) : tabName(item.path), icon);
+  return new TabChip(path, item === undefined ? tabName(path) : tabName(item.path), icon, item?.titleHidden === true);
 }
 
 /**
@@ -218,7 +221,7 @@ export struct WorkspaceView {
         color: i === this.workspace.active ? this.c().onAccentContainer : this.c().onSurfaceMuted,
         iconSize: 16
       })
-      Text(chip.name)
+      Text(this.label(chip))
         .fontSize(TypeSize.footnote)
         .fontWeight(i === this.workspace.active ? FontWeights.title : FontWeights.callout)
         .fontColor(i === this.workspace.active ? this.c().onAccentContainer : this.c().onSurface)
@@ -242,7 +245,7 @@ export struct WorkspaceView {
       // A 48 vp touch target around the smaller visual (design/accessibility.md).
       .responseRegion({ x: -12, y: -12, width: 48, height: 48 })
       .backgroundColor(Color.Transparent)
-      .accessibilityText($r('app.string.tabs_close_named', chip.name))
+      .accessibilityText($r('app.string.tabs_close_named', this.label(chip)))
       .id(`tabClose-${i}`)
       .onClick(() => this.change(closeTab(this.workspace, i)))
     }
@@ -258,7 +261,7 @@ export struct WorkspaceView {
     .onClick(() => this.change(activateTab(this.workspace, i)))
     .bindContextMenu(this.tabMenu(i), ResponseType.LongPress)
     .bindContextMenu(this.tabMenu(i), ResponseType.RightClick)
-    .accessibilityText(chip.name)
+    .accessibilityText(this.label(chip))
     .id(`tab-${i}`)
   }
 
@@ -474,7 +477,19 @@ export struct WorkspaceView {
   }
 
   private chipName(index: number): string {
-    return index >= 0 && index < this.chips.length ? this.chips[index].name : '';
+    return index >= 0 && index < this.chips.length ? this.label(this.chips[index]) : '';
+  }
+
+  /** A chip's name, or "Locked notebook" while the core hides that notebook's title (PAG-25). */
+  private label(chip: TabChip): string {
+    if (!chip.hidden) {
+      return chip.name;
+    }
+    try {
+      return getContext(this).resourceManager.getStringSync($r('app.string.applock_locked_notebook').id);
+    } catch (e) {
+      return '';
+    }
   }
 
   private paneKeys(index: number): string[] {

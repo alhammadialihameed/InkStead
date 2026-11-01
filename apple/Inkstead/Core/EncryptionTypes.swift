@@ -23,6 +23,8 @@ struct EncryptionInfo: Equatable {
     var encryptedNotebooks: [String] = []
     /// M9: the locked notebooks, also in `encryptedNotebooks`.
     var lockedNotebooks: [String] = []
+    /// M9: titles of locked notebooks show while they may not open (synced; off by default).
+    var showLockedTitles = false
 
     static let off = EncryptionInfo()
 }

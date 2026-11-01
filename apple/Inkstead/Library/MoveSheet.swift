@@ -65,7 +65,7 @@ struct MoveSheet: View {
                 }
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search folders"))
-            .navigationTitle(Text("Move \(entry.name)"))
+            .navigationTitle(Text("Move \(entry.shownName)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

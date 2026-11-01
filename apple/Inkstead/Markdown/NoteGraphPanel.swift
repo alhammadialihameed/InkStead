@@ -300,7 +300,7 @@ struct NoteGraphPanel: View {
                 nodeShape(node, radius: r)
                     .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
                 if showLabel {
-                    Text(verbatim: node.title)
+                    Text(verbatim: node.shownTitle)
                         .font(node.depth == 0 ? .caption.weight(.semibold) : .caption2)
                         .foregroundStyle(node.kind == .missing ? colors.onSurfaceMuted : colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
@@ -313,7 +313,7 @@ struct NoteGraphPanel: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Text(verbatim: node.title)
+            Text(verbatim: node.shownTitle)
             Text(node.links == 1 ? "1 link" : "\(node.links) links")
             Button {
                 onOpen(node)
@@ -322,7 +322,7 @@ struct NoteGraphPanel: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: node.title))
+        .accessibilityLabel(Text(verbatim: node.shownTitle))
         .accessibilityValue(accessibilityValue(node))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(node.depth == 0 ? "graph.center" : "graph.node")

@@ -113,6 +113,8 @@ export class IconPaths {
   static readonly flag: string = 'M 6 20.5 L 6 3.5 M 6 4 L 16 4 L 14 8 L 16 12 L 6 12';
   // stand-in
   static readonly skipForward: string = 'M 20 12 C 20 7.582 16.418 4 12 4 C 7.582 4 4 7.582 4 12 C 4 16.418 7.582 20 12 20 M 20 4 L 20 9 M 20 8 L 15 8';
+  // design/icons/lock-shield.svg: a locked notebook (PAG-25)
+  static readonly lockShield: string = 'M 12 3.25 L 19 6 L 19 11.5 C 19 15.7 16.1 19.1 12 20.75 C 7.9 19.1 5 15.7 5 11.5 L 5 6 Z M 9.5 12 L 14.5 12 L 14.5 16 L 9.5 16 Z M 10.5 12 L 10.5 10.75 C 10.5 9.92 11.17 9.25 12 9.25 C 12.83 9.25 13.5 9.92 13.5 10.75 L 13.5 12';
   static readonly lock: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 8 C 8.5 6.067 10.067 4.5 12 4.5 C 13.933 4.5 15.5 6.067 15.5 8 L 15.5 10.5';
   // stand-in: design/icons/lock.svg with the shackle open
   static readonly lockOpen: string = 'M 6.5 10.5 L 17.5 10.5 L 17.5 19.5 L 6.5 19.5 Z M 8.5 10.5 L 8.5 6.5 C 8.5 4.567 10.067 3 12 3 C 13.933 3 15.5 4.567 15.5 6.5 L 15.5 7';

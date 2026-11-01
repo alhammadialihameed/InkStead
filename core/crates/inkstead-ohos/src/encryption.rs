@@ -30,6 +30,8 @@ pub struct EncryptionStatus {
     pub encrypted_folders: Vec<String>,
     pub encrypted_notebooks: Vec<String>,
     pub locked_notebooks: Vec<String>,
+    /// M9: titles of locked notebooks show while they may not open.
+    pub show_locked_titles: bool,
 }
 
 impl From<core::EncryptionStatus> for EncryptionStatus {
@@ -43,6 +45,7 @@ impl From<core::EncryptionStatus> for EncryptionStatus {
             encrypted_folders: s.encrypted_folders,
             encrypted_notebooks: s.encrypted_notebooks,
             locked_notebooks: s.locked_notebooks,
+            show_locked_titles: s.show_locked_titles,
         }
     }
 }
@@ -129,6 +132,11 @@ impl InkLibrary {
         self.inner
             .set_encryption_auto_lock(minutes)
             .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn set_show_locked_titles(&self, show: bool) -> Result<()> {
+        self.inner.set_show_locked_titles(show).map_err(to_js_error)
     }
 
     #[napi]

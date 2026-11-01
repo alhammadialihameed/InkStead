@@ -41,6 +41,11 @@ data class LibraryItem(
     val cover: String? = null,
     /** M9: pinned to the top of its folder and to the home screen. */
     val pinned: Boolean = false,
+    /**
+     * M9: a locked notebook that may not open now, while titles of locked notebooks are hidden
+     * (the core decides, PAG-25): show "Locked notebook" instead of [name].
+     */
+    val titleHidden: Boolean = false,
 )
 
 enum class SortField { Name, Modified, Created, Size, Kind }

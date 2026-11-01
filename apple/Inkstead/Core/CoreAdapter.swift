@@ -335,7 +335,7 @@ extension LibraryEntry {
             modifiedMs: item.modifiedMs, createdMs: item.createdMs, size: item.size,
             childCount: Int(item.childCount), notebookID: item.notebookId, encrypted: item.encrypted,
             color: item.color, symbol: item.symbol, cover: item.cover, pinned: item.pinned,
-            locked: item.locked
+            locked: item.locked, titleHidden: item.titleHidden
         )
     }
 }

@@ -125,6 +125,25 @@ class AppLockTest {
     }
 
     @Test
+    fun aClosedLockedNotebookHidesItsTitleUntilItOpens() = runBlocking {
+        val book = lockedNotebook()
+        library.markOpened(book.path)
+        assertFalse(library.item(book.path).titleHidden)
+        model.lockNotebooksNow()
+        assertTrue(library.item(book.path).titleHidden)
+        assertTrue(library.recent(10).single { it.path == book.path }.titleHidden)
+        // Typing its name doesn't find it: that would give the title away.
+        assertTrue(library.quickSwitch("Diary", 10).none { it.path == book.path })
+        assertFalse(model.status.showLockedTitles)
+        model.setShowLockedTitles(true)
+        assertTrue(model.status.showLockedTitles)
+        assertFalse(library.item(book.path).titleHidden)
+        model.setShowLockedTitles(false)
+        assertTrue(model.open(book))
+        assertFalse(library.item(book.path).titleHidden)
+    }
+
+    @Test
     fun theLockedLibraryAsksForThePasswordAndThenOpensWithoutAnotherCheck() = runBlocking {
         val book = lockedNotebook()
         model.lockNow()

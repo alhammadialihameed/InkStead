@@ -8,9 +8,11 @@ import {
   closedTabs,
   defaultAppLock,
   lockActionFor,
+  lockedIntent,
   NotebookAccess,
   PlainAppLockRules
 } from '../main/ets/encryption/AppLockModel';
+import { asTypedCapture, decodeIntent } from '../main/ets/capture/IntentRouter';
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 function item(path: string, kind: ItemKind, locked: boolean): LibraryItem {
@@ -83,6 +85,18 @@ export default function appLockTest() {
       expect(accessOf('whatever')).assertEqual('open');
     });
 
+    it('capturesATypedNoteWhileLockedOrWaits', 0, () => {
+      expect(lockedIntent(false, false, 'reminder')).assertEqual('run');
+      expect(lockedIntent(true, true, 'note')).assertEqual('capture');
+      expect(lockedIntent(true, true, 'notebook')).assertEqual('capture');
+      expect(lockedIntent(true, false, 'note')).assertEqual('wait');
+      expect(lockedIntent(true, true, 'daily')).assertEqual('wait');
+      expect(lockedIntent(true, true, 'join')).assertEqual('wait');
+      const typed = decodeIntent(asTypedCapture('notebook||widget||1'));
+      expect(typed.kind).assertEqual('note');
+      expect(typed.value).assertEqual('widget');
+    });
+
     it('closesOnlyTheTabsOfClosedLockedNotebooks', 0, () => {
       const access = (p: string): NotebookAccess => p === 'A.ink' ? 'authenticate' : 'open';
       expect(closedTabs(['A.ink', 'B.ink', 'C.md'], ['A.ink', 'B.ink'], access).join(',')).assertEqual('A.ink');
@@ -114,6 +128,27 @@ export default function appLockTest() {
       const plain = await lib.removeNotebookLock(book.path);
       expect(plain.locked).assertFalse();
       expect(plain.encrypted).assertFalse();
+    });
+
+    it('hidesTheTitleOfAClosedLockedNotebook', 0, async () => {
+      const lib = new StubLibrary();
+      const book = lib.createNotebookIn('', 'Lab');
+      await lib.setUpEncryption('correct horse battery staple', false);
+      await lib.lockNotebook(book.path);
+      expect(lib.item(book.path).titleHidden === true).assertFalse();
+      lib.markOpened(book.path);
+      lib.lockNotebooks();
+      expect(lib.item(book.path).titleHidden === true).assertTrue();
+      expect(lib.recent(10).filter((i: LibraryItem) => i.path === book.path)[0].titleHidden === true).assertTrue();
+      // Typing its name doesn't find it: that would give the title away.
+      expect(lib.quickSwitch('Lab', 10).filter((i: LibraryItem) => i.path === book.path).length).assertEqual(0);
+      expect(lib.encryptionStatus().showLockedTitles === true).assertFalse();
+      lib.setShowLockedTitles(true);
+      expect(lib.encryptionStatus().showLockedTitles === true).assertTrue();
+      expect(lib.item(book.path).titleHidden === true).assertFalse();
+      lib.setShowLockedTitles(false);
+      lib.grantNotebook(book.path);
+      expect(lib.item(book.path).titleHidden === true).assertFalse();
     });
 
     it('keepsALockedNotebookLockedWhenItsFolderIsDecrypted', 0, async () => {

@@ -26,4 +26,6 @@
     <string name="applock_toast_locked">Notitieboek vergrendeld</string>
     <string name="applock_toast_removed">Vergrendeling verwijderd</string>
     <string name="applock_locked_notebook">Vergrendeld notitieboek</string>
+    <string name="applock_show_titles">Titels van vergrendelde notitieboeken tonen</string>
+    <string name="applock_show_titles_footer">Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten.</string>
 </resources>

@@ -153,7 +153,7 @@ struct WorkspaceScreen: View {
     private func floatingWindow(_ tab: OpenTab, in container: CGSize) -> some View {
         let frame = Self.clamped(floatFrame ?? Self.defaultFloatFrame(in: container), in: container)
         return WorkspaceFloatingWindow(
-            title: tab.title, symbol: tab.symbol,
+            title: store.tabTitle(tab), symbol: tab.symbol,
             onFront: { workspace.activate(tab.id) },
             onClose: workspace.closeFloating,
             onMove: { delta in
@@ -217,7 +217,7 @@ private struct WorkspaceTabEditor: View {
 
     var body: some View {
         if isClosed {
-            WorkspaceLockedTab(title: tab.title) { store.open(path: tab.path) }
+            WorkspaceLockedTab(title: store.tabTitle(tab)) { store.open(path: tab.path) }
         } else {
             content
         }
@@ -294,6 +294,7 @@ private struct WorkspaceTabStrip: View {
     let onClose: (UUID) -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(LibraryStore.self) private var store
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
@@ -330,7 +331,7 @@ private struct WorkspaceTabStrip: View {
         } else {
             Menu {
                 ForEach(workspace.tabs.filter { $0.id != workspace.activeID }) { tab in
-                    Button { workspace.openBeside(tab.id) } label: { Label(tab.title, systemImage: tab.symbol) }
+                    Button { workspace.openBeside(tab.id) } label: { Label(store.tabTitle(tab), systemImage: tab.symbol) }
                 }
                 Divider()
                 Button { onNew(true) } label: { Label(WSL.tr("Choose an item…"), systemImage: "magnifyingglass") }
@@ -356,7 +357,7 @@ private struct WorkspaceTabStrip: View {
                     Image(systemName: tab.symbol)
                         .font(.footnote)
                         .foregroundStyle(isActive ? colors.accent : colors.onSurfaceMuted)
-                    Text(verbatim: tab.title)
+                    Text(verbatim: store.tabTitle(tab))
                         .font(.subheadline.weight(isActive ? .semibold : .regular))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(1)

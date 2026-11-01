@@ -273,7 +273,7 @@ struct FolderLookSheet: View {
                     VStack(spacing: Tokens.Spacing.s2) {
                         FolderTileArt(entry: entry)
                             .frame(width: 120, height: 120)
-                        Text(verbatim: entry.name)
+                        Text(verbatim: entry.shownName)
                             .font(.headline)
                             .foregroundStyle(colors.onSurface)
                     }

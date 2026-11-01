@@ -24,6 +24,7 @@ import {
 import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
+import { shownName } from '../encryption/AppLockView';
 
 const DEBOUNCE_MS = 80;
 const SEARCH_LIMIT = 200;
@@ -458,7 +459,7 @@ export struct QuickSwitcher {
             ListItem() {
               Row({ space: Spacing.s3 }) {
                 InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted, iconSize: 20 })
-                Text(item.name)
+                Text(shownName(item))
                   .fontSize(TypeSize.body)
                   .fontColor(this.c().onSurface)
                   .maxLines(1)

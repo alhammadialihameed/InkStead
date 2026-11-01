@@ -109,6 +109,11 @@ interface LockedNotebookService {
 
     /** "Lock now": closes every open locked notebook. */
     fun lockAll()
+
+    /** Whether titles of locked notebooks show while they may not open (synced; off by default). */
+    fun showsTitles(): Boolean
+
+    fun setShowTitles(show: Boolean)
 }
 
 /** The app lock side of the core. */
@@ -180,8 +185,25 @@ object StubAppLock : AppLockSupport {
     class StubLocks(private val encryption: EncryptionService) : LockedNotebookService {
         private val locked = linkedSetOf<String>()
         private val granted = mutableSetOf<String>()
+        private var showTitles = false
 
-        private fun unlocked(): Boolean = encryption.status().unlocked.also { if (!it) granted.clear() }
+        /** The paths whose titles the stub's items hide, read without a lock by the stub tree. */
+        @Volatile private var hidden: Set<String> = emptySet()
+
+        init {
+            org.inkstead.app.library.StubLockedTitles.hidden = { path -> path in hidden }
+        }
+
+        private fun changed() {
+            hidden = if (showTitles) emptySet() else locked - granted
+        }
+
+        private fun unlocked(): Boolean = encryption.status().unlocked.also {
+            if (!it) {
+                granted.clear()
+                changed()
+            }
+        }
 
         override fun lockedPaths(): List<String> = synchronized(this) { locked.sorted() }
 
@@ -198,6 +220,7 @@ object StubAppLock : AppLockSupport {
             if (path !in locked) return@synchronized
             if (!unlocked()) throw EncryptionException(EncryptionFailure.Locked)
             granted += path
+            changed()
         }
 
         override fun lock(path: String): LibraryItem = synchronized(this) {
@@ -205,6 +228,7 @@ object StubAppLock : AppLockSupport {
             val item = encryption.encrypt(path)
             locked += path
             granted += path
+            changed()
             item
         }
 
@@ -212,9 +236,20 @@ object StubAppLock : AppLockSupport {
             if (path in locked && (!unlocked() || path !in granted)) throw EncryptionException(EncryptionFailure.Locked)
             locked -= path
             granted -= path
+            changed()
             encryption.decrypt(path)
         }
 
-        override fun lockAll() = synchronized(this) { granted.clear() }
+        override fun lockAll() = synchronized(this) {
+            granted.clear()
+            changed()
+        }
+
+        override fun showsTitles(): Boolean = synchronized(this) { showTitles }
+
+        override fun setShowTitles(show: Boolean) = synchronized(this) {
+            showTitles = show
+            changed()
+        }
     }
 }

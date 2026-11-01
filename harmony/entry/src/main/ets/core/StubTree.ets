@@ -268,6 +268,8 @@ class StubQuery {
 }
 
 export class StubTree {
+  /** M9: a closed locked notebook whose title is hidden; set by the stub's encryption. */
+  hidesTitle: (path: string) => boolean = (path: string): boolean => false;
   private nodes: Map<string, StubNode> = new Map();
   private trash: StubTrashed[] = [];
   private recents: string[] = [];
@@ -368,7 +370,8 @@ export class StubTree {
       symbol: node.symbol.length > 0 ? node.symbol : undefined,
       cover: node.cover.length > 0 ? node.cover : undefined,
       pinned: node.pinnedAt > 0,
-      locked: node.locked
+      locked: node.locked,
+      titleHidden: node.kind === 'notebook' && this.hidesTitle(node.path)
     };
   }
 
@@ -560,6 +563,10 @@ export class StubTree {
         return;
       }
       const item = this.toItem(n);
+      if (item.titleHidden === true) {
+        // As in the core: a hidden title isn't found by its name either.
+        return;
+      }
       const title = item.name.toLowerCase();
       const body = n.text.toLowerCase();
       const all = `${title}\n${body}`;
@@ -597,6 +604,9 @@ export class StubTree {
         return;
       }
       const item = this.toItem(n);
+      if (item.titleHidden === true) {
+        return;
+      }
       const score = fuzzyScore(item.name.toLowerCase(), q);
       if (score > 0) {
         const recentBonus = this.recents.indexOf(n.path) >= 0 ? 5 : 0;

@@ -124,4 +124,25 @@ final class AppLockTests: XCTestCase {
         let plain = try library.removeNotebookLock(book.path)
         XCTAssertFalse(plain.locked || plain.encrypted)
     }
+
+    func testAClosedLockedNotebookHidesItsTitleUntilItOpens() throws {
+        let library = StubLibraryBackend()
+        let book = try library.createNotebook(in: "", title: "Lab")
+        _ = try library.setUpEncryption(password: "correct horse battery", recoveryCode: false)
+        _ = try library.lockNotebook(book.path)
+        XCTAssertFalse(try library.item(book.path).titleHidden)
+        try library.lockNotebooks()
+        let hidden = try library.item(book.path)
+        XCTAssertTrue(hidden.titleHidden)
+        XCTAssertEqual(hidden.shownName, EL.tr("Locked notebook"))
+        // Typing its name doesn't find it: that would give the title away.
+        XCTAssertFalse(try library.quickSwitch("Lab", limit: 10).contains { $0.path == book.path })
+        XCTAssertFalse(library.encryptionInfo().showLockedTitles)
+        try library.setShowLockedTitles(true)
+        XCTAssertTrue(library.encryptionInfo().showLockedTitles)
+        XCTAssertFalse(try library.item(book.path).titleHidden)
+        try library.setShowLockedTitles(false)
+        try library.grantNotebook(book.path)
+        XCTAssertEqual(try library.item(book.path).shownName, "Lab")
+    }
 }

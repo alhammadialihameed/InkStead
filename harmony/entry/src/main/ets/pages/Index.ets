@@ -23,7 +23,7 @@ import { PairingPanel } from '../sync/SyncPanels';
 import { SyncSettingsView } from '../sync/SyncSettingsView';
 import { BackupCenter } from '../backup/BackupCenter';
 import { BackupSettingsView } from '../backup/BackupSettingsView';
-import { IntentOutcome, runIntent } from '../capture/IntentRouter';
+import { asTypedCapture, decodeIntent, IntentOutcome, runIntent } from '../capture/IntentRouter';
 import { dailyOnLaunch, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { Knowledge } from '../knowledge/KnowledgeCore';
 import { langOf } from '../knowledge/Dates';
@@ -33,6 +33,8 @@ import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
 import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
+import { lockedIntent } from '../encryption/AppLockModel';
+import { MarkdownEditor } from '../markdown/MarkdownEditor';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
@@ -78,6 +80,12 @@ struct Index {
   @State showAppLock: boolean = false;
   /** M9: the app lock's screen covers everything. */
   @State appLocked: boolean = false;
+  /** M9: the quick note shown alone over the lock screen ("Quick capture while locked"), or ''. */
+  @State lockedCapture: string = '';
+  /** M9: an intent that came while locked and waits for the unlock. */
+  private waitingIntent: string = '';
+  /** M9: the lock the quick note was made under; a later lock takes it away. */
+  private captureLock: number = -1;
   @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
@@ -165,6 +173,25 @@ struct Index {
       return;
     }
     this.intent = '';
+    // M9: while the app lock is up a capture shows only its new typed note, or waits (UI-26).
+    AppLockCenter.lockIfDue();
+    switch (lockedIntent(AppLockCenter.isLocked(), AppLockCenter.capturesWhileLocked(), decodeIntent(raw).kind)) {
+      case 'wait':
+        this.waitingIntent = raw;
+        return;
+      case 'capture': {
+        const captured: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, asTypedCapture(raw));
+        if (captured.item !== undefined) {
+          AppLockCenter.cancelCheck();
+          this.captureLock = AppLockCenter.lockGeneration();
+          this.lockedCapture = captured.item.path;
+          this.appLocked = true;
+        }
+        return;
+      }
+      default:
+        break;
+    }
     const out: IntentOutcome = runIntent(getContext(this) as common.UIAbilityContext, raw);
     this.showSettings = false;
     this.showSync = false;
@@ -386,9 +413,14 @@ struct Index {
         })
       }
 
-      // M9: the app lock over everything; touches and pen strokes stop here (UI-26).
+      // M9: the app lock over everything; touches and pen strokes stop here (UI-26). A quick
+      // capture while locked shows only its note's editor; Back goes to the lock screen.
       if (this.appLocked) {
-        AppLockScreen()
+        if (this.lockedCapture.length > 0) {
+          this.lockedCaptureEditor()
+        } else {
+          AppLockScreen()
+        }
       }
     }
     .width('100%')
@@ -398,10 +430,42 @@ struct Index {
   onAppLockState(): void {
     this.appLocked = AppLockCenter.isLocked();
     if (this.appLocked) {
-      // Sheets sit above the page; none stays open over the lock.
+      // Sheets sit above the page; none stays open over the lock. A quick note shown while
+      // locked goes too, as on iPad.
       this.shareSheet = false;
       this.showSwitcher = false;
+      if (AppLockCenter.lockGeneration() !== this.captureLock) {
+        this.lockedCapture = '';
+      }
+    } else {
+      this.lockedCapture = '';
+      if (this.waitingIntent.length > 0) {
+        // A capture (or link) that came while locked opens now.
+        this.intent = this.waitingIntent;
+        this.waitingIntent = '';
+      }
     }
+  }
+
+  /** The quick note of a capture while locked: its editor alone, no tabs and no library. */
+  @Builder
+  lockedCaptureEditor() {
+    Column() {
+      MarkdownEditor({
+        notePath: this.lockedCapture,
+        onClose: () => {
+          this.lockedCapture = '';
+        },
+        onRenamed: (path: string) => {
+          this.lockedCapture = path;
+        }
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(inkColors(this.colorMode).surface)
+    .hitTestBehavior(HitTestMode.Block)
+    .id('appLockCapture')
   }
 
   onShareSheet(): void {

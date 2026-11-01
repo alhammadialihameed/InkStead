@@ -227,6 +227,7 @@ impl Row {
             cover: None,
             pinned: false,
             locked: false,
+            title_hidden: false,
         }
     }
 }

@@ -97,6 +97,10 @@ pub struct LibraryItem {
     /// M9: a locked notebook (PAG-25); always `encrypted` too. Ask
     /// `Library::notebook_access` before opening it.
     pub locked: bool,
+    /// M9: a locked notebook that may not open now, while titles of locked
+    /// notebooks are hidden (the default): show "Locked notebook" instead
+    /// of `name`, here and wherever the item is named (Recent, tabs).
+    pub title_hidden: bool,
 }
 
 /// A note's name without `.md` or `.md.age`.
@@ -344,6 +348,7 @@ impl Library {
             cover: None,
             pinned: false,
             locked: false,
+            title_hidden: false,
         };
         self.fill_looks(&mut item);
         match kind {
@@ -378,6 +383,10 @@ impl Library {
                     .notebook_id
                     .as_deref()
                     .is_some_and(|nb| self.log().vault().is_locked_book(nb));
+                item.title_hidden = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|nb| self.log().vault().hides_title(nb));
                 item.size = dir_size(abs);
                 let mut newest = 0;
                 for entry in fs::read_dir(abs).at(abs)?.filter_map(|e| e.ok()) {

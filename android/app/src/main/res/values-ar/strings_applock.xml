@@ -26,4 +26,6 @@
     <string name="applock_toast_locked">تم قفل الدفتر</string>
     <string name="applock_toast_removed">تمت إزالة القفل</string>
     <string name="applock_locked_notebook">دفتر مقفل</string>
+    <string name="applock_show_titles">إظهار عناوين الدفاتر المقفلة</string>
+    <string name="applock_show_titles_footer">عند الإيقاف: يظهر الدفتر المقفل باسم «دفتر مقفل» في المكتبة والأخيرة والبحث وعلامات التبويب والرسم البياني حتى يُفتح. ينطبق هذا على كل أجهزتك.</string>
 </resources>

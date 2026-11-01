@@ -21,6 +21,8 @@ pub struct EncryptionStatus {
     pub encrypted_notebooks: Vec<String>,
     /// M9: the locked notebooks, also in `encrypted_notebooks`.
     pub locked_notebooks: Vec<String>,
+    /// M9: titles of locked notebooks show while they may not open.
+    pub show_locked_titles: bool,
 }
 
 impl From<core::EncryptionStatus> for EncryptionStatus {
@@ -34,6 +36,7 @@ impl From<core::EncryptionStatus> for EncryptionStatus {
             encrypted_folders: s.encrypted_folders,
             encrypted_notebooks: s.encrypted_notebooks,
             locked_notebooks: s.locked_notebooks,
+            show_locked_titles: s.show_locked_titles,
         }
     }
 }
@@ -104,6 +107,12 @@ impl InkLibrary {
 
     pub fn set_encryption_auto_lock(&self, minutes: u32) -> Result<(), InksteadError> {
         Ok(self.inner.set_encryption_auto_lock(minutes)?)
+    }
+
+    /// M9: whether titles of locked notebooks show while they may not open
+    /// (synced; off by default).
+    pub fn set_show_locked_titles(&self, show: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.set_show_locked_titles(show)?)
     }
 
     /// Saves and closes open encrypted notes, then drops the keys.

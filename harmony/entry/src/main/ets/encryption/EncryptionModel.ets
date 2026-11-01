@@ -150,6 +150,8 @@ export class EncryptionView {
   autoLockMinutes: number = DEFAULT_AUTO_LOCK;
   notes: string[] = [];
   folders: string[] = [];
+  /** M9: titles of locked notebooks show while they may not open (synced; off by default). */
+  showLockedTitles: boolean = false;
 
   static from(s: EncryptionStatus | null | undefined): EncryptionView {
     const v = new EncryptionView();
@@ -162,6 +164,7 @@ export class EncryptionView {
     v.autoLockMinutes = normAutoLock(s.autoLockMinutes);
     v.notes = Array.isArray(s.encryptedNotes) ? s.encryptedNotes.slice() : [];
     v.folders = Array.isArray(s.encryptedFolders) ? s.encryptedFolders.slice() : [];
+    v.showLockedTitles = s.showLockedTitles === true;
     return v;
   }
 
