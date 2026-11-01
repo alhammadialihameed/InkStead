@@ -93,6 +93,7 @@ import {
   leadInMs
 } from '../audio/AudioModel';
 import { formatDateTime, lastSegment } from '../common/Format';
+import { Announcer } from '../common/Accessibility';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -264,6 +265,7 @@ export struct NotebookEditor {
     const c = new EditorController(this.library, context.cacheDir);
     c.onStateChanged = () => this.syncState();
     c.onError = (message: string) => this.toast(message);
+    c.onSaved = () => Announcer.saved(getContext(this));
     this.controller = c;
     // Opened from a search hit (AUD-14): its page, or its recording once audio is ready.
     const jump = takeSearchJump(this.notebookPath);
@@ -1204,6 +1206,7 @@ export struct NotebookEditor {
           .onClick(() => {
             this.controller?.saveNow();
             AppLockCenter.lockNow();
+            Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_notebook_locked').id));
           })
           .id('lockNow')
       }

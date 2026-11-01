@@ -83,6 +83,7 @@ import { lineAt } from '../collab/CollabModel';
 import { fragmentSvg } from '../canvas/CanvasBridge';
 import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneDrop';
 import { PeerAvatars } from '../collab/PeerAvatars';
+import { Announcer } from '../common/Accessibility';
 
 const RESTYLE_DELAY_MS = 150;
 /** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
@@ -255,6 +256,7 @@ export struct MarkdownEditor {
   private inkWrapped: WrappedBuilder<[InkBlockRequest]> = NO_INK_EDITOR;
 
   aboutToAppear(): void {
+    this.session.onSaved = () => Announcer.saved(getContext(this));
     try {
       this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     } catch (e) {

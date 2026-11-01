@@ -41,6 +41,7 @@ import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
 import { argbCss, rgbaToArgb } from '../collab/CollabModel';
 import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
+import { pageLabel, pageState } from '../common/Accessibility';
 
 interface ScreenPoint {
   x: number;
@@ -140,6 +141,8 @@ export struct PageCanvas {
   private dry: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private wet: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private dryReady: boolean = false;
+  private recognizedKey: string = '';
+  private recognized: string | undefined = undefined;
   private wetReady: boolean = false;
   private peerLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private peerReady: boolean = false;
@@ -269,6 +272,9 @@ export struct PageCanvas {
           this.redrawWet();
         })
         .onTouch((event: TouchEvent) => this.handleTouch(event))
+        // The page for the screen reader (UI-20): its number, and the handwriting the core recognized.
+        .accessibilityText(this.revision >= 0 ? this.pageLabelText() : '')
+        .accessibilityDescription(this.revision >= 0 ? this.pageStateText() : '')
         .id('pageCanvas')
 
       if (this.selectionCount > 0) {
@@ -485,6 +491,30 @@ export struct PageCanvas {
 
   // Controller events
 
+
+  private pageLabelText(): string {
+    const c = this.controller;
+    return c === undefined ? '' : pageLabel(getContext(this), c.pageIndex + 1, c.pages.length);
+  }
+
+  private pageStateText(): string {
+    const c = this.controller;
+    if (c === undefined) {
+      return '';
+    }
+    // Read again when the page or its stroke count changes, not on every redraw.
+    const key = `${c.currentPage?.id ?? ''}:${c.strokes.length}`;
+    if (key !== this.recognizedKey) {
+      this.recognizedKey = key;
+      try {
+        const found = c.page?.recognizedText(true);
+        this.recognized = found !== undefined && found !== null && found.current ? found.text : undefined;
+      } catch (e) {
+        this.recognized = undefined;
+      }
+    }
+    return pageState(getContext(this), c.strokes.length, this.recognized);
+  }
   private onStrokesChanged(): void {
     const c = this.controller;
     const page = c?.currentPage;

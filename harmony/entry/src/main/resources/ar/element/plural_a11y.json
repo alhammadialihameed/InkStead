@@ -1,0 +1,33 @@
+{
+  "plural": [
+    {
+      "name": "a11y_strokes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d خط"
+        },
+        {
+          "quantity": "one",
+          "value": "خط واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "خطان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d خطوط"
+        },
+        {
+          "quantity": "many",
+          "value": "%d خطًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d خط"
+        }
+      ]
+    }
+  ]
+}

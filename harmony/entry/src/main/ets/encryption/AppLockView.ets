@@ -9,6 +9,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { AppLockCenter } from './AppLockCenter';
 import { APP_LOCK_AFTER } from './AppLockModel';
 import { autoLockLabel } from './EncryptionSettingsView';
+import { Announcer } from '../common/Accessibility';
 
 function text(context: Context, res: Resource): string {
   try {
@@ -32,6 +33,8 @@ export struct AppLockScreen {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
 
   aboutToAppear(): void {
+    // The screen reader hears that the app locked, not only what is under its focus (UI-20).
+    Announcer.say(text(getContext(this), $r('app.string.a11y_app_locked')));
     this.ask();
   }
 
@@ -45,6 +48,7 @@ export struct AppLockScreen {
       .borderRadius(36)
       .justifyContent(FlexAlign.Center)
       .backgroundColor(this.c().accentContainer)
+      .accessibilityLevel('no')
       Text($r('app.string.applock_locked_title'))
         .fontSize(TypeSize.title)
         .fontWeight(FontWeights.title)

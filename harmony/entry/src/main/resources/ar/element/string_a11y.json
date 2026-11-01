@@ -1,0 +1,52 @@
+{
+  "string": [
+    {
+      "name": "a11y_page_of",
+      "value": "الصفحة %d من %d"
+    },
+    {
+      "name": "a11y_page",
+      "value": "الصفحة %d"
+    },
+    {
+      "name": "a11y_page_empty",
+      "value": "صفحة فارغة"
+    },
+    {
+      "name": "a11y_page_handwriting",
+      "value": "%s. الكتابة اليدوية: %s"
+    },
+    {
+      "name": "a11y_saved",
+      "value": "تم الحفظ"
+    },
+    {
+      "name": "a11y_notebook_locked",
+      "value": "تم قفل الدفتر"
+    },
+    {
+      "name": "a11y_encryption_locked",
+      "value": "تم قفل الملاحظات المشفرة"
+    },
+    {
+      "name": "a11y_app_locked",
+      "value": "Inkstead مقفل"
+    },
+    {
+      "name": "a11y_sync_up_to_date",
+      "value": "المزامنة: محدَّثة"
+    },
+    {
+      "name": "a11y_sync_offline",
+      "value": "المزامنة: غير متصل"
+    },
+    {
+      "name": "a11y_sync_attention",
+      "value": "المزامنة تحتاج إلى انتباه"
+    },
+    {
+      "name": "a11y_sync_attention_detail",
+      "value": "المزامنة تحتاج إلى انتباه: %s"
+    }
+  ]
+}

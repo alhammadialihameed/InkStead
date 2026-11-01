@@ -11,6 +11,7 @@ import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../de
 import { BiometricResult, biometricToggle, BiometricToggle } from './BiometricUnlock';
 import { EncryptionCenter } from './EncryptionCenter';
 import { AUTO_LOCK_CHOICES, EncryptionView, LockState } from './EncryptionModel';
+import { Announcer } from '../common/Accessibility';
 
 /** "Lock after" choice labels. */
 export function autoLockLabel(minutes: number): Resource {
@@ -396,6 +397,7 @@ export struct EncryptionSettingsView {
   private lockNow(): void {
     try {
       EncryptionCenter.lockNow();
+      Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_encryption_locked').id));
     } catch (e) {
       this.failed('lockEncryption', e);
     }

@@ -15,6 +15,7 @@ import {
   PairingRequest,
   SyncStatus
 } from 'libinkstead_ohos.so';
+import { Announcer } from '../common/Accessibility';
 import { AppSettings, SettingsRemote } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
@@ -31,6 +32,7 @@ import {
   normPairingRequest,
   PLATFORM,
   SETTINGS_VERSION_KEY,
+  statusKind,
   SYNC_VERSION_KEY,
   SyncView
 } from './SyncModel';
@@ -93,6 +95,7 @@ export class SyncCenter {
   private static presenceTimer: number = -1;
   private static net: connection.NetConnection | undefined = undefined;
   private static lan: MdnsLanAdapter | undefined = undefined;
+  private static context: common.Context | undefined = undefined;
 
   /** Sync is set up on this device (whatever the connection is doing). */
   static isOn(): boolean {
@@ -102,6 +105,7 @@ export class SyncCenter {
   /** Starts sync for the app's library. Safe to call more than once. */
   static start(context: common.Context): void {
     const lib = appLibrary(context);
+    SyncCenter.context = context.getApplicationContext();
     if (SyncCenter.lib === lib) {
       return;
     }
@@ -139,6 +143,10 @@ export class SyncCenter {
       }
     }
     bump(SYNC_VERSION_KEY);
+    if (SyncCenter.context !== undefined) {
+      // The screen reader hears going offline, a problem, and the way back (UI-20).
+      Announcer.sync(SyncCenter.context, statusKind(SyncCenter.view), SyncCenter.view.message);
+    }
     return SyncCenter.view;
   }
 

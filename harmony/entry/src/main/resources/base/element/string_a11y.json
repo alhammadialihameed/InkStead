@@ -1,0 +1,52 @@
+{
+  "string": [
+    {
+      "name": "a11y_page_of",
+      "value": "Page %d of %d"
+    },
+    {
+      "name": "a11y_page",
+      "value": "Page %d"
+    },
+    {
+      "name": "a11y_page_empty",
+      "value": "Empty page"
+    },
+    {
+      "name": "a11y_page_handwriting",
+      "value": "%s. Handwriting: %s"
+    },
+    {
+      "name": "a11y_saved",
+      "value": "Saved"
+    },
+    {
+      "name": "a11y_notebook_locked",
+      "value": "Notebook locked"
+    },
+    {
+      "name": "a11y_encryption_locked",
+      "value": "Encrypted notes locked"
+    },
+    {
+      "name": "a11y_app_locked",
+      "value": "Inkstead is locked"
+    },
+    {
+      "name": "a11y_sync_up_to_date",
+      "value": "Sync: up to date"
+    },
+    {
+      "name": "a11y_sync_offline",
+      "value": "Sync: offline"
+    },
+    {
+      "name": "a11y_sync_attention",
+      "value": "Sync needs attention"
+    },
+    {
+      "name": "a11y_sync_attention_detail",
+      "value": "Sync needs attention: %s"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ import graphTest from './Graph.test';
 import displayTest from './Display.test';
 import looksTest from './Looks.test';
 import appLockTest from './AppLock.test';
+import accessibilityTest from './Accessibility.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -60,4 +61,5 @@ export default function testsuite() {
   displayTest();
   looksTest();
   appLockTest();
+  accessibilityTest();
 }
