@@ -624,6 +624,24 @@ yet".
 - Not checked on a device yet: the page in light and dark, Arabic and Dutch, a real Nextcloud,
   restoring a large backup and switching to it.
 
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). `collab/` holds the screens (`LibrariesView`, `ShareSheet`,
+`PeerAvatars`) and `CollabCenter`, which every editor goes through so a failing call never takes one down.
+
+- Libraries, invites, join requests, roles, sharing a folder or note, presence (avatars, "Sara is here, line 12",
+  pens on a page) as before. LAN between members works without the server (nothing to set up in the app).
+- The people row of a shared library has **People**: **Follow** someone (a notebook turns to their page and shows
+  their part; moving the page by hand, writing or tapping "Following ×" stops it) and **Show authors** (strokes
+  drawn again in each person's color). The note editor (RichEditor) can't color text or scroll to an offset yet, so
+  a note lists who wrote which lines, follows the leader's place by moving the caret, and reports no place of its
+  own to people who follow.
+- Mounts: a folder lists the shared items shown in it; a long press removes one. The Libraries page has "Show in My
+  library" for each shared library while My library is open.
+
+Checked here: `assembleHap` and the hypium tests (`Collab.test.ets`: viewport and follow arithmetic, what the
+core sends, author runs). The emulator is China-only, so nothing ran on a device.
+
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 
 `common/DisplaySettings.ets` keeps the state in the `display` preferences and calls the core's display
