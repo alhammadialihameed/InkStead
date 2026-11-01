@@ -806,6 +806,16 @@ fn office_files_become_text_pdfs() {
             .to_string_lossy()
             .into_owned()
     };
+    let err = lib.import_office(&office("password.docx"), "").unwrap_err();
+    assert!(
+        err.to_string().contains(office::PASSWORD_PROTECTED),
+        "{err}"
+    );
+    assert!(!dir.path().join("password.pdf").exists());
+    // A build with the pdfium feature needs the library to open PDFs.
+    if cfg!(feature = "pdfium") && !engine() {
+        return;
+    }
     let item = lib.import_office(&office("word.docx"), "").unwrap();
     assert_eq!(item.path, "word.pdf");
     let md = md_of(dir.path(), "word.pdf");
@@ -829,14 +839,7 @@ fn office_files_become_text_pdfs() {
     let (pages, _) = check_pdf_structure(&std::fs::read(dir.path().join(&again.path)).unwrap());
     assert_eq!(pages, 2, "one page per shown sheet");
 
-    let err = lib.import_office(&office("password.docx"), "").unwrap_err();
-    assert!(
-        err.to_string().contains(office::PASSWORD_PROTECTED),
-        "{err}"
-    );
-    assert!(!dir.path().join("password.pdf").exists());
-
-    if !cfg!(feature = "pdfium") || !engine() {
+    if !cfg!(feature = "pdfium") {
         return;
     }
     let doc = lib.open_document("word.pdf").unwrap();
