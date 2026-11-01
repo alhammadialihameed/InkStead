@@ -166,7 +166,12 @@ panel is read-only.
 - [ ] Two notes side by side, tabs, picture-in-picture
 - [ ] Custom toolbar, eye comfort mode, e-ink mode
 - [ ] Folder colors, covers, pinned notes
-- [ ] Local graph of the current note's links
+- [x] Local graph of the current note's links. A Graph tab in the note's info panel on iPad, Android and
+  HarmonyOS: the note with what it links to and what links to it, one to three links deep, with tag, folder and
+  dead-link filters, zoom, pan and a full screen view; tapping a node opens it and keeps the graph showing. The
+  core walks the links and lays the graph out the same way on every device and every time; locked encrypted notes
+  show their name only. Tried on the iPad simulator and the Android tablet emulator; HarmonyOS builds and passes
+  its tests but has not run on a device.
 - [ ] App lock and locked notebooks
 - [ ] Phone layouts on all three platforms; Mac through the iPad app
 - [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
