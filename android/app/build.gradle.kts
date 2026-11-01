@@ -163,6 +163,14 @@ val hasPageHistoryBindings: Boolean = hasHistoryBindings && hasDocumentBindings 
     } == true
 
 /**
+ * True when the bindings also carry the M9 local graph (MD-22). NativeGraph then compiles; without
+ * it GraphBridge falls back to its stub, which walks the links in the app.
+ */
+val hasGraphBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings -> bindings.contains(Regex("fun `?localGraph`?\\(")) } == true
+
+/**
  * True when the bindings also carry the M8 export and import API. NativeExchange then compiles;
  * without it the Export menu and the vault and .zip imports stay hidden (ExchangeBridge.support
  * is null).
@@ -334,6 +342,8 @@ android {
             if (hasCollabBindings) kotlin.directories += "src/nativecollab/kotlin"
             // NativeWorkspace adapts the M9 tabs API (WorkspaceBridge loads it by name).
             if (hasWorkspaceBindings) kotlin.directories += "src/nativeworkspace/kotlin"
+            // NativeGraph adapts the M9 local graph (GraphBridge loads it by name).
+            if (hasGraphBindings) kotlin.directories += "src/nativegraph/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

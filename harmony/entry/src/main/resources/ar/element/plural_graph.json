@@ -1,0 +1,62 @@
+{
+  "plural": [
+    {
+      "name": "graph_links",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا روابط"
+        },
+        {
+          "quantity": "one",
+          "value": "رابط واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "رابطان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d روابط"
+        },
+        {
+          "quantity": "many",
+          "value": "%d رابطًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d رابط"
+        }
+      ]
+    },
+    {
+      "name": "graph_hidden",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "لا شيء مخفي"
+        },
+        {
+          "quantity": "one",
+          "value": "عنصر آخر غير معروض"
+        },
+        {
+          "quantity": "two",
+          "value": "عنصران آخران غير معروضين"
+        },
+        {
+          "quantity": "few",
+          "value": "%d عناصر أخرى غير معروضة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d عنصرًا آخر غير معروض"
+        },
+        {
+          "quantity": "other",
+          "value": "%d عنصر آخر غير معروض"
+        }
+      ]
+    }
+  ]
+}

@@ -82,6 +82,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.graph.GraphDialog
+import org.inkstead.app.graph.GraphFollow
+import org.inkstead.app.graph.GraphNode
+import org.inkstead.app.graph.GraphNodeKind
+import org.inkstead.app.graph.GraphPanel
 import org.inkstead.app.history.HistoryBridge
 import org.inkstead.app.history.VersionHistoryDialog
 import org.inkstead.app.history.versionMoment
@@ -214,6 +219,9 @@ private fun NoteEditor(
     var canRedo by remember(session) { mutableStateOf(session.canRedo) }
     var outlineOpen by remember { mutableStateOf(false) }
     var infoOpen by remember { mutableStateOf(false) }
+    // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
+    var infoTab by remember { mutableStateOf(InfoTab.Info) }
+    var graphFullScreen by remember { mutableStateOf(false) }
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
     val noteBlocks = rememberNoteBlocks(value.text)
@@ -303,6 +311,14 @@ private fun NoteEditor(
     }
     LaunchedEffect(session) {
         if (line != null && view != NoteView.Reading) runCatching { focus.requestFocus() }
+    }
+    // A note opened from the graph shows its graph too.
+    LaunchedEffect(session) {
+        if (GraphFollow.pending) {
+            GraphFollow.pending = false
+            infoTab = InfoTab.Graph
+            infoOpen = true
+        }
     }
 
     fun refreshHistory() {
@@ -404,6 +420,26 @@ private fun NoteEditor(
 
     fun linkName(item: LibraryItem): String =
         if (item.kind == ItemKind.File) LibraryPaths.fileName(item.path) else item.name
+
+    /**
+     * Opens a node of the local graph: a note with its graph shown, other items in their viewers,
+     * and a link to a note that doesn't exist yet makes that note first, like tapping the link.
+     */
+    fun openGraphNode(node: GraphNode) {
+        if (node.depth == 0) return
+        graphFullScreen = false
+        when (node.kind) {
+            GraphNodeKind.Note -> {
+                GraphFollow.pending = true
+                navigation.onOpenPath(node.path, null)
+            }
+            GraphNodeKind.Missing -> {
+                GraphFollow.pending = true
+                openTarget(node.path)
+            }
+            GraphNodeKind.Notebook, GraphNodeKind.File -> navigation.onOpenPath(node.path, null)
+        }
+    }
 
     /** Turns an unlinked mention into a wikilink in the other note. */
     fun linkMention(ref: LinkRef) {
@@ -673,13 +709,23 @@ private fun NoteEditor(
                 }
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    InfoPanel(
-                        info = info,
-                        onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
-                        onTag = navigation.onTag,
-                        onLinkMention = ::linkMention,
-                        modifier = Modifier.width(320.dp).fillMaxHeight(),
-                    )
+                    Column(Modifier.width(320.dp).fillMaxHeight()) {
+                        InfoTabs(infoTab) { infoTab = it }
+                        if (infoTab == InfoTab.Graph) {
+                            GraphPanel(
+                                repository, path, onOpen = ::openGraphNode, onExpand = { graphFullScreen = true },
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            InfoPanel(
+                                info = info,
+                                onOpenRef = { navigation.onOpenPath(it.sourcePath, it.line) },
+                                onTag = navigation.onTag,
+                                onLinkMention = ::linkMention,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -736,17 +782,33 @@ private fun NoteEditor(
         }
         if (!wide && infoOpen && info != null) {
             ModalBottomSheet(onDismissRequest = { infoOpen = false }, containerColor = ink.surfaceRaised) {
-                InfoPanel(
-                    info = info,
-                    onOpenRef = {
-                        infoOpen = false
-                        navigation.onOpenPath(it.sourcePath, it.line)
-                    },
-                    onTag = navigation.onTag,
-                    onLinkMention = ::linkMention,
-                    modifier = Modifier.heightIn(max = 560.dp),
-                )
+                InfoTabs(infoTab) { infoTab = it }
+                if (infoTab == InfoTab.Graph) {
+                    GraphPanel(
+                        repository, path,
+                        onOpen = {
+                            infoOpen = false
+                            openGraphNode(it)
+                        },
+                        onExpand = { graphFullScreen = true },
+                        modifier = Modifier.height(480.dp),
+                    )
+                } else {
+                    InfoPanel(
+                        info = info,
+                        onOpenRef = {
+                            infoOpen = false
+                            navigation.onOpenPath(it.sourcePath, it.line)
+                        },
+                        onTag = navigation.onTag,
+                        onLinkMention = ::linkMention,
+                        modifier = Modifier.heightIn(max = 560.dp),
+                    )
+                }
             }
+        }
+        if (graphFullScreen) {
+            GraphDialog(repository, path, title, onOpen = ::openGraphNode, onClose = { graphFullScreen = false })
         }
         org.inkstead.app.ai.AiSheetsHost(
             aiSheets,

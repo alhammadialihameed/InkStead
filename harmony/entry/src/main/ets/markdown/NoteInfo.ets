@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, LinkRef, NoteProperty } from 'libinkstead_ohos.so';
+import { GraphNode, InkLibrary, LinkRef, NoteProperty } from 'libinkstead_ohos.so';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, isolate } from '../common/Format';
 import { appLibrary, errorText } from '../core/CoreBridge';
 import { LibraryApi } from '../core/LibraryApi';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { NoteGraphView } from '../graph/NoteGraphView';
 import { linkMentionIn, OutlineEntry, propertyText } from './MdRuns';
 
 /**
  * The info panel of the Markdown editor (UI-02, MD-08, MD-10): properties, outline, linked
- * mentions (backlinks) and unlinked mentions with a Link button, and the file path.
+ * mentions (backlinks) and unlinked mentions with a Link button, and the file path; and the
+ * local graph (MD-22, M9) on its own tab.
  */
 @Component
 export struct NoteInfo {
@@ -24,6 +26,14 @@ export struct NoteInfo {
   @Prop outlineEntries: OutlineEntry[] = [];
   @State backlinks: LinkRef[] = [];
   @State mentions: LinkRef[] = [];
+  /** 'info' or 'graph'. */
+  @Prop tab: string = 'info';
+  onTab: (tab: string) => void = () => {
+  };
+  onOpenGraphNode: (node: GraphNode) => void = () => {
+  };
+  onExpandGraph: () => void = () => {
+  };
   onJump: (offset: number) => void = () => {
   };
   onOpenNote: (path: string, line: number) => void = () => {
@@ -50,6 +60,45 @@ export struct NoteInfo {
   }
 
   build() {
+    Column() {
+      Row({ space: Spacing.s1 }) {
+        this.tabButton('info', $r('app.string.graph_info_tab'))
+        this.tabButton('graph', $r('app.string.graph'))
+      }
+      .width('100%')
+      .padding({ left: Spacing.s3, right: Spacing.s3, top: Spacing.s2, bottom: Spacing.s2 })
+      .id('infoTabs')
+      if (this.tab === 'graph') {
+        NoteGraphView({
+          notePath: this.notePath,
+          onOpen: (node: GraphNode) => this.onOpenGraphNode(node),
+          onExpand: () => this.onExpandGraph()
+        })
+          .layoutWeight(1)
+      } else {
+        this.details()
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+  }
+
+  @Builder
+  tabButton(value: string, label: Resource) {
+    Button(label, { type: ButtonType.Normal, stateEffect: true })
+      .fontSize(TypeSize.subhead)
+      .fontColor(this.tab === value ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(this.tab === value ? this.c().accentContainer : this.c().surfaceRaised)
+      .borderRadius(Radius.s)
+      .height(32)
+      .layoutWeight(1)
+      .onClick(() => this.onTab(value))
+      .id(`infoTab-${value}`)
+  }
+
+  @Builder
+  details() {
     Scroll() {
       Column() {
         this.heading($r('app.string.properties'))
@@ -117,7 +166,7 @@ export struct NoteInfo {
       .padding(Spacing.s4)
     }
     .width('100%')
-    .height('100%')
+    .layoutWeight(1)
     .align(Alignment.Top)
     .scrollBar(BarState.Auto)
     .backgroundColor(this.c().surface)

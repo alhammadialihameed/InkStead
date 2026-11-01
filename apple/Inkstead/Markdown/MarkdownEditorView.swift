@@ -146,6 +146,12 @@ struct MarkdownEditorView: View {
     @State private var showsHistory = false
     // M8: Export (SYN-21).
     @State private var exchange = ExchangeController()
+    // M9: the local graph (MD-22).
+    @State private var infoTab: NoteInfoPanel.Tab = .info
+    @State private var showsGraphSheet = false
+    /// Set when a note is opened from the graph, so the next note shows its
+    /// graph too.
+    @SceneStorage("markdown.graphFollows") private var graphFollows = false
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -162,6 +168,7 @@ struct MarkdownEditorView: View {
                 onPresent: { model.saveNow(); presenting = true },
                 onTemplate: { showsTemplates = true },
                 onHistory: { model.saveNow(); showsHistory = true },
+                onGraph: { infoTab = .graph; showsInfo = true },
                 aiService: aiService,
                 onSummarize: { openAI(ask: false) },
                 onAsk: { openAI(ask: true) },
@@ -180,7 +187,10 @@ struct MarkdownEditorView: View {
         .background(colors.surface)
         .background { ExchangeHost(controller: exchange) }
         .inspector(isPresented: $showsInfo) {
-            NoteInfoPanel(model: model, onOpenNote: onOpenNote, onClose: { showsInfo = false })
+            NoteInfoPanel(
+                model: model, tab: $infoTab, onOpenNote: onOpenNote, onOpenGraphNode: openGraphNode,
+                onExpandGraph: { showsGraphSheet = true }, onClose: { showsInfo = false }
+            )
                 .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
         }
         .sheet(isPresented: Binding(get: { showsOutline && isCompact }, set: { if !$0 { showsOutline = false } })) {
@@ -299,6 +309,32 @@ struct MarkdownEditorView: View {
         .task(id: model.path) {
             store.notePosition(path: model.path)
             model.startPresence()
+        }
+        .onAppear {
+            if graphFollows {
+                graphFollows = false
+                infoTab = .graph
+                showsInfo = true
+            }
+        }
+        .fullScreenCover(isPresented: $showsGraphSheet) {
+            NavigationStack {
+                NoteGraphPanel(path: model.path, expanded: true) { node in
+                    showsGraphSheet = false
+                    openGraphNode(node)
+                }
+                .background(colors.surface)
+                .navigationTitle(Text(verbatim: model.title))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showsGraphSheet = false }
+                            .accessibilityIdentifier("graph.done")
+                    }
+                }
+            }
+            .environment(store)
+            .inkThemed()
         }
     }
 
@@ -454,6 +490,26 @@ struct MarkdownEditorView: View {
         onBack()
     }
 
+    /// Opens a node of the local graph (MD-22): a note in the editor with
+    /// its graph shown, other items in their viewers, and a link to a note
+    /// that doesn't exist yet makes that note first, like tapping the link.
+    private func openGraphNode(_ node: NoteGraphNode) {
+        guard node.depth > 0 else { return }
+        model.saveNow()
+        switch node.kind {
+        case .note:
+            graphFollows = true
+            onOpenNote(node.path, nil, nil)
+        case .missing:
+            guard let link = WikiLink(source: node.path), let path = model.targetPath(for: link) else { return }
+            store.changed()
+            graphFollows = true
+            onOpenNote(path, nil, nil)
+        case .notebook, .file:
+            store.open(path: node.path, pageID: nil)
+        }
+    }
+
     /// Follows a tapped link (MD-05 step 4 and 5).
     private func open(_ target: MarkdownLinkTarget) {
         switch target {
@@ -540,6 +596,8 @@ private struct MarkdownTitleBar: View {
     let onTemplate: () -> Void
     // M8
     let onHistory: () -> Void
+    // M9
+    let onGraph: () -> Void
     // M5
     let aiService: AIService?
     let onSummarize: () -> Void
@@ -628,6 +686,8 @@ private struct MarkdownTitleBar: View {
                     Label { Text(history: "Version history") } icon: { Image(systemName: "clock.arrow.circlepath") }
                 }
                 .accessibilityIdentifier("markdown.history")
+                Button { onGraph() } label: { Label("Graph", systemImage: "point.3.connected.trianglepath.dotted") }
+                    .accessibilityIdentifier("markdown.graph")
                 if aiService?.isOn == true {
                     Divider()
                     Button { onSummarize() } label: { Label { Text(ai: "Summarize") } icon: { Image(systemName: "sparkles") } }

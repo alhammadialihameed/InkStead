@@ -8,6 +8,7 @@ import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   CalloutType,
+  GraphNode,
   LibraryItem,
   MdSpan,
   NoteVersion,
@@ -28,6 +29,7 @@ import { LibraryApi } from '../core/LibraryApi';
 import { SyncCenter } from '../core/SyncCenter';
 import { concerns, shiftCaret } from '../core/SyncModel';
 import { IconPaths } from '../design/IconPaths';
+import { NoteGraphView } from '../graph/NoteGraphView';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import {
@@ -83,6 +85,8 @@ import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneD
 import { PeerAvatars } from '../collab/PeerAvatars';
 
 const RESTYLE_DELAY_MS = 150;
+/** AppStorage key: the next note opened shows its graph (set when opened from the graph). */
+const GRAPH_FOLLOWS = 'inkstead.graphFollows';
 const INFO_WIDTH = 320;
 const READABLE_WIDTH = 720;
 const PICKER_LIMIT = 8;
@@ -222,6 +226,9 @@ export struct MarkdownEditor {
   @State aiSheet: boolean = false;
   // M8: version history (ORG-12).
   @State historySheet: boolean = false;
+  // M9: the local graph (MD-22), on its own tab of the info panel and full screen.
+  @State infoTab: string = 'info';
+  @State graphCover: boolean = false;
   @State aiMode: string = 'summary';
 
   private session: NoteSession = new NoteSession();
@@ -308,6 +315,16 @@ export struct MarkdownEditor {
     // M8: other people in a shared library see who has the note open, and where the cursor is.
     CollabCenter.view(this.session.path, null);
     this.refresh(true);
+    // A note opened from the graph shows its graph too.
+    if (AppStorage.get<boolean>(GRAPH_FOLLOWS) === true) {
+      AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, false);
+      this.infoTab = 'graph';
+      if (this.usesSidePanel()) {
+        this.infoOpen = true;
+      } else {
+        this.infoSheet = true;
+      }
+    }
   }
 
   build() {
@@ -392,6 +409,12 @@ export struct MarkdownEditor {
         backgroundColor: this.c().surface,
         onDisappear: () => {
           this.inkSheet = false;
+        }
+      })
+      .bindContentCover($$this.graphCover, this.graphCoverContent(), {
+        modalTransition: ModalTransition.DEFAULT,
+        onDisappear: () => {
+          this.graphCover = false;
         }
       })
       .bindSheet($$this.historySheet, this.historySheetContent(), {
@@ -911,8 +934,78 @@ export struct MarkdownEditor {
       onOpenNote: (path: string, line: number) => {
         this.infoSheet = false;
         this.onOpenNote(path, line);
+      },
+      tab: this.infoTab,
+      onTab: (tab: string) => {
+        this.infoTab = tab;
+      },
+      onOpenGraphNode: (node: GraphNode) => this.openGraphNode(node),
+      onExpandGraph: () => {
+        this.infoSheet = false;
+        this.graphCover = true;
       }
     })
+  }
+
+  @Builder
+  graphCoverContent() {
+    Column() {
+      Row() {
+        Text(this.title)
+          .fontSize(TypeSize.headline)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.close, color: this.c().onSurface })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.graph_close'))
+        .onClick(() => {
+          this.graphCover = false;
+        })
+        .id('graphClose')
+      }
+      .width('100%')
+      .padding({ left: Spacing.s4, right: Spacing.s2, top: Spacing.s2, bottom: Spacing.s2 })
+      if (this.graphCover) {
+        NoteGraphView({
+          notePath: this.session.path,
+          expanded: true,
+          onOpen: (node: GraphNode) => this.openGraphNode(node)
+        })
+          .layoutWeight(1)
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+    .id('graphCover')
+  }
+
+  /**
+   * MD-22: a note opens with its graph shown, other items in their viewers, and a link to a note
+   * that doesn't exist yet makes that note first, like tapping the link.
+   */
+  private openGraphNode(node: GraphNode): void {
+    if (node.depth === 0) {
+      return;
+    }
+    this.graphCover = false;
+    this.infoSheet = false;
+    if (node.kind === 'missing') {
+      AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, true);
+      this.openTarget(node.path);
+    } else {
+      if (node.kind === 'note') {
+        AppStorage.setOrCreate<boolean>(GRAPH_FOLLOWS, true);
+      }
+      this.openPath(node.path);
+    }
   }
 
   // Text and styling

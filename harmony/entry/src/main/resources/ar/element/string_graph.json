@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "graph",
+      "value": "المخطط"
+    },
+    {
+      "name": "graph_info_tab",
+      "value": "معلومات"
+    },
+    {
+      "name": "graph_depth",
+      "value": "العمق"
+    },
+    {
+      "name": "graph_filter",
+      "value": "تصفية المخطط"
+    },
+    {
+      "name": "graph_show_missing",
+      "value": "ملاحظات غير موجودة بعد"
+    },
+    {
+      "name": "graph_folders",
+      "value": "المجلدات"
+    },
+    {
+      "name": "graph_top_level",
+      "value": "المستوى الأعلى"
+    },
+    {
+      "name": "graph_clear_filters",
+      "value": "مسح عوامل التصفية"
+    },
+    {
+      "name": "graph_fit",
+      "value": "ملاءمة المخطط"
+    },
+    {
+      "name": "graph_full_screen",
+      "value": "ملء الشاشة"
+    },
+    {
+      "name": "graph_no_links",
+      "value": "لا توجد روابط بعد"
+    },
+    {
+      "name": "graph_missing",
+      "value": "غير موجودة بعد"
+    },
+    {
+      "name": "graph_locked",
+      "value": "مقفلة"
+    },
+    {
+      "name": "graph_open",
+      "value": "فتح"
+    },
+    {
+      "name": "graph_create_note",
+      "value": "إنشاء ملاحظة"
+    },
+    {
+      "name": "graph_close",
+      "value": "إغلاق"
+    }
+  ]
+}

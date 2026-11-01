@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: the local graph of a note (MD-22). -->
+<resources>
+    <string name="graph">Graaf</string>
+    <string name="graph_info_tab">Info</string>
+    <string name="graph_depth">Diepte</string>
+    <string name="graph_filter">Graaf filteren</string>
+    <string name="graph_show_missing">Notities die nog niet bestaan</string>
+    <string name="graph_folders">Mappen</string>
+    <string name="graph_top_level">Bovenste niveau</string>
+    <string name="graph_clear_filters">Filters wissen</string>
+    <string name="graph_fit">Graaf passend maken</string>
+    <string name="graph_full_screen">Volledig scherm</string>
+    <string name="graph_no_links">Nog geen links</string>
+    <string name="graph_missing">Bestaat nog niet</string>
+    <string name="graph_locked">Vergrendeld</string>
+    <string name="graph_open">Openen</string>
+    <string name="graph_create_note">Notitie maken</string>
+    <plurals name="graph_links">
+        <item quantity="one">%d link</item>
+        <item quantity="other">%d links</item>
+    </plurals>
+    <plurals name="graph_hidden">
+        <item quantity="one">Nog %d niet getoond</item>
+        <item quantity="other">Nog %d niet getoond</item>
+    </plurals>
+</resources>
