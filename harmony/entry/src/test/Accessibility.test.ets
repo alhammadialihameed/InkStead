@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from '@ohos/hypium';
-import { announcesSaved, spokenText, syncNews } from '../main/ets/common/A11yRules';
+import { announcesSaved, colorNameKey, spokenText, syncNews } from '../main/ets/common/A11yRules';
 import { Size } from '../main/ets/design/Tokens';
 
 /** The page description and when the screen reader hears about saving and sync (UI-20). */
@@ -40,6 +40,13 @@ export default function accessibilityTest() {
       expect(syncNews('attention', 'upToDate')).assertEqual('upToDate');
       expect(syncNews('upToDate', 'attention')).assertEqual('attention');
       expect(syncNews('attention', 'attention')).assertEqual('');
+    });
+
+    it('namesColorsAndTheClosestOneForOthers', 0, () => {
+      expect(colorNameKey('#1F5FBFFF')).assertEqual('a11y_color_blue');
+      expect(colorNameKey('#d62828')).assertEqual('a11y_color_red');
+      expect(colorNameKey('#C02020FF')).assertEqual('a11y_color_red');
+      expect(colorNameKey('#FFE14DFF')).assertEqual('a11y_color_yellow');
     });
 
     it('keepsTouchTargetsAt48vp', 0, () => {

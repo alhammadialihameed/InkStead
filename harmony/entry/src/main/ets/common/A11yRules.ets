@@ -38,3 +38,38 @@ export function syncNews(lastSpoken: string | undefined, now: string): string {
       return '';
   }
 }
+
+const NAMED_COLORS: [number, string][] = [
+  [0x1A1A1A, 'a11y_color_black'], [0x6B6B6B, 'a11y_color_gray'], [0x1F5FBF, 'a11y_color_blue'],
+  [0x3FA7E0, 'a11y_color_light_blue'], [0xD62828, 'a11y_color_red'], [0xE0559B, 'a11y_color_pink'],
+  [0x2A9D4B, 'a11y_color_green'], [0x7A8B2E, 'a11y_color_olive'], [0xF07F1A, 'a11y_color_orange'],
+  [0x8A5A2B, 'a11y_color_brown'], [0x7B3FB8, 'a11y_color_purple'], [0xFFFFFF, 'a11y_color_white'],
+  [0xFFE14D, 'a11y_color_yellow'], [0x9BE67A, 'a11y_color_light_green'], [0xFF9CCB, 'a11y_color_light_pink'],
+  [0x8CCBFF, 'a11y_color_light_blue']
+];
+
+function colorDistance(a: number, b: number): number {
+  const dr = ((a >> 16) & 0xFF) - ((b >> 16) & 0xFF);
+  const dg = ((a >> 8) & 0xFF) - ((b >> 8) & 0xFF);
+  const db = (a & 0xFF) - (b & 0xFF);
+  // Weighted for the eye: green counts most, blue least.
+  return 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+}
+
+/**
+ * The string resource name for a pen color (UI-20 item 12): a palette color's own name, any other
+ * color the closest one. `hex` is #RRGGBB or #RRGGBBAA.
+ */
+export function colorNameKey(hex: string): string {
+  const rgb = parseInt(hex.replace('#', '').substring(0, 6), 16);
+  if (Number.isNaN(rgb)) {
+    return 'a11y_color_black';
+  }
+  let best = NAMED_COLORS[0];
+  for (const entry of NAMED_COLORS) {
+    if (colorDistance(entry[0], rgb) < colorDistance(best[0], rgb)) {
+      best = entry;
+    }
+  }
+  return best[1];
+}

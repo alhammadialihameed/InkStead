@@ -3,7 +3,7 @@
 import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { announcesSaved, spokenText, syncNews } from './A11yRules';
+import { announcesSaved, colorNameKey, spokenText, syncNews } from './A11yRules';
 
 // What the screen reader hears beyond the labels on the controls (UI-20): the ink page's
 // description and the announcements for saved, locked and sync. The rules are in
@@ -27,6 +27,11 @@ export function pageState(context: common.Context, strokes: number, recognized: 
   const count = rm.getPluralStringValueSync($r('app.plural.a11y_strokes').id, strokes);
   const text = recognized === undefined ? '' : spokenText(recognized);
   return text.length === 0 ? count : rm.getStringSync($r('app.string.a11y_page_handwriting').id, count, text);
+}
+
+/** A pen color's name in the interface language ("Dark blue"), not its hex code. */
+export function colorLabel(context: common.Context, hex: string): string {
+  return context.resourceManager.getStringByNameSync(colorNameKey(hex));
 }
 
 /** Says things to the screen reader. Quiet when it is off. */

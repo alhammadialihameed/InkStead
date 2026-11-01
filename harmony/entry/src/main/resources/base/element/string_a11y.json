@@ -47,6 +47,66 @@
     {
       "name": "a11y_sync_attention_detail",
       "value": "Sync needs attention: %s"
+    },
+    {
+      "name": "a11y_color_black",
+      "value": "Black"
+    },
+    {
+      "name": "a11y_color_gray",
+      "value": "Gray"
+    },
+    {
+      "name": "a11y_color_blue",
+      "value": "Blue"
+    },
+    {
+      "name": "a11y_color_light_blue",
+      "value": "Light blue"
+    },
+    {
+      "name": "a11y_color_red",
+      "value": "Red"
+    },
+    {
+      "name": "a11y_color_pink",
+      "value": "Pink"
+    },
+    {
+      "name": "a11y_color_green",
+      "value": "Green"
+    },
+    {
+      "name": "a11y_color_olive",
+      "value": "Olive"
+    },
+    {
+      "name": "a11y_color_orange",
+      "value": "Orange"
+    },
+    {
+      "name": "a11y_color_brown",
+      "value": "Brown"
+    },
+    {
+      "name": "a11y_color_purple",
+      "value": "Purple"
+    },
+    {
+      "name": "a11y_color_white",
+      "value": "White"
+    },
+    {
+      "name": "a11y_color_yellow",
+      "value": "Yellow"
+    },
+    {
+      "name": "a11y_color_light_green",
+      "value": "Light green"
+    },
+    {
+      "name": "a11y_color_light_pink",
+      "value": "Light pink"
     }
   ]
 }

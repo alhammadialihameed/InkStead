@@ -47,6 +47,66 @@
     {
       "name": "a11y_sync_attention_detail",
       "value": "المزامنة تحتاج إلى انتباه: %s"
+    },
+    {
+      "name": "a11y_color_black",
+      "value": "أسود"
+    },
+    {
+      "name": "a11y_color_gray",
+      "value": "رمادي"
+    },
+    {
+      "name": "a11y_color_blue",
+      "value": "أزرق"
+    },
+    {
+      "name": "a11y_color_light_blue",
+      "value": "أزرق فاتح"
+    },
+    {
+      "name": "a11y_color_red",
+      "value": "أحمر"
+    },
+    {
+      "name": "a11y_color_pink",
+      "value": "وردي"
+    },
+    {
+      "name": "a11y_color_green",
+      "value": "أخضر"
+    },
+    {
+      "name": "a11y_color_olive",
+      "value": "زيتوني"
+    },
+    {
+      "name": "a11y_color_orange",
+      "value": "برتقالي"
+    },
+    {
+      "name": "a11y_color_brown",
+      "value": "بني"
+    },
+    {
+      "name": "a11y_color_purple",
+      "value": "بنفسجي"
+    },
+    {
+      "name": "a11y_color_white",
+      "value": "أبيض"
+    },
+    {
+      "name": "a11y_color_yellow",
+      "value": "أصفر"
+    },
+    {
+      "name": "a11y_color_light_green",
+      "value": "أخضر فاتح"
+    },
+    {
+      "name": "a11y_color_light_pink",
+      "value": "وردي فاتح"
     }
   ]
 }

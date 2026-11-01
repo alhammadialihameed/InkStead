@@ -47,6 +47,66 @@
     {
       "name": "a11y_sync_attention_detail",
       "value": "Synchronisatie vraagt aandacht: %s"
+    },
+    {
+      "name": "a11y_color_black",
+      "value": "Zwart"
+    },
+    {
+      "name": "a11y_color_gray",
+      "value": "Grijs"
+    },
+    {
+      "name": "a11y_color_blue",
+      "value": "Blauw"
+    },
+    {
+      "name": "a11y_color_light_blue",
+      "value": "Lichtblauw"
+    },
+    {
+      "name": "a11y_color_red",
+      "value": "Rood"
+    },
+    {
+      "name": "a11y_color_pink",
+      "value": "Roze"
+    },
+    {
+      "name": "a11y_color_green",
+      "value": "Groen"
+    },
+    {
+      "name": "a11y_color_olive",
+      "value": "Olijfgroen"
+    },
+    {
+      "name": "a11y_color_orange",
+      "value": "Oranje"
+    },
+    {
+      "name": "a11y_color_brown",
+      "value": "Bruin"
+    },
+    {
+      "name": "a11y_color_purple",
+      "value": "Paars"
+    },
+    {
+      "name": "a11y_color_white",
+      "value": "Wit"
+    },
+    {
+      "name": "a11y_color_yellow",
+      "value": "Geel"
+    },
+    {
+      "name": "a11y_color_light_green",
+      "value": "Lichtgroen"
+    },
+    {
+      "name": "a11y_color_light_pink",
+      "value": "Lichtroze"
     }
   ]
 }

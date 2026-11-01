@@ -26,6 +26,7 @@ import {
   WIDTHS_PT,
   widthStep
 } from './PenState';
+import { colorLabel } from '../common/Accessibility';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -201,6 +202,7 @@ export struct ToolTray {
     }
     .width(this.compact ? Size.swatch + 4 : Size.hitTarget)
     .height(Size.hitTarget)
+    .accessibilityText(colorLabel(getContext(this), color))
     .onClick(() => this.onColor(coreColor(color)))
   }
 
@@ -348,6 +350,7 @@ export struct PenBox {
           }
           .width(Size.hitTarget)
           .height(Size.hitTarget)
+          .accessibilityText(colorLabel(getContext(this), color))
           .onClick(() => this.onColor(coreColor(color)))
         }, (color: string) => color)
       }
