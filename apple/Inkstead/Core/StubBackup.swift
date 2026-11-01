@@ -4,7 +4,9 @@ import Foundation
 
 // Backups as the stub core fakes them: any address and user work with any
 // password except "wrong", and each backup adds an entry to a list that
-// starts with two older ones. Nothing leaves the device.
+// starts with two older ones. Nothing leaves the device. With "Encrypt
+// backup" on, entries are marked encrypted and restoring one needs the
+// stub's password for encrypted notes or its recovery code.
 
 /// The stub's backup server, shared by the one stub library.
 final class StubBackupState: @unchecked Sendable {
@@ -75,6 +77,28 @@ extension StubLibraryBackend {
         StubBackupState.shared.with { config, _ in config.frequency = frequency }
     }
 
+    func setBackupEncryption(_ on: Bool) throws {
+        if on && StubEncryptionState.shared.with({ $0.password == nil }) {
+            throw StubError.invalid("choose a password for encrypted notes first")
+        }
+        StubBackupState.shared.with { config, _ in config.encrypt = on }
+    }
+
+    /// Like the core: a backup that isn't encrypted always passes.
+    func checkBackupPassword(name: String, backupPassword: String?) throws {
+        guard name.hasSuffix(".zip.age") else { return }
+        guard let backupPassword else { throw StubEncryptionError.locked }
+        let fits = StubEncryptionState.shared.with { state in
+            backupPassword == state.password
+                || (state.recoveryCode.map { Self.looseCode($0) == Self.looseCode(backupPassword) } ?? false)
+        }
+        if !fits { throw StubEncryptionError.wrongPassword }
+    }
+
+    private static func looseCode(_ code: String) -> String {
+        code.uppercased().filter { $0.isLetter || $0.isNumber }
+    }
+
     func isBackupDue() -> Bool {
         StubBackupState.shared.with { config, _ in
             guard config.isSetUp else { return false }
@@ -97,8 +121,8 @@ extension StubLibraryBackend {
         }
         return StubBackupState.shared.with { config, items in
             let now = Date()
-            let item = BackupItem(name: "Inkstead-My notes-\(Int(now.timeIntervalSince1970)).zip", library: "My notes",
-                                  size: 42_100_000, created: now)
+            let item = BackupItem(name: "Inkstead-My notes-\(Int(now.timeIntervalSince1970)).zip\(config.encrypt ? ".age" : "")",
+                                  library: "My notes", size: 42_100_000, created: now, encrypted: config.encrypt)
             items.insert(item, at: 0)
             config.lastBackup = now
             config.lastError = ""

@@ -15136,6 +15136,190 @@
           }
         }
       }
+    },
+    "Encrypt backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypt backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopie versleutelen"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشفير النسخة الاحتياطية"
+          }
+        }
+      }
+    },
+    "Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopieën worden versleuteld met het wachtwoord van je versleutelde notities. Bij het terugzetten wordt erom gevraagd, of om de herstelcode. Eerder gemaakte reservekopieën blijven zoals ze zijn."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُشفَّر النسخ الاحتياطية بكلمة مرور ملاحظاتك المشفرة. عند الاستعادة تُطلب كلمة المرور أو رمز الاسترداد. تبقى النسخ التي أُنشئت من قبل كما هي."
+          }
+        }
+      }
+    },
+    "Backups are encrypted with the password for encrypted notes. You choose it when you turn this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups are encrypted with the password for encrypted notes. You choose it when you turn this on."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reservekopieën worden versleuteld met het wachtwoord voor versleutelde notities. Je kiest het als je dit aanzet."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُشفَّر النسخ الاحتياطية بكلمة مرور الملاحظات المشفرة. تختارها عند تشغيل هذا الخيار."
+          }
+        }
+      }
+    },
+    "Encrypted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleuteld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشفرة"
+          }
+        }
+      }
+    },
+    "This backup is encrypted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup is encrypted"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze reservekopie is versleuteld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه النسخة الاحتياطية مشفرة"
+          }
+        }
+      }
+    },
+    "Enter the password for encrypted notes of the library it came from, or its recovery code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the password for encrypted notes of the library it came from, or its recovery code."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer het wachtwoord voor versleutelde notities in van de bibliotheek waar hij vandaan komt, of de herstelcode."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل كلمة مرور الملاحظات المشفرة للمكتبة التي جاءت منها، أو رمز الاسترداد."
+          }
+        }
+      }
+    },
+    "Encrypted backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encrypted backup"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleutelde reservekopie"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخة احتياطية مشفرة"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleren…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
