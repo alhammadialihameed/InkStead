@@ -245,6 +245,8 @@ export interface InkLibrary {
   connectWebdav(url: string, user: string, password: string): Promise<BackupSettings>;
   /** Forgets the server; the backups on it stay. */
   disconnectWebdav(): void;
+  /** "Encrypt backup"; turning it on throws until the password for encrypted notes is set up. */
+  setBackupEncryption(on: boolean): void;
   setBackupSchedule(schedule: BackupSchedule): void;
   /** A scheduled backup should run now. */
   backupDue(): boolean;
@@ -716,14 +718,18 @@ export interface BackupSettings {
   lastBackupMs: number;
   /** Why the last attempt failed; empty after a success. */
   lastError: string;
+  /** Backups are encrypted with the password for encrypted notes. */
+  encrypt: boolean;
 }
 
 export interface BackupEntry {
-  /** Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip (UTC). */
+  /** Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip (UTC), or .zip.age when encrypted. */
   name: string;
   library: string;
   size: number;
   createdMs: number;
+  /** Restoring it needs the password for encrypted notes (or the recovery code). */
+  encrypted: boolean;
 }
 
 /** Checks a WebDAV or Nextcloud address and sign-in; resolves to the WebDAV folder that answered. */
@@ -733,6 +739,16 @@ export const listWebdavBackups: (url: string, user: string, password: string) =>
 /** Unpacks a backup into the empty folder targetDir as a new library (new id, sync off); resolves to its name. */
 export const restoreWebdavBackup: (url: string, user: string, password: string, name: string,
   targetDir: string) => Promise<string>;
+/** Checks an encrypted backup's password or recovery code without downloading it; rejects with 'wrong password'. */
+export const checkWebdavBackupPassword: (url: string, user: string, password: string, name: string,
+  backupPassword: string) => Promise<void>;
+/**
+ * Restores a backup that may be encrypted; backupPassword is the password for encrypted notes of
+ * the library it came from, or its recovery code. Rejects with 'wrong password', or the core's
+ * message ("The backup is damaged …") when it was changed or cut off; targetDir is left empty.
+ */
+export const restoreWebdavBackupWithPassword: (url: string, user: string, password: string,
+  name: string, backupPassword: string, targetDir: string) => Promise<string>;
 
 // M8: per-file encryption (SYN-23). See docs/formats/encryption.md.
 
