@@ -1055,8 +1055,17 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
+    /// The page's number and recognized handwriting, for VoiceOver (UI-20).
+    func describe(number: Int, count: Int, recognized: String?) {
+        accessibilityLabel = PageDescription.label(number: number, count: count)
+        recognizedText = recognized
+        updateAccessibility()
+    }
+
+    private var recognizedText: String?
+
     private func updateAccessibility() {
-        accessibilityValue = CanvasL10n.format("%lld strokes", strokes.count)
+        accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
     }
 
     func object(_ id: String) -> InkObject? { objects[id] }

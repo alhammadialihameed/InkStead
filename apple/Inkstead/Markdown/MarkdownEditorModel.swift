@@ -448,6 +448,7 @@ final class MarkdownEditorModel {
         do {
             try note.save()
             isDirty = false
+            Announcer.saved()
         } catch {
             errorMessage = error.userMessage
         }

@@ -78,7 +78,9 @@ final class LibraryStore {
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
     /// The sync status of the library, refreshed on every status event.
-    var syncInfo = SyncInfo.off
+    var syncInfo = SyncInfo.off {
+        didSet { if syncInfo.health != oldValue.health { Announcer.sync(syncInfo.health) } }
+    }
     /// A new device that answered Add a device and waits to be added (SYN-06),
     /// or one that asks through the own cloud folder (SYN-29).
     var pairingRequest: PairingRequestInfo?

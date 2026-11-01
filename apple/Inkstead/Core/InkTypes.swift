@@ -205,6 +205,7 @@ protocol NotebookBackend: AnyObject {
 }
 
 protocol PageBackend: AnyObject {
+    func recognizedText() -> String?
     func summary() throws -> InkPageInfo
     func strokes() throws -> [InkStroke]
     func addStroke(style: InkStyle, points: [InkSample]) throws -> InkStroke
@@ -220,4 +221,10 @@ protocol PageBackend: AnyObject {
     func save() throws
     /// Strokes other devices added or removed since the last call (M2b).
     func takeRemoteChange() -> InkPageChange
+}
+
+extension PageBackend {
+    /// The handwriting the core recognized on this page (AUD-12), when it
+    /// is still current; nil when nothing was recognized.
+    func recognizedText() -> String? { nil }
 }

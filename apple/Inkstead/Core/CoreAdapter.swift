@@ -294,6 +294,11 @@ final class CorePageBackend: PageBackend {
     func takeRemoteChange() -> InkPageChange {
         (try? InkPageChange(page.takeRemoteChange())) ?? InkPageChange()
     }
+
+    func recognizedText() -> String? {
+        guard let text = try? page.recognizedText(ignoreMarks: true), text.current else { return nil }
+        return text.text
+    }
 }
 // MARK: - Library, Markdown and search (M2)
 
