@@ -123,6 +123,14 @@ fun NotebookEditorScreen(
     val view = androidx.compose.ui.platform.LocalView.current
     val saves = state.savedVersions.values.sum()
     LaunchedEffect(saves) { if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view) }
+    // ...and the tool that is picked, when it changes (UI-20 item 11).
+    val spokenTool = remember(controller) { arrayOfNulls<EditorTool>(1) }
+    LaunchedEffect(state.tool) {
+        if (org.inkstead.app.a11y.AnnouncementPolicy.announcesTool(spokenTool[0], state.tool)) {
+            org.inkstead.app.a11y.Announcer.say(view, view.context.getString(state.tool.label))
+        }
+        spokenTool[0] = state.tool
+    }
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }

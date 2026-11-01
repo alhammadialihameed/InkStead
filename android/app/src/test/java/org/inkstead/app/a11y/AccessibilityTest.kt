@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.luminance
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.toColorScheme
+import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.PageRecognition
@@ -40,6 +41,13 @@ class AccessibilityTest {
         assertTrue(AnnouncementPolicy.announcesSaved(null, now))
         assertFalse(AnnouncementPolicy.announcesSaved(now - 10_000, now))
         assertTrue(AnnouncementPolicy.announcesSaved(now - 61_000, now))
+    }
+
+    @Test
+    fun toolIsSaidWhenItChangesOnly() {
+        assertFalse(AnnouncementPolicy.announcesTool(null, EditorTool.Ballpoint))
+        assertFalse(AnnouncementPolicy.announcesTool(EditorTool.Ballpoint, EditorTool.Ballpoint))
+        assertTrue(AnnouncementPolicy.announcesTool(EditorTool.Ballpoint, EditorTool.Eraser))
     }
 
     @Test

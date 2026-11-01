@@ -126,6 +126,12 @@ object AnnouncementPolicy {
 
     fun announcesSaved(lastMs: Long?, nowMs: Long): Boolean = lastMs == null || nowMs - lastMs >= SAVED_INTERVAL_MS
 
+    /**
+     * The tool is said when it changes (UI-20 item 11), also from a pen's button or a shortcut,
+     * but not when the editor opens.
+     */
+    fun <T> announcesTool(previous: T?, next: T): Boolean = previous != null && previous != next
+
     enum class SyncNews { UpToDate, Offline, Attention }
 
     /**
