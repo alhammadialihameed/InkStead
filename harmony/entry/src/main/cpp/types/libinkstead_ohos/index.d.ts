@@ -2646,6 +2646,14 @@ export interface PagePoint {
   y: number;
 }
 
+/** Page coordinates. */
+export interface PageRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface LiveStroke {
   /** ARGB. */
   color: number;
@@ -2664,7 +2672,53 @@ export interface Peer {
   pointer: PagePoint | null;
   tool: string;
   stroke: LiveStroke | null;
+  /** The part of the notebook page on their screen. */
+  viewport: PageRect | null;
+  /** The first visible place in a Markdown note (UTF-16). */
+  top: number | null;
+  /** The person they follow. */
+  following: string | null;
   lastSeenMs: number;
+}
+
+/** What the person followed shows. */
+export interface FollowTarget {
+  personId: string;
+  name: string;
+  color: number;
+  item: string | null;
+  page: string | null;
+  viewport: PageRect | null;
+  top: number | null;
+}
+
+/** A run of text by one person, UTF-16 units, start..end. */
+export interface AuthorSpan {
+  start: number;
+  end: number;
+  personId: string;
+  name: string;
+  /** ARGB. */
+  color: number;
+}
+
+export interface StrokeAuthor {
+  strokeId: string;
+  personId: string;
+  name: string;
+  color: number;
+}
+
+/** A shared item shown in this library's tree. */
+export interface Mount {
+  id: string;
+  /** The folder it is in ('' for the root). */
+  parent: string;
+  name: string;
+  libraryId: string;
+  /** The item inside the shared library ('' for all of it). */
+  item: string;
+  kind: 'library' | 'folder' | 'note' | 'notebook';
 }
 
 /** A pending join with an invite link (a napi class; the stub implements it too). */
@@ -2679,6 +2733,8 @@ export interface InviteJoin {
 
 export const parseInviteLink: (link: string) => InviteLink | null;
 export const librariesIn: (dir: string) => LibraryFolder[];
+/** The folder of a mount's library on this device, or null. */
+export const resolveMount: (mount: Mount, librariesDir: string) => string | null;
 export const startInviteJoin: (link: string, targetDir: string, appDataDir: string, personName: string,
   deviceName: string, platform: string) => Promise<InviteJoin>;
 
@@ -2698,7 +2754,8 @@ export interface InkLibrary {
   setMemberRole(personId: string, role: MemberRole): Promise<void>;
   /** Gives everyone else a new library key. */
   removeMember(personId: string): Promise<void>;
-  /** A new library from a folder or note in the empty folder targetDir; the item goes to the trash. */
+  /** A new library from a folder or note in the empty folder targetDir; the item goes to the trash
+   * and a mount of the shared copy takes its place. */
   shareItem(path: string, targetDir: string, personName: string): Promise<InkLibrary>;
   presenceView(item: string | null, page: string | null): void;
   presenceCursor(cursor: CursorRange | null): void;
@@ -2710,6 +2767,25 @@ export interface InkLibrary {
   presenceLeave(): void;
   setPresenceVisible(visible: boolean): void;
   peers(): Peer[];
+  presenceViewport(viewport: PageRect | null): void;
+  presenceScroll(top: number | null): void;
+  /** Follows a person who is here now; throws for oneself or someone not here. */
+  follow(personId: string): void;
+  unfollow(): void;
+  following(): string | null;
+  /** null when following nobody, or when the person left (which ends following). */
+  followTarget(): FollowTarget | null;
+  followers(): Peer[];
+  textAuthors(path: string): AuthorSpan[];
+  strokeAuthors(pageId: string): StrokeAuthor[];
+  showAuthors(): boolean;
+  setShowAuthors(show: boolean): void;
+  mounts(): Mount[];
+  mountsIn(folder: string): Mount[];
+  /** Shows item of the shared library ('' for all of it) in folder. */
+  addMount(folder: string, shared: InkLibrary, item: string, name: string | null): Mount;
+  moveMount(id: string, folder: string, name: string | null): Mount;
+  removeMount(id: string): void;
 }
 // --- end M8 real-time collaboration ---
 

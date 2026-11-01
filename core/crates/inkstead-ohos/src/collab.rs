@@ -133,6 +133,26 @@ pub struct PagePoint {
     pub y: f64,
 }
 
+/// Page coordinates.
+#[napi(object)]
+pub struct PageRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+impl From<cs::PageRect> for PageRect {
+    fn from(r: cs::PageRect) -> Self {
+        PageRect {
+            x: f64::from(r.x),
+            y: f64::from(r.y),
+            width: f64::from(r.width),
+            height: f64::from(r.height),
+        }
+    }
+}
+
 #[napi(object)]
 pub struct LiveStroke {
     pub color: u32,
@@ -152,6 +172,9 @@ pub struct Peer {
     pub pointer: Option<PagePoint>,
     pub tool: String,
     pub stroke: Option<LiveStroke>,
+    pub viewport: Option<PageRect>,
+    pub top: Option<u32>,
+    pub following: Option<String>,
     pub last_seen_ms: i64,
 }
 
@@ -177,9 +200,95 @@ impl From<cs::Peer> for Peer {
                 width: f64::from(s.width),
                 points: s.points.into_iter().map(f64::from).collect(),
             }),
+            viewport: p.viewport.map(Into::into),
+            top: p.top,
+            following: p.following,
             last_seen_ms: p.last_seen_ms,
         }
     }
+}
+
+#[napi(object)]
+pub struct FollowTarget {
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+    pub item: Option<String>,
+    pub page: Option<String>,
+    pub viewport: Option<PageRect>,
+    pub top: Option<u32>,
+}
+
+#[napi(object)]
+pub struct AuthorSpan {
+    pub start: u32,
+    pub end: u32,
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+}
+
+#[napi(object)]
+pub struct StrokeAuthor {
+    pub stroke_id: String,
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+}
+
+#[napi(object)]
+pub struct Mount {
+    pub id: String,
+    pub parent: String,
+    pub name: String,
+    pub library_id: String,
+    pub item: String,
+    /// `library`, `folder`, `note` or `notebook`.
+    pub kind: String,
+}
+
+fn kind_name(kind: cs::MountKind) -> &'static str {
+    match kind {
+        cs::MountKind::Library => "library",
+        cs::MountKind::Folder => "folder",
+        cs::MountKind::Note => "note",
+        cs::MountKind::Notebook => "notebook",
+    }
+}
+
+impl From<cs::Mount> for Mount {
+    fn from(m: cs::Mount) -> Self {
+        Mount {
+            id: m.id,
+            parent: m.parent,
+            name: m.name,
+            library_id: m.library_id,
+            item: m.item,
+            kind: kind_name(m.kind).to_owned(),
+        }
+    }
+}
+
+/// The folder of a mount's library on this device, or null.
+#[napi]
+pub fn resolve_mount(mount: Mount, libraries_dir: String) -> Option<String> {
+    let kind = match mount.kind.as_str() {
+        "library" => cs::MountKind::Library,
+        "note" => cs::MountKind::Note,
+        "notebook" => cs::MountKind::Notebook,
+        _ => cs::MountKind::Folder,
+    };
+    cs::resolve_mount(
+        &cs::Mount {
+            id: mount.id,
+            parent: mount.parent,
+            name: mount.name,
+            library_id: mount.library_id,
+            item: mount.item,
+            kind,
+        },
+        &libraries_dir,
+    )
 }
 
 #[napi(object)]
@@ -389,7 +498,8 @@ impl InkLibrary {
     }
 
     /// Makes a shared library of a folder or note in the empty folder
-    /// `targetDir`; the item goes to this library's trash.
+    /// `targetDir`; the item goes to this library's trash and a mount of
+    /// the shared copy takes its place.
     #[napi(ts_return_type = "Promise<InkLibrary>")]
     pub fn share_item(
         &self,
@@ -457,5 +567,145 @@ impl InkLibrary {
     #[napi]
     pub fn peers(&self) -> Vec<Peer> {
         self.inner.peers().into_iter().map(Into::into).collect()
+    }
+
+    #[napi]
+    pub fn presence_viewport(&self, viewport: Option<PageRect>) {
+        self.inner.presence_viewport(viewport.map(|r| cs::PageRect {
+            x: r.x as f32,
+            y: r.y as f32,
+            width: r.width as f32,
+            height: r.height as f32,
+        }));
+    }
+
+    #[napi]
+    pub fn presence_scroll(&self, top: Option<u32>) {
+        self.inner.presence_scroll(top);
+    }
+
+    #[napi]
+    pub fn follow(&self, person_id: String) -> Result<()> {
+        self.inner.follow(&person_id).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn unfollow(&self) {
+        self.inner.unfollow();
+    }
+
+    #[napi]
+    pub fn following(&self) -> Option<String> {
+        self.inner.following()
+    }
+
+    #[napi]
+    pub fn follow_target(&self) -> Option<FollowTarget> {
+        self.inner.follow_target().map(|t| FollowTarget {
+            person_id: t.person_id,
+            name: t.name,
+            color: t.color,
+            item: t.item,
+            page: t.page,
+            viewport: t.viewport.map(Into::into),
+            top: t.top,
+        })
+    }
+
+    #[napi]
+    pub fn followers(&self) -> Vec<Peer> {
+        self.inner.followers().into_iter().map(Into::into).collect()
+    }
+
+    #[napi]
+    pub fn text_authors(&self, path: String) -> Result<Vec<AuthorSpan>> {
+        Ok(self
+            .inner
+            .text_authors(&path)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|a| AuthorSpan {
+                start: a.start,
+                end: a.end,
+                person_id: a.person_id,
+                name: a.name,
+                color: a.color,
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn stroke_authors(&self, page_id: String) -> Result<Vec<StrokeAuthor>> {
+        Ok(self
+            .inner
+            .stroke_authors(&page_id)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(|a| StrokeAuthor {
+                stroke_id: a.stroke_id,
+                person_id: a.person_id,
+                name: a.name,
+                color: a.color,
+            })
+            .collect())
+    }
+
+    #[napi]
+    pub fn show_authors(&self) -> bool {
+        self.inner.show_authors()
+    }
+
+    #[napi]
+    pub fn set_show_authors(&self, show: bool) -> Result<()> {
+        self.inner.set_show_authors(show).map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn mounts(&self) -> Result<Vec<Mount>> {
+        Ok(self
+            .inner
+            .mounts()
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    #[napi]
+    pub fn mounts_in(&self, folder: String) -> Result<Vec<Mount>> {
+        Ok(self
+            .inner
+            .mounts_in(&folder)
+            .map_err(to_js_error)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    #[napi]
+    pub fn add_mount(
+        &self,
+        folder: String,
+        shared: &InkLibrary,
+        item: String,
+        name: Option<String>,
+    ) -> Result<Mount> {
+        self.inner
+            .add_mount(&folder, &shared.inner, &item, name.as_deref())
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn move_mount(&self, id: String, folder: String, name: Option<String>) -> Result<Mount> {
+        self.inner
+            .move_mount(&id, &folder, name.as_deref())
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
+    pub fn remove_mount(&self, id: String) -> Result<()> {
+        self.inner.remove_mount(&id).map_err(to_js_error)
     }
 }
