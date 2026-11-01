@@ -172,8 +172,7 @@ panel is read-only.
   Android offers e-ink mode once on devices it recognises (Onyx Boox, reMarkable, Kobo, Supernote and the like),
   HarmonyOS on a MatePad Paper. Clicked through on an iPad simulator and the Android tablet emulator; HarmonyOS
   builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets and
-  dialogs on Android and HarmonyOS are not tinted, and the long press on the iPad tray could not be tried in the
-  simulator.
+  dialogs on Android and HarmonyOS are not tinted.
 - [ ] Folder colors, covers, pinned notes
 - [ ] Local graph of the current note's links
 - [ ] App lock and locked notebooks
