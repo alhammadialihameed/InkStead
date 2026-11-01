@@ -69,6 +69,7 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         symbol = n.symbol,
         cover = n.cover,
         pinned = n.pinnedAt != null,
+        titleHidden = n.kind == ItemKind.Notebook && StubLockedTitles.hidden(n.path),
     )
 
     private var pinCounter = 0L
@@ -306,4 +307,9 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         const val DAY_MS = 24L * 60 * 60 * 1000
         const val MAX_RECENTS = 200
     }
+}
+
+/** The stub's stand-in for the core's hidden titles of locked notebooks (PAG-25), set by StubAppLock. */
+object StubLockedTitles {
+    @Volatile var hidden: (String) -> Boolean = { false }
 }

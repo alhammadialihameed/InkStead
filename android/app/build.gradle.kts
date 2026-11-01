@@ -279,6 +279,17 @@ val hasAppLockBindings: Boolean = hasEncryptionBindings && providers
     } == true
 
 /**
+ * True when the bindings also say which locked notebooks hide their titles (M9, PAG-25:
+ * `titleHidden`, `setShowLockedTitles`). NativeLockedTitles then compiles; without it every title
+ * shows (PlainLockedTitles).
+ */
+val hasLockedTitleBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        bindings.contains(Regex("fun `?setShowLockedTitles`?\\(")) && bindings.contains("titleHidden")
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -402,6 +413,13 @@ android {
             }
             // NativeAppLock adapts the M9 app lock and locked notebooks (AppLockBridge loads it by name).
             if (hasAppLockBindings) kotlin.directories += "src/nativeapplock/kotlin"
+            // NativeLockedTitles reads the hidden titles of locked notebooks; older bindings get
+            // PlainLockedTitles instead, where every title shows.
+            if (hasLockedTitleBindings) {
+                kotlin.directories += "src/nativelockedtitles/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativenolockedtitles/kotlin"
+            }
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

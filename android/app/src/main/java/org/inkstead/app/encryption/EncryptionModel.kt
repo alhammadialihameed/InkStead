@@ -157,7 +157,7 @@ class EncryptionModel(
         val next = runCatching {
             withContext(io) {
                 val status = s.status()
-                if (l == null) status else status.copy(lockedNotebooks = l.lockedPaths())
+                if (l == null) status else status.copy(lockedNotebooks = l.lockedPaths(), showLockedTitles = l.showsTitles())
             }
         }.getOrNull() ?: return
         apply(next)
@@ -437,6 +437,17 @@ class EncryptionModel(
     suspend fun lockNow() {
         runCatching { call { lock() } }
         refresh()
+    }
+
+    /** "Show titles of locked notebooks" (synced). Lists reload, as their names change. */
+    suspend fun setShowLockedTitles(show: Boolean) {
+        val l = locks() ?: return
+        if (show == status.showLockedTitles) return
+        val before = status
+        status = status.copy(showLockedTitles = show)
+        runCatching { withContext(io) { l.setShowTitles(show) } }
+            .onSuccess { onTreeChanged() }
+            .onFailure { status = before }
     }
 
     suspend fun setAutoLock(minutes: Int) {

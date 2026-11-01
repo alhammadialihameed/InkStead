@@ -195,6 +195,39 @@ private fun SetUpPage(actions: EncryptionActions) {
     }
     Footer(stringResource(R.string.enc_lock_after_footer))
 
+    // M9: locked notebooks show "Locked notebook" until they are opened (PAG-25).
+    if (model.locksAvailable) {
+        Spacer(Modifier.height(Spacing.s6))
+        Card {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = status.showLockedTitles,
+                        role = Role.Switch,
+                        onValueChange = { on -> actions.launch { setShowLockedTitles(on) } },
+                    )
+                    .heightIn(min = Size.hitTarget)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                    .testTag("showLockedTitles"),
+            ) {
+                Text(
+                    stringResource(R.string.applock_show_titles),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = ink.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = status.showLockedTitles,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
+                )
+            }
+        }
+        Footer(stringResource(R.string.applock_show_titles_footer))
+    }
+
     Spacer(Modifier.height(Spacing.s6))
     Card {
         ActionRow(stringResource(R.string.enc_change_password), "encryptionChangePassword") { model.startChangePassword() }

@@ -100,7 +100,8 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
         val q = query.trim().lowercase()
         if (q.isEmpty()) return tree.recent(limit)
         return tree.all()
-            .filter { it.kind != ItemKind.Folder }
+            // A hidden title isn't found by its name either.
+            .filter { it.kind != ItemKind.Folder && !StubLockedTitles.hidden(it.path) }
             .mapNotNull { n -> score(title(n).lowercase(), q)?.let { n to it } }
             .sortedWith(compareByDescending<Pair<StubTree.Node, Int>> { it.second }.thenBy { it.first.path.length })
             .take(limit)

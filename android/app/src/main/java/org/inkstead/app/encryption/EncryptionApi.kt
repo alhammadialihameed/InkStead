@@ -28,6 +28,8 @@ data class EncryptionStatus(
     val encryptedFolders: List<String>,
     /** M9: the locked notebooks (PAG-25), from [LockedNotebookService.lockedPaths]. */
     val lockedNotebooks: List<String> = emptyList(),
+    /** M9: titles of locked notebooks show while they may not open (synced; off by default). */
+    val showLockedTitles: Boolean = false,
 ) {
     companion object {
         val NONE = EncryptionStatus(

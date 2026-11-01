@@ -26,4 +26,6 @@
     <string name="applock_toast_locked">Notebook locked</string>
     <string name="applock_toast_removed">Lock removed</string>
     <string name="applock_locked_notebook">Locked notebook</string>
+    <string name="applock_show_titles">Show titles of locked notebooks</string>
+    <string name="applock_show_titles_footer">Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices.</string>
 </resources>

@@ -158,7 +158,10 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
     if (actions == null) return
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
-        DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+        // A hidden title isn't shown in the rename field either.
+        if (!item.titleHidden) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
+        }
         DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
         // M9: Pin or Unpin, Color and symbol… on folders, Cover… on notebooks.
         org.inkstead.app.looks.LooksMenuItems(item, onDismiss)
@@ -227,6 +230,7 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
 fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val lockedNotebook = isLockedNotebook(item)
     var menu by remember { mutableStateOf(false) }
     val showMenu by rememberUpdatedState { if (actions != null) menu = true }
     Column(
@@ -252,9 +256,10 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                         EncryptedTile()
                         return@Box
                     }
-                    // An encrypted notebook shows no page: a plain cover with a lock.
+                    // An encrypted notebook shows no page: a plain cover with a lock, a locked
+                    // notebook (PAG-25) a shield lock.
                     if (item.encrypted && item.kind == ItemKind.Notebook) {
-                        EncryptedNotebookCover()
+                        EncryptedNotebookCover(locked = lockedNotebook)
                         return@Box
                     }
                     if (item.kind == ItemKind.Folder) {
@@ -287,7 +292,7 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.s2)) {
             if (item.encrypted) LockBadge(Modifier.padding(top = 3.dp, end = Spacing.s1))
             Text(
-                text = item.name,
+                text = shownName(item),
                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = ReadingFont),
                 color = ink.onSurface,
                 maxLines = 2,
@@ -335,18 +340,36 @@ private fun EncryptedTile() {
 
 /** The card of an encrypted notebook: the cover colour and a lock, no page preview. */
 @Composable
-private fun EncryptedNotebookCover() {
+private fun EncryptedNotebookCover(locked: Boolean = false) {
     val ink = LocalInkColors.current
+    val description = if (locked) stringResource(R.string.applock_locked_notebook) else null
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .background(ink.accentContainer)
-            .testTag("encryptedNotebookCover"),
+            .testTag(if (locked) "lockedNotebookCover" else "encryptedNotebookCover"),
     ) {
-        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent, modifier = Modifier.size(40.dp))
+        Icon(
+            painterResource(if (locked) R.drawable.ic_lock_shield else R.drawable.ic_lock),
+            contentDescription = description,
+            tint = ink.accent,
+            modifier = Modifier.size(40.dp),
+        )
     }
 }
+
+/** A locked notebook (PAG-25), by the encryption status. */
+@Composable
+private fun isLockedNotebook(item: LibraryItem): Boolean {
+    val encryption = LocalEncryption.current ?: return item.titleHidden
+    return item.titleHidden || org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)
+}
+
+/** The item's name, or "Locked notebook" while the core hides a locked notebook's title. */
+@Composable
+fun shownName(item: LibraryItem): String =
+    if (item.titleHidden) stringResource(R.string.applock_locked_notebook) else item.name
 
 /** A row in the list view: icon, name, kind and folder or date, size. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -386,7 +409,7 @@ fun ItemRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.encrypted) LockBadge(Modifier.padding(end = Spacing.s1))
                     Text(
-                        item.name,
+                        shownName(item),
                         style = MaterialTheme.typography.bodyLarge,
                         color = ink.onSurface,
                         maxLines = 1,
@@ -528,7 +551,7 @@ fun MoveDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.move_title, isolate(item.name))) },
+        title = { Text(stringResource(R.string.move_title, isolate(shownName(item)))) },
         text = {
             Column {
                 Text(

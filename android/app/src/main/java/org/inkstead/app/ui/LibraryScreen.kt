@@ -108,7 +108,7 @@ fun trashWithUndo(
         }
         repository.changed()
         val result = snackbar.showSnackbar(
-            message = context.getString(R.string.toast_moved_to_trash, isolate(item.name)),
+            message = context.getString(R.string.toast_moved_to_trash, isolate(if (item.titleHidden) context.getString(R.string.applock_locked_notebook) else item.name)),
             actionLabel = context.getString(R.string.undo),
             duration = SnackbarDuration.Long,
         )
