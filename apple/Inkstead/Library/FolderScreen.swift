@@ -231,6 +231,7 @@ struct FolderScreen: View {
                         }
                     }
                     .contextMenu { menu(for: entry) }
+                    .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
                     .draggable(entry.path)
                     .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                     .accessibilityIdentifier("library.\(entry.kind.rawValue)")
@@ -249,6 +250,7 @@ struct FolderScreen: View {
                             }
                             .buttonStyle(.plain)
                             .contextMenu { menu(for: entry) }
+                            .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
                             .draggable(entry.path)
                             .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                             .accessibilityIdentifier("library.\(entry.kind.rawValue)")
@@ -438,6 +440,11 @@ struct FolderScreen: View {
         Button(role: .destructive) { store.trash(entry) } label: { Label("Delete", systemImage: "trash") }
     }
 
+    private func startRename(_ entry: LibraryEntry) {
+        renameText = entry.name
+        renaming = entry
+    }
+
     private func activate(_ entry: LibraryEntry) {
         if entry.kind == .folder {
             navigator.push(.folder(entry.path))
@@ -609,5 +616,25 @@ private struct EmptyFolder: View {
         Button(action: onNotebook) { Label("Create notebook", systemImage: "book.closed") }
         Button(action: onNote) { Label("Create markdown note", systemImage: "doc.text") }
         Button(action: onImport) { Label("Import files", systemImage: "square.and.arrow.down") }
+    }
+}
+
+/// The item menu's main actions as screen reader actions (UI-20 item 4), so
+/// they are not only behind a long press: open, pin, rename, move, delete.
+struct ItemActions: ViewModifier {
+    let entry: LibraryEntry
+    let open: (LibraryEntry) -> Void
+    let rename: (LibraryEntry) -> Void
+    let move: (LibraryEntry) -> Void
+
+    @Environment(LibraryStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityAction(named: Text("Open")) { open(entry) }
+            .accessibilityAction(named: Text(verbatim: LK.tr(entry.pinned ? "Unpin" : "Pin"))) { store.togglePin(entry) }
+            .accessibilityAction(named: Text("Rename")) { rename(entry) }
+            .accessibilityAction(named: Text("Move to…")) { move(entry) }
+            .accessibilityAction(named: Text("Delete")) { store.trash(entry) }
     }
 }

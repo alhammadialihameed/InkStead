@@ -379,6 +379,19 @@ private struct WorkspaceTabStrip: View {
             }
             .accessibilityIdentifier("workspace.tab")
             .accessibilityAddTraits(isActive ? .isSelected : [])
+            // The tab menu as screen reader actions (UI-20 item 4).
+            .accessibilityActions {
+                if allowsSplit, workspace.canOpenBeside(tab.id) {
+                    Button(WSL.tr("Open beside")) { workspace.openBeside(tab.id) }
+                }
+                if allowsSplit, workspace.canFloat(tab.id) {
+                    Button(WSL.tr("Float")) { workspace.float(tab.id) }
+                }
+                Button(WSL.tr("Close tab")) { onClose(tab.id) }
+                if workspace.tabs.count > 1 {
+                    Button(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
+                }
+            }
             Button { onClose(tab.id) } label: {
                 Image(systemName: "xmark")
                     .font(.caption2.weight(.bold))
