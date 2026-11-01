@@ -216,7 +216,11 @@ private fun AppFrameBody(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var placeCode by rememberSaveable { mutableStateOf(Place.AllNotes.encode()) }
-    var docCode by rememberSaveable { mutableStateOf<String?>(null) }
+    // M9: the open tabs, over the library where the single editor was.
+    val windowPath = remember { org.inkstead.app.workspace.WorkspaceWindow.pathOf(context) }
+    val workspace = remember(repository) {
+        org.inkstead.app.workspace.WorkspaceState({ org.inkstead.app.workspace.WorkspaceBridge.store(repository.library) }, scope, persistent = windowPath == null)
+    }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     // A sheet elsewhere in the app asked for Settings, such as the transcript waiting for a model.
     LaunchedEffect(SettingsRequests.pending) {
@@ -239,7 +243,7 @@ private fun AppFrameBody(
     var preview by remember { mutableStateOf<LibraryItem?>(null) }
     val search = rememberSearchState()
     val place = Place.decode(placeCode)
-    val doc = OpenDoc.decode(docCode)
+    val docShown = workspace.shown
     val dark = when (settings.theme) {
         ThemeChoice.System -> isSystemInDarkTheme()
         ThemeChoice.Light -> false
@@ -305,7 +309,7 @@ private fun AppFrameBody(
         val id = item.notebookId ?: return
         fun show() {
             scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-            docCode = OpenDoc.Notebook(id, item.path, pageId).encode()
+            workspace.open(OpenDoc.Notebook(id, item.path, pageId))
         }
         if (encryption != null && org.inkstead.app.encryption.EncryptionText.needsUnlockToOpen(item)) {
             scope.launch { if (encryption.model.open(item)) show() }
@@ -319,7 +323,7 @@ private fun AppFrameBody(
         // unlocking.
         if (encryption != null && item.encrypted && item.kind == ItemKind.Note) {
             scope.launch {
-                if (encryption.model.open(item)) docCode = OpenDoc.Note(item.path, line).encode()
+                if (encryption.model.open(item)) workspace.open(OpenDoc.Note(item.path, line))
             }
             return
         }
@@ -328,17 +332,17 @@ private fun AppFrameBody(
             return
         }
         org.inkstead.app.reader.ReaderTrace.opened()
-        org.inkstead.app.knowledge.knowledgeDocFor(context, item)?.let { docCode = it.encode(); return }
+        org.inkstead.app.knowledge.knowledgeDocFor(context, item)?.let { workspace.open(it); return }
         when (item.kind) {
             ItemKind.Folder -> go(Place.Folder(item.path))
             ItemKind.Notebook -> item.notebookId?.let { id ->
                 scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-                docCode = OpenDoc.Notebook(id, item.path).encode()
+                workspace.open(OpenDoc.Notebook(id, item.path))
             }
-            ItemKind.Note -> docCode = OpenDoc.Note(item.path, line).encode()
+            ItemKind.Note -> workspace.open(OpenDoc.Note(item.path, line))
             ItemKind.File -> if (DocFiles.isDocument(item.path)) {
                 scope.launch { runCatching { repository.io { markOpened(item.path) } } }
-                docCode = OpenDoc.Document(item.path).encode()
+                workspace.open(OpenDoc.Document(item.path))
             } else if (isImage(item.path) && repository.fileOf(item.path) != null) {
                 preview = item
             } else {
@@ -351,7 +355,7 @@ private fun AppFrameBody(
         // `[[Chapter3.pdf#page=12]]` opens the PDF at page 12 (Q-DOC-5).
         val path = if (DocFiles.isDocument(DocFiles.fileOfTarget(target))) DocFiles.fileOfTarget(target) else target
         if (DocFiles.isDocument(path)) {
-            docCode = OpenDoc.Document(path, DocFiles.pageOfTarget(target)?.minus(1)).encode()
+            workspace.open(OpenDoc.Document(path, DocFiles.pageOfTarget(target)?.minus(1)))
             return
         }
         scope.launch {
@@ -431,7 +435,7 @@ private fun AppFrameBody(
             runCatching { WebClipper.save(context, repository, url) }
                 .onSuccess { saved ->
                     repository.changed()
-                    docCode = OpenDoc.Document(saved.path).encode()
+                    workspace.open(OpenDoc.Document(saved.path))
                 }
                 .onFailure { snackbar.showSnackbar(context.getString(R.string.doc_web_page_failed)) }
         }
@@ -439,7 +443,7 @@ private fun AppFrameBody(
 
     // M6: app links, daily note at launch, reminders, and the routes M6 screens use.
     // An app link to a place (a reminder's "open Tasks", inkstead://todo) leaves the open document.
-    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { docCode = it.encode() }, go = { docCode = null; go(it) })
+    org.inkstead.app.knowledge.KnowledgeAppEffects(repository, openPath = { p, l -> openPath(p, l) }, openDoc = { workspace.open(it) }, go = { workspace.shown = false; go(it) })
 
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
@@ -451,14 +455,17 @@ private fun AppFrameBody(
         LaunchedEffect(model.lockCount) {
             if (model.lockCount == seenLocks) return@LaunchedEffect
             seenLocks = model.lockCount
-            val encrypted = when (val open = OpenDoc.decode(docCode)) {
-                is OpenDoc.Note -> org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, open.path)
-                // The status lists no notebooks; the item says whether it, or a folder above, is encrypted.
-                is OpenDoc.Notebook -> runCatching { repository.io { item(open.path) } }.getOrNull()?.encrypted == true
-                else -> false
+            // Every tab of an encrypted note or notebook closes.
+            val encrypted = workspace.workspace.tabs.filter { tab ->
+                when (val open = workspace.docOf(tab.path)) {
+                    is OpenDoc.Note -> org.inkstead.app.encryption.EncryptionText.isEncryptedNote(model.status, open.path)
+                    // The status lists no notebooks; the item says whether it, or a folder above, is encrypted.
+                    is OpenDoc.Notebook -> runCatching { repository.io { item(open.path) } }.getOrNull()?.encrypted == true
+                    else -> false
+                }
             }
-            if (encrypted) {
-                docCode = null
+            if (encrypted.isNotEmpty()) {
+                encrypted.forEach { workspace.close(it.path) }
                 snackbar.showSnackbar(context.getString(R.string.enc_toast_locked))
             }
         }
@@ -476,7 +483,7 @@ private fun AppFrameBody(
     fun libraryChanged() {
         syncCode = null
         showSettings = false
-        docCode = null
+        workspace.reload()
         go(Place.AllNotes)
     }
     if (collab != null) {
@@ -523,17 +530,17 @@ private fun AppFrameBody(
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = doc == null && !showSettings && !showBackup && !showEncryption && !showLocation && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = !docShown && !showSettings && !showBackup && !showEncryption && !showLocation && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(doc, showSettings) { if (doc == null) runCatching { focus.requestFocus() } }
+    LaunchedEffect(docShown, showSettings) { if (!docShown) runCatching { focus.requestFocus() } }
     // An editor that closed held back touches (TouchGate); they go to the library once it has
     // been laid out, a frame after it was composed.
-    LaunchedEffect(doc == null) {
-        if (doc == null) {
+    LaunchedEffect(docShown) {
+        if (!docShown) {
             withFrameNanos { }
             TouchGate.release()
         }
@@ -542,7 +549,7 @@ private fun AppFrameBody(
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || doc != null || syncCode != null || showBackup || showEncryption || showLocation) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || docShown || syncCode != null || showBackup || showEncryption || showLocation) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -560,7 +567,7 @@ private fun AppFrameBody(
             onLibraryChanged = {
                 syncCode = null
                 showSettings = false
-                docCode = null
+                workspace.reload()
                 go(Place.AllNotes)
             },
             startPage = SyncPage.entries.firstOrNull { it.name == code } ?: SyncPage.Main,
@@ -576,7 +583,7 @@ private fun AppFrameBody(
             onLibraryChanged = {
                 showBackup = false
                 showSettings = false
-                docCode = null
+                workspace.reload()
                 go(Place.AllNotes)
             },
         )
@@ -587,7 +594,7 @@ private fun AppFrameBody(
             onBack = { showLocation = false },
             // Another library is open: nothing of the old one stays on screen.
             onLibraryChanged = {
-                docCode = null
+                workspace.reload()
                 go(Place.AllNotes)
             },
         )
@@ -609,51 +616,49 @@ private fun AppFrameBody(
         )
         return
     }
-    // An open document comes after Settings, so a sheet in the editor can open Settings
-    // (SettingsRequests); Back returns to the document.
-    when (val d = doc) {
-        is OpenDoc.Notebook -> {
-            NotebookHost(repository, d, onClose = { docCode = null }) { t ->
-                // An ink link (PAG-12) to a page of another notebook, a note or a document.
-                when (t.kind) {
-                    "page" -> scope.launch {
-                        runCatching { repository.io { item(t.path) } }
-                            .onSuccess { item -> openNotebook(item, t.pageId) }
-                            .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_cannot_open)) }
-                    }
-                    "document" -> docCode = OpenDoc.Document(t.path, t.page).encode()
-                    else -> openPath(t.path)
-                }
-            }
-            return
-        }
-        is OpenDoc.Document -> {
-            DocumentHost(repository, d, onClose = { docCode = null })
-            return
-        }
-        is OpenDoc.Note -> {
-            MarkdownEditorScreen(
+    // M9: the tabs at launch; a window from "Open in new window" shows its one item instead.
+    LaunchedEffect(workspace) {
+        if (workspace.persistent) workspace.restore(show = true) else windowPath?.let { openPath(it) }
+    }
+    val switcher: @Composable () -> Unit = {
+        if (showSwitcher) {
+            QuickSwitcher(
                 repository = repository,
-                settings = settings,
-                path = d.path,
-                line = d.line,
-                dark = dark,
-                navigation = NoteNavigation(
-                    onBack = { docCode = null },
-                    onOpenPath = { path, line -> openPath(path, line) },
-                    onTag = { tag ->
-                        docCode = null
-                        go(Place.Tag(tag))
-                    },
-                ),
+                onDismiss = { showSwitcher = false },
+                onOpen = {
+                    showSwitcher = false
+                    open(it)
+                },
+                onCreate = { name ->
+                    showSwitcher = false
+                    scope.launch {
+                        runCatching { repository.io { createNote(currentFolder, name) } }
+                            .onSuccess {
+                                repository.changed()
+                                open(it)
+                            }
+                            .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
+                    }
+                },
             )
-            return
         }
-        is OpenDoc.Knowledge -> {
-            org.inkstead.app.knowledge.KnowledgeDocHost(repository, d, onClose = { docCode = null }, onOpenPath = { p, l -> openPath(p, l) })
-            return
+    }
+    // The open documents come after Settings, so a sheet in an editor can open Settings
+    // (SettingsRequests); Back returns to the document.
+    if (docShown && !workspace.workspace.isEmpty) {
+        org.inkstead.app.workspace.WorkspaceScreen(
+            state = workspace,
+            compact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
+            resolve = { tab -> resolveTab(repository, tab, context) },
+            onNewTab = { showSwitcher = true },
+        ) { d, onClose, modifier ->
+            DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
+                workspace.shown = false
+                go(Place.Tag(tag))
+            }, onPage = { path, page -> workspace.update(workspace.workspace.withPage(path, page)) }, onDocument = { workspace.open(it) })
         }
-        null -> Unit
+        switcher()
+        return
     }
 
     val content: @Composable () -> Unit = {
@@ -670,6 +675,7 @@ private fun AppFrameBody(
                 onOpenHit = { hit -> openSearchHit(hit) },
                 onPlace = ::go,
             )
+            org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
             val handoff = repository.handoff
             val now = rememberNow()
             val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
@@ -737,27 +743,7 @@ private fun AppFrameBody(
             )
         }
     }
-    if (showSwitcher) {
-        QuickSwitcher(
-            repository = repository,
-            onDismiss = { showSwitcher = false },
-            onOpen = {
-                showSwitcher = false
-                open(it)
-            },
-            onCreate = { name ->
-                showSwitcher = false
-                scope.launch {
-                    runCatching { repository.io { createNote(currentFolder, name) } }
-                        .onSuccess {
-                            repository.changed()
-                            open(it)
-                        }
-                        .onFailure { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
-                }
-            },
-        )
-    }
+    switcher()
     preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
     if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
 }
@@ -814,6 +800,69 @@ private fun placeTitle(place: Place): String = when (place) {
 }
 
 /**
+ * One open document in a workspace pane. Its own close or back calls [onClose], which closes its
+ * tab; links in it open as tabs.
+ */
+@Composable
+private fun DocScreen(
+    repository: InkRepository,
+    settings: AppSettings,
+    doc: OpenDoc,
+    dark: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier,
+    openNotebook: (LibraryItem, String?) -> Unit,
+    openPath: (String, Int?) -> Unit,
+    onTag: (String) -> Unit,
+    onPage: (String, String?) -> Unit,
+    onDocument: (OpenDoc) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    Box(modifier) {
+        when (doc) {
+            is OpenDoc.Notebook -> NotebookHost(repository, doc, onClose, onPage = { onPage(doc.path, it) }) { t ->
+                // An ink link (PAG-12) to a page of another notebook, a note or a document.
+                when (t.kind) {
+                    "page" -> scope.launch {
+                        runCatching { repository.io { item(t.path) } }
+                            .onSuccess { item -> openNotebook(item, t.pageId) }
+                            .onFailure { openPath(t.path, null) }
+                    }
+                    "document" -> onDocument(OpenDoc.Document(t.path, t.page))
+                    else -> openPath(t.path, null)
+                }
+            }
+            is OpenDoc.Document -> DocumentHost(repository, doc, onClose)
+            is OpenDoc.Note -> MarkdownEditorScreen(
+                repository = repository,
+                settings = settings,
+                path = doc.path,
+                line = doc.line,
+                dark = dark,
+                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag),
+            )
+            is OpenDoc.Knowledge -> org.inkstead.app.knowledge.KnowledgeDocHost(repository, doc, onClose = onClose, onOpenPath = openPath)
+        }
+    }
+}
+
+/**
+ * What a restored tab opens, or null to drop it: the item is gone, is a folder or plain file, or
+ * is encrypted (it asks for the password when opened again).
+ */
+private suspend fun resolveTab(repository: InkRepository, tab: org.inkstead.app.workspace.WorkspaceTab, context: android.content.Context): OpenDoc? {
+    val item = runCatching { repository.io { item(tab.path) } }.getOrNull() ?: return null
+    if (item.encrypted) return null
+    org.inkstead.app.knowledge.knowledgeDocFor(context, item)?.let { return it }
+    return when (item.kind) {
+        ItemKind.Notebook -> item.notebookId?.let { OpenDoc.Notebook(it, item.path, tab.page) }
+        ItemKind.Note -> OpenDoc.Note(item.path)
+        ItemKind.File -> if (DocFiles.isDocument(item.path)) OpenDoc.Document(item.path, tab.page?.toIntOrNull()) else null
+        ItemKind.Folder -> null
+    }
+}
+
+/**
  * Opens the editor for one notebook and closes it (saving every page) when it leaves. Changes
  * from other devices reach the open pages, and the page on screen is the position other
  * devices can continue from (SYN-11).
@@ -822,7 +871,13 @@ private fun placeTitle(place: Place): String = when (place) {
 private const val REMOTE_POLL_MS = 1_000L
 
 @Composable
-private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClose: () -> Unit, onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit) {
+private fun NotebookHost(
+    repository: InkRepository,
+    doc: OpenDoc.Notebook,
+    onClose: () -> Unit,
+    onPage: (String) -> Unit = {},
+    onOpenLink: (org.inkstead.app.ink.LinkTarget) -> Unit,
+) {
     val controller = remember(doc.id) { runCatching { repository.openEditor(doc.id) }.getOrNull() }
     DisposableEffect(controller) {
         val listener: (String?) -> Unit = { controller?.remoteChanged() }
@@ -830,7 +885,10 @@ private fun NotebookHost(repository: InkRepository, doc: OpenDoc.Notebook, onClo
             controller.notebookPath = doc.path
             if (doc.pageId != null) controller.goToPageId(doc.pageId)
             if (doc.path.isNotEmpty()) {
-                controller.onPageShown = { pageId -> repository.setPosition(doc.path, pageId) }
+                controller.onPageShown = { pageId ->
+                    repository.setPosition(doc.path, pageId)
+                    onPage(pageId)
+                }
                 repository.setPosition(doc.path, controller.state.currentPage.id)
             }
             repository.addDocumentListener(listener)

@@ -1,0 +1,576 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.workspace
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.ItemKind
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.ui.TouchGate
+import org.inkstead.app.ui.iconFor
+
+/**
+ * The workspace of one window: the [Workspace] as Compose state, what each tab shows, and
+ * whether the workspace covers the library. Every change is saved through [store] (the open
+ * library's) and replaced
+ * by what the core returns. A [persistent] false window (one opened with "Open in new window")
+ * keeps its tabs to itself.
+ */
+@Stable
+class WorkspaceState(private val store: () -> WorkspaceStore, private val scope: CoroutineScope, val persistent: Boolean) {
+    var workspace by mutableStateOf(Workspace())
+        private set
+
+    /** True while the workspace covers the library. */
+    var shown by mutableStateOf(false)
+
+    /** The screen each tab opens, by path; restored tabs get theirs when they are first shown. */
+    private val docs = mutableStateMapOf<String, OpenDoc>()
+    private val saving = Mutex()
+
+    fun docOf(path: String): OpenDoc? = docs[path]
+
+    fun setDoc(path: String, doc: OpenDoc) {
+        docs[path] = doc
+    }
+
+    fun update(next: Workspace) {
+        if (next == workspace) return
+        workspace = next
+        if (next.isEmpty) shown = false
+        val paths = next.tabs.mapTo(HashSet()) { it.path }
+        docs.keys.filter { it !in paths }.forEach { docs.remove(it) }
+        if (!persistent) return
+        scope.launch {
+            saving.withLock {
+                val saved = withContext(Dispatchers.IO) { runCatching { store().save(next) }.getOrNull() } ?: return@withLock
+                if (workspace == next && saved != next) workspace = saved
+            }
+        }
+    }
+
+    /** Opens [doc] as a tab in front (or brings its tab there) and shows the workspace. */
+    fun open(doc: OpenDoc) {
+        val (path, page) = tabOf(doc)
+        docs[path] = doc
+        update(workspace.open(path, page))
+        shown = true
+    }
+
+    /** Closes the tab of [path], if open. */
+    fun close(path: String) {
+        val i = workspace.indexOf(path)
+        if (i >= 0) update(workspace.close(i))
+    }
+
+    /**
+     * Reads the saved tabs (at launch, or after another library opened). Tabs opened before it
+     * finished, such as today's note at launch, stay open in front. With [show] the workspace
+     * covers the library when there are tabs.
+     */
+    suspend fun restore(show: Boolean) {
+        val saved = withContext(Dispatchers.IO) { runCatching { store().load() }.getOrNull() } ?: Workspace()
+        val opened = workspace
+        val keep = docs.toMap()
+        var next = saved
+        opened.tabs.forEach { next = next.open(it.path, it.page) }
+        opened.activeTab?.let { tab -> next = next.activate(next.indexOf(tab.path)) }
+        docs.clear()
+        docs.putAll(keep)
+        workspace = saved
+        update(next)
+        shown = (show || shown) && !next.isEmpty
+    }
+
+    /** Another library opened: its own tabs, behind its library. */
+    fun reload() {
+        docs.clear()
+        workspace = Workspace()
+        shown = false
+        if (persistent) scope.launch { restore(show = false) }
+    }
+
+    companion object {
+        /** The tab of a screen: the item path, and the page for notebooks and PDFs. */
+        fun tabOf(doc: OpenDoc): Pair<String, String?> = when (doc) {
+            is OpenDoc.Notebook -> doc.path.ifEmpty { doc.encode() } to doc.pageId
+            is OpenDoc.Note -> doc.path to null
+            is OpenDoc.Document -> doc.path to doc.page?.toString()
+            is OpenDoc.Knowledge -> doc.path to null
+        }
+    }
+}
+
+/** "Open in new window" (Android multi-window): the item opens in a window of its own. */
+object WorkspaceWindow {
+    /** The path a window opened with "Open in new window" shows. */
+    const val EXTRA_PATH = "org.inkstead.app.extra.WINDOW_PATH"
+
+    fun pathOf(context: Context): String? = context.findActivity()?.intent?.getStringExtra(EXTRA_PATH)
+
+    /** Starts another window of the app next to this one with [path] open. */
+    fun open(context: Context, path: String): Boolean {
+        val activity = context.findActivity() ?: return false
+        val intent = Intent(activity, activity.javaClass)
+            .putExtra(EXTRA_PATH, path)
+            .addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+        return runCatching { activity.startActivity(intent) }.isSuccess
+    }
+}
+
+internal fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** The width of the divider between the panes. */
+private val DIVIDER = 12.dp
+
+/**
+ * The workspace: the tab strip, one pane or two with a divider, and the floating window. On
+ * phones ([compact]) there is one pane only. [resolve] finds the screen of a restored tab (null
+ * closes it); [pane] shows a screen, whose own close or back closes its tab.
+ */
+@Composable
+fun WorkspaceScreen(
+    state: WorkspaceState,
+    compact: Boolean,
+    resolve: suspend (WorkspaceTab) -> OpenDoc?,
+    onNewTab: () -> Unit,
+    pane: @Composable (doc: OpenDoc, onClose: () -> Unit, modifier: Modifier) -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val w = state.workspace
+    val active = w.activeTab ?: return
+    val split = if (compact) null else w.splitTab
+    val pip = if (compact) null else w.pipTab
+    // Back with nothing else to close shows the library; the tabs stay.
+    BackHandler { state.shown = false }
+    // A notebook that closed held back touches (TouchGate); they go to what shows now.
+    LaunchedEffect(active.path, split?.path, pip?.path) {
+        withFrameNanos { }
+        TouchGate.release()
+    }
+    // A tab that changes sides or floats opens its editor again in the new place. Moving the
+    // editor along (movableContentOf) left a notebook's SurfaceView at its old size and offset.
+    fun paneOf(tab: WorkspaceTab, place: String): @Composable (Modifier) -> Unit = { modifier ->
+        androidx.compose.runtime.key(tab.path, place) { TabPane(state, tab.path, resolve, pane, modifier) }
+    }
+
+    Column(Modifier.fillMaxSize().background(ink.surface).testTag("workspace")) {
+        TabStrip(
+            state = state,
+            compact = compact,
+            onNewTab = onNewTab,
+            onNewWindow = { path ->
+                if (WorkspaceWindow.open(context, path)) state.close(path)
+            },
+        )
+        HorizontalDivider(color = ink.outline)
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                // The strip took the status bar; the editors below must not pad for it again.
+                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+        ) {
+            val total = maxWidth
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            androidx.compose.runtime.CompositionLocalProvider(LocalPaneDrag provides (split != null || pip != null)) {
+                var ratio by remember(w.splitRatio) { mutableFloatStateOf(w.splitRatio) }
+                val lead = total * ratio
+                if (split != null) {
+                    paneOf(split, "split")(Modifier.offset(x = lead + DIVIDER / 2).width(total - lead - DIVIDER / 2).fillMaxHeight())
+                    val density = LocalDensity.current
+                    val totalPx = with(density) { total.toPx() }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .offset(x = lead - DIVIDER / 2)
+                            .width(DIVIDER)
+                            .fillMaxHeight()
+                            .background(ink.surfaceSunken)
+                            .draggable(
+                                state = rememberDraggableState { dx ->
+                                    ratio = (ratio + dx / totalPx).coerceIn(Workspace.MIN_RATIO, Workspace.MAX_RATIO)
+                                },
+                                orientation = Orientation.Horizontal,
+                                reverseDirection = rtl,
+                                onDragStopped = { state.update(state.workspace.withRatio(ratio)) },
+                            )
+                            .semantics { contentDescription = context.getString(R.string.ws_divider) }
+                            .testTag("wsDivider"),
+                    ) {
+                        Box(Modifier.width(4.dp).height(40.dp).clip(RoundedCornerShape(2.dp)).background(ink.outlineStrong))
+                    }
+                }
+                if (pip != null) {
+                    PipWindow(
+                        title = tabName(pip.path),
+                        onFront = { state.update(state.workspace.pipToFront()) },
+                        onClose = { state.update(state.workspace.unfloat()) },
+                        content = paneOf(pip, "pip"),
+                    )
+                }
+                // The leading pane comes last, so its editor's Back wins over the others.
+                paneOf(active, "active")(if (split != null) Modifier.width(lead - DIVIDER / 2).fillMaxHeight() else Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/** One tab's screen; a restored tab first finds what it opens. */
+@Composable
+private fun TabPane(
+    state: WorkspaceState,
+    path: String,
+    resolve: suspend (WorkspaceTab) -> OpenDoc?,
+    pane: @Composable (doc: OpenDoc, onClose: () -> Unit, modifier: Modifier) -> Unit,
+    modifier: Modifier,
+) {
+    val doc = state.docOf(path)
+    if (doc == null) {
+        LaunchedEffect(path) {
+            val tab = state.workspace.tabs.firstOrNull { it.path == path } ?: return@LaunchedEffect
+            val found = runCatching { resolve(tab) }.getOrNull()
+            if (found != null) state.setDoc(path, found) else state.close(path)
+        }
+        Box(modifier.background(LocalInkColors.current.surface))
+        return
+    }
+    // A new screen for the same tab (a search hit on another page) opens the editor again.
+    androidx.compose.runtime.key(doc) {
+        Box(modifier.testTag("wsPane")) { pane(doc, { state.close(path) }, Modifier.fillMaxSize()) }
+    }
+}
+
+/** The tabs, the Library button, the split buttons and New tab. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TabStrip(state: WorkspaceState, compact: Boolean, onNewTab: () -> Unit, onNewWindow: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    val w = state.workspace
+    val list = rememberLazyListState()
+    LaunchedEffect(w.active, w.tabs.size) { if (w.active in w.tabs.indices) list.animateScrollToItem(w.active) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ink.surface)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .height(48.dp)
+            .testTag("wsStrip"),
+    ) {
+        IconButton(onClick = { state.shown = false }, modifier = Modifier.testTag("wsLibrary")) {
+            Icon(painterResource(R.drawable.ic_grid), contentDescription = stringResource(R.string.ws_library), tint = ink.onSurface)
+        }
+        LazyRow(state = list, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            itemsIndexed(w.tabs, key = { _, t -> t.path }) { i, tab ->
+                TabChip(
+                    tab = tab,
+                    active = i == w.active,
+                    beside = !compact && i == w.split,
+                    floating = !compact && i == w.pip,
+                    compact = compact,
+                    canSplit = w.tabs.size > 1,
+                    onClick = { state.update(state.workspace.activate(i)) },
+                    onClose = { state.update(state.workspace.close(i)) },
+                    onOpenBeside = { state.update(state.workspace.openBeside(i)) },
+                    onFloat = { state.update(state.workspace.float(i)) },
+                    onCloseOthers = { state.update(state.workspace.closeOthers(i)) },
+                    onNewWindow = { onNewWindow(tab.path) },
+                )
+            }
+        }
+        if (!compact && w.split != null) {
+            IconButton(onClick = { state.update(state.workspace.swap()) }, modifier = Modifier.testTag("wsSwap")) {
+                Icon(painterResource(R.drawable.ic_kb_repeat), contentDescription = stringResource(R.string.ws_swap), tint = ink.onSurface)
+            }
+            IconButton(onClick = { state.update(state.workspace.closeSplit()) }, modifier = Modifier.testTag("wsCloseSplit")) {
+                Icon(painterResource(R.drawable.ic_kb_columns), contentDescription = stringResource(R.string.ws_close_split), tint = ink.onSurface)
+            }
+        }
+        IconButton(onClick = onNewTab, modifier = Modifier.testTag("wsNewTab")) {
+            Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.ws_new_tab), tint = ink.onSurface)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TabChip(
+    tab: WorkspaceTab,
+    active: Boolean,
+    beside: Boolean,
+    floating: Boolean,
+    compact: Boolean,
+    canSplit: Boolean,
+    onClick: () -> Unit,
+    onClose: () -> Unit,
+    onOpenBeside: () -> Unit,
+    onFloat: () -> Unit,
+    onCloseOthers: () -> Unit,
+    onNewWindow: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    var menu by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    Box(Modifier.padding(horizontal = 2.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .height(36.dp)
+                .clip(shape)
+                .background(if (active) ink.accentContainer else ink.surface)
+                .then(if (beside || floating) Modifier.border(1.dp, ink.accent, shape) else Modifier)
+                .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.ws_tab_menu))
+                .padding(start = Spacing.s2)
+                .testTag("wsTab"),
+        ) {
+            Icon(painterResource(tabIcon(tab.path)), contentDescription = null, tint = if (active) ink.onAccentContainer else ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                tabName(tab.path),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (active) ink.onAccentContainer else ink.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp),
+            )
+            if (beside) Icon(painterResource(R.drawable.ic_kb_columns), contentDescription = stringResource(R.string.ws_beside), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+            if (floating) Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.ws_floating), tint = ink.accent, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+            IconButton(onClick = onClose, modifier = Modifier.size(32.dp).testTag("wsCloseTab")) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ws_close_tab), tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (!compact && canSplit && !beside) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.ws_open_beside)) }, onClick = { menu = false; onOpenBeside() }, modifier = Modifier.testTag("wsOpenBeside"))
+            }
+            if (!compact && canSplit && !floating) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.ws_float)) }, onClick = { menu = false; onFloat() }, modifier = Modifier.testTag("wsFloat"))
+            }
+            DropdownMenuItem(text = { Text(stringResource(R.string.ws_close)) }, onClick = { menu = false; onClose() }, modifier = Modifier.testTag("wsClose"))
+            if (canSplit) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.ws_close_others)) }, onClick = { menu = false; onCloseOthers() }, modifier = Modifier.testTag("wsCloseOthers"))
+            }
+            if (!compact) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.ws_new_window)) }, onClick = { menu = false; onNewWindow() }, modifier = Modifier.testTag("wsNewWindow"))
+            }
+        }
+    }
+}
+
+/**
+ * The floating window, about 320 by 420: drag it by its title bar, resize it from the corner;
+ * it stays inside the workspace.
+ */
+@Composable
+private fun PipWindow(title: String, onFront: () -> Unit, onClose: () -> Unit, content: @Composable (Modifier) -> Unit) {
+    val ink = LocalInkColors.current
+    val density = LocalDensity.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    BoxWithConstraints(Modifier.fillMaxSize().zIndex(2f)) {
+        val maxW = constraints.maxWidth.toFloat()
+        val maxH = constraints.maxHeight.toFloat()
+        val margin = with(density) { Spacing.s4.toPx() }
+        val minSide = with(density) { 200.dp.toPx() }
+        var width by remember { mutableFloatStateOf(with(density) { 320.dp.toPx() }) }
+        var height by remember { mutableFloatStateOf(with(density) { 420.dp.toPx() }) }
+        width = width.coerceIn(minOf(minSide, maxW), maxW)
+        height = height.coerceIn(minOf(minSide, maxH), maxH)
+        var x by remember { mutableFloatStateOf(if (rtl) margin else maxW - width - margin) }
+        var y by remember { mutableFloatStateOf(margin) }
+        x = x.coerceIn(0f, (maxW - width).coerceAtLeast(0f))
+        y = y.coerceIn(0f, (maxH - height).coerceAtLeast(0f))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = ink.surfaceRaised,
+            modifier = Modifier
+                .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                .size(with(density) { width.toDp() }, with(density) { height.toDp() })
+                .shadow(12.dp, RoundedCornerShape(12.dp))
+                .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
+                .testTag("wsPip"),
+        ) {
+            Box {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .background(ink.surfaceSunken)
+                            .pointerInputDrag { dx, dy ->
+                                x = (x + dx).coerceIn(0f, (maxW - width).coerceAtLeast(0f))
+                                y = (y + dy).coerceIn(0f, (maxH - height).coerceAtLeast(0f))
+                            }
+                            .padding(start = Spacing.s3)
+                            .testTag("wsPipTitle"),
+                    ) {
+                        Text(title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        IconButton(onClick = onFront, modifier = Modifier.size(36.dp).testTag("wsPipFront")) {
+                            Icon(painterResource(R.drawable.ic_cv_fit), contentDescription = stringResource(R.string.ws_bring_front), tint = ink.onSurface, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = onClose, modifier = Modifier.size(36.dp).testTag("wsPipClose")) {
+                            Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ws_close_window), tint = ink.onSurface, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    content(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.safeDrawing))
+                }
+                // The corner that resizes the window.
+                Box(
+                    Modifier
+                        .align(AbsoluteAlignment.BottomRight)
+                        .size(28.dp)
+                        .pointerInputDrag { dx, dy ->
+                            width = (width + dx).coerceIn(minOf(minSide, maxW), maxW - x)
+                            height = (height + dy).coerceIn(minOf(minSide, maxH), maxH - y)
+                        }
+                        .testTag("wsPipResize"),
+                ) {
+                    Box(Modifier.align(Alignment.Center).size(12.dp).border(2.dp, ink.outlineStrong, RoundedCornerShape(topStart = 12.dp)))
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.pointerInputDrag(onDrag: (Float, Float) -> Unit): Modifier =
+    this.then(
+        Modifier.pointerInput(Unit) {
+            detectDragGestures { change, drag ->
+                change.consume()
+                onDrag(drag.x, drag.y)
+            }
+        },
+    )
+
+/** The small "N tabs" pill on the library that brings the workspace back. */
+@Composable
+fun WorkspacePill(state: WorkspaceState, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val n = state.workspace.tabs.size
+    if (state.shown || n == 0) return
+    Surface(
+        onClick = { state.shown = true },
+        shape = RoundedCornerShape(InkRadiusFull),
+        color = ink.accentContainer,
+        shadowElevation = 4.dp,
+        modifier = modifier.testTag("wsPill"),
+    ) {
+        Text(
+            pluralStringResource(R.plurals.ws_tabs, n, n),
+            style = MaterialTheme.typography.labelLarge,
+            color = ink.onAccentContainer,
+            modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+        )
+    }
+}
+
+private val InkRadiusFull = 999.dp
+
+/** A tab's name: the file name without `.md` or `.ink`. */
+fun tabName(path: String): String {
+    val name = LibraryPaths.fileName(path)
+    return when {
+        name.endsWith(".md") -> name.removeSuffix(".md")
+        name.endsWith(".ink") -> name.removeSuffix(".ink")
+        else -> name
+    }
+}
+
+private fun tabIcon(path: String): Int = when {
+    path.endsWith(".ink") -> iconFor(ItemKind.Notebook)
+    path.endsWith(".md") -> iconFor(ItemKind.Note)
+    else -> iconFor(ItemKind.File, path)
+}

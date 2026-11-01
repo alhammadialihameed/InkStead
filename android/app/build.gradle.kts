@@ -219,6 +219,16 @@ val hasCollabBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry this device's tabs (M9: `workspace`, `setWorkspace`).
+ * NativeWorkspace then compiles; without it the tabs last for one run (WorkspaceBridge).
+ */
+val hasWorkspaceBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("workspace", "setWorkspace").all { name -> bindings.contains(Regex("fun `?$name`?\\(")) }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -322,6 +332,8 @@ android {
             if (hasCloudFolderBindings) kotlin.directories += "src/nativecloudfolder/kotlin"
             // NativeCollab adapts the M8 collaboration API (CollabBridge loads it by name).
             if (hasCollabBindings) kotlin.directories += "src/nativecollab/kotlin"
+            // NativeWorkspace adapts the M9 tabs API (WorkspaceBridge loads it by name).
+            if (hasWorkspaceBindings) kotlin.directories += "src/nativeworkspace/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

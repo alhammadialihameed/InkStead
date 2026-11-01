@@ -82,6 +82,7 @@ import org.inkstead.app.ink.EditorMessage
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.canvas.CanvasSelectionBar
+import org.inkstead.app.workspace.notebookDropTarget
 import org.inkstead.app.canvas.CanvasSidebar
 import org.inkstead.app.canvas.EraserFilterBar
 import org.inkstead.app.canvas.Minimap
@@ -360,7 +361,8 @@ fun NotebookEditorScreen(
                     if (!compact) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                 }
                 if (!(compact && panelOpen)) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // M9: text, lasso selections and images dragged from the other side of the workspace.
+                    Box(Modifier.weight(1f).fillMaxHeight().notebookDropTarget(cv) { show(context.getString(R.string.ws_drop_failed)) }) {
                         AndroidView(
                             factory = { ctx ->
                                 InkSurfaceView(ctx, penSettings).apply {
@@ -470,6 +472,7 @@ fun NotebookEditorScreen(
                             state.selection?.let { sel ->
                                 if (cv != null) {
                                     val clip = { pair: Pair<String, String>? -> pair?.let { copyToClipboard(context, it.first) }; Unit }
+                                    org.inkstead.app.workspace.LassoDragHandle(cv)
                                     CanvasSelectionBar(
                                         canvas = cv.canvas,
                                         state = cv.state,

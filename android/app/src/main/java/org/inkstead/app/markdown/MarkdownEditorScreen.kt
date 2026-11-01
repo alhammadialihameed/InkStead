@@ -122,6 +122,7 @@ import org.inkstead.app.knowledge.DailyNoteHeader
 import org.inkstead.app.knowledge.dailyDateOf
 import org.inkstead.app.knowledge.InsertTemplateFlow
 import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.workspace.noteDropTarget
 import org.inkstead.app.tasks.ChecklistView
 import org.inkstead.app.tasks.isChecklist
 import org.inkstead.app.slides.SlidesPdf
@@ -563,6 +564,13 @@ private fun NoteEditor(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
+                                // M9: text, images and lasso selections dragged from the other side of the workspace.
+                                .noteDropTarget(repository, path, onInsert = { insert ->
+                                    val t = value.text
+                                    val start = minOf(value.selection.start, value.selection.end)
+                                    val end = maxOf(value.selection.start, value.selection.end)
+                                    apply(TextEdit(t.substring(0, start) + insert + t.substring(end), start + insert.length, start + insert.length))
+                                }) { scope.launch { snackbar.showSnackbar(context.getString(R.string.ws_drop_failed)) } }
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
@@ -651,6 +659,7 @@ private fun NoteEditor(
                             onTag = navigation.onTag,
                             modifier = Modifier.imePadding(),
                             extra = {
+                                org.inkstead.app.workspace.TextDragHandle(value.text.substring(minOf(value.selection.start, value.selection.end), maxOf(value.selection.start, value.selection.end)))
                                 natural?.let { nd -> NaturalDateChip(nd) { apply(applyNaturalDate(current(), nd, taskSyntaxDataview)) } }
                                 RichFormatButtons(
                                     env = blockEnv,
