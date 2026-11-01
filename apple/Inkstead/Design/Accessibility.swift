@@ -47,6 +47,59 @@ enum PageDescription {
     }
 }
 
+/// What a page's screen reader actions do (the notebook editor).
+protocol PageAccessibilityCommands: AnyObject {
+    var canRecognizePage: Bool { get }
+    var canUndo: Bool { get }
+    var canRedo: Bool { get }
+    func recognizePage()
+    func undo()
+    func redo()
+}
+
+/// A text box or an image on an ink page as its own element (UI-20 item 8).
+struct PageObjectDescription: Equatable {
+    let label: String
+    let isImage: Bool
+
+    /// Text boxes read their text, images their alt text; other objects
+    /// stay part of the page. An empty text box is left out.
+    init?(kind: InkObjectKind, text: String?, alt: String?) {
+        switch kind {
+        case .text:
+            let spoken = PageDescription.spoken(text ?? "")
+            guard !spoken.isEmpty else { return nil }
+            label = AL.tr("Text box: \(spoken)")
+            isImage = false
+        case .image, .sticker:
+            let alt = alt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            label = alt.isEmpty ? AL.tr("Image, no description") : AL.tr("Image: \(alt)")
+            isImage = true
+        default:
+            return nil
+        }
+    }
+
+    /// Indexes of `frames` in reading order: by line from the top, then from
+    /// the leading side. A frame whose top is above the middle of the line's
+    /// first frame joins that line.
+    static func readingOrder(_ frames: [CGRect], rightToLeft: Bool) -> [Int] {
+        var lines: [[Int]] = []
+        var lineEnd = -CGFloat.infinity
+        for index in frames.indices.sorted(by: { frames[$0].minY < frames[$1].minY }) {
+            if frames[index].minY < lineEnd, !lines.isEmpty {
+                lines[lines.count - 1].append(index)
+            } else {
+                lines.append([index])
+                lineEnd = frames[index].midY
+            }
+        }
+        return lines.flatMap { line in
+            line.sorted { rightToLeft ? frames[$0].maxX > frames[$1].maxX : frames[$0].minX < frames[$1].minX }
+        }
+    }
+}
+
 /// The next item for a custom rotor: the first range after (or before)
 /// the current position, in a list sorted by location.
 enum RotorSearch {

@@ -206,6 +206,9 @@ protocol NotebookBackend: AnyObject {
 
 protocol PageBackend: AnyObject {
     func recognizedText() -> String?
+    /// Recognizes the whole page and stores the result next to it, as the
+    /// background recognition for search does. Slow: call off the main thread.
+    func recognizePage() throws -> String?
     func summary() throws -> InkPageInfo
     func strokes() throws -> [InkStroke]
     func addStroke(style: InkStyle, points: [InkSample]) throws -> InkStroke
@@ -227,4 +230,5 @@ extension PageBackend {
     /// The handwriting the core recognized on this page (AUD-12), when it
     /// is still current; nil when nothing was recognized.
     func recognizedText() -> String? { nil }
+    func recognizePage() throws -> String? { nil }
 }
