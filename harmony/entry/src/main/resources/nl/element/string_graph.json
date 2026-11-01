@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "graph",
+      "value": "Graaf"
+    },
+    {
+      "name": "graph_info_tab",
+      "value": "Info"
+    },
+    {
+      "name": "graph_depth",
+      "value": "Diepte"
+    },
+    {
+      "name": "graph_filter",
+      "value": "Graaf filteren"
+    },
+    {
+      "name": "graph_show_missing",
+      "value": "Notities die nog niet bestaan"
+    },
+    {
+      "name": "graph_folders",
+      "value": "Mappen"
+    },
+    {
+      "name": "graph_top_level",
+      "value": "Bovenste niveau"
+    },
+    {
+      "name": "graph_clear_filters",
+      "value": "Filters wissen"
+    },
+    {
+      "name": "graph_fit",
+      "value": "Graaf passend maken"
+    },
+    {
+      "name": "graph_full_screen",
+      "value": "Volledig scherm"
+    },
+    {
+      "name": "graph_no_links",
+      "value": "Nog geen links"
+    },
+    {
+      "name": "graph_missing",
+      "value": "Bestaat nog niet"
+    },
+    {
+      "name": "graph_locked",
+      "value": "Vergrendeld"
+    },
+    {
+      "name": "graph_open",
+      "value": "Openen"
+    },
+    {
+      "name": "graph_create_note",
+      "value": "Notitie maken"
+    },
+    {
+      "name": "graph_close",
+      "value": "Sluiten"
+    }
+  ]
+}

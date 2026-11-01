@@ -33,12 +33,14 @@ import {
   InkPage,
   InkPoint,
   JoinPending,
+  GraphOptions,
   LanAdapter,
   LanPeer,
   LibraryChange,
   LibraryItem,
   LibraryObserver,
   LinkRef,
+  LocalGraph,
   NotebookImport,
   NotebookSummary,
   PageChange,
@@ -149,6 +151,7 @@ import {
 } from 'libinkstead_ohos.so';
 import { StubSpeech } from './StubSpeech';
 import { StubHistory } from '../history/HistoryLogic';
+import { stubLocalGraph } from '../graph/GraphLogic';
 // M5
 import {
   AudioHit,
@@ -3007,6 +3010,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   itemsWithTag(tag: string): LibraryItem[] {
     return this.tree.itemsWithTag(tag);
+  }
+
+  // M9: the local graph (MD-22)
+
+  localGraph(path: string, options: GraphOptions): LocalGraph {
+    return stubLocalGraph(this, path, options);
   }
 
   // M3: documents

@@ -1,0 +1,30 @@
+{
+  "plural": [
+    {
+      "name": "graph_links",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d link"
+        },
+        {
+          "quantity": "other",
+          "value": "%d links"
+        }
+      ]
+    },
+    {
+      "name": "graph_hidden",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d more not shown"
+        },
+        {
+          "quantity": "other",
+          "value": "%d more not shown"
+        }
+      ]
+    }
+  ]
+}

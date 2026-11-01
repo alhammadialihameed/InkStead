@@ -2,9 +2,11 @@
 
 import { common } from '@kit.AbilityKit';
 import {
+  GraphOptions,
   InkLibrary,
   LibraryItem,
   LinkRef,
+  LocalGraph,
   Rect,
   SearchHit,
   SearchResults,
@@ -14,6 +16,7 @@ import {
   TrashEntry
 } from 'libinkstead_ohos.so';
 import { appLibrary, itemKindOf } from './CoreBridge';
+import { GRAPH_SETTING, graphOptionsFrom, graphSettingJson, normGraph } from '../graph/GraphLogic';
 
 // Library calls for the screens. Records from the native module are copied into plain objects
 // with normalized kinds (the napi enums are lowercase strings, but older or newer builds might
@@ -237,6 +240,28 @@ export class LibraryApi {
 
   unlinkedMentions(path: string): LinkRef[] {
     return this.lib.unlinkedMentions(path);
+  }
+
+  /** M9: the note's local graph (MD-22), laid out by the core. */
+  localGraph(path: string, options: GraphOptions): LocalGraph {
+    return normGraph(this.lib.localGraph(path, options));
+  }
+
+  /** Depth and dead links of the graph, from the synced setting. */
+  graphOptions(): GraphOptions {
+    try {
+      return graphOptionsFrom(this.lib.setting(GRAPH_SETTING));
+    } catch (e) {
+      return graphOptionsFrom(null);
+    }
+  }
+
+  saveGraphOptions(options: GraphOptions): void {
+    try {
+      this.lib.setSetting(GRAPH_SETTING, graphSettingJson(options));
+    } catch (e) {
+      // A preference; the graph works without it.
+    }
   }
 
   /** Path of the item a link points to, or '' when it is missing. */

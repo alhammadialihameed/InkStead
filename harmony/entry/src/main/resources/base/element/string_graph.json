@@ -1,0 +1,68 @@
+{
+  "string": [
+    {
+      "name": "graph",
+      "value": "Graph"
+    },
+    {
+      "name": "graph_info_tab",
+      "value": "Info"
+    },
+    {
+      "name": "graph_depth",
+      "value": "Depth"
+    },
+    {
+      "name": "graph_filter",
+      "value": "Filter graph"
+    },
+    {
+      "name": "graph_show_missing",
+      "value": "Notes that don't exist yet"
+    },
+    {
+      "name": "graph_folders",
+      "value": "Folders"
+    },
+    {
+      "name": "graph_top_level",
+      "value": "Top level"
+    },
+    {
+      "name": "graph_clear_filters",
+      "value": "Clear filters"
+    },
+    {
+      "name": "graph_fit",
+      "value": "Fit graph"
+    },
+    {
+      "name": "graph_full_screen",
+      "value": "Full screen"
+    },
+    {
+      "name": "graph_no_links",
+      "value": "No links yet"
+    },
+    {
+      "name": "graph_missing",
+      "value": "Doesn't exist yet"
+    },
+    {
+      "name": "graph_locked",
+      "value": "Locked"
+    },
+    {
+      "name": "graph_open",
+      "value": "Open"
+    },
+    {
+      "name": "graph_create_note",
+      "value": "Create note"
+    },
+    {
+      "name": "graph_close",
+      "value": "Close"
+    }
+  ]
+}

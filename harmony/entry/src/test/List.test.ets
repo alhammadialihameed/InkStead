@@ -24,6 +24,7 @@ import exchangeTest from './Exchange.test';
 import encryptionTest from './Encryption.test';
 import biometricTest from './Biometric.test';
 import locationTest from './Location.test';
+import graphTest from './Graph.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -50,4 +51,5 @@ export default function testsuite() {
   encryptionTest();
   biometricTest();
   locationTest();
+  graphTest();
 }
