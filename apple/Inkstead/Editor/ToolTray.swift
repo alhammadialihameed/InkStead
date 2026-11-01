@@ -277,30 +277,19 @@ struct PhoneToolBar: View {
     }
 
     var body: some View {
-        // Seven tools and the fan button are wider than a phone at full hit
+        // Eight buttons and the fan button are wider than a phone at full hit
         // target width, so the tool buttons may narrow a little.
         HStack(spacing: 0) {
             if expanded {
-                ForEach(InkTool.allCases) { pen in
-                    fanButton(icon: InkIcon.forTool(pen), label: pen.name, id: "tool.\(pen.rawValue)", tool: .pen(pen))
+                // M9: the device's own toolbar, in its order (PhoneLayout).
+                let fan = PhoneLayout.fanTools(model.toolbarTools)
+                ForEach(fan) { item in
+                    if item.editorTool == nil {
+                        moreButton(item, offFan: !fan.contains { $0.editorTool == model.tool })
+                    } else {
+                        fanButton(icon: item.icon, label: item.title, id: item.accessibilityID, tool: item)
+                    }
                 }
-                fanButton(icon: .eraser, label: L10n.tr("Eraser"), id: "tool.eraser", tool: .eraser)
-                fanButton(icon: .lasso, label: L10n.tr("Lasso"), id: "tool.lasso", tool: .lasso)
-                Button {
-                    model.showsMoreTools = true
-                    withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
-                } label: {
-                    InkIconView(icon: .tools, size: 22)
-                        .foregroundStyle(model.slotIsActive ? colors.onAccentContainer : colors.onSurface)
-                        .frame(width: 36, height: 36)
-                        .background(Circle().fill(model.slotIsActive ? colors.accentContainer : Color.clear))
-                        .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(CanvasL10n.tr("More tools"))
-                .accessibilityIdentifier("tool.more")
-                .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
                 PenBoxButton(model: model)
                     .transition(.scale.combined(with: .opacity))
             }
@@ -346,22 +335,43 @@ struct PhoneToolBar: View {
         }
     }
 
-    private func fanButton(icon: InkIcon, label: String, id: String, tool: EditorTool) -> some View {
-        Button {
-            model.selectTool(tool)
+    private func fanButton(icon: InkIcon, label: String, id: String, tool item: ToolbarTool) -> some View {
+        let isActive = model.tool == item.editorTool
+        return Button {
+            model.pickToolbarTool(item)
             withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
         } label: {
             InkIconView(icon: icon, size: 22)
-                .foregroundStyle(model.tool == tool ? colors.onAccentContainer : colors.onSurface)
+                .foregroundStyle(isActive ? colors.onAccentContainer : colors.onSurface)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(model.tool == tool ? colors.accentContainer : Color.clear))
+                .background(Circle().fill(isActive ? colors.accentContainer : Color.clear))
                 .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
-        .accessibilityAddTraits(model.tool == tool ? .isSelected : [])
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
+    }
+
+    /// More tools: the tools left off the fan, and the active one when it is
+    /// one of them.
+    private func moreButton(_ item: ToolbarTool, offFan: Bool) -> some View {
+        Button {
+            model.showsMoreTools = true
+            withAnimation(Tokens.Motion.springSnappy.animation) { expanded = false }
+        } label: {
+            InkIconView(icon: offFan ? model.offBarIcon : .tools, size: 22)
+                .foregroundStyle(offFan ? colors.onAccentContainer : colors.onSurface)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(offFan ? colors.accentContainer : Color.clear))
+                .frame(minWidth: 36, maxWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityIdentifier(item.accessibilityID)
         .transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity))
     }
 }

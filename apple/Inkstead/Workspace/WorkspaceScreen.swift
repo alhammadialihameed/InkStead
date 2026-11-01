@@ -55,7 +55,7 @@ struct WorkspaceScreen: View {
     @State private var dragRatio: Double?
     @State private var floatFrame: CGRect?
 
-    private var allowsSplit: Bool { sizeClass != .compact }
+    private var allowsSplit: Bool { PhoneLayout.allowsSplit(isCompact: sizeClass == .compact) }
     private let dividerWidth: CGFloat = 14
 
     var body: some View {

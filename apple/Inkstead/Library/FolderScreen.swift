@@ -100,7 +100,7 @@ struct FolderScreen: View {
     }
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: sizeClass == .compact ? 104 : 132, maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+        [GridItem(.adaptive(minimum: PhoneLayout.tileMinimum(isCompact: sizeClass == .compact), maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
     }
 
     /// Import from other note apps (ORG-19), each with what to export

@@ -205,8 +205,10 @@ struct NotebookEditorView: View {
         }
     }
 
-    /// Where this device keeps the toolbar (M9).
-    private var placement: ToolbarPlacement { DisplaySettings.shared.toolbar.placement }
+    /// Where this device keeps the toolbar (M9); it floats on a phone.
+    private var placement: ToolbarPlacement {
+        PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
+    }
 
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
@@ -221,7 +223,7 @@ struct NotebookEditorView: View {
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
             // M9: the toolbar docked at the top or on a side.
-            if !model.isReadOnly, !isCompact, placement != .floating {
+            if !model.isReadOnly, placement != .floating {
                 ToolTray(model: model, placement: placement)
                     .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
