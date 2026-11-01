@@ -24,6 +24,7 @@ pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
 pub(crate) mod mesh;
+pub(crate) mod mount;
 pub(crate) mod pairing;
 pub(crate) mod presence;
 pub(crate) mod roster;
@@ -37,6 +38,7 @@ pub use collab::{
     parse_invite_link, start_invite_join,
 };
 pub use follow::FollowTarget;
+pub use mount::{Mount, MountKind, resolve_mount};
 pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
 
 use std::path::{Path, PathBuf};

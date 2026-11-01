@@ -424,6 +424,17 @@ fn sharing_a_folder_makes_a_library_of_it() {
     assert!(shared_root.join("Biology/Cells.md").is_file());
     assert!(ali.read("Biology/Cells.md").is_none(), "moved to the trash");
     assert!(ali.read("Private.md").is_some());
+    // In its place: a mount of the shared copy.
+    let mounts = ali.lib.mounts_in("").unwrap();
+    assert_eq!(mounts.len(), 1);
+    assert_eq!(mounts[0].name, "Biology");
+    assert_eq!(mounts[0].item, "Biology");
+    assert_eq!(mounts[0].library_id, shared.id());
+    assert_eq!(
+        inkstead_core::sync::resolve_mount(&mounts[0], shared_dir.path().to_str().unwrap())
+            .as_deref(),
+        Some(shared_root.to_str().unwrap())
+    );
 
     let invite = shared
         .create_invite(MemberRole::Editor, true, 24, 1)
@@ -441,6 +452,30 @@ fn sharing_a_folder_makes_a_library_of_it() {
     });
     assert!(sara.read("Private.md").is_none());
     assert_eq!(sara.lib.name(), "Biology");
+
+    // Sara shows it in a folder of her own library, and the mount goes to
+    // her other devices with that library's settings.
+    let home_dir = tempfile::tempdir().unwrap();
+    let home = Library::open_shared(home_dir.path(), OpenOptions::default()).unwrap();
+    home.create_folder("", "School").unwrap();
+    let m = home.add_mount("School", &sara.lib, "", None).unwrap();
+    assert_eq!(m.name, "Biology");
+    assert_eq!(m.kind, inkstead_core::sync::MountKind::Library);
+    assert_eq!(m.library_id, ali.lib.mounts().unwrap()[0].library_id);
+
+    // A note shared alone sits in a folder of its own.
+    ali.lib.create_note("", "Recipe").unwrap();
+    let note_dir = shared_dir.path().join("Recipe");
+    let shared_note = ali.lib.share_item("Recipe.md", &note_dir, "Ali").unwrap();
+    let m = ali
+        .lib
+        .mounts_in("")
+        .unwrap()
+        .into_iter()
+        .find(|m| m.library_id == shared_note.id())
+        .unwrap();
+    assert_eq!(m.kind, inkstead_core::sync::MountKind::Note);
+    assert!(note_dir.join(&m.item).is_file(), "{}", m.item);
 }
 
 #[test]

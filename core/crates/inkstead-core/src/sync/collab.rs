@@ -1472,8 +1472,9 @@ impl Library {
     }
 
     /// Shares a folder or a note: makes a new library from it in
-    /// `target_dir` (empty or new), syncing on the same server, and moves
-    /// the item to this library's trash (`docs/collaboration.md` 2).
+    /// `target_dir` (empty or new), syncing on the same server, moves the
+    /// item to this library's trash and puts a mount of the shared copy in
+    /// its place (`docs/collaboration.md` 2).
     /// `person_name` is the name others see. Blocks on the network.
     pub fn share_item(
         &self,
@@ -1523,14 +1524,15 @@ impl Library {
             .ok_or_else(|| Error::InvalidArgument("that item has no name".into()))?;
         // A folder comes in as itself; a note or notebook in a folder of
         // its own.
-        let (top, copied) = if item.kind == crate::tree::ItemKind::Folder {
+        let (top, copied, inside) = if item.kind == crate::tree::ItemKind::Folder {
             let top = stage.join(leaf);
             let copied = copy_item(&source, &top);
-            (top, copied)
+            (top, copied, leaf.to_string_lossy().into_owned())
         } else {
             let top = stage.join(&top_name);
             let copied = copy_item(&source, &top.join(leaf));
-            (top, copied)
+            let inside = format!("{top_name}/{}", leaf.to_string_lossy());
+            (top, copied, inside)
         };
         let shared = copied.and_then(|()| {
             let new = Library::open_shared(
@@ -1553,6 +1555,9 @@ impl Library {
         }
         new.set_display_name(person_name)?;
         self.trash_item(&rel)?;
+        // The shared copy takes the original's place in this library.
+        let name = item.name.clone();
+        self.add_mount(&item.parent, &new, &inside, Some(&name))?;
         Ok(new)
     }
 
