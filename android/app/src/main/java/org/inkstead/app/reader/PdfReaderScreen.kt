@@ -67,6 +67,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.CanvasExitCover
 import org.inkstead.app.ui.KeyNavigation
 import org.inkstead.app.ui.guardActivationKeys
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.trackKeyNavigation
 import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.editor.rememberCanvasExit
@@ -290,7 +291,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             .trackKeyNavigation(keyNav)
             .testTag("pdfReader"),
     ) {
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
         Column(Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -418,7 +418,7 @@ private fun FolderToolbar(
     val openImport = { if (exchange == null) onImport() else importMenu = true }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On phones Import and New lose their labels so the breadcrumb keeps some room.
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

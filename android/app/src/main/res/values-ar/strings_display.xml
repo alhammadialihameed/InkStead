@@ -29,4 +29,5 @@
     <string name="eink_offer_body">هل تريد تشغيل وضع الحبر الإلكتروني لإيقاف الحركات وعرض الأسود على الأبيض وأزرار أكبر؟ يمكنك تغييره لاحقًا من الإعدادات.</string>
     <string name="eink_offer_on">تشغيل</string>
     <string name="eink_offer_not_now">ليس الآن</string>
+    <string name="display_phone_toolbar">على الهاتف يطفو شريط الأدوات في الأسفل ويعرض أول %1$d أدوات.</string>
 </resources>

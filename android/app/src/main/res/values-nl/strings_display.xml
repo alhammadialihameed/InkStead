@@ -29,4 +29,5 @@
     <string name="eink_offer_body">E-inkmodus aanzetten voor geen animaties, zwart op wit en grotere knoppen? Je kunt dit later wijzigen in Instellingen.</string>
     <string name="eink_offer_on">Aanzetten</string>
     <string name="eink_offer_not_now">Niet nu</string>
+    <string name="display_phone_toolbar">Op een telefoon zweeft de werkbalk onderaan en toont hij de eerste %1$d gereedschappen.</string>
 </resources>

@@ -62,6 +62,7 @@ import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenTool
+import org.inkstead.app.ui.PhoneLayout
 
 /**
  * The pen tray (design/app-frame.md, flow 2): floating at the bottom centre. Ballpoint, fountain
@@ -175,7 +176,7 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
     val tools = setup.tools
         .mapNotNull { id -> EditorTool.entries.firstOrNull { it.toolbarId == id } }
         .filter { hasCanvas || it in EditorTool.basic }
-        .let { if (compact) it.take(7) else it }
+        .let { if (compact) it.take(PhoneLayout.MAX_TOOLS) else it }
     return tools.ifEmpty { EditorTool.basic }
 }
 

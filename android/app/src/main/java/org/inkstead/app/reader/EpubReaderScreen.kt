@@ -89,6 +89,7 @@ import org.inkstead.app.document.DarkPages
 import org.inkstead.app.document.EpubBidi
 import org.inkstead.app.document.EpubPage
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
 import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.navigator.preferences.Color as ReadiumColor
 import org.inkstead.app.editor.InkRepository
@@ -302,7 +303,7 @@ private fun EpubReader(book: OpenedBook, onBack: () -> Unit) {
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("epubReader"),
     ) {
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
         Column(Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
