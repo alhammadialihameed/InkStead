@@ -684,6 +684,12 @@ pub(crate) fn seal(engine: &Engine) -> Result<usize> {
     let mut msgs = Vec::with_capacity(merged.len());
     for (doc, data, created) in &merged {
         let msg = engine.next_msg_id()?;
+        if !doc.starts_with(crate::vault::SEALED_PREFIX) {
+            // This device's own changes (author colors).
+            let _ = engine
+                .cache
+                .add_authors(&super::authors::clients_of(data), &me);
+        }
         if let Ok(mut env) = engine.envelope(&cfg, doc, data, msg) {
             env.seq = 0;
             mesh.store.insert(&me, msg, true, &env.encode_to_vec())?;
@@ -809,6 +815,12 @@ pub(crate) async fn ingest_opened(
             ))
         })?;
     let took = applying.elapsed();
+    let learned: Vec<(&pb::Envelope, &[u8])> = fresh
+        .iter()
+        .filter(|o| !o.doc.starts_with(crate::vault::SEALED_PREFIX))
+        .map(|o| (&o.env, o.update.as_slice()))
+        .collect();
+    super::authors::learn(engine, &learned);
     for o in &fresh {
         trace::event(
             "apply",

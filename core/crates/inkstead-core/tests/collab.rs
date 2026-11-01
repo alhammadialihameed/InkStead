@@ -607,3 +607,110 @@ fn following_shows_the_leaders_page_and_ends_when_they_leave() {
     });
     assert!(sara.lib.following().is_none());
 }
+
+fn draw(lib: &Library, notebook_id: &str, page: &inkstead_core::PageId, x: i32) {
+    let nb = inkstead_core::NotebookId::parse(notebook_id).unwrap();
+    let book = lib.open_notebook_shared(&nb).unwrap();
+    let editor = book.lock().unwrap().open_editor(page).unwrap();
+    let mut ed = editor.lock().unwrap();
+    let point = |dx: i32| inkstead_core::InkPoint {
+        x: x + dx,
+        y: 1000,
+        pressure: 5000,
+        altitude: 0,
+        azimuth: 0,
+        t: 10,
+        roll: 0,
+    };
+    ed.add_stroke(
+        inkstead_core::StrokeStyle::for_pen(
+            inkstead_core::Tool::Ballpoint,
+            inkstead_core::Color::rgba(0, 0, 0, 255),
+            1.0,
+        ),
+        vec![point(0), point(500)],
+    )
+    .unwrap();
+    ed.save().unwrap();
+}
+
+#[test]
+fn authors_are_known_for_text_and_strokes() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Plan").unwrap();
+    let book = ali.lib.create_notebook_in("", "Sketches").unwrap();
+    let notebook_id = book.notebook_id.clone().unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("the note and notebook on Sara's device", 15_000, || {
+        sara.read("Plan.md").is_some() && sara.lib.root().join(&book.path).exists()
+    });
+    wait_until("both members known", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        sara.lib.refresh_members().unwrap();
+        ali.lib.members().len() == 2 && sara.lib.members().len() == 2
+    });
+    assert!(!ali.lib.show_authors());
+    ali.lib.set_show_authors(true).unwrap();
+    assert!(ali.lib.show_authors());
+    assert!(!sara.lib.show_authors(), "a choice of each device");
+
+    let note = sara.lib.open_note("Plan.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.insert(end, "Sara's line\n").unwrap();
+    note.save().unwrap();
+    let page = {
+        let nb = inkstead_core::NotebookId::parse(&notebook_id).unwrap();
+        let b = ali.lib.open_notebook_shared(&nb).unwrap();
+        b.lock().unwrap().pages()[0].id.clone()
+    };
+    draw(&ali.lib, &notebook_id, &page, 1000);
+    wait_until("the page on Sara's device", 15_000, || {
+        sara.lib
+            .stroke_authors(page.as_str())
+            .is_ok_and(|s| s.len() == 1)
+    });
+    draw(&sara.lib, &notebook_id, &page, 3000);
+    wait_until("Sara's line on Ali's device", 15_000, || {
+        ali.read("Plan.md")
+            .is_some_and(|t| t.contains("Sara's line"))
+    });
+
+    // On both devices the same people wrote the same parts.
+    for d in [&ali, &sara] {
+        let spans = d.lib.text_authors("Plan.md").unwrap();
+        let names: Vec<(&str, u32, u32)> = spans
+            .iter()
+            .map(|s| (s.name.as_str(), s.start, s.end))
+            .collect();
+        assert_eq!(names, vec![("Ali", 0, 7), ("Sara", 7, 19)], "{spans:?}");
+        let sara_color = d
+            .lib
+            .members()
+            .into_iter()
+            .find(|m| m.name == "Sara")
+            .unwrap()
+            .color;
+        assert_eq!(spans[1].color, sara_color);
+    }
+    wait_until(
+        "both strokes with their authors on Ali's device",
+        15_000,
+        || {
+            let mut names: Vec<String> = ali
+                .lib
+                .stroke_authors(page.as_str())
+                .unwrap()
+                .into_iter()
+                .map(|s| s.name)
+                .collect();
+            names.sort();
+            names == ["Ali", "Sara"]
+        },
+    );
+    assert!(ali.lib.stroke_authors("not a page").is_err());
+}

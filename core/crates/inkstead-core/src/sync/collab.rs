@@ -360,6 +360,19 @@ impl Collab {
         b64_decode(&m.person)
     }
 
+    /// The person of any device a member has had, removed ones too (who
+    /// wrote something earlier).
+    pub(crate) fn person_of_any(&self, device: &[u8]) -> Option<Vec<u8>> {
+        let id = b64_encode(device);
+        let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
+        members
+            .as_ref()?
+            .list
+            .iter()
+            .find(|m| m.devices.iter().any(|d| d.device == id))
+            .and_then(|m| b64_decode(&m.person))
+    }
+
     /// True when `device` is an active device of a member who may write.
     pub(crate) fn may_write(&self, device: &[u8]) -> bool {
         let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
@@ -1104,6 +1117,11 @@ impl Library {
         let me = engine.config().shared.person_id();
         engine.collab.other_people(&me) > 0
             || engine.cache.get_i64(INVITES_UNTIL_KEY).unwrap_or(0) > now_ms()
+    }
+
+    /// [`Library::person_look`] for a base64url person id.
+    pub(crate) fn person_look_b64(&self, person: &str) -> (String, u32) {
+        self.person_look(&b64_decode(person).unwrap_or_default())
     }
 
     /// The name and color others see for a person.

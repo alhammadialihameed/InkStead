@@ -12,6 +12,7 @@
 //! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
+pub(crate) mod authors;
 pub(crate) mod blobs;
 pub(crate) mod cloud;
 pub(crate) mod collab;
@@ -30,6 +31,7 @@ pub(crate) mod store;
 pub(crate) mod trace;
 pub(crate) mod transport;
 
+pub use authors::{AuthorSpan, StrokeAuthor};
 pub use collab::{
     Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
     parse_invite_link, start_invite_join,
