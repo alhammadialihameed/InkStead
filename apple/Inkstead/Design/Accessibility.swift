@@ -47,6 +47,15 @@ enum PageDescription {
     }
 }
 
+/// The next item for a custom rotor: the first range after (or before)
+/// the current position, in a list sorted by location.
+enum RotorSearch {
+    static func next(after location: Int?, forward: Bool, in ranges: [NSRange]) -> NSRange? {
+        guard let location else { return forward ? ranges.first : ranges.last }
+        return forward ? ranges.first { $0.location > location } : ranges.last { $0.location < location }
+    }
+}
+
 /// When a change is worth saying out loud. Pure, so the tests check it
 /// without VoiceOver.
 enum AnnouncementPolicy {

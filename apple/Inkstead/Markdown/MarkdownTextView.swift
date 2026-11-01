@@ -28,6 +28,26 @@ struct MarkdownTextView: UIViewRepresentable {
         Coordinator(model: model)
     }
 
+    /// The Headings rotor (UI-20 item 9): VoiceOver jumps from heading to
+    /// heading in the source text. The reading view is a web page, which
+    /// has its own.
+    private static func headingRotor(_ view: MarkdownUITextView, model: MarkdownEditorModel) -> UIAccessibilityCustomRotor {
+        UIAccessibilityCustomRotor(systemType: .heading) { [weak view, weak model] predicate in
+            guard let view, let model else { return nil }
+            var current: Int?
+            if predicate.currentItem.targetElement === view, let range = predicate.currentItem.targetRange {
+                current = view.offset(from: view.beginningOfDocument, to: range.start)
+            }
+            guard let found = RotorSearch.next(after: current, forward: predicate.searchDirection == .next, in: model.outline.map(\.range)),
+                  let start = view.position(from: view.beginningOfDocument, offset: found.location),
+                  let end = view.position(from: start, offset: found.length),
+                  let range = view.textRange(from: start, to: end)
+            else { return nil }
+            view.scrollRangeToVisible(found)
+            return UIAccessibilityCustomRotorItemResult(targetElement: view, targetRange: range)
+        }
+    }
+
     func makeUIView(context: Context) -> MarkdownUITextView {
         let view = MarkdownUITextView(usingTextLayoutManager: true)
         view.delegate = context.coordinator
@@ -40,6 +60,7 @@ struct MarkdownTextView: UIViewRepresentable {
         view.textContainerInset = UIEdgeInsets(top: 16, left: 0, bottom: 120, right: 0)
         view.adjustsFontForContentSizeCategory = false
         view.accessibilityIdentifier = "markdown.text"
+        view.accessibilityCustomRotors = [Self.headingRotor(view, model: model)]
         view.text = model.text
         view.commands = context.coordinator
         context.coordinator.textView = view

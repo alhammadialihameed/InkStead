@@ -52,4 +52,14 @@ final class AccessibilityTests: XCTestCase {
         XCTAssertNil(AnnouncementPolicy.sync(lastSpoken: .attention("Server full"), now: .attention("Server full")))
         XCTAssertTrue(AnnouncementPolicy.sync(lastSpoken: nil, now: .attention("Server full"))?.contains("Server full") == true)
     }
+
+    func testHeadingRotorMovesFromHeadingToHeading() {
+        let headings = [NSRange(location: 0, length: 7), NSRange(location: 40, length: 9), NSRange(location: 90, length: 5)]
+        XCTAssertEqual(RotorSearch.next(after: nil, forward: true, in: headings)?.location, 0)
+        XCTAssertEqual(RotorSearch.next(after: nil, forward: false, in: headings)?.location, 90)
+        XCTAssertEqual(RotorSearch.next(after: 0, forward: true, in: headings)?.location, 40)
+        XCTAssertEqual(RotorSearch.next(after: 40, forward: false, in: headings)?.location, 0)
+        XCTAssertNil(RotorSearch.next(after: 90, forward: true, in: headings))
+        XCTAssertNil(RotorSearch.next(after: nil, forward: true, in: []))
+    }
 }
