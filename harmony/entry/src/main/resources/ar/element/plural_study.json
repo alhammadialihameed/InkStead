@@ -1,0 +1,439 @@
+{
+  "plural": [
+    {
+      "name": "study_days_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d يوم"
+        },
+        {
+          "quantity": "one",
+          "value": "يوم واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "يومان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أيام"
+        },
+        {
+          "quantity": "many",
+          "value": "%d يومًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d يوم"
+        }
+      ]
+    },
+    {
+      "name": "study_best_days",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "الأفضل %d يوم"
+        },
+        {
+          "quantity": "one",
+          "value": "الأفضل يوم واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "الأفضل يومان"
+        },
+        {
+          "quantity": "few",
+          "value": "الأفضل %d أيام"
+        },
+        {
+          "quantity": "many",
+          "value": "الأفضل %d يومًا"
+        },
+        {
+          "quantity": "other",
+          "value": "الأفضل %d يوم"
+        }
+      ]
+    },
+    {
+      "name": "study_best_colon",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "الأفضل: %d يوم"
+        },
+        {
+          "quantity": "one",
+          "value": "الأفضل: يوم واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "الأفضل: يومان"
+        },
+        {
+          "quantity": "few",
+          "value": "الأفضل: %d أيام"
+        },
+        {
+          "quantity": "many",
+          "value": "الأفضل: %d يومًا"
+        },
+        {
+          "quantity": "other",
+          "value": "الأفضل: %d يوم"
+        }
+      ]
+    },
+    {
+      "name": "study_streak_of",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "سلسلة من %d يوم"
+        },
+        {
+          "quantity": "one",
+          "value": "سلسلة من يوم واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "سلسلة من يومين"
+        },
+        {
+          "quantity": "few",
+          "value": "سلسلة من %d أيام"
+        },
+        {
+          "quantity": "many",
+          "value": "سلسلة من %d يومًا"
+        },
+        {
+          "quantity": "other",
+          "value": "سلسلة من %d يوم"
+        }
+      ]
+    },
+    {
+      "name": "study_card_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "بطاقتان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "%d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d بطاقة"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_waiting",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d بطاقة بانتظارك"
+        },
+        {
+          "quantity": "one",
+          "value": "بطاقة واحدة بانتظارك"
+        },
+        {
+          "quantity": "two",
+          "value": "بطاقتان بانتظارك"
+        },
+        {
+          "quantity": "few",
+          "value": "%d بطاقات بانتظارك"
+        },
+        {
+          "quantity": "many",
+          "value": "%d بطاقة بانتظارك"
+        },
+        {
+          "quantity": "other",
+          "value": "%d بطاقة بانتظارك"
+        }
+      ]
+    },
+    {
+      "name": "study_made",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "one",
+          "value": "أُنشئت واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "أُنشئت اثنتان"
+        },
+        {
+          "quantity": "few",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "many",
+          "value": "أُنشئت %d"
+        },
+        {
+          "quantity": "other",
+          "value": "أُنشئت %d"
+        }
+      ]
+    },
+    {
+      "name": "study_cards_made",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "أُنشئت %d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "أُنشئت بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "أُنشئت بطاقتان"
+        },
+        {
+          "quantity": "few",
+          "value": "أُنشئت %d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "أُنشئت %d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "أُنشئت %d بطاقة"
+        }
+      ]
+    },
+    {
+      "name": "study_save_n",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حفظ %d بطاقة"
+        },
+        {
+          "quantity": "one",
+          "value": "حفظ بطاقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "حفظ بطاقتين"
+        },
+        {
+          "quantity": "few",
+          "value": "حفظ %d بطاقات"
+        },
+        {
+          "quantity": "many",
+          "value": "حفظ %d بطاقة"
+        },
+        {
+          "quantity": "other",
+          "value": "حفظ %d بطاقة"
+        }
+      ]
+    },
+    {
+      "name": "study_occlusion_saved",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "حُفظت %d بطاقة إخفاء"
+        },
+        {
+          "quantity": "one",
+          "value": "حُفظت بطاقة إخفاء واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "حُفظت بطاقتا إخفاء"
+        },
+        {
+          "quantity": "few",
+          "value": "حُفظت %d بطاقات إخفاء"
+        },
+        {
+          "quantity": "many",
+          "value": "حُفظت %d بطاقة إخفاء"
+        },
+        {
+          "quantity": "other",
+          "value": "حُفظت %d بطاقة إخفاء"
+        }
+      ]
+    },
+    {
+      "name": "study_from_tape",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        },
+        {
+          "quantity": "one",
+          "value": "إنشاء بطاقة إخفاء واحدة من الشريط"
+        },
+        {
+          "quantity": "two",
+          "value": "إنشاء بطاقتي إخفاء من الشريط"
+        },
+        {
+          "quantity": "few",
+          "value": "إنشاء %d بطاقات إخفاء من الشريط"
+        },
+        {
+          "quantity": "many",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        },
+        {
+          "quantity": "other",
+          "value": "إنشاء %d بطاقة إخفاء من الشريط"
+        }
+      ]
+    },
+    {
+      "name": "study_page_cards",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d بطاقة من هذه الصفحة"
+        },
+        {
+          "quantity": "one",
+          "value": "بطاقة واحدة من هذه الصفحة"
+        },
+        {
+          "quantity": "two",
+          "value": "بطاقتان من هذه الصفحة"
+        },
+        {
+          "quantity": "few",
+          "value": "%d بطاقات من هذه الصفحة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d بطاقة من هذه الصفحة"
+        },
+        {
+          "quantity": "other",
+          "value": "%d بطاقة من هذه الصفحة"
+        }
+      ]
+    },
+    {
+      "name": "study_seen",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "شوهدت %d مرة"
+        },
+        {
+          "quantity": "one",
+          "value": "شوهدت مرة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "شوهدت مرتين"
+        },
+        {
+          "quantity": "few",
+          "value": "شوهدت %d مرات"
+        },
+        {
+          "quantity": "many",
+          "value": "شوهدت %d مرة"
+        },
+        {
+          "quantity": "other",
+          "value": "شوهدت %d مرة"
+        }
+      ]
+    },
+    {
+      "name": "study_about_minutes",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "نحو %d دقيقة"
+        },
+        {
+          "quantity": "one",
+          "value": "نحو دقيقة واحدة"
+        },
+        {
+          "quantity": "two",
+          "value": "نحو دقيقتين"
+        },
+        {
+          "quantity": "few",
+          "value": "نحو %d دقائق"
+        },
+        {
+          "quantity": "many",
+          "value": "نحو %d دقيقة"
+        },
+        {
+          "quantity": "other",
+          "value": "نحو %d دقيقة"
+        }
+      ]
+    },
+    {
+      "name": "study_quiz_count",
+      "value": [
+        {
+          "quantity": "zero",
+          "value": "%d سؤال"
+        },
+        {
+          "quantity": "one",
+          "value": "سؤال واحد"
+        },
+        {
+          "quantity": "two",
+          "value": "سؤالان"
+        },
+        {
+          "quantity": "few",
+          "value": "%d أسئلة"
+        },
+        {
+          "quantity": "many",
+          "value": "%d سؤالًا"
+        },
+        {
+          "quantity": "other",
+          "value": "%d سؤال"
+        }
+      ]
+    }
+  ]
+}

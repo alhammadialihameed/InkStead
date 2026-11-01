@@ -118,7 +118,7 @@
     <string name="kb_reminders_channel">التذكيرات</string>
     <string name="kb_reminders_channel_body">تذكيرات بمهامك</string>
     <string name="kb_exact_title">هل تريد أن ترنّ التذكيرات في موعدها؟</string>
-    <string name="kb_exact_body">بدون هذا قد يرنّ Android التذكير متأخرًا حتى عشر دقائق. يستخدمه Inkstead فقط للتذكيرات التي تضبطها.</string>
+    <string name="kb_exact_body">بدون هذا قد يرنّ Android التذكير متأخرًا حتى عشر دقائق. يستخدمه Inkstead فقط للتذكيرات التي تضبطها ولنهاية فترات مؤقت الدراسة.</string>
     <string name="kb_exact_allow">السماح</string>
     <string name="kb_not_now">ليس الآن</string>
     <string name="kb_list_view">قائمة</string>

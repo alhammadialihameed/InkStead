@@ -121,7 +121,7 @@ pub struct StrokeStyle {
 }
 
 impl StrokeStyle {
-    fn to_core(&self) -> Result<core::StrokeStyle> {
+    pub(crate) fn to_core(&self) -> Result<core::StrokeStyle> {
         let color = core::Color::parse(&self.color).map_err(invalid)?;
         if !(self.width.is_finite() && self.width > 0.0) {
             return Err(invalid("stroke width must be positive"));

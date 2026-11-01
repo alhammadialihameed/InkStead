@@ -192,8 +192,12 @@ extension LibraryStore {
                 refreshEncryption()
                 return
             }
-            AppSettings.shared.pullSynced()
-            settingsRevision += 1
+            if event.path == "study" {
+                studyRevision += 1
+            } else {
+                AppSettings.shared.pullSynced()
+                settingsRevision += 1
+            }
         case .handoff:
             refreshHandoff()
         case .presence:

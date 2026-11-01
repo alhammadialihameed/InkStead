@@ -2853,3 +2853,481 @@ export const looksLikeEink: (manufacturer: string, brand: string, model: string,
 
 // InkLibrary.eyeComfort() and setEyeComfort() exist too; the app reads the synced setting directly.
 // --- end M9 custom toolbar, eye comfort and e-ink mode ---
+
+// --- M7 study ---
+// Flashcards written in Markdown (LRN-03), spaced repetition with FSRS (LRN-04), study sessions
+// and statistics (LRN-05). Cards are named `c_…`; `c_….r` is the other way round and `c_….g<n>`
+// is cloze gap group n. Decks are paths such as 'biology/cell' ('' is every deck). Times are Unix
+// ms from the device clock; a missing value is null. Ratings are 1 Again, 2 Hard, 3 Good, 4 Easy.
+// Study changes notify the observer with kind 'settings' and path 'study'. Methods throw an Error
+// with a readable message.
+
+export interface OcclusionMask {
+  id: number;
+  /** 'rect' or 'path'. */
+  shape: string;
+  /** Relative to the picture, 0 to 1. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** For 'path': 'M x y L x y … Z' in relative coordinates. */
+  d: string;
+  label: string | null;
+}
+
+/** A card to review: one side of a card block. */
+export interface StudyCard {
+  id: string;
+  block: string;
+  path: string;
+  /** First line of the card in its note, from 0. */
+  line: number;
+  deck: string;
+  /** 'inline', 'inline-both', 'multi', 'multi-both', 'cloze' or 'occlusion'. */
+  form: string;
+  side: number;
+  /** Markdown. A cloze front shows '[...]' (or the hint) for its gaps; the back marks them '==…=='. */
+  front: string;
+  back: string;
+  /** Occlusion: the picture's library path. */
+  image: string | null;
+  masks: OcclusionMask[];
+  /** Occlusion: 'hide-all-guess-one' or 'hide-one-guess-one'. */
+  mode: string;
+  /** Occlusion: the mask asked. */
+  asked: number;
+  /** Cards made from handwriting: the notebook page they came from. */
+  source: string | null;
+}
+
+/** A card block in a note, for the editor. */
+export interface CardMark {
+  id: string;
+  line: number;
+  endLine: number;
+  form: string;
+  deck: string;
+  /** Cards it gives; 0 without an answer. */
+  sides: number;
+  /** 'no-answer', 'duplicate' or null. */
+  warning: string | null;
+}
+
+/** The settings that change what is a card. */
+export interface CardSyntax {
+  /** Without '#'. */
+  deckTag: string;
+  inline: string;
+  inlineBoth: string;
+  multi: string;
+  multiBoth: string;
+  clozeHighlight: boolean;
+  clozeBraces: boolean;
+  clozeBold: boolean;
+  folderDecks: boolean;
+}
+
+export interface DeckCount {
+  deck: string;
+  name: string;
+  depth: number;
+  new: number;
+  learning: number;
+  due: number;
+  total: number;
+  preset: string;
+}
+
+export interface StudyOverview {
+  decks: DeckCount[];
+  streak: number;
+  bestStreak: number;
+  studiedToday: number;
+  dailyGoal: number;
+  nextDueMs: number | null;
+}
+
+export interface StudyQueue {
+  cards: StudyCard[];
+  new: number;
+  learning: number;
+  due: number;
+  nextDueMs: number | null;
+}
+
+export interface RatingPreview {
+  rating: number;
+  dueMs: number;
+  /** From now. */
+  intervalMs: number;
+}
+
+/** Where a card stands. */
+export interface CardStateInfo {
+  /** 'new', 'learning', 'review' or 'relearning'. */
+  phase: string;
+  step: number;
+  stability: number | null;
+  difficulty: number | null;
+  dueMs: number;
+  lastMs: number | null;
+  ratings: number;
+  lapses: number;
+  suspended: boolean;
+  buriedUntilMs: number | null;
+}
+
+export interface StudySummary {
+  cards: number;
+  ratings: number;
+  ms: number;
+  rightPercent: number;
+  /** Again, Hard, Good, Easy. */
+  byRating: number[];
+}
+
+export interface StudyStats {
+  /** One count a day for a year, the last is today. */
+  heatmap: number[];
+  heatmapStart: string;
+  rightPerDay: number[];
+  againPerDay: number[];
+  months: string[];
+  retention: number[];
+  retentionPeriod: number | null;
+  targetRetention: number;
+  forecast: number[];
+  /** Upper edges in days: 1, 3, 7, 14, 30, 90, 180, 365, then more. */
+  stability: number[];
+  difficulty: number[];
+  ratingsPeriod: number;
+  ratingsPerDay: number;
+  msPerCard: number;
+  minutesPerDay: number;
+  streak: number;
+  bestStreak: number;
+  totalCards: number;
+  newCards: number;
+  learningCards: number;
+  youngCards: number;
+  matureCards: number;
+  suspendedCards: number;
+}
+
+/** The FSRS settings of a preset. */
+export interface StudyPreset {
+  name: string;
+  /** 21 parameters, or empty for the defaults. */
+  w: number[];
+  retention: number;
+  decks: string[];
+  newPerDay: number;
+  reviewsPerDay: number;
+  /** Minutes. */
+  learningSteps: number[];
+  relearningSteps: number[];
+  maxInterval: number;
+  /** 'reviews-first', 'mixed' or 'new-first'. */
+  order: string;
+  /** 4 or 2. */
+  buttons: number;
+  autoTrain: boolean;
+  trainedAtMs: number;
+  errorBefore: number | null;
+  errorAfter: number | null;
+}
+
+export interface TrainReport {
+  preset: string;
+  reviews: number;
+  /** Prediction error in percent, before and after. */
+  errorBefore: number;
+  errorAfter: number;
+  applied: boolean;
+}
+
+export interface InkLibrary {
+  cardMarks(path: string): CardMark[];
+  /** True when the note's front matter does not parse, so its deck tag may be missed. */
+  cardYamlError(path: string): boolean;
+  cardSyntax(): CardSyntax;
+  /** True when the Obsidian Spaced Repetition plugin is in the vault, so '<!--SR:…-->' is written. */
+  writesSrComments(): boolean;
+  studyOverview(nowMs: number): StudyOverview;
+  /** The cards to review now in the deck and its subdecks; extraNew adds new cards past the limit. */
+  studyQueue(deck: string, extraNew: number, nowMs: number): StudyQueue;
+  /** "Practice more": cards most at risk first. They are not rated. */
+  studyPractice(deck: string, count: number, nowMs: number): StudyCard[];
+  studyPreview(card: string, nowMs: number): RatingPreview[];
+  studyCardState(card: string, nowMs: number): CardStateInfo;
+  /** ms: time on the card. */
+  studyRate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo;
+  /** Takes back this device's last rating; returns its card. */
+  studyUndo(nowMs: number): string | null;
+  studySuspend(card: string, suspend: boolean, nowMs: number): void;
+  /** Hides the card until the next study day. */
+  studyBury(card: string, nowMs: number): void;
+  studyReset(card: string, nowMs: number): void;
+  /** Spreads the overdue cards over days; returns how many moved. */
+  studySpreadBacklog(deck: string, days: number, nowMs: number): number;
+  /** This device's ratings in the deck since sinceMs. */
+  studySummary(deck: string, sinceMs: number): StudySummary;
+  studyStats(deck: string, days: number, nowMs: number): StudyStats;
+  studyPresets(): StudyPreset[];
+  setStudyPreset(preset: StudyPreset): void;
+  removeStudyPreset(name: string): void;
+  studyTrainingDue(preset: string, nowMs: number): boolean;
+  /** Trains the preset's parameters on the reviews; long, run it while the device charges. */
+  studyTrain(preset: string, nowMs: number): TrainReport;
+  studyResetParameters(preset: string): void;
+}
+// --- end M7 study ---
+
+// --- M7 cards from handwriting ---
+// Flashcards from a lasso (LRN-06) and occlusion cards (LRN-07). A card from handwriting is
+// written to a deck file ('Flashcards/<notebook>.md' by default) with SVG snapshots of the
+// strokes in 'Flashcards/_media/' and a link back to them; a PDF or an image under the ink is
+// passed as a PNG beside the call. Boxes are [x0, y0, x1, y1] in page points; occlusion masks are
+// relative to the picture.
+
+/** Part of a page picked with the lasso. */
+export interface InkSelection {
+  notebook: string;
+  page: string;
+  strokes: string[];
+  /** [x0, y0, x1, y1], pt. */
+  bbox: number[];
+}
+
+export interface WrittenStroke {
+  style: StrokeStyle;
+  points: InkPoint[];
+}
+
+/** One side of a new card: kind 'selection' (with selection, and text when it was recognized),
+ * 'text' (with text) or 'written' (with strokes). */
+export interface InkSide {
+  kind: string;
+  selection: InkSelection | null;
+  text: string | null;
+  strokes: WrittenStroke[] | null;
+}
+
+export interface NewInkCard {
+  question: InkSide;
+  answer: InkSide;
+  deckFile: string;
+  bothWays: boolean;
+  includeBackground: boolean;
+}
+
+export interface MadeCard {
+  deckFile: string;
+  block: string;
+  line: number;
+}
+
+/** Strokes of a page that became a card side. */
+export interface PageCardMark {
+  deckFile: string;
+  block: string;
+  /** 'question' or 'answer'. */
+  side: string;
+  bbox: number[];
+}
+
+/** A cue and its notes on a Cornell page. */
+export interface CornellBlock {
+  question: InkSelection;
+  answer: InkSelection;
+}
+
+/** A new occlusion card: the picture is the selection, an image in the library (path), or a PNG
+ * passed beside the call. mode: 'hide-all-guess-one' or 'hide-one-guess-one'. */
+export interface NewOcclusionCard {
+  selection: InkSelection | null;
+  path: string | null;
+  masks: OcclusionMask[];
+  mode: string;
+  deckFile: string;
+  notebook: string | null;
+}
+
+export interface InkLibrary {
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard;
+  /** 'Flashcards/<notebook title>.md'. */
+  defaultDeckFile(notebook: string): string;
+  /** Draws a card's pictures again from its strokes ("Update from source"). */
+  updateInkCard(deckFile: string, block: string): void;
+  pageCardMarks(notebook: string, page: string): PageCardMark[];
+  /** cue and summary: the left column's right edge and the summary's top, pt. */
+  cornellCards(notebook: string, page: string, cue: number, summary: number): CornellBlock[];
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard;
+  setOcclusionMasks(deckFile: string, block: string, masks: OcclusionMask[], mode: string): void;
+  /** Tape strips on the page as masks relative to area ([x0, y0, x1, y1]; empty for the page). */
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[];
+  /** The page with its tape as one occlusion card; deckFile '' for the notebook's deck. */
+  occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard;
+}
+
+/** A freehand shape (page points within width by height) as a relative 'M … Z' path. */
+export const occlusionFreeformPath: (points: InkPoint[], width: number, height: number) => string;
+// --- end M7 cards from handwriting ---
+
+// --- M7 quizzes ---
+// Quizzes (LRN-08) from a deck or a quiz file (a note tagged #quiz). The core picks the
+// questions and their distractors, checks typed answers, records the results in
+// '.inkstead/study/quiz-results.jsonl', and exports a quiz as one HTML file.
+
+export interface QuizQuestion {
+  id: string;
+  /** 'choice', 'true-false', 'type', 'write' or 'match'. */
+  kind: string;
+  prompt: string;
+  options: string[];
+  /** Choice: the right options. True or false: [0] true, [1] false. */
+  correct: number[];
+  statement: string | null;
+  accepted: string[];
+  left: string[];
+  right: string[];
+  /** Match: right[pairOf[i]] belongs to left[i]. */
+  pairOf: number[];
+  cards: string[];
+  imageAnswer: boolean;
+}
+
+export interface Quiz {
+  /** The quiz file, or 'deck:<deck>'. */
+  source: string;
+  title: string;
+  questions: QuizQuestion[];
+  /** Seconds, 0 for none. */
+  timeLimit: number;
+}
+
+export interface QuizOptions {
+  count: number;
+  kinds: string[];
+  hardOnly: boolean;
+  shuffle: boolean;
+  timeLimit: number;
+  seed: number;
+}
+
+export interface QuizAnswer {
+  question: string;
+  cards: string[];
+  right: boolean;
+}
+
+export interface QuizResult {
+  quiz: string;
+  tMs: number;
+  score: number;
+  of: number;
+  wrong: string[];
+}
+
+export interface InkLibrary {
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz;
+  quizFromFile(path: string, options: QuizOptions): Quiz;
+  /** Records a finished quiz; with countsAsReview the cards asked are rated Good or Again. */
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult;
+  quizResults(quiz: string): QuizResult[];
+  /** One HTML file that works offline; lang 'en', 'nl' or 'ar'. */
+  quizHtml(quiz: Quiz, lang: string): string;
+}
+
+/** 10 questions of multiple choice, type and mix and match, shuffled. */
+export const defaultQuizOptions: () => QuizOptions;
+/** 'right', 'almost' (one letter off: "count it?") or 'wrong'. */
+export const checkQuizAnswer: (given: string, accepted: string[]) => string;
+// --- end M7 quizzes ---
+
+// --- M7 study timer and focus mode ---
+// The study timer (LRN-09) is a state machine in the core with its end time in UTC, kept in the
+// synced study state, so it runs on with the app closed and shows on every device. Its settings
+// are the synced settings 'study.timer.*'; the sessions go to '.inkstead/study/sessions.jsonl'.
+// Focus mode (LRN-10) is per device, in '.inkstead/state/focus-<device>.json', so a crash can be
+// undone on the next start.
+
+export interface TimerState {
+  /** 'focus', 'short-break', 'long-break', 'stopwatch', or ''. */
+  phase: string;
+  running: boolean;
+  paused: boolean;
+  endsAtMs: number;
+  remainingMs: number;
+  elapsedMs: number;
+  durationMs: number;
+  subject: string;
+  block: number;
+  longEvery: number;
+  /** The phase to start next, when a phase ended without auto-continue. */
+  next: string;
+  device: string;
+}
+
+export interface TimerTick {
+  state: TimerState;
+  /** The phase that just ended, for the end signal. */
+  ended: string | null;
+}
+
+export interface TimerSettings {
+  focusMin: number;
+  shortMin: number;
+  longMin: number;
+  longEvery: number;
+  autoContinue: boolean;
+  dailyLine: boolean;
+}
+
+export interface StudySession {
+  subject: string;
+  startMs: number;
+  minutes: number;
+  /** 'focus' or 'stopwatch'. */
+  kind: string;
+}
+
+export interface SubjectTime {
+  subject: string;
+  minutes: number;
+  blocks: number;
+}
+
+export interface TimerStats {
+  minutesPerDay: number[];
+  subjects: SubjectTime[];
+  minutes: number;
+  blocks: number;
+}
+
+/** Focus mode on this device, still there after a crash. */
+export interface FocusRecord {
+  sinceMs: number;
+  /** Android's Do Not Disturb filter before focus mode; null on HarmonyOS. */
+  dndBefore: number | null;
+}
+
+export interface InkLibrary {
+  timerSettings(): TimerSettings;
+  timer(nowMs: number): TimerState;
+  timerStart(phase: string, subject: string, nowMs: number): TimerState;
+  timerPause(nowMs: number): TimerState;
+  timerResume(nowMs: number): TimerState;
+  /** The session it recorded, if any. */
+  timerStop(nowMs: number): StudySession | null;
+  timerSkip(nowMs: number): TimerState;
+  /** Call when a phase should have ended: records it and moves on. */
+  timerTick(nowMs: number): TimerTick;
+  studySessions(): StudySession[];
+  timerStats(days: number, nowMs: number): TimerStats;
+  focusBegin(dndBefore: number | null, nowMs: number): void;
+  focusEnd(): FocusRecord | null;
+  focusStatus(): FocusRecord | null;
+}
+// --- end M7 study timer and focus mode ---

@@ -65,6 +65,9 @@ private struct LibraryChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store) }
+            .studyTimerOverlay()
+            .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
+            .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
             .handoffBanner(store)
             .environment(store)
             .task {
@@ -90,9 +93,10 @@ private struct LibraryChrome: ViewModifier {
             .encryptionPrompts(store)
             .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
-            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed() }) {
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed(); FocusMode.shared.isActive = false }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
                     .environment(store)
+                    .studyTimerOverlay()
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
             }

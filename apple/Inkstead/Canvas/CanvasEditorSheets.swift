@@ -134,6 +134,24 @@ struct CanvasPageMenu: View {
                 Button(CanvasL10n.tr("Fit content"), systemImage: "arrow.up.left.and.arrow.down.right") { model.fitContent() }
             }
         }
+        // M7: cards from this page (LRN-06, LRN-07), the timer and focus.
+        Section {
+            Button(SL.tr("Start study timer"), systemImage: "timer") {
+                StudyTimer.shared.start("focus", subject: model.notebookPath)
+            }
+            .accessibilityIdentifier("editor.studyTimer")
+            Button(SL.tr("Focus mode"), systemImage: "scope") { FocusMode.shared.isActive = true }
+                .accessibilityIdentifier("editor.focus")
+            if model.tapeStrips > 0 {
+                Button(SL.tr("Make \(model.tapeStrips) occlusion cards from tape"), systemImage: "rectangle.dashed") {
+                    model.occlusionFromTape()
+                }
+                .accessibilityIdentifier("editor.tapeCards")
+            }
+            if !model.pageCardMarks.isEmpty {
+                Text(SL.tr("\(Set(model.pageCardMarks.map(\.block)).count) cards from this page"))
+            }
+        }
         if model.isPlanner {
             Section {
                 Button(CanvasL10n.tr("Today"), systemImage: "calendar") { model.goToToday() }

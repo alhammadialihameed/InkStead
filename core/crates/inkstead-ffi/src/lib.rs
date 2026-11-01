@@ -32,6 +32,7 @@ mod recognize;
 mod search;
 mod slides;
 mod speech;
+mod study;
 mod sync;
 mod tasks;
 mod transport;

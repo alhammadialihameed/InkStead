@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The M7 study screens. Generated from the iPad's Study.xcstrings translations. -->
+<resources>
+    <string name="study_decks">Decks</string>
+    <string name="study_statistics">Statistieken</string>
+    <string name="study_new_deck">Nieuw deck</string>
+    <string name="study_study_all">Alles leren</string>
+    <string name="study_start">Beginnen met leren</string>
+    <string name="study_practice_more">Meer oefenen</string>
+    <string name="study_practice">Oefenen</string>
+    <string name="study_no_cards">Nog geen flashcards</string>
+    <string name="study_no_cards_body">Schrijf kaarten in een notitie met de tag #flashcards, als Vraag::Antwoord, of selecteer handschrift met de lasso en kies Flashcard maken.</string>
+    <string name="study_new_deck_body">Een deck is een notitie met de tag #flashcards. Schrijf een kaart als Vraag::Antwoord.</string>
+    <string name="study_name">Naam</string>
+    <string name="study_create">Maken</string>
+    <string name="study_cancel">Annuleren</string>
+    <string name="study_ok">OK</string>
+    <string name="study_waiting_line">%1$s, %2$s.</string>
+    <string name="study_all_done">Alles gedaan voor vandaag.</string>
+    <string name="study_next_back">De volgende kaart komt %s terug.</string>
+    <string name="study_up_next">HIERNA</string>
+    <string name="study_daily_goal">Dagdoel</string>
+    <string name="study_this_week">Deze week</string>
+    <string name="study_last_3_months">Laatste 3 maanden</string>
+    <string name="study_less">Minder</string>
+    <string name="study_more">Meer</string>
+    <string name="study_new">Nieuw</string>
+    <string name="study_learning">Leren</string>
+    <string name="study_due">Aan de beurt</string>
+    <string name="study_close">Sluiten</string>
+    <string name="study_undo">Ongedaan maken</string>
+    <string name="study_edit_card">Kaart bewerken</string>
+    <string name="study_bury">Verbergen tot morgen</string>
+    <string name="study_suspend">Pauzeren</string>
+    <string name="study_open_source">Bron openen</string>
+    <string name="study_show_scratch">Kladvak tonen</string>
+    <string name="study_show_intervals">Volgende interval op de knoppen tonen</string>
+    <string name="study_of">%1$d van %2$d</string>
+    <string name="study_scratch">Kladvak, wordt niet bewaard</string>
+    <string name="study_clear">Wissen</string>
+    <string name="study_show_answer">Antwoord tonen</string>
+    <string name="study_answer_label">ANTWOORD</string>
+    <string name="study_read_aloud">Voorlezen</string>
+    <string name="study_turn">Kaart omdraaien</string>
+    <string name="study_from_handwriting">Uit handschrift</string>
+    <string name="study_occlusion_question">Wat zit onder de rode tape?</string>
+    <string name="study_no_label">Geen label</string>
+    <string name="study_rating_failed">De beoordeling is niet bewaard</string>
+    <string name="study_one_more_day">Weer een dag erbij in je reeks</string>
+    <string name="study_done_today">%s, klaar voor vandaag</string>
+    <string name="study_cards_label">Kaarten</string>
+    <string name="study_time">Tijd</string>
+    <string name="study_right">Goed</string>
+    <string name="study_wrong">Fout</string>
+    <string name="study_again">Opnieuw</string>
+    <string name="study_hard">Moeilijk</string>
+    <string name="study_good">Goed</string>
+    <string name="study_easy">Makkelijk</string>
+    <string name="study_min">%d min</string>
+    <string name="study_min_text">%s min</string>
+    <string name="study_hours">%d u</string>
+    <string name="study_days_short">%d d</string>
+    <string name="study_months_short">%d mnd</string>
+    <string name="study_years_short">%s j</string>
+    <string name="study_more_new">Nog 10 nieuwe leren</string>
+    <string name="study_done">Klaar</string>
+    <string name="study_today_at">vandaag om %s</string>
+    <string name="study_tomorrow_at">morgen om %s</string>
+    <string name="study_7_days">7 dagen</string>
+    <string name="study_30_days">30 dagen</string>
+    <string name="study_year">Jaar</string>
+    <string name="study_streak">Reeks</string>
+    <string name="study_reviews">Herhalingen</string>
+    <string name="study_retention">Onthouden</string>
+    <string name="study_time_a_day">Tijd per dag</string>
+    <string name="study_a_day_avg">gemiddeld %s per dag</string>
+    <string name="study_target">Doel %d %%</string>
+    <string name="study_s_per_card">%s s per kaart</string>
+    <string name="study_study_days">Studiedagen</string>
+    <string name="study_reviews_a_day">Herhalingen per dag</string>
+    <string name="study_next_30">Komende 30 dagen</string>
+    <string name="study_cards_due">Kaarten aan de beurt</string>
+    <string name="study_today">Vandaag</string>
+    <string name="study_less_than_one">&lt; 1</string>
+    <string name="study_all_decks">Alle decks</string>
+    <string name="study_basic">Basis</string>
+    <string name="study_both_ways">Beide kanten</string>
+    <string name="study_cloze">Invuloefening</string>
+    <string name="study_tape">Tape</string>
+    <string name="study_handwriting">Handschrift</string>
+    <string name="study_trained">Inkstead heeft de planning getraind op jouw herhalingen. De voorspelfout ging van %1$s %% naar %2$s %%.</string>
+    <string name="study_deck_of">Deck: %s</string>
+    <string name="study_no_answer">Deze kaart heeft geen antwoord en wordt niet ingepland.</string>
+    <string name="study_duplicate">Dezelfde kaart staat twee keer in dit deck.</string>
+    <string name="study_flashcard">Flashcard</string>
+    <string name="study_counts">%1$d nieuw, %2$d lerend, %3$d aan de beurt</string>
+    <string name="study_deck_done">Klaar voor vandaag</string>
+    <string name="study_make_flashcard">Flashcard maken</string>
+    <string name="study_occlusion_card">Afdekkaart</string>
+    <string name="study_new_flashcard">Nieuwe flashcard</string>
+    <string name="study_quick_mode">Snelle modus</string>
+    <string name="study_question_from_lasso">Vraag, uit je selectie</string>
+    <string name="study_lasso_question">Selecteer de vraag op de pagina</string>
+    <string name="study_answer">Antwoord</string>
+    <string name="study_select_on_page">Op pagina selecteren</string>
+    <string name="study_type">Typen</string>
+    <string name="study_write">Schrijven</string>
+    <string name="study_lasso_answer">Selecteer het antwoord op een pagina</string>
+    <string name="study_deck">Deck</string>
+    <string name="study_notebook_deck">Deck van dit notitieboek</string>
+    <string name="study_direction">Richting</string>
+    <string name="study_one_way">Eén kant</string>
+    <string name="study_quick_hint">De volgende selectie is een vraag, daarna het antwoord</string>
+    <string name="study_save_card">Kaart bewaren</string>
+    <string name="study_save_two">2 kaarten bewaren</string>
+    <string name="study_lasso_a_question">Selecteer een vraag met de lasso</string>
+    <string name="study_now_answer">Selecteer nu het antwoord</string>
+    <string name="study_saved">Flashcard bewaard</string>
+    <string name="study_nothing_selected">Niets geselecteerd</string>
+    <string name="study_occlusion_hint">Sleep over de delen die je wilt afdekken. Elke vorm is een kaart.</string>
+    <string name="study_hide_all">Alles afdekken, één raden</string>
+    <string name="study_hide_one">Eén afdekken, één raden</string>
+    <string name="study_label">Label (het antwoord)</string>
+    <string name="study_update_source">Bijwerken vanuit bron</string>
+    <string name="study_delete_shape">Vorm %s verwijderen</string>
+    <string name="study_card_failed">De kaart is niet bewaard</string>
+    <string name="study_goal_done">%1$d van %2$d kaarten gedaan</string>
+    <string name="study_heat_label">Geleerd op %1$d van %2$d dagen</string>
+    <string name="study_note_cards">Kaarten uit deze notitie</string>
+    <plurals name="study_days_count">
+        <item quantity="one">%d dag</item>
+        <item quantity="other">%d dagen</item>
+    </plurals>
+    <plurals name="study_best_days">
+        <item quantity="one">Beste %d dag</item>
+        <item quantity="other">Beste %d dagen</item>
+    </plurals>
+    <plurals name="study_best_colon">
+        <item quantity="one">Beste: %d dag</item>
+        <item quantity="other">Beste: %d dagen</item>
+    </plurals>
+    <plurals name="study_streak_of">
+        <item quantity="one">Reeks van %d dag</item>
+        <item quantity="other">Reeks van %d dagen</item>
+    </plurals>
+    <plurals name="study_card_count">
+        <item quantity="one">%d kaart</item>
+        <item quantity="other">%d kaarten</item>
+    </plurals>
+    <plurals name="study_cards_waiting">
+        <item quantity="one">%d kaart wacht</item>
+        <item quantity="other">%d kaarten wachten</item>
+    </plurals>
+    <plurals name="study_made">
+        <item quantity="one">%d gemaakt</item>
+        <item quantity="other">%d gemaakt</item>
+    </plurals>
+    <plurals name="study_cards_made">
+        <item quantity="one">%d kaart gemaakt</item>
+        <item quantity="other">%d kaarten gemaakt</item>
+    </plurals>
+    <plurals name="study_save_n">
+        <item quantity="one">%d kaart bewaren</item>
+        <item quantity="other">%d kaarten bewaren</item>
+    </plurals>
+    <plurals name="study_occlusion_saved">
+        <item quantity="one">%d afdekkaart bewaard</item>
+        <item quantity="other">%d afdekkaarten bewaard</item>
+    </plurals>
+    <plurals name="study_from_tape">
+        <item quantity="one">%d afdekkaart maken van tape</item>
+        <item quantity="other">%d afdekkaarten maken van tape</item>
+    </plurals>
+    <plurals name="study_page_cards">
+        <item quantity="one">%d kaart van deze pagina</item>
+        <item quantity="other">%d kaarten van deze pagina</item>
+    </plurals>
+    <plurals name="study_seen">
+        <item quantity="one">%1$d keer gezien · laatst %2$s</item>
+        <item quantity="other">%1$d keer gezien · laatst %2$s</item>
+    </plurals>
+    <plurals name="study_about_minutes">
+        <item quantity="one">ongeveer %d minuut</item>
+        <item quantity="other">ongeveer %d minuten</item>
+    </plurals>
+
+    <!-- Quizzes (LRN-08) -->
+    <string name="study_quiz">Quiz</string>
+    <string name="study_quiz_from">Vragen uit</string>
+    <string name="study_quiz_questions">Vragen</string>
+    <string name="study_quiz_choice">Meerkeuze</string>
+    <string name="study_quiz_true_false">Waar of onwaar</string>
+    <string name="study_quiz_type">Antwoord typen</string>
+    <string name="study_quiz_match">Combineren</string>
+    <string name="study_quiz_time_limit">Tijdslimiet</string>
+    <string name="study_quiz_no_limit">Geen</string>
+    <string name="study_quiz_minutes">%d min</string>
+    <string name="study_quiz_hard_only">Alleen moeilijke kaarten</string>
+    <string name="study_quiz_shuffle">Antwoorden husselen</string>
+    <string name="study_quiz_counts">Telt als herhaling</string>
+    <string name="study_quiz_counts_body">Goede antwoorden tellen als Goed, foute als Opnieuw.</string>
+    <string name="study_quiz_time_note">De tijd loopt door als je de app verlaat, net als bij een echt examen.</string>
+    <string name="study_quiz_start">Beginnen</string>
+    <string name="study_quiz_too_few">Dit deck heeft te weinig kaarten voor een quiz.</string>
+    <string name="study_quiz_no_hard">Nog geen moeilijke kaarten in dit deck.</string>
+    <string name="study_quiz_true">Waar</string>
+    <string name="study_quiz_false">Onwaar</string>
+    <string name="study_quiz_your_answer">Je antwoord</string>
+    <string name="study_quiz_almost">Bijna goed: goed rekenen?</string>
+    <string name="study_quiz_no">Nee</string>
+    <string name="study_quiz_yes">Ja</string>
+    <string name="study_quiz_the_answer">Het antwoord: %s</string>
+    <string name="study_quiz_next">Volgende</string>
+    <string name="study_quiz_check">Controleren</string>
+    <string name="study_quiz_grade_self">Vergelijk met het antwoord en beoordeel jezelf.</string>
+    <string name="study_quiz_score">%1$d van %2$d goed</string>
+    <string name="study_quiz_answered_wrong">Fout beantwoord</string>
+    <string name="study_quiz_practice_mistakes">Fouten oefenen</string>
+    <string name="study_quiz_export">Exporteren als HTML</string>
+    <string name="study_quiz_stop_title">Quiz stoppen?</string>
+    <string name="study_quiz_stop_body">Je antwoorden tot nu toe worden niet bewaard.</string>
+    <string name="study_quiz_stop">Stoppen</string>
+    <string name="study_quiz_keep_going">Doorgaan</string>
+    <plurals name="study_quiz_count">
+        <item quantity="one">%d vraag</item>
+        <item quantity="other">%d vragen</item>
+    </plurals>
+</resources>

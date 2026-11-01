@@ -94,6 +94,14 @@ import {
 } from '../audio/AudioModel';
 import { formatDateTime, lastSegment } from '../common/Format';
 import { Announcer } from '../common/Accessibility';
+import { FlashcardPanel } from '../study/FlashcardPanel';
+import { CardDraft, NotebookCards, OcclusionDraft } from '../study/NotebookCards';
+import { OcclusionEditor } from '../study/OcclusionEditor';
+import { Study } from '../study/StudyCore';
+import { plural } from '../study/StudyText';
+import { EditorCardsHost } from './EditorCards';
+import { FOCUS_KEY, FocusMode } from '../study/FocusMode';
+import { timerMenuItems } from '../study/StudyTimerViews';
 
 const PANEL_WIDTH = 280;
 const STICKER_SIZE_PT = 96;
@@ -104,6 +112,8 @@ const CHECKBOX_SIZE_PT = 18;
 const MY_STICKERS = 'my-stickers';
 /** The audio panel's width in vp, on the right side of the editor. */
 const AUDIO_PANEL_WIDTH = 360;
+/** The flashcard panel beside the page on a tablet. */
+const CARD_PANEL_WIDTH = 340;
 
 /** The title of an imported recording: its file name without the extension (AUD-06). */
 function titleOfAudio(name: string): string {
@@ -164,6 +174,11 @@ export struct NotebookEditor {
   @State canUndo: boolean = false;
   @State canRedo: boolean = false;
   @State loaded: boolean = false;
+  /** Flashcards from the lasso and occlusion cards (LRN-06, LRN-07). */
+  @State cards: NotebookCards | undefined = undefined;
+  @State occlusionShown: boolean = false;
+  /** Focus mode (LRN-10): the title bar and the page panel go away; the pens stay. */
+  @StorageProp(FOCUS_KEY) focus: boolean = false;
   @State canvasTools: boolean = false;
   @State readMode: boolean = false;
   @State pageLocked: boolean = false;
@@ -267,6 +282,7 @@ export struct NotebookEditor {
     c.onError = (message: string) => this.toast(message);
     c.onSaved = () => Announcer.saved(getContext(this));
     this.controller = c;
+    this.cards = new NotebookCards(Study.of(context), new EditorCardsHost(c, this.handle, this.notebookId));
     // Opened from a search hit (AUD-14): its page, or its recording once audio is ready.
     const jump = takeSearchJump(this.notebookPath);
     const jumpPage = jump !== undefined && jump.pageId.length > 0 ? jump.pageId : undefined;
@@ -768,10 +784,12 @@ export struct NotebookEditor {
   build() {
     Stack() {
       Column() {
-        this.titleBar()
-        Divider().color(this.c().outline)
-        // M8: who else has this notebook open.
-        PeerAvatars({ item: this.notebookPath })
+        if (!this.focus) {
+          this.titleBar()
+          Divider().color(this.c().outline)
+          // M8: who else has this notebook open.
+          PeerAvatars({ item: this.notebookPath })
+        }
 
         if (this.recording) {
           Column() {
@@ -792,7 +810,7 @@ export struct NotebookEditor {
         }
 
         Row() {
-          if (this.usesPanel() && this.panelOpen) {
+          if (this.usesPanel() && this.panelOpen && !this.focus) {
             Column() {
               this.sidebar(1)
             }
@@ -874,6 +892,16 @@ export struct NotebookEditor {
                 })
             }
 
+            if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint === Breakpoints.SM) {
+              Column() {
+                this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
+              }
+              .width('100%')
+              .height('55%')
+              .padding(Spacing.s2)
+              .zIndex(2)
+            }
+
             if (!this.readMode) {
               Column({ space: Spacing.s3 }) {
                 this.toolPanels()
@@ -935,6 +963,15 @@ export struct NotebookEditor {
             }
             .width(AUDIO_PANEL_WIDTH)
             .height('100%')
+          }
+
+          if (this.cards !== undefined && this.cards.draft !== undefined && this.breakpoint !== Breakpoints.SM) {
+            Column() {
+              this.flashcardPanel(this.cards as NotebookCards, this.cards.draft as CardDraft)
+            }
+            .width(CARD_PANEL_WIDTH)
+            .height('100%')
+            .padding(Spacing.s2)
           }
         }
         .layoutWeight(1)
@@ -1002,6 +1039,7 @@ export struct NotebookEditor {
     }
     .width('100%')
     .height('100%')
+    .keyboardShortcut('f', [ModifierKey.CTRL, ModifierKey.SHIFT], () => FocusMode.toggle())
     .bindSheet($$this.sheetOpen, this.canvasSheet(), {
       height: SheetSize.MEDIUM,
       dragBar: true,
@@ -1009,6 +1047,14 @@ export struct NotebookEditor {
       onDisappear: () => {
         this.sheetOpen = false;
         this.sheet = '';
+      }
+    })
+    .bindContentCover($$this.occlusionShown, this.occlusionCover(), {
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => {
+        if (this.cards !== undefined) {
+          this.cards.occlusion = undefined;
+        }
       }
     })
     .bindSheet($$this.aiSheet, this.aiSheetContent(), {
@@ -1019,6 +1065,86 @@ export struct NotebookEditor {
         this.aiSheet = false;
       }
     })
+  }
+
+  @Builder
+  flashcardPanel(cards: NotebookCards, draft: CardDraft) {
+    FlashcardPanel({
+      cards: cards,
+      draft: draft,
+      onClose: (made: number) => {
+        if (made > 0) {
+          this.toast(plural(getContext(this), $r('app.plural.study_cards_made'), made));
+        }
+        this.applyCardMarks();
+      },
+      onSaved: () => {
+        this.toast($r('app.string.study_saved'));
+        this.applyCardMarks();
+      }
+    })
+  }
+
+  @Builder
+  occlusionCover() {
+    if (this.cards !== undefined && this.cards.occlusion !== undefined) {
+      OcclusionEditor({
+        cards: this.cards as NotebookCards,
+        draft: this.cards.occlusion as OcclusionDraft,
+        onClose: () => {
+          this.occlusionShown = false;
+        },
+        onSaved: (made: number) => {
+          this.occlusionShown = false;
+          this.toast(plural(getContext(this), $r('app.plural.study_occlusion_saved'), made));
+          this.applyCardMarks();
+        }
+      })
+    }
+  }
+
+  // Flashcards from the page (LRN-06, LRN-07)
+
+  /** A lasso made while the flashcard panel waits for one: the answer, or in quick mode a question. */
+  private lassoForCard(): void {
+    const cards = this.cards;
+    const input = this.handle.input;
+    if (cards === undefined || cards.draft === undefined || input === undefined || !input.hasSelection()) {
+      return;
+    }
+    if (cards.lassoForCard()) {
+      const failed = cards.save([]);
+      if (failed.length > 0) {
+        this.toast(failed);
+      }
+      this.applyCardMarks();
+    }
+  }
+
+  private refreshCardMarks(): void {
+    this.cards?.refreshMarks();
+    this.applyCardMarks();
+  }
+
+  /** Hands the page's card marks to the canvas. */
+  private applyCardMarks(): void {
+    this.handle.cardMarks = this.cards === undefined ? [] : this.cards.markBoxes();
+    this.handle.redraw();
+  }
+
+  private cardsFromTape(): void {
+    const cards = this.cards;
+    if (cards === undefined) {
+      return;
+    }
+    const n = cards.tapeStrips();
+    const failed = cards.occlusionFromTape();
+    if (failed.length > 0) {
+      this.toast(failed);
+      return;
+    }
+    this.toast(plural(getContext(this), $r('app.plural.study_occlusion_saved'), n));
+    this.applyCardMarks();
   }
 
   @Builder
@@ -1236,6 +1362,17 @@ export struct NotebookEditor {
           .onClick(() => this.setAllTape(true))
         MenuItem({ content: $r('app.string.tape_hide_all') })
           .onClick(() => this.setAllTape(false))
+        if (this.cards !== undefined && this.cards.pageCards() > 0) {
+          MenuItem({ content: plural(getContext(this), $r('app.plural.study_page_cards'), this.cards.pageCards()) })
+            .enabled(false)
+        }
+        if (this.cards !== undefined && this.cards.tapeStrips() > 0) {
+          MenuItem({
+            content: plural(getContext(this), $r('app.plural.study_from_tape'), this.cards.tapeStrips())
+          })
+            .onClick(() => this.cardsFromTape())
+            .id('cardsFromTape')
+        }
         if (this.isBoard) {
           MenuItem({ content: $r('app.string.canvas_fit_content') })
             .onClick(() => this.handle.fitContent())
@@ -1254,6 +1391,9 @@ export struct NotebookEditor {
         MenuItem({ content: $r('app.string.ai_ask_notebook') })
           .onClick(() => this.openAi('ask'))
           .id('aiAsk')
+      }
+      MenuItemGroup() {
+        timerMenuItems(this.notebookPath)
       }
       MenuItemGroup({ header: $r('app.string.finger_drawing') }) {
         this.fingerItem($r('app.string.finger_auto'), 'auto')
@@ -2004,6 +2144,18 @@ export struct NotebookEditor {
       case 'math':
         this.mathForSelection();
         break;
+      case 'flashcard':
+        if (this.cards !== undefined && !this.cards.startFlashcard()) {
+          this.toast($r('app.string.study_nothing_selected'));
+        }
+        break;
+      case 'occlusion':
+        if (this.cards !== undefined && this.cards.startOcclusion()) {
+          this.occlusionShown = true;
+        } else {
+          this.toast($r('app.string.study_nothing_selected'));
+        }
+        break;
       default:
         break;
     }
@@ -2332,8 +2484,10 @@ export struct NotebookEditor {
     const page = c.currentPage;
     const m4 = page as PageSummaryM4 | undefined;
     this.plannerDate = m4 !== undefined && typeof m4.plannerDate === 'string' ? m4.plannerDate : '';
+    this.lassoForCard();
     if (page !== undefined && page.id !== this.reportedPage) {
       this.reportedPage = page.id;
+      this.refreshCardMarks();
       SyncCenter.setPosition(this.notebookPath, page.id);
       // M8: other people in a shared library see who is on which page.
       CollabCenter.view(this.notebookPath, page.id);

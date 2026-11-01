@@ -18,6 +18,8 @@ import { ItemGlyph } from '../looks/LooksViews';
 export struct NamePrompt {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @Prop heading: ResourceStr = '';
+  /** A short explanation under the heading; none when empty. */
+  @Prop message: ResourceStr = '';
   @Prop initial: string = '';
   @Prop confirmLabel: ResourceStr = '';
   @State value: string = '';
@@ -45,6 +47,12 @@ export struct NamePrompt {
           .fontWeight(FontWeights.headline)
           .fontColor(this.c().onSurface)
           .width('100%')
+        if (typeof this.message !== 'string' || this.message.length > 0) {
+          Text(this.message)
+            .fontSize(TypeSize.subhead)
+            .fontColor(this.c().onSurfaceMuted)
+            .width('100%')
+        }
         TextInput({ text: this.value, controller: this.inputController })
           .height(Size.hitTarget + 4)
           .fontSize(TypeSize.body)

@@ -141,6 +141,7 @@ impl Library {
                     tree_changed = true;
                 }
                 SETTINGS_DOC => self.apply_settings_update(data)?,
+                crate::study::history::STUDY_DOC => self.apply_study_update(data)?,
                 _ => {}
             }
         }

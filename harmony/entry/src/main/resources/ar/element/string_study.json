@@ -1,0 +1,656 @@
+{
+  "string": [
+    {
+      "name": "study_decks",
+      "value": "المجموعات"
+    },
+    {
+      "name": "study_statistics",
+      "value": "الإحصاءات"
+    },
+    {
+      "name": "study_new_deck",
+      "value": "مجموعة جديدة"
+    },
+    {
+      "name": "study_study_all",
+      "value": "ادرس الكل"
+    },
+    {
+      "name": "study_start",
+      "value": "ابدأ الدراسة"
+    },
+    {
+      "name": "study_practice_more",
+      "value": "تمرّن أكثر"
+    },
+    {
+      "name": "study_practice",
+      "value": "تمرين"
+    },
+    {
+      "name": "study_no_cards",
+      "value": "لا توجد بطاقات بعد"
+    },
+    {
+      "name": "study_no_cards_body",
+      "value": "اكتب البطاقات في أي ملاحظة موسومة بـ ‎#flashcards بصيغة سؤال::جواب، أو حدّد خط اليد بالحبل واختر إنشاء بطاقة."
+    },
+    {
+      "name": "study_new_deck_body",
+      "value": "المجموعة ملاحظة موسومة بـ ‎#flashcards. اكتب البطاقة هكذا: سؤال::جواب."
+    },
+    {
+      "name": "study_name",
+      "value": "الاسم"
+    },
+    {
+      "name": "study_create",
+      "value": "إنشاء"
+    },
+    {
+      "name": "study_cancel",
+      "value": "إلغاء"
+    },
+    {
+      "name": "study_ok",
+      "value": "حسنًا"
+    },
+    {
+      "name": "study_waiting_line",
+      "value": "%s، %s."
+    },
+    {
+      "name": "study_all_done",
+      "value": "انتهيت من اليوم."
+    },
+    {
+      "name": "study_next_back",
+      "value": "تعود البطاقة التالية %s."
+    },
+    {
+      "name": "study_up_next",
+      "value": "التالي"
+    },
+    {
+      "name": "study_daily_goal",
+      "value": "الهدف اليومي"
+    },
+    {
+      "name": "study_this_week",
+      "value": "هذا الأسبوع"
+    },
+    {
+      "name": "study_last_3_months",
+      "value": "آخر 3 أشهر"
+    },
+    {
+      "name": "study_less",
+      "value": "أقل"
+    },
+    {
+      "name": "study_more",
+      "value": "أكثر"
+    },
+    {
+      "name": "study_new",
+      "value": "جديدة"
+    },
+    {
+      "name": "study_learning",
+      "value": "قيد التعلم"
+    },
+    {
+      "name": "study_due",
+      "value": "مستحقة"
+    },
+    {
+      "name": "study_close",
+      "value": "إغلاق"
+    },
+    {
+      "name": "study_undo",
+      "value": "تراجع"
+    },
+    {
+      "name": "study_edit_card",
+      "value": "تعديل البطاقة"
+    },
+    {
+      "name": "study_bury",
+      "value": "إخفاء حتى الغد"
+    },
+    {
+      "name": "study_suspend",
+      "value": "تعليق"
+    },
+    {
+      "name": "study_open_source",
+      "value": "فتح المصدر"
+    },
+    {
+      "name": "study_show_scratch",
+      "value": "إظهار مساحة المسودة"
+    },
+    {
+      "name": "study_show_intervals",
+      "value": "إظهار الفاصل التالي على الأزرار"
+    },
+    {
+      "name": "study_of",
+      "value": "%d من %d"
+    },
+    {
+      "name": "study_scratch",
+      "value": "مساحة مسودة، لا تُحفظ"
+    },
+    {
+      "name": "study_clear",
+      "value": "مسح"
+    },
+    {
+      "name": "study_show_answer",
+      "value": "إظهار الجواب"
+    },
+    {
+      "name": "study_answer_label",
+      "value": "الجواب"
+    },
+    {
+      "name": "study_read_aloud",
+      "value": "قراءة بصوت عالٍ"
+    },
+    {
+      "name": "study_turn",
+      "value": "اقلب البطاقة"
+    },
+    {
+      "name": "study_from_handwriting",
+      "value": "من خط اليد"
+    },
+    {
+      "name": "study_occlusion_question",
+      "value": "ما الذي تحت الغطاء الأحمر؟"
+    },
+    {
+      "name": "study_no_label",
+      "value": "بلا تسمية"
+    },
+    {
+      "name": "study_rating_failed",
+      "value": "تعذّر حفظ التقييم"
+    },
+    {
+      "name": "study_one_more_day",
+      "value": "يوم آخر في سلسلتك"
+    },
+    {
+      "name": "study_done_today",
+      "value": "%s، انتهت لليوم"
+    },
+    {
+      "name": "study_cards_label",
+      "value": "البطاقات"
+    },
+    {
+      "name": "study_time",
+      "value": "الوقت"
+    },
+    {
+      "name": "study_right",
+      "value": "صحيح"
+    },
+    {
+      "name": "study_wrong",
+      "value": "خطأ"
+    },
+    {
+      "name": "study_again",
+      "value": "مرة أخرى"
+    },
+    {
+      "name": "study_hard",
+      "value": "صعب"
+    },
+    {
+      "name": "study_good",
+      "value": "جيد"
+    },
+    {
+      "name": "study_easy",
+      "value": "سهل"
+    },
+    {
+      "name": "study_min",
+      "value": "%d د"
+    },
+    {
+      "name": "study_min_text",
+      "value": "%s د"
+    },
+    {
+      "name": "study_hours",
+      "value": "%d س"
+    },
+    {
+      "name": "study_days_short",
+      "value": "%d ي"
+    },
+    {
+      "name": "study_months_short",
+      "value": "%d شهر"
+    },
+    {
+      "name": "study_years_short",
+      "value": "%s سنة"
+    },
+    {
+      "name": "study_more_new",
+      "value": "ادرس 10 بطاقات جديدة أخرى"
+    },
+    {
+      "name": "study_done",
+      "value": "تم"
+    },
+    {
+      "name": "study_today_at",
+      "value": "اليوم عند %s"
+    },
+    {
+      "name": "study_tomorrow_at",
+      "value": "غدًا عند %s"
+    },
+    {
+      "name": "study_7_days",
+      "value": "7 أيام"
+    },
+    {
+      "name": "study_30_days",
+      "value": "30 يومًا"
+    },
+    {
+      "name": "study_year",
+      "value": "سنة"
+    },
+    {
+      "name": "study_streak",
+      "value": "سلسلة الأيام"
+    },
+    {
+      "name": "study_reviews",
+      "value": "المراجعات"
+    },
+    {
+      "name": "study_retention",
+      "value": "الاحتفاظ"
+    },
+    {
+      "name": "study_time_a_day",
+      "value": "الوقت يوميًا"
+    },
+    {
+      "name": "study_a_day_avg",
+      "value": "%s يوميًا في المتوسط"
+    },
+    {
+      "name": "study_target",
+      "value": "الهدف %d٪"
+    },
+    {
+      "name": "study_s_per_card",
+      "value": "%s ث لكل بطاقة"
+    },
+    {
+      "name": "study_study_days",
+      "value": "أيام الدراسة"
+    },
+    {
+      "name": "study_reviews_a_day",
+      "value": "المراجعات يوميًا"
+    },
+    {
+      "name": "study_next_30",
+      "value": "الأيام الثلاثون القادمة"
+    },
+    {
+      "name": "study_cards_due",
+      "value": "بطاقات مستحقة"
+    },
+    {
+      "name": "study_today",
+      "value": "اليوم"
+    },
+    {
+      "name": "study_less_than_one",
+      "value": "أقل من 1"
+    },
+    {
+      "name": "study_all_decks",
+      "value": "كل المجموعات"
+    },
+    {
+      "name": "study_basic",
+      "value": "أساسية"
+    },
+    {
+      "name": "study_both_ways",
+      "value": "في الاتجاهين"
+    },
+    {
+      "name": "study_cloze",
+      "value": "ملء الفراغ"
+    },
+    {
+      "name": "study_tape",
+      "value": "شريط"
+    },
+    {
+      "name": "study_handwriting",
+      "value": "خط اليد"
+    },
+    {
+      "name": "study_trained",
+      "value": "درّب Inkstead المُجدوِل على مراجعاتك. انخفض خطأ التنبؤ من %s٪ إلى %s٪."
+    },
+    {
+      "name": "study_deck_of",
+      "value": "المجموعة: %s"
+    },
+    {
+      "name": "study_no_answer",
+      "value": "هذه البطاقة بلا جواب ولن تُجدول."
+    },
+    {
+      "name": "study_duplicate",
+      "value": "البطاقة نفسها موجودة مرتين في هذه المجموعة."
+    },
+    {
+      "name": "study_flashcard",
+      "value": "بطاقة"
+    },
+    {
+      "name": "study_counts",
+      "value": "%d جديدة، %d قيد التعلم، %d مستحقة"
+    },
+    {
+      "name": "study_deck_done",
+      "value": "انتهت لليوم"
+    },
+    {
+      "name": "study_make_flashcard",
+      "value": "إنشاء بطاقة"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "بطاقة إخفاء"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "بطاقة جديدة"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "الوضع السريع"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "السؤال، من تحديدك"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "حدّد السؤال في الصفحة"
+    },
+    {
+      "name": "study_answer",
+      "value": "الجواب"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "تحديد في الصفحة"
+    },
+    {
+      "name": "study_type",
+      "value": "طباعة"
+    },
+    {
+      "name": "study_write",
+      "value": "بخط اليد"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "حدّد الجواب في أي صفحة"
+    },
+    {
+      "name": "study_deck",
+      "value": "المجموعة"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "مجموعة هذا الدفتر"
+    },
+    {
+      "name": "study_direction",
+      "value": "الاتجاه"
+    },
+    {
+      "name": "study_one_way",
+      "value": "اتجاه واحد"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "التحديد التالي سؤال، ثم جوابه"
+    },
+    {
+      "name": "study_save_card",
+      "value": "حفظ البطاقة"
+    },
+    {
+      "name": "study_save_two",
+      "value": "حفظ بطاقتين"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "حدّد سؤالًا بالحبل"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "حدّد الآن جوابه"
+    },
+    {
+      "name": "study_saved",
+      "value": "حُفظت البطاقة"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "لم يُحدَّد شيء"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "اسحب فوق الأجزاء التي تريد إخفاءها. كل شكل بطاقة."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "إخفاء الكل وتخمين واحد"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "إخفاء واحد وتخمين واحد"
+    },
+    {
+      "name": "study_label",
+      "value": "التسمية (الجواب)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "تحديث من المصدر"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "حذف الشكل %s"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "تعذّر حفظ البطاقة"
+    },
+    {
+      "name": "study_goal_done",
+      "value": "أُنجزت %d من %d بطاقة"
+    },
+    {
+      "name": "study_heat_label",
+      "value": "دُرست في %d من %d يومًا"
+    },
+    {
+      "name": "study_note_cards",
+      "value": "بطاقات من هذه الملاحظة"
+    },
+    {
+      "name": "study_last",
+      "value": "آخرها %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "اختبار"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "الأسئلة من"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "الأسئلة"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "اختيار من متعدد"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "صح أم خطأ"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "اكتب الجواب بلوحة المفاتيح"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "مطابقة"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "الحد الزمني"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "بلا"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d د"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "البطاقات الصعبة فقط"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "خلط الإجابات"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "يُحتسب مراجعة"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "الإجابة الصحيحة تُحتسب جيد، والخاطئة مرة أخرى."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "يستمر الوقت إذا غادرت التطبيق، كما في امتحان حقيقي."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "ابدأ"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "في هذه المجموعة بطاقات أقل من اللازم لاختبار."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "لا توجد بطاقات صعبة في هذه المجموعة بعد."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "صح"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "خطأ"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "جوابك"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "قريب من الصحيح: هل تحتسبه؟"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "لا"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "نعم"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "الجواب: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "التالي"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "تحقّق"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "قارن بالجواب ثم قيّم نفسك."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d من %d صحيحة"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "إجابات خاطئة"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "تمرّن على الأخطاء"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "تصدير بصيغة HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "إيقاف الاختبار؟"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "لن تُحفظ إجاباتك حتى الآن."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "إيقاف"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "متابعة"
+    }
+  ]
+}

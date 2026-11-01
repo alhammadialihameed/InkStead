@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- M7: focus mode may turn on Do Not Disturb, when the user allows it (LRN-10). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
     <!-- M5: recording while writing (AUD-01) keeps going with the screen off or in another app
          through a foreground service of type microphone (AUD-04); playback has a media session
@@ -151,6 +153,11 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- M7: the end of a study timer block or break, also with the app closed (LRN-09). -->
+        <receiver
+            android:name=".study.TimerReceiver"
+            android:exported="false" />
 
         <!-- M5: the running recording (AUD-04) and playback outside the app (AUD-05). -->
         <service

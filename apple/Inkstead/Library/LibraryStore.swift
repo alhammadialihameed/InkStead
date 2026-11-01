@@ -104,6 +104,10 @@ final class LibraryStore {
     var encryptionPrompt: EncryptionPrompt?
     /// An encryption change waiting for the person to confirm it.
     var encryptionConfirm: EncryptionAction?
+
+    /// Bumped when the review history, presets, quizzes or the study timer
+    /// changed, here or on another device (M7).
+    var studyRevision = 0
     /// The path of the item `presented` shows, for positions (SYN-11).
     var presentedPath: String?
     /// A page to open once the notebook editor is up (from "Continue").
@@ -487,7 +491,81 @@ final class LibraryStore {
 /// Sample content for screenshots and UI tests (`-demo.seed`). Only fills an
 /// empty library.
 enum DemoContent {
+    /// Flashcard decks (M7), once per library.
+    static func seedStudy(_ backend: LibraryBackend) {
+        guard (try? backend.item("Flashcards")) == nil else { return }
+        do {
+            let folder = try backend.createFolder(in: "", name: "Flashcards")
+            try write(backend, in: folder.path, title: "Oscillations", text: """
+                ---
+                tags: [flashcards/physics/oscillations]
+                ---
+                # Oscillations
+
+                What is the period of a simple pendulum for a small swing?
+                ?
+                T = 2π √(L / g)
+                Only length and gravity. Mass does not matter.
+
+                For small angles, sin θ ≈ ==θ== (with θ in radians).
+
+                Frequency:::The number of oscillations per second
+
+                Unit of frequency::Hertz (Hz)
+
+                Damping::The loss of energy that makes the swing die out
+                """)
+            try write(backend, in: folder.path, title: "Cell", text: """
+                #flashcards/biology/cell
+
+                Which organelle makes most of the cell's ATP?::The mitochondrion, through cellular respiration
+
+                Nucleus:::Holds the DNA
+
+                The ==ribosome== makes proteins.
+
+                Name the three parts of a nucleotide.
+                ?
+                - Phosphate group
+                - Sugar (deoxyribose)
+                - Nitrogenous base
+                """)
+            try write(backend, in: folder.path, title: "Arabic vocabulary", text: """
+                #flashcards/arabic
+
+                مَكْتَبَة::library, bookshop
+
+                كِتَاب::book
+
+                قَلَم::pen
+
+                دَفْتَر::notebook
+                """)
+            let quizzes = try backend.createFolder(in: "", name: "Quizzes")
+            try write(backend, in: quizzes.path, title: "Biology Ch3", text: """
+                ---
+                tags: [quiz]
+                quiz: { shuffle: true, timeLimit: 600 }
+                ---
+                ## Which organelle makes ATP?
+                - [ ] Ribosome
+                - [x] Mitochondrion
+                - [ ] Golgi apparatus
+
+                ## The nucleus contains DNA.
+                - [x] True
+                - [ ] False
+
+                ## What is the capital of Iraq?
+                > Answer: Baghdad | بغداد
+                """)
+        } catch {
+            // Sample decks are a convenience for screenshots only.
+        }
+    }
+
     static func seed(_ backend: LibraryBackend) {
+        seedStudy(backend)
         // Once per library: the School folder marks that it was seeded.
         guard (try? backend.item("School")) == nil else { return }
         do {

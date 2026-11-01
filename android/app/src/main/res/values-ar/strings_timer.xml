@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The study timer and focus mode (LRN-09, LRN-10). -->
+<resources>
+    <string name="timer_focus">تركيز</string>
+    <string name="timer_short_break">استراحة قصيرة</string>
+    <string name="timer_long_break">استراحة طويلة</string>
+    <string name="timer_stopwatch">ساعة إيقاف</string>
+    <string name="timer_block_of">الفترة %1$d من %2$d</string>
+    <string name="timer_paused">متوقف مؤقتًا</string>
+    <string name="timer_next">التالي: %s</string>
+    <string name="timer_start">ابدأ</string>
+    <string name="timer_pause">إيقاف مؤقت</string>
+    <string name="timer_resume">متابعة</string>
+    <string name="timer_skip">الانتقال إلى المرحلة التالية</string>
+    <string name="timer_stop">إيقاف المؤقت</string>
+    <string name="timer_block_done">انتهت فترة التركيز</string>
+    <string name="timer_time_for_break">حان وقت الاستراحة.</string>
+    <string name="timer_break_over">انتهت الاستراحة</string>
+    <string name="timer_ready_next">مستعد للفترة التالية؟</string>
+    <string name="timer_channel_countdown">مؤقت الدراسة</string>
+    <string name="timer_channel_end">نهاية فترة أو استراحة</string>
+    <string name="timer_study_timer">مؤقت الدراسة</string>
+    <string name="timer_start_study">بدء مؤقت الدراسة</string>
+    <string name="focus_mode">وضع التركيز</string>
+    <string name="focus_leave">الخروج من التركيز</string>
+    <string name="focus_show_toolbar">إظهار شريط الأدوات</string>
+    <string name="timer_settings">مؤقت الدراسة والتركيز</string>
+    <string name="timer_set_block">فترة الدراسة</string>
+    <string name="timer_set_short">استراحة قصيرة</string>
+    <string name="timer_set_long">استراحة طويلة</string>
+    <string name="timer_set_long_every">فترات التركيز قبل الاستراحة الطويلة</string>
+    <string name="timer_set_auto_continue">بدء المرحلة التالية تلقائيًا</string>
+    <string name="timer_set_daily_line">إضافة سطر إلى الملاحظة اليومية</string>
+    <string name="timer_set_focus_with_timer">بدء وضع التركيز مع المؤقت</string>
+    <string name="timer_set_sound">صوت عند نهاية الفترة</string>
+    <string name="timer_set_dnd">تشغيل عدم الإزعاج في وضع التركيز</string>
+    <string name="timer_set_dnd_body">يحتاج إلى الوصول إلى عدم الإزعاج، ثم يُعاد كما كان.</string>
+    <string name="timer_set_pin">تثبيت الشاشة في وضع التركيز</string>
+    <string name="timer_study_time">وقت الدراسة</string>
+    <plurals name="timer_minutes_blocks">
+        <item quantity="zero">%1$d د في %2$d فترة</item>
+        <item quantity="one">%1$d د في فترة واحدة</item>
+        <item quantity="two">%1$d د في فترتين</item>
+        <item quantity="few">%1$d د في %2$d فترات</item>
+        <item quantity="many">%1$d د في %2$d فترة</item>
+        <item quantity="other">%1$d د في %2$d فترة</item>
+    </plurals>
+</resources>

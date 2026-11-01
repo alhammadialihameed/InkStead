@@ -34,7 +34,7 @@ struct PhoneRootView: View {
             }
             Tab("Study", systemImage: LibrarySection.study.systemImage, value: PhoneTab.study) {
                 NavigationStack {
-                    PlaceholderScreen(section: .study)
+                    StudyScreen()
                 }
                 .libraryToast(store)
             }

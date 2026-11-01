@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.study
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.InkTokens.Radius
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.InkRepository
+import java.time.LocalDate
+import java.time.format.TextStyle
+
+/*
+ * Pieces of the Study place (flow 6): the daily goal, the week, the heatmap and the deck tiles.
+ */
+
+/** A raised card of the study screens. */
+@Composable
+fun Modifier.studyCard(): Modifier {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(Radius.l)
+    return this.background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape).padding(Spacing.s4)
+}
+
+@Composable
+fun GoalCard(done: Int, goal: Int, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val share = if (goal > 0) (done.toFloat() / goal).coerceAtMost(1f) else 0f
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = modifier.fillMaxWidth().studyCard()) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(64.dp)) {
+            Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                val stroke = 7.dp.toPx()
+                drawArc(ink.surfaceSunken, 0f, 360f, false, style = Stroke(stroke))
+                drawArc(ink.accent, -90f, 360f * share, false, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            Text("${(share * 100).toInt()} %", style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
+        }
+        Column {
+            Text(stringResource(R.string.study_daily_goal), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+            Text(stringResource(R.string.study_goal_done, done, goal), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+    }
+}
+
+/** Ratings on each of the last 7 days, today last. */
+@Composable
+fun WeekCard(days: List<Int>, best: Int, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val locale = StudyFormat.locale(LocalContext.current)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.fillMaxWidth().studyCard()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.study_this_week), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            Text(pluralStringResource(R.plurals.study_best_colon, best, best), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        val week = (List(7) { 0 } + days).takeLast(7)
+        val today = LocalDate.now()
+        Row(Modifier.fillMaxWidth()) {
+            week.forEachIndexed { i, count ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            if (count > 0) {
+                                drawCircle(ink.accent)
+                            } else {
+                                drawCircle(ink.accent, style = Stroke(1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))))
+                            }
+                        }
+                        if (count > 0) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.onAccent, modifier = Modifier.size(14.dp))
+                    }
+                    Text(
+                        today.plusDays((i - 6).toLong()).dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ink.onSurfaceMuted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HeatmapCard(counts: List<Int>, title: String, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = modifier.fillMaxWidth().studyCard()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+            HeatLegend()
+        }
+        Heatmap(counts, Modifier.fillMaxWidth().height(14.dp * 7))
+    }
+}
+
+@Composable
+fun HeatLegend() {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(stringResource(R.string.study_less), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+        for (level in 0..4) Box(Modifier.size(9.dp).background(heatColor(level, ink), RoundedCornerShape(2.dp)))
+        Text(stringResource(R.string.study_more), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+    }
+}
+
+fun heatColor(level: Int, ink: InkTokens.Colors): Color = when (level) {
+    0 -> ink.surfaceSunken
+    1 -> ink.accent.copy(alpha = 0.25f)
+    2 -> ink.accent.copy(alpha = 0.45f)
+    3 -> ink.accent.copy(alpha = 0.7f)
+    else -> ink.accent
+}
+
+/** Days as squares in columns of a week, today at the end of the last column. */
+@Composable
+fun Heatmap(counts: List<Int>, modifier: Modifier = Modifier, rows: Int = 7) {
+    val ink = LocalInkColors.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val label = stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size)
+    Canvas(modifier.clearAndSetSemantics { contentDescription = label }) {
+        val cols = (counts.size + rows - 1) / rows
+        if (cols == 0) return@Canvas
+        val gap = 3.dp.toPx()
+        val side = minOf((size.width - gap * (cols - 1)) / cols, (size.height - gap * (rows - 1)) / rows)
+        val top = counts.maxOrNull() ?: 0
+        counts.forEachIndexed { i, n ->
+            val col = i / rows
+            val row = i % rows
+            val level = if (n == 0 || top == 0) 0 else minOf(4, 1 + (n.toFloat() / top * 3.99f).toInt())
+            // Time runs with the reading direction: today is at the start's far end in Arabic.
+            val x = if (rtl) size.width - (col + 1) * side - col * gap else col * (side + gap)
+            drawRoundRect(heatColor(level, ink), Offset(x, row * (side + gap)), Size(side, side), CornerRadius(2.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+fun CountLegend() {
+    val ink = LocalInkColors.current
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically) {
+        for ((color, name) in listOf(StudyColors.new to R.string.study_new, StudyColors.learning to R.string.study_learning, StudyColors.due to R.string.study_due)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(7.dp).background(color, CircleShape))
+                Text(stringResource(name), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            }
+        }
+    }
+}
+
+@Composable
+fun DeckCounts(deck: DeckInfo) {
+    val ink = LocalInkColors.current
+    if (deck.waiting == 0) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = StudyColors.due, modifier = Modifier.size(14.dp))
+            Text(stringResource(R.string.study_deck_done), style = MaterialTheme.typography.labelMedium, color = StudyColors.due)
+        }
+        return
+    }
+    val label = stringResource(R.string.study_counts, deck.new, deck.learning, deck.due)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.clearAndSetSemantics { contentDescription = label }) {
+        for ((n, color) in listOf(deck.new to StudyColors.new, deck.learning to StudyColors.learning, deck.due to StudyColors.due)) {
+            Text(
+                if (n == 0) "–" else "$n",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (n == 0) ink.onSurfaceMuted else color,
+            )
+        }
+    }
+}
+
+/** A deck on the shelf: a small stack of cards showing one of its questions. */
+@Composable
+fun DeckTile(deck: DeckInfo, sample: Flashcard?, repository: InkRepository, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(Radius.l)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = modifier) {
+        Box(Modifier.fillMaxWidth().height(140.dp)) {
+            Box(Modifier.fillMaxSize().padding(horizontal = 10.dp).offset(y = (-6).dp).background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize().background(ink.surfaceRaised, shape).border(1.dp, ink.outline, shape).clip(shape).padding(Spacing.s4),
+            ) {
+                if (sample != null && !sample.isOcclusion) {
+                    CardSide(sample.front, sample.path, repository, prominent = false, cloze = sample.isCloze, modifier = Modifier.clearAndSetSemantics {})
+                } else {
+                    Icon(painterResource(R.drawable.ic_kb_cards), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(32.dp))
+                }
+            }
+            if (deck.due > 0) {
+                Text(
+                    "${deck.due}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3).background(StudyColors.due, RoundedCornerShape(Radius.full)).padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
+        }
+        Text(deck.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val parent = deck.parent?.substringAfterLast('/')?.let { "$it · " }.orEmpty()
+            Text(
+                parent + pluralStringResource(R.plurals.study_card_count, deck.total, deck.total),
+                style = MaterialTheme.typography.labelMedium,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.size(Spacing.s2))
+            DeckCounts(deck)
+        }
+    }
+}

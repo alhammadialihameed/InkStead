@@ -47,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioOverlays
 import org.inkstead.app.ui.KeyNavigation
@@ -133,13 +135,20 @@ fun NotebookEditorScreen(
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
     val reading = cv?.state?.readMode == true
-    ImmersiveWhile(reading)
+    // Focus mode (LRN-10) hides the title bar and the pages panel; the pens stay.
+    val focused = org.inkstead.app.study.FocusMode.active
+    val bare = reading || focused
+    ImmersiveWhile(bare)
 
     val messages = MessageTexts.load(context)
     fun show(text: String) {
         toast = text
         toastSerial++
     }
+    // M7: cards from handwriting, occlusion cards and their marks (LRN-06, LRN-07).
+    val repository = LocalInkRepository.current
+    val cards = remember(controller, repository) { repository?.let { org.inkstead.app.study.NotebookCards(it, controller) } }
+    val cardScope = rememberCoroutineScope()
     // M5: recording and playback (AUD-01 to AUD-06); null without the audio core.
     val audio = org.inkstead.app.audio.rememberNotebookAudio(controller) { show(it) }
     // M5: summaries and questions (AUD-16, AUD-17); hidden when AI is off or missing.
@@ -148,7 +157,6 @@ fun NotebookEditorScreen(
 
     // M8: presence (SYN-26). The page on screen and the pen go to the others; their pens on this
     // page are drawn over it.
-    val repository = LocalInkRepository.current
     val collab = repository?.let { org.inkstead.app.collab.rememberCollabService(it) }
     org.inkstead.app.collab.PresenceView(collab, controller.notebookPath, state.currentPage.id)
     val peers = repository?.let { org.inkstead.app.collab.rememberPeers(it, collab) }.orEmpty()
@@ -223,6 +231,14 @@ fun NotebookEditorScreen(
         if (paper == null) runCatching { focus.requestFocus() }
     }
     val exit = rememberCanvasExit(onBack)
+    LaunchedEffect(cards, state.currentPage.id, state.currentPage.modifiedMs) {
+        cards?.refreshMarks()
+    }
+    LaunchedEffect(cards?.pageMarks) { surface?.refresh() }
+    LaunchedEffect(state.selection) {
+        val c = cards ?: return@LaunchedEffect
+        if (state.selection != null && c.draft != null) c.lassoForCard()
+    }
 
     BackHandler {
         when {
@@ -235,6 +251,7 @@ fun NotebookEditorScreen(
             cv?.state?.editing != null -> cv.canvas.stopEditing()
             cv?.dialog == CanvasDialog.InkBlockScratch -> cv.dialog = CanvasDialog.None
             reading -> cv?.canvas?.setReadMode(false)
+            focused -> org.inkstead.app.study.FocusMode.request(false)
             cv?.shapePanel == true -> cv.shapePanel = false
             penBoxOpen -> penBoxOpen = false
             state.selection != null -> controller.clearSelection()
@@ -302,6 +319,8 @@ fun NotebookEditorScreen(
                         if (text != null && !cv.canvas.paste(text, x, y) && cv.state.prefs.typingStartsTextBox) guarded { cv.canvas.addTextBox(x - 120f, y, text) }
                         true
                     }
+                    // Ctrl+Shift+F turns focus mode on and off.
+                    e.key == Key.F && e.isShiftPressed -> { org.inkstead.app.study.FocusMode.toggle(); true }
                     e.key == Key.Z && e.isShiftPressed -> { guarded { controller.redo() }; true }
                     e.key == Key.Z -> { guarded { controller.undo() }; true }
                     e.key == Key.Y -> { guarded { controller.redo() }; true }
@@ -313,7 +332,7 @@ fun NotebookEditorScreen(
         val compact = WidthClass.of(maxWidth).isCompact
         val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
-            if (!reading) TitleBar(
+            if (!bare) TitleBar(
                 state = state,
                 compact = compact,
                 panelOpen = panelOpen,
@@ -359,15 +378,17 @@ fun NotebookEditorScreen(
                     }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
+                    cards?.let { c -> org.inkstead.app.study.PageCardItems(c, cardScope, close, ::show) }
+                    org.inkstead.app.study.TimerMenuItems(controller.notebookPath, close)
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
                 onRecord = audio?.let { a -> { a.onMic() } },
                 recordingHere = audio != null && recordingNotebook == controller.notebookId,
             )
-            if (!reading) HorizontalDivider(color = ink.outline)
+            if (!bare) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
-                if (panelOpen && !reading) {
+                if (panelOpen && !bare) {
                     val panelModifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(300.dp)
                     if (cv != null) {
                         CanvasSidebar(cv.canvas, cv.state, onOutlineHere = {
@@ -408,7 +429,9 @@ fun NotebookEditorScreen(
                                         extraGuides = {
                                             (screen.state.zoomWindow?.let { zoomFrameGuide(it, canvasColors.accent) } ?: org.inkstead.app.canvas.Overlay.Empty) +
                                                 // The words a search hit found on this page (AUD-14).
-                                                org.inkstead.app.search.searchMarksOverlay(controller.state.currentPage.id)
+                                                org.inkstead.app.search.searchMarksOverlay(controller.state.currentPage.id) +
+                                                // Strokes that became flashcards (LRN-06).
+                                                org.inkstead.app.study.CardPageMarks.overlay(controller.state.currentPage.id)
                                         }
                                         onSideButtonClick = {
                                             // A click of the side button (PEN-06): the lasso, or back to the previous tool.
@@ -570,6 +593,20 @@ fun NotebookEditorScreen(
                                             }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
                                             onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
                                             editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
+                                            onFlashcard = cards?.let { c ->
+                                                {
+                                                    cardScope.launch {
+                                                        if (!c.startFlashcard()) show(context.getString(R.string.study_nothing_selected))
+                                                    }
+                                                }
+                                            },
+                                            onOcclusion = cards?.let { c ->
+                                                {
+                                                    cardScope.launch {
+                                                        if (!c.startOcclusion()) show(context.getString(R.string.study_nothing_selected))
+                                                    }
+                                                }
+                                            },
                                         ),
                                     )
                                 } else {
@@ -611,8 +648,21 @@ fun NotebookEditorScreen(
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
                         if (audio != null && !reading) AudioOverlays(audio, surface, cv?.transform, compact)
+                        if (compact) {
+                            cards?.draft?.let {
+                                org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f))
+                            }
+                        }
                     }
                 }
+                // M7: the "New flashcard" panel beside the page (on a phone, over its lower half).
+                cards?.draft?.let {
+                    if (!compact) {
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
+                        org.inkstead.app.study.FlashcardPanel(cards, cardScope, ::show, Modifier.width(340.dp).fillMaxHeight())
+                    }
+                }
+                cards?.let { org.inkstead.app.study.OcclusionEditorDialog(it, cardScope, ::show) }
             }
             cv?.state?.zoomWindow?.let { z ->
                 if (!reading) ZoomWindowPane(cv.canvas, z, canvasColors, penSettings, onClose = { cv.canvas.setZoomWindow(null) })

@@ -67,6 +67,9 @@ const BOARD_MIN_SCALE = 0.05;
 const BOARD_MAX_SCALE = 10;
 /** Space around the page at the fitted zoom. */
 const PAGE_MARGIN_VP = 16;
+/** The small card beside strokes that became a flashcard. */
+const CARD_MARK_EDGE = '#2C8C99';
+const CARD_MARK_FILL = '#E6FFFFFF';
 const HANDLE_VP = 7;
 const TAP_REACH_VP = 8;
 const ROTATE_GAP_VP = 28;
@@ -119,7 +122,7 @@ export struct PageCanvas {
   };
   onFollowLink: (target: string) => void = () => {
   };
-  /** Lasso menu entries the editor handles: 'sticker' and 'link'. */
+  /** Lasso menu entries the editor handles: 'sticker', 'link', 'math', 'flashcard', 'occlusion', ... */
   onSelectionAction: (action: string) => void = () => {
   };
   /** A finger tap that hit no link, checkbox or tape; the editor does the audio hit test. */
@@ -446,6 +449,12 @@ export struct PageCanvas {
         .onClick(() => this.onSelectionAction('sticker'))
       MenuItem({ content: $r('app.string.canvas_add_link') })
         .onClick(() => this.onSelectionAction('link'))
+      MenuItem({ content: $r('app.string.study_make_flashcard') })
+        .onClick(() => this.onSelectionAction('flashcard'))
+        .id('selectionFlashcard')
+      MenuItem({ content: $r('app.string.study_occlusion_card') })
+        .onClick(() => this.onSelectionAction('occlusion'))
+        .id('selectionOcclusion')
       if (hasNativeMath()) {
         MenuItem({ content: $r('app.string.math_math') })
           .onClick(() => this.onSelectionAction('math'))
@@ -1129,6 +1138,7 @@ export struct PageCanvas {
         break;
     }
     this.drawLaser(ctx, input);
+    this.drawCardMarks(ctx, hair);
     this.drawSelectionBox(ctx, input, colors, hair);
     this.drawRuler(ctx, colors, hair);
   }
@@ -1264,6 +1274,29 @@ export struct PageCanvas {
     if (input.handle === 'rotate' && input.box !== undefined) {
       const b = input.box;
       this.label(ctx, `${Math.round(input.rotationDeg)}°`, b.x + b.width / 2, b.y - ROTATE_GAP_VP * 2 / this.viewScale);
+    }
+  }
+
+  /** A small card at the top right corner of the strokes of each flashcard made from this page. */
+  private drawCardMarks(ctx: CanvasRenderingContext2D, hair: number): void {
+    const marks = this.handle.cardMarks;
+    if (marks.length === 0) {
+      return;
+    }
+    const w = 12 * hair;
+    const h = 9 * hair;
+    ctx.lineWidth = 1.2 * hair;
+    ctx.strokeStyle = CARD_MARK_EDGE;
+    ctx.fillStyle = CARD_MARK_FILL;
+    for (const b of marks) {
+      const x = b.x + b.width + 6 * hair;
+      const y = b.y - 6 * hair;
+      for (const d of [2 * hair, 0]) {
+        ctx.beginPath();
+        ctx.rect(x + d, y - d, w, h);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
   }
 

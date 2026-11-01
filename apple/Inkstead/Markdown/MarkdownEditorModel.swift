@@ -22,6 +22,8 @@ final class MarkdownEditorModel {
     private(set) var canRedo = false
     /// Rich blocks for the live view (M6), with their stable overlay keys.
     private(set) var blocks: [MarkdownBlock] = []
+    /// Flashcards in the note, for their icons at the end of the line (LRN-03).
+    private(set) var cardMarks: [CardMarkEntry] = []
     private(set) var blockKeys: [String] = []
     /// Callouts folded or unfolded in this editor only (MD-16 step 3).
     var foldOverrides: [Int: Bool] = [:]
@@ -81,6 +83,7 @@ final class MarkdownEditorModel {
         checkedCollapsed = KnowledgeSettings.shared.checkedCollapsed
         restyle()
         refreshUndo()
+        refreshCardMarks()
         if let heading, let headingLine = self.line(ofHeading: heading),
            let range = MarkdownText.rangeOfLine(headingLine, in: text as NSString) {
             reveal(range)
@@ -429,6 +432,18 @@ final class MarkdownEditorModel {
         canRedo = note.canRedo()
     }
 
+    // MARK: Flashcards
+
+    /// Reads the note's flashcards off the main thread.
+    func refreshCardMarks() {
+        guard let study = library.study else { return }
+        let path = path
+        Task { [weak self] in
+            let marks = await Task.detached { (try? study.cardMarks(path)) ?? [] }.value
+            if self?.cardMarks != marks { self?.cardMarks = marks }
+        }
+    }
+
     // MARK: Saving
 
     /// Saves one second after the last edit.
@@ -449,6 +464,7 @@ final class MarkdownEditorModel {
             try note.save()
             isDirty = false
             Announcer.saved()
+            refreshCardMarks()
         } catch {
             errorMessage = error.userMessage
         }

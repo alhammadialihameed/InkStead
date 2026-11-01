@@ -11,6 +11,7 @@ import { CalendarView } from '../tasks/CalendarView';
 import { TasksView } from '../tasks/TasksView';
 import { TodoView } from '../tasks/TodoView';
 import { VoiceNotesView } from '../speech/VoiceNotesView';
+import { StudyView } from '../study/StudyView';
 
 /** The content of the selected place: a folder, Recent, Tags, Trash, Search or a placeholder. */
 @Component
@@ -46,6 +47,8 @@ export struct PlaceContent {
         TodoView()
       } else if (this.place === 'calendar') {
         CalendarView()
+      } else if (this.place === 'study') {
+        StudyView({ onOpenItem: this.onOpenItem, onOpenHit: this.onOpenHit })
       } else if (this.place === 'voiceNotes' || this.place === 'voice') {
         VoiceNotesView()
       } else {

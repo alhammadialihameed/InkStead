@@ -172,11 +172,15 @@ object Reminders {
         }
     }
 
-    /** Shows the notification for a reminder that fired. */
+    /** Shows the notification for a reminder that fired; in focus mode it waits (LRN-10). */
     fun show(context: Context, intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            return
+        }
+        if (org.inkstead.app.study.FocusMode.holding(context)) {
+            hold(context, intent)
             return
         }
         ensureChannel(context)
@@ -210,6 +214,37 @@ object Reminders {
             .addAction(R.drawable.ic_kb_clock, context.getString(R.string.kb_later), action(ACTION_LATER))
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(code, notification) }
+    }
+
+    private const val HELD = "held-reminders.json"
+    private val heldKeys = listOf(EXTRA_ID, EXTRA_TASK, EXTRA_TITLE, EXTRA_BODY, EXTRA_PATH)
+
+    /** Keeps a reminder that fired in focus mode, to show when focus mode ends. */
+    @Synchronized
+    private fun hold(context: Context, intent: Intent) {
+        val file = File(context.filesDir, HELD)
+        val held = runCatching { JSONArray(file.readText()) }.getOrDefault(JSONArray())
+        val item = JSONObject()
+        for (key in heldKeys) item.put(key, intent.getStringExtra(key).orEmpty())
+        item.put(EXTRA_LINE, intent.getIntExtra(EXTRA_LINE, -1))
+        held.put(item)
+        runCatching { file.writeText(held.toString()) }
+    }
+
+    /** Shows the reminders that waited for focus mode to end. */
+    @Synchronized
+    fun showHeld(context: Context) {
+        val file = File(context.filesDir, HELD)
+        if (!file.exists()) return
+        val held = runCatching { JSONArray(file.readText()) }.getOrDefault(JSONArray())
+        file.delete()
+        for (i in 0 until held.length()) {
+            val item = held.getJSONObject(i)
+            val intent = Intent(context, ReminderReceiver::class.java).setAction(ACTION_FIRE)
+            for (key in heldKeys) intent.putExtra(key, item.optString(key))
+            intent.putExtra(EXTRA_LINE, item.optInt(EXTRA_LINE, -1))
+            show(context, intent)
+        }
     }
 
     /** Done or Later from the notification. */

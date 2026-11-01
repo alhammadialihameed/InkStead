@@ -30,6 +30,10 @@ import displayTest from './Display.test';
 import looksTest from './Looks.test';
 import appLockTest from './AppLock.test';
 import accessibilityTest from './Accessibility.test';
+import studyTest from './Study.test';
+import studyCardsTest from './StudyCards.test';
+import quizTest from './Quiz.test';
+import timerTest from './Timer.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -62,4 +66,8 @@ export default function testsuite() {
   looksTest();
   appLockTest();
   accessibilityTest();
+  studyTest();
+  studyCardsTest();
+  quizTest();
+  timerTest();
 }

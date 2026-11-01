@@ -73,6 +73,8 @@ pub(crate) enum Task {
         question: String,
         conversation: Conversation,
     },
+    /// Quiz questions from a note (LRN-08), always saved as a draft.
+    Quiz { count: u32, language: String },
 }
 
 /// A request ready to send.
@@ -121,7 +123,7 @@ impl Plan {
     pub fn question(&self) -> Option<&str> {
         match &self.task {
             Task::Ask { question, .. } => Some(question),
-            Task::Summary { .. } => None,
+            Task::Summary { .. } | Task::Quiz { .. } => None,
         }
     }
 
@@ -129,7 +131,7 @@ impl Plan {
     pub fn preview(&self) -> String {
         let block = summary::passages_block(&self.included());
         match &self.task {
-            Task::Summary { .. } => block,
+            Task::Summary { .. } | Task::Quiz { .. } => block,
             Task::Ask { question, .. } => format!("{block}{}", question.trim()),
         }
     }
@@ -150,6 +152,7 @@ impl Plan {
                 // Each part, and the summaries of the parts once more.
                 summary::PROMPT_OVERHEAD * (parts + 1) + parts * 350
             }
+            Task::Quiz { .. } => summary::PROMPT_OVERHEAD,
             Task::Ask {
                 question,
                 conversation,
@@ -633,6 +636,61 @@ impl Assistant {
         })
     }
 
+    /// Quiz questions from a note, notebook or PDF (LRN-08, Q-LRN-12).
+    /// The answer goes into a draft with [`Assistant::save_quiz_draft`];
+    /// nothing reaches a deck before the user checked it.
+    pub fn prepare_quiz(
+        &self,
+        path: &str,
+        count: u32,
+        key: Option<String>,
+    ) -> Result<Plan, AiError> {
+        let target = SummaryTarget::Item {
+            path: path.to_owned(),
+            pages: None,
+        };
+        let mut plan = self.prepare_summary(&target, None, key.clone())?;
+        let (config, model) = self.resolve_model(Feature::Quiz, key)?;
+        let info = model.info();
+        plan.needs_consent = self.consent_needed(info.external, &plan.source_paths());
+        plan.budget = self.budget(&info);
+        plan.engine = info;
+        plan.config = config;
+        plan.model = model;
+        plan.feature = Feature::Quiz;
+        plan.notices.retain(|n| !matches!(n, Notice::InParts(_)));
+        plan.task = Task::Quiz {
+            count: count.clamp(1, 30),
+            language: self.settings().summary_language.clone(),
+        };
+        Ok(plan)
+    }
+
+    /// Saves generated questions as a draft quiz file next to the source,
+    /// `Quizzes/<title> (draft).md`, keeping only well-formed questions.
+    /// Returns its item path.
+    pub fn save_quiz_draft(&self, source: &str, markdown: &str) -> Result<String, AiError> {
+        let body = crate::study::quiz::draft_body(markdown);
+        if body.is_empty() {
+            return Err(AiError::NoText("The answer held no questions.".into()));
+        }
+        let name = paths::name(source);
+        let title = name
+            .strip_suffix(".md")
+            .or_else(|| name.strip_suffix(".ink"))
+            .or_else(|| name.strip_suffix(".pdf"))
+            .unwrap_or(name);
+        if self.lib.item_id("Quizzes").is_none() {
+            self.lib.create_folder("", "Quizzes")?;
+        }
+        let item = self
+            .lib
+            .create_note("Quizzes", &format!("{title} (draft)"))?;
+        let text = format!("---\ntags: [quiz]\ndraft: true\nsource: \"[[{source}]]\"\n---\n{body}");
+        self.lib.edit_text(&item.path, |_| Some(text))?;
+        Ok(item.path)
+    }
+
     fn with_index<T>(
         &self,
         f: impl FnOnce(&mut ChunkIndex) -> Result<T, AiError>,
@@ -921,6 +979,39 @@ impl Assistant {
                     &mut summary_send,
                     on_phase,
                 )?
+            }
+            Task::Quiz { count, language } => {
+                if items.is_empty() {
+                    return Err(AiError::NoText(
+                        "No text found to make questions from.".into(),
+                    ));
+                }
+                // As much of the note as fits; questions about the start
+                // are better than none.
+                let mut used = Vec::new();
+                let mut tokens = summary::PROMPT_OVERHEAD + 1800;
+                for item in &items {
+                    if tokens + item.tokens + 12 > plan.budget && !used.is_empty() {
+                        break;
+                    }
+                    tokens += item.tokens + 12;
+                    used.push(*item);
+                }
+                let reply = send(
+                    vec![
+                        ChatMessage::system(crate::study::quiz::quiz_prompt(*count, language)),
+                        ChatMessage::user(summary::passages_block(&used)),
+                    ],
+                    1800,
+                    true,
+                    &mut *on_text,
+                )?;
+                (
+                    reply.text,
+                    reply.finish,
+                    reply.tokens_in.unwrap_or(0),
+                    reply.tokens_out.unwrap_or(0),
+                )
             }
             Task::Ask {
                 question,

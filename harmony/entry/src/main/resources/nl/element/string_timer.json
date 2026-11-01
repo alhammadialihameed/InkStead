@@ -1,0 +1,152 @@
+{
+  "string": [
+    {
+      "name": "timer_focus",
+      "value": "Focus"
+    },
+    {
+      "name": "timer_short_break",
+      "value": "Korte pauze"
+    },
+    {
+      "name": "timer_long_break",
+      "value": "Lange pauze"
+    },
+    {
+      "name": "timer_stopwatch",
+      "value": "Stopwatch"
+    },
+    {
+      "name": "timer_block_of",
+      "value": "Blok %d van %d"
+    },
+    {
+      "name": "timer_paused",
+      "value": "Gepauzeerd"
+    },
+    {
+      "name": "timer_next",
+      "value": "Hierna: %s"
+    },
+    {
+      "name": "timer_start",
+      "value": "Beginnen"
+    },
+    {
+      "name": "timer_pause",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "timer_resume",
+      "value": "Doorgaan"
+    },
+    {
+      "name": "timer_skip",
+      "value": "Naar de volgende fase"
+    },
+    {
+      "name": "timer_stop",
+      "value": "Timer stoppen"
+    },
+    {
+      "name": "timer_block_done",
+      "value": "Focusblok klaar"
+    },
+    {
+      "name": "timer_time_for_break",
+      "value": "Tijd voor een pauze."
+    },
+    {
+      "name": "timer_break_over",
+      "value": "De pauze is voorbij"
+    },
+    {
+      "name": "timer_ready_next",
+      "value": "Klaar voor het volgende blok?"
+    },
+    {
+      "name": "timer_channel_countdown",
+      "value": "Studietimer"
+    },
+    {
+      "name": "timer_channel_end",
+      "value": "Einde van een blok of pauze"
+    },
+    {
+      "name": "timer_study_timer",
+      "value": "Studietimer"
+    },
+    {
+      "name": "timer_start_study",
+      "value": "Studietimer starten"
+    },
+    {
+      "name": "focus_mode",
+      "value": "Focusmodus"
+    },
+    {
+      "name": "focus_leave",
+      "value": "Focus verlaten"
+    },
+    {
+      "name": "focus_show_toolbar",
+      "value": "Werkbalk tonen"
+    },
+    {
+      "name": "timer_settings",
+      "value": "Studietimer en focus"
+    },
+    {
+      "name": "timer_set_block",
+      "value": "Studieblok"
+    },
+    {
+      "name": "timer_set_short",
+      "value": "Korte pauze"
+    },
+    {
+      "name": "timer_set_long",
+      "value": "Lange pauze"
+    },
+    {
+      "name": "timer_set_long_every",
+      "value": "Focusblokken voor een lange pauze"
+    },
+    {
+      "name": "timer_set_auto_continue",
+      "value": "Volgende fase vanzelf starten"
+    },
+    {
+      "name": "timer_set_daily_line",
+      "value": "Regel in de dagnotitie zetten"
+    },
+    {
+      "name": "timer_set_focus_with_timer",
+      "value": "Focusmodus starten met de timer"
+    },
+    {
+      "name": "timer_set_sound",
+      "value": "Geluid aan het eind van een blok"
+    },
+    {
+      "name": "timer_set_dnd",
+      "value": "Niet storen aanzetten in focusmodus"
+    },
+    {
+      "name": "timer_set_dnd_body",
+      "value": "Vraagt toegang tot Niet storen. Daarna wordt het teruggezet zoals het was."
+    },
+    {
+      "name": "timer_set_pin",
+      "value": "Scherm vastzetten in focusmodus"
+    },
+    {
+      "name": "timer_study_time",
+      "value": "Studietijd"
+    },
+    {
+      "name": "timer_minutes_short",
+      "value": "%d min"
+    }
+  ]
+}

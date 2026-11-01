@@ -41,6 +41,9 @@ import { ShareSheet } from '../collab/ShareSheet';
 import { closeTab, closeTabsWhere, emptyWorkspace, openTab, renameTab, tabIndex } from '../workspace/WorkspaceModel';
 import { loadWorkspace, saveWorkspace } from '../workspace/WorkspaceStore';
 import { OpenHint, TabsPill, WorkspaceView } from '../workspace/WorkspaceView';
+import { FocusMode } from '../study/FocusMode';
+import { StudyTimer } from '../study/StudyTimer';
+import { LeaveFocusButton, StudyTimerOverlay } from '../study/StudyTimerViews';
 
 /** How long after start or return to the app the index is brought up to date. */
 const REINDEX_DELAY_MS = 600;
@@ -117,6 +120,11 @@ struct Index {
     this.appLocked = AppLockCenter.isLocked();
     this.scheduleReindex();
     this.scheduleBackup();
+    // M7: the study timer and focus mode; focus mode a crash left behind ends here.
+    const ability = getContext(this) as common.UIAbilityContext;
+    StudyTimer.onFocusRequest = (on: boolean) => FocusMode.request(on);
+    FocusMode.attach(ability);
+    StudyTimer.attach(ability);
     // AUD-01: a recording interrupted by a crash is repaired at launch.
     if (repairRecordings(appLibrary(getContext(this))) > 0) {
       this.toast($r('app.string.audio_repaired'));
@@ -228,6 +236,8 @@ struct Index {
     this.scheduleBackup();
     // M9: the time may have passed an edge of the eye comfort schedule.
     DisplaySettings.refreshTint();
+    // A phase may have ended while the app was away, or another device changed the timer.
+    StudyTimer.refresh();
   }
 
   checkPairing(): void {
@@ -237,6 +247,11 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    // Back leaves focus mode first, wherever it was started.
+    if (FocusMode.active()) {
+      FocusMode.request(false);
+      return true;
+    }
     if (this.showSwitcher) {
       this.showSwitcher = false;
       return true;
@@ -348,6 +363,9 @@ struct Index {
             this.shareSheet = false;
           }
         })
+
+      StudyTimerOverlay()
+      LeaveFocusButton()
 
       if (this.showSwitcher) {
         QuickSwitcher({

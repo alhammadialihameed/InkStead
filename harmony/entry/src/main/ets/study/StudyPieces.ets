@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { intl } from '@kit.LocalizationKit';
+import { DeckCount, StudyCard } from 'libinkstead_ohos.so';
+import { InkIcon } from '../components/InkIcon';
+import { edges } from '../common/Format';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { KIcons } from '../knowledge/KnowledgeIcons';
+import { CardSide } from './CardSide';
+import { waitingIn } from './StudyCore';
+import { heatLevel, lastN, StudyColors, withAlpha } from './StudyFormat';
+import { plural, str, studyLocale } from './StudyText';
+
+// Pieces of the Study place (flow 6): the streak, the daily goal, the week, the heat map, the
+// rating bar and the deck tiles.
+
+export function heatColor(level: number, c: ThemeColors): string {
+  switch (level) {
+    case 0:
+      return c.surfaceSunken;
+    case 1:
+      return withAlpha(c.accent, 0.25);
+    case 2:
+      return withAlpha(c.accent, 0.45);
+    case 3:
+      return withAlpha(c.accent, 0.7);
+    default:
+      return c.accent;
+  }
+}
+
+/** The streak as a small chip with a flame. */
+@Component
+export struct StreakChip {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop days: number = 0;
+
+  build() {
+    Row({ space: 4 }) {
+      InkIcon({ path: KIcons.flame, color: this.c().onSurface, iconSize: 14 })
+      Text(plural(getContext(this), $r('app.plural.study_days_count'), this.days))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+    }
+    .padding(edges(Spacing.s3, Spacing.s3, Spacing.s1, Spacing.s1))
+    .backgroundColor(this.c().warningContainer)
+    .borderRadius(Radius.full)
+    .accessibilityText(plural(getContext(this), $r('app.plural.study_streak_of'), this.days))
+    .accessibilityGroup(true)
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** Again, Hard, Good and Easy as one bar with a legend. */
+@Component
+export struct RatingBar {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop counts: number[] = [0, 0, 0, 0];
+
+  build() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: 2 }) {
+        if (this.total() === 0) {
+          Column().layoutWeight(1).height('100%').backgroundColor(this.c().surfaceSunken)
+        } else {
+          ForEach(this.counts, (n: number, i: number) => {
+            if (n > 0) {
+              Column().layoutWeight(n).height('100%').backgroundColor(StudyColors.rating(i + 1))
+            }
+          }, (n: number, i: number) => `${i}:${n}`)
+        }
+      }
+      .width('100%')
+      .height(8)
+      .borderRadius(Radius.full)
+      .clip(true)
+
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach([1, 2, 3, 4], (r: number) => {
+          Row({ space: 4 }) {
+            Column().width(8).height(8).backgroundColor(StudyColors.rating(r)).borderRadius(2)
+            Text(`${str(getContext(this), ratingName(r, false))} ${this.counts[r - 1] ?? 0}`)
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .margin({ right: Spacing.s3, bottom: Spacing.s1 })
+        }, (r: number) => `${r}`)
+      }
+    }
+    .width('100%')
+  }
+
+  private total(): number {
+    let n = 0;
+    for (const v of this.counts) {
+      n += v;
+    }
+    return n;
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** The name of a rating button: Again, Hard, Good, Easy, or Wrong and Right with two buttons. */
+export function ratingName(rating: number, twoButtons: boolean): Resource {
+  if (twoButtons) {
+    return rating === 1 ? $r('app.string.study_wrong') : $r('app.string.study_right');
+  }
+  switch (rating) {
+    case 1:
+      return $r('app.string.study_again');
+    case 2:
+      return $r('app.string.study_hard');
+    case 4:
+      return $r('app.string.study_easy');
+    default:
+      return $r('app.string.study_good');
+  }
+}
+
+/** The raised card the study screens put their pieces on. */
+@Extend(Column)
+function studyCardStyle(c: ThemeColors) {
+  .width('100%')
+  .padding(Spacing.s4)
+  .backgroundColor(c.surfaceRaised)
+  .border({ width: 1, color: c.outline, radius: Radius.l })
+}
+
+@Component
+export struct GoalCard {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop done: number = 0;
+  @Prop goal: number = 0;
+
+  build() {
+    Column() {
+      Row({ space: Spacing.s4 }) {
+        Stack() {
+          Progress({ value: Math.min(this.done, this.goal), total: Math.max(1, this.goal), type: ProgressType.Ring })
+            .width(56)
+            .height(56)
+            .color(this.c().accent)
+            .backgroundColor(this.c().surfaceSunken)
+            .style({ strokeWidth: 7 })
+          Text(`${Math.floor(100 * Math.min(1, this.done / Math.max(1, this.goal)))} %`)
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurface)
+        }
+
+        Column({ space: 2 }) {
+          Text($r('app.string.study_daily_goal'))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurface)
+          Text($r('app.string.study_goal_done', this.done, this.goal))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+      }
+    }
+    .studyCardStyle(this.c())
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+class WeekDay {
+  key: string;
+  count: number;
+  label: string;
+
+  constructor(key: string, count: number, label: string) {
+    this.key = key;
+    this.count = count;
+    this.label = label;
+  }
+}
+
+/** Ratings on each of the last 7 days, today last. */
+@Component
+export struct WeekCard {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop days: number[] = [];
+  @Prop best: number = 0;
+
+  build() {
+    Column({ space: Spacing.s3 }) {
+      Row() {
+        Text($r('app.string.study_this_week'))
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        Text(plural(getContext(this), $r('app.plural.study_best_colon'), this.best))
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      .width('100%')
+
+      Row() {
+        ForEach(this.week(), (d: WeekDay) => {
+          Column({ space: 4 }) {
+            Stack() {
+              if (d.count > 0) {
+                Circle().width(26).height(26).fill(this.c().accent)
+                InkIcon({ path: KIcons.check, color: this.c().onAccent, iconSize: 14 })
+              } else {
+                Circle()
+                  .width(26)
+                  .height(26)
+                  .fill(Color.Transparent)
+                  .stroke(this.c().accent)
+                  .strokeWidth(1.2)
+                  .strokeDashArray([3, 2])
+              }
+            }
+            .width(26)
+            .height(26)
+
+            Text(d.label)
+              .fontSize(TypeSize.caption)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .layoutWeight(1)
+        }, (d: WeekDay) => d.key)
+      }
+      .width('100%')
+    }
+    .studyCardStyle(this.c())
+  }
+
+  private week(): WeekDay[] {
+    const counts = lastN(this.days, 7);
+    const options: intl.DateTimeOptions = { weekday: 'narrow' };
+    const fmt = new intl.DateTimeFormat(studyLocale(), options);
+    const now = new Date();
+    return counts.map((n: number, i: number) => {
+      const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i));
+      return new WeekDay(`${i}:${n}`, n, fmt.format(day));
+    });
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+class HeatColumn {
+  key: string;
+  levels: number[];
+
+  constructor(key: string, levels: number[]) {
+    this.key = key;
+    this.levels = levels;
+  }
+}
+
+/** Days as squares in columns of a week, today at the end of the last column. */
+@Component
+export struct Heatmap {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop counts: number[] = [];
+  @State side: number = 10;
+
+  build() {
+    Row({ space: 3 }) {
+      ForEach(this.columns(), (col: HeatColumn) => {
+        Column({ space: 3 }) {
+          ForEach(col.levels, (level: number, i: number) => {
+            Column()
+              .width(this.side)
+              .height(this.side)
+              .backgroundColor(level < 0 ? Color.Transparent : heatColor(level, this.c()))
+              .borderRadius(2)
+          }, (level: number, i: number) => `${i}:${level}`)
+        }
+      }, (col: HeatColumn) => `${col.key}:${this.side}`)
+    }
+    .width('100%')
+    .onAreaChange((o: Area, n: Area) => {
+      const cols = Math.max(1, Math.ceil(this.counts.length / 7));
+      const w = Number(n.width);
+      this.side = Math.max(4, Math.min(14, Math.floor((w - 3 * (cols - 1)) / cols)));
+    })
+    .accessibilityText($r('app.string.study_heat_label', this.counts.filter((n: number) => n > 0).length,
+      this.counts.length))
+    .accessibilityGroup(true)
+  }
+
+  private columns(): HeatColumn[] {
+    let top = 0;
+    for (const n of this.counts) {
+      top = Math.max(top, n);
+    }
+    const out: HeatColumn[] = [];
+    for (let start = 0; start < this.counts.length; start += 7) {
+      const levels: number[] = [];
+      for (let r = 0; r < 7; r++) {
+        const i = start + r;
+        levels.push(i < this.counts.length ? heatLevel(this.counts[i], top) : -1);
+      }
+      out.push(new HeatColumn(`${start}`, levels));
+    }
+    return out;
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+@Component
+export struct HeatLegend {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+
+  build() {
+    Row({ space: 3 }) {
+      Text($r('app.string.study_less')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+      ForEach([0, 1, 2, 3, 4], (level: number) => {
+        Column().width(9).height(9).backgroundColor(heatColor(level, this.c())).borderRadius(2)
+      }, (level: number) => `${level}`)
+      Text($r('app.string.study_more')).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+@Component
+export struct HeatmapCard {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop counts: number[] = [];
+  @Prop heading: ResourceStr = '';
+
+  build() {
+    Column({ space: Spacing.s3 }) {
+      Row() {
+        Text(this.heading)
+          .fontSize(TypeSize.subhead)
+          .fontWeight(FontWeights.headline)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        HeatLegend()
+      }
+      .width('100%')
+
+      Heatmap({ counts: this.counts })
+    }
+    .studyCardStyle(this.c())
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+class LegendItem {
+  color: string;
+  name: Resource;
+
+  constructor(color: string, name: Resource) {
+    this.color = color;
+    this.name = name;
+  }
+}
+
+@Component
+export struct CountLegend {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+
+  build() {
+    Row({ space: Spacing.s3 }) {
+      ForEach([new LegendItem(StudyColors.NEW, $r('app.string.study_new')),
+        new LegendItem(StudyColors.LEARNING, $r('app.string.study_learning')),
+        new LegendItem(StudyColors.DUE, $r('app.string.study_due'))], (l: LegendItem) => {
+        Row({ space: 4 }) {
+          Circle().width(7).height(7).fill(l.color)
+          Text(l.name).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+        }
+      }, (l: LegendItem) => l.color)
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** A deck on the shelf: a small stack of cards showing one of its questions. */
+@Component
+export struct DeckTile {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop deck: DeckCount;
+  @Prop sample: StudyCard | undefined = undefined;
+
+  build() {
+    Column({ space: Spacing.s2 }) {
+      Stack({ alignContent: Alignment.TopEnd }) {
+        Column()
+          .width('100%')
+          .height('100%')
+          .padding({ left: 10, right: 10 })
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outline, radius: Radius.l })
+          .scale({ x: 0.93, y: 1 })
+          .translate({ y: -6 })
+        Column() {
+          if (this.sample !== undefined && this.sample.form !== 'occlusion') {
+            CardSide({
+              markdown: this.sample.front,
+              notePath: this.sample.path,
+              prominent: false,
+              cloze: this.sample.form === 'cloze'
+            })
+          } else {
+            InkIcon({ path: KIcons.cards, color: this.c().onSurfaceMuted, iconSize: 32 })
+          }
+        }
+        .width('100%')
+        .height('100%')
+        .padding(Spacing.s4)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.c().surfaceRaised)
+        .border({ width: 1, color: this.c().outline, radius: Radius.l })
+        .clip(true)
+        .accessibilityLevel('no-hide-descendants')
+
+        if (this.deck.due > 0) {
+          Text(`${this.deck.due}`)
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.title)
+            .fontColor(Color.White)
+            .padding(edges(Spacing.s2, Spacing.s2, 2, 2))
+            .backgroundColor(StudyColors.DUE)
+            .borderRadius(Radius.full)
+            .margin(Spacing.s3)
+        }
+      }
+      .width('100%')
+      .height(140)
+
+      Text(this.deck.name)
+        .fontSize(TypeSize.body)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurface)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%')
+      Row({ space: Spacing.s2 }) {
+        Text(this.subtitle())
+          .fontSize(TypeSize.caption)
+          .fontColor(this.c().onSurfaceMuted)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1)
+        if (waitingIn(this.deck) === 0) {
+          Row({ space: 4 }) {
+            InkIcon({ path: KIcons.check, color: StudyColors.DUE, iconSize: 14 })
+            Text($r('app.string.study_deck_done')).fontSize(TypeSize.caption).fontColor(StudyColors.DUE)
+          }
+        } else {
+          Row({ space: Spacing.s3 }) {
+            this.count(this.deck.new, StudyColors.NEW)
+            this.count(this.deck.learning, StudyColors.LEARNING)
+            this.count(this.deck.due, StudyColors.DUE)
+          }
+          .accessibilityText($r('app.string.study_counts', this.deck.new, this.deck.learning, this.deck.due))
+          .accessibilityGroup(true)
+        }
+      }
+      .width('100%')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .id(`studyDeck:${this.deck.deck}`)
+  }
+
+  @Builder
+  count(n: number, color: string) {
+    Text(n === 0 ? '–' : `${n}`)
+      .fontSize(TypeSize.caption)
+      .fontWeight(FontWeights.headline)
+      .fontColor(n === 0 ? this.c().onSurfaceMuted : color)
+  }
+
+  private subtitle(): string {
+    const i = this.deck.deck.lastIndexOf('/');
+    const parent = i > 0 ? this.deck.deck.substring(0, i) : '';
+    const name = parent.substring(parent.lastIndexOf('/') + 1);
+    const cards = plural(getContext(this), $r('app.plural.study_card_count'), this.deck.total);
+    return parent.length > 0 ? `${name} · ${cards}` : cards;
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** A figure of the summary and the statistics: a title over a big number. */
+@Component
+export struct Figure {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @Prop heading: ResourceStr = '';
+  @Prop value: string = '';
+  @Prop note: string = '';
+
+  build() {
+    Column({ space: 2 }) {
+      Text(this.heading).fontSize(TypeSize.footnote).fontColor(this.c().onSurfaceMuted)
+      Text(this.value)
+        .fontSize(TypeSize.largeTitle)
+        .fontWeight(FontWeights.largeTitle)
+        .fontColor(this.c().onSurface)
+      if (this.note.length > 0) {
+        Text(this.note).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+      }
+    }
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

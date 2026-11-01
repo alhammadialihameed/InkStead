@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.study
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import kotlin.math.abs
+
+/**
+ * The small floating timer (flow 6 "Review" A4) in a corner of [this] box. Drag it to another
+ * corner; the button pauses and resumes; a long press offers skip, stop and focus mode.
+ */
+@Composable
+fun BoxScope.StudyTimerOverlay() {
+    val context = LocalContext.current
+    val s = StudyTimer.state
+    var corner by remember { mutableIntStateOf(TimerPrefs.corner(context)) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val alignment = when (corner) {
+        0 -> Alignment.TopStart
+        1 -> Alignment.TopEnd
+        2 -> Alignment.BottomStart
+        else -> Alignment.BottomEnd
+    }
+    AnimatedVisibility(
+        visible = s.visible,
+        enter = fadeIn() + scaleIn(initialScale = 0.9f),
+        exit = fadeOut() + scaleOut(targetScale = 0.9f),
+        modifier = Modifier
+            .align(alignment)
+            // Clear of the title bars at the top and the pen tray at the bottom.
+            .padding(start = Spacing.s4, end = Spacing.s4, top = if (corner < 2) 72.dp else 0.dp, bottom = if (corner >= 2) 96.dp else 0.dp)
+            .pointerInput(rtl) {
+                var total = Offset.Zero
+                detectDragGestures(
+                    onDragStart = { total = Offset.Zero },
+                    onDragEnd = {
+                        var c = corner
+                        // Start and end follow the layout direction.
+                        val towardsEnd = if (rtl) total.x < 0 else total.x > 0
+                        if (abs(total.x) > 40.dp.toPx()) c = (c and 2) or (if (towardsEnd) 1 else 0)
+                        if (abs(total.y) > 40.dp.toPx()) c = (c and 1) or (if (total.y > 0) 2 else 0)
+                        corner = c
+                        TimerPrefs.setCorner(context, c)
+                    },
+                ) { change, drag ->
+                    change.consume()
+                    total += drag
+                }
+            },
+    ) {
+        TimerPill(s)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TimerPill(s: TimerStateInfo) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var menu by remember { mutableStateOf(false) }
+    LaunchedEffect(s) {
+        while (true) {
+            now = System.currentTimeMillis()
+            val left = StudyTimer.seconds(s, now)
+            // A phase that reached 0 is settled (the next phase, or the start button).
+            if (s.running && !s.paused && s.phase != "stopwatch" && left == 0L) {
+                StudyTimer.refresh()
+                break
+            }
+            delay(1000 - now % 1000)
+        }
+    }
+    val seconds = StudyTimer.seconds(s, now)
+    val shape = RoundedCornerShape(50)
+    val pause = stringResource(R.string.timer_pause)
+    val resume = stringResource(R.string.timer_resume)
+    val skip = stringResource(R.string.timer_skip)
+    val stop = stringResource(R.string.timer_stop)
+    val focusLabel = stringResource(if (FocusMode.active) R.string.focus_leave else R.string.focus_mode)
+    Box {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            modifier = Modifier
+                .shadow(8.dp, shape)
+                .background(ink.surfaceRaised, shape)
+                .border(1.dp, ink.outline, shape)
+                .combinedClickable(onClick = {}, onLongClick = { menu = true })
+                .heightIn(min = 52.dp)
+                .padding(start = Spacing.s3, end = Spacing.s1, top = Spacing.s1, bottom = Spacing.s1)
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(skip) { StudyTimer.skip(); true },
+                        CustomAccessibilityAction(stop) { StudyTimer.stop(); true },
+                        CustomAccessibilityAction(focusLabel) { FocusMode.toggle(); true },
+                    )
+                }
+                .testTag("timerPill"),
+        ) {
+            if (s.running) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp)) {
+                    val progress = if (s.phase == "stopwatch" || s.durationMs <= 0) 1f else (seconds * 1000f / s.durationMs).coerceIn(0f, 1f)
+                    CircularProgressIndicator(
+                        progress = { progress },
+                        color = if (s.phase == "focus") ink.accent else StudyColors.good,
+                        trackColor = ink.outline,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Column(Modifier.widthIn(max = 220.dp)) {
+                    Text(
+                        "%d:%02d".format(seconds / 60, seconds % 60),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        color = ink.onSurface,
+                        modifier = Modifier.testTag("timerTime"),
+                    )
+                    Text(
+                        if (s.paused) stringResource(R.string.timer_paused) else StudyTimer.subtitle(context, s),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                androidx.compose.material3.IconButton(
+                    onClick = { if (s.paused) StudyTimer.resume() else StudyTimer.pause() },
+                    modifier = Modifier.testTag("timerPause"),
+                ) {
+                    Icon(
+                        painterResource(if (s.paused) R.drawable.ic_play else R.drawable.ic_pause),
+                        contentDescription = if (s.paused) resume else pause,
+                        tint = ink.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else {
+                Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(20.dp))
+                Text(
+                    stringResource(R.string.timer_next, StudyTimer.phaseTitle(context, s.next)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurface,
+                )
+                Button(
+                    onClick = { StudyTimer.start(s.next, s.subject) },
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.accent, contentColor = ink.onAccent),
+                    modifier = Modifier.padding(end = Spacing.s1).testTag("timerStartNext"),
+                ) { Text(stringResource(R.string.timer_start)) }
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (s.running) {
+                DropdownMenuItem(text = { Text(skip) }, onClick = { menu = false; StudyTimer.skip() })
+            }
+            DropdownMenuItem(text = { Text(stop) }, modifier = Modifier.testTag("timerStop"), onClick = { menu = false; StudyTimer.stop() })
+            DropdownMenuItem(text = { Text(focusLabel) }, onClick = { menu = false; FocusMode.toggle() })
+        }
+    }
+}
+
+/** The small button to leave focus mode, in a corner (LRN-10 step 6). */
+@Composable
+fun LeaveFocusButton(modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.focus_leave)
+    val showToolbar = stringResource(R.string.focus_show_toolbar)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        modifier = modifier
+            .background(ink.surfaceRaised.copy(alpha = 0.9f), CircleShape)
+            .clickable(role = Role.Button) { FocusMode.request(false) }
+            .heightIn(min = 40.dp)
+            .padding(horizontal = Spacing.s3)
+            .semantics { customActions = listOf(CustomAccessibilityAction(showToolbar) { FocusMode.request(false); true }) }
+            .testTag("focusLeave"),
+    ) {
+        Icon(painterResource(R.drawable.ic_focus), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+    }
+}
+
+/** "Start study timer" for [subject] and "Focus mode", for the editors' menus. */
+@Composable
+fun TimerMenuItems(subject: String, close: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.timer_start_study)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_kb_timer), contentDescription = null, modifier = Modifier.size(20.dp)) },
+        modifier = Modifier.testTag("editorStudyTimer"),
+        onClick = {
+            close()
+            StudyTimer.start("focus", subject)
+        },
+    )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.focus_mode)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_focus), contentDescription = null, modifier = Modifier.size(20.dp)) },
+        modifier = Modifier.testTag("editorFocus"),
+        onClick = {
+            close()
+            FocusMode.request(true)
+        },
+    )
+}

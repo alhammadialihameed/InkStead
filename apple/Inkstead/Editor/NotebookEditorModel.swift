@@ -117,6 +117,13 @@ final class NotebookEditorModel {
     var toast: EditorToast?
     var errorMessage: String?
 
+    // M7 state (NotebookEditorModel+Study.swift).
+    var cardDraft: CardDraft?
+    var occlusionDraft: OcclusionDraft?
+    var quickCards = 0
+    var pageCardMarks: [PageCardMarkEntry] = []
+    var tapeStrips = 0
+
     // M4 state (NotebookEditorModel+Canvas.swift).
     var canvasSelection = InkSelection.empty
     var selectionBounds: CGRect?
@@ -230,6 +237,7 @@ final class NotebookEditorModel {
         canvas.mirrorChanged()
         refreshAudioMarks()
         refreshSearchBoxes()
+        refreshPageCards()
     }
 
     func updateAppearance(_ appearance: CanvasAppearance) {
@@ -419,6 +427,7 @@ final class NotebookEditorModel {
         showCurrentPage()
         pageDidOpen()
         refreshSearchBoxes()
+        refreshPageCards()
     }
 
     func go(to index: Int) {

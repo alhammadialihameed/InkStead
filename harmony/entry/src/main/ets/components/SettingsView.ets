@@ -22,6 +22,7 @@ import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { EncryptionView } from '../encryption/EncryptionModel';
 import { lockStateText } from '../encryption/EncryptionSettingsView';
 import { AppLockCenter } from '../encryption/AppLockCenter';
+import { TimerSettingsSection } from '../study/TimerSettingsSection';
 import { InkIcon } from './InkIcon';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { LocationView } from '../location/LocationModel';
@@ -210,6 +211,8 @@ export struct SettingsView {
           .backgroundColor(this.c().surfaceRaised)
 
           KnowledgeSettingsSection()
+          // M7: the study timer and focus mode (LRN-09, LRN-10).
+          TimerSettingsSection()
           // M5: voice notes, transcription and speech models (AUD-07 to AUD-09).
           SpeechSettingsSection()
 

@@ -783,3 +783,132 @@ fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
 - Builds and passes the hypium tests; not run on a device yet (the phone and tablet emulator images
   are China-only). Not checked: the system prompt, cancelling it for a capture, and the privacy mode
   in the task view.
+
+## Flashcards and review sessions (M7, LRN-03 to LRN-05)
+
+The `study/` folder. The core finds the cards in the Markdown notes, schedules them with FSRS
+and keeps the reviews; the app shows them. `StudyCore` is the one place the screens call (the
+M7 block of `index.d.ts`); the stub library answers with a small sample deck from
+`StubStudy`, so the screens and the tests run without the native core.
+
+- Study place (flow 6, Home A2/A3): the sidebar's Study and the phone's Study tab show today's
+  plan ("12 cards are waiting, about 2 minutes"), Start studying (or Practice more when nothing
+  is due), the cards up next with their phase, the daily goal, the week, the last three months
+  and the decks as a shelf with their new, learning and due counts. "New deck" makes
+  `Flashcards/<name>.md` with the deck tag and a first card and opens it. Statistics are the
+  second tab.
+- Review session (Review A1): over the whole window (`bindContentCover`), the card with its
+  deck and kind, a scratch area to write the answer first (not saved), the turn, and Again,
+  Hard, Good and Easy with the time until the card comes back (Wrong and Right for a preset with
+  two buttons, and in Practice). Cloze gaps are boxed, occlusion cards cover their shapes, and
+  each paragraph of a card takes its own text direction. Undo, Edit card (opens the note at the
+  card), Bury, Suspend and Open source; Space turns, 1 to 4 rate, U undoes, E edits, S suspends,
+  Esc closes. After the last card a summary shows the cards, time, right share, the ratings and
+  the streak, with Study 10 more new.
+- Statistics (Stats A1): 7 days, 30 days or a year, for all decks or one; streak, reviews,
+  retention against the target, time a day, the study days over the year, reviews a day split
+  into right and Again, the next 30 days, and a note when the scheduler was trained on the
+  user's own reviews.
+- Markdown editor: a cards button in the title bar when the note has card blocks (in the
+  warning color when a card has no answer or is in its deck twice); its menu lists the blocks
+  with their deck and number of cards, and a tap goes to the block.
+- Strings: `resources/{base,nl,ar}/element/string_study.json` and `plural_study.json`, made from
+  the Android translations.
+- Tests: the Study suite (card sides, cloze runs, intervals, the overview and shelf, a review
+  session and Practice against the stub).
+- Not done: reading cards aloud (the system's text to speech does not cover these languages),
+  and training the scheduler in the background (the core call is there; the note shows when
+  another device trained it).
+
+## Cards from handwriting (M7, LRN-06 and LRN-07)
+
+- Make flashcard (lasso menu, flow 6 "Make" A1/A2): the lasso is the question, and the
+  flashcard panel opens beside the page on a tablet or over its lower part on a phone, so the
+  page stays usable. The answer is the next lasso (Select on page), typed, or written in a small
+  pad; then the deck (the notebook's own, `Flashcards/<notebook>.md`, or another deck file) and
+  one way or both. Quick mode saves a card for every two lassos and counts them. The core
+  writes the card with SVG snapshots of the strokes and a link back to them
+  (`NotebookCards.save`, `makeInkCard`).
+- Occlusion card (lasso menu, "Tape" A2/A3): the lassoed ink is the picture, and tape in the
+  lasso gives the first shapes. In the editor over the whole window, drag over a part to add a
+  shape, tap one to label or delete it, and choose Hide all, guess one or Hide one, guess one.
+  Each shape is a card.
+- The page: strokes that became a card get a small card mark at their top right corner, and the
+  page menu says how many cards came from the page and turns the page's tape into occlusion
+  cards.
+- Reviews: "Update from source" in the More menu draws a handwriting card's pictures again from
+  its strokes.
+- Tests: the StudyCards suite (a card from a lasso and a typed answer, quick mode, occlusion
+  shapes, previews and written answers).
+- Not done: a PDF or picture under the ink is not sent along as a PNG (the card shows the ink
+  only), recognized text is not added to the card, freehand occlusion shapes (rectangles only),
+  and Cornell pages.
+
+## Quizzes (M7, LRN-08)
+
+- Quiz in the Study place: a sheet sets up a quiz from all decks, one deck or a quiz file (a
+  note tagged `#quiz`), with the number of questions, the kinds (multiple choice, true or false,
+  type the answer, mix and match), a time limit, hard cards only, shuffled answers and "Counts
+  as review" (remembered on the device). The core picks the questions and their distractors;
+  with too few cards, or no hard ones, the sheet says so in the app's language.
+- The quiz covers the window (`QuizRun`): the question in the reading font, cloze gaps boxed;
+  choices turn green or red; typed answers are checked by the core, with "Almost right: count
+  it?" for one letter off; in mix and match a tap on each side pairs them, and each pair shows
+  its number. Enter goes on to the next question. A time limit counts down in the top bar and
+  ends the quiz. Closing a quiz with answers, also by the back gesture, asks first.
+- Results: the score, the questions answered wrong with their right answers, Practice mistakes
+  (a new round of those, without a time limit), and Export as HTML (one file that works
+  offline, saved where you pick). With "Counts as review" a deck quiz rates its cards Good or
+  Again.
+- Card pictures in a deck quiz are found through the library's links, since such a quiz has no
+  note to look next to.
+- "Write the answer" is not offered: there is no handwriting check in the app yet. A written
+  question from a quiz file shows the answer, and you grade yourself.
+- Tests: the Quiz suite (the answer check, a deck quiz that counts as review, choice, true or
+  false and mix and match, the right answers in the results).
+
+## Study timer and focus mode (M7, LRN-09 and LRN-10)
+
+- The timer lives in the core, with its end time in the synced study state, so it runs on with
+  the app closed and a timer started on another device shows here too (`StudyTimer`). Start it
+  from "Study timer" in the Study place, or "Start study timer" in a notebook's menu (the
+  notebook is the subject).
+- The floating timer (`StudyTimerOverlay`) sits in a corner over every screen, also over a
+  review and a quiz; drag it to another corner. Its button pauses and resumes; a long press
+  offers skip, stop and focus mode. After a phase without "start the next by itself" it shows
+  "Short break next" with Start.
+- Signals: a notification counts down to the end of the phase, and the end is a timer reminder
+  (`reminderAgentManager`), which the system rings with the app closed; it is published again
+  whenever the timer changes. When the app settles a phase that no reminder rang for, it shows
+  the end itself.
+- Focus mode (`FocusMode`): from a notebook's menu (or Ctrl+Shift+F), the More menu of a review,
+  or the timer's menu, and with the timer when that is set. The system bars go away, the screen
+  stays on, a notebook hides its title bar and page panel (the pens stay), and task reminders
+  wait until it ends (they are taken back from the system and come back after). "Leave focus" at
+  the top, or Back, ends it. A focus mode left behind by a crash ends on the next start.
+- Settings › Study timer and focus: the block and break lengths, blocks before a long break,
+  starting the next phase by itself, a line in the daily note, the sound at the end, and focus
+  mode with the timer (synced settings `study.timer.*` and `study.focus.withTimer`).
+- Statistics: a card with the study time a day and the subjects with the most time.
+- Not on HarmonyOS: Do Not Disturb and pinning the screen in focus mode. Apps cannot change
+  them here, so the settings are not offered.
+- Tests: the Timer suite (a focus block and its break, stop, skip, the stopwatch, focus records,
+  the settings and names).
+
+## To check on a device (M7 study)
+
+Built with `hvigorw assembleHap` and tested with the local hypium suites; there is no tablet
+image for this region, so nothing ran on a device. Check:
+
+1. The Study place on a tablet and a phone, in light and dark, in English, Dutch and Arabic.
+2. The review cover: the turn, the rating buttons, keyboard keys with a hardware keyboard, and
+   the scratch area with a finger and the pen.
+3. Card pictures: handwriting snapshots (SVG) and images next to the note or in `_media/`.
+4. The cards button and menu in the Markdown editor, and the jump to a block.
+5. Make flashcard and quick mode with the pen, the panel beside the page and on a phone, the
+   card marks on the page, and the occlusion editor's drag to add a shape.
+6. A quiz with a time limit, the back gesture during a quiz, mix and match with long items,
+   and Export as HTML.
+7. The timer reminder with the app closed (sound on and off), the countdown notification
+   (`isCountDown`), dragging the timer to each corner, and focus mode: the system bars, the
+   screen staying on, task reminders held back and coming back after.

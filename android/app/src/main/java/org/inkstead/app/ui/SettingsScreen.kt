@@ -208,6 +208,8 @@ fun SettingsScreen(
                     )
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
+                // M7: the study timer and focus mode (LRN-09, LRN-10).
+                org.inkstead.app.study.TimerSettingsSection()
                 // M5: recording and playback (AUD-01 to AUD-06).
                 org.inkstead.app.audio.AudioSettingsSection(
                     androidx.compose.runtime.remember {

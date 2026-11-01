@@ -142,6 +142,18 @@ val hasBackupBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M7 study API (flashcards, the FSRS schedule, quizzes and
+ * the study timer). NativeStudy then compiles; without it, StudyBridge uses the stub.
+ */
+val hasStudyBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("studyOverview", "studyRate", "cardMarks", "quizFromDeck", "timerTick").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * True when the bindings also carry version history per note (M8, ORG-12). NativeHistory then
  * compiles; without it HistoryBridge falls back to its in-memory stub.
  */
@@ -420,6 +432,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativenolockedtitles/kotlin"
             }
+            // NativeStudy adapts the M7 study API (StudyBridge loads it by name).
+            if (hasStudyBindings) kotlin.directories += "src/nativestudy/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

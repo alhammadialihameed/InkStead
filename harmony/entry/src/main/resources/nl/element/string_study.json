@@ -1,0 +1,656 @@
+{
+  "string": [
+    {
+      "name": "study_decks",
+      "value": "Decks"
+    },
+    {
+      "name": "study_statistics",
+      "value": "Statistieken"
+    },
+    {
+      "name": "study_new_deck",
+      "value": "Nieuw deck"
+    },
+    {
+      "name": "study_study_all",
+      "value": "Alles leren"
+    },
+    {
+      "name": "study_start",
+      "value": "Beginnen met leren"
+    },
+    {
+      "name": "study_practice_more",
+      "value": "Meer oefenen"
+    },
+    {
+      "name": "study_practice",
+      "value": "Oefenen"
+    },
+    {
+      "name": "study_no_cards",
+      "value": "Nog geen flashcards"
+    },
+    {
+      "name": "study_no_cards_body",
+      "value": "Schrijf kaarten in een notitie met de tag #flashcards, als Vraag::Antwoord, of selecteer handschrift met de lasso en kies Flashcard maken."
+    },
+    {
+      "name": "study_new_deck_body",
+      "value": "Een deck is een notitie met de tag #flashcards. Schrijf een kaart als Vraag::Antwoord."
+    },
+    {
+      "name": "study_name",
+      "value": "Naam"
+    },
+    {
+      "name": "study_create",
+      "value": "Maken"
+    },
+    {
+      "name": "study_cancel",
+      "value": "Annuleren"
+    },
+    {
+      "name": "study_ok",
+      "value": "OK"
+    },
+    {
+      "name": "study_waiting_line",
+      "value": "%s, %s."
+    },
+    {
+      "name": "study_all_done",
+      "value": "Alles gedaan voor vandaag."
+    },
+    {
+      "name": "study_next_back",
+      "value": "De volgende kaart komt %s terug."
+    },
+    {
+      "name": "study_up_next",
+      "value": "HIERNA"
+    },
+    {
+      "name": "study_daily_goal",
+      "value": "Dagdoel"
+    },
+    {
+      "name": "study_this_week",
+      "value": "Deze week"
+    },
+    {
+      "name": "study_last_3_months",
+      "value": "Laatste 3 maanden"
+    },
+    {
+      "name": "study_less",
+      "value": "Minder"
+    },
+    {
+      "name": "study_more",
+      "value": "Meer"
+    },
+    {
+      "name": "study_new",
+      "value": "Nieuw"
+    },
+    {
+      "name": "study_learning",
+      "value": "Leren"
+    },
+    {
+      "name": "study_due",
+      "value": "Aan de beurt"
+    },
+    {
+      "name": "study_close",
+      "value": "Sluiten"
+    },
+    {
+      "name": "study_undo",
+      "value": "Ongedaan maken"
+    },
+    {
+      "name": "study_edit_card",
+      "value": "Kaart bewerken"
+    },
+    {
+      "name": "study_bury",
+      "value": "Verbergen tot morgen"
+    },
+    {
+      "name": "study_suspend",
+      "value": "Pauzeren"
+    },
+    {
+      "name": "study_open_source",
+      "value": "Bron openen"
+    },
+    {
+      "name": "study_show_scratch",
+      "value": "Kladvak tonen"
+    },
+    {
+      "name": "study_show_intervals",
+      "value": "Volgende interval op de knoppen tonen"
+    },
+    {
+      "name": "study_of",
+      "value": "%d van %d"
+    },
+    {
+      "name": "study_scratch",
+      "value": "Kladvak, wordt niet bewaard"
+    },
+    {
+      "name": "study_clear",
+      "value": "Wissen"
+    },
+    {
+      "name": "study_show_answer",
+      "value": "Antwoord tonen"
+    },
+    {
+      "name": "study_answer_label",
+      "value": "ANTWOORD"
+    },
+    {
+      "name": "study_read_aloud",
+      "value": "Voorlezen"
+    },
+    {
+      "name": "study_turn",
+      "value": "Kaart omdraaien"
+    },
+    {
+      "name": "study_from_handwriting",
+      "value": "Uit handschrift"
+    },
+    {
+      "name": "study_occlusion_question",
+      "value": "Wat zit onder de rode tape?"
+    },
+    {
+      "name": "study_no_label",
+      "value": "Geen label"
+    },
+    {
+      "name": "study_rating_failed",
+      "value": "De beoordeling is niet bewaard"
+    },
+    {
+      "name": "study_one_more_day",
+      "value": "Weer een dag erbij in je reeks"
+    },
+    {
+      "name": "study_done_today",
+      "value": "%s, klaar voor vandaag"
+    },
+    {
+      "name": "study_cards_label",
+      "value": "Kaarten"
+    },
+    {
+      "name": "study_time",
+      "value": "Tijd"
+    },
+    {
+      "name": "study_right",
+      "value": "Goed"
+    },
+    {
+      "name": "study_wrong",
+      "value": "Fout"
+    },
+    {
+      "name": "study_again",
+      "value": "Opnieuw"
+    },
+    {
+      "name": "study_hard",
+      "value": "Moeilijk"
+    },
+    {
+      "name": "study_good",
+      "value": "Goed"
+    },
+    {
+      "name": "study_easy",
+      "value": "Makkelijk"
+    },
+    {
+      "name": "study_min",
+      "value": "%d min"
+    },
+    {
+      "name": "study_min_text",
+      "value": "%s min"
+    },
+    {
+      "name": "study_hours",
+      "value": "%d u"
+    },
+    {
+      "name": "study_days_short",
+      "value": "%d d"
+    },
+    {
+      "name": "study_months_short",
+      "value": "%d mnd"
+    },
+    {
+      "name": "study_years_short",
+      "value": "%s j"
+    },
+    {
+      "name": "study_more_new",
+      "value": "Nog 10 nieuwe leren"
+    },
+    {
+      "name": "study_done",
+      "value": "Klaar"
+    },
+    {
+      "name": "study_today_at",
+      "value": "vandaag om %s"
+    },
+    {
+      "name": "study_tomorrow_at",
+      "value": "morgen om %s"
+    },
+    {
+      "name": "study_7_days",
+      "value": "7 dagen"
+    },
+    {
+      "name": "study_30_days",
+      "value": "30 dagen"
+    },
+    {
+      "name": "study_year",
+      "value": "Jaar"
+    },
+    {
+      "name": "study_streak",
+      "value": "Reeks"
+    },
+    {
+      "name": "study_reviews",
+      "value": "Herhalingen"
+    },
+    {
+      "name": "study_retention",
+      "value": "Onthouden"
+    },
+    {
+      "name": "study_time_a_day",
+      "value": "Tijd per dag"
+    },
+    {
+      "name": "study_a_day_avg",
+      "value": "gemiddeld %s per dag"
+    },
+    {
+      "name": "study_target",
+      "value": "Doel %d %"
+    },
+    {
+      "name": "study_s_per_card",
+      "value": "%s s per kaart"
+    },
+    {
+      "name": "study_study_days",
+      "value": "Studiedagen"
+    },
+    {
+      "name": "study_reviews_a_day",
+      "value": "Herhalingen per dag"
+    },
+    {
+      "name": "study_next_30",
+      "value": "Komende 30 dagen"
+    },
+    {
+      "name": "study_cards_due",
+      "value": "Kaarten aan de beurt"
+    },
+    {
+      "name": "study_today",
+      "value": "Vandaag"
+    },
+    {
+      "name": "study_less_than_one",
+      "value": "< 1"
+    },
+    {
+      "name": "study_all_decks",
+      "value": "Alle decks"
+    },
+    {
+      "name": "study_basic",
+      "value": "Basis"
+    },
+    {
+      "name": "study_both_ways",
+      "value": "Beide kanten"
+    },
+    {
+      "name": "study_cloze",
+      "value": "Invuloefening"
+    },
+    {
+      "name": "study_tape",
+      "value": "Tape"
+    },
+    {
+      "name": "study_handwriting",
+      "value": "Handschrift"
+    },
+    {
+      "name": "study_trained",
+      "value": "Inkstead heeft de planning getraind op jouw herhalingen. De voorspelfout ging van %s % naar %s %."
+    },
+    {
+      "name": "study_deck_of",
+      "value": "Deck: %s"
+    },
+    {
+      "name": "study_no_answer",
+      "value": "Deze kaart heeft geen antwoord en wordt niet ingepland."
+    },
+    {
+      "name": "study_duplicate",
+      "value": "Dezelfde kaart staat twee keer in dit deck."
+    },
+    {
+      "name": "study_flashcard",
+      "value": "Flashcard"
+    },
+    {
+      "name": "study_counts",
+      "value": "%d nieuw, %d lerend, %d aan de beurt"
+    },
+    {
+      "name": "study_deck_done",
+      "value": "Klaar voor vandaag"
+    },
+    {
+      "name": "study_make_flashcard",
+      "value": "Flashcard maken"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "Afdekkaart"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "Nieuwe flashcard"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "Snelle modus"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "Vraag, uit je selectie"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "Selecteer de vraag op de pagina"
+    },
+    {
+      "name": "study_answer",
+      "value": "Antwoord"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "Op pagina selecteren"
+    },
+    {
+      "name": "study_type",
+      "value": "Typen"
+    },
+    {
+      "name": "study_write",
+      "value": "Schrijven"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "Selecteer het antwoord op een pagina"
+    },
+    {
+      "name": "study_deck",
+      "value": "Deck"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "Deck van dit notitieboek"
+    },
+    {
+      "name": "study_direction",
+      "value": "Richting"
+    },
+    {
+      "name": "study_one_way",
+      "value": "Eén kant"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "De volgende selectie is een vraag, daarna het antwoord"
+    },
+    {
+      "name": "study_save_card",
+      "value": "Kaart bewaren"
+    },
+    {
+      "name": "study_save_two",
+      "value": "2 kaarten bewaren"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "Selecteer een vraag met de lasso"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "Selecteer nu het antwoord"
+    },
+    {
+      "name": "study_saved",
+      "value": "Flashcard bewaard"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "Niets geselecteerd"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "Sleep over de delen die je wilt afdekken. Elke vorm is een kaart."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "Alles afdekken, één raden"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "Eén afdekken, één raden"
+    },
+    {
+      "name": "study_label",
+      "value": "Label (het antwoord)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "Bijwerken vanuit bron"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "Vorm %s verwijderen"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "De kaart is niet bewaard"
+    },
+    {
+      "name": "study_goal_done",
+      "value": "%d van %d kaarten gedaan"
+    },
+    {
+      "name": "study_heat_label",
+      "value": "Geleerd op %d van %d dagen"
+    },
+    {
+      "name": "study_note_cards",
+      "value": "Kaarten uit deze notitie"
+    },
+    {
+      "name": "study_last",
+      "value": "laatst %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "Quiz"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "Vragen uit"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "Vragen"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "Meerkeuze"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "Waar of onwaar"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "Antwoord typen"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "Combineren"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "Tijdslimiet"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "Geen"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "Alleen moeilijke kaarten"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "Antwoorden husselen"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "Telt als herhaling"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "Goede antwoorden tellen als Goed, foute als Opnieuw."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "De tijd loopt door als je de app verlaat, net als bij een echt examen."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "Beginnen"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "Dit deck heeft te weinig kaarten voor een quiz."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "Nog geen moeilijke kaarten in dit deck."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "Waar"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "Onwaar"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "Je antwoord"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "Bijna goed: goed rekenen?"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "Nee"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "Ja"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "Het antwoord: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "Volgende"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "Controleren"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "Vergelijk met het antwoord en beoordeel jezelf."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d van %d goed"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "Fout beantwoord"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "Fouten oefenen"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "Exporteren als HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "Quiz stoppen?"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "Je antwoorden tot nu toe worden niet bewaard."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "Stoppen"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "Doorgaan"
+    }
+  ]
+}

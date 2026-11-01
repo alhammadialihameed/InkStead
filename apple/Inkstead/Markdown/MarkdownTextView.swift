@@ -104,6 +104,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
         coordinator.revealIfNeeded()
         view.showRemoteCursors(remoteCursors)
+        coordinator.showCards(context.coordinator.model.cardMarks)
     }
 
     private var scale: CGFloat {
@@ -179,6 +180,16 @@ struct MarkdownTextView: UIViewRepresentable {
                 lineNumbers: settings.codeLineNumbers, wrap: settings.codeWrap, tabWidth: settings.tabWidth,
                 stackColumns: settings.stackColumns
             )
+        }
+
+        /// The flashcard icons, at the start offsets of their lines.
+        func showCards(_ marks: [CardMarkEntry]) {
+            guard let textView else { return }
+            let text = textView.text as NSString
+            let placed = marks.compactMap { mark in
+                MarkdownText.rangeOfLine(mark.line, in: text).map { (start: $0.location, mark: mark) }
+            }
+            overlayHost.updateCards(mode == .reading ? [] : placed)
         }
 
         func restyle() {

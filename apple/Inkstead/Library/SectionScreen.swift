@@ -24,6 +24,8 @@ struct SectionScreen: View {
             KnowledgePlaceScreen(place: KnowledgePlace.tasks)
         case .voiceNotes:
             VoiceNotesScreen()
+        case .study:
+            StudyScreen()
         default:
             PlaceholderScreen(section: section)
         }

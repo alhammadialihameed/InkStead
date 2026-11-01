@@ -155,6 +155,37 @@ import {
 import { StubSpeech } from './StubSpeech';
 import { StubHistory } from '../history/HistoryLogic';
 import { stubLocalGraph } from '../graph/GraphLogic';
+// M7 study
+import {
+  CardMark,
+  CornellBlock,
+  MadeCard,
+  NewInkCard,
+  NewOcclusionCard,
+  OcclusionMask,
+  FocusRecord,
+  PageCardMark,
+  Quiz,
+  QuizAnswer,
+  QuizOptions,
+  QuizResult,
+  CardStateInfo,
+  CardSyntax,
+  RatingPreview,
+  StudyCard,
+  StudyOverview,
+  StudyPreset,
+  StudyQueue,
+  StudySession,
+  StudyStats,
+  StudySummary,
+  TimerSettings,
+  TimerState,
+  TimerStats,
+  TimerTick,
+  TrainReport
+} from 'libinkstead_ohos.so';
+import { StubStudy } from '../study/StubStudy';
 // M5
 import {
   AudioHit,
@@ -4360,6 +4391,210 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   peers(): Peer[] {
     return this.collab.peers();
+  }
+
+  // M7 study: a sample deck in memory (study/StubStudy.ets).
+
+  private studyStub: StubStudy = new StubStudy();
+
+  cardMarks(path: string): CardMark[] {
+    return this.studyStub.cardMarks(path);
+  }
+
+  cardYamlError(path: string): boolean {
+    return this.studyStub.cardYamlError(path);
+  }
+
+  cardSyntax(): CardSyntax {
+    return this.studyStub.cardSyntax();
+  }
+
+  writesSrComments(): boolean {
+    return this.studyStub.writesSrComments();
+  }
+
+  studyOverview(nowMs: number): StudyOverview {
+    return this.studyStub.studyOverview(nowMs);
+  }
+
+  studyQueue(deck: string, extraNew: number, nowMs: number): StudyQueue {
+    return this.studyStub.studyQueue(deck, extraNew, nowMs);
+  }
+
+  studyPractice(deck: string, count: number, nowMs: number): StudyCard[] {
+    return this.studyStub.studyPractice(deck, count, nowMs);
+  }
+
+  studyPreview(card: string, nowMs: number): RatingPreview[] {
+    return this.studyStub.studyPreview(card, nowMs);
+  }
+
+  studyCardState(card: string, nowMs: number): CardStateInfo {
+    return this.studyStub.studyCardState(card, nowMs);
+  }
+
+  studyRate(card: string, rating: number, ms: number, nowMs: number): CardStateInfo {
+    return this.studyStub.studyRate(card, rating, ms, nowMs);
+  }
+
+  studyUndo(nowMs: number): string | null {
+    return this.studyStub.studyUndo(nowMs);
+  }
+
+  studySuspend(card: string, suspend: boolean, nowMs: number): void {
+    this.studyStub.studySuspend(card, suspend, nowMs);
+  }
+
+  studyBury(card: string, nowMs: number): void {
+    this.studyStub.studyBury(card, nowMs);
+  }
+
+  studyReset(card: string, nowMs: number): void {
+    this.studyStub.studyReset(card, nowMs);
+  }
+
+  studySpreadBacklog(deck: string, days: number, nowMs: number): number {
+    return this.studyStub.studySpreadBacklog(deck, days, nowMs);
+  }
+
+  studySummary(deck: string, sinceMs: number): StudySummary {
+    return this.studyStub.studySummary(deck, sinceMs);
+  }
+
+  studyStats(deck: string, days: number, nowMs: number): StudyStats {
+    return this.studyStub.studyStats(deck, days, nowMs);
+  }
+
+  studyPresets(): StudyPreset[] {
+    return this.studyStub.studyPresets();
+  }
+
+  setStudyPreset(preset: StudyPreset): void {
+    this.studyStub.setStudyPreset(preset);
+  }
+
+  removeStudyPreset(name: string): void {
+    this.studyStub.removeStudyPreset(name);
+  }
+
+  studyTrainingDue(preset: string, nowMs: number): boolean {
+    return this.studyStub.studyTrainingDue(preset, nowMs);
+  }
+
+  studyTrain(preset: string, nowMs: number): TrainReport {
+    return this.studyStub.studyTrain(preset, nowMs);
+  }
+
+  studyResetParameters(preset: string): void {
+    this.studyStub.studyResetParameters(preset);
+  }
+
+  makeInkCard(card: NewInkCard, questionPng: Uint8Array | null, answerPng: Uint8Array | null): MadeCard {
+    return this.studyStub.makeInkCard(card, questionPng, answerPng);
+  }
+
+  defaultDeckFile(notebook: string): string {
+    return this.studyStub.defaultDeckFile(notebook);
+  }
+
+  updateInkCard(deckFile: string, block: string): void {
+    this.studyStub.updateInkCard(deckFile, block);
+  }
+
+  pageCardMarks(notebook: string, page: string): PageCardMark[] {
+    return this.studyStub.pageCardMarks(notebook, page);
+  }
+
+  cornellCards(notebook: string, page: string, cue: number, summary: number): CornellBlock[] {
+    return this.studyStub.cornellCards(notebook, page, cue, summary);
+  }
+
+  makeOcclusionCard(card: NewOcclusionCard, png: Uint8Array | null): MadeCard {
+    return this.studyStub.makeOcclusionCard(card, png);
+  }
+
+  setOcclusionMasks(deckFile: string, block: string, masks: OcclusionMask[], mode: string): void {
+    this.studyStub.setOcclusionMasks(deckFile, block, masks, mode);
+  }
+
+  pageTapeMasks(notebook: string, page: string, area: number[]): OcclusionMask[] {
+    return this.studyStub.pageTapeMasks(notebook, page, area);
+  }
+
+  occlusionFromTape(notebook: string, page: string, deckFile: string, png: Uint8Array | null): MadeCard {
+    return this.studyStub.occlusionFromTape(notebook, page, deckFile, png);
+  }
+
+  quizFromDeck(deck: string, options: QuizOptions, nowMs: number): Quiz {
+    return this.studyStub.quizFromDeck(deck, options, nowMs);
+  }
+
+  quizFromFile(path: string, options: QuizOptions): Quiz {
+    return this.studyStub.quizFromFile(path, options);
+  }
+
+  quizFinish(quiz: string, answers: QuizAnswer[], countsAsReview: boolean, nowMs: number): QuizResult {
+    return this.studyStub.quizFinish(quiz, answers, countsAsReview, nowMs);
+  }
+
+  quizResults(quiz: string): QuizResult[] {
+    return this.studyStub.quizResults(quiz);
+  }
+
+  quizHtml(quiz: Quiz, lang: string): string {
+    return this.studyStub.quizHtml(quiz, lang);
+  }
+
+  timerSettings(): TimerSettings {
+    return this.studyStub.timerSettings();
+  }
+
+  timer(nowMs: number): TimerState {
+    return this.studyStub.timer(nowMs);
+  }
+
+  timerStart(phase: string, subject: string, nowMs: number): TimerState {
+    return this.studyStub.timerStart(phase, subject, nowMs);
+  }
+
+  timerPause(nowMs: number): TimerState {
+    return this.studyStub.timerPause(nowMs);
+  }
+
+  timerResume(nowMs: number): TimerState {
+    return this.studyStub.timerResume(nowMs);
+  }
+
+  timerStop(nowMs: number): StudySession | null {
+    return this.studyStub.timerStop(nowMs);
+  }
+
+  timerSkip(nowMs: number): TimerState {
+    return this.studyStub.timerSkip(nowMs);
+  }
+
+  timerTick(nowMs: number): TimerTick {
+    return this.studyStub.timerTick(nowMs);
+  }
+
+  studySessions(): StudySession[] {
+    return this.studyStub.studySessions();
+  }
+
+  timerStats(days: number, nowMs: number): TimerStats {
+    return this.studyStub.timerStats(days, nowMs);
+  }
+
+  focusBegin(dndBefore: number | null, nowMs: number): void {
+    this.studyStub.focusBegin(dndBefore, nowMs);
+  }
+
+  focusEnd(): FocusRecord | null {
+    return this.studyStub.focusEnd();
+  }
+
+  focusStatus(): FocusRecord | null {
+    return this.studyStub.focusStatus();
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.

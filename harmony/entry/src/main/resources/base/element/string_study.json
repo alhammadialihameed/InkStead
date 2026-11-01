@@ -1,0 +1,656 @@
+{
+  "string": [
+    {
+      "name": "study_decks",
+      "value": "Decks"
+    },
+    {
+      "name": "study_statistics",
+      "value": "Statistics"
+    },
+    {
+      "name": "study_new_deck",
+      "value": "New deck"
+    },
+    {
+      "name": "study_study_all",
+      "value": "Study all"
+    },
+    {
+      "name": "study_start",
+      "value": "Start studying"
+    },
+    {
+      "name": "study_practice_more",
+      "value": "Practice more"
+    },
+    {
+      "name": "study_practice",
+      "value": "Practice"
+    },
+    {
+      "name": "study_no_cards",
+      "value": "No flashcards yet"
+    },
+    {
+      "name": "study_no_cards_body",
+      "value": "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard."
+    },
+    {
+      "name": "study_new_deck_body",
+      "value": "A deck is a note tagged #flashcards. Write a card as Question::Answer."
+    },
+    {
+      "name": "study_name",
+      "value": "Name"
+    },
+    {
+      "name": "study_create",
+      "value": "Create"
+    },
+    {
+      "name": "study_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "study_ok",
+      "value": "OK"
+    },
+    {
+      "name": "study_waiting_line",
+      "value": "%s, %s."
+    },
+    {
+      "name": "study_all_done",
+      "value": "All done for today."
+    },
+    {
+      "name": "study_next_back",
+      "value": "The next card comes back %s."
+    },
+    {
+      "name": "study_up_next",
+      "value": "UP NEXT"
+    },
+    {
+      "name": "study_daily_goal",
+      "value": "Daily goal"
+    },
+    {
+      "name": "study_this_week",
+      "value": "This week"
+    },
+    {
+      "name": "study_last_3_months",
+      "value": "Last 3 months"
+    },
+    {
+      "name": "study_less",
+      "value": "Less"
+    },
+    {
+      "name": "study_more",
+      "value": "More"
+    },
+    {
+      "name": "study_new",
+      "value": "New"
+    },
+    {
+      "name": "study_learning",
+      "value": "Learning"
+    },
+    {
+      "name": "study_due",
+      "value": "Due"
+    },
+    {
+      "name": "study_close",
+      "value": "Close"
+    },
+    {
+      "name": "study_undo",
+      "value": "Undo"
+    },
+    {
+      "name": "study_edit_card",
+      "value": "Edit card"
+    },
+    {
+      "name": "study_bury",
+      "value": "Bury until tomorrow"
+    },
+    {
+      "name": "study_suspend",
+      "value": "Suspend"
+    },
+    {
+      "name": "study_open_source",
+      "value": "Open source"
+    },
+    {
+      "name": "study_show_scratch",
+      "value": "Show scratch area"
+    },
+    {
+      "name": "study_show_intervals",
+      "value": "Show next interval on buttons"
+    },
+    {
+      "name": "study_of",
+      "value": "%d of %d"
+    },
+    {
+      "name": "study_scratch",
+      "value": "Scratch area, not saved"
+    },
+    {
+      "name": "study_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "study_show_answer",
+      "value": "Show answer"
+    },
+    {
+      "name": "study_answer_label",
+      "value": "ANSWER"
+    },
+    {
+      "name": "study_read_aloud",
+      "value": "Read aloud"
+    },
+    {
+      "name": "study_turn",
+      "value": "Turn the card"
+    },
+    {
+      "name": "study_from_handwriting",
+      "value": "From handwriting"
+    },
+    {
+      "name": "study_occlusion_question",
+      "value": "What is under the red cover?"
+    },
+    {
+      "name": "study_no_label",
+      "value": "No label"
+    },
+    {
+      "name": "study_rating_failed",
+      "value": "Could not save the rating"
+    },
+    {
+      "name": "study_one_more_day",
+      "value": "One more day on your streak"
+    },
+    {
+      "name": "study_done_today",
+      "value": "%s, done for today"
+    },
+    {
+      "name": "study_cards_label",
+      "value": "Cards"
+    },
+    {
+      "name": "study_time",
+      "value": "Time"
+    },
+    {
+      "name": "study_right",
+      "value": "Right"
+    },
+    {
+      "name": "study_wrong",
+      "value": "Wrong"
+    },
+    {
+      "name": "study_again",
+      "value": "Again"
+    },
+    {
+      "name": "study_hard",
+      "value": "Hard"
+    },
+    {
+      "name": "study_good",
+      "value": "Good"
+    },
+    {
+      "name": "study_easy",
+      "value": "Easy"
+    },
+    {
+      "name": "study_min",
+      "value": "%d min"
+    },
+    {
+      "name": "study_min_text",
+      "value": "%s min"
+    },
+    {
+      "name": "study_hours",
+      "value": "%d h"
+    },
+    {
+      "name": "study_days_short",
+      "value": "%d d"
+    },
+    {
+      "name": "study_months_short",
+      "value": "%d mo"
+    },
+    {
+      "name": "study_years_short",
+      "value": "%s y"
+    },
+    {
+      "name": "study_more_new",
+      "value": "Study 10 more new"
+    },
+    {
+      "name": "study_done",
+      "value": "Done"
+    },
+    {
+      "name": "study_today_at",
+      "value": "today at %s"
+    },
+    {
+      "name": "study_tomorrow_at",
+      "value": "tomorrow at %s"
+    },
+    {
+      "name": "study_7_days",
+      "value": "7 days"
+    },
+    {
+      "name": "study_30_days",
+      "value": "30 days"
+    },
+    {
+      "name": "study_year",
+      "value": "Year"
+    },
+    {
+      "name": "study_streak",
+      "value": "Streak"
+    },
+    {
+      "name": "study_reviews",
+      "value": "Reviews"
+    },
+    {
+      "name": "study_retention",
+      "value": "Retention"
+    },
+    {
+      "name": "study_time_a_day",
+      "value": "Time a day"
+    },
+    {
+      "name": "study_a_day_avg",
+      "value": "%s a day on average"
+    },
+    {
+      "name": "study_target",
+      "value": "Target %d %"
+    },
+    {
+      "name": "study_s_per_card",
+      "value": "%s s per card"
+    },
+    {
+      "name": "study_study_days",
+      "value": "Study days"
+    },
+    {
+      "name": "study_reviews_a_day",
+      "value": "Reviews a day"
+    },
+    {
+      "name": "study_next_30",
+      "value": "Next 30 days"
+    },
+    {
+      "name": "study_cards_due",
+      "value": "Cards due"
+    },
+    {
+      "name": "study_today",
+      "value": "Today"
+    },
+    {
+      "name": "study_less_than_one",
+      "value": "< 1"
+    },
+    {
+      "name": "study_all_decks",
+      "value": "All decks"
+    },
+    {
+      "name": "study_basic",
+      "value": "Basic"
+    },
+    {
+      "name": "study_both_ways",
+      "value": "Both ways"
+    },
+    {
+      "name": "study_cloze",
+      "value": "Cloze"
+    },
+    {
+      "name": "study_tape",
+      "value": "Tape"
+    },
+    {
+      "name": "study_handwriting",
+      "value": "Handwriting"
+    },
+    {
+      "name": "study_trained",
+      "value": "Inkstead trained the scheduler on your reviews. Prediction error went from %s % to %s %."
+    },
+    {
+      "name": "study_deck_of",
+      "value": "Deck: %s"
+    },
+    {
+      "name": "study_no_answer",
+      "value": "This card has no answer and is not scheduled."
+    },
+    {
+      "name": "study_duplicate",
+      "value": "The same card is in this deck twice."
+    },
+    {
+      "name": "study_flashcard",
+      "value": "Flashcard"
+    },
+    {
+      "name": "study_counts",
+      "value": "%d new, %d learning, %d due"
+    },
+    {
+      "name": "study_deck_done",
+      "value": "All done today"
+    },
+    {
+      "name": "study_make_flashcard",
+      "value": "Make flashcard"
+    },
+    {
+      "name": "study_occlusion_card",
+      "value": "Occlusion card"
+    },
+    {
+      "name": "study_new_flashcard",
+      "value": "New flashcard"
+    },
+    {
+      "name": "study_quick_mode",
+      "value": "Quick mode"
+    },
+    {
+      "name": "study_question_from_lasso",
+      "value": "Question, from your lasso"
+    },
+    {
+      "name": "study_lasso_question",
+      "value": "Lasso the question on the page"
+    },
+    {
+      "name": "study_answer",
+      "value": "Answer"
+    },
+    {
+      "name": "study_select_on_page",
+      "value": "Select on page"
+    },
+    {
+      "name": "study_type",
+      "value": "Type"
+    },
+    {
+      "name": "study_write",
+      "value": "Write"
+    },
+    {
+      "name": "study_lasso_answer",
+      "value": "Lasso the answer on any page"
+    },
+    {
+      "name": "study_deck",
+      "value": "Deck"
+    },
+    {
+      "name": "study_notebook_deck",
+      "value": "This notebook's deck"
+    },
+    {
+      "name": "study_direction",
+      "value": "Direction"
+    },
+    {
+      "name": "study_one_way",
+      "value": "One way"
+    },
+    {
+      "name": "study_quick_hint",
+      "value": "Next lasso is a question, then its answer"
+    },
+    {
+      "name": "study_save_card",
+      "value": "Save card"
+    },
+    {
+      "name": "study_save_two",
+      "value": "Save 2 cards"
+    },
+    {
+      "name": "study_lasso_a_question",
+      "value": "Lasso a question"
+    },
+    {
+      "name": "study_now_answer",
+      "value": "Now lasso its answer"
+    },
+    {
+      "name": "study_saved",
+      "value": "Flashcard saved"
+    },
+    {
+      "name": "study_nothing_selected",
+      "value": "Nothing selected"
+    },
+    {
+      "name": "study_occlusion_hint",
+      "value": "Drag over the parts to hide. Each shape is a card."
+    },
+    {
+      "name": "study_hide_all",
+      "value": "Hide all, guess one"
+    },
+    {
+      "name": "study_hide_one",
+      "value": "Hide one, guess one"
+    },
+    {
+      "name": "study_label",
+      "value": "Label (the answer)"
+    },
+    {
+      "name": "study_update_source",
+      "value": "Update from source"
+    },
+    {
+      "name": "study_delete_shape",
+      "value": "Delete shape %s"
+    },
+    {
+      "name": "study_card_failed",
+      "value": "Could not save the card"
+    },
+    {
+      "name": "study_goal_done",
+      "value": "%d of %d cards done"
+    },
+    {
+      "name": "study_heat_label",
+      "value": "Studied on %d of %d days"
+    },
+    {
+      "name": "study_note_cards",
+      "value": "Cards from this note"
+    },
+    {
+      "name": "study_last",
+      "value": "last %s"
+    },
+    {
+      "name": "study_quiz",
+      "value": "Quiz"
+    },
+    {
+      "name": "study_quiz_from",
+      "value": "Questions from"
+    },
+    {
+      "name": "study_quiz_questions",
+      "value": "Questions"
+    },
+    {
+      "name": "study_quiz_choice",
+      "value": "Multiple choice"
+    },
+    {
+      "name": "study_quiz_true_false",
+      "value": "True or false"
+    },
+    {
+      "name": "study_quiz_type",
+      "value": "Type the answer"
+    },
+    {
+      "name": "study_quiz_match",
+      "value": "Mix and match"
+    },
+    {
+      "name": "study_quiz_time_limit",
+      "value": "Time limit"
+    },
+    {
+      "name": "study_quiz_no_limit",
+      "value": "None"
+    },
+    {
+      "name": "study_quiz_minutes",
+      "value": "%d min"
+    },
+    {
+      "name": "study_quiz_hard_only",
+      "value": "Hard cards only"
+    },
+    {
+      "name": "study_quiz_shuffle",
+      "value": "Shuffle answers"
+    },
+    {
+      "name": "study_quiz_counts",
+      "value": "Counts as review"
+    },
+    {
+      "name": "study_quiz_counts_body",
+      "value": "Right answers count as Good, wrong ones as Again."
+    },
+    {
+      "name": "study_quiz_time_note",
+      "value": "The time keeps running when you leave the app, as in a real exam."
+    },
+    {
+      "name": "study_quiz_start",
+      "value": "Start"
+    },
+    {
+      "name": "study_quiz_too_few",
+      "value": "This deck has too few cards for a quiz."
+    },
+    {
+      "name": "study_quiz_no_hard",
+      "value": "No hard cards in this deck yet."
+    },
+    {
+      "name": "study_quiz_true",
+      "value": "True"
+    },
+    {
+      "name": "study_quiz_false",
+      "value": "False"
+    },
+    {
+      "name": "study_quiz_your_answer",
+      "value": "Your answer"
+    },
+    {
+      "name": "study_quiz_almost",
+      "value": "Almost right: count it?"
+    },
+    {
+      "name": "study_quiz_no",
+      "value": "No"
+    },
+    {
+      "name": "study_quiz_yes",
+      "value": "Yes"
+    },
+    {
+      "name": "study_quiz_the_answer",
+      "value": "The answer: %s"
+    },
+    {
+      "name": "study_quiz_next",
+      "value": "Next"
+    },
+    {
+      "name": "study_quiz_check",
+      "value": "Check"
+    },
+    {
+      "name": "study_quiz_grade_self",
+      "value": "Compare with the answer, then grade yourself."
+    },
+    {
+      "name": "study_quiz_score",
+      "value": "%d of %d right"
+    },
+    {
+      "name": "study_quiz_answered_wrong",
+      "value": "Answered wrong"
+    },
+    {
+      "name": "study_quiz_practice_mistakes",
+      "value": "Practice mistakes"
+    },
+    {
+      "name": "study_quiz_export",
+      "value": "Export as HTML"
+    },
+    {
+      "name": "study_quiz_stop_title",
+      "value": "Stop the quiz?"
+    },
+    {
+      "name": "study_quiz_stop_body",
+      "value": "Your answers so far are not saved."
+    },
+    {
+      "name": "study_quiz_stop",
+      "value": "Stop"
+    },
+    {
+      "name": "study_quiz_keep_going",
+      "value": "Keep going"
+    }
+  ]
+}

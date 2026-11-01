@@ -67,6 +67,8 @@ icu_calendar = { version = "=2.4.0", default-features = false, features = ["comp
 # password strength meter (MIT).
 age = { version = "=0.11.2", default-features = false, features = ["armor"] }
 zxcvbn = { version = "=3.1.1", default-features = false }
+# M7 study: FSRS-6 scheduling and on-device training (BSD-3-Clause).
+fsrs = { version = "=6.6.2", default-features = false }
 
 [profile.release]
 lto = true

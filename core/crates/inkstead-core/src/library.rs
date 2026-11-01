@@ -137,7 +137,8 @@ pub enum ChangeKind {
     Document,
     /// The sync status changed.
     Status,
-    /// Synced settings changed.
+    /// Synced settings changed. With path `study`: the review history,
+    /// presets, quiz results or the study timer (M7).
     Settings,
     /// Another device has a newer position (continue where you left off).
     Handoff,
@@ -245,6 +246,8 @@ pub struct Library {
     info: LibraryInfo,
     log: Arc<CrdtLog>,
     settings: SettingsSlot,
+    /// The review history and FSRS presets (M7).
+    pub(crate) study: crate::study::history::StudySlot,
     ignore: RwLock<IgnoreRules>,
     pub(crate) index: Arc<IndexSlot>,
     /// Notes the apps have open, so a second open shares the first and a
@@ -350,6 +353,7 @@ impl Library {
             info,
             log,
             settings: SettingsSlot::default(),
+            study: Default::default(),
             ignore,
             index: Arc::default(),
             notes: Mutex::default(),

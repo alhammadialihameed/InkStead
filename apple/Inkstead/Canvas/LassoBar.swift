@@ -249,6 +249,13 @@ struct LassoBar: View {
                 }
             }
             Button(CanvasL10n.tr("Make a sticker"), systemImage: "face.smiling") { model.makeStickerFromSelection(name: CanvasL10n.tr("My sticker"), packID: "custom") }
+            if !model.canvasSelection.strokes.isEmpty {
+                Divider()
+                Button(SL.tr("Make flashcard"), systemImage: "rectangle.on.rectangle") { model.startFlashcard() }
+                    .accessibilityIdentifier("selection.flashcard")
+                Button(SL.tr("Occlusion card"), systemImage: "rectangle.dashed") { model.startOcclusion() }
+                    .accessibilityIdentifier("selection.occlusion")
+            }
         } label: {
             menuLabel(CanvasL10n.tr("More"), symbol: "ellipsis")
         }

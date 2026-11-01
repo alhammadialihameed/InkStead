@@ -13,6 +13,9 @@ struct InksteadWidgets: WidgetBundle {
         CaptureWidget()
         TodayWidget()
         QuickNoteControl()
+        #if canImport(ActivityKit)
+        StudyTimerLiveActivity()
+        #endif
     }
 }
 
@@ -200,3 +203,59 @@ struct QuickNoteControl: ControlWidget {
         .description(LocalizedStringResource("Opens a new note in the Inbox folder.", table: "Knowledge"))
     }
 }
+
+#if canImport(ActivityKit)
+import ActivityKit
+
+/// The study timer on the Lock Screen and in the Dynamic Island (LRN-09).
+/// The countdown is drawn by the system from the end time, so it runs
+/// while the app is closed.
+struct StudyTimerLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: StudyTimerAttributes.self) { context in
+            HStack(spacing: 12) {
+                Image(systemName: context.state.phase == "focus" ? "timer" : "cup.and.saucer")
+                    .font(.title2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title(context))
+                        .font(.headline)
+                    if !context.attributes.subject.isEmpty {
+                        Text(context.attributes.subject).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                countdown(context)
+                    .font(.title.monospacedDigit().bold())
+            }
+            .padding()
+            .activityBackgroundTint(Color(.systemBackground).opacity(0.8))
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Image(systemName: "timer") }
+                DynamicIslandExpandedRegion(.center) { Text(title(context)).font(.headline) }
+                DynamicIslandExpandedRegion(.trailing) { countdown(context).monospacedDigit() }
+            } compactLeading: {
+                Image(systemName: "timer")
+            } compactTrailing: {
+                countdown(context).monospacedDigit().frame(maxWidth: 52)
+            } minimal: {
+                Image(systemName: "timer")
+            }
+        }
+    }
+
+    private func title(_ context: ActivityViewContext<StudyTimerAttributes>) -> String {
+        if context.state.pausedRemaining != nil { return context.attributes.pausedTitle }
+        return context.state.phase == "focus" ? context.attributes.focusTitle : context.attributes.breakTitle
+    }
+
+    @ViewBuilder
+    private func countdown(_ context: ActivityViewContext<StudyTimerAttributes>) -> some View {
+        if let left = context.state.pausedRemaining {
+            Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60))
+        } else {
+            Text(timerInterval: Date()...max(Date(), context.state.endsAt), countsDown: true)
+        }
+    }
+}
+#endif

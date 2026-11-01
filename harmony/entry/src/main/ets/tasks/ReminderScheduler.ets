@@ -23,6 +23,8 @@ import {
 const TAG = 'Inkstead';
 const STORE = 'reminders';
 const KEY = 'state';
+/** True while focus mode holds the reminders back. */
+const HELD = 'held';
 /** System snooze when the person picks "Later" in the notification. */
 const SNOOZE_SECONDS = 10 * 60;
 /** Parameters the notification passes back to EntryAbility (see capture/IntentRouter.ets). */
@@ -96,7 +98,9 @@ export class ReminderScheduler {
       const valid = await ReminderScheduler.validIds();
       // Reminders the system no longer has (fired, dismissed) are not counted as scheduled.
       state.scheduled = state.scheduled.filter((s: Scheduled) => valid.has(s.systemId) && s.fireAtMs > now);
-      const diff = planReminders(upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled);
+      // In focus mode (LRN-10) reminders wait: none stays published until it ends.
+      const held = ReminderScheduler.isHeld(context);
+      const diff = planReminders(held ? [] : upcoming(all, now, HARMONY_REMINDER_LIMIT), state.scheduled);
       for (const c of diff.cancel) {
         try {
           await reminderAgentManager.cancelReminder(c.systemId);
@@ -126,6 +130,36 @@ export class ReminderScheduler {
     if (ReminderScheduler.again) {
       ReminderScheduler.again = false;
       await ReminderScheduler.sync(context);
+    }
+  }
+
+  /** Focus mode began: task reminders wait until it ends. */
+  static hold(context: common.UIAbilityContext): void {
+    ReminderScheduler.setHeld(context, true);
+    ReminderScheduler.sync(context);
+  }
+
+  /** Focus mode ended: the reminders come back, and the ones it held show as missed. */
+  static release(context: common.UIAbilityContext): void {
+    ReminderScheduler.setHeld(context, false);
+    ReminderScheduler.sync(context);
+  }
+
+  private static isHeld(context: common.Context): boolean {
+    const s = ReminderScheduler.store(context);
+    return s !== undefined && s.getSync(HELD, false) === true;
+  }
+
+  private static setHeld(context: common.Context, held: boolean): void {
+    const s = ReminderScheduler.store(context);
+    if (s === undefined) {
+      return;
+    }
+    try {
+      s.putSync(HELD, held);
+      s.flush();
+    } catch (e) {
+      hilog.warn(0x0000, TAG, 'reminder hold not saved: %{public}s', errorText(e));
     }
   }
 

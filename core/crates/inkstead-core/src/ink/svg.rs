@@ -100,7 +100,7 @@ fn path_data(flat: &[f32]) -> String {
     d
 }
 
-fn write_stroke(out: &mut String, s: &StrokeView) {
+pub(crate) fn write_stroke(out: &mut String, s: &StrokeView) {
     if let Some(fill) = &s.fill_color
         && s.fill_outline.len() >= 6
     {

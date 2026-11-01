@@ -1,0 +1,553 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { intl } from '@kit.LocalizationKit';
+import { LengthMetrics, promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { DeckCount, LibraryItem, Quiz, StudyCard, StudyOverview, StudyStats } from 'libinkstead_ohos.so';
+import { bumpLibrary } from '../common/Breakpoints';
+import { edges } from '../common/Format';
+import { InkIcon } from '../components/InkIcon';
+import { EmptyState, NamePrompt } from '../components/Overlays';
+import { appLibrary, errorText } from '../core/CoreBridge';
+import { LibraryApi } from '../core/LibraryApi';
+import { IconPaths } from '../design/IconPaths';
+import { ReadingFont } from '../design/ReadingFont';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { KIcons } from '../knowledge/KnowledgeIcons';
+import { ReviewModel, StudyRequest } from './ReviewModel';
+import { QuizModel } from './QuizModel';
+import { confirmQuizClose, QuizRun, QuizSetup } from './QuizView';
+import { ReviewSession } from './ReviewSession';
+import { StudyTimer } from './StudyTimer';
+import { emptyOverview, shelfOf, Study, waitingToday } from './StudyCore';
+import { DECK_FOLDER, deckName, deckTitle, firstLine, lastN, minutesFor, newDeckText, StudyColors } from './StudyFormat';
+import { CountLegend, DeckTile, GoalCard, HeatmapCard, StreakChip, WeekCard } from './StudyPieces';
+import { StudyStatsView } from './StudyStatsView';
+import { LeaveFocusButton, StudyTimerOverlay } from './StudyTimerViews';
+import { plural, str, strArgs, studyLocale, whenDue } from './StudyText';
+
+class UpNext {
+  card: StudyCard;
+  phase: string;
+
+  constructor(card: StudyCard, phase: string) {
+    this.card = card;
+    this.phase = phase;
+  }
+}
+
+class ShelfDeck {
+  deck: DeckCount;
+  sample: StudyCard | undefined;
+
+  constructor(deck: DeckCount, sample: StudyCard | undefined) {
+    this.deck = deck;
+    this.sample = sample;
+  }
+}
+
+/**
+ * The Study place of flow 6 (LRN-05): today's plan with the cards up next, the daily goal, the
+ * week and the last three months, and the decks as a shelf with their new, learning and due
+ * counts. Statistics are the second tab. A session runs over the whole window.
+ */
+@Component
+export struct StudyView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.libraryVersion') @Watch('reload') libraryVersion: number = 0;
+  @StorageProp('inkstead.settingsVersion') @Watch('reload') settingsVersion: number = 0;
+  onOpenItem: (item: LibraryItem) => void = () => {
+  };
+  onOpenHit: (path: string, line: number) => void = () => {
+  };
+
+  @State loaded: boolean = false;
+  @State overview: StudyOverview = emptyOverview();
+  @State upNext: UpNext[] = [];
+  @State shelf: ShelfDeck[] = [];
+  @State week: number[] = [];
+  @State months: number[] = [];
+  @State msPerCard: number = 0;
+  @State tab: number = 0;
+  @State naming: boolean = false;
+  @State sessionShown: boolean = false;
+  @State session: ReviewModel | undefined = undefined;
+  @State areaWidth: number = 0;
+  @State statsKey: number = 0;
+  @State quizSetupShown: boolean = false;
+  @State quizShown: boolean = false;
+  @State quiz: QuizModel | undefined = undefined;
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    const study = Study.of(getContext(this));
+    const now = Date.now();
+    try {
+      const o = study.overview(now);
+      let stats: StudyStats | undefined = undefined;
+      try {
+        stats = study.stats('', 91, now);
+      } catch (e) {
+        stats = undefined;
+      }
+      const queue = study.queue('', 0, now).cards.slice(0, 5);
+      this.upNext = queue.map((c: StudyCard) => {
+        let phase = 'new';
+        try {
+          phase = study.cardState(c.id, now).phase;
+        } catch (e) {
+          phase = 'new';
+        }
+        return new UpNext(c, phase);
+      });
+      this.shelf = shelfOf(o).map((d: DeckCount) => {
+        let sample: StudyCard | undefined = undefined;
+        try {
+          const q = study.queue(d.deck, 0, now).cards;
+          sample = q.length > 0 ? q[0] : study.practice(d.deck, 1, now)[0];
+        } catch (e) {
+          sample = undefined;
+        }
+        return new ShelfDeck(d, sample);
+      });
+      if (stats !== undefined) {
+        const s = stats as StudyStats;
+        this.week = lastN(s.rightPerDay.map((r: number, i: number) => r + (s.againPerDay[i] ?? 0)), 7);
+        this.months = lastN(s.heatmap, 91);
+        this.msPerCard = s.msPerCard;
+      }
+      this.overview = o;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'study overview failed: %{public}s', errorText(e));
+      this.overview = emptyOverview();
+    }
+    this.loaded = true;
+    this.statsKey++;
+  }
+
+  build() {
+    Stack() {
+      Column() {
+        this.header()
+        Divider().color(this.c().outline)
+        if (this.tab === 1) {
+          StudyStatsView({ reloadKey: this.statsKey }).layoutWeight(1)
+        } else if (!this.loaded) {
+          Blank().layoutWeight(1)
+        } else if (this.overview.decks.length === 0) {
+          Column({ space: Spacing.s3 }) {
+            Text($r('app.string.study_no_cards'))
+              .fontSize(TypeSize.headline)
+              .fontWeight(FontWeights.headline)
+              .fontColor(this.c().onSurface)
+            EmptyState({
+              icon: KIcons.cards,
+              message: $r('app.string.study_no_cards_body'),
+              primaryLabel: $r('app.string.study_new_deck'),
+              onPrimary: () => {
+                this.naming = true;
+              }
+            })
+          }
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.Center)
+          .padding(Spacing.s6)
+        } else {
+          this.home()
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(this.c().surface)
+      .bindSheet($$this.quizSetupShown, this.quizSetupSheet(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: this.c().surface,
+        onDisappear: () => {
+          this.quizSetupShown = false;
+        }
+      })
+      .bindContentCover($$this.quizShown, this.quizCover(), {
+        modalTransition: ModalTransition.DEFAULT,
+        onWillDismiss: (action: DismissContentCoverAction) => {
+          const q = this.quiz;
+          if (q === undefined) {
+            action.dismiss();
+            return;
+          }
+          confirmQuizClose(getContext(this), q, this.c(), () => action.dismiss());
+        },
+        onDisappear: () => {
+          this.quiz = undefined;
+          this.reload();
+        }
+      })
+
+      if (this.naming) {
+        NamePrompt({
+          heading: $r('app.string.study_new_deck'),
+          message: $r('app.string.study_new_deck_body'),
+          confirmLabel: $r('app.string.study_create'),
+          onDone: (name: string) => {
+            this.naming = false;
+            this.newDeck(name);
+          },
+          onCancel: () => {
+            this.naming = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .onAreaChange((o: Area, n: Area) => {
+      this.areaWidth = Number(n.width);
+    })
+    .bindContentCover($$this.sessionShown, this.sessionCover(), {
+      modalTransition: ModalTransition.DEFAULT,
+      onDisappear: () => {
+        this.session = undefined;
+        this.reload();
+      }
+    })
+    .id('studyScreen')
+  }
+
+  @Builder
+  sessionCover() {
+    Stack() {
+      if (this.session !== undefined) {
+        ReviewSession({
+          model: this.session,
+          onClose: () => {
+            this.sessionShown = false;
+          },
+          onOpen: (path: string, line: number) => {
+            this.sessionShown = false;
+            this.onOpenHit(path, line);
+          }
+        })
+      }
+      // The cover is above the window's own timer.
+      StudyTimerOverlay()
+      LeaveFocusButton()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  quizSetupSheet() {
+    QuizSetup({
+      decks: this.overview.decks,
+      onCancel: () => {
+        this.quizSetupShown = false;
+      },
+      onStart: (quiz: Quiz, countsAsReview: boolean) => {
+        this.quizSetupShown = false;
+        this.quiz = new QuizModel(Study.of(getContext(this)), quiz, countsAsReview, Date.now());
+        this.quizShown = true;
+      }
+    })
+  }
+
+  @Builder
+  quizCover() {
+    Stack() {
+      if (this.quiz !== undefined) {
+        QuizRun({
+          model: this.quiz,
+          onClose: () => {
+            this.quizShown = false;
+          }
+        })
+      }
+      StudyTimerOverlay()
+      LeaveFocusButton()
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  header() {
+    Row({ space: Spacing.s3 }) {
+      // The frame's title bar already says "Study".
+      if (this.overview.streak > 0) {
+        StreakChip({ days: this.overview.streak })
+      }
+      Blank()
+      this.chip($r('app.string.study_decks'), this.tab === 0, 'studyTabDecks', () => {
+        this.tab = 0;
+      })
+      this.chip($r('app.string.study_statistics'), this.tab === 1, 'studyTabStats', () => {
+        this.tab = 1;
+      })
+      Button() {
+        Row({ space: Spacing.s1 }) {
+          InkIcon({ path: KIcons.timer, color: this.c().accent, iconSize: 18 })
+          Text($r('app.string.timer_study_timer')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
+        }
+      }
+      .type(ButtonType.Capsule)
+      .height(40)
+      .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
+      .backgroundColor(this.c().surface)
+      .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+      .onClick(() => StudyTimer.start('focus', ''))
+      .id('studyTimer')
+      if (this.overview.decks.length > 0) {
+        Button() {
+          Row({ space: Spacing.s1 }) {
+            InkIcon({ path: KIcons.checklist, color: this.c().accent, iconSize: 18 })
+            Text($r('app.string.study_quiz')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
+          }
+        }
+        .type(ButtonType.Capsule)
+        .height(40)
+        .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
+        .backgroundColor(this.c().surface)
+        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+        .onClick(() => {
+          this.quizSetupShown = true;
+        })
+        .id('studyQuiz')
+      }
+      if (this.areaWidth >= 600) {
+        Button() {
+          Row({ space: Spacing.s1 }) {
+            InkIcon({ path: IconPaths.plus, color: this.c().accent, iconSize: 18 })
+            Text($r('app.string.study_new_deck')).fontSize(TypeSize.subhead).fontColor(this.c().accent)
+          }
+        }
+        .type(ButtonType.Capsule)
+        .height(40)
+        .padding(edges(Spacing.s3, Spacing.s4, 0, 0))
+        .backgroundColor(this.c().surface)
+        .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+        .onClick(() => {
+          this.naming = true;
+        })
+        .id('studyNewDeck')
+        this.startButton($r('app.string.study_study_all'), 'studyAll', 40)
+      }
+    }
+    .width('100%')
+    .padding(edges(Spacing.s6, Spacing.s6, Spacing.s4, Spacing.s4))
+  }
+
+  @Builder
+  chip(label: Resource, selected: boolean, id: string, action: () => void) {
+    Button(label, { type: ButtonType.Capsule })
+      .height(36)
+      .fontSize(TypeSize.subhead)
+      .fontColor(selected ? this.c().onAccentContainer : this.c().onSurface)
+      .backgroundColor(selected ? this.c().accentContainer : this.c().surfaceSunken)
+      .onClick(action)
+      .id(id)
+  }
+
+  @Builder
+  startButton(label: Resource, id: string, height: number) {
+    Button() {
+      Row({ space: Spacing.s2 }) {
+        InkIcon({ path: IconPaths.play, color: this.c().onAccent, iconSize: 18 })
+        Text(label).fontSize(TypeSize.subhead).fontColor(this.c().onAccent)
+      }
+    }
+    .type(ButtonType.Capsule)
+    .height(height)
+    .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+    .backgroundColor(this.c().accent)
+    .enabled(waitingToday(this.overview) > 0)
+    .opacity(waitingToday(this.overview) > 0 ? 1 : 0.5)
+    .onClick(() => this.startSession('', str(getContext(this), $r('app.string.study_all_decks')), false))
+    .id(id)
+  }
+
+  @Builder
+  home() {
+    Scroll() {
+      Column({ space: Spacing.s8 }) {
+        if (this.areaWidth > 760) {
+          Row({ space: Spacing.s6 }) {
+            Column() {
+              this.today()
+            }
+            .layoutWeight(1)
+
+            Column() {
+              this.sideColumn()
+            }
+            .width(280)
+          }
+          .alignItems(VerticalAlign.Top)
+          .width('100%')
+        } else {
+          this.today()
+          this.sideColumn()
+        }
+        Column({ space: Spacing.s4 }) {
+          Row() {
+            Text($r('app.string.study_decks'))
+              .fontSize(TypeSize.title)
+              .fontWeight(FontWeights.title)
+              .fontColor(this.c().onSurface)
+              .layoutWeight(1)
+              .accessibilityRole(AccessibilityRoleType.TITLE_BAR)
+            CountLegend()
+          }
+          .width('100%')
+
+          Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s6), cross: LengthMetrics.vp(Spacing.s6) } }) {
+            ForEach(this.shelf, (s: ShelfDeck) => {
+              DeckTile({ deck: s.deck, sample: s.sample })
+                .width(this.tileWidth())
+                .onClick(() => this.startSession(s.deck.deck, deckTitle(s.deck.deck), false))
+            }, (s: ShelfDeck) => `${s.deck.deck}:${s.deck.new}:${s.deck.learning}:${s.deck.due}:${s.sample?.id ?? ''}`)
+          }
+          .width('100%')
+        }
+        .width('100%')
+      }
+      .width('100%')
+      .padding(Spacing.s6)
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .align(Alignment.Top)
+  }
+
+  private tileWidth(): number {
+    const inner = Math.max(0, this.areaWidth - 2 * Spacing.s6);
+    const cols = Math.max(1, Math.floor((inner + Spacing.s6) / (230 + Spacing.s6)));
+    return Math.floor((inner - (cols - 1) * Spacing.s6) / cols) - 1;
+  }
+
+  @Builder
+  today() {
+    Column({ space: Spacing.s4 }) {
+      Text(this.dateLine())
+        .fontSize(TypeSize.subhead)
+        .fontColor(this.c().onSurfaceMuted)
+      Text(this.waitingLine())
+        .fontSize(TypeSize.largeTitle)
+        .fontFamily(ReadingFont.SEMIBOLD)
+        .fontColor(this.c().onSurface)
+        .id('studyToday')
+      if (waitingToday(this.overview) === 0 && this.overview.nextDueMs !== null) {
+        Text($r('app.string.study_next_back', whenDue(getContext(this), this.overview.nextDueMs)))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurfaceMuted)
+      }
+      Flex({ wrap: FlexWrap.Wrap, space: { main: LengthMetrics.vp(Spacing.s3), cross: LengthMetrics.vp(Spacing.s2) } }) {
+        this.startButton($r('app.string.study_start'), 'studyStart', 48)
+        if (waitingToday(this.overview) === 0) {
+          Button($r('app.string.study_practice_more'), { type: ButtonType.Capsule })
+            .height(48)
+            .fontColor(this.c().accent)
+            .backgroundColor(this.c().surface)
+            .border({ width: 1, color: this.c().outlineStrong, radius: Radius.full })
+            .onClick(() => this.startSession('', str(getContext(this), $r('app.string.study_practice')), true))
+            .id('studyPractice')
+        }
+      }
+
+      if (this.upNext.length > 0) {
+        Column({ space: Spacing.s2 }) {
+          Text($r('app.string.study_up_next'))
+            .fontSize(TypeSize.caption)
+            .fontWeight(FontWeights.headline)
+            .fontColor(this.c().onSurfaceMuted)
+          ForEach(this.upNext, (u: UpNext) => {
+            Row({ space: Spacing.s3 }) {
+              Circle().width(7).height(7).fill(StudyColors.phase(u.phase))
+              Text(firstLine(u.card.front, str(getContext(this), $r('app.string.study_handwriting'))))
+                .fontSize(TypeSize.body)
+                .fontFamily(ReadingFont.REGULAR)
+                .fontColor(this.c().onSurface)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
+              Text(deckName(u.card.deck)).fontSize(TypeSize.caption).fontColor(this.c().onSurfaceMuted)
+            }
+            .width('100%')
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .backgroundColor(this.c().surfaceRaised)
+            .border({ width: 1, color: this.c().outline, radius: Radius.m })
+          }, (u: UpNext) => `${u.card.id}:${u.phase}`)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding({ top: Spacing.s4 })
+      }
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  sideColumn() {
+    Column({ space: Spacing.s4 }) {
+      if (this.overview.dailyGoal > 0) {
+        GoalCard({ done: this.overview.studiedToday, goal: this.overview.dailyGoal })
+      }
+      WeekCard({ days: this.week, best: this.overview.bestStreak })
+      HeatmapCard({ counts: this.months, heading: $r('app.string.study_last_3_months') })
+    }
+    .width('100%')
+  }
+
+  private dateLine(): string {
+    const options: intl.DateTimeOptions = { dateStyle: 'full' };
+    return new intl.DateTimeFormat(studyLocale(), options).format(new Date());
+  }
+
+  private waitingLine(): string {
+    const ctx = getContext(this);
+    const n = waitingToday(this.overview);
+    if (n === 0) {
+      return str(ctx, $r('app.string.study_all_done'));
+    }
+    return strArgs(ctx, $r('app.string.study_waiting_line'), [plural(ctx, $r('app.plural.study_cards_waiting'), n),
+      plural(ctx, $r('app.plural.study_about_minutes'), minutesFor(n, this.msPerCard))]);
+  }
+
+  private startSession(deck: string, title: string, practice: boolean): void {
+    const m = new ReviewModel(Study.of(getContext(this)), new StudyRequest(deck, title, practice), () => Date.now());
+    m.start();
+    this.session = m;
+    this.sessionShown = true;
+  }
+
+  /** Makes `Flashcards/<name>.md` with the deck tag and a first card, and opens it. */
+  private newDeck(name: string): void {
+    if (name.trim().length === 0) {
+      return;
+    }
+    const ctx = getContext(this);
+    try {
+      const api = LibraryApi.of(ctx);
+      if (api.find(DECK_FOLDER) === undefined) {
+        api.createFolder('', DECK_FOLDER);
+      }
+      const item = api.createNote(DECK_FOLDER, name.trim());
+      const note = appLibrary(ctx).openNote(item.path);
+      note.setText(newDeckText(name));
+      note.save();
+      bumpLibrary();
+      this.onOpenItem(item);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'new deck failed: %{public}s', errorText(e));
+      promptAction.showToast({ message: errorText(e) });
+    }
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
