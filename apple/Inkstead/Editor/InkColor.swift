@@ -113,9 +113,22 @@ enum InkPalette {
         tool == .highlighter ? Array(highlighters.prefix(3)) : [pens[0], pens[2], pens[4]]
     }
 
+    /// A palette color by its own name; any other color by the closest one
+    /// in the palette (UI-20 item 12), never its code.
     static func name(for hex: String) -> String {
         let normalized = InkColor.normalized(hex)
-        return (pens + highlighters).first { $0.hex == normalized }?.name ?? normalized
+        let all = pens + highlighters
+        if let exact = all.first(where: { $0.hex == normalized }) { return exact.name }
+        guard let color = InkColor(hex: hex) else { return normalized }
+        return all.min { distance($0, color) < distance($1, color) }?.name ?? normalized
+    }
+
+    /// Weighted for the eye, as on Android and HarmonyOS: green counts
+    /// most, blue least. Alpha is left out.
+    private static func distance(_ entry: Entry, _ color: InkColor) -> Double {
+        guard let other = InkColor(hex: entry.hex) else { return .infinity }
+        let dr = (other.red - color.red) * 255, dg = (other.green - color.green) * 255, db = (other.blue - color.blue) * 255
+        return 2 * dr * dr + 4 * dg * dg + 3 * db * db
     }
 
     /// The color's name in the interface language.
