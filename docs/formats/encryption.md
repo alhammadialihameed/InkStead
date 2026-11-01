@@ -2,7 +2,7 @@
 
 How `inkstead-core` encrypts single notes and folders (SYN-23, M8). Code: `core/crates/inkstead-core/src/vault/`. The library itself, the CRDT log and sync are described in [library-format.md](library-format.md) and [sync-client.md](sync-client.md).
 
-Sync already encrypts everything end to end per library (SYN-07): a server or a cloud folder used for sync only ever holds ciphertext. Per-file encryption adds a second layer for single notes, so that they are also unreadable on the device itself (in the library folder, which may live in iCloud Drive or another cloud folder), in backups, in exports of the library and to anyone who can open the app. Locked notebooks (PAG-25, M9) and the app lock (UI-26, M9) build on it.
+Sync already encrypts everything end to end per library (SYN-07): a server or a cloud folder used for sync only ever holds ciphertext. Per-file encryption adds a second layer for single notes, so that they are also unreadable on the device itself (in the library folder, which may live in iCloud Drive or another cloud folder), in backups, in exports of the library and to anyone who can open the app. Locked notebooks (PAG-25, M9, see "Locked notebooks" below) build on it; the app lock (UI-26, M9) is described in [app-lock.md](app-lock.md).
 
 Version 1 covers Markdown notes and handwritten notebooks. PDFs, EPUBs, their annotations and other files in an encrypted folder stay as they are; the apps say so when a folder is encrypted.
 
@@ -136,6 +136,27 @@ It locks:
 - when the app calls `encryption_lock_if_idle(in_background)` and no encrypted note was read or written for `autoLockMinutes` (the apps call it every 30 seconds and when they come back to the foreground), or, with 0, the app is in the background.
 
 Before it locks, open encrypted notes are saved. Then their editors are told (`Settings` change with path `encryption`) and close, and the keys are dropped.
+
+## Locked notebooks (M9)
+
+A locked notebook (PAG-25) is an encrypted notebook that also asks for the face, finger or device passcode each time it opens, even while the library's encrypted notes are unlocked. Code: `core/crates/inkstead-core/src/vault/locked.rs`.
+
+- `lock_notebook(path)` encrypts the notebook if it isn't yet (as `encrypt_item`) and adds its id to `locked` in the setting `encryption`, so the lock follows the notebook to every device:
+
+  ```json
+  { "v": 1, "…": "…", "notebooks": ["b-…"], "locked": ["b-…"] }
+  ```
+
+  Every id in `locked` is also in `notebooks`. The key is left out while no notebook is locked, so an M8 core reads the setting as before (and treats a locked notebook as an encrypted one).
+- `notebook_access(path)` tells the app what has to happen first: `Open`, `Authenticate` (a locked notebook while the library is unlocked: ask the system for the face, finger or passcode) or `Unlock` (the library is locked: the lock screen for encrypted notes, with the password or the key from the keystore). After either, the app calls `grant_notebook(path)`.
+- Grants are kept in memory only. One ends with `lock_notebooks()` ("Lock now"), when the notebook wasn't opened or used for the auto-lock time (`lock_encryption_if_idle` checks; an open notebook counts as used while anything encrypted is read or written), with auto-lock 0 when the app goes to the background, and when the library locks. Unlocking the library grants nothing: a locked notebook still asks.
+- Without a grant `open_notebook` fails with `Locked`, and with it every call that opens a notebook: export, the AI sources, audio, links into the notebook. Open locked notebooks are saved and closed when their grant ends, and the observer gets a `Settings` change with path `encryption`.
+- `remove_notebook_lock(path)` needs a grant and removes the lock and the encryption, as `decrypt_item` does. Decrypting a folder leaves a locked notebook in it locked and encrypted.
+- `LibraryItem.locked` is true for a locked notebook (also `encrypted`), and `EncryptionStatus.locked_notebooks` lists them.
+
+What stays hidden, on top of "What stays encrypted" above: the search index and system search hold only the folder name (the files are `.age`, so nothing is read from them even while granted); the quick switcher returns the item with `locked`; the local graph shows a locked notebook without a grant as a locked node with its name only; `notebook_cover` returns nothing. The apps also leave locked and encrypted notebooks out of widgets, show no page previews for them in tabs, and blank the app switcher while one is open (see [app-lock.md](app-lock.md)).
+
+The check of the person is the system's (`LAContext` with `.deviceOwnerAuthentication`, `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`, User Authentication Kit with face, fingerprint and PIN). It is a gate in the app, not a key: the content is protected by the notebook's encryption, and a grant only lets the core open what the unlocked library can read. Hiding the title of a locked notebook in the library (PAG-25 "Show title in library") is not done yet.
 
 ## What stays encrypted
 
