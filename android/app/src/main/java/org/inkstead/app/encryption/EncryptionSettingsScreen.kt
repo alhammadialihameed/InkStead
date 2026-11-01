@@ -281,14 +281,14 @@ private fun BiometricSection(actions: EncryptionActions) {
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
+internal fun Card(content: @Composable () -> Unit) {
     Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String, top: Boolean = true) {
+internal fun SectionTitle(text: String, top: Boolean = true) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -298,7 +298,7 @@ private fun SectionTitle(text: String, top: Boolean = true) {
 }
 
 @Composable
-private fun Footer(text: String) {
+internal fun Footer(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -340,7 +340,7 @@ private fun ActionRow(label: String, tag: String, color: Color = LocalInkColors.
 }
 
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
+internal fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,

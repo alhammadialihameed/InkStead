@@ -336,6 +336,19 @@ fun NotebookEditorScreen(
                     if (audio != null) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.audio_import)) }, onClick = { close(); audio.onImport() })
                     }
+                    // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
+                    val encryption = org.inkstead.app.encryption.LocalEncryption.current
+                    if (encryption != null && controller.notebookPath in encryption.model.status.lockedNotebooks) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.enc_lock_now)) },
+                            onClick = {
+                                close()
+                                controller.saveAll()
+                                encryption.launch { lockNotebooksNow() }
+                            },
+                            modifier = Modifier.testTag("lockNow"),
+                        )
+                    }
                     cv?.let { screen -> CanvasMoreItems(screen, close) }
                     org.inkstead.app.ai.AiMenuItems(aiSheets, controller.notebookPath, R.string.ai_ask_notebook, close)
                 },

@@ -89,6 +89,10 @@ object EncryptionModels {
                     // Not before the library is open: the getter would open it on this thread.
                     service = { if (repository.ready) runCatching { support.service(repository.library) }.getOrNull() else null },
                     onTreeChanged = { repository.changed() },
+                    // M9: locked notebooks (PAG-25), when this build has them.
+                    locks = {
+                        if (repository.ready) runCatching { AppLockBridge.support?.locks(repository.library) }.getOrNull() else null
+                    },
                 )
             }
         }
@@ -108,6 +112,11 @@ class EncryptionActions(val model: EncryptionModel, private val scope: Coroutine
     fun encrypt(item: LibraryItem) = launch { encrypt(item) }
 
     fun decrypt(item: LibraryItem) = model.decrypt(item)
+
+    /** M9: "Lock notebook" and "Remove lock". */
+    fun lock(item: LibraryItem) = launch { lockNotebook(item) }
+
+    fun removeLock(item: LibraryItem) = launch { removeNotebookLock(item) }
 }
 
 /** The encryption actions of the app frame; null when this build has no encryption. */
@@ -124,6 +133,8 @@ fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, sna
             EncryptionMessage.Encrypted -> R.string.enc_toast_encrypted
             EncryptionMessage.EncryptionRemoved -> R.string.enc_toast_removed
             EncryptionMessage.Failed -> R.string.toast_action_failed
+            EncryptionMessage.NotebookLocked -> R.string.applock_toast_locked
+            EncryptionMessage.LockRemoved -> R.string.applock_toast_removed
         }
         snackbar.showSnackbar(context.getString(text))
     }
@@ -168,6 +179,21 @@ fun EncryptionDialogs(actions: EncryptionActions) {
             title = stringResource(R.string.enc_remove_code_title),
             text = stringResource(R.string.enc_remove_code_text),
             confirmLabel = stringResource(R.string.enc_remove_code),
+            onDismiss = model::dismiss,
+            onConfirm = { actions.launch { confirm() } },
+        )
+        is EncryptionStep.ConfirmLock -> ConfirmDialog(
+            title = stringResource(R.string.applock_lock_confirm_title),
+            text = stringResource(R.string.applock_lock_confirm_text),
+            confirmLabel = stringResource(R.string.applock_lock),
+            onDismiss = model::dismiss,
+            onConfirm = { actions.launch { confirm() } },
+            destructive = false,
+        )
+        is EncryptionStep.ConfirmRemoveLock -> ConfirmDialog(
+            title = stringResource(R.string.applock_remove_confirm_title),
+            text = stringResource(R.string.applock_remove_confirm_text),
+            confirmLabel = stringResource(R.string.applock_remove_lock),
             onDismiss = model::dismiss,
             onConfirm = { actions.launch { confirm() } },
         )

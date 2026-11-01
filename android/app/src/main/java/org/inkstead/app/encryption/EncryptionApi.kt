@@ -26,6 +26,8 @@ data class EncryptionStatus(
     val autoLockMinutes: Int,
     val encryptedNotes: List<String>,
     val encryptedFolders: List<String>,
+    /** M9: the locked notebooks (PAG-25), from [LockedNotebookService.lockedPaths]. */
+    val lockedNotebooks: List<String> = emptyList(),
 ) {
     companion object {
         val NONE = EncryptionStatus(

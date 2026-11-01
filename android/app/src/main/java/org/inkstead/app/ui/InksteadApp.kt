@@ -239,6 +239,8 @@ private fun AppFrameBody(
     var showBackup by rememberSaveable { mutableStateOf(false) }
     // Settings › Encrypted notes (M8).
     var showEncryption by rememberSaveable { mutableStateOf(false) }
+    // Settings › App lock (M9).
+    var showAppLock by rememberSaveable { mutableStateOf(false) }
     // Settings › Library location (M8).
     var showLocation by rememberSaveable { mutableStateOf(false) }
     var handoffDismissedAt by rememberSaveable { mutableStateOf(0L) }
@@ -452,6 +454,27 @@ private fun AppFrameBody(
     if (encryption != null) {
         org.inkstead.app.encryption.EncryptionEffects(repository, encryption, snackbar)
         val model = encryption.model
+        // M9: locked notebooks ask the system for the person (PAG-25).
+        val systemCheck = org.inkstead.app.encryption.rememberSystemCheck()
+        DisposableEffect(model, systemCheck) {
+            model.systemCheck = systemCheck
+            onDispose { if (model.systemCheck === systemCheck) model.systemCheck = null }
+        }
+        // A locked notebook whose lock came back ("Lock now", not used for a while), or a tab of
+        // one restored from last time, closes; the app switcher is blank while one is open.
+        LaunchedEffect(model.revision) {
+            val locked = model.status.lockedNotebooks
+            if (locked.isEmpty()) return@LaunchedEffect
+            val closing = workspace.workspace.tabs.filter { tab ->
+                (workspace.docOf(tab.path) as? OpenDoc.Notebook)?.let { model.mustClose(it.path) } == true
+            }
+            if (closing.isNotEmpty()) {
+                closing.forEach { workspace.close(it.path) }
+                snackbar.showSnackbar(context.getString(R.string.applock_toast_locked))
+            }
+        }
+        val lockedOpen = workspace.shown && workspace.workspace.tabs.any { it.path in model.status.lockedNotebooks }
+        LaunchedEffect(lockedOpen) { org.inkstead.app.encryption.AppLockController.of(context).lockedNotebookOpen = lockedOpen }
         // The note or notebook unlocking was for.
         LaunchedEffect(model.openRequest) { model.takeOpen()?.let { open(it) } }
         // A lock closes an open encrypted note or notebook back to the library.
@@ -534,7 +557,7 @@ private fun AppFrameBody(
     }
 
     // Back closes the editor, then Settings, then walks up the folders to All notes.
-    BackHandler(enabled = !docShown && !showSettings && !showBackup && !showEncryption && !showLocation && syncCode == null && place != Place.AllNotes) {
+    BackHandler(enabled = !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null && place != Place.AllNotes) {
         go(if (place is Place.Folder) Place.Folder(LibraryPaths.parentOf(place.path)) else Place.AllNotes)
     }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -553,7 +576,7 @@ private fun AppFrameBody(
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || docShown || syncCode != null || showBackup || showEncryption || showLocation) return@onPreviewKeyEvent false
+            if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || docShown || syncCode != null || showBackup || showEncryption || showAppLock || showLocation) return@onPreviewKeyEvent false
             when {
                 e.key == Key.O -> { showSwitcher = true; true }
                 e.key == Key.F -> { go(Place.Search); true }
@@ -608,6 +631,10 @@ private fun AppFrameBody(
         org.inkstead.app.encryption.EncryptionSettingsScreen(encryption, onBack = { showEncryption = false })
         return
     }
+    if (showAppLock) {
+        org.inkstead.app.encryption.AppLockSettingsScreen(onBack = { showAppLock = false })
+        return
+    }
     if (showSettings) {
         SettingsScreen(
             settings = settings,
@@ -616,6 +643,7 @@ private fun AppFrameBody(
             onOpenSync = { syncCode = SyncPage.Main.name },
             onOpenBackup = { showBackup = true },
             onOpenEncryption = { showEncryption = true },
+            onOpenAppLock = { showAppLock = true },
             onOpenLocation = { showLocation = true },
         )
         return

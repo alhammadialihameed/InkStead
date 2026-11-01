@@ -22,6 +22,18 @@ sealed interface PendingAction {
 
     /** Settings › Make a new recovery code while locked. */
     data object NewRecoveryCode : PendingAction
+
+    /** M9: "Lock notebook" and "Remove lock" (PAG-25). */
+    data class Lock(val item: LibraryItem) : PendingAction
+    data class RemoveLock(val item: LibraryItem) : PendingAction
+}
+
+/** Why the system is asked to check the person (fingerprint, face or screen lock). */
+enum class CheckPurpose { OpenNotebook, RemoveLock }
+
+/** Shows the system's check; true when it passed. Set by the screens, which own the prompt. */
+fun interface SystemCheck {
+    suspend fun check(purpose: CheckPurpose, name: String): Boolean
 }
 
 /** The dialog or sheet on screen, if any. */
@@ -49,6 +61,10 @@ sealed interface EncryptionStep {
 
     /** "Remove the recovery code?" */
     data object ConfirmRemoveRecoveryCode : EncryptionStep
+
+    /** M9: "Lock this notebook?" and "Remove the lock?" */
+    data class ConfirmLock(val item: LibraryItem) : EncryptionStep
+    data class ConfirmRemoveLock(val item: LibraryItem) : EncryptionStep
 }
 
 /** Why the open sheet could not go on, for the screen to word. */
@@ -62,7 +78,7 @@ sealed interface EncryptionProblem {
 }
 
 /** A short message for the toast (snackbar). */
-enum class EncryptionMessage { Encrypted, EncryptionRemoved, Failed }
+enum class EncryptionMessage { Encrypted, EncryptionRemoved, Failed, NotebookLocked, LockRemoved }
 
 /**
  * The encryption state of the open library and the flows that need a password: the item
@@ -77,7 +93,17 @@ class EncryptionModel(
     private val service: () -> EncryptionService?,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onTreeChanged: () -> Unit = {},
+    /** M9: the locked notebooks of the library; null without them in this build. */
+    private val locks: () -> LockedNotebookService? = { null },
 ) {
+    /** M9: the system's check, set by the screen that can show it. Without one, nothing locked opens. */
+    var systemCheck: SystemCheck? = null
+
+    /** Bumped on every refresh, so screens can see whether an open locked notebook may stay. */
+    var revision by mutableIntStateOf(0)
+        private set
+
+    val locksAvailable: Boolean get() = locks() != null
     var status by mutableStateOf(EncryptionStatus.NONE)
         private set
 
@@ -127,8 +153,23 @@ class EncryptionModel(
     /** Reads the status again; notices a lock that happened elsewhere (the core's observer). */
     suspend fun refresh() {
         val s = service() ?: return
-        val next = runCatching { withContext(io) { s.status() } }.getOrNull() ?: return
+        val l = locks()
+        val next = runCatching {
+            withContext(io) {
+                val status = s.status()
+                if (l == null) status else status.copy(lockedNotebooks = l.lockedPaths())
+            }
+        }.getOrNull() ?: return
         apply(next)
+        revision++
+    }
+
+    /** What has to happen before [item] opens; Open for everything that isn't locked. */
+    suspend fun access(item: LibraryItem): NotebookAccess = access(item.path)
+
+    suspend fun access(path: String): NotebookAccess {
+        val l = locks() ?: return NotebookAccess.Open
+        return runCatching { withContext(io) { l.access(path) } }.getOrDefault(NotebookAccess.Open)
     }
 
     private fun apply(next: EncryptionStatus) {
@@ -157,12 +198,68 @@ class EncryptionModel(
      * the library is locked. True when it can open at once.
      */
     suspend fun open(item: LibraryItem): Boolean {
-        if (!EncryptionText.needsUnlockToOpen(item)) return true
         refresh()
+        if (LockedNotebookText.isLocked(item, status)) {
+            return when (access(item)) {
+                NotebookAccess.Open -> true
+                NotebookAccess.Unlock -> {
+                    show(EncryptionStep.Unlock(PendingAction.Open(item)))
+                    false
+                }
+                NotebookAccess.Authenticate -> checkAndGrant(CheckPurpose.OpenNotebook, item)
+            }
+        }
+        if (!EncryptionText.needsUnlockToOpen(item)) return true
         if (status.unlocked) return true
         show(EncryptionStep.Unlock(PendingAction.Open(item)))
         return false
     }
+
+    /** Asks the system for the person, then lets the locked notebook open. */
+    private suspend fun checkAndGrant(purpose: CheckPurpose, item: LibraryItem): Boolean {
+        val check = systemCheck ?: return false
+        if (!check.check(purpose, item.name)) return false
+        return grant(item)
+    }
+
+    private suspend fun grant(item: LibraryItem): Boolean {
+        val l = locks() ?: return false
+        return runCatching { withContext(io) { l.grant(item.path) } }.isSuccess
+    }
+
+    // M9: locked notebooks.
+
+    /** "Lock notebook": a password first if there is none, then the confirm. */
+    suspend fun lockNotebook(item: LibraryItem) {
+        refresh()
+        val s = status
+        when {
+            !s.setUp -> show(EncryptionStep.SetUp(PendingAction.Lock(item)))
+            !s.unlocked -> show(EncryptionStep.Unlock(PendingAction.Lock(item)))
+            else -> show(EncryptionStep.ConfirmLock(item))
+        }
+    }
+
+    /** "Remove lock": the system's check (or the password while locked), then the confirm. */
+    suspend fun removeNotebookLock(item: LibraryItem) {
+        refresh()
+        when (access(item)) {
+            NotebookAccess.Unlock -> show(EncryptionStep.Unlock(PendingAction.RemoveLock(item)))
+            NotebookAccess.Authenticate -> if (checkAndGrant(CheckPurpose.RemoveLock, item)) show(EncryptionStep.ConfirmRemoveLock(item))
+            NotebookAccess.Open -> show(EncryptionStep.ConfirmRemoveLock(item))
+        }
+    }
+
+    /** "Lock now" in a locked notebook: it closes, and asks again next time. */
+    suspend fun lockNotebooksNow() {
+        val l = locks() ?: return
+        runCatching { withContext(io) { l.lockAll() } }
+        refresh()
+    }
+
+    /** True when the open notebook at [path] is locked and may no longer show. */
+    suspend fun mustClose(path: String): Boolean =
+        path in status.lockedNotebooks && access(path) != NotebookAccess.Open
 
     /** The confirm dialog's button. */
     suspend fun confirm() {
@@ -170,6 +267,8 @@ class EncryptionModel(
             is EncryptionStep.ConfirmEncryptFolder -> go(PendingAction.Encrypt(s.item))
             is EncryptionStep.ConfirmEncryptNotebook -> go(PendingAction.Encrypt(s.item))
             is EncryptionStep.ConfirmRemove -> go(PendingAction.Decrypt(s.item))
+            is EncryptionStep.ConfirmLock -> run(PendingAction.Lock(s.item))
+            is EncryptionStep.ConfirmRemoveLock -> run(PendingAction.RemoveLock(s.item))
             EncryptionStep.ConfirmRemoveRecoveryCode -> {
                 step = null
                 call { removeRecoveryCode() }
@@ -195,9 +294,12 @@ class EncryptionModel(
     private suspend fun go(action: PendingAction?) {
         val s = status
         when {
-            action is PendingAction.Encrypt && !s.setUp -> show(EncryptionStep.SetUp(action))
+            (action is PendingAction.Encrypt || action is PendingAction.Lock) && !s.setUp -> show(EncryptionStep.SetUp(action))
             action != null && action !is PendingAction.Open && s.setUp && !s.unlocked -> show(EncryptionStep.Unlock(action))
             action is PendingAction.Open && !s.unlocked -> show(EncryptionStep.Unlock(action))
+            // After a new password or the lock screen, the confirm still comes first.
+            action is PendingAction.Lock -> show(EncryptionStep.ConfirmLock(action.item))
+            action is PendingAction.RemoveLock -> show(EncryptionStep.ConfirmRemoveLock(action.item))
             else -> run(action)
         }
     }
@@ -207,7 +309,17 @@ class EncryptionModel(
         problem = null
         when (action) {
             null -> Unit
-            is PendingAction.Open -> openRequest = action.item
+            is PendingAction.Open -> {
+                // The password was just typed: a locked notebook doesn't ask again.
+                if (LockedNotebookText.isLocked(action.item, status)) grant(action.item)
+                openRequest = action.item
+            }
+            is PendingAction.Lock -> lockCall(EncryptionMessage.NotebookLocked, action) { lock(action.item.path) }
+            is PendingAction.RemoveLock -> {
+                // After the password (the library was locked) it hasn't been granted yet.
+                if (access(action.item) != NotebookAccess.Open) grant(action.item)
+                lockCall(EncryptionMessage.LockRemoved, action) { removeLock(action.item.path) }
+            }
             is PendingAction.Encrypt -> itemCall(EncryptionMessage.Encrypted, action) { encrypt(action.item.path) }
             is PendingAction.Decrypt -> itemCall(EncryptionMessage.EncryptionRemoved, action) { decrypt(action.item.path) }
             PendingAction.NewRecoveryCode -> {
@@ -222,6 +334,18 @@ class EncryptionModel(
     private suspend fun itemCall(done: EncryptionMessage, action: PendingAction, block: EncryptionService.() -> LibraryItem) {
         busy = true
         val result = runCatching { call(block) }
+        busy = false
+        refresh()
+        result.onSuccess {
+            onTreeChanged()
+            message = done
+        }.onFailure { failed(it, action) }
+    }
+
+    private suspend fun lockCall(done: EncryptionMessage, action: PendingAction, block: LockedNotebookService.() -> LibraryItem) {
+        val l = locks() ?: return
+        busy = true
+        val result = runCatching { withContext(io) { l.block() } }
         busy = false
         refresh()
         result.onSuccess {
@@ -253,7 +377,7 @@ class EncryptionModel(
         if (busy || !EncryptionText.newPassword(password, repeat, strength(password)).canSave) return false
         val code = sheetCall { setUp(password, recoveryCode) } ?: return false
         refresh()
-        if (code.value != null) show(EncryptionStep.RecoveryCode(code.value, s.pending)) else run(s.pending)
+        if (code.value != null) show(EncryptionStep.RecoveryCode(code.value, s.pending)) else go(s.pending)
         return true
     }
 
@@ -329,7 +453,8 @@ class EncryptionModel(
     suspend fun lockIfIdle(inBackground: Boolean) {
         val s = service() ?: return
         val locked = runCatching { withContext(io) { s.lockIfIdle(inBackground) } }.getOrDefault(false)
-        if (locked) refresh()
+        // M9: a locked notebook can lock again on its own while the library stays unlocked.
+        if (locked || status.lockedNotebooks.isNotEmpty()) refresh()
     }
 
     // Unlock with fingerprint or face. The vault shows the prompt, so these run on the main thread.

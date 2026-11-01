@@ -62,6 +62,8 @@ class MainActivity : AppCompatActivity() {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)
+                        // M9: the app lock over everything (UI-26).
+                        org.inkstead.app.encryption.AppLockGate()
                     }
                 }
                 EyeComfortLayer(display, resumed = resumed)
