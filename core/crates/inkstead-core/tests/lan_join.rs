@@ -556,3 +556,92 @@ fn a_new_device_of_a_member_learns_the_members_from_its_own_devices() {
             .is_some_and(|t| t.contains("from the tablet"))
     });
 }
+
+/// Sara for clicking through an app over the LAN, without a server. With
+/// a link in `INKSTEAD_PEER_LINK_FILE` she asks to join that library;
+/// without one she makes a library of her own ("Biology", a note "Plan")
+/// and writes an invite link into the file, letting in whoever asks. The
+/// 6-digit code goes into `<file>.code`. Then, for `INKSTEAD_PEER_SECONDS`
+/// (default 600), she adds a line to "Plan.md" now and then and says she
+/// has it open. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn sara_over_the_lan_for_manual_testing() {
+    let Ok(link_file) = std::env::var("INKSTEAD_PEER_LINK_FILE") else {
+        return;
+    };
+    let seconds: u64 = std::env::var("INKSTEAD_PEER_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(600);
+    let code_file = format!("{link_file}.code");
+    let link = fs::read_to_string(&link_file).unwrap_or_default();
+    let (lib, _keep) = if link.trim().is_empty() {
+        let net = Arc::new(Net::default());
+        let sara = owner(&net, "Sara");
+        sara.lib.create_note("", "Plan").unwrap();
+        let invite = sara
+            .lib
+            .create_invite(MemberRole::Editor, true, 24, 5)
+            .unwrap();
+        fs::write(&link_file, &invite.link).unwrap();
+        eprintln!("invite link in {link_file}: {}", invite.link);
+        let lib = Arc::clone(&sara.lib);
+        (lib, Some(sara))
+    } else {
+        let j = start_join(link.trim(), "Sara").unwrap();
+        fs::write(&code_file, j.join.confirm_code()).unwrap();
+        eprintln!("asked to join, code {}", j.join.confirm_code());
+        let lib = loop {
+            if let Some(lib) = j.join.wait(5_000).unwrap() {
+                break lib;
+            }
+        };
+        eprintln!("joined {}", lib.root().display());
+        std::mem::forget(j.root);
+        std::mem::forget(j.data);
+        (lib, None)
+    };
+    let start = Instant::now();
+    let mut tick = 0u32;
+    while start.elapsed() < Duration::from_secs(seconds) {
+        for r in lib.join_requests() {
+            fs::write(&code_file, &r.confirm_code).unwrap();
+            eprintln!(
+                "{} asks to join, code {}; letting in",
+                r.name, r.confirm_code
+            );
+            if let Err(e) = lib.answer_join_request(&r.id, true) {
+                eprintln!("letting in failed: {e}");
+            }
+        }
+        if lib.root().join("Plan.md").exists() {
+            lib.presence_view(Some("Plan.md"), None);
+            if tick % 5 == 4 {
+                type_at_end(
+                    &lib,
+                    "Plan.md",
+                    &format!("Sara over the LAN, line {}\n", tick / 5),
+                );
+            }
+        }
+        if tick.is_multiple_of(5) {
+            let people: Vec<String> = lib
+                .members()
+                .iter()
+                .map(|m| {
+                    format!(
+                        "{} ({:?}{})",
+                        m.name,
+                        m.role,
+                        if m.online { ", online" } else { "" }
+                    )
+                })
+                .collect();
+            eprintln!("members: {}", people.join(", "));
+        }
+        tick += 1;
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    lib.presence_leave();
+}

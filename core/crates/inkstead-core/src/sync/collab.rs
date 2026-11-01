@@ -1344,6 +1344,14 @@ pub(crate) fn lan_merge(engine: &Engine, other: &LanMembers, from_own_device: bo
     }
     let identity = engine.config().shared.identity();
     let _ = lan_update(engine, |m| {
+        // A device of a member that made an invite before it met its own
+        // other devices founded a log of its own; theirs is the real one.
+        if from_own_device
+            && m.entries == [memberlog::genesis(&identity)]
+            && other.entries.first() != m.entries.first()
+        {
+            m.entries.clear();
+        }
         m.merge(other, Some(&identity), now_ms());
         Ok(())
     });
