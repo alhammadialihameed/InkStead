@@ -72,7 +72,7 @@ struct SettingsView: View {
                             Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
                             Spacer()
                             Text(verbatim: settings.eyeComfort.on ? DL.tr("On") : DL.tr("Off"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.eyeComfort")
@@ -103,7 +103,7 @@ struct SettingsView: View {
                             Label("Sync and devices", systemImage: "arrow.triangle.2.circlepath")
                             Spacer()
                             Text(verbatim: store.syncInfo.isEnabled ? store.syncInfo.health.title : L10n.tr("Off"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.sync")
@@ -114,7 +114,7 @@ struct SettingsView: View {
                             Label("Library location", systemImage: "folder")
                             Spacer()
                             Text(verbatim: LibraryStore.isInFolder ? (LibraryPlace.folder?.name ?? "") : LibraryLocationView.onThisDevice)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.location")
@@ -125,7 +125,7 @@ struct SettingsView: View {
                             Label("Backup", systemImage: "archivebox")
                             Spacer()
                             Text(verbatim: backupStatus)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.backup")
@@ -136,7 +136,7 @@ struct SettingsView: View {
                             Label(EL.tr("Encrypted notes"), systemImage: "lock")
                             Spacer()
                             Text(verbatim: store.encryption.summary)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.encryption")
@@ -147,7 +147,7 @@ struct SettingsView: View {
                             Label(EL.tr("App lock"), systemImage: "lock.iphone")
                             Spacer()
                             Text(verbatim: AppLockController.shared.value.on ? EL.tr("On") : EL.tr("Off"))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                     }
                     .accessibilityIdentifier("settings.appLock")
@@ -202,7 +202,7 @@ struct AboutView: View {
             Section {
                 Text("Inkstead is free software, licensed under the GNU General Public License, version 3 or later.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
         }
         .navigationTitle("About")
@@ -213,7 +213,7 @@ struct AboutView: View {
             Text(title)
             Spacer()
             Text(verbatim: value)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.inkMuted)
                 .textSelection(.enabled)
                 .accessibilityIdentifier(identifier)
         }

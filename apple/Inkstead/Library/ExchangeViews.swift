@@ -345,7 +345,7 @@ struct ImportReportSheet: View {
                 store.folderRequest = report.folder
                 dismiss()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.inkProminent)
             .tint(colors.accent)
             .accessibilityIdentifier("report.show")
         }

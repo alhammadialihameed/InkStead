@@ -26,7 +26,7 @@ struct ToolbarCustomizeView: View {
             if sizeClass == .compact {
                 Section {
                     Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                         .accessibilityIdentifier("toolbar.phoneNote")
                 } header: {
                     Text(display: "Position")
@@ -157,7 +157,7 @@ struct EyeComfortSettingsView: View {
                         Text(display: "Strength")
                         Spacer()
                         Text(verbatim: "\(Int((value.strength * 100).rounded())) %")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                             .monospacedDigit()
                     }
                     Slider(value: Binding(get: { value.strength }, set: { s in update { $0.strength = s } }), in: 0.1...1, step: 0.05)

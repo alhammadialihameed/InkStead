@@ -201,7 +201,7 @@ private struct CaptureSettings: View {
             Section {
                 Text(k: "Add the Quick capture widget to the Home Screen or the Lock Screen, or the Quick note control to Control Center.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
         }
         .navigationTitle(Text(k: "Quick capture"))

@@ -65,7 +65,7 @@ struct LockScreen<Footer: View>: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.inkProminent)
             .tint(colors.accent)
             .disabled(password.isEmpty || isBusy)
             .accessibilityIdentifier("lock.unlock")

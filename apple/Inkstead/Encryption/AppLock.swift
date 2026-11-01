@@ -266,7 +266,7 @@ struct AppLockScreen: View {
                     Text(verbatim: EL.tr("Unlock"))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .tint(colors.accent)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("applock.unlock")

@@ -274,7 +274,7 @@ private struct WorkspaceLockedTab: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
             Button(EL.tr("Unlock"), action: onUnlock)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .tint(colors.accent)
                 .accessibilityIdentifier("tab.unlock")
         }

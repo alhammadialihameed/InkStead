@@ -26,7 +26,7 @@ struct ShareLibraryView: View {
                 if !store.syncInfo.isEnabled || store.syncInfo.server == nil {
                     Section {
                         Label(CLB.tr("Sharing needs sync with a server. Turn it on in Settings > Sync and devices."), systemImage: "server.rack")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                     }
                 }
                 Section {
@@ -225,20 +225,20 @@ private struct JoinRequestRow: View {
                 .font(.headline)
             HStack {
                 Text(CLB.tr("Code"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
                 Text(verbatim: request.confirmCode)
                     .font(.title3.monospacedDigit().weight(.semibold))
                     .accessibilityIdentifier("collab.requestCode")
             }
             Text(CLB.tr("Let them in only when their screen shows the same code."))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.inkMuted)
             HStack {
                 Button(CLB.tr("Decline"), role: .destructive) { onAnswer(false) }
                     .accessibilityIdentifier("collab.decline")
                 Spacer()
                 Button(CLB.tr("Let in")) { onAnswer(true) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.inkProminent)
                     .accessibilityIdentifier("collab.accept")
             }
             .buttonStyle(.borderless)
@@ -261,7 +261,7 @@ private struct MemberRow: View {
                 Text(member.isMe ? CLB.tr("\(member.name) (you)") : member.name)
                 Text(member.role.title + (member.isOnline && !member.isMe ? " · " + CLB.tr("online") : ""))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
             Spacer()
             if canManage {
@@ -300,7 +300,7 @@ private struct InviteRow: View {
                 Text(invite.role.title)
                 Text(CLB.tr("Until \(invite.expires.formatted(date: .abbreviated, time: .shortened)) · used \(invite.uses) of \(invite.maxUses)"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             }
             Spacer()
             if !invite.link.isEmpty {

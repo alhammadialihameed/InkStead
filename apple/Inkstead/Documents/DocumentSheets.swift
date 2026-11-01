@@ -336,7 +336,7 @@ struct PDFExportSheet: View {
                         Label("Export", systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.inkProminent)
                     .disabled(working || refused || !saveNext)
                     .accessibilityIdentifier("export.save")
                 }

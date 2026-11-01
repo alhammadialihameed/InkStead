@@ -140,7 +140,7 @@ struct TodayKnowledgeView: View {
         Button { KnowledgeActions.shared.request = .daily } label: {
             KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.inkProminent)
     }
 
     @ViewBuilder
@@ -553,7 +553,7 @@ private struct MissedRemindersSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: reminder.title)
                         Text(verbatim: reminder.fireAt.formatted(date: .abbreviated, time: .shortened) + " · " + reminder.body)
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(.inkMuted)
                     }
                 }
             }
