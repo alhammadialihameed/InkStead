@@ -43,6 +43,9 @@ struct MarkdownTextView: UIViewRepresentable {
         view.text = model.text
         view.commands = context.coordinator
         context.coordinator.textView = view
+        // M9: images dropped or pasted become files embedded in the note.
+        view.pasteConfiguration = MarkdownImageDrops.pasteConfiguration
+        view.pasteDelegate = context.coordinator.imageDrops
 
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         tap.delegate = context.coordinator
@@ -107,6 +110,7 @@ struct MarkdownTextView: UIViewRepresentable {
         private var cursorLineAtTouch: NSRange?
         private var isSyncing = false
         let layoutDelegate = RichLayoutDelegate()
+        lazy var imageDrops = MarkdownImageDrops(model: model)
         let overlayHost = BlockOverlayHost()
         /// Inline formulas drawn as pictures in live view (MD-13).
         let inlineMathHost = InlineMathHost()

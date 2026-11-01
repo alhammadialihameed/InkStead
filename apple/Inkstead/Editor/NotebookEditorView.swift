@@ -78,6 +78,8 @@ struct NotebookEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
+    /// The tab this editor shows, in the workspace (M9).
+    @Environment(\.workspacePane) private var pane
 
     private var isCompact: Bool { sizeClass == .compact }
 
@@ -158,14 +160,18 @@ struct NotebookEditorView: View {
         }
         .modifier(EditorAudioModifiers(model: model))
         .onChange(of: model.currentPage?.id, initial: true) { _, id in
-            store?.notePosition(pageID: id)
+            if let pane {
+                pane.onPage(id)
+            } else {
+                store?.notePosition(pageID: id)
+            }
             model.reportPresence()
         }
         .onChange(of: store?.peers ?? [], initial: true) { _, peers in
             model.showPeers(peers)
         }
         .onChange(of: store?.remoteDocument) { _, change in
-            guard let change, change.concerns(store?.presentedPath) else { return }
+            guard let change, change.concerns(pane?.path ?? store?.presentedPath) else { return }
             model.pullRemoteChanges()
         }
         // While sync is on, strokes from other devices also show without a
@@ -184,7 +190,7 @@ struct NotebookEditorView: View {
         .statusBarHidden(model.readMode)
         .modifier(CanvasEditorSheets(model: model))
         .onAppear {
-            model.notebookPath = store?.presentedPath ?? ""
+            model.notebookPath = pane?.path ?? store?.presentedPath ?? ""
             model.reportPresence()
             model.refreshBacklinks()
             model.reloadRecordings()

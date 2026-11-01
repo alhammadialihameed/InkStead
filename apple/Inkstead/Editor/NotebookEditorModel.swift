@@ -218,6 +218,8 @@ final class NotebookEditorModel {
         self.canvas = canvas
         self.appearance = appearance
         canvas.delegate = self
+        // M9: ink, images and text dragged from the other side.
+        installDropTarget(on: canvas)
         canvas.updateFingerMode()
         canvas.pageView.currentShapeKind = shapeKind
         showCurrentPage()
