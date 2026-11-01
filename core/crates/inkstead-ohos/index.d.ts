@@ -41,6 +41,12 @@ export class InkLibrary {
   setPinned(path: string, pinned: boolean): LibraryItem;
   /** The pinned items, in the order they were pinned. */
   pinnedItems(): LibraryItem[];
+  /** M9: locked notebooks (PAG-25). */
+  notebookAccess(path: string): 'open' | 'authenticate' | 'unlock';
+  grantNotebook(path: string): void;
+  lockNotebook(path: string): Promise<LibraryItem>;
+  removeNotebookLock(path: string): Promise<LibraryItem>;
+  lockNotebooks(): void;
   /** 'page', 'builtin:<id>' or null for the default. Throws for an encrypted notebook. */
   setNotebookCover(path: string, cover: string | null): LibraryItem;
   /** PNG, JPEG or WebP, at most 8 MB; ext may be ''. */
@@ -415,6 +421,8 @@ export interface LibraryItem {
   cover?: string | null;
   /** M9: pinned to the top of its folder and the home screen. */
   pinned?: boolean;
+  /** M9: a locked notebook (PAG-25), encrypted too. */
+  locked?: boolean;
 }
 
 export type SortField = 'name' | 'modified' | 'created' | 'size' | 'kind';
@@ -2515,3 +2523,18 @@ export interface InkLibrary {
   localGraph(path: string, options: GraphOptions): LocalGraph;
 }
 // --- end M9 local graph ---
+
+// M9: the app lock (UI-26), stored by the app on this device.
+export interface AppLock {
+  on: boolean;
+  /** 0, 1, 5 or 15. */
+  afterMinutes: number;
+  quickCapture: boolean;
+}
+export function appLockKey(): string;
+export function appLockAfterChoices(): number[];
+export function appLockParse(json: string | null): AppLock;
+export function appLockJson(lock: AppLock): string;
+export function appLockLocksOnReturn(lock: AppLock, leftAtMs: number | null, nowMs: number): boolean;
+export function appLockCapturesWhileLocked(lock: AppLock): boolean;
+export function appLockHidesInAppSwitcher(lock: AppLock, lockedNotebookOpen: boolean): boolean;

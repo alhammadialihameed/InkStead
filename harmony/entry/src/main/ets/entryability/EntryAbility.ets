@@ -9,6 +9,7 @@ import { AppKeys, Breakpoints } from '../common/Breakpoints';
 import { DeviceSettings } from '../common/DeviceSettings';
 import { CloudAuth } from '../core/CloudAuth';
 import { SyncCenter } from '../core/SyncCenter';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
@@ -33,6 +34,8 @@ export default class EntryAbility extends UIAbility {
     IntentRouter.handle(want);
     // M4: handwriting blocks in Markdown notes (MD-18).
     InkBlockSetup.register(this.context);
+    // M9: with the app lock on, Inkstead starts locked (UI-26).
+    AppLockCenter.start(this.context);
   }
 
   /** The browser comes back with the OAuth redirect (SYN-29) while the app is running. */
@@ -48,6 +51,8 @@ export default class EntryAbility extends UIAbility {
     LibraryLocation.onBackground();
     // After the editors saved: "When you leave Inkstead" locks encrypted notes now (SYN-23).
     EncryptionCenter.onBackground();
+    // M9: the app lock counts the time away (UI-26).
+    AppLockCenter.onBackground();
   }
 
   /**
@@ -57,6 +62,7 @@ export default class EntryAbility extends UIAbility {
   onForeground(): void {
     SyncCenter.onForeground();
     EncryptionCenter.onForeground();
+    AppLockCenter.onForeground();
     // M8: a library in a cloud folder reads what the provider brought, now and every 30 s.
     LibraryLocation.onForeground(this.context);
     AppStorage.setOrCreate<number>(AppKeys.FOREGROUND_AT, Date.now());
@@ -70,6 +76,8 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     windowStage.getMainWindow().then((win: window.Window) => {
+      // M9: the task view hides the window while the app lock is on (UI-26).
+      AppLockCenter.setWindow(win);
       this.storeBreakpoint(win.getWindowProperties().windowRect.width);
       win.on('windowSizeChange', (size: window.Size) => {
         this.storeBreakpoint(size.width);

@@ -3581,6 +3581,34 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     });
   }
 
+  // M9: locked notebooks (PAG-25).
+
+  notebookAccess(path: string): 'open' | 'authenticate' | 'unlock' {
+    return this.vault.access(path);
+  }
+
+  grantNotebook(path: string): void {
+    this.vault.grant(path);
+  }
+
+  lockNotebook(path: string): Promise<LibraryItem> {
+    return this.vault.lockNotebook(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  removeNotebookLock(path: string): Promise<LibraryItem> {
+    return this.vault.removeLock(path).then((item: LibraryItem) => {
+      this.notify('tree');
+      return item;
+    });
+  }
+
+  lockNotebooks(): void {
+    this.vault.lockAll();
+  }
+
   // --- M4 ---
   // Links, whiteboards, stickers, planners and handwriting blocks: the InkLibrary calls of the M4
   // block of index.d.ts.

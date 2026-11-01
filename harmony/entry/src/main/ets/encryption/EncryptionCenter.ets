@@ -48,6 +48,8 @@ export class EncryptionCenter {
   private static last: EncryptionView = new EncryptionView();
   private static then: (() => void) | undefined = undefined;
   private static bio: BiometricUnlock | undefined = undefined;
+  /** M9: the locked notebooks that could open at the last change. */
+  private static openNow: string[] = [];
 
   /** At start: remember the state and run the auto-lock timer while the app is in front. */
   static start(context: common.Context): void {
@@ -109,7 +111,12 @@ export class EncryptionCenter {
    */
   static onChange(): void {
     const now = EncryptionCenter.view();
-    const locked = lockedBetween(EncryptionCenter.last, now);
+    // M9: "Lock now" on a locked notebook also closes its tab, though the library stays unlocked.
+    const lib = EncryptionCenter.lib();
+    const openBefore = EncryptionCenter.openNow;
+    EncryptionCenter.openNow = lib === undefined ? [] : EncryptionCenter.openLocked(lib);
+    const relocked = openBefore.some((p: string) => EncryptionCenter.openNow.indexOf(p) < 0);
+    const locked = lockedBetween(EncryptionCenter.last, now) || relocked;
     EncryptionCenter.last = now;
     bump(ENCRYPTION_VERSION_KEY);
     if (locked) {
@@ -126,9 +133,25 @@ export class EncryptionCenter {
     try {
       if (lib.lockEncryptionIfIdle(inBackground)) {
         EncryptionCenter.onChange();
+      } else if (EncryptionCenter.openLocked(lib).length !== EncryptionCenter.openNow.length) {
+        // M9: a locked notebook wasn't used for the auto-lock time; its tab closes.
+        EncryptionCenter.onChange();
       }
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'encryption: lockEncryptionIfIdle failed: %{public}s', errorText(e));
+    }
+  }
+
+  /** M9: the locked notebooks that may open now. */
+  private static openLocked(lib: InkLibrary): string[] {
+    if (typeof lib.notebookAccess !== 'function') {
+      return [];
+    }
+    try {
+      const locked = lib.encryptionStatus().lockedNotebooks ?? [];
+      return locked.filter((p: string) => `${lib.notebookAccess(p)}`.toLowerCase() === 'open');
+    } catch (e) {
+      return [];
     }
   }
 

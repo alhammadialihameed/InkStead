@@ -275,6 +275,18 @@ export interface InkLibrary {
   lockEncryption(): void;
   /** Call every 30 seconds in the foreground and with true when the app leaves. True when it locked. */
   lockEncryptionIfIdle(inBackground: boolean): boolean;
+
+  // M9: locked notebooks (PAG-25). See docs/formats/encryption.md, "Locked notebooks".
+  /** What has to happen before the item opens: open, authenticate (the system check), unlock (the password). */
+  notebookAccess(path: string): 'open' | 'authenticate' | 'unlock';
+  /** Lets a locked notebook open until it locks again. Fails with `locked:` while locked. */
+  grantNotebook(path: string): void;
+  /** Encrypts the notebook if needed and locks it. Needs the library unlocked. */
+  lockNotebook(path: string): Promise<LibraryItem>;
+  /** Removes the lock and the encryption; the notebook must be granted. */
+  removeNotebookLock(path: string): Promise<LibraryItem>;
+  /** "Lock now": closes every open locked notebook. */
+  lockNotebooks(): void;
   isEncrypted(path: string): boolean;
   /**
    * A Markdown note, a notebook (X.ink, its files get .age) or a folder (with its notes and
@@ -531,6 +543,8 @@ export interface LibraryItem {
   cover?: string | null;
   /** M9: pinned to the top of its folder and the home screen. */
   pinned?: boolean;
+  /** M9: a locked notebook (PAG-25), encrypted too; ask notebookAccess before opening it. */
+  locked?: boolean;
 }
 
 export interface TrashEntry {
@@ -734,7 +748,30 @@ export interface EncryptionStatus {
   encryptedFolders: string[];
   /** Item paths of the encrypted notebooks. */
   encryptedNotebooks?: string[];
+  /** M9: item paths of the locked notebooks. */
+  lockedNotebooks?: string[];
 }
+
+// M9: the app lock (UI-26). The setting is stored by the app on this device; see
+// docs/formats/app-lock.md.
+
+/** afterMinutes: 0, 1, 5 or 15. */
+export interface AppLock {
+  on: boolean;
+  afterMinutes: number;
+  quickCapture: boolean;
+}
+
+/** The key in the app's preferences, `privacy.appLock`. */
+export const appLockKey: () => string;
+export const appLockAfterChoices: () => number[];
+/** Missing or damaged JSON gives the default (off). */
+export const appLockParse: (json: string | null) => AppLock;
+export const appLockJson: (lock: AppLock) => string;
+/** leftAtMs: when the app left the screen, null when it is starting. */
+export const appLockLocksOnReturn: (lock: AppLock, leftAtMs: number | null, nowMs: number) => boolean;
+export const appLockCapturesWhileLocked: (lock: AppLock) => boolean;
+export const appLockHidesInAppSwitcher: (lock: AppLock, lockedNotebookOpen: boolean) => boolean;
 
 /** How strong a password is, 0 to 4; new passwords need at least 2. */
 export const passwordStrength: (password: string) => number;

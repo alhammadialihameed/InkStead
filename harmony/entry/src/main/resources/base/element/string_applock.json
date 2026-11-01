@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "applock_title",
+      "value": "App lock"
+    },
+    {
+      "name": "applock_on",
+      "value": "On"
+    },
+    {
+      "name": "applock_toggle",
+      "value": "Lock Inkstead"
+    },
+    {
+      "name": "applock_footer",
+      "value": "Inkstead asks for your face, fingerprint or lock screen PIN when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook."
+    },
+    {
+      "name": "applock_no_screen_lock",
+      "value": "Set a lock screen PIN for this tablet to use the app lock."
+    },
+    {
+      "name": "applock_immediately",
+      "value": "Immediately"
+    },
+    {
+      "name": "applock_after_footer",
+      "value": "How long Inkstead may be away from the screen before it locks."
+    },
+    {
+      "name": "applock_quick_capture",
+      "value": "Quick capture while locked"
+    },
+    {
+      "name": "applock_quick_capture_footer",
+      "value": "A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock."
+    },
+    {
+      "name": "applock_locked_title",
+      "value": "Inkstead is locked"
+    },
+    {
+      "name": "applock_locked_message",
+      "value": "Unlock with your face, fingerprint or PIN to see your notes."
+    },
+    {
+      "name": "applock_check_app",
+      "value": "Unlock Inkstead"
+    },
+    {
+      "name": "applock_check_turn_on",
+      "value": "Turn on the app lock"
+    },
+    {
+      "name": "applock_check_open",
+      "value": "Open locked notebook"
+    },
+    {
+      "name": "applock_check_remove",
+      "value": "Remove the lock"
+    },
+    {
+      "name": "applock_lock_notebook",
+      "value": "Lock notebook"
+    },
+    {
+      "name": "applock_remove_lock",
+      "value": "Remove lock"
+    },
+    {
+      "name": "applock_lock",
+      "value": "Lock"
+    },
+    {
+      "name": "applock_lock_now",
+      "value": "Lock now"
+    },
+    {
+      "name": "applock_lock_confirm_title",
+      "value": "Lock this notebook?"
+    },
+    {
+      "name": "applock_lock_confirm_text",
+      "value": "It is encrypted, and opening it asks for your face, fingerprint or PIN each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened."
+    },
+    {
+      "name": "applock_remove_confirm_title",
+      "value": "Remove the lock?"
+    },
+    {
+      "name": "applock_remove_confirm_text",
+      "value": "The notebook is stored as plain files again."
+    },
+    {
+      "name": "applock_toast_locked",
+      "value": "Notebook locked"
+    },
+    {
+      "name": "applock_toast_removed",
+      "value": "Lock removed"
+    }
+  ]
+}
