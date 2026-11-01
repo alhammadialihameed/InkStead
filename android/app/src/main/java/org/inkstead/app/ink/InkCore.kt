@@ -271,11 +271,15 @@ interface InkPageHandle {
     fun recognizedText(): String? = null
 
     /**
-     * True when [recognizePage] has a text recognizer to use. False for now: ML Kit is not in the
-     * build, so Android has none yet.
+     * True when [recognizePage] has a text recognizer to use: ML Kit Digital Ink in the Play build.
+     * The F-Droid build has none until the core engine comes (AUD-12).
      */
     val canRecognize: Boolean get() = false
 
-    /** Recognizes the whole page and stores the result, as background recognition does. Off the main thread. */
+    /**
+     * Recognizes the whole page and stores the result, as background recognition does: the text,
+     * or null when there is no handwriting to read. Throws when the recognizer fails. Off the main
+     * thread; it may download the language model first.
+     */
     fun recognizePage(): String? = null
 }

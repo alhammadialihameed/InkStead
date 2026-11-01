@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.recognize
+
+/** A point of a stroke as the core hands it to the recognizer: pt on the page, Unix milliseconds. */
+data class TracePoint(val x: Float, val y: Float, val tMs: Long)
+
+/** A word the recognizer read, with other readings best first and its confidence from 0 to 1. */
+data class ReadWord(val text: String, val alt: List<String>, val conf: Double, val line: Int?)
+
+/**
+ * The platform's handwriting recognizer for the core (AUD-12): it reads strokes with their
+ * timing, and the core picks it, maps the words back to the strokes and stores the result.
+ * Called off the main thread; [read] may block while a language model downloads.
+ */
+interface HandwritingReader {
+    /** Written to the page's `.text.json`, for example `mlkit-digital-ink`. */
+    val id: String
+    val version: String
+
+    /** BCP 47 tags of the languages it can read. */
+    fun languages(): List<String>
+
+    /** Reads [traces] in the first of [langs] it knows. Throws when it can't (no model, engine error). */
+    fun read(traces: List<List<TracePoint>>, langs: List<String>, context: String?): List<ReadWord>
+}
+
+/**
+ * Finds the handwriting recognizer: ML Kit Digital Ink in src/mlkit, which the Play build
+ * compiles and the F-Droid build (`-Pinkstead.fdroid=true`) leaves out, so null there.
+ */
+object HandwritingReaders {
+    internal const val ML_KIT_CLASS = "org.inkstead.app.recognize.MlKitInkReader"
+
+    val platform: HandwritingReader? by lazy { load(ML_KIT_CLASS) }
+
+    internal fun load(className: String): HandwritingReader? =
+        try {
+            Class.forName(className).getField("INSTANCE").get(null) as HandwritingReader
+        } catch (e: ReflectiveOperationException) {
+            null
+        } catch (e: LinkageError) {
+            null
+        } catch (e: RuntimeException) {
+            null
+        }
+
+    /** The languages to read in, in order: the app's languages, then the device's (AUD-12 setting default). */
+    fun preferredLanguages(): List<String> {
+        val app = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+        val device = android.os.LocaleList.getDefault()
+        val tags = (0 until app.size()).mapNotNull { app[it]?.toLanguageTag() } + (0 until device.size()).map { device[it].toLanguageTag() }
+        return tags.distinct().ifEmpty { listOf("en") }
+    }
+}
+
+/**
+ * Splits a page's strokes into lines of writing for recognizers that read one line at a time
+ * (ML Kit Digital Ink): a stroke joins the line whose height takes in its middle, otherwise it
+ * starts a line. Lines come top to bottom, strokes in each line in the order they were written.
+ */
+object InkLines {
+    fun group(traces: List<List<TracePoint>>): List<List<List<TracePoint>>> {
+        class Line(var top: Float, var bottom: Float) { val strokes = ArrayList<List<TracePoint>>() }
+        val lines = ArrayList<Line>()
+        for (t in traces) {
+            if (t.isEmpty()) continue
+            val top = t.minOf { it.y }
+            val bottom = t.maxOf { it.y }
+            val middle = (top + bottom) / 2
+            val line = lines.firstOrNull { middle in it.top..it.bottom } ?: Line(top, bottom).also { lines += it }
+            line.top = minOf(line.top, top)
+            line.bottom = maxOf(line.bottom, bottom)
+            line.strokes += t
+        }
+        return lines.sortedBy { it.top }.map { it.strokes }
+    }
+
+    /** The words of each line's best reading, numbered by line; other readings with as many words give the alternatives. */
+    fun words(readings: List<String>, line: Int, conf: Double): List<ReadWord> {
+        val best = readings.firstOrNull()?.split() ?: return emptyList()
+        val others = readings.drop(1).map { it.split() }.filter { it.size == best.size }
+        return best.mapIndexed { i, w ->
+            ReadWord(text = w, alt = others.map { it[i] }.filter { it != w }.distinct(), conf = conf, line = line)
+        }
+    }
+
+    private fun String.split(): List<String> = trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+}

@@ -25,6 +25,13 @@ val hasCoreBindings: Boolean = providers
         }
     } == true
 
+/**
+ * The F-Droid build (`-Pinkstead.fdroid=true`) carries no Google code: no ML Kit, so no
+ * handwriting recognizer until the core engine comes (AUD-12). The Play build reads handwriting
+ * with ML Kit Digital Ink (src/mlkit).
+ */
+val fdroidBuild: Boolean = providers.gradleProperty("inkstead.fdroid").orNull == "true"
+
 /** A Gradle property as a Java string literal for BuildConfig; "" when it is not set. */
 fun buildConfigString(property: String): String {
     val value = providers.gradleProperty(property).orNull.orEmpty().trim()
@@ -420,6 +427,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativenolockedtitles/kotlin"
             }
+            // MlKitInkReader reads handwriting for the core (HandwritingReaders loads it by name).
+            if (!fdroidBuild) kotlin.directories += "src/mlkit/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }
@@ -478,6 +487,9 @@ dependencies {
     // notification, the lock screen and headset buttons (AUD-05).
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+
+    // Handwriting to text (AUD-12) in the Play build; the F-Droid build leaves it out.
+    if (!fdroidBuild) implementation(libs.mlkit.digital.ink)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
