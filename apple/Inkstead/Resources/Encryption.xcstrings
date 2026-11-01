@@ -1036,25 +1036,25 @@
         }
       }
     },
-    "It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened." : {
+    "It is encrypted, and opening it asks for %@ or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يُشفَّر الدفتر، ويطلب فتحه بصمة الوجه أو رمز الدخول في كل مرة، على أجهزتك الأخرى أيضًا. إذا نسيت كلمة المرور ولم يكن لديك رمز استرداد، فلن يمكن فتحه."
+            "value" : "يُشفَّر الدفتر، ويطلب فتحه %@ أو رمز الدخول في كل مرة، على أجهزتك الأخرى أيضًا. إذا نسيت كلمة المرور ولم يكن لديك رمز استرداد، فلن يمكن فتحه."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened."
+            "value" : "It is encrypted, and opening it asks for %@ or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Het wordt versleuteld, en openen vraagt elke keer om Face ID of je toegangscode, ook op je andere apparaten. Als je het wachtwoord vergeet en geen herstelcode hebt, kan het niet meer worden geopend."
+            "value" : "Het wordt versleuteld, en openen vraagt elke keer om %@ of je toegangscode, ook op je andere apparaten. Als je het wachtwoord vergeet en geen herstelcode hebt, kan het niet meer worden geopend."
           }
         }
       }

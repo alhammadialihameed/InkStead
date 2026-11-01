@@ -299,7 +299,7 @@ private struct EncryptionPrompts: ViewModifier {
     private func confirmMessage(_ action: EncryptionAction) -> String {
         switch action {
         case .lock:
-            EL.tr("It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened.")
+            EL.tr("It is encrypted, and opening it asks for \(BiometricKey.name) or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened.")
         case .removeLock:
             EL.tr("The notebook is stored as plain files again.")
         case .decrypt(let entry) where entry.kind == .folder:

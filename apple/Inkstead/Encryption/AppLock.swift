@@ -29,11 +29,23 @@ enum SystemAuth {
 
     /// Asks for a face, finger or the passcode. False when it was cancelled
     /// or failed.
+    @MainActor private static var current: LAContext?
+
+    @MainActor
     static func check(reason: String) async -> Bool {
         if isFaked { return true }
         let context = LAContext()
         context.localizedCancelTitle = EL.tr("Cancel")
+        current = context
+        defer { if current === context { current = nil } }
         return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true
+    }
+
+    /// Takes away a prompt that is showing, as if it was cancelled.
+    @MainActor
+    static func cancel() {
+        current?.invalidate()
+        current = nil
     }
 }
 
@@ -52,7 +64,9 @@ final class AppLockController {
     /// The blank cover for the app switcher, while Inkstead isn't active.
     private(set) var isShielded = false
     /// A quick note written while locked; the lock screen shows only it.
-    var capture: LibraryEntry?
+    var capture: LibraryEntry? {
+        didSet { if capture != nil { SystemAuth.cancel() } }
+    }
     /// Set by the library: a locked notebook is open in a tab.
     var lockedNotebookOpen = false {
         didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
@@ -112,14 +126,18 @@ final class AppLockController {
     }
 
     func didBecomeActive() {
+        // Coming back from the system's own prompt is no return: asking
+        // again there would loop after a cancel.
+        var locksNow = false
         if let leftAt, AppLockRules.locksOnReturn(value, leftAt: leftAt) {
             isLocked = true
             capture = nil
+            locksNow = true
         }
         leftAt = nil
         isShielded = false
         updateWindows()
-        if isLocked { Task { await unlock() } }
+        if locksNow { Task { await unlock() } }
     }
 
     private func shieldIfNeeded() {
@@ -130,7 +148,7 @@ final class AppLockController {
 
     /// Asks for the face, finger or passcode, and opens the app on success.
     func unlock() async {
-        guard isLocked, !isChecking else { return }
+        guard isLocked, !isChecking, capture == nil else { return }
         isChecking = true
         let ok = await SystemAuth.check(reason: EL.tr("Unlock Inkstead"))
         isChecking = false
