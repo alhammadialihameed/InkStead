@@ -65,4 +65,17 @@
     <string name="collab_share_item_text">It becomes a shared library of its own, on the same sync server. The original goes to the trash of this library.</string>
     <string name="collab_share_item_action">Share</string>
     <string name="collab_people_here">People in this note</string>
+    <!-- Follow, author colors and mounts. -->
+    <string name="collab_follow_menu">People here</string>
+    <string name="collab_follow">Follow %1$s</string>
+    <string name="collab_stop_following">Stop following</string>
+    <string name="collab_following">Following %1$s</string>
+    <string name="collab_followers">%1$s following you</string>
+    <string name="collab_show_authors">Show authors</string>
+    <string name="collab_mount_shared">Shared</string>
+    <string name="collab_mount_not_here">Shared, not on this device</string>
+    <string name="collab_mount_remove">Remove from this folder</string>
+    <string name="collab_mount_in_mine">Show in My library</string>
+    <string name="collab_mount_added">“%1$s” is now in My library</string>
+    <string name="collab_mount_elsewhere">“%1$s” is shared with you on another device. Join it here with an invite.</string>
 </resources>

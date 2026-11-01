@@ -270,6 +270,22 @@ fun LibrariesScreen(repository: InkRepository, actions: CollabActions, onBack: (
                         onClick = { open(lib.path) },
                         tag = "library-${lib.name}",
                     )
+                    // A mount of it in My library, while that is the open one.
+                    if (File(repository.ownLibraryPath).absolutePath == current) {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                val service = runCatching { actions.support.service(repository.library) }.getOrNull()
+                                scope.launch {
+                                    val done = runCatching { withContext(Dispatchers.IO) { service?.addLibraryMount("", lib.id, lib.name) } }
+                                    repository.changed()
+                                    snackbar.showSnackbar(
+                                        done.fold({ context.getString(R.string.collab_mount_added, lib.name) }, { collabError(context, it) }),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.padding(start = Spacing.s4).testTag("mount-library-${lib.name}"),
+                        ) { Text(stringResource(R.string.collab_mount_in_mine)) }
+                    }
                 }
             }
         }

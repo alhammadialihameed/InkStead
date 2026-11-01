@@ -2,7 +2,12 @@
 
 package org.inkstead.app.core
 
+import org.inkstead.app.collab.AuthorSpan
 import org.inkstead.app.collab.CollabService
+import org.inkstead.app.collab.FollowTarget
+import org.inkstead.app.collab.Mount
+import org.inkstead.app.collab.MountKind
+import org.inkstead.app.collab.PageRect
 import org.inkstead.app.collab.CollabSupport
 import org.inkstead.app.collab.CursorRange
 import org.inkstead.app.collab.Invite
@@ -24,6 +29,8 @@ import org.inkstead.core.Invite as FfiInvite
 import org.inkstead.core.InviteJoin as FfiInviteJoin
 import org.inkstead.core.JoinRequest as FfiJoinRequest
 import org.inkstead.core.Member as FfiMember
+import org.inkstead.core.MountKind as FfiMountKind
+import org.inkstead.core.PageRect as FfiPageRect
 import org.inkstead.core.MemberRole as FfiMemberRole
 import org.inkstead.core.PagePoint as FfiPagePoint
 import org.inkstead.core.Peer as FfiPeer
@@ -118,7 +125,67 @@ private class NativeCollabService(private val lib: InkLibrary) : CollabService {
     override fun setPresenceVisible(visible: Boolean) = lib.setPresenceVisible(visible)
 
     override fun peers(): List<Peer> = lib.peers().map { it.toApp() }
+
+    override fun presenceViewport(rect: PageRect?) =
+        lib.presenceViewport(rect?.let { FfiPageRect(x = it.x, y = it.y, width = it.width, height = it.height) })
+
+    override fun presenceScroll(top: Int?) = lib.presenceScroll(top?.coerceAtLeast(0)?.toUInt())
+
+    override fun follow(personId: String) = mapped { lib.follow(personId) }
+
+    override fun unfollow() = lib.unfollow()
+
+    override fun followTarget(): FollowTarget? = lib.followTarget()?.let {
+        FollowTarget(
+            personId = it.personId,
+            name = it.name,
+            color = it.color.toInt(),
+            item = it.item,
+            page = it.page,
+            viewport = it.viewport?.toApp(),
+            top = it.top?.toInt(),
+        )
+    }
+
+    override fun followers(): List<Peer> = lib.followers().map { it.toApp() }
+
+    override fun textAuthors(path: String): List<AuthorSpan> =
+        runCatching { lib.textAuthors(path) }.getOrDefault(emptyList()).map {
+            AuthorSpan(start = it.start.toInt(), end = it.end.toInt(), personId = it.personId, name = it.name, color = it.color.toInt())
+        }
+
+    override fun strokeAuthorColors(pageId: String): Map<String, Int> =
+        runCatching { lib.strokeAuthors(pageId) }.getOrDefault(emptyList()).associate { it.strokeId to it.color.toInt() }
+
+    override fun showAuthors(): Boolean = lib.showAuthors()
+
+    override fun setShowAuthors(show: Boolean) = mapped { lib.setShowAuthors(show) }
+
+    override fun mountsIn(folder: String): List<Mount> =
+        runCatching { lib.mountsIn(folder) }.getOrDefault(emptyList()).map {
+            Mount(
+                id = it.id,
+                parent = it.parent,
+                name = it.name,
+                libraryId = it.libraryId,
+                item = it.item,
+                kind = when (it.kind) {
+                    FfiMountKind.LIBRARY -> MountKind.Library
+                    FfiMountKind.FOLDER -> MountKind.Folder
+                    FfiMountKind.NOTE -> MountKind.Note
+                    FfiMountKind.NOTEBOOK -> MountKind.Notebook
+                },
+            )
+        }
+
+    override fun addLibraryMount(folder: String, libraryId: String, name: String) {
+        mapped { lib.addLibraryMount(folder, libraryId, name) }
+    }
+
+    override fun removeMount(id: String) = mapped { lib.removeMount(id) }
 }
+
+private fun FfiPageRect.toApp() = PageRect(x = x, y = y, width = width, height = height)
 
 /** The core's sentence for a failed call, in the form the sync screens show. */
 private inline fun <T> mapped(block: () -> T): T =
@@ -174,4 +241,7 @@ private fun FfiPeer.toApp() = Peer(
     tool = tool,
     stroke = stroke?.let { LiveStroke(color = it.color.toInt(), width = it.width, points = it.points.toFloatArray()) },
     lastSeenMs = lastSeenMs,
+    viewport = viewport?.toApp(),
+    top = top?.toInt(),
+    following = following,
 )

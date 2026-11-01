@@ -91,6 +91,44 @@ data class Peer(
     val tool: String,
     val stroke: LiveStroke?,
     val lastSeenMs: Long,
+    /** The part of the notebook page on their screen, in page points. */
+    val viewport: PageRect? = null,
+    /** The first visible place of a Markdown note, UTF-16. */
+    val top: Int? = null,
+    /** The person they follow. */
+    val following: String? = null,
+)
+
+/** A rectangle on a notebook page, in page points. */
+data class PageRect(val x: Float, val y: Float, val width: Float, val height: Float)
+
+/** What the person followed shows (Follow). */
+data class FollowTarget(
+    val personId: String,
+    val name: String,
+    val color: Int,
+    val item: String?,
+    val page: String?,
+    val viewport: PageRect?,
+    val top: Int?,
+)
+
+/** A run of a note's text by one person, UTF-16 offsets [start] until [end]. */
+data class AuthorSpan(val start: Int, val end: Int, val personId: String, val name: String, val color: Int)
+
+/** What a mount shows. */
+enum class MountKind { Library, Folder, Note, Notebook }
+
+/** A shared item shown in a folder of this library (docs/collaboration.md 2.1). */
+data class Mount(
+    val id: String,
+    /** The folder it is in, "" for the root. */
+    val parent: String,
+    val name: String,
+    val libraryId: String,
+    /** The item inside the shared library, "" for all of it. */
+    val item: String,
+    val kind: MountKind,
 )
 
 /** A library in the app's folder of shared libraries. */
@@ -178,6 +216,39 @@ interface CollabService {
     fun setPresenceVisible(visible: Boolean)
 
     fun peers(): List<Peer>
+
+    /** The part of the notebook page on screen, in page points. */
+    fun presenceViewport(rect: PageRect?)
+
+    /** The first visible place of the Markdown note on screen, UTF-16. */
+    fun presenceScroll(top: Int?)
+
+    /** Follows a person who is here now; throws for oneself or someone who is not here. */
+    fun follow(personId: String)
+
+    fun unfollow()
+
+    /** Null when following nobody, or when the person left (which ends following). */
+    fun followTarget(): FollowTarget?
+
+    fun followers(): List<Peer>
+
+    fun textAuthors(path: String): List<AuthorSpan>
+
+    /** Stroke id to the color (ARGB) of the person who drew it. */
+    fun strokeAuthorColors(pageId: String): Map<String, Int>
+
+    /** "Show authors" on this device. */
+    fun showAuthors(): Boolean
+
+    fun setShowAuthors(show: Boolean)
+
+    fun mountsIn(folder: String): List<Mount>
+
+    /** Shows a whole shared library, by its id and name, in [folder]. */
+    fun addLibraryMount(folder: String, libraryId: String, name: String)
+
+    fun removeMount(id: String)
 }
 
 /** The collaboration side of the core. */
@@ -237,6 +308,9 @@ interface PenPresence {
 
     fun strokeEnd()
 }
+
+/** A page-to-view transform without Android types, for [CollabText]. */
+data class ViewTransformLike(val scale: Float, val offsetX: Float, val offsetY: Float)
 
 /** Pure helpers for the collaboration screens and overlays. */
 object CollabText {
@@ -348,6 +422,45 @@ object CollabText {
         member.role == MemberRole.Owner -> emptyList()
         else -> MemberRole.INVITABLE
     }
+
+    /** The part of the page on a view of [viewW] by [viewH] pixels under [t], in page points. */
+    fun viewportOf(t: ViewTransformLike, viewW: Float, viewH: Float): PageRect? {
+        if (t.scale <= 0f || viewW <= 0f || viewH <= 0f) return null
+        return PageRect(-t.offsetX / t.scale, -t.offsetY / t.scale, viewW / t.scale, viewH / t.scale)
+    }
+
+    /**
+     * The scale and offsets that show [rect] in a view of [viewW] by [viewH] pixels: the whole
+     * rect fits, centred, as on the other person's screen.
+     */
+    fun transformFor(rect: PageRect, viewW: Float, viewH: Float): ViewTransformLike? {
+        if (rect.width <= 0f || rect.height <= 0f || viewW <= 0f || viewH <= 0f) return null
+        val scale = minOf(viewW / rect.width, viewH / rect.height)
+        val cx = rect.x + rect.width / 2f
+        val cy = rect.y + rect.height / 2f
+        return ViewTransformLike(scale, viewW / 2f - cx * scale, viewH / 2f - cy * scale)
+    }
+
+    /**
+     * True when the view moved away from where following put it: the person scrolled or zoomed
+     * by hand, which ends following. Small differences (clamping at the page edge) don't count.
+     */
+    fun movedByHand(applied: ViewTransformLike?, now: ViewTransformLike, slackPx: Float): Boolean {
+        if (applied == null) return false
+        val zoomed = kotlin.math.abs(now.scale - applied.scale) > applied.scale * 0.02f
+        return zoomed || kotlin.math.abs(now.offsetX - applied.offsetX) > slackPx || kotlin.math.abs(now.offsetY - applied.offsetY) > slackPx
+    }
+
+    /** "Sara, Rami" for the "following you" line. */
+    fun names(peers: List<Peer>): String = peers.joinToString(", ") { it.name }
+
+    /** Author runs within a text of [length]: clamped, empty ones dropped. */
+    fun clampSpans(spans: List<AuthorSpan>, length: Int): List<AuthorSpan> =
+        spans.mapNotNull { s ->
+            val a = s.start.coerceIn(0, length)
+            val b = s.end.coerceIn(0, length)
+            if (b > a) s.copy(start = a, end = b) else null
+        }
 
     /** Whether [mine] may remove [member]. */
     fun canRemove(member: Member, mine: MemberRole?): Boolean =

@@ -126,4 +126,38 @@ class CollabTextTest {
         assertTrue(MemberRole.Admin.canManage)
         assertFalse(MemberRole.Reader.canWrite)
     }
+
+    @Test
+    fun theViewportIsWhatTheViewShows() {
+        val t = ViewTransformLike(scale = 2f, offsetX = -100f, offsetY = -400f)
+        assertEquals(PageRect(50f, 200f, 400f, 300f), CollabText.viewportOf(t, 800f, 600f))
+        assertNull(CollabText.viewportOf(t, 0f, 600f))
+    }
+
+    @Test
+    fun followingFitsTheLeadersPartOfThePage() {
+        // Their view is 400 by 300 page points; this one is 800 by 1200 pixels.
+        val t = CollabText.transformFor(PageRect(50f, 200f, 400f, 300f), 800f, 1200f)!!
+        assertEquals(2f, t.scale)
+        // Centred: the middle of their part is the middle of this view.
+        assertEquals(400f, 250f * t.scale + t.offsetX, 0.01f)
+        assertEquals(600f, 350f * t.scale + t.offsetY, 0.01f)
+        assertNull(CollabText.transformFor(PageRect(0f, 0f, 0f, 10f), 800f, 600f))
+    }
+
+    @Test
+    fun movingByHandEndsFollowing() {
+        val applied = ViewTransformLike(2f, -100f, -400f)
+        assertFalse(CollabText.movedByHand(null, applied, 24f))
+        assertFalse("clamped at the edge", CollabText.movedByHand(applied, applied.copy(offsetY = -410f), 24f))
+        assertTrue(CollabText.movedByHand(applied, applied.copy(offsetY = -600f), 24f))
+        assertTrue(CollabText.movedByHand(applied, applied.copy(scale = 2.5f), 24f))
+    }
+
+    @Test
+    fun authorSpansStayInTheText() {
+        val spans = listOf(AuthorSpan(0, 5, "a", "Ali", 1), AuthorSpan(5, 20, "s", "Sara", 2), AuthorSpan(30, 40, "a", "Ali", 1))
+        assertEquals(listOf(AuthorSpan(0, 5, "a", "Ali", 1), AuthorSpan(5, 12, "s", "Sara", 2)), CollabText.clampSpans(spans, 12))
+        assertEquals("Ali, Sara", CollabText.names(listOf(peer("a", "Ali", null), peer("s", "Sara", null))))
+    }
 }

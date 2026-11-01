@@ -133,6 +133,7 @@ import org.inkstead.app.workspace.noteDropTarget
 import org.inkstead.app.tasks.ChecklistView
 import org.inkstead.app.tasks.isChecklist
 import org.inkstead.app.slides.SlidesPdf
+import org.inkstead.app.collab.authorTint
 import org.inkstead.app.collab.peerCursors
 
 /** Where the editor sends the user. */
@@ -258,7 +259,48 @@ private fun NoteEditor(
     LaunchedEffect(collab, value.selection) {
         runCatching { collab?.presenceCursor(org.inkstead.app.collab.CursorRange(value.selection.start, value.selection.end)) }
     }
-    val peersHere = org.inkstead.app.collab.CollabText.peersOn(org.inkstead.app.collab.rememberPeers(repository, collab), path)
+    val allPeers = org.inkstead.app.collab.rememberPeers(repository, collab)
+    val peersHere = org.inkstead.app.collab.CollabText.peersOn(allPeers, path)
+    // M8: Follow and "Show authors" (SYN-26).
+    val collabState = org.inkstead.app.collab.rememberCollabViewState(repository, collab)
+    val noteScroll = rememberScrollState()
+    var authorSpans by remember { mutableStateOf(emptyList<org.inkstead.app.collab.AuthorSpan>()) }
+    LaunchedEffect(collab, collabState.showAuthors, repository.revision, value.text.length) {
+        if (collab == null || !collabState.showAuthors) {
+            authorSpans = emptyList()
+            return@LaunchedEffect
+        }
+        // Who wrote what is read once typing rests.
+        delay(800)
+        authorSpans = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.textAuthors(path) }
+    }
+    // The first visible place goes to people who follow; following someone scrolls to theirs.
+    var followScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(noteScroll.value) {
+        if (followScrolling) return@LaunchedEffect
+        val layout = textLayout ?: return@LaunchedEffect
+        val top = runCatching { layout.getOffsetForPosition(androidx.compose.ui.geometry.Offset(0f, noteScroll.value.toFloat())) }.getOrNull()
+        runCatching { collab?.presenceScroll(top) }
+    }
+    LaunchedEffect(noteScroll.isScrollInProgress) {
+        if (noteScroll.isScrollInProgress && !followScrolling && collabState.followTarget != null) collabState.unfollow()
+    }
+    LaunchedEffect(collabState.followTarget?.top, collabState.followTarget?.item) {
+        val target = collabState.followTarget ?: return@LaunchedEffect
+        if (target.item != path) {
+            target.item?.let { navigation.onOpenPath(it, null) }
+            return@LaunchedEffect
+        }
+        val top = target.top ?: return@LaunchedEffect
+        val layout = textLayout ?: return@LaunchedEffect
+        val y = runCatching { layout.getLineTop(layout.getLineForOffset(top.coerceIn(0, layout.layoutInput.text.length))) }.getOrNull() ?: return@LaunchedEffect
+        followScrolling = true
+        try {
+            noteScroll.animateScrollTo(y.toInt())
+        } finally {
+            followScrolling = false
+        }
+    }
 
     // A reminder typed or changed in the text (`(@2026-10-27 09:00)`) is scheduled once the note
     // has saved; only the picker used to schedule, so typed reminders waited for the next restart.
@@ -553,7 +595,7 @@ private fun NoteEditor(
                 },
             )
             HorizontalDivider(color = ink.outline)
-            org.inkstead.app.collab.PeerAvatars(peersHere, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
+            org.inkstead.app.collab.CollabBar(collab, peersHere, allPeers, collabState, Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2))
             dailyDate?.let { date -> DailyNoteHeader(repository, path, date) { navigation.onOpenPath(it, null) } }
             Row(Modifier.weight(1f)) {
                 if (wide && outlineOpen) {
@@ -617,7 +659,7 @@ private fun NoteEditor(
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
-                                .verticalScroll(rememberScrollState(), overscrollEffect = null),
+                                .verticalScroll(noteScroll, overscrollEffect = null),
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             if (view == NoteView.Live && blocks.isNotEmpty()) {
@@ -642,7 +684,7 @@ private fun NoteEditor(
                                 val transformation = MarkdownTransformation(styled, formulas)
                                 // Other people's cursors sit on the laid-out text, so their offsets go through
                                 // the same mapping as the field's (inline formulas take less room).
-                                val withCursors = peersHere.any { it.cursor != null }
+                                val withCursors = peersHere.any { it.cursor != null } || authorSpans.isNotEmpty()
                                 val mapping = remember(transformation, value.text, withCursors) {
                                     if (!withCursors) {
                                         androidx.compose.ui.text.input.OffsetMapping.Identity
@@ -661,6 +703,7 @@ private fun NoteEditor(
                                     Box(
                                         Modifier
                                             .inlineFormulas(formulas) { textLayout }
+                                            .authorTint(if (collabState.showAuthors) authorSpans else emptyList(), value.text.length, mapping) { textLayout }
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {
                                         if (value.text.isEmpty()) {
