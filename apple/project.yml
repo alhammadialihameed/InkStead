@@ -85,6 +85,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app
         PRODUCT_NAME: Inkstead
         TARGETED_DEVICE_FAMILY: "1,2"
+        # M9: on Apple silicon Macs the iPad app runs as "Designed for iPad" (the
+        # same binary, from the Mac App Store). Not Mac Catalyst: that would be a
+        # second build with its own UIKit differences. README.md, "Mac".
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
         # Holds only CFBundleLocalizations; the other keys are generated below.
         INFOPLIST_FILE: Inkstead/Info.plist
@@ -145,6 +150,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.inkstead.app.widgets
         PRODUCT_NAME: InksteadWidgets
         TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: InksteadWidgets/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Inkstead
