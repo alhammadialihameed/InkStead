@@ -5,6 +5,11 @@
       "$value": "44px",
       "$description": "Minimum touch target for anything tappable."
     },
+    "hit-target-eink": {
+      "$type": "dimension",
+      "$value": "56px",
+      "$description": "Minimum touch target in e-ink mode, where a pen or finger lands less precisely on a slow screen."
+    },
     "tool-button": {
       "$type": "dimension",
       "$value": "44px",

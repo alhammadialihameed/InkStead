@@ -189,10 +189,10 @@ enum Tokens {
         surface: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceRaised: SwiftUI.Color(hex: 0xFFFFFF),
         surfaceSunken: SwiftUI.Color(hex: 0xD0D0D0),
-        outline: SwiftUI.Color(hex: 0x8C8C8C),
+        outline: SwiftUI.Color(hex: 0x000000),
         outlineStrong: SwiftUI.Color(hex: 0x000000),
         onSurface: SwiftUI.Color(hex: 0x000000),
-        onSurfaceMuted: SwiftUI.Color(hex: 0x4A4A4A),
+        onSurfaceMuted: SwiftUI.Color(hex: 0x000000),
         accent: SwiftUI.Color(hex: 0x000000),
         onAccent: SwiftUI.Color(hex: 0xFFFFFF),
         accentContainer: SwiftUI.Color(hex: 0xD0D0D0),
@@ -276,6 +276,7 @@ enum Tokens {
 
     enum Size {
         static let hitTarget: CGFloat = 44
+        static let hitTargetEink: CGFloat = 56
         static let toolButton: CGFloat = 44
         static let toolbarHeight: CGFloat = 56
         static let tabHeight: CGFloat = 40

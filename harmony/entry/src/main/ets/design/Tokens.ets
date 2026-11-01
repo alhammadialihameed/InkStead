@@ -190,10 +190,10 @@ export const eink: ThemeColors = {
   surface: '#FFFFFF',
   surfaceRaised: '#FFFFFF',
   surfaceSunken: '#D0D0D0',
-  outline: '#8C8C8C',
+  outline: '#000000',
   outlineStrong: '#000000',
   onSurface: '#000000',
-  onSurfaceMuted: '#4A4A4A',
+  onSurfaceMuted: '#000000',
   accent: '#000000',
   onAccent: '#FFFFFF',
   accentContainer: '#D0D0D0',
@@ -278,6 +278,7 @@ export class Radius {
 
 export class Size {
   static readonly hitTarget: number = 44;
+  static readonly hitTargetEink: number = 56;
   static readonly toolButton: number = 44;
   static readonly toolbarHeight: number = 56;
   static readonly tabHeight: number = 40;
