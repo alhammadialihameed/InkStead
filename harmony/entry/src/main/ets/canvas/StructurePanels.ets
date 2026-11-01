@@ -52,6 +52,8 @@ export struct SidebarTabs {
       .textAlign(TextAlign.Center)
       .layoutWeight(1)
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.s)
       .backgroundColor(this.selected === id ? this.c().surfaceRaised : Color.Transparent)
       .id(`sidebar-${id}`)
@@ -371,6 +373,8 @@ export struct OutlinePanel {
         }
         .width(32)
         .height(32)
+        // A 48 vp touch target around the smaller visual (design/accessibility.md).
+        .responseRegion({ x: -8, y: -8, width: 48, height: 48 })
         .backgroundColor(Color.Transparent)
         .onClick(() => this.toggle(row.item.id))
       } else {

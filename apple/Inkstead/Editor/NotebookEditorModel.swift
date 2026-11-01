@@ -245,6 +245,7 @@ final class NotebookEditorModel {
         if let canvas, let appearance {
             canvas.show(page: info, strokes: strokes, appearance: appearance, content: content)
             canvas.updateFingerMode()
+            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: page?.recognizedText())
         }
     }
 
@@ -554,6 +555,7 @@ final class NotebookEditorModel {
                 DispatchQueue.main.async {
                     if let pageID { self?.thumbnails.invalidate(pageID) }
                     try? self?.reloadPages()
+                    Announcer.saved()
                 }
             } catch {
                 DispatchQueue.main.async { self?.report(error) }

@@ -173,7 +173,6 @@
     <string name="tool_eraser">ممحاة</string>
     <string name="tool_lasso">أداة التحديد الحر</string>
     <string name="pen_type_fountain">حبر سائل</string>
-    <string name="color_swatch">اللون %1$s</string>
     <string name="more_colors">مزيد من الألوان وإعدادات القلم</string>
     <string name="pen_box">علبة الأقلام</string>
     <string name="pen_box_hint">اضغط على قلم لاستخدامه</string>

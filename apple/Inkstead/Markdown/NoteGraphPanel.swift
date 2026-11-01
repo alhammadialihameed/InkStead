@@ -303,7 +303,7 @@ struct NoteGraphPanel: View {
                     Text(verbatim: node.title)
                         .font(node.depth == 0 ? .caption.weight(.semibold) : .caption2)
                         .foregroundStyle(node.kind == .missing ? colors.onSurfaceMuted : colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                         .frame(maxWidth: 140)
                         .fixedSize()
                 }

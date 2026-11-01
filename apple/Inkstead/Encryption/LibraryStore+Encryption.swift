@@ -112,6 +112,7 @@ extension LibraryStore {
 
     func lockEncryptionNow() {
         try? backend?.lockEncryption()
+        Announcer.say(AL.tr("Encrypted notes locked"), important: true)
     }
 
     /// "Encrypt…" in the item menu.
@@ -190,6 +191,7 @@ extension LibraryStore {
     /// "Lock now" in a locked notebook: it closes, and asks again next time.
     func lockNotebooksNow() {
         try? backend?.lockNotebooks()
+        Announcer.say(AL.tr("Notebook locked"), important: true)
     }
 
     /// Goes on with what waited for a password.

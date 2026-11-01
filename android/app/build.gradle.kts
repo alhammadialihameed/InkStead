@@ -360,7 +360,12 @@ android {
             // NativeSpeech adapts the M5 speech API (SpeechBridge loads it by name).
             if (hasSpeechBindings) kotlin.directories += "src/nativespeech/kotlin"
             // NativeSourceSearch and NativeMath adapt the M5 search and math API (SearchMathBridge).
-            if (hasSearchMathBindings) kotlin.directories += "src/nativesearch/kotlin"
+            if (hasSearchMathBindings) {
+                kotlin.directories += "src/nativesearch/kotlin"
+            } else if (hasCoreBindings) {
+                // Older bindings: no recognized handwriting for the page description (UI-20).
+                kotlin.directories += "src/nativenosearch/kotlin"
+            }
             // NativeAi adapts the M5 AI API (AiBridge loads it by name).
             if (hasAiBindings) kotlin.directories += "src/nativeai/kotlin"
             // NativeBackup adapts the M8 backup API (BackupBridge loads it by name).

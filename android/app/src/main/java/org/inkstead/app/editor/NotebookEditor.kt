@@ -119,6 +119,10 @@ fun NotebookEditorScreen(
     val context = LocalContext.current
     val ink = LocalInkColors.current
     var state by remember(controller) { mutableStateOf(controller.state) }
+    // TalkBack hears "Saved" after an autosave, at most once a minute (UI-20).
+    val view = androidx.compose.ui.platform.LocalView.current
+    val saves = state.savedVersions.values.sum()
+    LaunchedEffect(saves) { if (saves > 0) org.inkstead.app.a11y.Announcer.saved(view) }
     var penBoxOpen by remember { mutableStateOf(false) }
     var panelOpen by remember { mutableStateOf(false) }
     var paper by remember { mutableStateOf<PaperRequest?>(null) }
@@ -348,6 +352,7 @@ fun NotebookEditorScreen(
                                 close()
                                 controller.saveAll()
                                 encryption.launch { lockNotebooksNow() }
+                                org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_notebook_locked))
                             },
                             modifier = Modifier.testTag("lockNow"),
                         )

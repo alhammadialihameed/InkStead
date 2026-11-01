@@ -190,6 +190,7 @@ private class DocInkPage(private val inner: InkPageHandle, private val size: () 
     override fun canRedo(): Boolean = inner.canRedo()
     override fun takeRemoteChange(): PageChange = inner.takeRemoteChange()
     override fun save() = inner.save()
+    override fun recognizedText(): String? = inner.recognizedText()
 }
 
 /** Extra margin sizes (DOC-05). */

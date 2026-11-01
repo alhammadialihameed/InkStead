@@ -194,6 +194,8 @@ export struct NoteGraphView {
             .borderRadius(Radius.s)
             .width(40)
             .height(32)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: -4, y: -8, width: 48, height: 48 })
             .margin({ right: 2 })
             .onClick(() => {
               const next = this.copyOptions();

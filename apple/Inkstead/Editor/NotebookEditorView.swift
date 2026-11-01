@@ -398,10 +398,13 @@ private struct EditorTitleBar: View {
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityIdentifier("editor.pageNumber")
+                // The bar doesn't grow: a long title ends in "…", and
+                // VoiceOver reads it whole.
                 Text(model.title)
                     .font(.reading(.headline))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
+                    .accessibilityIdentifier("editor.title")
             }
             .padding(.leading, Tokens.Spacing.s1)
             .layoutPriority(1)

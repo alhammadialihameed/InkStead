@@ -26,6 +26,7 @@ import {
   WIDTHS_PT,
   widthStep
 } from './PenState';
+import { colorLabel } from '../common/Accessibility';
 
 /** E-ink mode draws the tray without a shadow. */
 const NO_SHADOW: ShadowOptions = { radius: 0 };
@@ -201,6 +202,7 @@ export struct ToolTray {
     }
     .width(this.compact ? Size.swatch + 4 : Size.hitTarget)
     .height(Size.hitTarget)
+    .accessibilityText(colorLabel(getContext(this), color))
     .onClick(() => this.onColor(coreColor(color)))
   }
 
@@ -292,6 +294,8 @@ export struct PenBox {
             .fontColor(this.tool === t ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
             .height(36)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
             .borderRadius(Radius.full)
             .backgroundColor(this.tool === t ? this.c().accentContainer : this.c().surfaceRaised)
             .border({ width: 1, color: this.tool === t ? this.c().accentContainer : this.c().outline })
@@ -312,6 +316,8 @@ export struct PenBox {
               .fontColor(this.lineStyle === st ? this.c().onAccentContainer : this.c().onSurface)
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(32)
+              // A 48 vp touch target around the smaller visual (design/accessibility.md).
+              .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
               .borderRadius(Radius.full)
               .backgroundColor(this.lineStyle === st ? this.c().accentContainer : this.c().surface)
               .border({ width: 1, color: this.lineStyle === st ? this.c().accentContainer : this.c().outline })
@@ -344,6 +350,7 @@ export struct PenBox {
           }
           .width(Size.hitTarget)
           .height(Size.hitTarget)
+          .accessibilityText(colorLabel(getContext(this), color))
           .onClick(() => this.onColor(coreColor(color)))
         }, (color: string) => color)
       }
@@ -536,6 +543,8 @@ export struct EraserPanel {
       .fontColor(this.kindOn(kind) ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.kindOn(kind) ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.kindOn(kind) ? this.c().accentContainer : this.c().outline })
@@ -580,6 +589,8 @@ export struct EraserPanel {
       .fontColor(this.partial === partial ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(36)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.partial === partial ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.partial === partial ? this.c().accentContainer : this.c().outline })

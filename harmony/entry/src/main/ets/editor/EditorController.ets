@@ -51,6 +51,9 @@ export class EditorController implements InkHost {
   };
   onError: (message: string) => void = () => {
   };
+  /** A page was saved; the screen reader hears "Saved" (UI-20). */
+  onSaved: () => void = () => {
+  };
 
   private library: InkLibrary;
   private thumbDir: string;
@@ -395,6 +398,7 @@ export class EditorController implements InkHost {
       this.reloadPages();
       this.bumpThumb(id);
       this.onStateChanged();
+      this.onSaved();
     } catch (e) {
       this.fail('save page', e as Error);
     }

@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import org.inkstead.app.a11y.PageDescription
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
 import android.view.HapticFeedbackConstants
@@ -217,7 +218,6 @@ class InkSurfaceView(
     init {
         holder.addCallback(this)
         isFocusable = true
-        contentDescription = "Page"
     }
 
     fun bind(controller: EditorController?) {
@@ -471,11 +471,37 @@ class InkSurfaceView(
         // Remote changes come through here, also the arrival of a picture's file.
         val retry = images?.retryMissing() == true
         rebuildDry(force = retry)
+        describe()
     }
 
     private fun onStateChanged() {
         // The selection box is part of the dry layer.
         rebuildDry(force = true)
+        describe()
+    }
+
+    // The page for TalkBack (UI-20): its number, and the handwriting the core recognized.
+    private var describedFor: Pair<String, Int>? = null
+    private var recognizedText: String? = null
+
+    private fun describe() {
+        val c = controller ?: return
+        val state = c.state
+        val page = state.currentPage
+        // Read again when the page changes or was saved, not on every stroke.
+        val key = page.id to (state.savedVersions[page.id] ?: 0)
+        if (key != describedFor) {
+            describedFor = key
+            recognizedText = runCatching { c.pageHandle.recognizedText() }.getOrNull()
+        }
+        val label = PageDescription.label(context, state.currentIndex + 1, state.pages.size)
+        val what = PageDescription.state(context, c.scene.size, recognizedText)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            contentDescription = label
+            stateDescription = what
+        } else {
+            contentDescription = "$label, $what"
+        }
     }
 
     private fun rebuildDry(force: Boolean) {

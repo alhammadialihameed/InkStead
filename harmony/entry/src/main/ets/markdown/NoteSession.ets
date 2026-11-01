@@ -136,6 +136,10 @@ export class NoteSession {
     this.title = title;
   }
 
+  /** After each save, for the screen reader's "Saved" (UI-20). */
+  onSaved: () => void = () => {
+  };
+
   saveNow(): void {
     clearTimeout(this.saveTimer);
     const note = this.note;
@@ -146,6 +150,7 @@ export class NoteSession {
       note.save();
       this.dirty = false;
       bumpLibrary();
+      this.onSaved();
     } catch (e) {
       hilog.error(0x0000, 'Inkstead', 'note save failed: %{public}s', errorText(e));
     }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- What TalkBack hears beyond the control labels (UI-20, design/accessibility.md). -->
+<resources>
+    <string name="a11y_page_of">Page %1$d of %2$d</string>
+    <string name="a11y_page">Page %1$d</string>
+    <string name="a11y_page_empty">Empty page</string>
+    <plurals name="a11y_strokes">
+        <item quantity="one">%d stroke</item>
+        <item quantity="other">%d strokes</item>
+    </plurals>
+    <string name="a11y_page_handwriting">%1$s. Handwriting: %2$s</string>
+    <string name="a11y_saved">Saved</string>
+    <string name="a11y_notebook_locked">Notebook locked</string>
+    <string name="a11y_encryption_locked">Encrypted notes locked</string>
+    <string name="a11y_app_locked">Inkstead is locked</string>
+    <string name="a11y_sync_up_to_date">Sync: up to date</string>
+    <string name="a11y_sync_offline">Sync: offline</string>
+    <string name="a11y_sync_attention">Sync needs attention</string>
+    <string name="a11y_sync_attention_detail">Sync needs attention: %1$s</string>
+    <string name="a11y_color_black">Black</string>
+    <string name="a11y_color_gray">Gray</string>
+    <string name="a11y_color_blue">Blue</string>
+    <string name="a11y_color_light_blue">Light blue</string>
+    <string name="a11y_color_red">Red</string>
+    <string name="a11y_color_pink">Pink</string>
+    <string name="a11y_color_green">Green</string>
+    <string name="a11y_color_olive">Olive</string>
+    <string name="a11y_color_orange">Orange</string>
+    <string name="a11y_color_brown">Brown</string>
+    <string name="a11y_color_purple">Purple</string>
+    <string name="a11y_color_white">White</string>
+    <string name="a11y_color_yellow">Yellow</string>
+    <string name="a11y_color_light_green">Light green</string>
+    <string name="a11y_color_light_pink">Light pink</string>
+</resources>

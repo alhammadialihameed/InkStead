@@ -1,0 +1,17 @@
+{
+  "plural": [
+    {
+      "name": "a11y_strokes",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d stroke"
+        },
+        {
+          "quantity": "other",
+          "value": "%d strokes"
+        }
+      ]
+    }
+  ]
+}

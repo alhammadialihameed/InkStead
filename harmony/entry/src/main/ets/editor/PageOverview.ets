@@ -336,6 +336,8 @@ export struct PaperSheet {
       .fontColor(this.atEnd === atEnd ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(36)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -6, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.atEnd === atEnd ? this.c().accentContainer : this.c().surfaceRaised)
       .border({ width: 1, color: this.atEnd === atEnd ? this.c().accentContainer : this.c().outline })

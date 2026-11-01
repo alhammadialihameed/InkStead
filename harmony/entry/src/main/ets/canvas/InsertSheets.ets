@@ -145,6 +145,8 @@ export struct StickerSheet {
               .fontColor(this.pack === p.id ? this.c().onAccentContainer : this.c().onSurface)
               .padding({ left: Spacing.s3, right: Spacing.s3 })
               .height(32)
+              // A 48 vp touch target around the smaller visual (design/accessibility.md).
+              .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
               .borderRadius(Radius.full)
               .backgroundColor(this.pack === p.id ? this.c().accentContainer : this.c().surface)
               .border({ width: 1, color: this.c().outline })
@@ -273,6 +275,8 @@ export struct LinkSheet {
                 .fontColor(this.c().onSurface)
                 .padding({ left: Spacing.s3, right: Spacing.s3 })
                 .height(32)
+                // A 48 vp touch target around the smaller visual (design/accessibility.md).
+                .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
                 .borderRadius(Radius.full)
                 .backgroundColor(this.c().surface)
                 .border({ width: 1, color: this.c().outline })
@@ -372,6 +376,8 @@ export struct PdfExportSheet {
             .fontColor(this.chosen.indexOf(l.id) >= 0 ? this.c().onAccentContainer : this.c().onSurface)
             .padding({ left: Spacing.s3, right: Spacing.s3 })
             .height(32)
+            // A 48 vp touch target around the smaller visual (design/accessibility.md).
+            .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
             .borderRadius(Radius.full)
             .backgroundColor(this.chosen.indexOf(l.id) >= 0 ? this.c().accentContainer : this.c().surface)
             .border({ width: 1, color: this.c().outline })
@@ -415,6 +421,8 @@ export struct PdfExportSheet {
       .fontColor(this.allPages === all ? this.c().onAccentContainer : this.c().onSurface)
       .padding({ left: Spacing.s3, right: Spacing.s3 })
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .borderRadius(Radius.full)
       .backgroundColor(this.allPages === all ? this.c().accentContainer : this.c().surface)
       .border({ width: 1, color: this.c().outline })

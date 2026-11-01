@@ -96,6 +96,12 @@ class RealTokens(unittest.TestCase):
         self.assertIn("const val medium: Int = 200", self.files[g.KOTLIN_OUT])
         self.assertIn("static readonly s4: number = 16;", self.files[g.ARKTS_OUT])
 
+    def test_touch_target_is_each_platforms_own(self):
+        # 44pt on iPad, 48dp on Android, 48vp on HarmonyOS (design/accessibility.md).
+        self.assertIn("static let hitTarget: CGFloat = 44", self.files[g.SWIFT_OUT])
+        self.assertIn("val hitTarget = 48.dp", self.files[g.KOTLIN_OUT])
+        self.assertIn("static readonly hitTarget: number = 48;", self.files[g.ARKTS_OUT])
+
     def test_output_is_deterministic(self):
         self.assertEqual(self.files, g.generate(g.ROOT))
 
@@ -156,6 +162,16 @@ class CheckMode(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("color.paper.json", text)
         self.assertIn("lasso", text)
+
+    def test_unknown_platform_is_an_error(self):
+        path = self.tmp / g.TOKENS_DIR / "size.json"
+        data = json.loads(path.read_text())
+        data["size"]["swatch"]["$extensions"] = {g.PLATFORM_KEY: {"windows": "30px"}}
+        path.write_text(json.dumps(data))
+
+        code, text = self.run_main("--check")
+        self.assertEqual(code, 2)
+        self.assertIn("windows", text)
 
     def test_unknown_theme_file_is_an_error(self):
         shutil.copy(self.tmp / g.TOKENS_DIR / "color.light.json",

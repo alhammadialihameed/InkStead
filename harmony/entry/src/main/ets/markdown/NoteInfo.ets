@@ -92,6 +92,8 @@ export struct NoteInfo {
       .backgroundColor(this.tab === value ? this.c().accentContainer : this.c().surfaceRaised)
       .borderRadius(Radius.s)
       .height(32)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: 0, y: -8, width: '100%', height: 48 })
       .layoutWeight(1)
       .onClick(() => this.onTab(value))
       .id(`infoTab-${value}`)

@@ -171,8 +171,11 @@ fun MarkdownEditorScreen(
         return
     }
     val (session, saver) = opened
+    val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(session) {
+        session.onSaved = { view.post { org.inkstead.app.a11y.Announcer.saved(view) } }
         onDispose {
+            session.onSaved = {}
             saver.shutdown()
             // Closing the note saves a version when it changed (ORG-12).
             HistoryBridge.checkpointLater(repository.library, session.path)

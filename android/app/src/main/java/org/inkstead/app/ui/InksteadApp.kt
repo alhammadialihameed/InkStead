@@ -290,6 +290,8 @@ private fun AppFrameBody(
         onDispose { settings.syncWriter = null }
     }
     val syncOn = repository.syncStatus.isOn
+    // TalkBack hears when sync goes offline, needs attention, or recovers (UI-20).
+    org.inkstead.app.a11y.SyncAnnouncements(repository.syncStatus)
     LaunchedEffect(repository.settingsRevision, syncOn) {
         if (!syncOn) return@LaunchedEffect
         val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY)

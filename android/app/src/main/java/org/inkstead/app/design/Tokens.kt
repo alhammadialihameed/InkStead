@@ -282,9 +282,9 @@ object InkTokens {
     }
 
     object Size {
-        val hitTarget = 44.dp
+        val hitTarget = 48.dp
         val hitTargetEink = 56.dp
-        val toolButton = 44.dp
+        val toolButton = 48.dp
         val toolbarHeight = 56.dp
         val tabHeight = 40.dp
         val swatch = 28.dp

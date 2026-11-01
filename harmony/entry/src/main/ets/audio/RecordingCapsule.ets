@@ -84,6 +84,8 @@ export struct RecordingCapsule {
     }
     .width(36)
     .height(36)
+    // A 48 vp touch target around the smaller visual (design/accessibility.md).
+    .responseRegion({ x: -6, y: -6, width: 48, height: 48 })
     .backgroundColor(Color.Transparent)
     .accessibilityText(label)
     .id(`capsule-${id}`)

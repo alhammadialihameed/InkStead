@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="a11y_page_of">Pagina %1$d van %2$d</string>
+    <string name="a11y_page">Pagina %1$d</string>
+    <string name="a11y_page_empty">Lege pagina</string>
+    <plurals name="a11y_strokes">
+        <item quantity="one">%d streek</item>
+        <item quantity="other">%d streken</item>
+    </plurals>
+    <string name="a11y_page_handwriting">%1$s. Handschrift: %2$s</string>
+    <string name="a11y_saved">Bewaard</string>
+    <string name="a11y_notebook_locked">Notitieboek vergrendeld</string>
+    <string name="a11y_encryption_locked">Versleutelde notities vergrendeld</string>
+    <string name="a11y_app_locked">Inkstead is vergrendeld</string>
+    <string name="a11y_sync_up_to_date">Synchronisatie: bijgewerkt</string>
+    <string name="a11y_sync_offline">Synchronisatie: offline</string>
+    <string name="a11y_sync_attention">Synchronisatie vraagt aandacht</string>
+    <string name="a11y_sync_attention_detail">Synchronisatie vraagt aandacht: %1$s</string>
+    <string name="a11y_color_black">Zwart</string>
+    <string name="a11y_color_gray">Grijs</string>
+    <string name="a11y_color_blue">Blauw</string>
+    <string name="a11y_color_light_blue">Lichtblauw</string>
+    <string name="a11y_color_red">Rood</string>
+    <string name="a11y_color_pink">Roze</string>
+    <string name="a11y_color_green">Groen</string>
+    <string name="a11y_color_olive">Olijfgroen</string>
+    <string name="a11y_color_orange">Oranje</string>
+    <string name="a11y_color_brown">Bruin</string>
+    <string name="a11y_color_purple">Paars</string>
+    <string name="a11y_color_white">Wit</string>
+    <string name="a11y_color_yellow">Geel</string>
+    <string name="a11y_color_light_green">Lichtgroen</string>
+    <string name="a11y_color_light_pink">Lichtroze</string>
+</resources>

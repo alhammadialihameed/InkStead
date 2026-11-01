@@ -1,0 +1,112 @@
+{
+  "string": [
+    {
+      "name": "a11y_page_of",
+      "value": "Pagina %d van %d"
+    },
+    {
+      "name": "a11y_page",
+      "value": "Pagina %d"
+    },
+    {
+      "name": "a11y_page_empty",
+      "value": "Lege pagina"
+    },
+    {
+      "name": "a11y_page_handwriting",
+      "value": "%s. Handschrift: %s"
+    },
+    {
+      "name": "a11y_saved",
+      "value": "Bewaard"
+    },
+    {
+      "name": "a11y_notebook_locked",
+      "value": "Notitieboek vergrendeld"
+    },
+    {
+      "name": "a11y_encryption_locked",
+      "value": "Versleutelde notities vergrendeld"
+    },
+    {
+      "name": "a11y_app_locked",
+      "value": "Inkstead is vergrendeld"
+    },
+    {
+      "name": "a11y_sync_up_to_date",
+      "value": "Synchronisatie: bijgewerkt"
+    },
+    {
+      "name": "a11y_sync_offline",
+      "value": "Synchronisatie: offline"
+    },
+    {
+      "name": "a11y_sync_attention",
+      "value": "Synchronisatie vraagt aandacht"
+    },
+    {
+      "name": "a11y_sync_attention_detail",
+      "value": "Synchronisatie vraagt aandacht: %s"
+    },
+    {
+      "name": "a11y_color_black",
+      "value": "Zwart"
+    },
+    {
+      "name": "a11y_color_gray",
+      "value": "Grijs"
+    },
+    {
+      "name": "a11y_color_blue",
+      "value": "Blauw"
+    },
+    {
+      "name": "a11y_color_light_blue",
+      "value": "Lichtblauw"
+    },
+    {
+      "name": "a11y_color_red",
+      "value": "Rood"
+    },
+    {
+      "name": "a11y_color_pink",
+      "value": "Roze"
+    },
+    {
+      "name": "a11y_color_green",
+      "value": "Groen"
+    },
+    {
+      "name": "a11y_color_olive",
+      "value": "Olijfgroen"
+    },
+    {
+      "name": "a11y_color_orange",
+      "value": "Oranje"
+    },
+    {
+      "name": "a11y_color_brown",
+      "value": "Bruin"
+    },
+    {
+      "name": "a11y_color_purple",
+      "value": "Paars"
+    },
+    {
+      "name": "a11y_color_white",
+      "value": "Wit"
+    },
+    {
+      "name": "a11y_color_yellow",
+      "value": "Geel"
+    },
+    {
+      "name": "a11y_color_light_green",
+      "value": "Lichtgroen"
+    },
+    {
+      "name": "a11y_color_light_pink",
+      "value": "Lichtroze"
+    }
+  ]
+}

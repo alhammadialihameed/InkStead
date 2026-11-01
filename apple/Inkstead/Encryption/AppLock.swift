@@ -187,7 +187,11 @@ final class AppLockController {
             let show = covers
             if show && window.isHidden {
                 window.isHidden = false
-                if isLocked { window.makeKey() }
+                if isLocked {
+                    window.makeKey()
+                    // VoiceOver moves into the lock screen and says so.
+                    UIAccessibility.post(notification: .screenChanged, argument: EL.tr("Inkstead is locked"))
+                }
             } else if !show && !window.isHidden {
                 window.isHidden = true
                 window.windowScene?.windows.first { $0 !== window && $0.windowLevel == .normal }?.makeKey()
@@ -271,6 +275,8 @@ struct AppLockScreen: View {
             .frame(maxWidth: 400)
         }
         .contentShape(Rectangle())
+        // A container, so the button keeps its own identifier.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("applock.screen")
         // Ask once when it shows; the button asks again.
         .task { await controller.unlock() }

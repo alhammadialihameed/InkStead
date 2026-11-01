@@ -173,7 +173,6 @@
     <string name="tool_eraser">Gum</string>
     <string name="tool_lasso">Lasso</string>
     <string name="pen_type_fountain">Vulpen</string>
-    <string name="color_swatch">Kleur %1$s</string>
     <string name="more_colors">Meer kleuren en peninstellingen</string>
     <string name="pen_box">Pennendoos</string>
     <string name="pen_box_hint">Tik op een pen om hem te gebruiken</string>

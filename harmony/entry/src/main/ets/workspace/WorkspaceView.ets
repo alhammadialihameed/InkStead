@@ -239,6 +239,8 @@ export struct WorkspaceView {
       }
       .width(24)
       .height(24)
+      // A 48 vp touch target around the smaller visual (design/accessibility.md).
+      .responseRegion({ x: -12, y: -12, width: 48, height: 48 })
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.tabs_close_named', chip.name))
       .id(`tabClose-${i}`)
