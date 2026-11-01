@@ -15,7 +15,7 @@ import org.inkstead.core.VersionReason as FfiVersionReason
  * app/build.gradle.kts).
  */
 object NativeHistory : HistoryFactory {
-    override fun forLibrary(library: InkLibraryHandle): HistoryApi = Native((library as NativeLibrary).lib)
+    override fun forLibrary(library: InkLibraryHandle): HistoryApi? = (library as? NativeLibrary)?.let { Native(it.lib) }
 
     private class Native(private val lib: InkLibrary) : HistoryApi {
         override fun noteVersions(path: String): List<NoteVersion> = lib.noteVersions(path).map { it.toApp() }

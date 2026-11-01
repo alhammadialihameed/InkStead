@@ -87,9 +87,10 @@ A page is one element:
 - The page allows direct touch (`.allowsDirectInteraction` on iPad), so the pen draws with the screen reader on.
 - **Actions** on the page: Undo and Redo (iPad and Android), and **Recognize this page** while the page has ink and
   no recognized text. It runs the background recognition for search right away (Vision on iPad, Core Vision Kit on
-  HarmonyOS), stores the result next to the page as that does, says "Recognizing page…" and then the text or "No
-  handwriting recognized". Android has no text recognizer yet (ML Kit is not in the build), so there
-  `InkPageHandle.canRecognize` is false and the action stays hidden. HarmonyOS has no named actions: there it is a
+  HarmonyOS, ML Kit Digital Ink on Android), stores the result next to the page as that does, says "Recognizing
+  page…" and then the text, "No handwriting recognized", or that it failed (Android). On Android it is also in the
+  page's More menu, for everyone; the F-Droid build has no recognizer (no ML Kit), so there
+  `InkPageHandle.canRecognize` is false and both stay hidden. HarmonyOS has no named actions: there it is a
   button under the title bar that shows only while the screen reader is on.
 - **Text boxes and images** come after the page as their own elements, in reading order (by line, from the
   leading side): "Text box: …" with the box's text, "Image: …" with its alt text or "Image, no description". Other
@@ -109,6 +110,8 @@ Spoken without moving focus, and only when a screen reader is on:
 - **Saved**: after an autosave, at most once a minute. Autosave runs after every pause; more would be noise.
 - **Locked**: "Notebook locked" (Lock now in a locked notebook), "Encrypted notes locked", and the app lock's
   "Inkstead is locked" when the lock screen comes up (VoiceOver moves into it; TalkBack reads its pane title).
+- **Tool**: the tool's name when it changes, also from a pen button or a shortcut, not when the editor opens
+  (Android; UI-20 item 11).
 - **Sync**: only trouble and its end: "Sync: offline", "Sync needs attention: …" (with the core's message), and
   "Sync: up to date" after one of those. The Syncing that every edit starts is not announced.
 
@@ -125,7 +128,8 @@ The rules live in one place per platform, with unit tests: `apple/Inkstead/Desig
 - **Android**: `AccessibilityAuditTest` (instrumented) walks the Compose semantics tree of the same screens:
   every pressable node has a name and a touch target of at least 48 dp, also at 200 % font scale. Compose widens
   the touch area of any clickable to 48 dp on its own, so the size check mostly guards against code that takes
-  that away. `AccessibilityTest` (unit) covers the rules, the item actions, the page's objects and the contrast
+  that away. Menus are audited too, and a case checks "Recognize this page" as the page's action and in the
+  More menu. `AccessibilityTest` (unit) covers the rules, the item actions, the page's objects and the contrast
   of the Material text roles.
 - **HarmonyOS**: `Accessibility.test.ets` (hypium) covers the rules, the page's objects and the 48 vp target. The screen reader itself
   needs a device: the phone and tablet emulators run only in mainland China.

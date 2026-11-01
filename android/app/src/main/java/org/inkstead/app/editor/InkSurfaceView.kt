@@ -34,6 +34,7 @@ import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.Affine
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.PageRecognition
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraserMode
@@ -221,6 +222,7 @@ class InkSurfaceView(
 
     private val sceneListener: () -> Unit = { onSceneChanged() }
     private val stateListener: (EditorState) -> Unit = { onStateChanged() }
+    private val recognitionListener: (PageRecognition) -> Unit = { onRecognition(it) }
 
     init {
         holder.addCallback(this)
@@ -231,9 +233,11 @@ class InkSurfaceView(
         if (this.controller === controller) return
         this.controller?.removeSceneListener(sceneListener)
         this.controller?.removeStateListener(stateListener)
+        this.controller?.removeRecognitionListener(recognitionListener)
         this.controller = controller
         controller?.addSceneListener(sceneListener)
         controller?.addStateListener(stateListener)
+        controller?.addRecognitionListener(recognitionListener)
         fittedFor = null
         pathCache.clear()
         builtVersion = -1
@@ -317,6 +321,7 @@ class InkSurfaceView(
         frontRenderer = null
         controller?.removeSceneListener(sceneListener)
         controller?.removeStateListener(stateListener)
+        controller?.removeRecognitionListener(recognitionListener)
         canvasController?.removeListener(canvasListener)
         images?.shutdown()
         removeCallbacks(holdCheck)
@@ -488,21 +493,11 @@ class InkSurfaceView(
     }
 
     // The page for TalkBack (UI-20): its number, and the handwriting the core recognized.
-    private var describedFor: Pair<String, Int>? = null
-    private var recognizedText: String? = null
-
     private fun describe() {
         val c = controller ?: return
         val state = c.state
-        val page = state.currentPage
-        // Read again when the page changes or was saved, not on every stroke.
-        val key = page.id to (state.savedVersions[page.id] ?: 0)
-        if (key != describedFor) {
-            describedFor = key
-            recognizedText = runCatching { c.pageHandle.recognizedText() }.getOrNull()
-        }
         val label = PageDescription.label(context, state.currentIndex + 1, state.pages.size)
-        val what = PageDescription.state(context, c.scene.size, recognizedText)
+        val what = PageDescription.state(context, c.scene.size, c.recognizedText())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             contentDescription = label
             stateDescription = what
@@ -516,7 +511,6 @@ class InkSurfaceView(
     // actions: Recognize this page, Undo, Redo (UI-20 items 8 and 10).
     private var pageObjects: List<Pair<InkRect, PageObjectA11y>> = emptyList()
     private var focusedObject = NO_OBJECT
-    private var recognizing = false
     private val recognizeAction by lazy { generateViewId() }
     private val undoAction by lazy { generateViewId() }
     private val redoAction by lazy { generateViewId() }
@@ -538,9 +532,7 @@ class InkSurfaceView(
     private fun pageActions(): List<Pair<Int, String>> {
         val c = controller ?: return emptyList()
         return buildList {
-            if (c.pageHandle.canRecognize && !recognizing && c.scene.size > 0 && recognizedText.isNullOrBlank()) {
-                add(recognizeAction to context.getString(R.string.a11y_recognize_page))
-            }
+            if (c.canRecognizePage) add(recognizeAction to context.getString(R.string.a11y_recognize_page))
             if (c.state.canUndo) add(undoAction to context.getString(R.string.undo))
             if (c.state.canRedo) add(redoAction to context.getString(R.string.redo))
         }
@@ -551,32 +543,20 @@ class InkSurfaceView(
         when (id) {
             undoAction -> c.undo()
             redoAction -> c.redo()
-            recognizeAction -> recognizePage(c)
+            recognizeAction -> c.recognizePage()
             else -> return false
         }
         return true
     }
 
-    /** Runs the recognizer on the whole page, off the main thread, and says the result. */
-    private fun recognizePage(c: EditorController) {
-        if (recognizing) return
-        recognizing = true
-        Announcer.say(this, context.getString(R.string.a11y_recognizing_page))
-        val handle = c.pageHandle
-        Thread {
-            val text = runCatching { handle.recognizePage() }.getOrNull()?.takeIf { it.isNotBlank() }
-            post {
-                recognizing = false
-                if (controller?.pageHandle !== handle) return@post
-                recognizedText = text
-                describe()
-                Announcer.say(
-                    this,
-                    text?.let { context.getString(R.string.a11y_page_recognized, PageDescription.spoken(it)) }
-                        ?: context.getString(R.string.a11y_no_handwriting),
-                )
-            }
-        }.start()
+    /** "Recognize this page", from TalkBack or the menu: says that it runs, then what it found. */
+    private fun onRecognition(event: PageRecognition) {
+        val c = controller ?: return
+        if (event !is PageRecognition.Started) {
+            if (event.pageId != c.state.currentPage.id) return
+            describe()
+        }
+        Announcer.say(this, PageDescription.recognition(context, event))
     }
 
     /** The page node, with the objects as virtual children. */

@@ -44,4 +44,5 @@
     <string name="a11y_recognizing_page">جارٍ التعرّف على الصفحة…</string>
     <string name="a11y_page_recognized">الكتابة اليدوية: %1$s</string>
     <string name="a11y_no_handwriting">لم يُتعرَّف على كتابة يدوية</string>
+    <string name="a11y_recognize_failed">تعذّر التعرّف على الصفحة</string>
 </resources>

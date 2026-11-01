@@ -209,8 +209,8 @@ fun SearchScreen(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1),
             )
         }
-        // This app has no handwriting recognizer yet (ML Kit isn't in the build), so pages it
-        // counts as not recognized stay that way here: no "still being recognized" banner.
+        // Android doesn't recognize pages in the background yet (only "Recognize this page"), so
+        // pages it counts as not recognized stay that way here: no "still being recognized" banner.
         if (RECOGNIZES_HANDWRITING && found != null && found.pendingPages > 0) PendingBanner(found.pendingPages)
         HorizontalDivider(color = ink.outline)
         val all = found?.hits.orEmpty()

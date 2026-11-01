@@ -9,14 +9,30 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.test.isRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.InkSurfaceView
+import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.encryption.AppLockScreen
+import org.inkstead.app.ink.EditorController
+import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.ink.InkPageHandle
+import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.StubCore
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +62,7 @@ class AccessibilityAuditTest {
         compose.onNodeWithTag("nameConfirm").performClick()
     }
 
-    /** What is wrong on the screen now, one line per control. */
+    /** What is wrong on the screen now, one line per control, popups (menus) included. */
     private fun audit(screen: String, atLeast: Int = 5): List<String> {
         compose.waitForIdle()
         val density = compose.density.density
@@ -73,7 +89,7 @@ class AccessibilityAuditTest {
             }
             node.children.forEach(::visit)
         }
-        visit(compose.onRoot().fetchSemanticsNode())
+        compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach(::visit)
         // An audit that saw no controls proves nothing.
         if (checked < atLeast) problems += "[$screen] only $checked controls found"
         return problems
@@ -131,6 +147,74 @@ class AccessibilityAuditTest {
         }
         waitForTag("library")
         assertClean(audit("library at 200 %"))
+    }
+
+    /**
+     * Pages that read "milk" with the recognizer and keep it, like the core with the Play build's
+     * ML Kit (the stub has no recognizer).
+     */
+    private class RecognizingNotebook(private val inner: InkNotebookHandle) : InkNotebookHandle by inner {
+        @Volatile private var stored: String? = null
+
+        override fun openPage(pageId: String): InkPageHandle = object : InkPageHandle by inner.openPage(pageId) {
+            override val canRecognize = true
+            override fun recognizedText(): String? = stored
+            override fun recognizePage(): String = "milk".also { stored = it }
+        }
+    }
+
+    private fun View.inkSurface(): InkSurfaceView? = when (this) {
+        is InkSurfaceView -> this
+        is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).inkSurface() }
+        else -> null
+    }
+
+    private fun InkSurfaceView.recognizeAction(): AccessibilityNodeInfo.AccessibilityAction? {
+        val label = context.getString(R.string.a11y_recognize_page)
+        return accessibilityNodeProvider.createAccessibilityNodeInfo(View.NO_ID)?.actionList?.firstOrNull { it.label == label }
+    }
+
+    @Test
+    fun recognizeThisPageIsAPageActionAndInTheMenu() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSharedPreferences("inkstead", 0).edit().putBoolean("penSeen", true).commit()
+        val core = StubCore()
+        val lib = core.openLibrary("recognize", null)
+        val nb = RecognizingNotebook(lib.openNotebook(lib.createNotebook("Groceries").id))
+        lateinit var controller: EditorController
+        lateinit var root: View
+        compose.runOnUiThread { controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { root.post(it) }) }
+        compose.setContent {
+            root = LocalView.current
+            InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
+        }
+        waitForTag("notebookEditor")
+        val page = compose.runOnUiThread { root.rootView.inkSurface() }!!
+
+        // An empty page offers nothing.
+        compose.runOnUiThread { assertEquals(null, page.recognizeAction()) }
+        compose.onNodeWithTag("more").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithTag("recognizePage").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("more").performClick()
+
+        compose.runOnUiThread { controller.commitStroke((0..20).map { InkPoint(100f + it * 10, 200f, 0.5f, Float.NaN, Float.NaN, it * 4) }) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("more").performClick()
+        waitForTag("recognizePage")
+        assertClean(audit("page menu"))
+        compose.onNodeWithTag("more").performClick()
+
+        // TalkBack's action runs it; the page then reads the handwriting, and the action is gone.
+        val action = compose.runOnUiThread { page.recognizeAction() }
+        assertTrue("no Recognize this page action", action != null)
+        compose.runOnUiThread { page.accessibilityNodeProvider.performAction(View.NO_ID, action!!.id, null) }
+        compose.waitUntil(5_000) { compose.runOnUiThread { controller.recognizedText() } == "milk" }
+        compose.runOnUiThread {
+            assertTrue(page.stateDescription.toString(), page.stateDescription.toString().contains("milk"))
+            assertEquals(null, page.recognizeAction())
+            assertFalse(controller.canRecognizePage)
+        }
     }
 
     private companion object {

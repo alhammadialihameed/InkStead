@@ -408,6 +408,10 @@ internal class NativePage(internal val page: InkPage) : InkPageHandle {
     override fun save() = page.save()
 
     override fun recognizedText(): String? = page.recognizedPageText()
+
+    override val canRecognize: Boolean get() = canRecognizePages
+
+    override fun recognizePage(): String? = page.recognizePageText()
 }
 
 // By name, so this compiles against bindings with and without the M4 tools (CALLIGRAPHY,

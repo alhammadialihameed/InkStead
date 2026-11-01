@@ -88,7 +88,7 @@ Comes early because everything after it has to fit the sync model.
   by keyword only.
 - [ ] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
   text by the platform recognizer and turned into a formula; there is no math model on the device yet, and Android
-  can't read handwriting as a formula (ML Kit isn't in the build).
+  can't read handwriting as a formula yet (its ML Kit recognizer is used only for "Recognize this page").
 
 HarmonyOS builds M5 and passes its tests, but hasn't run on a device: the phone and tablet emulator images are only
 offered in mainland China. It can't decode audio, so transcripts reach it only through sync, and its transcript
@@ -227,13 +227,15 @@ panel is read-only.
   (UI-22): every token pair is checked in all six themes (`tools/tokens/test_contrast.py`), iPad's secondary text
   uses the muted token, and the iPad audit includes contrast. Library items and tabs have their menu as VoiceOver
   and TalkBack actions (HarmonyOS, without named actions in ArkUI, says a long press opens the menu); the
-  Markdown source has a Headings rotor on iPad; ink pages have Undo, Redo and "Recognize this page" (iPad and
-  HarmonyOS; Android has no text recognizer yet), and their text boxes and images are elements of their own;
+  Markdown source has a Headings rotor on iPad; ink pages have Undo, Redo and "Recognize this page" (on Android
+  with ML Kit Digital Ink in the Play build, also in the page's More menu; the F-Droid build has no recognizer),
+  and their text boxes and images are elements of their own; Android says the tool when it changes;
   custom colors read as the closest name on iPad too; the HarmonyOS planner, PDF and ePub readers and ink blocks
-  have 48 vp touch areas. Still to do: "Recognize this page" on Android, which waits for a text recognizer there
-  (ML Kit is not in the build); a spoken run with VoiceOver, TalkBack and the HarmonyOS screen reader
-  themselves on real devices (the TalkBack on the Android emulator image would not start from the shell, and the
-  HarmonyOS emulators run only in mainland China).
+  have 48 vp touch areas. Still to do: saying the tool on iPad and HarmonyOS, "New content from <device>" for
+  live changes, and the large label on a long press of a toolbar button at the largest text sizes (UI-20, UI-21);
+  ML Kit's own usage reporting checked against the Play Data safety form; a spoken run with VoiceOver, TalkBack
+  and the HarmonyOS screen reader themselves on real devices (the TalkBack on the Android emulator image would not
+  start from the shell, and the HarmonyOS emulators run only in mainland China).
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)

@@ -15,7 +15,7 @@ import org.inkstead.core.GraphOptions as FfiGraphOptions
  * app/build.gradle.kts).
  */
 object NativeGraph : GraphFactory {
-    override fun forLibrary(library: InkLibraryHandle): GraphApi = Native((library as NativeLibrary).lib)
+    override fun forLibrary(library: InkLibraryHandle): GraphApi? = (library as? NativeLibrary)?.let { Native(it.lib) }
 
     private class Native(private val lib: InkLibrary) : GraphApi {
         override fun localGraph(path: String, options: GraphOptions): NoteGraph {

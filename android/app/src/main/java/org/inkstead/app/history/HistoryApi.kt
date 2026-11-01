@@ -93,7 +93,8 @@ interface HistoryApi {
 
 /** Makes the [HistoryApi] of a library handle. */
 interface HistoryFactory {
-    fun forLibrary(library: InkLibraryHandle): HistoryApi
+    /** The history of [library], or null for a library this factory doesn't know (a stub next to a native core). */
+    fun forLibrary(library: InkLibraryHandle): HistoryApi?
 }
 
 /**
