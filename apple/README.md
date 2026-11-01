@@ -398,12 +398,16 @@ See [app-lock.md](../docs/formats/app-lock.md). `Encryption/AppLock.swift` holds
   Back goes to the lock screen. With the switch off, the capture waits and opens after unlocking. While the lock is
   on, the Today widget shows "Open Inkstead to see today." instead of tasks and events.
 - Locked notebooks: "Lock notebook" and "Remove lock" in the item menu (a locked notebook offers no Remove
-  encryption), "Lock now" in the notebook's More menu, a shield on the tile. `LibraryStore.open` asks the core's
+  encryption), "Lock now" in the notebook's More menu, a shield on the tile. While the core sets `titleHidden`,
+  `LibraryEntry.shownName` and `NoteGraphNode.shownTitle` say "Locked notebook" in the library, Recent, Pinned,
+  the quick switcher, the move sheet, tabs (`LibraryStore.tabTitle`) and the graph, and the menu has no Rename.
+  Settings › Encrypted notes has "Show titles of locked notebooks" (synced, off). `LibraryStore.open` asks the core's
   `notebookAccess` first, so the library, Recent, search, links and restored tabs all ask; a tab that may not open
   shows its name and an Unlock button. When "Lock now" or the auto-lock ends a grant, the open notebook closes with
   "Notebook locked".
 - `-applock.fakeAuth YES` (debug builds) lets the check pass, for UI tests on a simulator without enrolled biometrics.
-- Tests: `AppLockTests` (the rules and the stored setting, the controller, the menu, the stub's locked notebooks).
+- Tests: `AppLockTests` (the rules and the stored setting, the controller, the menu, the stub's locked notebooks and
+  hidden titles).
   Clicked through on the iPad simulator with the real core and simulated Touch ID.
 
 ## PDF and ePub (M3)
