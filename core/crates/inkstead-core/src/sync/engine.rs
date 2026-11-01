@@ -173,9 +173,8 @@ impl Engine {
         let run = Arc::clone(&engine);
         super::runtime().spawn(async move { run.run().await });
         super::mesh::start(&engine);
-        if engine.has_server() {
-            super::collab::start(&engine);
-        }
+        // Without a server it keeps the presence of LAN peers fresh.
+        super::collab::start(&engine);
         Ok(engine)
     }
 
