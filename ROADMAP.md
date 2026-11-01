@@ -211,7 +211,19 @@ panel is read-only.
   offered in mainland China, so it has not run on a phone. The iPad app builds for Apple silicon Macs as "Designed
   for iPad" (`project.yml`); still to do there: run it signed with the owner's team and check mouse drawing, the
   camera, iCloud and the widgets in a Mac window.
-- [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
+- [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader). The rules are in
+  [design/accessibility.md](design/accessibility.md). On all three platforms an ink page reads as "Page 2 of 5" with
+  its stroke count and, when the core has recognized it, the handwriting; pen colors read as names; "Saved" (at
+  most once a minute), the locks and sync trouble and recovery are announced. Touch targets are 44 pt on iPad and
+  48 dp / 48 vp on Android and HarmonyOS (per-platform token values), and the iPad sidebar, lists and editors keep
+  their text whole at the largest text sizes. The main screens (library, notebook editor, Markdown note, graph,
+  Settings, lock screen) pass `performAccessibilityAudit` on iPad and a Compose semantics audit on Android;
+  HarmonyOS builds and passes its hypium tests but has not run with the screen reader on a device. Still to do:
+  contrast (UI-22, Settings footers are close to or under 4.5:1); a spoken run with VoiceOver and TalkBack
+  themselves (the TalkBack on the Android emulator image would not start from the shell); "Recognize this page"
+  as a screen reader action when there is no recognized text yet; text boxes and images on a page as their own
+  elements; closest-name colors on iPad; rotors and custom actions (UI-20 items 4, 9, 10); and the larger touch areas in the planner, the PDF
+  and ePub readers and ink blocks on HarmonyOS.
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
