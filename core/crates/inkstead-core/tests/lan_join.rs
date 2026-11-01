@@ -582,7 +582,7 @@ fn sara_over_the_lan_for_manual_testing() {
         sara.lib.create_note("", "Plan").unwrap();
         let invite = sara
             .lib
-            .create_invite(MemberRole::Editor, true, 24, 5)
+            .create_invite(MemberRole::Admin, true, 24, 5)
             .unwrap();
         fs::write(&link_file, &invite.link).unwrap();
         eprintln!("invite link in {link_file}: {}", invite.link);
