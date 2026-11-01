@@ -274,6 +274,8 @@ export interface InkLibrary {
   removeEncryptionRecoveryCode(): void;
   /** 0 (when you leave Inkstead), 1, 5, 15 or 60. */
   setEncryptionAutoLock(minutes: number): void;
+  /** M9: show the titles of locked notebooks that may not open now (synced). */
+  setShowLockedTitles(show: boolean): void;
   lockEncryption(): void;
   /** Call every 30 seconds in the foreground and with true when the app leaves. True when it locked. */
   lockEncryptionIfIdle(inBackground: boolean): boolean;
@@ -547,6 +549,8 @@ export interface LibraryItem {
   pinned?: boolean;
   /** M9: a locked notebook (PAG-25), encrypted too; ask notebookAccess before opening it. */
   locked?: boolean;
+  /** M9: a closed locked notebook while titles are hidden: show "Locked notebook" instead of name. */
+  titleHidden?: boolean;
 }
 
 export interface TrashEntry {
@@ -766,6 +770,8 @@ export interface EncryptionStatus {
   encryptedNotebooks?: string[];
   /** M9: item paths of the locked notebooks. */
   lockedNotebooks?: string[];
+  /** M9: titles of locked notebooks show while they may not open (synced, off by default). */
+  showLockedTitles?: boolean;
 }
 
 // M9: the app lock (UI-26). The setting is stored by the app on this device; see
@@ -2761,6 +2767,8 @@ export interface GraphNode {
   encrypted: boolean;
   /** Encrypted and locked: its links are not shown. */
   locked: boolean;
+  /** A locked notebook whose title is hidden: show "Locked notebook". */
+  titleHidden?: boolean;
   /** Edges at this node. */
   links: number;
   /** The note is at (0, 0); about one vp per unit. */

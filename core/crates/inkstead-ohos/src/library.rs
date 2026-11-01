@@ -59,6 +59,9 @@ pub struct LibraryItem {
     /// M9: a locked notebook (PAG-25), encrypted too. Ask
     /// `notebook_access` before opening it.
     pub locked: bool,
+    /// M9: a locked notebook that may not open now, while titles of locked
+    /// notebooks are hidden: show "Locked notebook" instead of `name`.
+    pub title_hidden: bool,
 }
 
 impl From<core::LibraryItem> for LibraryItem {
@@ -79,6 +82,7 @@ impl From<core::LibraryItem> for LibraryItem {
             cover: i.cover,
             pinned: i.pinned,
             locked: i.locked,
+            title_hidden: i.title_hidden,
         }
     }
 }

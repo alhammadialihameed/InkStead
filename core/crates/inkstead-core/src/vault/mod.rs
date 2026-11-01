@@ -104,6 +104,15 @@ pub(crate) struct Setting {
     /// `notebooks`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub locked: Vec<String>,
+    /// M9: the library, Recent, search, tabs and the graph show the titles
+    /// of locked notebooks that may not open now. Off (the default, and
+    /// left out of the JSON) shows "Locked notebook" instead.
+    #[serde(
+        rename = "showLockedTitles",
+        default,
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub show_locked_titles: bool,
 }
 
 fn default_auto_lock() -> u32 {
@@ -161,6 +170,8 @@ struct State {
     pending: HashSet<String>,
     /// M9: ids of locked notebooks, from the synced setting.
     locked_books: HashSet<String>,
+    /// M9: `showLockedTitles` from the synced setting.
+    show_locked_titles: bool,
     /// M9: locked notebooks opened since the last lock, with when they
     /// were last opened. Memory only.
     grants: std::collections::HashMap<String, Instant>,
@@ -284,6 +295,20 @@ impl Vault {
         let mut state = self.write();
         state.grants.retain(|id, _| ids.contains(id));
         state.locked_books = ids;
+    }
+
+    pub(crate) fn set_show_locked_titles(&self, show: bool) {
+        self.write().show_locked_titles = show;
+    }
+
+    pub(crate) fn shows_locked_titles(&self) -> bool {
+        self.read().show_locked_titles
+    }
+
+    /// True when the title of the notebook with this id is hidden: a locked
+    /// notebook that may not open now, while titles are not shown.
+    pub(crate) fn hides_title(&self, id: &str) -> bool {
+        !self.read().show_locked_titles && self.book_closed(id)
     }
 
     /// True for a locked notebook (PAG-25), whether or not it is open.

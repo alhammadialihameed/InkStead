@@ -93,7 +93,12 @@ impl Library {
             .ok_or_else(|| Error::NotFound(format!("notebook {rel}")))?;
         let vault = self.log().vault();
         if vault.is_locked_book(&nb) {
+            let was_hidden = vault.hides_title(&nb);
             vault.grant(&nb)?;
+            if was_hidden {
+                // Its title shows now.
+                self.notify(ChangeKind::Tree, None);
+            }
         }
         Ok(())
     }
@@ -210,7 +215,21 @@ impl Library {
         for id in ids {
             vault.revoke(id);
         }
+        if !vault.shows_locked_titles() {
+            // Their titles are hidden again.
+            self.notify(ChangeKind::Tree, None);
+        }
         result
+    }
+
+    /// Item paths of the locked notebooks whose titles are hidden now (see
+    /// `LibraryItem::title_hidden`). Search and the quick switcher don't
+    /// match them by name, which would give the title away.
+    pub(crate) fn hidden_title_paths(&self) -> std::collections::HashSet<String> {
+        if self.log().vault().shows_locked_titles() {
+            return Default::default();
+        }
+        self.locked_notebook_paths(true).into_iter().collect()
     }
 
     /// Item paths of the locked notebooks; with `closed_only`, only those

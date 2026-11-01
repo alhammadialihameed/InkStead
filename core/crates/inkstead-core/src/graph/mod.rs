@@ -88,6 +88,10 @@ pub struct GraphNode {
     /// (M9) that may not open now: its links are not
     /// known.
     pub locked: bool,
+    /// A locked notebook whose title is hidden (see
+    /// `LibraryItem::title_hidden`): show "Locked notebook" instead of
+    /// `title`.
+    pub title_hidden: bool,
     /// Edges at this node, for its size.
     pub links: u32,
     /// Position, with the note at (0, 0). One unit is about a point at
@@ -132,6 +136,7 @@ struct Found {
     depth: u32,
     encrypted: bool,
     locked: bool,
+    title_hidden: bool,
     /// Tag keys and spellings.
     tags: Vec<(String, String)>,
 }
@@ -146,6 +151,7 @@ impl Found {
             depth,
             encrypted,
             locked: encrypted && locked,
+            title_hidden: false,
             tags: tags.into_iter().map(|t| (tag_key(&t), t)).collect(),
         }
     }
@@ -186,6 +192,8 @@ struct Walk<'a> {
     unlocked: bool,
     /// M9: paths of locked notebooks that may not open now.
     closed_books: HashSet<String>,
+    /// Titles of closed locked notebooks are hidden.
+    hide_titles: bool,
     found: Vec<Found>,
     by_key: HashMap<String, usize>,
     /// Directed: linking item, target.
@@ -209,6 +217,7 @@ impl Walk<'_> {
             // A locked notebook shows its name only, like a locked note.
             found.encrypted = true;
             found.locked = true;
+            found.title_hidden = self.hide_titles;
             found.tags.clear();
         }
         self.found.push(found);
@@ -235,6 +244,7 @@ impl Walk<'_> {
             depth,
             encrypted: false,
             locked: false,
+            title_hidden: false,
             tags: Vec::new(),
         });
         self.by_key.insert(key, self.found.len() - 1);
@@ -325,6 +335,7 @@ pub(crate) fn local_graph(lib: &Library, path: &str, options: &GraphOptions) -> 
             vault,
             unlocked,
             closed_books,
+            hide_titles: !vault.shows_locked_titles(),
             found: Vec::new(),
             by_key: HashMap::new(),
             edges: BTreeSet::new(),
@@ -493,6 +504,7 @@ fn build(
                 depth: depths[n],
                 encrypted: f.encrypted,
                 locked: f.locked,
+                title_hidden: f.title_hidden,
                 links: links[n],
                 x: positions[n].0,
                 y: positions[n].1,

@@ -47,6 +47,8 @@ export class InkLibrary {
   lockNotebook(path: string): Promise<LibraryItem>;
   removeNotebookLock(path: string): Promise<LibraryItem>;
   lockNotebooks(): void;
+  /** Show the titles of locked notebooks that may not open now (synced; see EncryptionStatus). */
+  setShowLockedTitles(show: boolean): void;
   /** 'page', 'builtin:<id>' or null for the default. Throws for an encrypted notebook. */
   setNotebookCover(path: string, cover: string | null): LibraryItem;
   /** PNG, JPEG or WebP, at most 8 MB; ext may be ''. */
@@ -425,6 +427,8 @@ export interface LibraryItem {
   pinned?: boolean;
   /** M9: a locked notebook (PAG-25), encrypted too. */
   locked?: boolean;
+  /** M9: a closed locked notebook while titles are hidden: show "Locked notebook" instead of name. */
+  titleHidden?: boolean;
 }
 
 export type SortField = 'name' | 'modified' | 'created' | 'size' | 'kind';
@@ -2507,6 +2511,8 @@ export interface GraphNode {
   encrypted: boolean;
   /** Encrypted and locked: its links are not shown. */
   locked: boolean;
+  /** A locked notebook whose title is hidden: show "Locked notebook". */
+  titleHidden?: boolean;
   /** Edges at this node. */
   links: number;
   /** The note is at (0, 0); about one vp per unit. */

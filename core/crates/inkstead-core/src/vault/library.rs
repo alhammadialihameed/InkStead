@@ -43,6 +43,9 @@ pub struct EncryptionStatus {
     /// M9: item paths of the locked notebooks (PAG-25), also listed in
     /// `encrypted_notebooks`.
     pub locked_notebooks: Vec<String>,
+    /// M9: titles of locked notebooks show while they may not open
+    /// ("Show titles of locked notebooks"); off by default.
+    pub show_locked_titles: bool,
 }
 
 impl Library {
@@ -116,6 +119,7 @@ impl Library {
                 .map(|s| s.locked.iter().cloned().collect())
                 .unwrap_or_default(),
         );
+        vault.set_show_locked_titles(setting.as_ref().is_some_and(|s| s.show_locked_titles));
         self.refresh_sealed_notebooks(&self.tree());
         if let Some(setting) = &setting {
             // Best effort: a read-only library folder still works.
@@ -180,6 +184,7 @@ impl Library {
             encrypted_folders: folders,
             encrypted_notebooks: notebooks,
             locked_notebooks: locked,
+            show_locked_titles: setting.as_ref().is_some_and(|s| s.show_locked_titles),
         })
     }
 
@@ -210,6 +215,7 @@ impl Library {
             folders: Vec::new(),
             notebooks: Vec::new(),
             locked: Vec::new(),
+            show_locked_titles: false,
         };
         self.save_encryption_setting(&setting)?;
         self.log().vault().unlock(identity)?;
@@ -357,6 +363,19 @@ impl Library {
         Ok(())
     }
 
+    /// Whether the library, Recent, search, tabs and the graph show the
+    /// titles of locked notebooks that may not open now (PAG-25 "Show title
+    /// in library"). Synced, so every device hides them alike.
+    pub fn set_show_locked_titles(&self, show: bool) -> Result<()> {
+        let mut setting = self.require_setting()?;
+        setting.show_locked_titles = show;
+        self.save_encryption_setting(&setting)?;
+        self.log().vault().set_show_locked_titles(show);
+        self.notify(ChangeKind::Tree, None);
+        self.notify_encryption();
+        Ok(())
+    }
+
     /// Locks the encrypted notes: open ones are saved and closed, and the
     /// keys are dropped.
     pub fn lock_encryption(&self) -> Result<()> {
@@ -382,7 +401,11 @@ impl Library {
                 self.forget_notebook(book.id());
             }
         }
+        let titles_hide = !vault.grants().is_empty() && !vault.shows_locked_titles();
         vault.lock();
+        if titles_hide {
+            self.notify(ChangeKind::Tree, None);
+        }
         self.notify_encryption();
         result
     }

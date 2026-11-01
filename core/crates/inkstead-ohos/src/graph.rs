@@ -34,6 +34,8 @@ pub struct GraphNode {
     pub depth: u32,
     pub encrypted: bool,
     pub locked: bool,
+    /// A locked notebook whose title is hidden: show "Locked notebook".
+    pub title_hidden: bool,
     pub links: u32,
     pub x: f64,
     pub y: f64,
@@ -74,6 +76,7 @@ fn graph(g: core::LocalGraph) -> LocalGraph {
                 depth: n.depth,
                 encrypted: n.encrypted,
                 locked: n.locked,
+                title_hidden: n.title_hidden,
                 links: n.links,
                 x: f64::from(n.x),
                 y: f64::from(n.y),
