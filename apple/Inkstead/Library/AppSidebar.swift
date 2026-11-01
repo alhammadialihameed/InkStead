@@ -187,7 +187,7 @@ private struct SidebarFolderRow: View {
 
                 Button { onSelect(.folder(folder.path)) } label: {
                     HStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: isTargeted ? "folder.fill" : "folder")
+                        FolderGlyph(entry: folder, filled: isTargeted, fallback: isSelected ? colors.accent : colors.onSurface)
                             .frame(width: 22)
                         Text(verbatim: folder.name)
                             .font(.subheadline.weight(.medium))

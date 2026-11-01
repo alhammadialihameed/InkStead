@@ -65,6 +65,8 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var recents: [LibraryEntry] = []
+    /// M9: pinned items, on the library home.
+    @State private var pinned: [LibraryEntry] = []
     /// When each recent item was opened or edited here, read with the list
     /// so a tile is redrawn when its time changes.
     /// Bumped when this device opens or edits an item, to reload Recent.
@@ -267,6 +269,9 @@ struct FolderScreen: View {
                 Breadcrumb(path: path) { navigator.goToFolder($0) }
             }
             IndexBanner()
+            if path.isEmpty, !pinned.isEmpty {
+                PinnedStrip(items: pinned) { activate($0) }
+            }
             if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     Text("Recent")
@@ -403,6 +408,7 @@ struct FolderScreen: View {
             Label("Rename", systemImage: "pencil")
         }
         Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
+        LooksMenuItems(entry: entry)
         switch EncryptionMenu.entry(for: entry) {
         case .encrypt:
             Button { store.requestEncrypt(entry) } label: { Label(EL.tr("Encrypt…"), systemImage: "lock") }
@@ -466,15 +472,17 @@ struct FolderScreen: View {
         let path = path
         let sort = options.sort
         let isRoot = path.isEmpty
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry]) in
+        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], [LibraryEntry]) in
             let items = (try? backend.listFolder(path, sort: sort)) ?? []
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? Array(RecentActivity.ordered((try? backend.recent(limit: 50)) ?? []).prefix(8)) : []
-            return (items, recents)
+            let pinned = isRoot ? ((try? backend.pinnedItems()) ?? []) : []
+            return (items, recents, pinned)
         }.value
         items = result.0
         recents = result.1
+        pinned = result.2
         isLoaded = true
     }
 }

@@ -38,8 +38,13 @@ struct MoveSheet: View {
                         dismiss()
                     } label: {
                         HStack(spacing: Tokens.Spacing.s3) {
-                            Image(systemName: folder.path.isEmpty ? "book.closed" : "folder")
-                                .foregroundStyle(allowed ? colors.accent : colors.onSurfaceMuted)
+                            if let entry = folder.entry {
+                                FolderGlyph(entry: entry, fallback: colors.accent)
+                                    .opacity(allowed ? 1 : 0.4)
+                            } else {
+                                Image(systemName: "book.closed")
+                                    .foregroundStyle(allowed ? colors.accent : colors.onSurfaceMuted)
+                            }
                             if folder.path.isEmpty {
                                 Text("All notes")
                             } else {
@@ -75,11 +80,11 @@ struct MoveSheet: View {
     private func loadFolders() async {
         guard let backend = store.backend else { return }
         folders = await Task.detached(priority: .userInitiated) { () -> [FolderChoice] in
-            var result = [FolderChoice(path: "", depth: 0)]
+            var result = [FolderChoice(path: "", depth: 0, entry: nil)]
             func walk(_ path: String, depth: Int) {
                 let children = ((try? backend.listFolder(path, sort: SortSpec())) ?? []).filter { $0.kind == .folder }
                 for child in children {
-                    result.append(FolderChoice(path: child.path, depth: depth))
+                    result.append(FolderChoice(path: child.path, depth: depth, entry: child))
                     if depth < 30 { walk(child.path, depth: depth + 1) }
                 }
             }
@@ -93,5 +98,7 @@ struct MoveSheet: View {
 private struct FolderChoice: Identifiable {
     let path: String
     let depth: Int
+    /// For its color and symbol (M9); nil for the root.
+    let entry: LibraryEntry?
     var id: String { path }
 }

@@ -60,6 +60,7 @@ private struct LibraryChrome: ViewModifier {
                 }
             }
             .encryptionPrompts(store)
+            .looksSheets(store)
             .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
                 Group {
                     switch item {

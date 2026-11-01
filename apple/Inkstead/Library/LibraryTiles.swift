@@ -114,12 +114,14 @@ struct EntryTile: View {
                                 .font(.system(size: 30, weight: .semibold))
                                 .foregroundStyle(colors.onAccentContainer)
                         }
+                case .notebook where entry.cover != nil:
+                    NotebookCoverArt(entry: entry)
                 case .notebook:
                     coverShape.fill(CoverColor.color(for: entry.notebookID ?? entry.path))
                 case .note:
                     NoteCard(entry: entry)
                 case .folder:
-                    FolderArt(isTarget: isDropTarget)
+                    FolderTileArt(entry: entry, isTarget: isDropTarget)
                 case .file:
                     FileArt(entry: entry)
                 }
@@ -127,6 +129,9 @@ struct EntryTile: View {
             .aspectRatio(0.75, contentMode: .fit)
             .overlay(alignment: .topTrailing) {
                 if entry.encrypted { EncryptedBadge().padding(Tokens.Spacing.s2) }
+            }
+            .overlay(alignment: .topLeading) {
+                if entry.pinned { PinBadge().padding(Tokens.Spacing.s2) }
             }
             .padding(.bottom, Tokens.Spacing.s1)
 
@@ -201,26 +206,6 @@ private struct NoteCard: View {
     }
 }
 
-private struct FolderArt: View {
-    var isTarget: Bool
-
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-            .fill(isTarget ? colors.accentContainer : colors.surfaceSunken)
-            .overlay(
-                RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .strokeBorder(isTarget ? colors.accent : colors.outline, lineWidth: isTarget ? 2 : 1)
-            )
-            .overlay {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(isTarget ? colors.accent : colors.onSurfaceMuted.opacity(0.6))
-            }
-    }
-}
-
 private struct FileArt: View {
     let entry: LibraryEntry
 
@@ -287,10 +272,16 @@ struct EntryRow: View {
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: entry.kind == .folder && isDropTarget ? "folder.fill" : entry.kind.systemImage)
-                .font(.body)
-                .foregroundStyle(entry.kind == .notebook ? CoverColor.color(for: entry.notebookID ?? entry.path) : colors.accent)
-                .frame(width: 28)
+            Group {
+                if entry.kind == .folder {
+                    FolderGlyph(entry: entry, filled: isDropTarget, fallback: colors.accent)
+                } else {
+                    Image(systemName: entry.kind.systemImage)
+                        .foregroundStyle(entry.kind == .notebook ? notebookTint : colors.accent)
+                }
+            }
+            .font(.body)
+            .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tokens.Spacing.s1) {
                     Text(entry.name)
@@ -302,6 +293,12 @@ struct EntryRow: View {
                             .font(.caption)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+                    }
+                    if entry.pinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption)
+                            .foregroundStyle(colors.accent)
+                            .accessibilityLabel(Text(verbatim: LK.tr("Pinned")))
                     }
                 }
                 HStack(spacing: Tokens.Spacing.s1) {
@@ -332,6 +329,14 @@ struct EntryRow: View {
         .contentShape(Rectangle())
         .background(isDropTarget ? colors.accentContainer.opacity(0.6) : Color.clear)
         .accessibilityElement(children: .combine)
+    }
+
+    /// A built-in cover's color, or the notebook's plain cover color.
+    private var notebookTint: Color {
+        if case .builtin(let id) = entry.notebookCover, let cover = BuiltinCoverInfo.known.first(where: { $0.id == id }) {
+            return cover.swatch
+        }
+        return CoverColor.color(for: entry.notebookID ?? entry.path)
     }
 }
 

@@ -14,6 +14,8 @@ struct SectionScreen: View {
             SearchScreen()
         case .recent:
             RecentScreen()
+        case .pinned:
+            PinnedScreen()
         case .tags:
             TagsScreen()
         case .trash:

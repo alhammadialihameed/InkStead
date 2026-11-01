@@ -175,8 +175,9 @@ enum Units {
 /// The library the app works in. Implemented by the core adapter and by the stub.
 /// The folder, Markdown and search part is in LibraryTypes.swift, sync in
 /// SyncTypes.swift, the other ways to sync in SyncTransports.swift, backups in
-/// BackupTypes.swift, encryption in EncryptionTypes.swift.
-protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, BackupBackend, EncryptionBackend, CollabBackend {
+/// BackupTypes.swift, encryption in EncryptionTypes.swift, folder looks and
+/// pins in LooksTypes.swift.
+protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, BackupBackend, EncryptionBackend, CollabBackend, LooksBackend {
     var isStub: Bool { get }
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem

@@ -131,6 +131,8 @@ final class LibraryStore {
     var sharedLibraries: [SharedLibraryRef] = []
     /// A collaboration sheet over the library.
     var collabSheet: CollabSheet?
+    /// M9: the folder look or cover sheet that is open.
+    var looksSheet: LooksSheet?
     @ObservationIgnored var peersRefreshPending = false
     @ObservationIgnored var eventSubscription: LibraryEventSubscription?
     @ObservationIgnored var networkMonitor: NetworkMonitor?
@@ -362,7 +364,7 @@ final class LibraryStore {
     // MARK: Changes
 
     @discardableResult
-    private func perform<T>(_ body: (LibraryBackend) throws -> T) -> T? {
+    func perform<T>(_ body: (LibraryBackend) throws -> T) -> T? {
         guard let backend else { return nil }
         do {
             let result = try body(backend)
