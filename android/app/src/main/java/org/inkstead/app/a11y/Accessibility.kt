@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import org.inkstead.app.R
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.Json
+import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
 
@@ -41,6 +44,43 @@ object PageDescription {
             joined = (if (space > 0) cut.take(space) else cut) + "…"
         }
         return joined
+    }
+}
+
+/** A text box or an image on an ink page as its own element (UI-20 item 8). */
+data class PageObjectA11y(val isImage: Boolean, val text: String) {
+    companion object {
+        /** Text boxes read their text, images their alt text; other objects stay part of the page. */
+        fun of(kind: ObjectKind, json: String): PageObjectA11y? {
+            val fields = Json.obj(json)
+            return when (kind) {
+                ObjectKind.Text -> PageDescription.spoken(((fields["md"] as? String).orEmpty()).replace(MARKERS, ""))
+                    .takeIf { it.isNotEmpty() }?.let { PageObjectA11y(isImage = false, text = it) }
+                ObjectKind.Image, ObjectKind.Sticker -> PageObjectA11y(isImage = true, text = (fields["alt"] as? String).orEmpty().trim())
+                else -> null
+            }
+        }
+
+        /**
+         * Indexes of [rects] in reading order: by line from the top, then from the leading side. A
+         * rect whose top is above the middle of the line's first rect joins that line.
+         */
+        fun readingOrder(rects: List<InkRect>, rightToLeft: Boolean): List<Int> {
+            val lines = mutableListOf<MutableList<Int>>()
+            var lineEnd = Float.NEGATIVE_INFINITY
+            for (i in rects.indices.sortedBy { rects[it].y }) {
+                if (rects[i].y < lineEnd && lines.isNotEmpty()) {
+                    lines.last().add(i)
+                } else {
+                    lines.add(mutableListOf(i))
+                    lineEnd = rects[i].y + rects[i].height / 2
+                }
+            }
+            return lines.flatMap { line -> if (rightToLeft) line.sortedByDescending { rects[it].right } else line.sortedBy { rects[it].x } }
+        }
+
+        /** Markdown markers a text box shows as style, not as characters. */
+        private val MARKERS = Regex("""[*_`]|^#+\s*|^>\s*""", RegexOption.MULTILINE)
     }
 }
 

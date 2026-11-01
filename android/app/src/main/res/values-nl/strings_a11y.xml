@@ -32,4 +32,12 @@
     <string name="a11y_color_yellow">Geel</string>
     <string name="a11y_color_light_green">Lichtgroen</string>
     <string name="a11y_color_light_pink">Lichtroze</string>
+    <!-- Objects on a page and Recognize this page (UI-20 item 8). -->
+    <string name="a11y_text_box">Tekstvak: %1$s</string>
+    <string name="a11y_image">Afbeelding: %1$s</string>
+    <string name="a11y_image_no_alt">Afbeelding, geen beschrijving</string>
+    <string name="a11y_recognize_page">Herken deze pagina</string>
+    <string name="a11y_recognizing_page">Pagina wordt herkend…</string>
+    <string name="a11y_page_recognized">Handschrift: %1$s</string>
+    <string name="a11y_no_handwriting">Geen handschrift herkend</string>
 </resources>

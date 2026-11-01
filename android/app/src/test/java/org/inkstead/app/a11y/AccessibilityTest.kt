@@ -7,6 +7,8 @@ import androidx.compose.ui.graphics.luminance
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.toColorScheme
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.library.SyncText.Line
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +73,26 @@ class AccessibilityTest {
         )
         assertTrue(ItemA11yAction.Unpin in ItemA11yAction.forItem(pinned = true, canPin = true))
         assertFalse(ItemA11yAction.forItem(pinned = false, canPin = false).any { it == ItemA11yAction.Pin || it == ItemA11yAction.Unpin })
+    }
+
+    @Test
+    fun textBoxesAndImagesAreTheirOwnElements() {
+        assertEquals("Title. bold", PageObjectA11y.of(ObjectKind.Text, """{"md":"# Title\n**bold**"}""")?.text)
+        assertNull("an empty text box is left out", PageObjectA11y.of(ObjectKind.Text, """{"md":"  "}"""))
+        assertEquals(PageObjectA11y(isImage = true, text = "A cat"), PageObjectA11y.of(ObjectKind.Image, """{"alt":" A cat "}"""))
+        assertEquals(PageObjectA11y(isImage = true, text = ""), PageObjectA11y.of(ObjectKind.Image, "{}"))
+        assertNull(PageObjectA11y.of(ObjectKind.Connector, "{}"))
+    }
+
+    @Test
+    fun pageObjectsReadByLineFromTheLeadingSide() {
+        val rects = listOf(
+            InkRect(300f, 10f, 100f, 40f), // top right
+            InkRect(20f, 300f, 100f, 40f), // bottom
+            InkRect(20f, 20f, 100f, 40f), // top left, a bit lower: same line
+        )
+        assertEquals(listOf(2, 0, 1), PageObjectA11y.readingOrder(rects, rightToLeft = false))
+        assertEquals(listOf(0, 2, 1), PageObjectA11y.readingOrder(rects, rightToLeft = true))
     }
 
     @Test

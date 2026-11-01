@@ -14,7 +14,14 @@ import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
+import org.inkstead.app.R
+import org.inkstead.app.a11y.Announcer
 import org.inkstead.app.a11y.PageDescription
+import org.inkstead.app.a11y.PageObjectA11y
 import androidx.graphics.lowlatency.CanvasFrontBufferedRenderer
 import androidx.graphics.surface.SurfaceControlCompat
 import android.view.HapticFeedbackConstants
@@ -501,6 +508,142 @@ class InkSurfaceView(
             stateDescription = what
         } else {
             contentDescription = "$label, $what"
+        }
+        describeObjects(c)
+    }
+
+    // Text boxes and images as their own TalkBack elements, after the page; and the page's
+    // actions: Recognize this page, Undo, Redo (UI-20 items 8 and 10).
+    private var pageObjects: List<Pair<InkRect, PageObjectA11y>> = emptyList()
+    private var focusedObject = NO_OBJECT
+    private var recognizing = false
+    private val recognizeAction by lazy { generateViewId() }
+    private val undoAction by lazy { generateViewId() }
+    private val redoAction by lazy { generateViewId() }
+    private val nodeProvider by lazy { PageNodeProvider() }
+
+    override fun getAccessibilityNodeProvider(): AccessibilityNodeProvider = nodeProvider
+
+    private fun describeObjects(c: EditorController) {
+        val items = c.scene.objects().mapNotNull { o -> PageObjectA11y.of(o.kind, o.json)?.let { o.visualBounds to it } }
+        val order = PageObjectA11y.readingOrder(items.map { it.first }, layoutDirection == LAYOUT_DIRECTION_RTL)
+        val next = order.map { items[it] }
+        if (next != pageObjects) {
+            pageObjects = next
+            if (focusedObject >= next.size) focusedObject = NO_OBJECT
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        }
+    }
+
+    private fun pageActions(): List<Pair<Int, String>> {
+        val c = controller ?: return emptyList()
+        return buildList {
+            if (c.pageHandle.canRecognize && !recognizing && c.scene.size > 0 && recognizedText.isNullOrBlank()) {
+                add(recognizeAction to context.getString(R.string.a11y_recognize_page))
+            }
+            if (c.state.canUndo) add(undoAction to context.getString(R.string.undo))
+            if (c.state.canRedo) add(redoAction to context.getString(R.string.redo))
+        }
+    }
+
+    private fun performPageAction(id: Int): Boolean {
+        val c = controller ?: return false
+        when (id) {
+            undoAction -> c.undo()
+            redoAction -> c.redo()
+            recognizeAction -> recognizePage(c)
+            else -> return false
+        }
+        return true
+    }
+
+    /** Runs the recognizer on the whole page, off the main thread, and says the result. */
+    private fun recognizePage(c: EditorController) {
+        if (recognizing) return
+        recognizing = true
+        Announcer.say(this, context.getString(R.string.a11y_recognizing_page))
+        val handle = c.pageHandle
+        Thread {
+            val text = runCatching { handle.recognizePage() }.getOrNull()?.takeIf { it.isNotBlank() }
+            post {
+                recognizing = false
+                if (controller?.pageHandle !== handle) return@post
+                recognizedText = text
+                describe()
+                Announcer.say(
+                    this,
+                    text?.let { context.getString(R.string.a11y_page_recognized, PageDescription.spoken(it)) }
+                        ?: context.getString(R.string.a11y_no_handwriting),
+                )
+            }
+        }.start()
+    }
+
+    /** The page node, with the objects as virtual children. */
+    private inner class PageNodeProvider : AccessibilityNodeProvider() {
+        @Suppress("DEPRECATION") // obtain() is the call that works on API 29.
+        override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfo? {
+            val view = this@InkSurfaceView
+            if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) {
+                val info = AccessibilityNodeInfo.obtain(view)
+                onInitializeAccessibilityNodeInfo(info)
+                pageObjects.indices.forEach { info.addChild(view, it) }
+                pageActions().forEach { (id, label) -> info.addAction(AccessibilityNodeInfo.AccessibilityAction(id, label)) }
+                return info
+            }
+            val (rect, item) = pageObjects.getOrNull(virtualViewId) ?: return null
+            val info = AccessibilityNodeInfo.obtain(view, virtualViewId)
+            info.setParent(view)
+            info.packageName = context.packageName
+            info.className = if (item.isImage) "android.widget.ImageView" else "android.widget.TextView"
+            info.contentDescription = when {
+                !item.isImage -> context.getString(R.string.a11y_text_box, item.text)
+                item.text.isEmpty() -> context.getString(R.string.a11y_image_no_alt)
+                else -> context.getString(R.string.a11y_image, item.text)
+            }
+            val local = Rect(
+                transform.toScreenX(rect.x).toInt(), transform.toScreenY(rect.y).toInt(),
+                transform.toScreenX(rect.right).toInt(), transform.toScreenY(rect.bottom).toInt(),
+            )
+            val shown = local.intersect(0, 0, width, height)
+            info.isVisibleToUser = shown
+            val origin = IntArray(2).also { getLocationOnScreen(it) }
+            local.offset(origin[0], origin[1])
+            info.setBoundsInScreen(local)
+            info.isEnabled = true
+            info.isAccessibilityFocused = focusedObject == virtualViewId
+            info.addAction(
+                if (focusedObject == virtualViewId) AccessibilityNodeInfo.AccessibilityAction.ACTION_CLEAR_ACCESSIBILITY_FOCUS
+                else AccessibilityNodeInfo.AccessibilityAction.ACTION_ACCESSIBILITY_FOCUS,
+            )
+            return info
+        }
+
+        override fun performAction(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+            val view = this@InkSurfaceView
+            if (virtualViewId == AccessibilityNodeProvider.HOST_VIEW_ID) return performPageAction(action) || view.performAccessibilityAction(action, arguments)
+            if (virtualViewId !in pageObjects.indices) return false
+            return when (action) {
+                AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> {
+                    focusedObject = virtualViewId
+                    sendObjectEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED)
+                    true
+                }
+                AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> {
+                    if (focusedObject == virtualViewId) focusedObject = NO_OBJECT
+                    sendObjectEvent(virtualViewId, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED)
+                    true
+                }
+                else -> false
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun sendObjectEvent(virtualViewId: Int, type: Int) {
+            val event = AccessibilityEvent.obtain(type)
+            event.packageName = context.packageName
+            event.setSource(this@InkSurfaceView, virtualViewId)
+            parent?.requestSendAccessibilityEvent(this@InkSurfaceView, event)
         }
     }
 
@@ -1291,6 +1434,7 @@ class InkSurfaceView(
     companion object {
         private const val TAG = "InkSurfaceView"
         private const val NO_POINTER = -1
+        private const val NO_OBJECT = -1
         private const val PEN_GRACE_MS = 300L
         private const val DRY_TIMEOUT_MS = 1000L
         private const val TAP_TIMEOUT_MS = 250L
