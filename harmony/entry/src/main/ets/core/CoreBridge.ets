@@ -665,7 +665,7 @@ export function parseInvite(link: string): InviteLink | null {
   } catch (e) {
     // A broken name: keep the default.
   }
-  return { serverUrl: '', libraryName: name };
+  return { serverUrl: '', libraryName: name, overLan: /[?&]s=lan(&|$)/.test(value) };
 }
 
 /**

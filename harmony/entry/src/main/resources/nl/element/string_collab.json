@@ -339,6 +339,26 @@
     {
       "name": "collab_mount_elsewhere",
       "value": "„%s” is op een ander apparaat met je gedeeld. Doe hier mee met een uitnodiging."
+    },
+    {
+      "name": "collab_join_intro_lan",
+      "value": "Deze bibliotheek heeft geen server. Je doet mee via het lokale netwerk: zit op hetzelfde wifi als wie je uitnodigde, met Inkstead open op diens apparaat."
+    },
+    {
+      "name": "collab_join_wait_lan",
+      "value": "Blijf op dit wifi en houd dit scherm open tot je erin bent."
+    },
+    {
+      "name": "collab_over_lan_note",
+      "value": "Deze bibliotheek heeft geen server: mensen doen mee terwijl ze op hetzelfde wifi zitten als dit apparaat, met Inkstead hier open, en wijzigingen gaan alleen via dit netwerk."
+    },
+    {
+      "name": "collab_invite_ready_lan",
+      "value": "Stuur deze link of laat de code scannen. Hij werkt 7 dagen, op dit netwerk, zolang Inkstead hier open is."
+    },
+    {
+      "name": "collab_invite_qr",
+      "value": "QR-code van de uitnodiging"
     }
   ]
 }

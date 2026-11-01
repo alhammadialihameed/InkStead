@@ -339,6 +339,26 @@
     {
       "name": "collab_mount_elsewhere",
       "value": "“%s” is shared with you on another device. Join it here with an invite."
+    },
+    {
+      "name": "collab_join_intro_lan",
+      "value": "This library has no server. You join over the local network: be on the same Wi-Fi as the person who invited you, with Inkstead open on their device."
+    },
+    {
+      "name": "collab_join_wait_lan",
+      "value": "Stay on this Wi-Fi and keep this screen open until you are in."
+    },
+    {
+      "name": "collab_over_lan_note",
+      "value": "This library has no server: people join while they are on the same Wi-Fi as this device, with Inkstead open here, and changes travel over this network only."
+    },
+    {
+      "name": "collab_invite_ready_lan",
+      "value": "Send this link or let them scan the code. It works for 7 days, on this network, while Inkstead is open here."
+    },
+    {
+      "name": "collab_invite_qr",
+      "value": "Invite QR code"
     }
   ]
 }

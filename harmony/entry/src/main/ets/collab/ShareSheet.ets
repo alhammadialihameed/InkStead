@@ -123,6 +123,12 @@ export struct ShareSheet {
             .fontSize(TypeSize.callout)
             .fontColor(this.c().onSurfaceMuted)
         } else {
+          if (CollabCenter.overLan()) {
+            Text($r('app.string.collab_over_lan_note'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+              .id('shareOverLan')
+          }
           this.nameCard()
           if (this.requests.length > 0) {
             this.groupTitle($r('app.string.collab_requests'))
@@ -355,25 +361,27 @@ export struct ShareSheet {
         }, (role: MemberRole) => role)
       }
       .width('100%')
-      Row({ space: Spacing.s3 }) {
-        Column({ space: 2 }) {
-          Text($r('app.string.collab_ask_first'))
-            .fontSize(TypeSize.body)
-            .fontColor(this.c().onSurface)
-          Text($r('app.string.collab_ask_first_hint'))
-            .fontSize(TypeSize.footnote)
-            .fontColor(this.c().onSurfaceMuted)
+      if (!CollabCenter.overLan()) {
+        Row({ space: Spacing.s3 }) {
+          Column({ space: 2 }) {
+            Text($r('app.string.collab_ask_first'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+            Text($r('app.string.collab_ask_first_hint'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.confirm })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => {
+              this.confirm = on;
+            })
+            .id('inviteConfirm')
         }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.confirm })
-          .selectedColor(this.c().accent)
-          .onChange((on: boolean) => {
-            this.confirm = on;
-          })
-          .id('inviteConfirm')
+        .width('100%')
       }
-      .width('100%')
       Button() {
         if (this.busy) {
           LoadingProgress().width(24).height(24).color(this.c().onAccent)
@@ -391,6 +399,17 @@ export struct ShareSheet {
       .onClick(() => this.createInvite())
       .id('inviteCreate')
 
+      if (this.newLink.length > 0 && CollabCenter.overLan()) {
+        // In the same room: the other device scans it.
+        QRCode(this.newLink)
+          .width(200)
+          .height(200)
+          .accessibilityText($r('app.string.collab_invite_qr'))
+          .id('inviteQr')
+        Text($r('app.string.collab_invite_ready_lan'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().onSurfaceMuted)
+      }
       if (this.newLink.length > 0) {
         Text(ltr(this.newLink))
           .fontSize(TypeSize.footnote)
@@ -525,7 +544,8 @@ export struct ShareSheet {
       return;
     }
     this.busy = true;
-    lib.createInvite(this.inviteRole, this.confirm, INVITE_VALID_HOURS, INVITE_MAX_USES).then((inv: Invite) => {
+    // Over the LAN an admin always lets people in by hand.
+    lib.createInvite(this.inviteRole, this.confirm || CollabCenter.overLan(), INVITE_VALID_HOURS, INVITE_MAX_USES).then((inv: Invite) => {
       this.busy = false;
       this.newLink = normInvite(inv).link;
       this.loadInvites();

@@ -2,7 +2,9 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { AuthorSpan, Mount, Peer } from 'libinkstead_ohos.so';
-import { clampSpans, followView, namesOf, normMount, normPeer, normTarget, viewportOf } from '../main/ets/collab/CollabModel';
+import {
+  clampSpans, followView, isLanInvite, namesOf, normMount, normPeer, normTarget, sharesOverLan, viewportOf
+} from '../main/ets/collab/CollabModel';
 
 function peer(id: string, name: string): Peer {
   return {
@@ -24,6 +26,16 @@ function peer(id: string, name: string): Peer {
 
 export default function collabTest() {
   describe('Collab', () => {
+    it('invitesOverTheLocalNetwork', 0, () => {
+      expect(isLanInvite('inkstead://join?v=1&s=lan&k=abc&n=Bio&a=192.168.1.4%3A5000')).assertTrue();
+      expect(isLanInvite('inkstead://join?v=1&s=https%3A%2F%2Fsync.example.com&k=abc')).assertFalse();
+      expect(isLanInvite('https://example.com/?s=lan')).assertFalse();
+      expect(sharesOverLan(true, '')).assertTrue();
+      expect(sharesOverLan(true, 'lan')).assertTrue();
+      expect(sharesOverLan(true, 'https://sync.example.com')).assertFalse();
+      expect(sharesOverLan(false, '')).assertFalse();
+    });
+
     it('viewportIsWhatTheViewShows', 0, () => {
       const r = viewportOf(2, -100, -400, 800, 600);
       expect(r !== null).assertTrue();
