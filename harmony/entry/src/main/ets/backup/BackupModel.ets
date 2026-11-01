@@ -80,6 +80,11 @@ export function canConnect(url: string, user: string, password: string): boolean
   return url.trim().length > 0 && user.trim().length > 0 && password.length > 0;
 }
 
+/** Restoring the backup needs the password for encrypted notes; older cores send no flag. */
+export function isEncryptedBackup(e: BackupEntry): boolean {
+  return e.encrypted === true || e.name.endsWith('.zip.age');
+}
+
 /** Newest first, by the time in the name; the core already sends them so. */
 export function newestFirst(entries: BackupEntry[]): BackupEntry[] {
   return entries.slice().sort((a: BackupEntry, b: BackupEntry) => Number(b.createdMs) - Number(a.createdMs));
@@ -92,6 +97,8 @@ export class BackupView {
   schedule: BackupSchedule = 'off';
   lastBackupMs: number = 0;
   lastError: string = '';
+  /** "Encrypt backup": backups are encrypted with the password for encrypted notes. */
+  encrypt: boolean = false;
 
   static from(s: BackupSettings | null | undefined): BackupView {
     const v = new BackupView();
@@ -104,6 +111,7 @@ export class BackupView {
     const last = Number(s.lastBackupMs);
     v.lastBackupMs = Number.isFinite(last) && last > 0 ? last : 0;
     v.lastError = typeof s.lastError === 'string' ? backupErrorText(s.lastError) : '';
+    v.encrypt = s.encrypt === true;
     return v;
   }
 

@@ -11,6 +11,8 @@ import { SyncCenter } from '../core/SyncCenter';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { EncryptionCenter } from '../encryption/EncryptionCenter';
+import { encryptionErrorKind } from '../encryption/EncryptionModel';
 import { ltr } from '../sync/SyncPanels';
 import { relativeTime } from '../sync/SyncText';
 import { BackupCenter } from './BackupCenter';
@@ -19,6 +21,7 @@ import {
   BACKUP_SERVER_PLACEHOLDER,
   BackupView,
   canConnect,
+  isEncryptedBackup,
   MISSING_PASSWORD,
   newestFirst,
   PASSWORD_NOT_KEPT
@@ -53,9 +56,10 @@ function errorLabel(message: string): ResourceStr {
 
 /**
  * Settings › Backup (SYN-19, SYN-22): connect this library to a WebDAV server or Nextcloud,
- * back up now or on a schedule, restore a backup as a new library, or disconnect. The app
- * password lives in the Asset Store (BackupCenter); scheduled backups run when the app comes to
- * the foreground.
+ * back up now or on a schedule, encrypt the backups with the password for encrypted notes,
+ * restore a backup as a new library (asking for that password when it is encrypted), or
+ * disconnect. The app password lives in the Asset Store (BackupCenter); scheduled backups run
+ * when the app comes to the foreground.
  */
 @Component
 export struct BackupSettingsView {
@@ -81,6 +85,17 @@ export struct BackupSettingsView {
   @State listError: string = '';
   /** The name of the backup being restored; '' when none. */
   @State restoring: string = '';
+  // Encrypt backup
+  @State canEncrypt: boolean = false;
+  @State encryptionSetUp: boolean = false;
+  @State encryptError: string = '';
+  /** The encrypted backup whose password is asked for; '' when none. */
+  @State askFor: string = '';
+  /** In memory only, never stored. */
+  @State backupPassword: string = '';
+  @State checking: boolean = false;
+  /** '' or the reason the password was not taken; 'wrongPassword' for a wrong one. */
+  @State passwordError: string = '';
   onBack: () => void = () => {
   };
   /** The app's library was replaced by a restored one. */
@@ -100,6 +115,8 @@ export struct BackupSettingsView {
     this.view = BackupCenter.view(lib);
     this.running = BackupCenter.running;
     this.hasPassword = this.available && this.view.connected() && BackupCenter.hasPassword(lib);
+    this.canEncrypt = this.available && BackupCenter.canEncrypt(lib) && EncryptionCenter.available();
+    this.encryptionSetUp = this.canEncrypt && EncryptionCenter.view().setUp;
   }
 
   build() {
@@ -328,6 +345,10 @@ export struct BackupSettingsView {
     .borderRadius(Radius.l)
     .backgroundColor(this.c().surfaceRaised)
 
+    if (this.canEncrypt) {
+      this.encryptSection()
+    }
+
     this.groupTitle($r('app.string.backup_restore_section'))
     Column() {
       Row({ space: Spacing.s3 }) {
@@ -370,10 +391,133 @@ export struct BackupSettingsView {
     .margin({ top: Spacing.s6 })
   }
 
+  /**
+   * "Encrypt backup". Without a password for encrypted notes yet, turning it on asks for one
+   * first (EncryptionCenter's sheet) and turns it on once it is chosen.
+   */
+  @Builder
+  encryptSection() {
+    Column({ space: Spacing.s2 }) {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+        Text($r('app.string.backup_encrypt'))
+          .fontSize(TypeSize.body)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+        // Shows the core's setting; the row's tap changes it.
+        Toggle({ type: ToggleType.Switch, isOn: this.view.encrypt })
+          .selectedColor(this.c().accent)
+          .hitTestBehavior(HitTestMode.None)
+      }
+      .width('100%')
+      .constraintSize({ minHeight: Size.hitTarget })
+      .enabled(!this.running)
+      .onClick(() => this.toggleEncrypt())
+      .accessibilityGroup(true)
+      .id('backupEncrypt')
+      Text(this.encryptionSetUp ? $r('app.string.backup_encrypt_footer') :
+        $r('app.string.backup_encrypt_footer_setup'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+      if (this.encryptError.length > 0) {
+        Text(this.encryptError)
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+          .id('backupEncryptError')
+      }
+    }
+    .width('100%')
+    .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, Spacing.s3))
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .margin({ top: Spacing.s6 })
+  }
+
+  /** The password of an encrypted backup, asked for above the list before restoring it. */
+  @Builder
+  passwordCard() {
+    Column({ space: Spacing.s3 }) {
+      Row({ space: Spacing.s3 }) {
+        InkIcon({ path: IconPaths.lock, color: this.c().accent })
+        Text($r('app.string.backup_password_title'))
+          .fontSize(TypeSize.body)
+          .fontWeight(FontWeights.callout)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      Text($r('app.string.backup_password_text'))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+      TextInput({ text: this.backupPassword, placeholder: $r('app.string.enc_password') })
+        .type(InputType.Password)
+        .height(Size.hitTarget + 4)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .placeholderColor(this.c().onSurfaceMuted)
+        .backgroundColor(this.c().surfaceSunken)
+        .borderRadius(Radius.m)
+        .enabled(!this.checking)
+        .defaultFocus(true)
+        .onChange((v: string) => {
+          this.backupPassword = v;
+        })
+        .onSubmit(() => this.submitPassword())
+        .id('backupBackupPassword')
+      if (this.passwordError.length > 0) {
+        Text(this.passwordError === 'wrongPassword' ? $r('app.string.enc_wrong_password') :
+          errorLabel(this.passwordError))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().danger)
+          .id('backupPasswordError')
+      }
+      Row({ space: Spacing.s3 }) {
+        Button($r('app.string.cancel'))
+          .fontColor(this.c().accent)
+          .backgroundColor(Color.Transparent)
+          .enabled(!this.checking)
+          .onClick(() => this.closePassword())
+          .id('backupPasswordCancel')
+        Blank()
+        Button() {
+          if (this.checking) {
+            Row({ space: Spacing.s2 }) {
+              LoadingProgress().width(24).height(24).color(this.c().onAccent)
+              Text($r('app.string.backup_password_checking')).fontColor(this.c().onAccent).fontSize(TypeSize.callout)
+            }
+          } else {
+            Text($r('app.string.backup_restore_button'))
+              .fontColor(this.c().onAccent)
+              .fontSize(TypeSize.callout)
+              .fontWeight(FontWeights.callout)
+          }
+        }
+        .height(Size.hitTarget)
+        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+        .backgroundColor(this.c().accent)
+        .enabled(!this.checking && this.backupPassword.length > 0)
+        .opacity(this.backupPassword.length > 0 ? 1 : 0.5)
+        .onClick(() => this.submitPassword())
+        .id('backupPasswordRestore')
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding(Spacing.s4)
+    .borderRadius(Radius.l)
+    .backgroundColor(this.c().surfaceRaised)
+    .margin({ top: Spacing.s2 })
+  }
+
   // Restore: the backups on the server, newest first
 
   @Builder
   restoreContent() {
+    if (this.askFor.length > 0) {
+      this.passwordCard()
+    }
     if (this.loading) {
       Row() {
         LoadingProgress().width(32).height(32).color(this.c().accent)
@@ -413,7 +557,7 @@ export struct BackupSettingsView {
   @Builder
   entryRow(e: BackupEntry) {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: IconPaths.archive, color: this.c().onSurface })
+      InkIcon({ path: isEncryptedBackup(e) ? IconPaths.lock : IconPaths.archive, color: this.c().onSurface })
       Column({ space: 2 }) {
         Text(formatDateTime(Number(e.createdMs), AppSettings.localeTag()))
           .fontSize(TypeSize.body)
@@ -423,6 +567,11 @@ export struct BackupSettingsView {
           .fontColor(this.c().onSurfaceMuted)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (isEncryptedBackup(e)) {
+          Text($r('app.string.backup_encrypted'))
+            .fontSize(TypeSize.footnote)
+            .fontColor(this.c().accent)
+        }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
@@ -433,7 +582,7 @@ export struct BackupSettingsView {
     .width('100%')
     .constraintSize({ minHeight: Size.hitTarget + 12 })
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-    .enabled(this.restoring.length === 0)
+    .enabled(this.restoring.length === 0 && !this.checking)
     .onClick(() => this.confirmRestore(e))
     .id(`backupEntry-${e.name}`)
   }
@@ -527,18 +676,71 @@ export struct BackupSettingsView {
         { text: $r('app.string.backup_restore_button'), color: this.c().accent }
       ]
     }).then((result: promptAction.ShowDialogSuccessResponse) => {
-      if (result.index === 1) {
-        this.restore(e);
+      if (result.index !== 1) {
+        return;
+      }
+      if (isEncryptedBackup(e)) {
+        this.askFor = e.name;
+        this.backupPassword = '';
+        this.passwordError = '';
+      } else {
+        this.restore(e, null);
       }
     }).catch(() => {
       // Dismissed.
     });
   }
 
-  private restore(e: BackupEntry): void {
+  private toggleEncrypt(): void {
+    const on = !this.view.encrypt;
+    this.encryptError = '';
+    if (on && !EncryptionCenter.view().setUp) {
+      // Choose a password first; turned on once it is set.
+      EncryptionCenter.ask('setup', 'settings', () => this.setEncrypt(true));
+      return;
+    }
+    this.setEncrypt(on);
+  }
+
+  private setEncrypt(on: boolean): void {
+    try {
+      BackupCenter.setEncryption(this.lib(), on);
+    } catch (e) {
+      this.encryptError = (e as Error).message;
+      hilog.warn(0x0000, 'Inkstead', 'backup: setBackupEncryption failed: %{public}s', this.encryptError);
+    }
+    this.reload();
+  }
+
+  private submitPassword(): void {
+    const entry = this.entries.find((e: BackupEntry) => e.name === this.askFor);
+    if (entry === undefined || this.checking || this.backupPassword.length === 0) {
+      return;
+    }
+    const secret = this.backupPassword;
+    this.checking = true;
+    this.passwordError = '';
+    BackupCenter.checkPassword(this.lib(), entry, secret).then(() => {
+      this.checking = false;
+      this.closePassword();
+      this.restore(entry, secret);
+    }).catch((e: Error) => {
+      this.checking = false;
+      this.backupPassword = '';
+      this.passwordError = encryptionErrorKind(e.message) === 'wrongPassword' ? 'wrongPassword' : e.message;
+    });
+  }
+
+  private closePassword(): void {
+    this.askFor = '';
+    this.backupPassword = '';
+    this.passwordError = '';
+  }
+
+  private restore(e: BackupEntry, backupPassword: string | null): void {
     const context = getContext(this);
     this.restoring = e.name;
-    BackupCenter.restore(context, this.lib(), e).then((lib: InkLibrary) => {
+    BackupCenter.restore(context, this.lib(), e, backupPassword).then((lib: InkLibrary) => {
       this.restoring = '';
       SyncCenter.restart(context);
       this.toast($r('app.string.backup_restored_toast', lib.name()));

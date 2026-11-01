@@ -527,14 +527,19 @@ export async function recoverInkLibrary(context: common.Context, recoveryCode: s
 /**
  * Restores a WebDAV or Nextcloud backup into a new folder and makes it the app's library, like
  * a join: the library that was open stays in its folder (SYN-22). The restored library has a
- * new id and sync off. The stub brings a sample library instead.
+ * new id and sync off. An encrypted backup needs `backupPassword`. The stub brings a sample
+ * library instead.
  */
 export async function restoreInkBackup(context: common.Context, url: string, user: string, password: string,
-  name: string): Promise<InkLibrary> {
+  name: string, backupPassword: string | null): Promise<InkLibrary> {
   if (hasNativeSync() && typeof inkstead.restoreWebdavBackup === 'function') {
     const dir = newLibraryDir(context);
     ensureDir(dir);
-    await inkstead.restoreWebdavBackup(url, user, password, name, dir);
+    if (backupPassword !== null && typeof inkstead.restoreWebdavBackupWithPassword === 'function') {
+      await inkstead.restoreWebdavBackupWithPassword(url, user, password, name, backupPassword, dir);
+    } else {
+      await inkstead.restoreWebdavBackup(url, user, password, name, dir);
+    }
     const keys = libraryDirs(context).keys;
     ensureDir(keys);
     const lib: InkLibrary = inkstead.openLibraryWith(dir, keys, deviceIdForOpen());
@@ -543,7 +548,35 @@ export async function restoreInkBackup(context: common.Context, url: string, use
   if (isNativeLibrary()) {
     throw new Error('This build of the core cannot restore backups.');
   }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
   return adopt(context, StubLibrary.withSamples(), '', false);
+}
+
+/**
+ * Checks an encrypted backup's password or recovery code without downloading it. The stub
+ * refuses an empty password and "wrong", as the core's `wrong password`.
+ */
+export async function checkInkBackupPassword(url: string, user: string, password: string, name: string,
+  backupPassword: string): Promise<void> {
+  if (hasNativeSync() && typeof inkstead.checkWebdavBackupPassword === 'function') {
+    await inkstead.checkWebdavBackupPassword(url, user, password, name, backupPassword);
+    return;
+  }
+  if (isNativeLibrary()) {
+    throw new Error('This build of the core cannot restore encrypted backups.');
+  }
+  if (name.endsWith('.zip.age')) {
+    await stubCheckBackupPassword(backupPassword);
+  }
+}
+
+function stubCheckBackupPassword(backupPassword: string | null): Promise<void> {
+  if (backupPassword === null || backupPassword.length === 0 || backupPassword === 'wrong') {
+    return Promise.reject(new Error('wrong password'));
+  }
+  return Promise.resolve();
 }
 
 // M8: real-time collaboration (docs/collaboration.md). Libraries other people share with this

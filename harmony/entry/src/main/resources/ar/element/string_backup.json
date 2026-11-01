@@ -135,6 +135,34 @@
     {
       "name": "backup_disconnect_body",
       "value": "تبقى النسخ الاحتياطية عليه."
+    },
+    {
+      "name": "backup_encrypt",
+      "value": "تشفير النسخة الاحتياطية"
+    },
+    {
+      "name": "backup_encrypt_footer",
+      "value": "تُشفَّر النسخ الاحتياطية بكلمة مرور ملاحظاتك المشفرة. عند الاستعادة تُطلب كلمة المرور أو رمز الاسترداد. تبقى النسخ التي أُنشئت من قبل كما هي."
+    },
+    {
+      "name": "backup_encrypt_footer_setup",
+      "value": "تُشفَّر النسخ الاحتياطية بكلمة مرور الملاحظات المشفرة. تختارها عند تشغيل هذا الخيار."
+    },
+    {
+      "name": "backup_encrypted",
+      "value": "مشفرة"
+    },
+    {
+      "name": "backup_password_title",
+      "value": "هذه النسخة الاحتياطية مشفرة"
+    },
+    {
+      "name": "backup_password_text",
+      "value": "أدخل كلمة مرور الملاحظات المشفرة للمكتبة التي جاءت منها، أو رمز الاسترداد."
+    },
+    {
+      "name": "backup_password_checking",
+      "value": "جارٍ التحقق…"
     }
   ]
 }

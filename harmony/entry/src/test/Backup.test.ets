@@ -8,6 +8,7 @@ import {
   backupPasswordAlias,
   BackupView,
   canConnect,
+  isEncryptedBackup,
   newestFirst,
   normSchedule,
   serverHost,
@@ -16,7 +17,7 @@ import {
 import { StubLibrary } from '../main/ets/core/StubCore';
 
 function entry(name: string, createdMs: number): BackupEntry {
-  const e: BackupEntry = { name: name, library: 'Physics', size: 1024, createdMs: createdMs };
+  const e: BackupEntry = { name: name, library: 'Physics', size: 1024, createdMs: createdMs, encrypted: false };
   return e;
 }
 
@@ -68,13 +69,24 @@ export default function backupTest() {
       expect(none.hasBackup()).assertFalse();
       const v = BackupView.from({
         url: 'https://cloud.example.org/remote.php/dav/files/ali/', user: 'ali', schedule: 'weekly',
-        lastBackupMs: 1730000000000, lastError: 'sync: the server is full (507)'
+        lastBackupMs: 1730000000000, lastError: 'sync: the server is full (507)', encrypt: true
       });
       expect(v.connected()).assertTrue();
       expect(v.hasBackup()).assertTrue();
       expect(v.schedule).assertEqual('weekly');
       expect(v.lastError).assertEqual('the server is full (507)');
       expect(v.server()).assertEqual('cloud.example.org · ali');
+      expect(v.encrypt).assertTrue();
+      expect(none.encrypt).assertFalse();
+    });
+
+    it('knowsEncryptedBackups', 0, () => {
+      expect(isEncryptedBackup(entry('Inkstead-A-2026-11-01T1200.zip', 1))).assertFalse();
+      // By the flag, or by the name from a core that sends no flag.
+      expect(isEncryptedBackup(entry('Inkstead-A-2026-11-01T1200.zip.age', 1))).assertTrue();
+      const flagged = entry('x', 1);
+      flagged.encrypted = true;
+      expect(isEncryptedBackup(flagged)).assertTrue();
     });
 
     it('sortsNewestFirst', 0, () => {
@@ -115,6 +127,28 @@ export default function backupTest() {
       lib.setBackupSchedule('off');
       expect(BackupView.from(lib.backupSettings()).schedule).assertEqual('off');
       expect(lib.backupDue()).assertFalse();
+    });
+
+    it('encryptsBackupsOnceAPasswordIsChosen', 0, async () => {
+      const lib = new StubLibrary();
+      await lib.connectWebdav('cloud.example.org', 'ali', 'abcd-efgh');
+      let refused = false;
+      try {
+        lib.setBackupEncryption(true);
+      } catch (e) {
+        refused = true;
+      }
+      expect(refused).assertTrue();
+      expect(BackupView.from(lib.backupSettings()).encrypt).assertFalse();
+      await lib.setUpEncryption('violet cormorant sings at noon', false);
+      lib.setBackupEncryption(true);
+      expect(BackupView.from(lib.backupSettings()).encrypt).assertTrue();
+      const made = await lib.backUpNow('abcd-efgh');
+      expect(made.name.endsWith('.zip.age')).assertTrue();
+      expect(isEncryptedBackup(made)).assertTrue();
+      lib.setBackupEncryption(false);
+      const plain = await lib.backUpNow('abcd-efgh');
+      expect(isEncryptedBackup(plain)).assertFalse();
     });
 
     it('keepsTheLastError', 0, async () => {

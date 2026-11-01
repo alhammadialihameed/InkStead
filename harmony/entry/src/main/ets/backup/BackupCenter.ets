@@ -6,7 +6,14 @@ import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupEntry, BackupSchedule, InkLibrary } from 'libinkstead_ohos.so';
-import { appLibrary, errorText, isLibraryOpen, libraryHasBackup, restoreInkBackup } from '../core/CoreBridge';
+import {
+  appLibrary,
+  checkInkBackupPassword,
+  errorText,
+  isLibraryOpen,
+  libraryHasBackup,
+  restoreInkBackup
+} from '../core/CoreBridge';
 import {
   BACKUP_VERSION_KEY,
   backupErrorText,
@@ -151,6 +158,39 @@ export class BackupCenter {
     bump();
   }
 
+  /** The core has "Encrypt backup" (M8 and later). */
+  static canEncrypt(lib: InkLibrary | undefined): boolean {
+    return lib !== undefined && typeof lib.setBackupEncryption === 'function';
+  }
+
+  /** "Encrypt backup"; on throws until the password for encrypted notes is set up. */
+  static setEncryption(lib: InkLibrary, on: boolean): void {
+    try {
+      lib.setBackupEncryption(on);
+    } catch (e) {
+      throw new Error(backupErrorText(errorText(e)));
+    } finally {
+      bump();
+    }
+  }
+
+  /**
+   * Checks the password for encrypted notes (or the recovery code) of an encrypted backup
+   * before the library is switched. Rejects with the core's `wrong password`.
+   */
+  static async checkPassword(lib: InkLibrary, entry: BackupEntry, backupPassword: string): Promise<void> {
+    const v = BackupCenter.view(lib);
+    const password = BackupPasswords.get(lib.id());
+    if (!v.connected() || password === null || password.length === 0) {
+      throw new Error(MISSING_PASSWORD);
+    }
+    try {
+      await checkInkBackupPassword(v.url, v.user, password, entry.name, backupPassword);
+    } catch (e) {
+      throw new Error(backupErrorText(errorText(e)));
+    }
+  }
+
   /** Makes a backup now. The core keeps the result (last backup, last error) in its setup. */
   static async backUpNow(lib: InkLibrary): Promise<BackupEntry> {
     const password = BackupPasswords.get(lib.id());
@@ -184,16 +224,18 @@ export class BackupCenter {
 
   /**
    * Restores a backup from this library's server as a new library and makes it the app's
-   * library. The caller restarts sync and returns the app to the library.
+   * library; an encrypted one with `backupPassword`. The caller restarts sync and returns the
+   * app to the library.
    */
-  static async restore(context: common.Context, lib: InkLibrary, entry: BackupEntry): Promise<InkLibrary> {
+  static async restore(context: common.Context, lib: InkLibrary, entry: BackupEntry,
+    backupPassword: string | null): Promise<InkLibrary> {
     const v = BackupCenter.view(lib);
     const password = BackupPasswords.get(lib.id());
     if (!v.connected() || password === null || password.length === 0) {
       throw new Error(MISSING_PASSWORD);
     }
     try {
-      const restored = await restoreInkBackup(context, v.url, v.user, password, entry.name);
+      const restored = await restoreInkBackup(context, v.url, v.user, password, entry.name, backupPassword);
       bump();
       return restored;
     } catch (e) {

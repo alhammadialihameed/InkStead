@@ -135,6 +135,34 @@
     {
       "name": "backup_disconnect_body",
       "value": "De back-ups erop blijven staan."
+    },
+    {
+      "name": "backup_encrypt",
+      "value": "Reservekopie versleutelen"
+    },
+    {
+      "name": "backup_encrypt_footer",
+      "value": "Reservekopieën worden versleuteld met het wachtwoord van je versleutelde notities. Bij het terugzetten wordt erom gevraagd, of om de herstelcode. Eerder gemaakte reservekopieën blijven zoals ze zijn."
+    },
+    {
+      "name": "backup_encrypt_footer_setup",
+      "value": "Reservekopieën worden versleuteld met het wachtwoord voor versleutelde notities. Je kiest het als je dit aanzet."
+    },
+    {
+      "name": "backup_encrypted",
+      "value": "Versleuteld"
+    },
+    {
+      "name": "backup_password_title",
+      "value": "Deze reservekopie is versleuteld"
+    },
+    {
+      "name": "backup_password_text",
+      "value": "Voer het wachtwoord voor versleutelde notities in van de bibliotheek waar hij vandaan komt, of de herstelcode."
+    },
+    {
+      "name": "backup_password_checking",
+      "value": "Controleren…"
     }
   ]
 }
