@@ -115,6 +115,10 @@
     {
       "name": "eink_offer_not_now",
       "value": "ليس الآن"
+    },
+    {
+      "name": "display_phone_toolbar",
+      "value": "على الهاتف يطفو شريط الأدوات في الأسفل ويعرض أول %d أدوات."
     }
   ]
 }

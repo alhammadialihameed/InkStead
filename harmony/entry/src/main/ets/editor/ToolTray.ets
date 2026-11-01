@@ -6,6 +6,7 @@ import { EraseFilter, LineStyle } from '../canvas/CanvasApi';
 import { InkIcon } from '../components/InkIcon';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { coreColor, rgbPart } from './InkGeometry';
 import {
@@ -148,11 +149,11 @@ export struct ToolTray {
   /**
    * This device's tools (M9), without "more", which is the tools button. Without the canvas only
    * the M1 tools work. An art pen picked in the pen box takes the place of the first art pen on
-   * the tray while it is the current pen (PEN-28).
+   * the tray while it is the current pen (PEN-28). A phone keeps the first seven (M9).
    */
   private trayTools(): string[] {
     const layout = DisplaySettings.parseToolbar(this.toolbarJson);
-    let tools = layout.tools.filter((t: string) => t !== 'more');
+    let tools = Breakpoints.trayTools(layout.tools, this.compact);
     if (!this.canvasTools) {
       tools = tools.filter((t: string) => CLASSIC_PENS.indexOf(t) >= 0 || t === 'eraser' || t === 'lasso');
       return tools.length > 0 ? tools : TRAY_TOOLS.filter((t: string) => t !== 'art');

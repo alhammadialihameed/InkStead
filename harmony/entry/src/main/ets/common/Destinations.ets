@@ -46,6 +46,8 @@ export const SIDEBAR_KNOWLEDGE: NavItem[] = [
 /** Places the phone's Notes tab can show through its menu. */
 export const PHONE_NOTES_MENU: NavItem[] = [
   { id: 'recent', label: $r('app.string.recent'), icon: IconPaths.recent },
+  // M9: pinned notes, notebooks, files and folders, as in the sidebar.
+  { id: 'pinned', label: $r('app.string.pinned'), icon: IconPaths.pin },
   { id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag },
   { id: 'trash', label: $r('app.string.trash'), icon: IconPaths.trash }
 ];

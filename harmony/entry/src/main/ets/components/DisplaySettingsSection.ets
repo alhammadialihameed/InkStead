@@ -2,6 +2,7 @@
 
 import { EyeComfort, ToolbarLayout } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
+import { Breakpoints } from '../common/Breakpoints';
 import { DisplaySettings, TOOLBAR_OFFER } from '../common/DisplaySettings';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
@@ -39,6 +40,7 @@ export struct DisplaySettingsSection {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   @StorageProp('inkstead.eink') eink: boolean = false;
+  @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @State comfort: EyeComfort = DisplaySettings.eyeComfort();
   @State editing: boolean = false;
 
@@ -154,6 +156,15 @@ export struct DisplaySettingsSection {
         .fontColor(this.c().onSurfaceMuted)
         .width('100%')
         .padding({ left: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+      // M9: a phone keeps the floating tray, so the position would do nothing there.
+      if (Breakpoints.isPhone(this.breakpoint)) {
+        Text($r('app.string.display_phone_toolbar', Breakpoints.PHONE_TRAY_TOOLS))
+          .fontSize(TypeSize.subhead)
+          .fontColor(this.c().onSurfaceMuted)
+          .width('100%')
+          .padding({ left: Spacing.s4, right: Spacing.s4 })
+          .id('toolbarPhoneNote')
+      } else {
       Row({ space: 2 }) {
         ForEach(POSITIONS, (p: string) => {
           Text(positionLabel(p))
@@ -174,6 +185,7 @@ export struct DisplaySettingsSection {
       .borderRadius(Radius.m + 2)
       .backgroundColor(this.c().surfaceSunken)
       .margin({ left: Spacing.s4, right: Spacing.s4 })
+      }
 
       Text($r('app.string.display_on_toolbar'))
         .fontSize(TypeSize.footnote)

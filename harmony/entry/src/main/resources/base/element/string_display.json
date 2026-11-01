@@ -115,6 +115,10 @@
     {
       "name": "eink_offer_not_now",
       "value": "Not now"
+    },
+    {
+      "name": "display_phone_toolbar",
+      "value": "On a phone the toolbar floats at the bottom and shows its first %d tools."
     }
   ]
 }
