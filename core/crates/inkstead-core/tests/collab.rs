@@ -749,3 +749,80 @@ fn authors_are_known_for_text_and_strokes() {
     );
     assert!(ali.lib.stroke_authors("not a page").is_err());
 }
+
+/// A second person for trying the apps by hand: Sara makes a shared library on the server in
+/// `INKSTEAD_PEER_SERVER` with a note and a notebook, writes an invite link (no confirmation) to
+/// `INKSTEAD_PEER_LINK_FILE`, and then for `INKSTEAD_PEER_SECONDS` (default 600) writes into the
+/// note, draws on the notebook's first page and reports where she is, with a moving viewport, so
+/// an app can follow her and show the authors. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn sara_as_a_peer_for_manual_testing() {
+    let Ok(server_url) = std::env::var("INKSTEAD_PEER_SERVER") else {
+        return;
+    };
+    let link_file = std::env::var("INKSTEAD_PEER_LINK_FILE").expect("INKSTEAD_PEER_LINK_FILE");
+    let seconds: u64 = std::env::var("INKSTEAD_PEER_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(600);
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    lib.enable_sync(&server_url, "Sara's tablet", "android")
+        .unwrap();
+    assert!(lib.wait_synced_for_test(20_000), "{:?}", lib.sync_status());
+    lib.set_display_name("Sara").unwrap();
+    lib.create_note("", "Plan").unwrap();
+    let book = lib.create_notebook_in("", "Sketches").unwrap();
+    let notebook_id = book.notebook_id.clone().unwrap();
+    let page = {
+        let nb = inkstead_core::NotebookId::parse(&notebook_id).unwrap();
+        let b = lib.open_notebook_shared(&nb).unwrap();
+        b.lock().unwrap().pages()[0].id.clone()
+    };
+    let note = lib.open_note("Plan.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.insert(end, "Sara wrote this line.\n").unwrap();
+    note.save().unwrap();
+    draw(&lib, &notebook_id, &page, 3000);
+    let invite = lib.create_invite(MemberRole::Editor, false, 24, 5).unwrap();
+    fs::write(&link_file, &invite.link).unwrap();
+    eprintln!("invite link in {link_file}: {}", invite.link);
+    let start = Instant::now();
+    let mut tick = 0u32;
+    while start.elapsed() < Duration::from_secs(seconds) {
+        let _ = lib.check_join_requests();
+        let _ = lib.refresh_members();
+        lib.presence_view(Some(&book.path), Some(page.as_str()));
+        // The viewport goes down the page and back, so following shows it move.
+        let y = 100.0 + f32::from(u8::try_from(tick % 6).unwrap()) * 80.0;
+        lib.presence_viewport(Some(PageRect {
+            x: 0.0,
+            y,
+            width: 420.0,
+            height: 520.0,
+        }));
+        lib.presence_pointer(
+            Some(PagePoint {
+                x: 200.0,
+                y: y + 150.0,
+            }),
+            Some("pen"),
+        );
+        if tick % 10 == 5 {
+            draw(&lib, &notebook_id, &page, 1500 + (tick as i32 % 40) * 200);
+        }
+        tick += 1;
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    lib.presence_leave();
+}
