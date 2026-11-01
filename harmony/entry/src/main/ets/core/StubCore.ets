@@ -3115,6 +3115,11 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
     throw new Error('Importing notebooks needs the native core');
   }
 
+  /** The stub has no Office conversion; the app copies the file instead. */
+  importOffice(path: string, parent: string): LibraryItem {
+    throw new Error('Converting Office files needs the native core');
+  }
+
   importWebPage(url: string, html: string, parent: string): LibraryItem {
     let title = htmlTitle(html);
     if (title.length === 0) {

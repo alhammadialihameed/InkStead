@@ -397,7 +397,13 @@ Check:
 ## PDF and EPUB (M3)
 
 PDFs and EPUBs are plain files in the library. Import them with "+" › Import (the picker now
-offers `.pdf` and `.epub`) or save a web page as a PDF with "+" › Web page. Tapping one opens
+offers `.pdf` and `.epub`) or save a web page as a PDF with "+" › Web page. Word, Excel and
+PowerPoint files (`.docx`, `.xlsx`, `.pptx` and the 97-2003 `.doc`, `.xls`, `.ppt`) picked
+there become text PDFs (DOC-11, `document/OfficeImport.ets`): the core reads their text and
+writes the PDF without PDFium (see `core/README.md`), and the original goes in next to it. The
+PDF opens in the PDF reader and its text can be searched; the layout, pictures and charts of
+the original are not kept. Files the core cannot convert (password protected, OpenDocument,
+damaged, without text) are copied as they are, and a dialog says why for each one. Tapping one opens
 `document/DocumentView`, which picks the PDF or the EPUB reader. `File.pdf.md`, `Book.epub.md`
 and `File.pdf.ink/` are hidden in the list next to their document (`withoutDocSiblings`), and the
 grid shows the first page or the cover (`DocThumb`).
@@ -425,8 +431,7 @@ grid shows the first page or the cover (`DocThumb`).
   built without PDFium here (the core's cargo feature is off for OHOS). The app then uses PDF Kit
   (`PdfKitEngine`, `PdfKitDuck.ts`) for page images, text, search and flattened export. Every
   PDF Kit call goes through `PdfKitDuck.ts`, so a renamed API only needs fixing there. Export with
-  separate annotation layers needs the core. Office files are not converted on HarmonyOS (no
-  reasonable route without a native converter); import them as files.
+  separate annotation layers needs the core.
 - **readium-css** is fetched, not committed: run `scripts/fetch-readium-css.sh` once (pinned
   `@readium/css` 2.0.5, sha256 checked). It writes `entry/src/main/resources/rawfile/readium-css/`.
   Without it the reader uses `reader/reader-fallback.css`.
@@ -458,6 +463,9 @@ Written without a compiler or a device. The pure files (`DocModel`, `PdfText`, `
    Arabic book), taps and swipes turn pages, highlights reappear after reopening, and a position
    written on the iPad or Android opens at the same spot.
 7. Web page to PDF: the hidden web view loads the page, and the core writes the PDF.
+   Office files: import a `.docx`, `.xlsx` and `.pptx`; each gives a PDF next to the original,
+   and a password protected file gives the dialog. Not tried on a device yet (the emulator image
+   only runs in mainland China).
 8. Arabic: the readers' bars, sheets and sidebar mirror; page canvases do not.
 9. Tests: the Document suite next to the others.
 

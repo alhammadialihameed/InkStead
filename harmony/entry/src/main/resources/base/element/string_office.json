@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "office_title",
+      "value": "Office files"
+    },
+    {
+      "name": "office_converted",
+      "value": "Converted to PDF. The layout may differ from the original; the original file is next to the PDF."
+    },
+    {
+      "name": "office_failed_password",
+      "value": "“%s” is password protected. Remove the password in Office, then import it again."
+    },
+    {
+      "name": "office_failed_unsupported",
+      "value": "“%s” cannot be converted to PDF. Save it as .docx, .xlsx or .pptx, then import it again."
+    },
+    {
+      "name": "office_failed_damaged",
+      "value": "“%s” could not be read. The file may be damaged."
+    },
+    {
+      "name": "office_failed_empty",
+      "value": "“%s” has no text to convert."
+    },
+    {
+      "name": "office_original_kept",
+      "value": "The original file was added as it is."
+    }
+  ]
+}

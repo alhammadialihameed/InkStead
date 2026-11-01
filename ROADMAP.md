@@ -58,7 +58,8 @@ Comes early because everything after it has to fit the sync model.
 - [x] Annotations stored as Markdown next to the file
 - [x] Excerpt pen: clip part of a PDF into a note with a link back to the source
 - [x] Fill in PDF forms (text fields, checkboxes, radio buttons)
-- [ ] Import Office files and web pages as PDF. Web pages work on all three apps; Office files only on iPad so far.
+- [x] Import Office files and web pages as PDF. Office files: iPad prints them with WebKit; Android and HarmonyOS
+  convert their text in the core (layout, pictures and charts not kept; the original stays next to the PDF).
 
 ## M4: Advanced pen and canvas
 
@@ -257,7 +258,7 @@ panel is read-only.
 
 Code:
 
-- [ ] Office import on Android and HarmonyOS
+- [x] Office import on Android and HarmonyOS
 - [ ] OneNote `.one` and `.onepkg` import
 - [ ] Second window on iPad and HarmonyOS
 - [ ] Math from handwriting on Android (Play build only)

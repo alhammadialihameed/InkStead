@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Office files converted to PDF (DOC-11). -->
+<resources>
+    <string name="office_title">Office-bestanden</string>
+    <string name="office_converted">Omgezet naar pdf. De opmaak kan afwijken van het origineel; het originele bestand staat naast de pdf.</string>
+    <string name="office_failed_password">“%1$s” is met een wachtwoord beveiligd. Haal het wachtwoord weg in Office en importeer het opnieuw.</string>
+    <string name="office_failed_unsupported">“%1$s” kan niet naar pdf worden omgezet. Sla het op als .docx, .xlsx of .pptx en importeer het opnieuw.</string>
+    <string name="office_failed_damaged">“%1$s” kon niet worden gelezen. Het bestand is misschien beschadigd.</string>
+    <string name="office_failed_empty">“%1$s” bevat geen tekst om om te zetten.</string>
+    <string name="office_original_kept">Het originele bestand is ongewijzigd toegevoegd.</string>
+</resources>

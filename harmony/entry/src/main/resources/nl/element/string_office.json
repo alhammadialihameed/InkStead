@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "office_title",
+      "value": "Office-bestanden"
+    },
+    {
+      "name": "office_converted",
+      "value": "Omgezet naar pdf. De opmaak kan afwijken van het origineel; het originele bestand staat naast de pdf."
+    },
+    {
+      "name": "office_failed_password",
+      "value": "“%s” is met een wachtwoord beveiligd. Haal het wachtwoord weg in Office en importeer het opnieuw."
+    },
+    {
+      "name": "office_failed_unsupported",
+      "value": "“%s” kan niet naar pdf worden omgezet. Sla het op als .docx, .xlsx of .pptx en importeer het opnieuw."
+    },
+    {
+      "name": "office_failed_damaged",
+      "value": "“%s” kon niet worden gelezen. Het bestand is misschien beschadigd."
+    },
+    {
+      "name": "office_failed_empty",
+      "value": "“%s” bevat geen tekst om om te zetten."
+    },
+    {
+      "name": "office_original_kept",
+      "value": "Het originele bestand is ongewijzigd toegevoegd."
+    }
+  ]
+}

@@ -733,6 +733,25 @@ width, and `PhoneLayout.MAX_TOOLS` for the tray.
   second tab with the info sheet and the graph (also full screen), and Today. Not tried on a phone: the PDF and
   EPUB readers, voice notes and recording, landscape, and right to left.
 
+## Office files as PDF (M3, DOC-11)
+
+Library › Import also takes Word, Excel and PowerPoint files (`.docx`, `.xlsx`, `.pptx` and the
+97-2003 `.doc`, `.xls`, `.ppt`). The core reads their text and writes a text PDF next to the
+original (`document/OfficeImport.kt`, `InkLibrary.importOffice`; how and why in
+`core/README.md`). The PDF opens in the PDF reader and can be searched and highlighted; the
+layout, pictures and charts of the original are not kept, so the original stays in the folder.
+
+- Files the core cannot convert (password protected, OpenDocument or RTF, damaged, no text) are
+  copied as they are, and a dialog says why for each one. All converted: a snackbar says so.
+- Only with the native core (`DocumentBridge.documents.isNative`); the stub copies the file.
+- Tests: `document/OfficeImportTest` (messages, original kept, which files convert). The
+  conversion itself is tested in the core with the files in
+  `core/crates/inkstead-core/tests/fixtures/office/`.
+- Clicked through on the `Inkstead_Tablet_MI` emulator: five files picked at once (`.docx`,
+  `.xlsx`, `.pptx`, `.ppt` and a password protected `.docx`) gave four PDFs next to the
+  originals and the dialog for the protected file; `word.pdf` opened in the PDF reader with
+  its title, and search found "School" in a table cell.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

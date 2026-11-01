@@ -167,6 +167,13 @@ export class InkLibrary {
   /** DOC-12 core route: a text-only PDF in Inkstead Text (Arabic shaped), written without PDFium; works on HarmonyOS. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
   /**
+   * DOC-11: a Word, Excel or PowerPoint file (.docx, .xlsx, .pptx and the 97-2003 .doc, .xls,
+   * .ppt) as a text PDF in `parent`, with source-original and conversion-method in its
+   * `.pdf.md`. The original is not copied. Throws a message containing `office:` when the
+   * file is password protected, not supported, damaged or has no text.
+   */
+  importOffice(path: string, parent: string): LibraryItem;
+  /**
    * Front matter of `File.pdf.md` for a PDF the app made itself (creates the file).
    * Keys: source-url, saved, author, published (web pages), source-original,
    * conversion-method (Office files); other keys are ignored. Throws when the

@@ -25,6 +25,9 @@ import {
 } from '../core/NotebookImport';
 import { DOC_IMPORT_SUFFIXES, isDocPath, normalizeWebUrl, WebImportFailure, withoutDocSiblings } from '../document/DocModel';
 import { DocThumb } from '../document/DocThumb';
+import {
+  importOffice, isOfficeName, libraryImportsOffice, OFFICE_IMPORT_SUFFIXES, officeFailureOf, OfficeOutcome, officeSummary
+} from '../document/OfficeImport';
 import { WebPageImport } from '../document/WebPageImport';
 import { KnowledgeNewItem } from '../knowledge/KnowledgeNewItem';
 import { Knowledge } from '../knowledge/KnowledgeCore';
@@ -1169,12 +1172,14 @@ export struct LibraryView {
     const context = getContext(this) as common.UIAbilityContext;
     const options = new picker.DocumentSelectOptions();
     options.maxSelectNumber = 20;
-    options.fileSuffixFilters = suffixes ?? IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES);
+    options.fileSuffixFilters = suffixes ??
+      IMPORT_SUFFIXES.concat(DOC_IMPORT_SUFFIXES).concat(NOTEBOOK_IMPORT_SUFFIXES).concat(OFFICE_IMPORT_SUFFIXES);
     const documentPicker = new picker.DocumentViewPicker(context);
     documentPicker.select(options).then((uris: string[]) => {
       let imported = 0;
       const api = this.api();
       const summaries: string[] = [];
+      const office: OfficeOutcome[] = [];
       const tmpDir = `${context.cacheDir}/import`;
       try {
         if (!fs.accessSync(tmpDir)) {
@@ -1194,6 +1199,17 @@ export struct LibraryView {
             // M8: Goodnotes and Notability notebooks are converted, with the ink as strokes.
             const report = importNotebook(api.raw(), tmp, this.folderPath);
             summaries.push(notebookSummary(context.resourceManager, report));
+          } else if (isOfficeName(name) && libraryImportsOffice(api.raw())) {
+            // DOC-11: a text PDF from the core, with the original next to it.
+            try {
+              importOffice(api.raw(), tmp, this.folderPath);
+              office.push({ name: name, failure: '' });
+            } catch (e) {
+              const message = errorText(e);
+              hilog.warn(0x0000, 'Inkstead', 'office import of %{public}s: %{public}s', name, message);
+              office.push({ name: name, failure: officeFailureOf(message) });
+            }
+            api.importFile(tmp, this.folderPath);
           } else {
             api.importFile(tmp, this.folderPath);
           }
@@ -1207,10 +1223,23 @@ export struct LibraryView {
           // Already gone.
         }
       }
+      const officeFailed = office.some((o: OfficeOutcome) => o.failure !== '');
       if (uris.length > 0) {
         bumpLibrary();
-        this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
-          $r('app.string.import_partial', imported, uris.length));
+        if (imported === uris.length && office.length > 0 && !officeFailed) {
+          this.toast($r('app.string.office_converted'));
+        } else {
+          this.toast(imported === uris.length ? $r('app.plural.files_imported', imported, imported) :
+            $r('app.string.import_partial', imported, uris.length));
+        }
+      }
+      if (officeFailed) {
+        promptAction.showDialog({
+          title: $r('app.string.office_title'),
+          message: officeSummary(context.resourceManager, office),
+          buttons: [{ text: $r('app.string.done'), color: this.c().accent }]
+        }).catch(() => {
+        });
       }
       if (summaries.length > 0) {
         promptAction.showDialog({
