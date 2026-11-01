@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { AppLock } from 'libinkstead_ohos.so';
+import { AppLock, LibraryItem } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { InkIcon } from '../components/InkIcon';
 import { IconPaths } from '../design/IconPaths';
@@ -17,6 +17,21 @@ function text(context: Context, res: Resource): string {
   } catch (e) {
     return '';
   }
+}
+
+/** An item's name, or "Locked notebook" while the core hides a locked notebook's title (PAG-25). */
+export function shownName(item: LibraryItem): ResourceStr {
+  return item.titleHidden === true ? $r('app.string.applock_locked_notebook') : item.name;
+}
+
+/** The same as text, for places that take a string (screen reader labels). */
+export function shownNameText(context: Context, item: LibraryItem): string {
+  return item.titleHidden === true ? lockedNotebookText(context) : item.name;
+}
+
+/** "Locked notebook" as text. */
+export function lockedNotebookText(context: Context): string {
+  return text(context, $r('app.string.applock_locked_notebook'));
 }
 
 /** "Lock after" labels: Immediately, then the encrypted notes' minute labels. */

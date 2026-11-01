@@ -195,6 +195,7 @@ class Walk {
       depth: depth,
       encrypted: item.encrypted === true,
       locked: false,
+      titleHidden: item.titleHidden === true,
       links: 0,
       x: 0,
       y: 0

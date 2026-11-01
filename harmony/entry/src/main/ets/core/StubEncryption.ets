@@ -89,10 +89,14 @@ export class StubVault {
   private identity: string = '';
   /** M9: locked notebooks opened since the last lock. */
   private grants: Set<string> = new Set<string>();
+  /** M9: `showLockedTitles` of the synced setting. */
+  private showTitles: boolean = false;
 
   constructor(tree: StubTree, notify: () => void) {
     this.tree = tree;
     this.notify = notify;
+    tree.hidesTitle = (path: string): boolean => !this.showTitles && this.tree.has(path) &&
+      this.tree.get(path).locked && (!this.unlocked || !this.grants.has(path));
   }
 
   status(): EncryptionStatus {
@@ -112,7 +116,8 @@ export class StubVault {
       autoLockMinutes: this.autoLock,
       encryptedNotes: notes.sort(),
       encryptedFolders: folders.sort(),
-      lockedNotebooks: this.lockedPaths()
+      lockedNotebooks: this.lockedPaths(),
+      showLockedTitles: this.showTitles
     };
     return s;
   }
@@ -267,6 +272,14 @@ export class StubVault {
     this.grants.delete(path);
     this.notify();
     return later<LibraryItem>(this.tree.toItem(node));
+  }
+
+  setShowTitles(show: boolean): void {
+    if (!this.setUp) {
+      throw new Error('not found: encryption is not set up');
+    }
+    this.showTitles = show;
+    this.notify();
   }
 
   lockAll(): void {

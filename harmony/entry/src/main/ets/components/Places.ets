@@ -16,6 +16,7 @@ import { InkIcon } from './InkIcon';
 import { iconForKind } from './LibraryView';
 import { EmptyState } from './Overlays';
 import { ItemGlyph, PinMark } from '../looks/LooksViews';
+import { shownName } from '../encryption/AppLockView';
 
 const RECENT_LIMIT = 50;
 
@@ -34,7 +35,7 @@ export struct ItemRow {
       ItemGlyph({ item: this.item, fallback: this.c().onSurfaceMuted })
       Column() {
         Row({ space: Spacing.s1 }) {
-          Text(this.item.name)
+          Text(shownName(this.item))
             .fontSize(TypeSize.body)
             .fontColor(this.c().onSurface)
             .maxLines(1)

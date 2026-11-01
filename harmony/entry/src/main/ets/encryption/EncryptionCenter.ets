@@ -263,6 +263,18 @@ export class EncryptionCenter {
     EncryptionCenter.onChange();
   }
 
+  /** M9: the core can hide the titles of locked notebooks (PAG-25). */
+  static titlesOffered(): boolean {
+    const lib = EncryptionCenter.lib();
+    return lib !== undefined && typeof lib.setShowLockedTitles === 'function';
+  }
+
+  /** "Show titles of locked notebooks", synced. */
+  static setShowLockedTitles(show: boolean): void {
+    EncryptionCenter.required().setShowLockedTitles(show);
+    EncryptionCenter.onChange();
+  }
+
   static lockNow(): void {
     EncryptionCenter.required().lockEncryption();
     EncryptionCenter.onChange();

@@ -99,6 +99,18 @@
     {
       "name": "applock_toast_removed",
       "value": "تمت إزالة القفل"
+    },
+    {
+      "name": "applock_locked_notebook",
+      "value": "دفتر مقفل"
+    },
+    {
+      "name": "applock_show_titles",
+      "value": "إظهار عناوين الدفاتر المقفلة"
+    },
+    {
+      "name": "applock_show_titles_footer",
+      "value": "عند الإيقاف: يظهر الدفتر المقفل باسم «دفتر مقفل» في المكتبة والأخيرة والبحث وعلامات التبويب والرسم البياني حتى يُفتح. ينطبق هذا على كل أجهزتك."
     }
   ]
 }

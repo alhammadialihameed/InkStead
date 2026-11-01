@@ -3619,6 +3619,12 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   lockNotebooks(): void {
     this.vault.lockAll();
+    this.notify('tree');
+  }
+
+  setShowLockedTitles(show: boolean): void {
+    this.vault.setShowTitles(show);
+    this.notify('tree');
   }
 
   // --- M4 ---

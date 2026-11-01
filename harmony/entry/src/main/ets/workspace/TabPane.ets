@@ -2,6 +2,8 @@
 
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { LibraryApi } from '../core/LibraryApi';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { isDocPath } from '../document/DocModel';
@@ -93,6 +95,22 @@ export struct TabPane {
   @Builder
   message(text: Resource, unlock: boolean) {
     Column({ space: Spacing.s4 }) {
+      if (unlock) {
+        // M9: a lock in a circle, the shield for a locked notebook, as on iPad.
+        Column() {
+          InkIcon({
+            path: this.item?.locked === true ? IconPaths.lockShield : IconPaths.lock,
+            iconSize: 28,
+            color: this.c().accent
+          })
+        }
+        .width(72)
+        .height(72)
+        .borderRadius(36)
+        .justifyContent(FlexAlign.Center)
+        .backgroundColor(this.c().accentContainer)
+        .accessibilityLevel('no')
+      }
       Text(text)
         .fontSize(TypeSize.body)
         .fontColor(this.c().onSurfaceMuted)

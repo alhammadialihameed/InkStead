@@ -99,6 +99,18 @@
     {
       "name": "applock_toast_removed",
       "value": "Vergrendeling verwijderd"
+    },
+    {
+      "name": "applock_locked_notebook",
+      "value": "Vergrendeld notitieboek"
+    },
+    {
+      "name": "applock_show_titles",
+      "value": "Titels van vergrendelde notitieboeken tonen"
+    },
+    {
+      "name": "applock_show_titles_footer",
+      "value": "Uit: een vergrendeld notitieboek heet ‘Vergrendeld notitieboek’ in de bibliotheek, Recent, zoeken, tabbladen en de grafiek tot het geopend is. Dit geldt op al je apparaten."
     }
   ]
 }

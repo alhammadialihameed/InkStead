@@ -199,6 +199,30 @@ export struct EncryptionSettingsView {
     .backgroundColor(this.c().surfaceRaised)
     this.footer($r('app.string.enc_lock_after_footer'))
 
+    if (EncryptionCenter.titlesOffered()) {
+      // M9: locked notebooks show "Locked notebook" until they are opened (PAG-25).
+      Column() {
+        Row({ space: Spacing.s3 }) {
+          Text($r('app.string.applock_show_titles'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Toggle({ type: ToggleType.Switch, isOn: this.view.showLockedTitles })
+            .selectedColor(this.c().accent)
+            .onChange((on: boolean) => this.setShowLockedTitles(on))
+            .id('encShowLockedTitles')
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+      }
+      .width('100%')
+      .margin({ top: Spacing.s4 })
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+      this.footer($r('app.string.applock_show_titles_footer'))
+    }
+
     Column() {
       this.linkRow($r('app.string.enc_change_password'), 'encChangePassword',
         () => EncryptionCenter.ask('change', 'settings'))
@@ -400,6 +424,17 @@ export struct EncryptionSettingsView {
       Announcer.say(getContext(this).resourceManager.getStringSync($r('app.string.a11y_encryption_locked').id));
     } catch (e) {
       this.failed('lockEncryption', e);
+    }
+  }
+
+  private setShowLockedTitles(on: boolean): void {
+    if (this.view.showLockedTitles === on) {
+      return;
+    }
+    try {
+      EncryptionCenter.setShowLockedTitles(on);
+    } catch (e) {
+      this.failed('setShowLockedTitles', e);
     }
   }
 

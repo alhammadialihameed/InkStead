@@ -9,6 +9,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { defaultGraphOptions, emptyGraph, GraphView, nodeRadius } from './GraphLogic';
+import { lockedNotebookText } from '../encryption/AppLockView';
 
 /** Width of a node's label, with the circle at its top centre. */
 const LABEL_WIDTH: number = 140;
@@ -348,11 +349,11 @@ export struct NoteGraphView {
       .onClick(() => this.onOpen(n))
       .bindContextMenu(this.nodeMenu(n), ResponseType.LongPress)
       .accessibilityGroup(true)
-      .accessibilityText(n.title)
+      .accessibilityText(n.titleHidden === true ? lockedNotebookText(getContext(this)) : n.title)
       .accessibilityDescription(this.linkText(n))
       .id(n.depth === 0 ? 'graphCenter' : `graphNode-${n.title}`)
       if (this.showLabels() || n.depth <= 1) {
-        Text(n.title)
+        Text(n.titleHidden === true ? $r('app.string.applock_locked_notebook') : n.title)
           .fontSize(n.depth === 0 ? TypeSize.footnote : TypeSize.caption)
           .fontWeight(n.depth === 0 ? FontWeights.headline : FontWeights.body)
           .fontColor(n.kind === 'missing' ? this.c().onSurfaceMuted : this.c().onSurface)
