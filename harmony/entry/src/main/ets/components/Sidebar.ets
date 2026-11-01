@@ -189,6 +189,8 @@ export struct Sidebar {
         }
         .width(28)
         .height(28)
+        // A 48 vp touch target around the smaller visual (design/accessibility.md).
+        .responseRegion({ x: -10, y: -10, width: 48, height: 48 })
         .backgroundColor(Color.Transparent)
         .accessibilityText(row.expanded ? $r('app.string.collapse') : $r('app.string.expand'))
         .onClick(() => this.toggle(row.item.path))
