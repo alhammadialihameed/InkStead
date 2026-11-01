@@ -2,7 +2,11 @@
 
 package org.inkstead.app.a11y
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.inkstead.app.R
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.toColorScheme
 import org.inkstead.app.library.SyncText.Line
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,5 +61,35 @@ class AccessibilityTest {
         // A custom color near the palette's red.
         assertEquals(R.string.a11y_color_red, ColorNames.of("#C02020FF"))
         assertEquals(R.string.a11y_color_yellow, ColorNames.of("#FFE14DFF"))
+    }
+
+    @Test
+    fun textColorsMeetTheContrastMinimumInEveryTheme() {
+        // The Material roles that text uses, on the surfaces it sits on (UI-22). The token pairs
+        // themselves are checked by tools/tokens/test_contrast.py.
+        for (theme in InkTokens.Theme.entries) {
+            val dark = theme == InkTokens.Theme.DARK || theme == InkTokens.Theme.HC_DARK
+            val scheme = theme.colors.toColorScheme(dark)
+            val minimum = if (theme == InkTokens.Theme.HC_LIGHT || theme == InkTokens.Theme.HC_DARK) 7.0 else 4.5
+            val pairs = listOf(
+                "onSurface" to (scheme.onSurface to scheme.surface),
+                "onSurfaceVariant" to (scheme.onSurfaceVariant to scheme.surface),
+                "onSurfaceVariant on container" to (scheme.onSurfaceVariant to scheme.surfaceContainer),
+                "onSurfaceVariant on variant" to (scheme.onSurfaceVariant to scheme.surfaceVariant),
+                "primary" to (scheme.primary to scheme.surface),
+                "onPrimary" to (scheme.onPrimary to scheme.primary),
+                "onPrimaryContainer" to (scheme.onPrimaryContainer to scheme.primaryContainer),
+                "error" to (scheme.error to scheme.surface),
+            )
+            for ((name, pair) in pairs) {
+                val ratio = contrast(pair.first, pair.second)
+                assertTrue("${theme.id} $name is ${"%.2f".format(ratio)}:1", ratio >= minimum)
+            }
+        }
+    }
+
+    private fun contrast(a: Color, b: Color): Double {
+        val (hi, lo) = listOf(a.luminance().toDouble(), b.luminance().toDouble()).sortedDescending()
+        return (hi + 0.05) / (lo + 0.05)
     }
 }
