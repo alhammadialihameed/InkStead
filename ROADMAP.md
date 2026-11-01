@@ -238,6 +238,49 @@ panel is read-only.
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
 
+## Before release
+
+Code:
+
+- [ ] Office import on Android and HarmonyOS
+- [ ] OneNote `.one` and `.onepkg` import
+- [ ] Second window on iPad and HarmonyOS
+- [ ] Math from handwriting on Android (Play build only)
+- [ ] Local model (llama.cpp) and embeddings for Q&A
+- [ ] Live transcript while recording, speaker labels
+- [ ] Audio decoding on HarmonyOS
+- [ ] Other people's carets in Markdown on HarmonyOS (API 14)
+- [ ] Tinted sheets and dialogs on Android and HarmonyOS
+
+Accounts and keys:
+
+- [ ] Apple Developer team: signing, app id, app group, iCloud container
+- [ ] App Store Connect: iPhone, iPad and Mac
+- [ ] OAuth client ids: Google Drive, Dropbox, OneDrive
+- [ ] AppGallery account and the `FILE_ACCESS_PERSIST` permission
+- [ ] Signed speech model list and `INKSTEAD_MODEL_MANIFEST_KEY`
+- [ ] Inkstead Sync server, accounts and subscriptions
+- [ ] Privacy policy, store pages, screenshots, F-Droid metadata
+
+Devices:
+
+- [ ] iPhone and Android phone
+- [ ] iPad, Android tablet, HarmonyOS tablet: pen latency, sync speed, two devices on one note
+- [ ] HarmonyOS on a real device
+- [ ] VoiceOver and TalkBack
+- [ ] E-ink tablet
+- [ ] Mac with mouse and trackpad
+
+Steps:
+
+- [ ] M7 (`main`) and M8/M9 on one branch
+- [ ] Open pull requests merged
+- [ ] Beta: TestFlight, Google Play internal testing, AppGallery
+- [ ] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md)
+- [ ] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS
+- [ ] One look and feel on all platforms
+- [ ] Release
+
 ## After 1.0
 
 - Full vault graph
