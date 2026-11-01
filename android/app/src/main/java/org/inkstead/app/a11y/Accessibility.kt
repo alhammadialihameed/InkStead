@@ -15,6 +15,7 @@ import org.inkstead.app.R
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.ink.PageRecognition
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
 
@@ -33,6 +34,19 @@ object PageDescription {
         val count = context.resources.getQuantityString(R.plurals.a11y_strokes, strokes, strokes)
         val text = recognized?.let(::spoken).orEmpty()
         return if (text.isEmpty()) count else context.getString(R.string.a11y_page_handwriting, count, text)
+    }
+
+    /** What TalkBack says for "Recognize this page" (UI-20 item 8). */
+    @StringRes
+    fun recognitionMessage(event: PageRecognition): Int = when (event) {
+        is PageRecognition.Started -> R.string.a11y_recognizing_page
+        is PageRecognition.Finished -> if (event.text.isNullOrBlank()) R.string.a11y_no_handwriting else R.string.a11y_page_recognized
+        is PageRecognition.Failed -> R.string.a11y_recognize_failed
+    }
+
+    fun recognition(context: Context, event: PageRecognition): String {
+        val text = (event as? PageRecognition.Finished)?.text?.let(::spoken).orEmpty()
+        return context.getString(recognitionMessage(event), text)
     }
 
     /** Lines become sentences; very long text is cut at a word, so the page doesn't read on for minutes. */

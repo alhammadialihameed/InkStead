@@ -40,4 +40,5 @@
     <string name="a11y_recognizing_page">Pagina wordt herkend…</string>
     <string name="a11y_page_recognized">Handschrift: %1$s</string>
     <string name="a11y_no_handwriting">Geen handschrift herkend</string>
+    <string name="a11y_recognize_failed">Pagina kon niet worden herkend</string>
 </resources>

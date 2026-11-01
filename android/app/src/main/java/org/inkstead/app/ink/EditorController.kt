@@ -101,6 +101,19 @@ data class EditorState(
     val penStyle: StrokeStyle get() = styles.getValue(lastPen)
 }
 
+/** What "Recognize this page" is doing on a page (UI-20 item 8). */
+sealed interface PageRecognition {
+    val pageId: String
+
+    data class Started(override val pageId: String) : PageRecognition
+
+    /** [text] is null when the recognizer found no handwriting on the page. */
+    data class Finished(override val pageId: String, val text: String?) : PageRecognition
+
+    /** The recognizer failed: no model for the languages, or an engine error. */
+    data class Failed(override val pageId: String) : PageRecognition
+}
+
 /**
  * Runs page saves off the main thread, at most one pending save per key. The default waits
  * [delayMs] after the last edit (PEN-01: 500 ms).
@@ -162,6 +175,8 @@ class EditorController(
      * every stroke edit goes through [CanvasPage], so changes carry objects and layers.
      */
     val canvas: CanvasSupport? = null,
+    /** Where "Recognize this page" runs the recognizer; a thread of its own in the app. */
+    private val background: Executor = Executor { Thread(it, "inkstead-recognize").start() },
 ) {
     val scene = PageScene()
 
@@ -685,6 +700,59 @@ class EditorController(
 
     fun pageSvg(pageId: String): String = runCatching { notebook.pageSvg(pageId) }.getOrDefault("")
 
+    // "Recognize this page" (UI-20 item 8)
+
+    private val recognizedTexts = HashMap<String, Pair<Int, String?>>()
+    private val recognizing = HashSet<String>()
+    private val recognitionListeners = ArrayList<(PageRecognition) -> Unit>()
+
+    fun addRecognitionListener(l: (PageRecognition) -> Unit) { recognitionListeners += l }
+    fun removeRecognitionListener(l: (PageRecognition) -> Unit) { recognitionListeners -= l }
+
+    /**
+     * The handwriting the core recognized on the page on screen, while it still matches the ink.
+     * Read again when the page was saved, not on every stroke.
+     */
+    fun recognizedText(): String? {
+        val id = state.currentPage.id
+        val version = state.savedVersions[id] ?: 0
+        recognizedTexts[id]?.takeIf { it.first == version }?.let { return it.second }
+        val text = runCatching { page.recognizedText() }.getOrNull()
+        recognizedTexts[id] = version to text
+        return text
+    }
+
+    /** True while the page on screen has ink, no current recognized text, and a recognizer to read it. */
+    val canRecognizePage: Boolean
+        get() = scene.size > 0 && state.currentPage.id !in recognizing &&
+            runCatching { page.canRecognize }.getOrDefault(false) && recognizedText().isNullOrBlank()
+
+    /**
+     * Recognizes the page on screen now, as background recognition for search would, and stores
+     * the result next to it. Listeners hear when it starts and what it found.
+     */
+    fun recognizePage() {
+        if (!canRecognizePage) return
+        val id = state.currentPage.id
+        val handle = page
+        recognizing += id
+        recognitionListeners.toList().forEach { it(PageRecognition.Started(id)) }
+        background.execute {
+            val result = runCatching { handle.recognizePage()?.trim()?.takeIf { it.isNotEmpty() } }
+            callbackExecutor.execute {
+                recognizing -= id
+                val event = result.fold(
+                    onSuccess = { text ->
+                        recognizedTexts[id] = (state.savedVersions[id] ?: 0) to text
+                        PageRecognition.Finished(id, text)
+                    },
+                    onFailure = { PageRecognition.Failed(id) },
+                )
+                recognitionListeners.toList().forEach { it(event) }
+            }
+        }
+    }
+
     // Saving
 
     private fun scheduleSave(pageId: String, now: Boolean = false) {
@@ -723,5 +791,6 @@ class EditorController(
         saveAll()
         stateListeners.clear()
         sceneListeners.clear()
+        recognitionListeners.clear()
     }
 }

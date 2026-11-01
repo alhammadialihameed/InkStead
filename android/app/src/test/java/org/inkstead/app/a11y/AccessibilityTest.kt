@@ -9,6 +9,9 @@ import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.toColorScheme
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.ink.PageRecognition
+import org.inkstead.app.recognize.InkLines
+import org.inkstead.app.recognize.TracePoint
 import org.inkstead.app.library.SyncText.Line
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -93,6 +96,35 @@ class AccessibilityTest {
         )
         assertEquals(listOf(2, 0, 1), PageObjectA11y.readingOrder(rects, rightToLeft = false))
         assertEquals(listOf(0, 2, 1), PageObjectA11y.readingOrder(rects, rightToLeft = true))
+    }
+
+    @Test
+    fun recognizeThisPageSaysWhatHappened() {
+        assertEquals(R.string.a11y_recognizing_page, PageDescription.recognitionMessage(PageRecognition.Started("p")))
+        assertEquals(R.string.a11y_page_recognized, PageDescription.recognitionMessage(PageRecognition.Finished("p", "milk")))
+        assertEquals(R.string.a11y_no_handwriting, PageDescription.recognitionMessage(PageRecognition.Finished("p", null)))
+        assertEquals(R.string.a11y_recognize_failed, PageDescription.recognitionMessage(PageRecognition.Failed("p")))
+    }
+
+    @Test
+    fun handwritingIsReadLineByLine() {
+        fun stroke(x: Float, y: Float, h: Float = 10f) = listOf(TracePoint(x, y, 0), TracePoint(x + 5, y + h, 10))
+        // Written out of order: the second line's first word, then the first line, then the rest.
+        val a2 = stroke(0f, 40f)
+        val a1 = stroke(0f, 0f)
+        val b1 = stroke(20f, 2f)
+        val b2 = stroke(20f, 41f)
+        // A tall stroke (a "l") whose middle lies in the first line belongs to it.
+        val tall = stroke(40f, -4f, 18f)
+        val lines = InkLines.group(listOf(a2, a1, b1, b2, tall, emptyList()))
+        assertEquals(listOf(listOf(a1, b1, tall), listOf(a2, b2)), lines)
+
+        val words = InkLines.words(listOf("hello world", "hallo world", "hello"), line = 1, conf = 0.9)
+        assertEquals(listOf("hello", "world"), words.map { it.text })
+        assertEquals(listOf("hallo"), words[0].alt)
+        assertTrue(words[1].alt.isEmpty())
+        assertTrue(words.all { it.line == 1 })
+        assertTrue(InkLines.words(emptyList(), line = 0, conf = 0.9).isEmpty())
     }
 
     @Test

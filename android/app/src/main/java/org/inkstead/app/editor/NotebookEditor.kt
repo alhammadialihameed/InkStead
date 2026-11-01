@@ -326,6 +326,8 @@ fun NotebookEditorScreen(
                 onChangePaper = { paper = PaperRequest(forNewPage = false, pageIndex = state.currentIndex) },
                 onDuplicatePage = { guarded { controller.duplicatePage(state.currentIndex) } },
                 onDeletePage = { guarded { controller.deletePage(state.currentIndex) } },
+                canRecognizePage = { controller.canRecognizePage },
+                onRecognizePage = { controller.recognizePage() },
                 keyNav = keyNav,
                 canvasActions = cv?.let { screen -> { CanvasTitleActions(screen, compact) } },
                 moreItems = { close ->
@@ -674,6 +676,9 @@ private fun TitleBar(
     onChangePaper: () -> Unit,
     onDuplicatePage: () -> Unit,
     onDeletePage: () -> Unit,
+    /** "Recognize this page" (UI-20 item 8): asked when the menu opens, so it follows the ink. */
+    canRecognizePage: () -> Boolean = { false },
+    onRecognizePage: () -> Unit = {},
     keyNav: KeyNavigation = remember { KeyNavigation() },
     /** The M4 buttons (read mode, guides, insert, today), before undo. */
     canvasActions: (@Composable () -> Unit)? = null,
@@ -758,6 +763,14 @@ private fun TitleBar(
                 }
                 DropdownMenuItem(text = { Text(stringResource(R.string.change_paper)) }, onClick = { more = false; onChangePaper() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.duplicate_page)) }, onClick = { more = false; onDuplicatePage() })
+                // UI-20 item 8: the same as the page's TalkBack action, for everyone.
+                if (canRecognizePage()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.a11y_recognize_page)) },
+                        onClick = { more = false; onRecognizePage() },
+                        modifier = Modifier.testTag("recognizePage"),
+                    )
+                }
                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_page)) }, onClick = { more = false; onDeletePage() })
                 moreItems?.invoke { more = false }
             }
