@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -355,6 +356,9 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
         if (name.isEmpty()) name = runCatching { withContext(Dispatchers.IO) { service?.displayName() } }.getOrNull().orEmpty()
     }
     val linkName = remember(link) { runCatching { actions.support.parseInviteLink(link.trim())?.libraryName }.getOrNull() ?: CollabText.nameInLink(link) }
+    val overLan = remember(link) {
+        runCatching { actions.support.parseInviteLink(link.trim())?.overLan }.getOrNull() ?: CollabText.isLanInvite(link)
+    }
 
     fun cancel() {
         val s = step
@@ -440,6 +444,9 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                 Spacer(Modifier.height(Spacing.s3))
                 Text(stringResource(R.string.collab_code_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                 Text(stringResource(R.string.collab_join_as, roleLabel(s.join.role)), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                if (overLan) {
+                    Text(stringResource(R.string.collab_join_wait_lan), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                }
                 Spacer(Modifier.height(Spacing.s4))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.onSurfaceMuted)
@@ -452,7 +459,12 @@ fun JoinScreen(repository: InkRepository, actions: CollabActions, initialLink: S
                     Text(stringResource(R.string.collab_join_named, isolate(linkName)), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                     Spacer(Modifier.height(Spacing.s2))
                 }
-                Text(stringResource(R.string.collab_join_intro), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Text(
+                    stringResource(if (overLan) R.string.collab_join_intro_lan else R.string.collab_join_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink.onSurfaceMuted,
+                    modifier = Modifier.testTag(if (overLan) "joinOverLan" else "joinIntro"),
+                )
                 Spacer(Modifier.height(Spacing.s3))
                 OutlinedTextField(
                     value = link,
@@ -551,6 +563,8 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
     var removing by remember { mutableStateOf<Member?>(null) }
     // Before anyone else joined the core may not know a role yet: this person made the library.
     val manage = role?.canManage ?: true
+    // No server: people join over this network, and always by hand.
+    val overLan = CollabText.sharesOverLan(repository.syncStatus)
 
     suspend fun reload(network: Boolean) {
         val s = service ?: return
@@ -612,6 +626,15 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
             Spacer(Modifier.height(Spacing.s2))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = ink.danger)
         }
+        if (overLan) {
+            Spacer(Modifier.height(Spacing.s2))
+            Text(
+                stringResource(R.string.collab_over_lan_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.onSurfaceMuted,
+                modifier = Modifier.testTag("shareOverLan"),
+            )
+        }
 
         SheetSection(stringResource(R.string.collab_people))
         if (members.size <= 1) {
@@ -661,9 +684,11 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                     FilterChip(selected = inviteRole == r, onClick = { inviteRole = r }, label = { Text(roleLabel(r)) }, modifier = Modifier.testTag("inviteRole-${r.name}"))
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget)) {
-                Text(stringResource(R.string.collab_ask_first), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
+            if (!overLan) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget)) {
+                    Text(stringResource(R.string.collab_ask_first), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
+                    Switch(checked = askFirst, onCheckedChange = { askFirst = it }, modifier = Modifier.testTag("inviteAskFirst"))
+                }
             }
             Button(
                 onClick = {
@@ -672,7 +697,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                     busy = true
                     message = null
                     scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { s.createInvite(inviteRole, askFirst, CollabText.INVITE_VALID_HOURS, CollabText.INVITE_MAX_USES) } }
+                        runCatching { withContext(Dispatchers.IO) { s.createInvite(inviteRole, askFirst || overLan, CollabText.INVITE_VALID_HOURS, CollabText.INVITE_MAX_USES) } }
                             .onSuccess { created = it }
                             .onFailure { e -> message = collabError(context, e) }
                         reload(network = false)
@@ -682,7 +707,7 @@ fun ShareSheet(repository: InkRepository, onDismiss: () -> Unit) {
                 enabled = !busy && service != null,
                 modifier = Modifier.testTag("createInvite"),
             ) { Text(stringResource(R.string.collab_create_invite)) }
-            created?.let { invite -> CreatedInvite(invite) }
+            created?.let { invite -> CreatedInvite(invite, overLan) }
 
             if (invites.isNotEmpty()) {
                 SheetSection(stringResource(R.string.collab_open_invites))
@@ -793,12 +818,24 @@ private fun MemberRow(member: Member, roles: List<MemberRole>, canRemove: Boolea
 
 /** A new invite: the link, with Share and Copy. */
 @Composable
-private fun CreatedInvite(invite: Invite) {
+private fun CreatedInvite(invite: Invite, overLan: Boolean) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var copied by remember(invite.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.s3).testTag("createdInvite")) {
-        Text(stringResource(R.string.collab_invite_ready), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        Text(
+            stringResource(if (overLan) R.string.collab_invite_ready_lan else R.string.collab_invite_ready),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+        )
+        if (overLan) {
+            // In the same room: the other device scans it.
+            org.inkstead.app.ui.sync.QrImage(
+                invite.link,
+                stringResource(R.string.collab_invite_qr),
+                Modifier.align(Alignment.CenterHorizontally).widthIn(max = 240.dp).padding(vertical = Spacing.s2).testTag("inviteQr"),
+            )
+        }
         Surface(color = ink.surfaceSunken, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.s2)) {
             Text(
                 invite.link,

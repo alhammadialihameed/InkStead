@@ -78,4 +78,9 @@
     <string name="collab_mount_in_mine">Show in My library</string>
     <string name="collab_mount_added">“%1$s” is now in My library</string>
     <string name="collab_mount_elsewhere">“%1$s” is shared with you on another device. Join it here with an invite.</string>
+    <string name="collab_join_intro_lan">This library has no server. You join over the local network: be on the same Wi-Fi as the person who invited you, with Inkstead open on their device.</string>
+    <string name="collab_join_wait_lan">Stay on this Wi-Fi and keep this screen open until you are in.</string>
+    <string name="collab_over_lan_note">This library has no server: people join while they are on the same Wi-Fi as this device, with Inkstead open here, and changes travel over this network only.</string>
+    <string name="collab_invite_ready_lan">Send this link or let them scan the code. It works for 7 days, on this network, while Inkstead is open here.</string>
+    <string name="collab_invite_qr">Invite QR code</string>
 </resources>
