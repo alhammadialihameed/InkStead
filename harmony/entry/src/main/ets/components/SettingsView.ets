@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { DisplaySettingsSection } from './DisplaySettingsSection';
 import { bundleManager } from '@kit.AbilityKit';
 import {
   AppSettings,
@@ -150,6 +151,9 @@ export struct SettingsView {
           .borderRadius(Radius.l)
           .backgroundColor(this.c().surfaceRaised)
           .id('appearance')
+
+          // M9: eye comfort, the toolbar and e-ink mode.
+          DisplaySettingsSection()
 
           this.groupTitle($r('app.string.language'))
           Column() {

@@ -77,6 +77,7 @@ import {
   PEN_TOOLS,
   penIndex
 } from './PenState';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { EraserPanel, PenBox, ToolTray } from './ToolTray';
 import { AudioRecorder } from '../audio/AudioRecorder';
 import { AudioPlayer } from '../audio/AudioPlayer';
@@ -117,6 +118,7 @@ function titleOfAudio(name: string): string {
 export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
+  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reloadPresets') settingsVersion: number = 0;
   @Prop notebookId: string = '';
@@ -872,21 +874,29 @@ export struct NotebookEditor {
             if (!this.readMode) {
               Column({ space: Spacing.s3 }) {
                 this.toolPanels()
-                ToolTray({
-                  tool: this.tool,
-                  penColors: this.penColors,
-                  compact: this.breakpoint === Breakpoints.SM,
-                  canvasTools: this.canvasTools,
-                  artPen: this.artPen,
-                  rulerOn: this.rulerOn,
-                  onPick: (t: string) => this.pickTool(t),
-                  onColor: (color: string) => this.setColor(color),
-                  onRuler: () => this.toggleRuler(),
-                  onTools: () => this.togglePanel('tools')
-                })
+                if (this.trayPosition() === 'floating') {
+                  this.tray(false)
+                }
               }
               .alignItems(HorizontalAlign.Center)
               .margin({ bottom: Spacing.s6, left: Spacing.s3, right: Spacing.s3 })
+
+              // M9: the toolbar docked along the top or on a side.
+              if (this.trayPosition() !== 'floating') {
+                Column() {
+                  this.tray(this.trayPosition() !== 'top')
+                }
+                .position({
+                  x: this.trayPosition() === 'left' ? Spacing.s3 : this.trayPosition() === 'right' ? '100%' : '50%',
+                  y: this.trayPosition() === 'top' ? Spacing.s3 : '50%'
+                })
+                .markAnchor({
+                  x: this.trayPosition() === 'left' ? 0 : this.trayPosition() === 'right' ? '100%' : '50%',
+                  y: this.trayPosition() === 'top' ? 0 : '50%'
+                })
+                .margin({ right: this.trayPosition() === 'right' ? Spacing.s3 : 0 })
+                .constraintSize({ maxHeight: '90%', maxWidth: '96%' })
+              }
             }
           }
           .layoutWeight(1)
@@ -1641,6 +1651,31 @@ export struct NotebookEditor {
   }
 
   // Tools
+
+  @Builder
+  tray(vertical: boolean) {
+    ToolTray({
+      tool: this.tool,
+      penColors: this.penColors,
+      compact: this.breakpoint === Breakpoints.SM,
+      canvasTools: this.canvasTools,
+      artPen: this.artPen,
+      rulerOn: this.rulerOn,
+      vertical: vertical,
+      onPick: (t: string) => this.pickTool(t),
+      onColor: (color: string) => this.setColor(color),
+      onRuler: () => this.toggleRuler(),
+      onTools: () => this.togglePanel('tools')
+    })
+  }
+
+  /** Where this device keeps the toolbar (M9); phones keep the floating tray. */
+  private trayPosition(): string {
+    if (this.breakpoint === Breakpoints.SM) {
+      return 'floating';
+    }
+    return DisplaySettings.parseToolbar(this.toolbarJson).position;
+  }
 
   private pickTool(t: string): void {
     if (t === this.tool && isPenTool(t)) {

@@ -12,6 +12,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { IntentRouter } from '../capture/IntentRouter';
 import { InkBlockSetup } from '../inkblock/InkBlockSetup';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { ReminderScheduler } from '../tasks/ReminderScheduler';
 
@@ -22,6 +23,8 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     AppStorage.setOrCreate<number>(AppKeys.SYSTEM_COLOR_MODE,
       this.context.config.colorMode ?? ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
+    // M9: before the theme, which e-ink mode overrides.
+    DisplaySettings.init(this.context);
     AppSettings.init(this.context);
     this.storeColorMode(this.context.config.colorMode);
     DeviceSettings.init(this.context);

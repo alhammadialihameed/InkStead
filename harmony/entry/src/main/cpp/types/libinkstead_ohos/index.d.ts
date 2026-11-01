@@ -2617,3 +2617,55 @@ export interface InkLibrary {
   peers(): Peer[];
 }
 // --- end M8 real-time collaboration ---
+
+// --- M9 custom toolbar, eye comfort and e-ink mode ---
+
+/** The tools on a device's toolbar, in order. position: 'top', 'left', 'right' or 'floating'. */
+export interface ToolbarLayout {
+  tools: string[];
+  position: string;
+}
+
+/** The tools an app has, starts with, and cannot take off. */
+export interface ToolbarOffer {
+  available: string[];
+  defaults: string[];
+  required: string[];
+}
+
+/** Synced eye comfort. strength 0..1; minutes after midnight, local time. */
+export interface EyeComfort {
+  on: boolean;
+  strength: number;
+  scheduled: boolean;
+  fromMinute: number;
+  toMinute: number;
+}
+
+/** An overlay color, each part 0..1. */
+export interface Tint {
+  red: number;
+  green: number;
+  blue: number;
+  alpha: number;
+}
+
+export const toolbarTools: () => string[];
+/** A stored layout; missing or damaged JSON gives the default. */
+export const toolbarLayoutParse: (json: string | null, offer: ToolbarOffer) => ToolbarLayout;
+export const toolbarLayoutClean: (layout: ToolbarLayout, offer: ToolbarOffer) => ToolbarLayout;
+export const toolbarLayoutDefault: (offer: ToolbarOffer) => ToolbarLayout;
+export const toolbarLayoutJson: (layout: ToolbarLayout) => string;
+export const toolbarLayoutMove: (layout: ToolbarLayout, from: number, to: number) => ToolbarLayout;
+export const eyeComfortParse: (json: string | null) => EyeComfort;
+export const eyeComfortJson: (comfort: EyeComfort) => string;
+export const eyeComfortKey: () => string;
+/** The overlay at minute after midnight; alpha 0 when off or outside the schedule. */
+export const eyeComfortTint: (comfort: EyeComfort, minute: number) => Tint;
+/** Minutes until the schedule starts or ends, or null. */
+export const eyeComfortMinutesToChange: (comfort: EyeComfort, minute: number) => number | null;
+/** Whether these device names belong to a known e-ink device (such as a MatePad Paper). */
+export const looksLikeEink: (manufacturer: string, brand: string, model: string, device: string) => boolean;
+
+// InkLibrary.eyeComfort() and setEyeComfort() exist too; the app reads the synced setting directly.
+// --- end M9 custom toolbar, eye comfort and e-ink mode ---

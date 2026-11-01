@@ -612,6 +612,28 @@ yet".
 - Not checked on a device yet: the page in light and dark, Arabic and Dutch, a real Nextcloud,
   restoring a large backup and switching to it.
 
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+`common/DisplaySettings.ets` keeps the state in the `display` preferences and calls the core's display
+functions (`toolbarLayoutParse`, `eyeComfortTint`, `looksLikeEink`, ...); without the native library small
+stand-ins do the same. Settings shows `components/DisplaySettingsSection.ets`.
+
+- **Toolbar**: Settings › This device › Toolbar opens a sheet: the position (Top, Left, Right, Floating), the
+  tools on the toolbar (long-press and drag in the list, or the arrow buttons), the tools to add, and Back to
+  the default toolbar. "More" is the tools button and always stays. `ToolTray` reads the layout from
+  AppStorage (`inkstead.toolbar`); `vertical` turns it into a rail. Phones keep the floating tray.
+- **Eye comfort**: on or off, the strength, and a schedule with `TimePickerDialog`. Index lays the tint over
+  the app (`hitTestBehavior(HitTestMode.None)`, so touches go through); sheets and dialogs are not tinted.
+  A timer waits for the next edge of the schedule; returning to the app checks again. Synced as
+  `eyeComfort` through `AppSettings.applyRemote` and `pushAll`.
+- **E-ink mode**: AppStorage's color mode becomes `EINK_COLOR_MODE`, so `inkColors` gives the e-ink tokens to
+  every screen and nothing is drawn dark; the system color mode is light. No toast fade, no tray shadow,
+  larger tool buttons.
+- **Offered on e-ink devices**: on a device the core recognises from `deviceInfo` (such as a Huawei MatePad
+  Paper), Index offers e-ink mode once.
+- Strings: `resources/{base,nl,ar}/element/string_display.json`. Tests: the Display suite.
+- Not checked on a device yet.
+
 ## Libraries in cloud folders (M8)
 
 Settings › Library location opens or creates a library in a folder picked with
