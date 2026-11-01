@@ -2528,6 +2528,8 @@ export interface InkLibrary {
   mountsIn(folder: string): Mount[];
   /** Shows item of the shared library ('' for all of it) in folder. */
   addMount(folder: string, shared: InkLibrary, item: string, name: string | null): Mount;
+  /** Shows a whole shared library, by its id and name (from librariesIn), in folder. */
+  addLibraryMount(folder: string, libraryId: string, name: string): Mount;
   moveMount(id: string, folder: string, name: string | null): Mount;
   removeMount(id: string): void;
 }

@@ -180,15 +180,37 @@ impl Library {
         };
         let name = valid_name(name.unwrap_or(&default))
             .ok_or_else(|| Error::InvalidArgument("that is not a name".into()))?;
-        let at = self.mount_at(folder)?;
-        let id = hex(&random::<8>());
-        let stored = Stored {
-            at,
+        self.save_mount(Stored {
+            at: self.mount_at(folder)?,
             name,
             library: shared.id().to_owned(),
             item,
             kind,
-        };
+        })
+    }
+
+    /// Shows a whole shared library, known by its id and name (from
+    /// [`libraries_in`]), in `folder` of this library. For the list of
+    /// libraries, where the shared one is not open.
+    pub fn add_library_mount(&self, folder: &str, library_id: &str, name: &str) -> Result<Mount> {
+        if library_id.is_empty() || library_id == self.id() {
+            return Err(Error::InvalidArgument(
+                "a library can't be shown inside itself".into(),
+            ));
+        }
+        let name =
+            valid_name(name).ok_or_else(|| Error::InvalidArgument("that is not a name".into()))?;
+        self.save_mount(Stored {
+            at: self.mount_at(folder)?,
+            name,
+            library: library_id.to_owned(),
+            item: String::new(),
+            kind: MountKind::Library,
+        })
+    }
+
+    fn save_mount(&self, stored: Stored) -> Result<Mount> {
+        let id = hex(&random::<8>());
         self.set_setting(
             &format!("{MOUNT_SETTING}{id}"),
             &serde_json::to_string(&stored).unwrap_or_default(),
@@ -292,6 +314,12 @@ mod tests {
         );
         let elsewhere = tempfile::tempdir().unwrap();
         assert!(resolve_mount(&m, elsewhere.path().to_str().unwrap()).is_none());
+
+        // By id and name, from the list of libraries.
+        let by_id = home.add_library_mount("", shared.id(), "Class").unwrap();
+        assert_eq!((by_id.kind, by_id.item.as_str()), (MountKind::Library, ""));
+        assert!(home.add_library_mount("", home.id(), "Me").is_err());
+        home.remove_mount(&by_id.id).unwrap();
 
         home.remove_mount(&note.id).unwrap();
         assert!(home.mounts_in("").unwrap().is_empty());

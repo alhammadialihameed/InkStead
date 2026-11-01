@@ -647,6 +647,19 @@ impl InkLibrary {
             .into())
     }
 
+    /// Shows a whole shared library, by its id and name, in `folder`.
+    pub fn add_library_mount(
+        &self,
+        folder: String,
+        library_id: String,
+        name: String,
+    ) -> Result<Mount, InksteadError> {
+        Ok(self
+            .inner
+            .add_library_mount(&folder, &library_id, &name)?
+            .into())
+    }
+
     pub fn move_mount(
         &self,
         id: String,

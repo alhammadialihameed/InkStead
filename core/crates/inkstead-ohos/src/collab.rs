@@ -697,6 +697,19 @@ impl InkLibrary {
     }
 
     #[napi]
+    pub fn add_library_mount(
+        &self,
+        folder: String,
+        library_id: String,
+        name: String,
+    ) -> Result<Mount> {
+        self.inner
+            .add_library_mount(&folder, &library_id, &name)
+            .map(Into::into)
+            .map_err(to_js_error)
+    }
+
+    #[napi]
     pub fn move_mount(&self, id: String, folder: String, name: Option<String>) -> Result<Mount> {
         self.inner
             .move_mount(&id, &folder, name.as_deref())
