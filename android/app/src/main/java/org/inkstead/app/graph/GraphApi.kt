@@ -87,7 +87,8 @@ interface GraphApi {
 }
 
 interface GraphFactory {
-    fun forLibrary(library: InkLibraryHandle): GraphApi
+    /** The graph of [library], or null for a library this factory doesn't know (a stub next to a native core). */
+    fun forLibrary(library: InkLibraryHandle): GraphApi?
 }
 
 object GraphBridge {
