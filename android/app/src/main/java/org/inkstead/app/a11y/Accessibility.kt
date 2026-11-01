@@ -5,6 +5,7 @@ package org.inkstead.app.a11y
 import android.content.Context
 import android.view.View
 import android.view.accessibility.AccessibilityManager
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,27 @@ object PageDescription {
             joined = (if (space > 0) cut.take(space) else cut) + "…"
         }
         return joined
+    }
+}
+
+/** A library item's screen reader actions (UI-20 item 4), in the order of its menu. */
+enum class ItemA11yAction(@StringRes val label: Int) {
+    Open(R.string.action_open),
+    Pin(R.string.looks_pin),
+    Unpin(R.string.looks_unpin),
+    Rename(R.string.action_rename),
+    Move(R.string.action_move),
+    Delete(R.string.action_trash),
+    ;
+
+    companion object {
+        fun forItem(pinned: Boolean, canPin: Boolean): List<ItemA11yAction> = buildList {
+            add(Open)
+            if (canPin) add(if (pinned) Unpin else Pin)
+            add(Rename)
+            add(Move)
+            add(Delete)
+        }
     }
 }
 

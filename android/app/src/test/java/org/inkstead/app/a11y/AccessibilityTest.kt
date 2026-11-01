@@ -64,6 +64,16 @@ class AccessibilityTest {
     }
 
     @Test
+    fun libraryItemsHaveTheirMenuAsActions() {
+        assertEquals(
+            listOf(ItemA11yAction.Open, ItemA11yAction.Pin, ItemA11yAction.Rename, ItemA11yAction.Move, ItemA11yAction.Delete),
+            ItemA11yAction.forItem(pinned = false, canPin = true),
+        )
+        assertTrue(ItemA11yAction.Unpin in ItemA11yAction.forItem(pinned = true, canPin = true))
+        assertFalse(ItemA11yAction.forItem(pinned = false, canPin = false).any { it == ItemA11yAction.Pin || it == ItemA11yAction.Unpin })
+    }
+
+    @Test
     fun textColorsMeetTheContrastMinimumInEveryTheme() {
         // The Material roles that text uses, on the surfaces it sits on (UI-22). The token pairs
         // themselves are checked by tools/tokens/test_contrast.py.

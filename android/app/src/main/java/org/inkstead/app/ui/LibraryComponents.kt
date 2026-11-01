@@ -58,7 +58,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import org.inkstead.app.a11y.ItemA11yAction
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -153,6 +157,28 @@ class ItemActions(
     val onExport: ((LibraryItem, org.inkstead.app.exchange.ExportFormat) -> Unit)? = null,
 )
 
+/** The menu's main actions as TalkBack actions (UI-20 item 4): open, pin, rename, move, delete. */
+@Composable
+private fun Modifier.itemActions(item: LibraryItem, actions: ItemActions?): Modifier {
+    if (actions == null) return this
+    val looks = org.inkstead.app.looks.LocalLooks.current
+    val labels = ItemA11yAction.entries.associateWith { stringResource(it.label) }
+    return semantics {
+        customActions = ItemA11yAction.forItem(item.pinned, canPin = looks != null).map { action ->
+            CustomAccessibilityAction(labels.getValue(action)) {
+                when (action) {
+                    ItemA11yAction.Open -> actions.onOpen(item)
+                    ItemA11yAction.Pin, ItemA11yAction.Unpin -> looks?.togglePin(item)
+                    ItemA11yAction.Rename -> actions.onRename(item)
+                    ItemA11yAction.Move -> actions.onMove(item)
+                    ItemA11yAction.Delete -> actions.onTrash(item)
+                }
+                true
+            }
+        }
+    }
+}
+
 @Composable
 private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean, onDismiss: () -> Unit) {
     if (actions == null) return
@@ -233,6 +259,7 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
         modifier = modifier
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
             .onSecondaryClick { showMenu() }
+            .itemActions(item, actions)
             .testTag("item-${item.name}"),
     ) {
         Box {
@@ -371,6 +398,7 @@ fun ItemRow(
                 .fillMaxWidth()
                 .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { showMenu() })
                 .onSecondaryClick { showMenu() }
+                .itemActions(item, actions)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                 .testTag("item-${item.name}"),
