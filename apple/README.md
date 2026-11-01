@@ -345,6 +345,38 @@ tabs in the workspace (`Workspace/WorkspaceScreen.swift`), which covers the libr
 - A second Inkstead window is not offered: one library opens once per app process. Inkstead works next to other
   apps in iPadOS Split View and Stage Manager.
 
+## Phone layouts and the Mac (M9)
+
+The iPhone runs the same target at the compact width; the rules are in [design/phone.md](../design/phone.md) and,
+for the code, in `Phone/PhoneLayout.swift`. An iPad window in narrow Split View or Stage Manager follows them too.
+
+- Tab bar with Today, Notes, Study, Tasks and Voice (`Phone/PhoneRootView.swift`). Notes is the sidebar as a list:
+  sync status, Search, Recent, Pinned, All notes, the folders with their color, symbol and pin (and the Pin and
+  Color and symbol menu), Tags and Trash. Library tiles are 104 pt at the least instead of 132.
+- Tabs: one pane; the tab strip scrolls and the library has the "N tabs" pill. No side by side, no floating window.
+- Notebook: the pen button fans out this device's toolbar in its order, at most six tools and then More tools
+  (`PhoneLayout.fanTools`); the pen box button takes the seventh place. The docked top bar or side rail comes
+  back at a regular width, and Settings › Toolbar says so on a phone instead of offering the position. The
+  microphone and the bookmark are in More, so the title keeps room; the recording capsule shows while recording.
+- The page panel, the outline, the note's info panel with the Graph tab, the PDF sidebar, the pen box and More
+  tools are sheets. Today puts Today's note above the capture buttons when they don't fit on one line.
+- Tests: `PhoneLayoutTests` (unit) and `PhoneUITests` (UI, skipped on iPad). Clicked through on an iPhone 17
+  simulator (iOS 26.5): Today, Notes with a pinned folder in a color and symbol, All notes with Pinned, the
+  notebook with the pen button after a change in Settings › Toolbar, a Markdown note in a second tab with the info
+  sheet and the graph, and Settings. Not tried on an iPhone: the PDF and ePub readers, and landscape (the iPhone
+  is portrait only).
+
+On a Mac with Apple silicon the app runs as "Designed for iPad": `project.yml` sets
+`SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD` (and `SUPPORTS_MACCATALYST: NO`) for the app and the widgets, so the same
+binary is offered on the Mac App Store when "iPhone and iPad apps on Mac" is left on in App Store Connect. The
+window gets the iPad layout and falls back to the phone rules when it is made narrow. The build for the
+"My Mac (Designed for iPad)" destination compiles and links (checked without signing and with the stub core:
+`xcodebuild build -destination 'platform=macOS,arch=arm64,variant=Designed for iPad' CODE_SIGNING_ALLOWED=NO`).
+Still to do on a Mac: run it signed with the owner's team (the app id and the app group `group.org.inkstead.app`
+must be registered there), with the core built for `aarch64-apple-ios`, and check drawing with a mouse or
+trackpad (finger drawing stays on while no pencil has been seen), the camera (pairing code, photos on a page),
+iCloud, the widgets and keyboard shortcuts in a resizable Mac window. Mac Catalyst is not planned.
+
 ## PDF and ePub (M3)
 
 PDFs open in a PDFKit `PDFView` (continuous, vertical). Each visible page gets an overlay view from

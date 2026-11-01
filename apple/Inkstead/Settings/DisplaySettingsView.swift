@@ -6,6 +6,7 @@ import SwiftUI
 /// where the toolbar sits, or go back to the default. Kept on this device.
 struct ToolbarCustomizeView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// A state, so it can be switched off and on again after a tool is
     /// added: a row inserted while the list is in edit mode shows neither
     /// the delete button nor the drag handle.
@@ -20,6 +21,17 @@ struct ToolbarCustomizeView: View {
 
     var body: some View {
         List {
+            // A phone keeps the floating pen button (PhoneLayout), so the
+            // position would do nothing here.
+            if sizeClass == .compact {
+                Section {
+                    Text(display: "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools.")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("toolbar.phoneNote")
+                } header: {
+                    Text(display: "Position")
+                }
+            } else {
             Section {
                 Picker(DL.tr("Toolbar position"), selection: Binding(
                     get: { display.toolbar.placement }, set: { display.setToolbarPlacement($0) }
@@ -32,6 +44,7 @@ struct ToolbarCustomizeView: View {
                 .accessibilityIdentifier("toolbar.position")
             } header: {
                 Text(display: "Position")
+            }
             }
             Section {
                 ForEach(display.toolbar.tools, id: \.self) { id in

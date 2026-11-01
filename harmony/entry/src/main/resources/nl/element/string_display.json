@@ -115,6 +115,10 @@
     {
       "name": "eink_offer_not_now",
       "value": "Niet nu"
+    },
+    {
+      "name": "display_phone_toolbar",
+      "value": "Op een telefoon zweeft de werkbalk onderaan en toont hij de eerste %d gereedschappen."
     }
   ]
 }

@@ -573,10 +573,13 @@ struct PinnedScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var items: [LibraryEntry] = []
     @State private var isLoaded = false
 
-    private let columns = [GridItem(.adaptive(minimum: 132, maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: PhoneLayout.tileMinimum(isCompact: sizeClass == .compact), maximum: 180), spacing: Tokens.Spacing.s6, alignment: .top)]
+    }
 
     var body: some View {
         Group {

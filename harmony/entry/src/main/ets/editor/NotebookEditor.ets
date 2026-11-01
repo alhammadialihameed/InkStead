@@ -1671,10 +1671,7 @@ export struct NotebookEditor {
 
   /** Where this device keeps the toolbar (M9); phones keep the floating tray. */
   private trayPosition(): string {
-    if (this.breakpoint === Breakpoints.SM) {
-      return 'floating';
-    }
-    return DisplaySettings.parseToolbar(this.toolbarJson).position;
+    return Breakpoints.toolbarPosition(this.breakpoint, DisplaySettings.parseToolbar(this.toolbarJson).position);
   }
 
   private pickTool(t: string): void {

@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import { Breakpoints } from '../main/ets/common/Breakpoints';
+import { NavItem, PHONE_NOTES_MENU } from '../main/ets/common/Destinations';
 
 export default function breakpointsTest() {
   describe('Breakpoints', () => {
@@ -16,6 +17,37 @@ export default function breakpointsTest() {
       expect(Breakpoints.gridColumns(Breakpoints.SM)).assertEqual(2);
       expect(Breakpoints.gridColumns(Breakpoints.MD)).assertEqual(3);
       expect(Breakpoints.gridColumns(Breakpoints.LG)).assertEqual(4);
+    });
+
+    it('treatsOnlyTheSmallBreakpointAsAPhone', 0, () => {
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(360))).assertTrue();
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(599))).assertTrue();
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(600))).assertFalse();
+      expect(Breakpoints.isPhone(Breakpoints.fromWidth(1280))).assertFalse();
+    });
+
+    it('floatsTheToolbarOnAPhone', 0, () => {
+      expect(Breakpoints.toolbarPosition(Breakpoints.SM, 'left')).assertEqual('floating');
+      expect(Breakpoints.toolbarPosition(Breakpoints.SM, 'top')).assertEqual('floating');
+      expect(Breakpoints.toolbarPosition(Breakpoints.MD, 'left')).assertEqual('left');
+      expect(Breakpoints.toolbarPosition(Breakpoints.LG, 'right')).assertEqual('right');
+    });
+
+    it('listsPinnedInThePhoneNotesMenu', 0, () => {
+      const ids: string[] = PHONE_NOTES_MENU.map((item: NavItem) => item.id);
+      expect(ids.indexOf('recent')).assertEqual(0);
+      expect(ids.indexOf('pinned')).assertEqual(1);
+      expect(ids.indexOf('trash')).assertEqual(ids.length - 1);
+    });
+
+    it('keepsSevenToolsInTheOrderOnAPhone', 0, () => {
+      const tools: string[] = ['laser', 'ballpoint', 'fountain', 'pencil', 'highlighter', 'eraser', 'lasso', 'shape', 'text', 'more'];
+      const phone = Breakpoints.trayTools(tools, true);
+      expect(phone.length).assertEqual(Breakpoints.PHONE_TRAY_TOOLS);
+      expect(phone[0]).assertEqual('laser');
+      expect(phone[6]).assertEqual('lasso');
+      expect(phone.indexOf('more')).assertEqual(-1);
+      expect(Breakpoints.trayTools(tools, false).length).assertEqual(9);
     });
   });
 }

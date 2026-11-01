@@ -5,6 +5,7 @@ Shared design sources for all three apps.
 - `motion.md`: motion rules and the list of named animations.
 - `dark-pages.md`: how pages and ink are shown in the dark theme (Paper or Tinted).
 - `app-frame.md`: the parts every screen shares (sidebar, editor title bar, pen tray, panels, toast) and the words to use.
+- `phone.md`: what changes on a phone (and in a narrow window): the widths, the tab bar, one pane, the floating toolbar, sheets.
 - `coverage.md`: which spec features the system already covers and which screens are still to design.
 - `tokens/`: design tokens in the W3C Design Tokens format. Colors have one file per theme (light, dark, paper, high contrast light and dark, e-ink). This folder is the only source for colors, type, spacing, radii, shadows and motion. Apps get generated code from it; never copy values by hand.
 - `tokens.css` and `components.css`: the same tokens as CSS, plus the component styles used by the HTML prototypes.

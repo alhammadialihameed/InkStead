@@ -205,8 +205,10 @@ struct NotebookEditorView: View {
         }
     }
 
-    /// Where this device keeps the toolbar (M9).
-    private var placement: ToolbarPlacement { DisplaySettings.shared.toolbar.placement }
+    /// Where this device keeps the toolbar (M9); it floats on a phone.
+    private var placement: ToolbarPlacement {
+        PhoneLayout.placement(DisplaySettings.shared.toolbar.placement, isCompact: isCompact)
+    }
 
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
@@ -221,7 +223,7 @@ struct NotebookEditorView: View {
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
             // M9: the toolbar docked at the top or on a side.
-            if !model.isReadOnly, !isCompact, placement != .floating {
+            if !model.isReadOnly, placement != .floating {
                 ToolTray(model: model, placement: placement)
                     .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
                     .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
@@ -389,6 +391,7 @@ private struct EditorTitleBar: View {
                     .lineLimit(1)
             }
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
 
@@ -432,8 +435,9 @@ private struct EditorTitleBar: View {
             .keyboardShortcut("z", modifiers: [.command, .shift])
             if !isCompact { divider }
             if model.hasAudio {
-                // On a phone the capsule stands in for the microphone while recording.
-                if !(isCompact && recorder.isRecording(in: model.notebookID)) {
+                // On a phone the microphone is in More and the capsule shows while
+                // recording, so the title keeps some room (M9).
+                if !isCompact {
                     recordButton
                 }
                 if !isCompact {
@@ -442,13 +446,16 @@ private struct EditorTitleBar: View {
                     }
                 }
             }
-            BarButton(
-                label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
-                id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
-                action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
-            ) {
-                Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
-                    .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
+            // On a phone the bookmark goes into More, so the title keeps some room (M9).
+            if !isCompact {
+                BarButton(
+                    label: model.currentPage?.bookmarked == true ? "Remove bookmark" : "Bookmark page",
+                    id: "editor.bookmark", isOn: model.currentPage?.bookmarked == true,
+                    action: { if let id = model.currentPage?.id { model.toggleBookmark(id) } }
+                ) {
+                    Image(systemName: model.currentPage?.bookmarked == true ? "bookmark.fill" : "bookmark")
+                        .foregroundStyle(model.currentPage?.bookmarked == true ? Tokens.Ink.inkRed : colors.onSurface)
+                }
             }
             moreMenu
         }
@@ -507,6 +514,10 @@ private struct EditorTitleBar: View {
     private var moreMenu: some View {
         Menu {
             if isCompact, model.hasAudio {
+                if !recorder.isRecording(in: model.notebookID) {
+                    Button(AudioL10n.tr("Record"), systemImage: "mic") { Task { await model.startRecording() } }
+                        .accessibilityIdentifier("editor.record")
+                }
                 Button(AudioL10n.tr(model.audio.panelOpen ? "Hide player" : "Recordings"), systemImage: "waveform", action: model.toggleAudioPanel)
                     .accessibilityIdentifier("editor.audio")
                 Divider()
@@ -517,6 +528,11 @@ private struct EditorTitleBar: View {
                 Button(AIL10n.tr("Ask about this notebook"), systemImage: "questionmark.bubble", action: onAsk)
                     .accessibilityIdentifier("editor.ask")
                 Divider()
+            }
+            if isCompact, let page = model.currentPage {
+                Button(page.bookmarked ? LocalizedStringKey("Remove bookmark") : LocalizedStringKey("Bookmark page"),
+                       systemImage: page.bookmarked ? "bookmark.slash" : "bookmark") { model.toggleBookmark(page.id) }
+                    .accessibilityIdentifier("editor.bookmark")
             }
             Button("Add page", systemImage: "plus", action: onAddPage)
                 .accessibilityIdentifier("editor.addPage")

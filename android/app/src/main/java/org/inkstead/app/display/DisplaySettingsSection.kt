@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,6 +63,8 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.label
 import org.inkstead.app.editor.toolbarId
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ui.PhoneLayout
+import org.inkstead.app.ui.WidthClass
 import kotlin.math.roundToInt
 
 /** Settings › Eye comfort, toolbar and e-ink mode (M9). */
@@ -134,7 +137,15 @@ fun ToolbarEditor(display: DisplaySettings, onClose: () -> Unit) {
                     TextButton(onClick = onClose, modifier = Modifier.testTag("toolbarDone")) { Text(stringResource(R.string.display_done)) }
                 }
                 Label(stringResource(R.string.display_position))
-                Row(
+                // M9: a phone keeps the floating tray, so the position would do nothing there.
+                if (WidthClass.of(LocalConfiguration.current.screenWidthDp.dp).isCompact) {
+                    Text(
+                        stringResource(R.string.display_phone_toolbar, PhoneLayout.MAX_TOOLS),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ink.onSurfaceMuted,
+                        modifier = Modifier.padding(horizontal = Spacing.s4).testTag("toolbarPhoneNote"),
+                    )
+                } else Row(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.padding(horizontal = Spacing.s4).horizontalScroll(rememberScrollState()),
                 ) {

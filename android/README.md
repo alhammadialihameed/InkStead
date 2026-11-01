@@ -633,6 +633,33 @@ the shared one in the M9 split-tabs spec; iPad and HarmonyOS follow the same.
   dragging an image out of a note, and dropping text at the drop point in a note (it goes in at
   the cursor).
 
+## Phone layouts (M9)
+
+The rules are in [design/phone.md](../design/phone.md); on Android they live in `ui/WindowWidth.kt`:
+`WidthClass` (compact below 600dp, medium to 840dp, expanded above) for every screen that lays itself out by
+width, and `PhoneLayout.MAX_TOOLS` for the tray.
+
+- Frame: below 840dp the bottom bar with Today, Notes, Study, Tasks and Voice; on Notes the sidebar opens as a
+  drawer (Search, Recent, Pinned, All notes, the folders with their color and symbol, Tags, Voice notes, Study,
+  Tasks, Today, todo.txt, calendar.txt, Trash, sync status and the settings gear). The library home has Pinned
+  above the rest.
+- Tabs: below 600dp one pane, no split and no floating window; the "N tabs" pill brings the tabs back.
+- Notebook: the tray floats whatever this device chose and shows the first seven tools of its toolbar
+  (`trayToolsFor`, compact); the customize toolbar dialog says so on a phone instead of showing the position
+  chips. The title bar keeps back, pages, the title, the canvas Insert menu, undo, redo and More with no gaps
+  between them; the microphone (when not recording), the bookmark and Add page are in More.
+- Note: back, the title, undo, redo (once there is something to redo), the view menu (which also opens the
+  outline), info and More. The outline and the info (with the Graph tab) are bottom sheets; the info sheet opens
+  fully so the graph fits, and the graph has its full screen view.
+- PDF and EPUB readers: the sidebar covers the page as a full-width panel below 600dp (unchanged).
+- Tests: `ui/WidthClassTest` (the bounds, the phone tray) and in `AppFrameTest` the phone title bars
+  (`phoneNotebookTitleBarKeepsRoomForTheTitle`, `phoneNoteTitleBarKeepsRoomForTheTitle`, skipped on a tablet)
+  and `phoneShowsBottomBarWithFiveTabs`. Run them on the `Inkstead_Phone` AVD.
+- Clicked through on the `Inkstead_Phone` emulator (Pixel 8 profile, Android 16, 411dp wide): the library, the drawer, a
+  folder's color and symbol and its pin, the notebook with the tray and More, Settings › Toolbar, a note in a
+  second tab with the info sheet and the graph (also full screen), and Today. Not tried on a phone: the PDF and
+  EPUB readers, voice notes and recording, landscape, and right to left.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

@@ -3,6 +3,7 @@
 package org.inkstead.app.editor
 
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.display.ToolbarPlacement
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -42,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -304,7 +306,8 @@ fun NotebookEditorScreen(
             }
             .testTag("notebookEditor"),
     ) {
-        val compact = maxWidth < 600.dp
+        val compact = WidthClass.of(maxWidth).isCompact
+        val recordingNotebook = org.inkstead.app.audio.AudioRecorder.live.collectAsState().value?.notebookId
         Column(Modifier.fillMaxSize()) {
             if (!reading) TitleBar(
                 state = state,
@@ -341,6 +344,8 @@ fun NotebookEditorScreen(
                 },
                 recordCapsule = audio?.let { a -> { org.inkstead.app.audio.AudioCapsuleItem(a) } },
                 micButton = audio?.let { a -> { org.inkstead.app.audio.AudioMicItem(a) } },
+                onRecord = audio?.let { a -> { a.onMic() } },
+                recordingHere = audio != null && recordingNotebook == controller.notebookId,
             )
             if (!reading) HorizontalDivider(color = ink.outline)
             Row(Modifier.weight(1f)) {
@@ -660,17 +665,22 @@ private fun TitleBar(
     recordCapsule: (@Composable () -> Unit)? = null,
     /** The microphone button (M5), after redo. */
     micButton: (@Composable () -> Unit)? = null,
+    /** Starts a recording from More on a phone, where the microphone is not in the bar (M9). */
+    onRecord: (() -> Unit)? = null,
+    /** Whether this notebook is recording; on a phone the capsule then stands in for the microphone. */
+    recordingHere: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
+    // A phone has no room between the buttons; the title keeps what is left (M9).
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
             .background(ink.surface)
-            .padding(horizontal = Spacing.s3)
+            .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3)
             .guardActivationKeys(keyNav),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack)
@@ -689,13 +699,14 @@ private fun TitleBar(
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("notebookTitle"),
             )
         }
         recordCapsule?.invoke()
         canvasActions?.invoke()
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
         BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
-        if (micButton != null) {
+        if (micButton != null && !compact) {
             BarDivider()
             micButton()
         }
@@ -714,6 +725,13 @@ private fun TitleBar(
             BarButton(R.drawable.ic_more, R.string.more, onClick = { more = true }, tag = "more")
             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 if (compact) {
+                    if (onRecord != null && !recordingHere) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.audio_record)) },
+                            onClick = { more = false; onRecord() },
+                            modifier = Modifier.testTag("recordFromMore"),
+                        )
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.add_page)) }, onClick = { more = false; onAddPage() })
                     DropdownMenuItem(
                         text = { Text(stringResource(if (state.currentPage.bookmarked) R.string.remove_bookmark else R.string.bookmark_page)) },

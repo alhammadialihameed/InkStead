@@ -323,6 +323,29 @@
         }
       }
     },
+    "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على الهاتف يطفو شريط الأدوات في الأسفل ويعرض أول ست أدوات. والبقية تحت «أدوات أخرى»."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a phone the toolbar floats at the bottom and shows its first six tools. The rest are under More tools."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op een telefoon zweeft de werkbalk onderaan en toont hij de eerste zes gereedschappen. De rest staat onder Meer gereedschap."
+          }
+        }
+      }
+    },
     "On a schedule" : {
       "extractionState" : "manual",
       "localizations" : {
