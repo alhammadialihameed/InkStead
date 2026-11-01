@@ -59,7 +59,8 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
         }
         val hits = ArrayList<SearchHit>()
         for (n in tree.all()) {
-            if (n.kind == ItemKind.Folder) continue
+            // As in the core, a hidden title isn't found by its name.
+            if (n.kind == ItemKind.Folder || StubLockedTitles.hidden(n.path)) continue
             if (q.kinds.isNotEmpty() && n.kind !in q.kinds) continue
             if (q.paths.isNotEmpty() && q.paths.none { LibraryPaths.isInside(n.path, it) && n.path != it }) continue
             val name = title(n)
