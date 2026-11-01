@@ -705,6 +705,8 @@ export struct LibraryView {
     .onClick(() => this.onOpenItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
     .accessibilityText(item.name)
+    // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
+    .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`item-${item.path}`)
   }
 
@@ -774,6 +776,7 @@ export struct LibraryView {
     .backgroundColor(this.c().surface)
     .onClick(() => this.onOpenItem(item))
     .bindContextMenu(this.itemMenu(item), ResponseType.LongPress)
+    .accessibilityDescription($r('app.string.a11y_item_actions'))
     .id(`row-${item.path}`)
   }
 

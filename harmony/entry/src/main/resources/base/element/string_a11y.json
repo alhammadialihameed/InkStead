@@ -107,6 +107,14 @@
     {
       "name": "a11y_color_light_pink",
       "value": "Light pink"
+    },
+    {
+      "name": "a11y_item_actions",
+      "value": "Long press for open, pin, rename, move and delete"
+    },
+    {
+      "name": "a11y_tab_actions",
+      "value": "Long press for open beside, float and close"
     }
   ]
 }

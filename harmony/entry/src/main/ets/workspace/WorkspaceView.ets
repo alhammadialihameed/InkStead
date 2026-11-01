@@ -259,6 +259,8 @@ export struct WorkspaceView {
     .bindContextMenu(this.tabMenu(i), ResponseType.LongPress)
     .bindContextMenu(this.tabMenu(i), ResponseType.RightClick)
     .accessibilityText(chip.name)
+    // ArkUI has no named screen reader actions: say where the menu is (UI-20 item 4).
+    .accessibilityDescription($r('app.string.a11y_tab_actions'))
     .id(`tab-${i}`)
   }
 
