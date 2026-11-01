@@ -55,6 +55,15 @@ pub struct LibraryItem {
     pub notebook_id: Option<String>,
     /// An encrypted note (`.md.age`) or folder (SYN-23).
     pub encrypted: bool,
+    /// M9: a folder's color, a palette name from `folder_colors()`.
+    pub color: Option<String>,
+    /// M9: a folder's symbol, a name from `folder_symbols()`.
+    pub symbol: Option<String>,
+    /// M9: a notebook's cover (`page`, `builtin:<id>`, `image:...`); `None`
+    /// for the default. Draw it with `notebook_cover`.
+    pub cover: Option<String>,
+    /// M9: pinned to the top of its folder and to the home screen.
+    pub pinned: bool,
 }
 
 impl From<core::LibraryItem> for LibraryItem {
@@ -70,11 +79,15 @@ impl From<core::LibraryItem> for LibraryItem {
             child_count: i.child_count,
             notebook_id: i.notebook_id,
             encrypted: i.encrypted,
+            color: i.color,
+            symbol: i.symbol,
+            cover: i.cover,
+            pinned: i.pinned,
         }
     }
 }
 
-fn items(list: Vec<core::LibraryItem>) -> Vec<LibraryItem> {
+pub(crate) fn items(list: Vec<core::LibraryItem>) -> Vec<LibraryItem> {
     list.into_iter().map(Into::into).collect()
 }
 

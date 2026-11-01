@@ -1,0 +1,196 @@
+{
+  "string": [
+    {
+      "name": "looks_pin",
+      "value": "تثبيت"
+    },
+    {
+      "name": "looks_unpin",
+      "value": "إلغاء التثبيت"
+    },
+    {
+      "name": "looks_color_symbol_menu",
+      "value": "اللون والرمز…"
+    },
+    {
+      "name": "looks_color_symbol_title",
+      "value": "اللون والرمز"
+    },
+    {
+      "name": "looks_color",
+      "value": "اللون"
+    },
+    {
+      "name": "looks_symbol",
+      "value": "الرمز"
+    },
+    {
+      "name": "looks_none",
+      "value": "بلا"
+    },
+    {
+      "name": "looks_cover_menu",
+      "value": "الغلاف…"
+    },
+    {
+      "name": "looks_cover_title",
+      "value": "الغلاف"
+    },
+    {
+      "name": "looks_plain_color",
+      "value": "لون سادة"
+    },
+    {
+      "name": "looks_first_page",
+      "value": "الصفحة الأولى"
+    },
+    {
+      "name": "looks_covers",
+      "value": "الأغلفة"
+    },
+    {
+      "name": "looks_choose_picture",
+      "value": "اختيار صورة…"
+    },
+    {
+      "name": "looks_bad_picture",
+      "value": "لا يمكن استخدام هذه الصورة غلافًا."
+    },
+    {
+      "name": "looks_color_red",
+      "value": "أحمر"
+    },
+    {
+      "name": "looks_color_orange",
+      "value": "برتقالي"
+    },
+    {
+      "name": "looks_color_yellow",
+      "value": "أصفر"
+    },
+    {
+      "name": "looks_color_green",
+      "value": "أخضر"
+    },
+    {
+      "name": "looks_color_teal",
+      "value": "أزرق مخضر"
+    },
+    {
+      "name": "looks_color_blue",
+      "value": "أزرق"
+    },
+    {
+      "name": "looks_color_purple",
+      "value": "بنفسجي"
+    },
+    {
+      "name": "looks_color_pink",
+      "value": "وردي"
+    },
+    {
+      "name": "looks_color_brown",
+      "value": "بني"
+    },
+    {
+      "name": "looks_color_gray",
+      "value": "رمادي"
+    },
+    {
+      "name": "looks_symbol_star",
+      "value": "نجمة"
+    },
+    {
+      "name": "looks_symbol_heart",
+      "value": "قلب"
+    },
+    {
+      "name": "looks_symbol_book",
+      "value": "كتاب"
+    },
+    {
+      "name": "looks_symbol_briefcase",
+      "value": "حقيبة"
+    },
+    {
+      "name": "looks_symbol_school",
+      "value": "مدرسة"
+    },
+    {
+      "name": "looks_symbol_science",
+      "value": "علوم"
+    },
+    {
+      "name": "looks_symbol_lightbulb",
+      "value": "مصباح"
+    },
+    {
+      "name": "looks_symbol_music",
+      "value": "موسيقى"
+    },
+    {
+      "name": "looks_symbol_home",
+      "value": "منزل"
+    },
+    {
+      "name": "looks_symbol_globe",
+      "value": "كرة أرضية"
+    },
+    {
+      "name": "looks_symbol_calendar",
+      "value": "تقويم"
+    },
+    {
+      "name": "looks_symbol_pencil",
+      "value": "قلم رصاص"
+    },
+    {
+      "name": "looks_cover_navy_linen",
+      "value": "كتان كحلي"
+    },
+    {
+      "name": "looks_cover_forest_linen",
+      "value": "كتان أخضر داكن"
+    },
+    {
+      "name": "looks_cover_coral_dots",
+      "value": "نقاط مرجانية"
+    },
+    {
+      "name": "looks_cover_sand_dots",
+      "value": "نقاط رملية"
+    },
+    {
+      "name": "looks_cover_ocean_stripes",
+      "value": "خطوط محيطية"
+    },
+    {
+      "name": "looks_cover_plum_stripes",
+      "value": "خطوط برقوقية"
+    },
+    {
+      "name": "looks_cover_slate_grid",
+      "value": "شبكة رمادية"
+    },
+    {
+      "name": "looks_cover_teal_waves",
+      "value": "أمواج زرقاء مخضرة"
+    },
+    {
+      "name": "looks_cover_amber_sun",
+      "value": "شمس كهرمانية"
+    },
+    {
+      "name": "looks_cover_mint_blocks",
+      "value": "مربعات نعناعية"
+    },
+    {
+      "name": "looks_cover_ink_marble",
+      "value": "رخام حبري"
+    },
+    {
+      "name": "looks_cover_kraft",
+      "value": "ورق كرافت"
+    }
+  ]
+}

@@ -38,7 +38,7 @@ MyLibrary/
     └── Cells.md
 ```
 
-Planned in the architecture but not written yet: `cover.webp` inside notebooks and `.inkstead/covers/`. `assets/` arrived in M4 and `audio/` in M5 ([audio-format.md](audio-format.md)). Since M3 the core writes `File.pdf.ink/`, `File.pdf.md` and `Book.epub.md` next to PDFs and EPUBs; see [annotation-format.md](annotation-format.md). The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
+Notebook covers (M9) are not files of their own: the choice is a key of the manifest entry and a picture is one of the notebook's assets, see [Folder colors, covers and pins](#folder-colors-covers-and-pins-m9). `assets/` arrived in M4 and `audio/` in M5 ([audio-format.md](audio-format.md)). Since M3 the core writes `File.pdf.ink/`, `File.pdf.md` and `Book.epub.md` next to PDFs and EPUBs; see [annotation-format.md](annotation-format.md). The search index, the cache and the sync keys never go in the library; they live in app-private storage (see [Search index](#search-index) and [App-private cache](#app-private-cache)).
 
 ## Opening a library
 
@@ -498,12 +498,30 @@ The `manifest` document (SYN-01) holds the folder tree. Every folder, notebook, 
 | `notebook` | for notebooks: the `book.json` id |
 | `trashedAt`, `trashedBy`, `originalParent`, `trashedSv` | set while the item is in the trash; `trashedSv` is JSON `{docId: base64 state vector}` of the item's documents when it was trashed |
 | `blob` | for files synced as blobs: map `id` (keyed BLAKE3 of the content, hex) and `size`, set from the file by the device that has it ([sync-client.md](sync-client.md#files-syn-18)) |
+| `color`, `symbol`, `cover`, `pinned` | M9, optional strings: a folder's color and symbol, a notebook's cover, the time an item was pinned; see [Folder colors, covers and pins](#folder-colors-covers-and-pins-m9) |
 
 Each property is its own key, so a rename on one device and a move on another both apply, and two renames of the same item end with one name everywhere. When the tree is written to disk:
 
 - Two items with the same name in one folder (compared without case): the one created later gets ` (2)`, ` (3)`, ... on disk; the manifest keeps the chosen name.
 - A cycle of moves made on two devices (A into B, B into A): the item with the latest `moved` time goes to the root.
 - An entry whose parent is gone goes to the root.
+
+### Folder colors, covers and pins (M9)
+
+Four optional keys of a manifest entry. A key that is missing (or empty) means the default; removing a choice removes the key. Like every entry key they merge on their own, so a color chosen on one device and a pin made on another both apply; two devices changing the same key end with one value everywhere. Nothing is written to the folder on disk, the schema stays 1, and an older core keeps the keys without showing them.
+
+| Key | On | Value |
+|---|---|---|
+| `color` | folders | A palette name: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `brown`, `gray`. The apps draw it with the theme's color, light or dark. |
+| `symbol` | folders | `star`, `heart`, `book`, `briefcase`, `school`, `science`, `lightbulb`, `music`, `home`, `globe`, `calendar`, `pencil`; each app maps it to an icon of its platform. |
+| `cover` | notebooks | `page` (the first page that is not deleted, drawn from its `.svg`), `builtin:<id>` (a cover drawn by the core: `navy-linen`, `forest-linen`, `coral-dots`, `sand-dots`, `ocean-stripes`, `plum-stripes`, `slate-grid`, `teal-waves`, `amber-sun`, `mint-blocks`, `ink-marble`, `kraft`) or `image:assets/<hash>.<ext>` (a PNG, JPEG or WebP of at most 8 MB stored as one of the notebook's [assets](#assets)). Without it the apps draw a plain cover color picked from the notebook id. |
+| `pinned` | any item | The [hybrid logical clock](#manifest) time of the pin. Pinned items come first in their folder and are listed on the home screen in the order of these times. |
+
+Unknown values (from a newer core) are kept and passed to the apps, which draw the default for them. The `cover` object some `book.json` files carry (see the fixture above) is a different, older idea and is still only kept.
+
+Encrypted items: the keys are not secret (the manifest holds names in the clear too), so colors and pins work on encrypted folders, notes and notebooks. An encrypted notebook shows no cover; the core refuses a new cover for it and `notebook_cover` returns nothing. A cover picture chosen before encrypting is encrypted with the notebook's other assets.
+
+Shared libraries ([collaboration.md](../collaboration.md)): the keys sync to every member; a reader's change stays on the reader's device, like their other changes.
 
 ## Changes made outside Inkstead
 

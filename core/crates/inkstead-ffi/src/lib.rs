@@ -24,6 +24,7 @@ mod ink;
 mod inkblock;
 mod knowledge;
 mod library;
+mod looks;
 mod math;
 mod planner;
 mod recognize;

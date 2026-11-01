@@ -30,6 +30,13 @@ struct LibraryEntry: Identifiable, Hashable {
     var notebookID: String?
     /// An encrypted note or folder (M8, SYN-23).
     var encrypted = false
+    /// M9: a folder's color and symbol, by the core's names.
+    var color: String?
+    var symbol: String?
+    /// M9: a notebook's cover (`page`, `builtin:<id>`, `image:...`).
+    var cover: String?
+    /// M9: pinned to the top of its folder and to Pinned.
+    var pinned = false
 
     var id: String { path }
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedMs) / 1000) }

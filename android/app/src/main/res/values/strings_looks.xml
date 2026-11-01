@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: folder colors and symbols, notebook covers, pinned items. -->
+<resources>
+    <string name="looks_pin">Pin</string>
+    <string name="looks_unpin">Unpin</string>
+    <string name="looks_pinned">Pinned</string>
+    <string name="looks_color_symbol_action">Color and symbol…</string>
+    <string name="looks_color_symbol_title">Color and symbol</string>
+    <string name="looks_color">Color</string>
+    <string name="looks_symbol">Symbol</string>
+    <string name="looks_none">None</string>
+    <string name="looks_done">Done</string>
+    <string name="looks_cover_action">Cover…</string>
+    <string name="looks_cover_title">Cover</string>
+    <string name="looks_plain_color">Plain color</string>
+    <string name="looks_first_page">First page</string>
+    <string name="looks_covers">Covers</string>
+    <string name="looks_choose_picture">Choose a picture…</string>
+    <string name="looks_picture_failed">This picture can\'t be used as a cover.</string>
+    <string name="looks_color_red">Red</string>
+    <string name="looks_color_orange">Orange</string>
+    <string name="looks_color_yellow">Yellow</string>
+    <string name="looks_color_green">Green</string>
+    <string name="looks_color_teal">Teal</string>
+    <string name="looks_color_blue">Blue</string>
+    <string name="looks_color_purple">Purple</string>
+    <string name="looks_color_pink">Pink</string>
+    <string name="looks_color_brown">Brown</string>
+    <string name="looks_color_gray">Gray</string>
+    <string name="looks_symbol_star">Star</string>
+    <string name="looks_symbol_heart">Heart</string>
+    <string name="looks_symbol_book">Book</string>
+    <string name="looks_symbol_briefcase">Briefcase</string>
+    <string name="looks_symbol_school">School</string>
+    <string name="looks_symbol_science">Science</string>
+    <string name="looks_symbol_lightbulb">Light bulb</string>
+    <string name="looks_symbol_music">Music</string>
+    <string name="looks_symbol_home">Home</string>
+    <string name="looks_symbol_globe">Globe</string>
+    <string name="looks_symbol_calendar">Calendar</string>
+    <string name="looks_symbol_pencil">Pencil</string>
+    <string name="looks_cover_navy_linen">Navy linen</string>
+    <string name="looks_cover_forest_linen">Forest linen</string>
+    <string name="looks_cover_coral_dots">Coral dots</string>
+    <string name="looks_cover_sand_dots">Sand dots</string>
+    <string name="looks_cover_ocean_stripes">Ocean stripes</string>
+    <string name="looks_cover_plum_stripes">Plum stripes</string>
+    <string name="looks_cover_slate_grid">Slate grid</string>
+    <string name="looks_cover_teal_waves">Teal waves</string>
+    <string name="looks_cover_amber_sun">Amber sun</string>
+    <string name="looks_cover_mint_blocks">Mint blocks</string>
+    <string name="looks_cover_ink_marble">Ink marble</string>
+    <string name="looks_cover_kraft">Kraft</string>
+</resources>

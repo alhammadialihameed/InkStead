@@ -206,11 +206,21 @@ private fun DrawerRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    /** M9: a folder's color; null for the row's own color. */
+    iconTint: androidx.compose.ui.graphics.Color? = null,
 ) {
     val ink = LocalInkColors.current
     NavigationDrawerItem(
         label = { Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        icon = icon?.let { { Icon(painterResource(it), contentDescription = null) } },
+        icon = icon?.let {
+            {
+                if (iconTint != null) {
+                    Icon(painterResource(it), contentDescription = null, tint = iconTint)
+                } else {
+                    Icon(painterResource(it), contentDescription = null)
+                }
+            }
+        },
         badge = badge?.let { { Text(it, style = MaterialTheme.typography.labelMedium) } },
         selected = selected,
         onClick = onClick,
@@ -274,9 +284,12 @@ private fun FolderNode(
         } else {
             Spacer(Modifier.width(32.dp))
         }
+        // M9: the folder's symbol in its color.
+        val (icon, tint) = org.inkstead.app.looks.smallIconFor(folder, R.drawable.ic_folder, ink.onSurface)
         DrawerRow(
             label = folder.name,
-            icon = R.drawable.ic_folder,
+            icon = icon,
+            iconTint = if (folder.color != null && !selected) tint else null,
             selected = selected,
             onClick = { onPlace(Place.Folder(folder.path)) },
             modifier = Modifier.weight(1f),

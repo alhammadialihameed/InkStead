@@ -81,6 +81,7 @@ private struct LibraryChrome: ViewModifier {
                 }
             }
             .encryptionPrompts(store)
+            .looksSheets(store)
             // M9: the open items as tabs, side by side and floating.
             .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed() }) {
                 WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)

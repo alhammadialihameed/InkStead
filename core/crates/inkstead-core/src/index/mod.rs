@@ -222,6 +222,10 @@ impl Row {
             child_count: 0,
             notebook_id: self.notebook_id.clone(),
             encrypted: crate::vault::is_encrypted_path(&self.path),
+            color: None,
+            symbol: None,
+            cover: None,
+            pinned: false,
         }
     }
 }

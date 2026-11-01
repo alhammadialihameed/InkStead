@@ -249,6 +249,19 @@ val hasDisplayBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M9 folder colors and symbols, notebook covers and pins.
+ * NativeLooks then compiles, and NativeCore reads the looks of library items; without it the app
+ * shows no colors, covers or pins (LooksBridge.support is null).
+ */
+val hasLooksBindings: Boolean = hasCoreBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("folderColors", "folderSymbols", "builtinCoverPng", "setFolderColor", "setPinned", "pinnedItems", "setNotebookCover", "notebookCover").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -358,6 +371,13 @@ android {
             if (hasGraphBindings) kotlin.directories += "src/nativegraph/kotlin"
             // NativeDisplay adapts the M9 display API (DisplayBridge loads it by name).
             if (hasDisplayBindings) kotlin.directories += "src/nativedisplay/kotlin"
+            // NativeLooks adapts the M9 looks API (LooksBridge loads it by name). Older bindings get
+            // PlainLooks instead: library items without colors, covers or pins.
+            if (hasLooksBindings) {
+                kotlin.directories += "src/nativelooks/kotlin"
+            } else if (hasCoreBindings) {
+                kotlin.directories += "src/nativenolooks/kotlin"
+            }
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

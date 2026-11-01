@@ -176,6 +176,22 @@ internal class StubLibrary(private val sync: StubSync = StubSync()) : InkLibrary
     @Synchronized
     internal fun encryptedPaths(kind: ItemKind): List<String> = tree.encryptedPaths(kind)
 
+    /** M9: for StubLooks. Changes one node's looks and returns the item. */
+    @Synchronized
+    internal fun editLooks(path: String, edit: (StubTree.Node) -> Unit): LibraryItem {
+        val node = tree.get(path)
+        edit(node)
+        return itemOf(node)
+    }
+
+    /** M9: for StubLooks. */
+    @Synchronized
+    internal fun setPinned(path: String, pinned: Boolean): LibraryItem = itemOf(tree.setPinned(path, pinned))
+
+    /** M9: for StubLooks. */
+    @Synchronized
+    internal fun pinnedItems(): List<LibraryItem> = tree.pinned().map(::itemOf)
+
     @Synchronized
     override fun listFolder(path: String, sort: SortOrder): List<LibraryItem> =
         tree.list(path, sort).map(::itemOf)

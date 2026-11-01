@@ -36,5 +36,7 @@ export class ItemSource implements IDataSource {
 
 /** Key for LazyForEach: changes when anything shown on the tile changes. */
 export function itemKey(item: LibraryItem): string {
-  return `${item.path}|${item.name}|${item.modifiedMs}|${item.childCount}`;
+  // M9: colors, symbols, covers and pins change a tile without changing the item's date.
+  return `${item.path}|${item.name}|${item.modifiedMs}|${item.childCount}|${item.encrypted === true}|` +
+    `${item.color ?? ''}|${item.symbol ?? ''}|${item.cover ?? ''}|${item.pinned === true}`;
 }

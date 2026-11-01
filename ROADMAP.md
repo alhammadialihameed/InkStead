@@ -179,7 +179,13 @@ panel is read-only.
   HarmonyOS on a MatePad Paper. Clicked through on an iPad simulator and the Android tablet emulator; HarmonyOS
   builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets and
   dialogs on Android and HarmonyOS are not tinted.
-- [ ] Folder colors, covers, pinned notes
+- [ ] Folder colors, covers, pinned notes. A color and a symbol per folder, a cover per notebook (its first page,
+  twelve built-in covers or a picture) and pins for notes, notebooks, files and folders, kept as keys of the
+  library's manifest so they sync and leave the files alone ([library-format.md](docs/formats/library-format.md)).
+  Pinned items come first in their folder and have their own section on the library home and in the sidebar. On
+  iPad, Android and HarmonyOS; tested in the core on one device, with an encrypted notebook and between two devices
+  (a cloud folder and the LAN), on the iPad simulator (unit and UI tests) and the Android tablet emulator. HarmonyOS
+  builds and passes its hypium tests but hasn't run on a device.
 - [x] Local graph of the current note's links. A Graph tab in the note's info panel on iPad, Android and
   HarmonyOS: the note with what it links to and what links to it, one to three links deep, with tag, folder and
   dead-link filters, zoom, pan and a full screen view; tapping a node opens it and keeps the graph showing. The

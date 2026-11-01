@@ -593,3 +593,23 @@ The note with the items it links to and the items that link to it, out to one, t
 Tests: `tests/graph.rs` (depths, links both ways, the outer ring, tag, folder and missing-note filters, the same layout after reopening, notebooks and PDFs but not pictures, a locked note leaks nothing, a library of 4,000 notes) and unit tests of the layout in `src/graph/tests.rs`. In a debug build on an M-series Mac the 4,000-note library takes 15 ms at depth 1, 29 ms at depth 2 and 0.4 s at depth 3 (300 nodes, 712 edges).
 
 HarmonyOS: `localGraph(path, options)` with `maxNodes` optional. See `crates/inkstead-ohos/index.d.ts`.
+
+## API added in M9 (folder colors, covers, pinned items)
+
+A folder's color and symbol, a notebook's cover and an item's pin are keys of its manifest entry (`color`, `symbol`, `cover`, `pinned`; see [library-format.md](../docs/formats/library-format.md#folder-colors-covers-and-pins-m9)). They sync like a rename, follow the item when it is renamed or moved, and write nothing to the folder on disk. `LibraryItem` gains `color`, `symbol` (folders), `cover` (notebooks) and `pinned`; `list_folder` puts pinned items first, each group in the chosen order.
+
+| Call | What it does |
+|---|---|
+| `folder_colors()`, `folder_symbols()` | The palette names (`red` … `gray`) and symbol names (`star` … `pencil`) the apps map to their theme colors and icons. |
+| `set_folder_color(path, color)`, `set_folder_symbol(path, symbol)` | Set or remove (`None`); folders only, known names only. |
+| `set_pinned(path, pinned)`, `pinned_items()` | Pin any note, notebook, file or folder; the pinned items not in the trash, in the order they were pinned (the same order on every device). |
+| `builtin_covers() -> [BuiltinCover {id, name, color}]`, `builtin_cover_png(id, width_px)` | Twelve covers drawn by the core, the same on every device. |
+| `set_notebook_cover(path, cover)` | `page` (the first page), `builtin:<id>`, or `None` for the default. |
+| `set_notebook_cover_image(path, bytes, ext)` | A PNG, JPEG or WebP (at most 8 MB) stored as an asset of the notebook, so it travels and is encrypted with it. |
+| `notebook_cover(path, width_px) -> bytes?` | The cover to draw: PNG for the first page and built-in covers, the stored picture otherwise. `None` for the default cover, an encrypted notebook, or a page or picture that has not arrived. |
+
+An encrypted notebook shows no cover and refuses a new one; colors and pins work on encrypted items (the manifest already holds their names in the clear). In a shared library everyone sees the same colors, covers and pins; a reader's change stays on their device.
+
+Tests: `tests/looks.rs` (one device, an encrypted notebook, and two devices sharing a cloud folder that change the same folder at once) and `folder_looks_and_pins_travel_over_the_lan` in `tests/lan.rs` (the sync engine between two devices, cover picture included).
+
+HarmonyOS: the same calls in camelCase; bytes are `Uint8Array`. See `crates/inkstead-ohos/index.d.ts`.

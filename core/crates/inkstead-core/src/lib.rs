@@ -41,6 +41,7 @@ pub mod inkblock;
 pub mod inklinks;
 pub mod layers;
 pub mod library;
+pub mod looks;
 pub mod manifest;
 pub mod markdown;
 mod materialize;
@@ -101,6 +102,7 @@ pub use library::{
     ChangeKind, Handoff, Library, LibraryChange, LibraryInfo, NotebookKind, NotebookSummary,
     Observer, OpenOptions,
 };
+pub use looks::{BuiltinCover, FOLDER_COLORS, FOLDER_SYMBOLS, builtin_cover_png, builtin_covers};
 pub use markdown::props::Property;
 pub use markdown::spans::{MdSpan, MdSpanKind};
 pub use mirror::{MirrorAction, MirrorStep, RemoteFile};

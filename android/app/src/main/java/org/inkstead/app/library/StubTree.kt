@@ -19,6 +19,11 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         val notebookId: String? = null,
         /** M8: set by the stub's encryption on notes, notebooks and folders. */
         var encrypted: Boolean = false,
+        /** M9: folder color and symbol, notebook cover, and when it was pinned (null: not pinned). */
+        var color: String? = null,
+        var symbol: String? = null,
+        var cover: String? = null,
+        var pinnedAt: Long? = null,
     )
 
     private class Trashed(val entry: TrashEntry, val nodes: List<Node>)
@@ -60,7 +65,23 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         childCount = if (n.kind == ItemKind.Folder) children(n.path).size else 0,
         notebookId = n.notebookId,
         encrypted = isEncrypted(n),
+        color = n.color,
+        symbol = n.symbol,
+        cover = n.cover,
+        pinned = n.pinnedAt != null,
     )
+
+    private var pinCounter = 0L
+
+    /** M9: pins or unpins; the pinned items keep the order they were pinned in. */
+    fun setPinned(path: String, pinned: Boolean): Node {
+        val n = node(path)
+        n.pinnedAt = if (pinned) n.pinnedAt ?: ++pinCounter else null
+        return n
+    }
+
+    /** M9: the pinned items (not in the trash), in the order they were pinned. */
+    fun pinned(): List<Node> = nodes.values.filter { it.pinnedAt != null }.sortedBy { it.pinnedAt }
 
     /**
      * A note or notebook is encrypted on its own or by a folder above it, as the core does for
@@ -111,7 +132,8 @@ class StubTree(private val clock: () -> Long = System::currentTimeMillis) {
         }
         val ordered = if (sort.ascending) byField else byField.reversed()
         val withFolders = if (sort.foldersFirst) compareBy<Node> { if (it.kind == ItemKind.Folder) 0 else 1 }.then(ordered) else ordered
-        return all.sortedWith(withFolders)
+        // M9: pinned items come first, each group in the chosen order, as in the core.
+        return all.sortedWith(compareBy<Node> { if (it.pinnedAt != null) 0 else 1 }.then(withFolders))
     }
 
     private fun fileNameFor(kind: ItemKind, name: String): String = when (kind) {

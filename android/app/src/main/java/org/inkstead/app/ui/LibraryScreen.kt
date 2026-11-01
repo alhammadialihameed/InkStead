@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -161,6 +162,16 @@ fun LibraryScreen(
             }
     }
 
+    // M9: the pinned items above everything else on the library's home (All notes).
+    val looks = org.inkstead.app.looks.LocalLooks.current
+    var pinned by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    if (folder.isEmpty() && looks != null) {
+        LaunchedEffect(repository.revision, repository.ready) {
+            pinned = withContext(Dispatchers.IO) { runCatching { looks.service()?.pinnedItems() }.getOrNull() } ?: emptyList()
+        }
+    }
+    val pinnedShown = if (folder.isEmpty()) pinned else emptyList()
+
     fun showError() {
         scope.launch { snackbar.showSnackbar(context.getString(R.string.toast_action_failed)) }
     }
@@ -256,11 +267,26 @@ fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
+                if (pinnedShown.isNotEmpty()) {
+                    item(key = "pinnedHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.looks_pinned)) }
+                    items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
+                        ItemTile(item, actions, onClick = { onOpen(item) }, modifier = Modifier.testTag("pinned-${item.name}"))
+                    }
+                    item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { HomeSectionHeader(stringResource(R.string.all_notes)) }
+                }
                 items(list, key = { it.path }) { item ->
                     ItemTile(item, actions, onClick = { onOpen(item) })
                 }
             }
             else -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList")) {
+                if (pinnedShown.isNotEmpty()) {
+                    item(key = "pinnedHeader") { SectionLabel(stringResource(R.string.looks_pinned)) }
+                    items(pinnedShown, key = { "pinned\u0000" + it.path }) { item ->
+                        ItemRow(item, actions, onClick = { onOpen(item) }, showFolder = true)
+                        HorizontalDivider(color = LocalInkColors.current.outline, modifier = Modifier.padding(start = 56.dp))
+                    }
+                    item(key = "allHeader") { SectionLabel(stringResource(R.string.all_notes)) }
+                }
                 items(list, key = { it.path }) { item ->
                     SwipeToTrash(onTrash = { actions.onTrash(item) }) {
                         ItemRow(item, actions, onClick = { onOpen(item) })
@@ -328,6 +354,17 @@ fun LibraryScreen(
             mutate { moveItem(d.item.path, target) }
         }
     }
+}
+
+/** A section title on the library's home grid: Pinned, then All notes (M9). */
+@Composable
+private fun HomeSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.padding(top = Spacing.s1).testTag("section-$text"),
+    )
 }
 
 /** Swipe a list row towards the start to move it to the trash (ORG-05). */

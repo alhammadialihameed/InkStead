@@ -43,8 +43,14 @@ import {
   ItemEncryptionAction
 } from '../encryption/EncryptionModel';
 import { CollabCenter } from '../collab/CollabCenter';
+import { libraryHasLooks } from '../looks/LooksBridge';
+import { folderColorHex, looksMenuFor, showsCover, withAlpha } from '../looks/LooksModel';
+import { ColorSymbolSheet, CoverSheet } from '../looks/LooksSheets';
+import { FolderArt, isDark, ItemGlyph, NotebookCover, PinBadge, PinMark } from '../looks/LooksViews';
 
 const UNDO_MS = 10000;
+/** Width of a tile in the Pinned section on the library home (M9). */
+const PINNED_TILE_WIDTH = 120;
 const IMPORT_SUFFIXES: string[] = ['.md', '.markdown', '.txt', '.png', '.jpg', '.jpeg', '.heic', '.webp'];
 
 /** A crumb of the breadcrumb: the folder path and its label. */
@@ -128,6 +134,12 @@ export struct LibraryView {
   /** M8: the progress card's message while an export or import runs, and the last import's report. */
   @State exchangeBusy: ResourceStr = '';
   @State importReport: ImportReport | null = null;
+  /** M9: folder colors, covers and pins (a core from M9 on); the pinned items on the library home. */
+  @State looksAvailable: boolean = false;
+  @State pinned: LibraryItem[] = [];
+  /** M9: the folder whose "Color and symbol" sheet is open, the notebook whose "Cover" sheet is open. */
+  @State colorSheetItem: LibraryItem | null = null;
+  @State coverSheetItem: LibraryItem | null = null;
 
   private source: ItemSource = new ItemSource();
   private items: LibraryItem[] = [];
@@ -179,12 +191,31 @@ export struct LibraryView {
     this.source.setItems(this.items);
     this.itemCount = this.items.length;
     this.crumbs = this.buildCrumbs();
+    this.reloadPinned(api);
+  }
+
+  /** M9: the Pinned section above the items, on the library home only. */
+  private reloadPinned(api: LibraryApi): void {
+    this.looksAvailable = libraryHasLooks(api.raw());
+    if (!this.looksAvailable || this.folderPath.length > 0) {
+      this.pinned = [];
+      return;
+    }
+    try {
+      this.pinned = withoutDocSiblings(api.pinnedItems());
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'pinnedItems failed: %{public}s', errorText(e));
+      this.pinned = [];
+    }
   }
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
       Column() {
         this.toolbarRow()
+        if (this.pinned.length > 0 && this.folderPath.length === 0) {
+          this.pinnedSection()
+        }
         if (this.itemCount === 0) {
           if (this.folderPath.length === 0) {
             EmptyState({
@@ -311,6 +342,24 @@ export struct LibraryView {
 
       if (this.exchangeBusy !== '') {
         ExchangeProgress({ message: this.exchangeBusy })
+      }
+
+      if (this.colorSheetItem !== null) {
+        ColorSymbolSheet({
+          item: this.colorSheetItem,
+          onDone: () => {
+            this.colorSheetItem = null;
+          }
+        })
+      }
+
+      if (this.coverSheetItem !== null) {
+        CoverSheet({
+          item: this.coverSheetItem,
+          onDone: () => {
+            this.coverSheetItem = null;
+          }
+        })
       }
 
       if (this.movePath.length > 0) {
@@ -504,6 +553,39 @@ export struct LibraryView {
 
   // Grid and list
 
+  /** M9: the pinned items in pin order, the same tiles as the grid, scrolling sideways. */
+  @Builder
+  pinnedSection() {
+    Column({ space: Spacing.s2 }) {
+      Text($r('app.string.pinned'))
+        .fontSize(TypeSize.footnote)
+        .fontWeight(FontWeights.headline)
+        .fontColor(this.c().onSurfaceMuted)
+        .padding(edges(Spacing.s4, Spacing.s4, 0, 0))
+      Scroll() {
+        Row({ space: Spacing.s4 }) {
+          ForEach(this.pinned, (item: LibraryItem) => {
+            Column() {
+              this.tile(item)
+            }
+            .width(PINNED_TILE_WIDTH)
+          }, (item: LibraryItem) => `pin|${itemKey(item)}`)
+        }
+        .alignItems(VerticalAlign.Top)
+        .padding(edges(Spacing.s4, Spacing.s4, 0, Spacing.s2))
+      }
+      .scrollable(ScrollDirection.Horizontal)
+      .scrollBar(BarState.Off)
+      .width('100%')
+      .align(Alignment.Start)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+    .padding({ top: Spacing.s2 })
+    .border({ width: { bottom: 1 }, color: this.c().outline })
+    .id('pinnedSection')
+  }
+
   @Builder
   gridView() {
     Grid() {
@@ -526,57 +608,76 @@ export struct LibraryView {
   @Builder
   tile(item: LibraryItem) {
     Column() {
-      Stack({ alignContent: Alignment.BottomStart }) {
-        if (item.kind === 'note' && item.encrypted === true) {
-          // No preview for an encrypted note: a lock and "Encrypted".
-          Column({ space: Spacing.s2 }) {
-            InkIcon({ path: IconPaths.lock, color: this.c().outlineStrong, iconSize: 32 })
-            Text($r('app.string.enc_encrypted'))
+      Stack({ alignContent: Alignment.TopStart }) {
+        Stack({ alignContent: Alignment.BottomStart }) {
+          if (item.kind === 'note' && item.encrypted === true) {
+            // No preview for an encrypted note: a lock and "Encrypted".
+            Column({ space: Spacing.s2 }) {
+              InkIcon({ path: IconPaths.lock, color: this.c().outlineStrong, iconSize: 32 })
+              Text($r('app.string.enc_encrypted'))
+                .fontSize(TypeSize.caption)
+                .fontWeight(FontWeights.caption)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          } else if (item.kind === 'notebook' && item.encrypted === true) {
+            // No cover or page preview for an encrypted notebook: a plain cover colour with a lock.
+            Column() {
+              InkIcon({ path: IconPaths.lock, color: this.c().onAccentContainer, iconSize: 32 })
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+            .backgroundColor(this.c().accentContainer)
+            .borderRadius(Radius.m)
+            .id(`lockedCover-${item.path}`)
+          } else if (item.kind === 'folder') {
+            // M9: the folder in its color, with its symbol.
+            Column() {
+              FolderArt({ color: item.color ?? '', symbol: item.symbol ?? '', artSize: 48 })
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          } else {
+            Column() {
+              InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
+            }
+            .width('100%')
+            .height('100%')
+            .justifyContent(FlexAlign.Center)
+          }
+          if (showsCover(item)) {
+            // M9: the notebook's cover over the plain tile, once it is drawn.
+            NotebookCover({ item: item })
+          }
+          if (item.kind === 'file' && isDocPath(item.path)) {
+            DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
+          }
+          if (badgeFor(item).length > 0) {
+            Text(badgeFor(item))
               .fontSize(TypeSize.caption)
               .fontWeight(FontWeights.caption)
               .fontColor(this.c().onSurfaceMuted)
+              .padding(edges(Spacing.s1, Spacing.s1, 2, 2))
+              .margin(Spacing.s2)
+              .borderRadius(Radius.s)
+              .backgroundColor(this.c().surfaceSunken)
           }
-          .width('100%')
-          .height('100%')
-          .justifyContent(FlexAlign.Center)
-        } else if (item.kind === 'notebook' && item.encrypted === true) {
-          // No cover or page preview for an encrypted notebook: a plain cover colour with a lock.
-          Column() {
-            InkIcon({ path: IconPaths.lock, color: this.c().onAccentContainer, iconSize: 32 })
-          }
-          .width('100%')
-          .height('100%')
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor(this.c().accentContainer)
-          .borderRadius(Radius.m)
-          .id(`lockedCover-${item.path}`)
-        } else {
-          Column() {
-            InkIcon({ path: iconForKind(item.kind), color: this.c().outlineStrong, iconSize: 32 })
-          }
-          .width('100%')
-          .height('100%')
-          .justifyContent(FlexAlign.Center)
         }
-        if (item.kind === 'file' && isDocPath(item.path)) {
-          DocThumb({ path: item.path, modifiedMs: item.modifiedMs })
-        }
-        if (badgeFor(item).length > 0) {
-          Text(badgeFor(item))
-            .fontSize(TypeSize.caption)
-            .fontWeight(FontWeights.caption)
-            .fontColor(this.c().onSurfaceMuted)
-            .padding(edges(Spacing.s1, Spacing.s1, 2, 2))
-            .margin(Spacing.s2)
-            .borderRadius(Radius.s)
-            .backgroundColor(this.c().surfaceSunken)
+        .width('100%')
+        .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
+        .borderRadius(Radius.m)
+        .border({ width: 1, color: this.tileBorder(item) })
+        .backgroundColor(this.tileBackground(item))
+        if (item.pinned === true) {
+          PinBadge()
+            .margin(Spacing.s1 + 2)
         }
       }
       .width('100%')
-      .aspectRatio(item.kind === 'folder' ? 1.2 : 0.75)
-      .borderRadius(Radius.m)
-      .border({ width: 1, color: this.c().outline })
-      .backgroundColor(item.kind === 'folder' ? this.c().surfaceSunken : this.c().surfaceRaised)
 
       Row({ space: Spacing.s1 }) {
         if (item.encrypted === true) {
@@ -638,7 +739,7 @@ export struct LibraryView {
   @Builder
   listRow(item: LibraryItem) {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: iconForKind(item.kind), color: this.c().onSurfaceMuted })
+      ItemGlyph({ item: item, fallback: this.c().onSurfaceMuted })
       Column() {
         Row({ space: Spacing.s1 }) {
           Text(item.name)
@@ -647,6 +748,9 @@ export struct LibraryView {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .flexShrink(1)
+          if (item.pinned === true) {
+            PinMark()
+          }
           if (item.encrypted === true) {
             InkIcon({ path: IconPaths.lock, iconSize: 14, color: this.c().onSurfaceMuted })
               .accessibilityText($r('app.string.enc_encrypted'))
@@ -691,6 +795,26 @@ export struct LibraryView {
         .onClick(() => this.startPrompt('rename', item.path, item.name))
       MenuItem({ content: $r('app.string.move_to_ellipsis') })
         .onClick(() => this.startMove(item))
+      if (this.looksAvailable) {
+        MenuItem((): void => this.symbolMenuRow($r('sys.symbol.pin_fill'),
+          looksMenuFor(item).pinLabel === 'unpin' ? $r('app.string.looks_unpin') : $r('app.string.looks_pin')))
+          .onClick(() => this.togglePin(item))
+          .id('pinItem')
+        if (looksMenuFor(item).colorAndSymbol) {
+          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.paintpalette'), $r('app.string.looks_color_symbol_menu')))
+            .onClick(() => {
+              this.colorSheetItem = item;
+            })
+            .id('colorSymbolItem')
+        }
+        if (looksMenuFor(item).cover) {
+          MenuItem((): void => this.symbolMenuRow($r('sys.symbol.book_pages'), $r('app.string.looks_cover_menu')))
+            .onClick(() => {
+              this.coverSheetItem = item;
+            })
+            .id('coverItem')
+        }
+      }
       if (this.exchanges()) {
         ForEach(exportFormatsOf(item.kind), (format: ExportFormat) => {
           MenuItem({ content: exportLabel(format) })
@@ -730,7 +854,45 @@ export struct LibraryView {
     .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
   }
 
+  /** A menu entry with a system symbol (M9). */
+  @Builder
+  symbolMenuRow(symbol: Resource, label: Resource) {
+    Row({ space: Spacing.s3 }) {
+      SymbolGlyph(symbol)
+        .fontSize(20)
+        .fontColor([this.c().onSurface])
+      Text(label)
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurface)
+    }
+    .constraintSize({ minWidth: 160, minHeight: 48 })
+    .padding(edges(Spacing.s3, Spacing.s3, 0, 0))
+  }
+
   // Actions
+
+  private togglePin(item: LibraryItem): void {
+    try {
+      this.api().setPinned(item.path, item.pinned !== true);
+      bumpLibrary();
+    } catch (e) {
+      this.fail('setPinned', e);
+    }
+  }
+
+  /** M9: a colored folder's tile is tinted with its color at 15% and has a border in it. */
+  private tileBackground(item: LibraryItem): string {
+    if (item.kind !== 'folder') {
+      return this.c().surfaceRaised;
+    }
+    const color = folderColorHex(item.color, isDark(this.colorMode));
+    return color === undefined ? this.c().surfaceSunken : withAlpha(color, 0.15);
+  }
+
+  private tileBorder(item: LibraryItem): string {
+    const color = item.kind === 'folder' ? folderColorHex(item.color, isDark(this.colorMode)) : undefined;
+    return color ?? this.c().outline;
+  }
 
   private setSort(field: SortField, ascending: boolean, foldersFirst: boolean): void {
     this.sortField = field;

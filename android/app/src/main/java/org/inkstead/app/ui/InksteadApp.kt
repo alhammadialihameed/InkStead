@@ -195,12 +195,16 @@ fun AppFrame(layout: AppLayout, coreVersion: () -> CoreBridge.Version) {
     }
     // M8: shared libraries, invites and presence (SYN-24 to SYN-26).
     val collab = remember { org.inkstead.app.collab.CollabBridge.support?.let { org.inkstead.app.collab.CollabActions(it) } }
+    // M9: folder colors and symbols, notebook covers, pins.
+    val looks = org.inkstead.app.looks.rememberLooks(repository, encryptionScope)
     androidx.compose.runtime.CompositionLocalProvider(
         org.inkstead.app.encryption.LocalEncryption provides encryption,
         org.inkstead.app.collab.LocalCollab provides collab,
+        org.inkstead.app.looks.LocalLooks provides looks,
     ) {
         AppFrameBody(layout, coreVersion, repository, encryption)
         encryption?.let { org.inkstead.app.encryption.EncryptionDialogs(it) }
+        looks?.let { org.inkstead.app.looks.LooksDialogs(it) }
     }
 }
 
@@ -774,7 +778,7 @@ private fun PlaceContent(
         Place.Recent -> RecentScreen(repository, onOpen)
         Place.Tags -> TagsScreen(repository, onTag = { onPlace(Place.Tag(it)) })
         Place.Trash -> TrashScreen(repository, snackbar)
-        Place.Pinned -> EmptyState(stringResource(R.string.empty_pinned))
+        Place.Pinned -> PinnedScreen(repository, onOpen = onOpen)
         Place.VoiceNotes -> {
             val scope = rememberCoroutineScope()
             org.inkstead.app.speech.VoiceNotesScreen(repository) { text -> scope.launch { snackbar.showSnackbar(text) } }

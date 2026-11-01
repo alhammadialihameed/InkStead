@@ -749,3 +749,47 @@ fn files_with_server_and_lan_download_once() {
     });
     assert!(c.blob_stats_for_test().0 >= 1);
 }
+
+/// M9: folder colors and symbols, covers and pins reach the other device,
+/// and changes made on both devices at once all apply.
+#[test]
+fn folder_looks_and_pins_travel_over_the_lan() {
+    let net = Arc::new(Net::default());
+    let a = first_device(&net, "");
+    a.lib.create_folder("", "Biology").unwrap();
+    a.lib.create_note("", "Plan").unwrap();
+    let book = a.lib.create_notebook_in("", "Lab").unwrap();
+    let b = join(&net, &a, "Galaxy Tab");
+    wait_until("the folder on B", 10_000, || b.lib.item("Biology").is_ok());
+    wait_until("the notebook on B", 10_000, || {
+        b.lib.item(&book.path).is_ok()
+    });
+
+    a.lib.set_folder_color("Biology", Some("orange")).unwrap();
+    a.lib.set_pinned("Plan.md", true).unwrap();
+    b.lib.set_folder_symbol("Biology", Some("science")).unwrap();
+    let picture: Vec<u8> = [b"\x89PNG\r\n\x1a\n".as_slice(), &[5u8; 4000]].concat();
+    b.lib
+        .set_notebook_cover_image(&book.path, &picture, "png")
+        .unwrap();
+    a.lib.sync_now();
+    b.lib.sync_now();
+
+    for (name, lib) in [("A", &a.lib), ("B", &b.lib)] {
+        wait_until(&format!("the folder looks on {name}"), 20_000, || {
+            let folder = lib.item("Biology").unwrap();
+            folder.color.as_deref() == Some("orange") && folder.symbol.as_deref() == Some("science")
+        });
+        wait_until(&format!("the pin on {name}"), 20_000, || {
+            lib.pinned_items()
+                .unwrap()
+                .iter()
+                .map(|i| i.path.clone())
+                .collect::<Vec<_>>()
+                == ["Plan.md"]
+        });
+        wait_until(&format!("the cover on {name}"), 20_000, || {
+            lib.notebook_cover(&book.path, 300).as_deref() == Some(picture.as_slice())
+        });
+    }
+}

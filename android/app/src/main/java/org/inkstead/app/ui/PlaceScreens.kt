@@ -71,6 +71,61 @@ fun RecentScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modif
     }
 }
 
+/**
+ * The pinned items (M9), in the order they were pinned, as tiles. Each has the item menu, so it
+ * can be unpinned here; Rename and Move are in the folder it is in.
+ */
+@Composable
+fun PinnedScreen(repository: InkRepository, onOpen: (LibraryItem) -> Unit, modifier: Modifier = Modifier) {
+    val looks = org.inkstead.app.looks.LocalLooks.current
+    val items = rememberLoaded(repository, looks) {
+        repository.io { looks?.service()?.pinnedItems() ?: emptyList() }
+    } ?: return
+    if (items.isEmpty()) {
+        EmptyState(stringResource(R.string.empty_pinned), modifier)
+        return
+    }
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<Pair<String, LibraryItem>?>(null) }
+    val actions = ItemActions(
+        onOpen = onOpen,
+        onRename = { dialog = "rename" to it },
+        onMove = { dialog = "move" to it },
+        onTrash = { item -> scope.launch { runCatching { repository.io { trashItem(item.path) } }; repository.changed() } },
+    )
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 150.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(Spacing.s4),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s6),
+        modifier = modifier.fillMaxSize().testTag("pinnedGrid"),
+    ) {
+        items(items.size, key = { items[it].path }) { i ->
+            val item = items[i]
+            ItemTile(item, actions, onClick = { onOpen(item) })
+        }
+    }
+    when (val d = dialog) {
+        null -> Unit
+        else -> if (d.first == "rename") {
+            NameDialog(
+                title = stringResource(R.string.action_rename),
+                initial = d.second.name,
+                confirmLabel = stringResource(R.string.action_rename),
+                onDismiss = { dialog = null },
+            ) { name ->
+                dialog = null
+                scope.launch { runCatching { repository.io { renameItem(d.second.path, name) } }; repository.changed() }
+            }
+        } else {
+            MoveDialog(repository, d.second, onDismiss = { dialog = null }) { target ->
+                dialog = null
+                scope.launch { runCatching { repository.io { moveItem(d.second.path, target) } }; repository.changed() }
+            }
+        }
+    }
+}
+
 /** Every tag with its count; nested tags indent under their parent (MD-09). */
 @Composable
 fun TagsScreen(repository: InkRepository, onTag: (String) -> Unit, modifier: Modifier = Modifier) {

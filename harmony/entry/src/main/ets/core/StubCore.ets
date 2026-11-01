@@ -116,6 +116,7 @@ import { fitClosed, outlinePoints } from '../canvas/StubShapes';
 import { alongRuler, mirrorPoints } from '../canvas/ToolsMath';
 import { applyAffine, distanceToSegment, pointInPolygon } from '../editor/InkGeometry';
 import { baseName, StubNode, StubNote, StubTree } from './StubTree';
+import { StubLooks } from './StubLooks';
 import { StubVault } from './StubEncryption';
 import { StubCollab } from './StubCollab';
 import { stubDocument } from './StubDocument';
@@ -2792,6 +2793,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private vault: StubVault = new StubVault(this.tree, () => this.notifyPath('settings', 'encryption'));
   // M8: real-time collaboration; the stub is alone in its library, see StubCollab.ets.
   private collab: StubCollab = new StubCollab((kind: ChangeKind) => this.notify(kind));
+  // M9: folder colors and symbols, covers and pins, see StubLooks.ets.
+  private looks: StubLooks = new StubLooks(this.tree);
 
   /** A stub library with a few notes, folders and a notebook to try the app with. */
   static withSamples(): StubLibrary {
@@ -2866,6 +2869,41 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   item(path: string): LibraryItem {
     return this.tree.toItem(this.tree.get(path));
+  }
+
+  // M9: looks and pins; each change is a Tree change, like in the core.
+
+  setFolderColor(path: string, color: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setFolderColor(path, color));
+  }
+
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setFolderSymbol(path, symbol));
+  }
+
+  setPinned(path: string, pinned: boolean): LibraryItem {
+    return this.treeChanged(this.looks.setPinned(path, pinned));
+  }
+
+  pinnedItems(): LibraryItem[] {
+    return this.looks.pinnedItems();
+  }
+
+  setNotebookCover(path: string, cover: string | null): LibraryItem {
+    return this.treeChanged(this.looks.setNotebookCover(path, cover));
+  }
+
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem {
+    return this.treeChanged(this.looks.setNotebookCoverImage(path, bytes, ext));
+  }
+
+  notebookCover(path: string, widthPx: number): Uint8Array | null {
+    return this.looks.notebookCover(path, widthPx);
+  }
+
+  private treeChanged(item: LibraryItem): LibraryItem {
+    this.notify('tree');
+    return item;
   }
 
   createFolder(parent: string, name: string): LibraryItem {

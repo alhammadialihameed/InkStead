@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: folder colors and symbols, notebook covers, pinned items. -->
+<resources>
+    <string name="looks_pin">تثبيت</string>
+    <string name="looks_unpin">إلغاء التثبيت</string>
+    <string name="looks_pinned">المثبّتة</string>
+    <string name="looks_color_symbol_action">اللون والرمز…</string>
+    <string name="looks_color_symbol_title">اللون والرمز</string>
+    <string name="looks_color">اللون</string>
+    <string name="looks_symbol">الرمز</string>
+    <string name="looks_none">بلا</string>
+    <string name="looks_done">تم</string>
+    <string name="looks_cover_action">الغلاف…</string>
+    <string name="looks_cover_title">الغلاف</string>
+    <string name="looks_plain_color">لون سادة</string>
+    <string name="looks_first_page">الصفحة الأولى</string>
+    <string name="looks_covers">الأغلفة</string>
+    <string name="looks_choose_picture">اختيار صورة…</string>
+    <string name="looks_picture_failed">لا يمكن استخدام هذه الصورة غلافًا.</string>
+    <string name="looks_color_red">أحمر</string>
+    <string name="looks_color_orange">برتقالي</string>
+    <string name="looks_color_yellow">أصفر</string>
+    <string name="looks_color_green">أخضر</string>
+    <string name="looks_color_teal">أزرق مخضر</string>
+    <string name="looks_color_blue">أزرق</string>
+    <string name="looks_color_purple">بنفسجي</string>
+    <string name="looks_color_pink">وردي</string>
+    <string name="looks_color_brown">بني</string>
+    <string name="looks_color_gray">رمادي</string>
+    <string name="looks_symbol_star">نجمة</string>
+    <string name="looks_symbol_heart">قلب</string>
+    <string name="looks_symbol_book">كتاب</string>
+    <string name="looks_symbol_briefcase">حقيبة</string>
+    <string name="looks_symbol_school">مدرسة</string>
+    <string name="looks_symbol_science">علوم</string>
+    <string name="looks_symbol_lightbulb">مصباح</string>
+    <string name="looks_symbol_music">موسيقى</string>
+    <string name="looks_symbol_home">منزل</string>
+    <string name="looks_symbol_globe">كرة أرضية</string>
+    <string name="looks_symbol_calendar">تقويم</string>
+    <string name="looks_symbol_pencil">قلم رصاص</string>
+    <string name="looks_cover_navy_linen">كتان كحلي</string>
+    <string name="looks_cover_forest_linen">كتان أخضر داكن</string>
+    <string name="looks_cover_coral_dots">نقاط مرجانية</string>
+    <string name="looks_cover_sand_dots">نقاط رملية</string>
+    <string name="looks_cover_ocean_stripes">خطوط محيطية</string>
+    <string name="looks_cover_plum_stripes">خطوط برقوقية</string>
+    <string name="looks_cover_slate_grid">شبكة رمادية</string>
+    <string name="looks_cover_teal_waves">أمواج زرقاء مخضرة</string>
+    <string name="looks_cover_amber_sun">شمس كهرمانية</string>
+    <string name="looks_cover_mint_blocks">مربعات نعناعية</string>
+    <string name="looks_cover_ink_marble">رخام حبري</string>
+    <string name="looks_cover_kraft">ورق كرافت</string>
+</resources>
