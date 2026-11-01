@@ -27,6 +27,7 @@ struct AppSidebar: View {
     @Environment(\.inkColors) private var colors
 
     @State private var showsTags = true
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -39,12 +40,15 @@ struct AppSidebar: View {
                     SidebarCollabBlock()
                     group(LibrarySection.toolGroup)
                     KnowledgeSidebarBlock(selection: selection, onSelect: onSelect)
+                    if typeSize.isAccessibilitySize { syncCard }
                 }
                 .padding(.top, Tokens.Spacing.s2)
             }
             .scrollBounceBehavior(.basedOnSize)
 
-            SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings, onAddDevice: onAddDevice)
+            // At the accessibility text sizes the card scrolls with the rest
+            // instead of taking half the column (UI-21).
+            if !typeSize.isAccessibilitySize { syncCard }
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .padding(.bottom, Tokens.Spacing.s4)
@@ -57,6 +61,10 @@ struct AppSidebar: View {
         }
         .toolbarBackground(colors.surfaceSunken, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var syncCard: some View {
+        SidebarSyncCard(onSettings: onSettings, onSyncSettings: onSyncSettings, onAddDevice: onAddDevice)
     }
 
     private func group(_ sections: [LibrarySection]) -> some View {
@@ -183,6 +191,7 @@ private struct SidebarFolderRow: View {
                 .buttonStyle(.plain)
                 .opacity(folder.childCount > 0 ? 1 : 0)
                 .disabled(folder.childCount == 0)
+                .accessibilityHidden(folder.childCount == 0)
                 .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
 
                 Button { onSelect(.folder(folder.path)) } label: {
@@ -191,7 +200,7 @@ private struct SidebarFolderRow: View {
                             .frame(width: 22)
                         Text(verbatim: folder.name)
                             .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
@@ -247,18 +256,20 @@ private struct SidebarTagRow: View {
                         .font(.caption.weight(.semibold))
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .frame(width: 24, height: 36)
+                        .frame(width: 24, height: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .opacity(node.children == nil ? 0 : 1)
                 .disabled(node.children == nil)
+                .accessibilityHidden(node.children == nil)
+                .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Expand"))
 
                 Button { onSelect(.tag(node.tag)) } label: {
                     HStack {
                         Text(verbatim: "#" + node.name)
                             .font(.subheadline)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                         Text(node.count, format: .number)
                             .font(.caption)
@@ -266,7 +277,7 @@ private struct SidebarTagRow: View {
                     }
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                     .padding(.trailing, Tokens.Spacing.s3)
-                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -301,7 +312,7 @@ struct SidebarRow: View {
                     .frame(width: 24)
                 Text(section.title)
                     .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
@@ -331,7 +342,9 @@ private struct SidebarSearchButton: View {
             HStack(spacing: Tokens.Spacing.s2) {
                 Image(systemName: "magnifyingglass")
                 Text("Search, also handwriting")
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                    // All its lines, also at the largest text sizes.
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .font(.subheadline)

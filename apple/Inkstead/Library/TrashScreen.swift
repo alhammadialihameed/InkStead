@@ -145,7 +145,7 @@ private struct TrashRow: View {
                 Text(verbatim: item.name)
                     .font(.body)
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 HStack(spacing: Tokens.Spacing.s1) {
                     if item.originalParent.isEmpty {
                         Text("From All notes")
@@ -157,7 +157,7 @@ private struct TrashRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             }
             Spacer(minLength: 0)
             Text("\(item.daysLeft) days left")

@@ -125,7 +125,7 @@ struct SidebarSyncCard: View {
                             Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                         }
                     }
                     // Takes the room the icons leave, without a spacer's extra gap.
@@ -319,7 +319,7 @@ struct DeviceRow: View {
                 Text(verbatim: device.name)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
+                    .lineLimit(wrappingAtLargeSizes: 1)
                 Text(verbatim: device.isThisDevice
                      ? L10n.tr("\(device.platformName) · This device")
                      : device.platformName)

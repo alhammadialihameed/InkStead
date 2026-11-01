@@ -280,7 +280,7 @@ private struct MentionRow: View {
             Text(verbatim: mention.sourceTitle)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             Text(verbatim: mention.context.trimmingCharacters(in: .whitespaces))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)

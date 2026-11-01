@@ -468,13 +468,13 @@ private struct SearchGroupView: View {
                         Text(verbatim: group.title)
                             .font(.body.weight(.semibold))
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         let folder = LibraryPath.parent(group.path)
                         if !folder.isEmpty {
                             Text(verbatim: folder.split(separator: "/").joined(separator: " › "))
                                 .font(.caption)
                                 .foregroundStyle(colors.onSurfaceMuted)
-                                .lineLimit(1)
+                                .lineLimit(wrappingAtLargeSizes: 1)
                         }
                     }
                     Spacer(minLength: 0)
@@ -526,7 +526,7 @@ private struct SourceHitRow: View {
                     Text(verbatim: "· " + speaker)
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                 }
             }
             HighlightedSnippet(snippet: hit.snippet)

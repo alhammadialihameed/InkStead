@@ -138,7 +138,7 @@ struct EntryTile: View {
             Text(entry.name)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
-                .lineLimit(2)
+                .lineLimit(wrappingAtLargeSizes: 2)
             EntryMeta(entry: entry)
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -186,7 +186,7 @@ private struct NoteCard: View {
                         Text(verbatim: tags.joined(separator: " "))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(colors.accent)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                     }
                 }
                 .padding(Tokens.Spacing.s3)
@@ -287,7 +287,7 @@ struct EntryRow: View {
                     Text(entry.name)
                         .font(.body)
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     if entry.encrypted {
                         Image(systemName: "lock.fill")
                             .font(.caption)
@@ -316,7 +316,7 @@ struct EntryRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
+                .lineLimit(wrappingAtLargeSizes: 1)
             }
             Spacer(minLength: 0)
             if entry.kind == .folder {
@@ -363,7 +363,7 @@ struct RecentTile: View {
                     Text(entry.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     if entry.encrypted {
                         Image(systemName: "lock.fill")
                             .font(.caption2)

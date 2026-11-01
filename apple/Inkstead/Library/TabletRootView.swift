@@ -12,8 +12,13 @@ struct TabletRootView: View {
     @State private var settingsSheet: SettingsSheet?
     @State private var showsAddDevice = false
 
-    /// The sidebar width from design/app-frame.md.
-    private let sidebarWidth: CGFloat = Tokens.Size.sidebarWidth
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The sidebar width from design/app-frame.md; wider at the accessibility
+    /// text sizes, so words don't break (UI-21).
+    private var sidebarWidth: CGFloat {
+        typeSize.isAccessibilitySize ? Tokens.Size.sidebarWidth * 1.5 : Tokens.Size.sidebarWidth
+    }
 
     var body: some View {
         NavigationSplitView(preferredCompactColumn: $compactColumn) {

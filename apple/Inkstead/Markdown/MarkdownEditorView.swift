@@ -628,7 +628,7 @@ private struct MarkdownTitleBar: View {
                     Text(verbatim: context)
                         .font(.caption)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .lineLimit(wrappingAtLargeSizes: 1)
                     Text(verbatim: model.title)
                         .font(.reading(.headline))
                         .foregroundStyle(colors.onSurface)
@@ -637,6 +637,7 @@ private struct MarkdownTitleBar: View {
             }
             .buttonStyle(.plain)
             .padding(.leading, Tokens.Spacing.s1)
+            .layoutPriority(1)
             .accessibilityHint(Text("Rename note"))
             .accessibilityIdentifier("markdown.title")
 
@@ -900,7 +901,7 @@ private struct LinkPicker: View {
                             .foregroundStyle(colors.accent)
                         Text(verbatim: entry.name)
                             .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                         Text(verbatim: entry.parent.isEmpty ? "" : LibraryPath.lastComponent(entry.parent))
                             .font(.caption)
@@ -920,7 +921,7 @@ private struct LinkPicker: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: "plus")
                         Text("Create note “\(query)”")
-                            .lineLimit(1)
+                            .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(colors.accent)
