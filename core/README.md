@@ -404,6 +404,27 @@ Tests: `tests/collab.rs` starts the real server: two people type into the same n
 
 HarmonyOS: the same calls in camelCase; the blocking ones return Promises. See `crates/inkstead-ohos/index.d.ts`.
 
+## API added in M9 (custom toolbar, eye comfort, e-ink mode)
+
+Module `display`. The toolbar layout and e-ink mode belong to one device, so the apps keep them in their own storage; the core gives them one JSON format and the rules. Eye comfort follows the person: it is the synced setting `eyeComfort` (SYN-10).
+
+Records: `ToolbarLayout` (`tools`, tool ids in order; `position`: `top`, `left`, `right` or `floating`), `ToolbarOffer` (`available`, `defaults`, `required`: what an app has, starts with and cannot take off), `EyeComfort` (`on`, `strength` 0 to 1, `scheduled`, `from_minute` and `to_minute` after midnight, local time; the window may pass midnight), `Tint` (`red`, `green`, `blue`, `alpha`, 0 to 1, drawn over the app with normal blending).
+
+| Call | What it does |
+|---|---|
+| `toolbar_tools()` | Every tool id: the pens, `eraser`, `lasso`, `shapes`, `text`, `connector`, `space`, `laser`, `measure` and `more` (the slot that opens every tool). |
+| `toolbar_layout_parse(json, offer)`, `toolbar_layout_json(layout)` | The stored layout, `{"v":1,"tools":[…],"position":"left"}`. Missing or damaged JSON gives the default. |
+| `toolbar_layout_clean(layout, offer)`, `toolbar_layout_default(offer)`, `toolbar_layout_move(layout, from, to)` | Drops tools the app doesn't have and repeats, keeps at most 16, puts the required tools back at the end, falls back to the defaults when nothing is left; a drag. |
+| `eye_comfort_parse(json)`, `eye_comfort_json(comfort)`, `eye_comfort_key()` | The synced value; missing or damaged JSON is "off". Out-of-range numbers are clamped. |
+| `InkLibrary.eye_comfort()`, `set_eye_comfort(comfort)` | The same through the library's synced settings. |
+| `eye_comfort_tint(comfort, minute)` | The overlay now: an amber at up to 40 % that keeps red, takes some green and most of the blue; clear when off or outside the schedule. |
+| `eye_comfort_minutes_to_change(comfort, minute)` | Minutes until the schedule starts or ends, so an app sets one timer; `None` when nothing changes by itself. |
+| `looks_like_eink(manufacturer, brand, model, device)` | A known e-ink device (Onyx Boox, reMarkable, Kobo, PocketBook, Bigme, Supernote, Huawei MatePad Paper and others). A guess: the apps only offer e-ink mode. |
+
+Tests: the unit tests in `src/display.rs` (layouts, cleaning, moving, the schedule over midnight, the tint, device names, the setting kept in the library) and `tests/sync.rs`, where eye comfort set on one device arrives on the second.
+
+HarmonyOS: the same calls in camelCase. See the HarmonyOS app's `index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

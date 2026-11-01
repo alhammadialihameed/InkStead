@@ -21,6 +21,7 @@ pub mod crdt;
 pub mod daily;
 pub mod datenames;
 pub mod diagram;
+pub mod display;
 pub mod doc;
 pub mod docann;
 pub mod document;
