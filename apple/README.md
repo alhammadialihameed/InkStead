@@ -38,6 +38,7 @@ Inkstead/
   Speech/                voice notes, the transcription queue, the transcript panel, speech models (M5)
 
   AI/                    summaries, questions, the consent sheet, Speech and AI settings and the AI log (M5)
+  Workspace/             tabs, two items side by side, the floating window and dragging between them (M9)
   Resources/             asset catalog with the app icon, Localizable.xcstrings (English, Dutch, Arabic)
 InksteadTests/           unit tests (stub core and library, Markdown helpers, settings, editor model, SVG,
                          colors, geometry, core round trips)
@@ -304,6 +305,26 @@ Design and the owner's steps: [docs/cloud-folders.md](../docs/cloud-folders.md).
   `Sync/ICloudDownloader.swift` keeps the container's `Sync` folder downloaded.
 - To try iCloud sync in the simulator without an account, Debug builds take `-icloud.testFolder <path>`: a plain
   folder stands in for the container.
+
+## Tabs, side by side and floating (M9)
+
+Items no longer open one at a time over the library: notes, notebooks, PDFs and ePubs and the M6 files open as
+tabs in the workspace (`Workspace/WorkspaceScreen.swift`), which covers the library where the single editor was.
+
+- The tab strip: Library (the tabs stay; an "N tabs" pill on the library brings them back), a chip per tab with its
+  close button, Open beside, Swap sides and Close split view, and + for the quick switcher. A tab's context menu has
+  Open beside, Float, Close tab and Close other tabs. The editor's own Back closes its tab.
+- Two tabs side by side with a divider to drag (20 to 80 percent, VoiceOver can adjust it); one tab floats in a
+  window above them, moved by its title bar and resized from its corner. At a compact width (iPhone, a narrow
+  window in iPadOS Split View or Stage Manager) only the front tab shows.
+- `Workspace/WorkspaceModel.swift` keeps the tabs and saves every change with `setWorkspace`; the core keeps them
+  per device, follows renames and moves and drops deleted items. On launch the tabs come back on the front tab.
+- Dragging between the sides (`Workspace/WorkspaceDragDrop.swift`): the lasso bar's hand handle drags the
+  selection as its `.inkj` fragment and a PNG. A page takes fragments (pasted at the drop point), images (an image
+  object) and text (a text box). A note takes text as before and images as files next to it, embedded with
+  `![[name]]`.
+- A second Inkstead window is not offered: one library opens once per app process. Inkstead works next to other
+  apps in iPadOS Split View and Stage Manager.
 
 ## PDF and ePub (M3)
 
