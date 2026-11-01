@@ -42,6 +42,18 @@ class StubDocuments : DocumentSupport {
             dir.deleteRecursively()
         }
     }
+
+    /** An empty `Name.pdf`, like the web page stub; the core does the real conversion. */
+    override fun importOffice(library: InkLibraryHandle, sourcePath: String, parent: String): LibraryItem {
+        val stem = File(sourcePath).nameWithoutExtension.ifBlank { "Untitled" }
+        val dir = File(System.getProperty("java.io.tmpdir"), "inkstead-stub-${System.nanoTime()}").apply { mkdirs() }
+        return try {
+            val file = File(dir, "$stem.pdf").apply { writeBytes(ByteArray(0)) }
+            library.importFile(file.absolutePath, parent)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
 
 /** The fake three-page PDF. */

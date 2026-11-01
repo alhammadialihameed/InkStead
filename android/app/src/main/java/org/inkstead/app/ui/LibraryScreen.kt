@@ -65,9 +65,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.pick
+import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocFiles
+import org.inkstead.app.document.OfficeImport
+import org.inkstead.app.document.OfficeOutcome
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.FolderLayout
@@ -194,18 +197,28 @@ fun LibraryScreen(
 
     // What came of a Goodnotes or Notability import (M8), shown once.
     var notebookSummary by remember { mutableStateOf<String?>(null) }
+    // Office files that could not be converted to PDF (DOC-11), shown once.
+    var officeSummary by remember { mutableStateOf<String?>(null) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
             val reports = mutableListOf<NotebookImportReport>()
+            val office = mutableListOf<OfficeOutcome>()
             val imported = withContext(Dispatchers.IO) {
-                uris.count { uri -> runCatching { importUri(context, repository, uri, folder) { reports += it } }.isSuccess }
+                uris.count { uri ->
+                    runCatching { importUri(context, repository, uri, folder, { reports += it }, { office += it }) }.isSuccess
+                }
             }
             repository.changed()
             if (reports.isNotEmpty()) {
                 notebookSummary = reports.joinToString("\n\n") { NotebookFiles.summary(context.resources, it) }
             }
-            val text = if (imported == uris.size) {
+            if (office.any { it is OfficeOutcome.Failed }) {
+                officeSummary = OfficeImport.summary(context.resources, office)
+            }
+            val text = if (imported == uris.size && office.isNotEmpty() && office.none { it is OfficeOutcome.Failed }) {
+                context.getString(R.string.office_converted)
+            } else if (imported == uris.size) {
                 context.resources.getQuantityString(R.plurals.toast_imported, imported, imported)
             } else {
                 context.getString(R.string.toast_import_failed, uris.size - imported)
@@ -303,6 +316,14 @@ fun LibraryScreen(
 
     exchange?.let { ExchangeDialogs(it, onShowFolder = onFolder) }
     org.inkstead.app.canvas.NewCanvasDialogs(canvasNew, folder) { block -> mutate(open = true, block = block) }
+    officeSummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { officeSummary = null },
+            title = { Text(stringResource(R.string.office_title)) },
+            text = { Text(summary) },
+            confirmButton = { TextButton(onClick = { officeSummary = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     notebookSummary?.let { summary ->
         AlertDialog(
             onDismissRequest = { notebookSummary = null },
@@ -646,6 +667,8 @@ private val IMPORT_TYPES = DocFiles.importTypes
  * Copies a picked document to a private temporary file under its own name, then lets the core
  * copy it into the library (the core needs a file path, the picker gives a content URI).
  * Goodnotes and Notability notebooks are converted instead (M8); their report goes to [onNotebook].
+ * Office files become PDFs with the original next to them (DOC-11); what came of each goes to
+ * [onOffice].
  */
 private fun importUri(
     context: Context,
@@ -653,6 +676,7 @@ private fun importUri(
     uri: Uri,
     folder: String,
     onNotebook: (NotebookImportReport) -> Unit,
+    onOffice: (OfficeOutcome) -> Unit,
 ): LibraryItem {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
         if (c.moveToFirst()) c.getString(0) else null
@@ -669,6 +693,12 @@ private fun importUri(
             val report = importer.importNotebook(repository.library, temp.absolutePath, folder)
             onNotebook(report)
             return report.items.first()
+        }
+        val documents = DocumentBridge.documents
+        if (DocFiles.convertsToPdf(safe) && documents.isNative) {
+            val (outcome, original) = OfficeImport.import(documents, repository.library, temp.absolutePath, safe, folder)
+            onOffice(outcome)
+            return (outcome as? OfficeOutcome.Converted)?.pdf ?: original
         }
         return repository.library.importFile(temp.absolutePath, folder)
     } finally {

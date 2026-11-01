@@ -21,6 +21,16 @@ object DocFiles {
     /** Word, Excel, PowerPoint and OpenDocument files (DOC-11). */
     fun isOffice(path: String): Boolean = ext(path) in officeExtensions
 
+    /** What the core converts to PDF (DOC-11); the other Office files are refused with a message. */
+    private val convertibleExtensions = setOf(
+        "docx", "docm", "dotx", "dotm", "doc", "dot",
+        "xlsx", "xlsm", "xltx", "xltm", "xls", "xlt",
+        "pptx", "pptm", "potx", "potm", "ppsx", "ppsm", "ppt", "pot", "pps",
+    )
+
+    /** Files the import hands to the core's Office conversion: Office files and OpenDocument, RTF. */
+    fun convertsToPdf(path: String): Boolean = ext(path) in convertibleExtensions || isOffice(path)
+
     /** MIME types the library's Import picker offers in M3. */
     val importTypes: Array<String> = arrayOf(
         "text/*",
@@ -30,6 +40,17 @@ object DocFiles {
         "application/octet-stream",
         // Goodnotes and Notability notebooks (M8) are zips; most file managers have no type for them.
         "application/zip",
+        // Word, Excel and PowerPoint, converted to PDF (DOC-11).
+        "application/msword",
+        "application/vnd.ms-excel",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "application/vnd.oasis.opendocument.text",
+        "application/vnd.oasis.opendocument.spreadsheet",
+        "application/vnd.oasis.opendocument.presentation",
+        "application/rtf",
     )
 
     /**
