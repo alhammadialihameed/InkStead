@@ -13,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use inkstead_core::sync::{CursorRange, MemberRole, PagePoint};
+use inkstead_core::sync::{CursorRange, MemberRole, PagePoint, PageRect};
 use inkstead_core::{Library, OpenOptions, Transport};
 
 #[path = "common/fake_lan.rs"]
@@ -532,4 +532,78 @@ fn two_people_keep_working_over_the_lan_without_the_server() {
     eprintln!("a cursor crossed the LAN in {took:?}");
     sara.lib.presence_leave();
     wait_until("Sara left", 10_000, || ali.lib.peers().is_empty());
+}
+
+#[test]
+fn following_shows_the_leaders_page_and_ends_when_they_leave() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    let book = ali.lib.create_notebook_in("", "Lecture").unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("both members known", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        sara.lib.refresh_members().unwrap();
+        ali.lib.members().len() == 2 && sara.lib.members().len() == 2
+    });
+    let ali_id = ali.lib.members()[0].person_id.clone();
+
+    // Nobody to follow yet: Ali has said nothing.
+    assert!(sara.lib.follow(&ali_id).is_err());
+    let me = sara.lib.members()[0].person_id.clone();
+    assert!(sara.lib.follow(&me).is_err(), "not oneself");
+
+    ali.lib.presence_view(Some(&book.path), Some("p1"));
+    let view = PageRect {
+        x: 0.0,
+        y: 300.0,
+        width: 600.0,
+        height: 800.0,
+    };
+    ali.lib.presence_viewport(Some(view));
+    wait_until("Ali here on Sara's screen", 10_000, || {
+        sara.lib.peers().iter().any(|p| p.viewport == Some(view))
+    });
+    sara.lib.follow(&ali_id).unwrap();
+    assert_eq!(sara.lib.following().as_deref(), Some(ali_id.as_str()));
+    let t = sara.lib.follow_target().unwrap();
+    assert_eq!(t.item.as_deref(), Some(book.path.as_str()));
+    assert_eq!(t.page.as_deref(), Some("p1"));
+    assert_eq!(t.viewport, Some(view));
+    sara.lib.presence_view(Some(&book.path), Some("p1"));
+    // The leader sees who follows them.
+    wait_until("Sara follows, on Ali's screen", 10_000, || {
+        ali.lib.followers().iter().any(|p| p.name == "Sara")
+    });
+
+    // Ali turns the page; the target moves with them.
+    ali.lib.presence_view(Some(&book.path), Some("p2"));
+    wait_until("the new page in the target", 10_000, || {
+        sara.lib
+            .follow_target()
+            .is_some_and(|t| t.page.as_deref() == Some("p2"))
+    });
+    sara.lib.presence_view(Some(&book.path), Some("p2"));
+    assert!(sara.lib.following().is_some(), "same page: still following");
+
+    // Writing oneself ends following.
+    sara.lib.presence_stroke_begin(0xff00_00ff, 2.0);
+    assert!(sara.lib.following().is_none());
+    sara.lib.presence_stroke_end();
+
+    // Going elsewhere ends it too.
+    sara.lib.follow(&ali_id).unwrap();
+    sara.lib.presence_view(Some(&book.path), Some("p9"));
+    assert!(sara.lib.following().is_none());
+
+    // And the leader leaving.
+    sara.lib.follow(&ali_id).unwrap();
+    ali.lib.presence_leave();
+    wait_until("following ends when Ali leaves", 10_000, || {
+        sara.lib.follow_target().is_none()
+    });
+    assert!(sara.lib.following().is_none());
 }

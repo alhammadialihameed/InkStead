@@ -295,6 +295,9 @@ pub(crate) struct Collab {
     pub(crate) lan_wake: Notify,
     /// Every presence plaintext made, for the LAN sessions.
     pub(crate) lan_out: tokio::sync::broadcast::Sender<Vec<u8>>,
+    /// The person this device follows ("Follow", `docs/collaboration.md`
+    /// 6.5).
+    pub(crate) following: Mutex<Option<Vec<u8>>>,
 }
 
 impl Collab {
@@ -317,6 +320,7 @@ impl Collab {
             server_live: AtomicBool::new(false),
             lan_wake: Notify::new(),
             lan_out: tokio::sync::broadcast::channel(64).0,
+            following: Mutex::new(None),
         }
     }
 
@@ -1534,7 +1538,7 @@ impl Library {
         Ok(new)
     }
 
-    fn presence(&self, f: impl FnOnce(&mut presence::Local)) {
+    pub(crate) fn presence(&self, f: impl FnOnce(&mut presence::Local)) {
         if let Some(engine) = self.sync_engine() {
             f(&mut engine
                 .collab
@@ -1549,7 +1553,24 @@ impl Library {
     /// The note or notebook (and page) open on screen; `None` when none is.
     pub fn presence_view(&self, item: Option<&str>, page: Option<&str>) {
         let item = item.and_then(|p| crate::paths::normalize(p).ok());
+        // Going somewhere else than the person followed ends following.
+        if let Some(target) = self.follow_target()
+            && !super::follow::stays_with(&target, item.as_deref(), page)
+        {
+            self.unfollow();
+        }
         self.presence(|l| l.view(item, page.map(str::to_owned)));
+    }
+
+    /// The part of the notebook page on screen, in page coordinates, so
+    /// people who follow see the same part.
+    pub fn presence_viewport(&self, viewport: Option<super::presence::PageRect>) {
+        self.presence(|l| l.viewport(viewport));
+    }
+
+    /// The first visible place of the Markdown note on screen (UTF-16).
+    pub fn presence_scroll(&self, top: Option<u32>) {
+        self.presence(|l| l.scroll(top));
     }
 
     /// The Markdown cursor and selection in UTF-16 units, or `None`.
@@ -1564,6 +1585,8 @@ impl Library {
 
     /// A stroke starts (ARGB color, width in page units).
     pub fn presence_stroke_begin(&self, color: u32, width: f32) {
+        // Writing oneself ends following.
+        self.unfollow();
         self.presence(|l| l.stroke_begin(color, width));
     }
 

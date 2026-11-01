@@ -19,6 +19,7 @@ pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
 pub(crate) mod engine;
+pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
 pub(crate) mod mesh;
@@ -33,7 +34,8 @@ pub use collab::{
     Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
     parse_invite_link, start_invite_join,
 };
-pub use presence::{CursorRange, LiveStroke, PagePoint, Peer};
+pub use follow::FollowTarget;
+pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
