@@ -2624,8 +2624,11 @@ export interface JoinRequest {
 }
 
 export interface InviteLink {
+  /** Empty for an invite over the local network. */
   serverUrl: string;
   libraryName: string;
+  /** A library without a server: joining needs the inviting device on the same network. */
+  overLan: boolean;
 }
 
 export interface LibraryFolder {

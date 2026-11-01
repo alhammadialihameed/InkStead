@@ -117,8 +117,12 @@ impl From<cs::JoinRequest> for JoinRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct InviteLink {
+    /// Empty for an invite over the local network.
     pub server_url: String,
     pub library_name: String,
+    /// A library without a server: joining needs the inviting device on
+    /// the same network.
+    pub over_lan: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
@@ -344,6 +348,7 @@ pub fn parse_invite_link(link: String) -> Option<InviteLink> {
     cs::parse_invite_link(&link).map(|l| InviteLink {
         server_url: l.server_url,
         library_name: l.library_name,
+        over_lan: l.over_lan,
     })
 }
 
