@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.os.LocaleListCompat
+import org.inkstead.app.display.DisplaySettings
 import org.inkstead.app.document.DarkPages
 import org.inkstead.app.library.FolderView
 import org.inkstead.app.library.NoteView
@@ -67,6 +68,13 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
     /** Set by the app frame while a library is open: writes a synced setting (key, JSON value). */
     var syncWriter: ((String, String) -> Unit)? = null
+        set(value) {
+            field = value
+            display.syncWriter = value
+        }
+
+    /** The toolbar, eye comfort and e-ink mode (M9). */
+    val display = DisplaySettings(prefs)
 
     private fun read(key: String): String? = if (prefs != null) prefs.getString(key, null) else memory[key]
 
@@ -133,6 +141,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         } else {
             LanguageChoice.fromSynced(SyncedSettings.parseString(language))?.let(::applyLanguage)
         }
+        display.applySynced(read)
     }
 
     fun folderView(path: String): FolderView = FolderView.decode(read(KEY_FOLDER + path))

@@ -344,6 +344,29 @@ can be tried without one.
 - The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
   data.
 
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+The rules come from the core through `NativeDisplay` (`src/nativedisplay`, compiled with bindings that have
+the M9 display API); `PlainDisplayRules` stands in without them and in the unit tests. `DisplaySettings`
+(`display/`) keeps the state; `AppSettings.display` holds it, and Settings shows `DisplaySettingsSection`.
+
+- **Toolbar**: Settings › This device › Toolbar opens the editor: Top, Left, Right or Floating, the tools on
+  the toolbar (drag by the handle, or the arrow buttons, or take a tool off), the tools to add, and Back to
+  the default toolbar. `trayToolsFor` turns the layout into the tray's tools; without the canvas only the M1
+  tools show, and phones keep the floating tray with at most seven tools. On a side the tray is a rail whose
+  pens point at the page. The layout is the core's JSON in the `inkstead.settings` preferences (`ui.toolbar`).
+- **Eye comfort**: on or off, the strength, and a schedule with two time pickers. The tint is the foreground
+  of the activity's root view (`EyeComfortLayer`), which takes no touches, and changes when the schedule
+  starts or ends or the app comes back. Synced as `eyeComfort` through `AppSettings.applySynced`.
+- **E-ink mode**: `InksteadTheme(eink = true)` uses the e-ink tokens; the activity's content runs on a
+  recomposer whose `MotionDurationScale` is 0 in e-ink mode (`einkAwareRecomposer`), so every Compose
+  animation ends at once, dialogs included; no ripples (`LocalRippleConfiguration`), 56 dp touch targets
+  (`LocalMinimumInteractiveComponentSize`), no tray shadow.
+- **Offered on e-ink devices**: on the first launch on a device the core recognises from `Build.MANUFACTURER`,
+  `BRAND`, `MODEL` and `DEVICE` (Onyx Boox, reMarkable, Kobo, PocketBook, Bigme, Supernote and the like), a
+  dialog offers e-ink mode once (`EinkOffer`).
+- Strings: `res/values{,-nl,-ar}/strings_display.xml`. Tests: `display/DisplaySettingsTest.kt`.
+
 ## Libraries in cloud folders (M8)
 
 Settings › Library location opens or makes a library in a folder picked with

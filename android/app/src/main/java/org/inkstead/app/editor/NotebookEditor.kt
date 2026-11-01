@@ -2,6 +2,8 @@
 
 package org.inkstead.app.editor
 
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.display.ToolbarPlacement
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -431,6 +433,47 @@ fun NotebookEditorScreen(
                                 )
                             }
                         }
+                        // M9: this device's toolbar, at the bottom, along the top or on a side.
+                        val display = LocalAppSettings.current?.display
+                        val placement = if (compact || display == null) ToolbarPlacement.Floating else display.toolbar.placement
+                        val trayTools = trayToolsFor(display?.toolbar, hasCanvas = cv != null, compact = compact)
+                        val onTrayTool: (EditorTool) -> Unit = { tool ->
+                            when {
+                                // The shape tool opens its panel (PEN-19).
+                                tool == EditorTool.Shapes && cv != null -> {
+                                    if (state.tool == tool) cv.shapePanel = !cv.shapePanel else { controller.selectTool(tool); cv.shapePanel = true }
+                                    penBoxOpen = false
+                                }
+                                // Tap the active pen again for its settings (flow 2).
+                                tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
+                                // Tap the active eraser to switch mode (PEN-10).
+                                tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
+                                else -> {
+                                    controller.selectTool(tool)
+                                    if (tool == EditorTool.Lasso) penBoxOpen = false
+                                }
+                            }
+                        }
+                        if (!reading && placement != ToolbarPlacement.Floating) {
+                            ToolTray(
+                                state = state,
+                                compact = compact,
+                                tools = trayTools,
+                                onTool = onTrayTool,
+                                onColor = { controller.setColor(it) },
+                                onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                side = placement.takeIf { it.vertical },
+                                modifier = Modifier
+                                    .align(
+                                        when (placement) {
+                                            ToolbarPlacement.Left -> Alignment.CenterStart
+                                            ToolbarPlacement.Right -> Alignment.CenterEnd
+                                            else -> Alignment.TopCenter
+                                        },
+                                    )
+                                    .padding(Spacing.s3),
+                            )
+                        }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -531,27 +574,11 @@ fun NotebookEditorScreen(
                                     ),
                                 )
                             }
-                            if (!reading) ToolTray(
+                            if (!reading && placement == ToolbarPlacement.Floating) ToolTray(
                                 state = state,
                                 compact = compact,
-                                tools = if (cv != null) canvasTrayTools(compact) else EditorTool.basic,
-                                onTool = { tool ->
-                                    when {
-                                        // The shape tool opens its panel (PEN-19).
-                                        tool == EditorTool.Shapes && cv != null -> {
-                                            if (state.tool == tool) cv.shapePanel = !cv.shapePanel else { controller.selectTool(tool); cv.shapePanel = true }
-                                            penBoxOpen = false
-                                        }
-                                        // Tap the active pen again for its settings (flow 2).
-                                        tool == state.tool && tool.pen != null -> penBoxOpen = !penBoxOpen
-                                        // Tap the active eraser to switch mode (PEN-10).
-                                        tool == state.tool && tool == EditorTool.Eraser -> controller.toggleEraserMode()
-                                        else -> {
-                                            controller.selectTool(tool)
-                                            if (tool == EditorTool.Lasso) penBoxOpen = false
-                                        }
-                                    }
-                                },
+                                tools = trayTools,
+                                onTool = onTrayTool,
                                 onColor = { controller.setColor(it) },
                                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
                             )

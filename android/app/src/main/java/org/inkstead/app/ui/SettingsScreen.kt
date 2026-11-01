@@ -149,6 +149,8 @@ fun SettingsScreen(
                         )
                     }
                 }
+                // M9: eye comfort, the toolbar and e-ink mode.
+                org.inkstead.app.display.DisplaySettingsSection(settings.display)
                 // M6: blocks, templates and daily notes, tasks, todo.txt and calendar.txt, slides, capture.
                 org.inkstead.app.knowledge.KnowledgeSettingsSection()
                 Group(title = null) {

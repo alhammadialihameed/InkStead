@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Eye comfort, the custom toolbar and e-ink mode (M9). -->
+<resources>
+    <string name="display_eye_comfort">Oogcomfort</string>
+    <string name="display_schedule">Volgens schema</string>
+    <string name="display_from">Van</string>
+    <string name="display_to">Tot</string>
+    <string name="display_strength">Sterkte</string>
+    <string name="display_eye_comfort_hint">Een warme tint over de app met minder blauw licht, prettiger voor de ogen in de avond. Gaat mee naar je andere apparaten als synchronisatie aanstaat.</string>
+    <string name="display_this_device">Dit apparaat</string>
+    <string name="display_toolbar">Werkbalk</string>
+    <string name="display_eink">E-inkmodus</string>
+    <string name="display_eink_hint">Geen animaties, zwart op wit en grotere knoppen, voor e-paperschermen. De werkbalk en e-inkmodus worden alleen op dit apparaat bewaard.</string>
+    <string name="display_top">Boven</string>
+    <string name="display_left">Links</string>
+    <string name="display_right">Rechts</string>
+    <string name="display_floating">Zwevend</string>
+    <string name="display_customize_toolbar">Werkbalk aanpassen</string>
+    <string name="display_done">Klaar</string>
+    <string name="display_position">Positie</string>
+    <string name="display_on_toolbar">Op de werkbalk</string>
+    <string name="display_add_tool">Gereedschap toevoegen</string>
+    <string name="display_drag">%1$s slepen</string>
+    <string name="display_remove">%1$s weghalen</string>
+    <string name="display_reset_toolbar">Terug naar de standaardwerkbalk</string>
+    <string name="display_toolbar_hint">Sleep een gereedschap aan de greep om de volgorde te wijzigen. De werkbalk wordt alleen op dit apparaat bewaard.</string>
+    <string name="eink_offer_title">Dit lijkt een e-inkapparaat</string>
+    <string name="eink_offer_body">E-inkmodus aanzetten voor geen animaties, zwart op wit en grotere knoppen? Je kunt dit later wijzigen in Instellingen.</string>
+    <string name="eink_offer_on">Aanzetten</string>
+    <string name="eink_offer_not_now">Niet nu</string>
+</resources>
