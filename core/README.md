@@ -399,8 +399,15 @@ Records and enums: `MemberRole` (`owner`, `admin`, `editor`, `reader`), `Member`
 | `presence_view(item, page)`, `presence_cursor(range)`, `presence_pointer(point, tool)` | What this device shows; the core rates and sends it. |
 | `presence_stroke_begin(color, width)`, `presence_stroke_points(points)`, `presence_stroke_end()` | A stroke in progress, every sample may be passed. |
 | `presence_leave()`, `set_presence_visible(visible)`, `peers()` | Leaving; "Show my presence"; the other people here now. |
+| `presence_viewport(rect)`, `presence_scroll(top)` | The part of the notebook page on screen (`PageRect`, page coordinates) and the first visible place of a note (UTF-16), for Follow. |
+| `follow(person_id)`, `unfollow()`, `following()`, `follow_target()`, `followers()` | Follow: the leader's item, page, viewport and place (`FollowTarget`). Ends when they leave, on another item or page, a stroke, or `unfollow`. |
+| `text_authors(path)`, `stroke_authors(page_id)` | Show authors: runs of text (`AuthorSpan`, UTF-16) and strokes (`StrokeAuthor`) with each person's name and color. Empty without sync and for encrypted items. |
+| `show_authors()`, `set_show_authors(show)` | "Show authors" on this device (cache, off by default). |
+| `mounts()`, `mounts_in(folder)`, `add_mount(folder, shared, item, name)`, `add_library_mount(folder, library_id, name)`, `move_mount(id, folder, name)`, `remove_mount(id)`, `resolve_mount(mount, libraries_dir)` | Mounts (`Mount`, `MountKind`): shared items shown in a folder, as synced settings. `share_item` leaves one where the item was. |
 
-Tests: `tests/collab.rs` starts the real server: two people type into the same note at the same time and end with the same text; cursors and strokes in progress reach the other person; a reader's changes stay on the reader's device; a removed person neither gets nor sends changes after the key rotation; sharing a folder makes a library of it.
+Tests: `tests/collab.rs` starts the real server: two people type into the same note at the same time and end with the same text; cursors and strokes in progress reach the other person; a reader's changes stay on the reader's device; a removed person neither gets nor sends changes after the key rotation; sharing a folder makes a library of it and leaves a mount in its place. Three people connect over the (fake) LAN, the server goes away, and edits and a cursor still reach the others while a reader's change does not; following someone shows their page and viewport and ends when they leave, on another page or with a stroke; text and strokes are attributed to the same people on both devices. Unit tests in `sync/follow.rs`, `sync/authors.rs` (client ids and runs from a real Yrs document) and `sync/mount.rs` (folders by id, renames, the checks).
+
+LAN between people: a device accepts the devices of the other members of a shared library in the LAN handshake (checked from the membership log, cached), applies their envelopes only when they may write, and carries presence over the LAN (message type 10) while the server is not live. See [lan-sync.md](../docs/formats/lan-sync.md).
 
 HarmonyOS: the same calls in camelCase; the blocking ones return Promises. See `crates/inkstead-ohos/index.d.ts`.
 

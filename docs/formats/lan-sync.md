@@ -29,6 +29,8 @@ Every Noise message travels as a 2-byte big-endian length and the message. After
 
 Sync uses `Noise_XX_25519_ChaChaPoly_BLAKE2s` with each device's box key (X25519) as the static key and the prologue `"inkstead-lan-v1" ‖ space id`. A device from another library fails the handshake. After the handshake each side looks up the other's static key among the active devices of the library (the roster and, with a server, its device list) and closes the connection when it is not there.
 
+In a shared library ([collaboration.md 5](../collaboration.md#5-transport-and-latency)) the other side may also be an active device of another member, as checked from the membership log and cached on this device; envelopes from it are applied only when that member may write.
+
 When two devices connect to each other at the same time, they keep the connection started by the device whose key sorts first.
 
 ## Messages
@@ -46,6 +48,7 @@ The first byte is the type; JSON bodies use base64url for keys.
 | 7 `BlobWant` | `{"v":1, "id", "from", "total", "epoch"}`: send the sealed blob `id` from byte `from`; `total` and `epoch` describe the part already here (0 when none) |
 | 8 `BlobPart` | `id` (32 bytes) ‖ `u64 BE offset` ‖ `u64 BE total` ‖ sealed bytes, at most 4 MiB (256 KiB from this version) |
 | 9 `BlobNone` | `{"v":1, "id"}`: this device does not have the blob |
+| 10 `Presence` | a presence plaintext ([collaboration.md 6.1](../collaboration.md#61-messages)), not sealed again: Noise already encrypts it. Sent while the server connection is not live; the sender is the device of the session |
 
 A device ignores message types it does not know, so a newer peer can add types; a peer whose `Hello` has no `blobs` (or a lower version) is not sent file messages.
 

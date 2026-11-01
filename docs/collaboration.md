@@ -3,7 +3,8 @@
 How several people work in the same note or notebook at once and see each other's changes, cursors and pens live
 (SYN-24, SYN-25, SYN-26, M8). It builds on live sync between one person's devices: the protocol is in
 [sync-protocol.md](sync-protocol.md), the client side in [formats/sync-client.md](formats/sync-client.md). Code:
-`core/crates/inkstead-core/src/sync/collab.rs` and `sync/presence.rs`; the server side is in
+`core/crates/inkstead-core/src/sync/collab.rs`, `sync/presence.rs`, `sync/follow.rs`, `sync/authors.rs` and
+`sync/mount.rs`; the server side is in
 `sync-server/src/api/invites.rs`; the bindings are `collab.rs` in `inkstead-ffi` and `inkstead-ohos`.
 
 What this document adds to the protocol is listed under [Server additions](#server-additions). Everything else
@@ -71,8 +72,33 @@ Sharing a folder or a note (`Library::share_item(path, target_dir, name)`):
    library, so it is not edited in two places. Restoring it from the trash gives the unshared copy back.
 4. The app adds the new library to its list of libraries, in a "Shared" section, and opens it.
 
-The spec's mount (the shared item shown inside the original library's tree, `mount: { spaceId }`) is not in version
-1: the shared item is a library of its own in the library list. See [12](#12-not-in-version-1).
+After sharing, a mount of the shared copy takes the original's place (see [2.1](#21-mounts)), so the item still
+shows where it was.
+
+### 2.1 Mounts
+
+A mount shows a shared library, or a folder, note or notebook in one, inside another library's tree. It is a synced
+setting of the library it is shown in:
+
+```text
+collab.mount.<16 hex> = {"at": "<item id of the folder, empty for the root>", "name": "Biology",
+                         "library": "<library id>", "item": "<path in the shared library, empty for all of it>",
+                         "kind": "library" | "folder" | "note" | "notebook"}
+```
+
+- The folder is named by its item id, so the mount moves along when the folder is renamed or moved. A mount whose
+  folder is gone is not shown.
+- Being a synced setting, a mount goes to this person's other devices. On a device that has the shared library
+  (found by its library id among the app's shared libraries, `resolve_mount`) tapping it opens that library and the
+  item; on one that doesn't, the app says it is shared on another device. Joining it there needs an invite, since a
+  person is per library ([1](#1-model)).
+- Removing a mount (`remove_mount`, an empty value) changes nothing in the shared library.
+- `share_item` adds a mount where the item was. Someone who joined a shared library can show it in a folder of
+  their own library: `add_mount(folder, shared, item, name)` with the shared library open, or
+  `add_library_mount(folder, library_id, name)` from the list of libraries. `move_mount` moves or renames one.
+
+A mount is a pointer, not a copy: search, links and the graph of the library it is shown in don't reach into the
+shared library.
 
 ## 3. Invitations
 
@@ -178,9 +204,16 @@ Edits travel as they do between one person's devices, so there is nothing new on
   forwarded by the server to the other subscribers right after it is stored (group commit, at most 5 ms). On a
   normal connection another person sees a typed letter or a finished stroke within 100 to 200 ms; the p95 goal is
   under 1 s (SYN-24).
-- **Local network**: LAN sync (SYN-09) connects devices of one person. Between persons it is not in version 1:
-  devices of other members are not in the LAN roster, so a shared library uses the server, and LAN for one's own
-  devices as before. The design for it is in [12](#12-not-in-version-1).
+- **Local network**: LAN sync (SYN-09, [formats/lan-sync.md](formats/lan-sync.md)) connects the devices of a
+  shared library directly, of all its members. The service is found with the hourly tag of the library's first key,
+  which every member has. In the handshake a device accepts the box key of a device of this person (the roster) or
+  of an active device of another member, as checked from the membership log and cached for offline use
+  ([4](#4-roles-and-checks)). Envelopes from another person's device are applied only when that person may write,
+  so a reader's changes stay on the reader's device over the LAN too. Presence goes over the LAN in message type 10
+  while the server connection is not live; with both, the server sends it and the LAN gets the same messages, which
+  a receiver takes once (`s`). With the server gone, members on one network keep editing and seeing each other;
+  what changed reaches the server when it is back. Joining still needs the server: see
+  [12](#12-not-in-version-1).
 - **Cloud folders** (SYN-29) are too slow for live work; a shared library doesn't use them.
 
 Ephemeral messages (presence, cursors, pens) go through the server's `Awareness` relay, which forwards without
@@ -207,6 +240,9 @@ with this JSON (absent fields are absent):
   "tool": "pen",
   "stroke": {"id": "<16 hex>", "color": 4280391411, "width": 2.5, "from": 120, "pts": [x, y, pressure, …]},
   "end": "<16 hex>",
+  "vp": [0.0, 300.0, 600.0, 800.0],
+  "top": 412,
+  "fol": "<b64 person id>",
   "bye": true
 }
 ```
@@ -219,6 +255,9 @@ with this JSON (absent fields are absent):
 - `stroke` is a stroke in progress: the points from index `from` on, as (x, y, pressure) in page coordinates. A
   receiver appends them when `from` equals the points it already has, and otherwise keeps what it has (the real
   stroke follows through the CRDT at pen lift, SYN-01 item 6). `end` says the stroke with that id is finished.
+- `vp` is the part of the notebook page on screen, `[x, y, width, height]` in page coordinates; `top` the first
+  visible place of a Markdown note in UTF-16 units. Both are for Follow ([6.5](#65-follow)).
+- `fol` is the person this device follows, so the leader sees who follows them.
 - `bye` says the device leaves the note or the library.
 
 The old plaintext `presence` (padded, from M2b) is still read as "online, no details".
@@ -236,7 +275,8 @@ Names and colors are not in the messages: receivers take them from the `collab.p
 
 The app reports what it shows and where the pen is; the core seals, rates and sends:
 
-- `presence_view(item, page)`, `presence_cursor(anchor, head)`, `presence_pointer(x, y)`;
+- `presence_view(item, page)`, `presence_cursor(anchor, head)`, `presence_pointer(x, y)`,
+  `presence_viewport(rect)`, `presence_scroll(top)`;
 - `presence_stroke_begin(color, width)`, `presence_stroke_points(points)`, `presence_stroke_end()`;
 - `presence_leave()`.
 
@@ -250,6 +290,42 @@ up as separate people, SYN-26), with name, color, item, page, cursor, pointer an
 - Notebook: a colored dot with the name where the other person's pen is, and their stroke in progress as a
   semi-transparent line in their color.
 - "Show my presence" off sends nothing but `bye`; edits still sync, of course.
+
+### 6.5 Follow
+
+"Follow Sara" makes this screen show what Sara has open: the same note or notebook, the same page, and the same
+part of it (`vp`, fitted to this screen; `top` for a note). It is a choice on this device only; the core keeps it:
+
+- `follow(person)` needs another person who is here now; `unfollow()`; `following()`;
+- `follow_target()` gives the item, page, viewport and first visible place to show, from the leader's newest
+  presence. When the leader leaves (`bye`, or not heard from for 30 s) following ends and it gives `None`;
+- following ends too when this person opens another item or page than the leader's (`presence_view`), starts a
+  stroke (`presence_stroke_begin`), or, in the apps, scrolls or zooms by hand;
+- `followers()` lists the people who follow this person (their `fol`).
+
+A leader with nothing open keeps the follower where they are. An encrypted note carries no `vp` or `top`
+([7](#7-per-file-encryption)), so following shows the note but not the place.
+
+### 6.6 Author colors
+
+"Show authors" shows each person's text and strokes in their color: Markdown text with a light wash and an
+underline, strokes drawn again in the color. It is a choice of each device (`set_show_authors`, kept in the cache,
+off by default).
+
+Who made what comes from the Yrs client ids: every change carries the client id of the document session that made
+it. The core records which device a client id belongs to from what it can check: this device's own changes when it
+seals them, and other devices' changes from their signed envelopes as they arrive (updates only; a snapshot holds
+everyone's). The envelopes already stored are read once, so text written before this version shows its authors
+too. A device belongs to a person through the roster (this person) or the checked member list, removed members'
+devices included. So nothing new is written into the documents, and a server can't make text look like someone
+else's: it can't sign envelopes.
+
+- `text_authors(path)`: runs of text by one person, in UTF-16 units, with name and color; neighbouring runs of the
+  same person are joined, text of nobody known (older than the device's knowledge) is left out;
+- `stroke_authors(page_id)`: the person who drew each stroke, from the client id that inserted its map;
+- both are empty in a library without sync and for encrypted items.
+
+Moving a stroke or editing a word keeps its author; text pasted by someone is theirs.
 
 ## 7. Per-file encryption
 
@@ -333,13 +409,12 @@ The hosted service (accounts and subscriptions, not part of this work) needs onl
 
 ## 12. Not in version 1
 
-- **Mounts.** A shared folder or note shown inside the original library's tree, and dragging a "Shared with me" item
-  into a folder. The core would keep a `mount: { spaceId, library }` item in the manifest and the apps would open
-  the shared library's note from there.
-- **LAN between persons.** A shared library's LAN service would be found with the hourly tag of its own library key
-  (members have it), and the LAN handshake would accept devices from the verified member list (cached from the
-  server) besides the roster. A LAN-only invite would use the pairing channel (SYN-09) to carry the join request.
+- **Joining over the LAN alone.** Members of a shared library work together over the LAN without the server
+  ([5](#5-transport-and-latency)), but the library has to be shared, and joined, through a server first: the
+  membership log that says who may write lives on the server. A LAN-only invite would carry the join request over
+  the pairing channel (SYN-09) and would need a membership log kept and gossiped by the devices themselves.
+- **A mount's content in the tree it is shown in**: search, links and the graph don't reach into a mount, and
+  dragging a "Shared with me" item into a folder is done with "Show in My library" instead.
 - **Roles at the time of a message** instead of the current role (needs the membership index in each envelope).
-- **Author colors** ("Show authors") and "Follow" (your screen follows another person's page).
 - **More than 20 people on one page**: all cursors are drawn; the batching of SYN-26 is not done.
 - **"No copy when sharing stops"** and taking over a space.
