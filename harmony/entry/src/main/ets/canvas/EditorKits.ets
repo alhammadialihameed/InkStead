@@ -59,7 +59,7 @@ export async function takePhoto(context: common.Context, optimize: boolean): Pro
   return encodeImage(result.resultUri, optimize);
 }
 
-async function encodeImage(uri: string, optimize: boolean): Promise<PickedImage | undefined> {
+export async function encodeImage(uri: string, optimize: boolean): Promise<PickedImage | undefined> {
   const file = fs.openSync(uri, fs.OpenMode.READ_ONLY);
   try {
     const source = image.createImageSource(file.fd);

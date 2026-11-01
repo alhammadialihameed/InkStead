@@ -74,6 +74,7 @@ pub mod tree;
 mod util;
 pub mod vault;
 pub mod whiteboard;
+pub mod workspace;
 
 pub use backup::{
     BackupEntry, BackupSchedule, BackupSettings, list_webdav_backups, restore_webdav_backup,
@@ -116,6 +117,7 @@ pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};
 pub use vault::{EncryptionStatus, password_strength, set_work_factor_for_test};
+pub use workspace::{Workspace, WorkspaceTab};
 
 /// Style ranges for the Markdown editor (MD-01), in UTF-16 code units.
 pub fn markdown_spans(text: &str) -> Vec<MdSpan> {

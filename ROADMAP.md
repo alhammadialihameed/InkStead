@@ -163,7 +163,13 @@ panel is read-only.
 
 ## M9: Polish for 1.0
 
-- [ ] Two notes side by side, tabs, picture-in-picture
+- [ ] Two notes side by side, tabs, picture-in-picture. Notes, notebooks and documents open as tabs over the library;
+  two tabs sit side by side with a divider to drag, one floats in a window over the others, and lasso selections,
+  text and images can be dragged from one side to the other. The core keeps each device's tabs in its private cache
+  (they follow renames and moves, and come back after a restart). Clicked through on an iPad simulator and an
+  Android tablet emulator (Android also opens a tab in a window of its own next to the app); HarmonyOS builds and
+  passes its tests but has not run on a device. Still to do: a second Inkstead window on iPad and HarmonyOS (one
+  library opens once per app process), dragging an image out of a note, and checking drag and drop with a real pen.
 - [ ] Custom toolbar, eye comfort mode, e-ink mode
 - [ ] Folder colors, covers, pinned notes
 - [ ] Local graph of the current note's links

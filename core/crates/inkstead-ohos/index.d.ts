@@ -2390,3 +2390,31 @@ export interface InkLibrary {
   peers(): Peer[];
 }
 // --- end M8 real-time collaboration ---
+
+// --- M9 tabs, split view and picture-in-picture ---
+export interface WorkspaceTab {
+  path: string;
+  /** The notebook page (or PDF page index) to show, when known. */
+  page: string | null;
+}
+
+/** This device's open tabs; kept in the private cache, not synced. */
+export interface Workspace {
+  tabs: WorkspaceTab[];
+  /** The tab in front (the first pane of a split view). */
+  active: number;
+  /** The tab in the second pane of a split view, if split. */
+  split: number | null;
+  /** The share of the width of the first pane, from 0.2 to 0.8. */
+  splitRatio: number;
+  /** The tab in the floating picture-in-picture window, if any. */
+  pip: number | null;
+}
+
+export interface InkLibrary {
+  /** As last saved, at the items' current paths; tabs of deleted items are left out. */
+  workspace(): Workspace;
+  /** Repeated tabs are merged, bad indices reset, the ratio clamped; returns what was saved. */
+  setWorkspace(workspace: Workspace): Workspace;
+}
+// --- end M9 tabs ---

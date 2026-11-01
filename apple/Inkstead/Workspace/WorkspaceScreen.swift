@@ -1,0 +1,544 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// Where an editor sits in the workspace: its item, and where it reports
+/// the page it shows. Nil outside the workspace.
+struct WorkspacePaneContext {
+    let path: String
+    let onPage: (String?) -> Void
+}
+
+private struct WorkspacePaneKey: EnvironmentKey {
+    static let defaultValue: WorkspacePaneContext? = nil
+}
+
+extension EnvironmentValues {
+    var workspacePane: WorkspacePaneContext? {
+        get { self[WorkspacePaneKey.self] }
+        set { self[WorkspacePaneKey.self] = newValue }
+    }
+}
+
+/// The strings of the workspace (M9).
+enum WSL {
+    static let table = "Workspace"
+
+    static func tr(_ key: String.LocalizationValue) -> String {
+        let settings = AppSettings.shared
+        return String(localized: key, table: table, bundle: settings.stringsBundle, locale: settings.locale)
+    }
+
+    static func format(_ key: String.LocalizationValue, _ count: Int) -> String {
+        String(format: tr(key), locale: AppSettings.shared.locale, count)
+    }
+}
+
+/// The open items over the library (M9): the tab strip, one pane or two
+/// side by side with a divider to drag, and the floating window. On a
+/// compact width (iPhone, a narrow iPad window) only the front tab shows.
+struct WorkspaceScreen: View {
+    @Bindable var workspace: WorkspaceModel
+    /// Shows the library; the tabs stay.
+    let onLibrary: () -> Void
+    /// The last tab was closed.
+    let onEmpty: () -> Void
+
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.inkColors) private var colors
+
+    @State private var showsSwitcher = false
+    @State private var switcherBeside = false
+    @State private var switcherChoice: LibraryEntry?
+    /// The ratio while the divider is dragged.
+    @State private var dragRatio: Double?
+    @State private var floatFrame: CGRect?
+
+    private var allowsSplit: Bool { sizeClass != .compact }
+    private let dividerWidth: CGFloat = 14
+
+    var body: some View {
+        VStack(spacing: 0) {
+            WorkspaceTabStrip(
+                workspace: workspace, allowsSplit: allowsSplit,
+                onLibrary: onLibrary,
+                onNew: { beside in
+                    switcherBeside = beside
+                    showsSwitcher = true
+                },
+                onClose: close
+            )
+            GeometryReader { geo in
+                panes(in: geo.size)
+                    .overlay(alignment: .topLeading) {
+                        if allowsSplit, let pip = workspace.pip {
+                            floatingWindow(pip, in: geo.size)
+                        }
+                    }
+            }
+        }
+        .background(colors.surface)
+        .onChange(of: workspace.activeID, initial: true) { _, _ in
+            // The library's idea of what is open follows the front tab.
+            guard let tab = workspace.active else { return }
+            store.presentedPath = tab.path
+            if store.presented?.id != tab.item.id { store.presented = tab.item }
+        }
+        .sheet(isPresented: $showsSwitcher, onDismiss: {
+            guard let entry = switcherChoice else { return }
+            switcherChoice = nil
+            workspace.opensBeside = switcherBeside && allowsSplit
+            store.open(entry)
+        }) {
+            QuickSwitcher { switcherChoice = $0 }
+                .environment(store)
+                .inkThemed()
+        }
+    }
+
+    // MARK: Panes
+
+    @ViewBuilder
+    private func panes(in size: CGSize) -> some View {
+        if let active = workspace.active {
+            if allowsSplit, let split = workspace.split {
+                let ratio = dragRatio ?? workspace.splitRatio
+                let leading = max(0, (size.width - dividerWidth) * ratio)
+                HStack(spacing: 0) {
+                    editor(active)
+                        .frame(width: leading)
+                        .clipped()
+                    WorkspaceDivider(
+                        width: dividerWidth,
+                        onSwap: workspace.swapSides,
+                        onCloseSplit: workspace.closeSplit,
+                        onDrag: { x in dragRatio = Self.ratio(x: x, width: size.width, divider: dividerWidth) },
+                        onEnd: {
+                            if let dragRatio { workspace.setSplitRatio(dragRatio, save: true) }
+                            dragRatio = nil
+                        },
+                        onStep: { step in workspace.setSplitRatio(workspace.splitRatio + step, save: true) }
+                    )
+                    editor(split)
+                        .frame(maxWidth: .infinity)
+                        .clipped()
+                }
+                .coordinateSpace(.named(WorkspaceDivider.space))
+            } else {
+                editor(active)
+            }
+        }
+    }
+
+    static func ratio(x: CGFloat, width: CGFloat, divider: CGFloat) -> Double {
+        let usable = max(width - divider, 1)
+        return min(max(Double((x - divider / 2) / usable), WorkspaceState.minRatio), 1 - WorkspaceState.minRatio)
+    }
+
+    private func editor(_ tab: OpenTab) -> some View {
+        WorkspaceTabEditor(tab: tab, onClose: { close(tab.id) }) { page in
+            workspace.notePage(tab.id, page: page)
+            if tab.id == workspace.activeID { store.notePosition(pageID: page) }
+        }
+        .id("\(tab.id)-\(tab.generation)")
+    }
+
+    private func close(_ id: UUID) {
+        if !workspace.close(id) { onEmpty() }
+    }
+
+    // MARK: The floating window
+
+    private func floatingWindow(_ tab: OpenTab, in container: CGSize) -> some View {
+        let frame = Self.clamped(floatFrame ?? Self.defaultFloatFrame(in: container), in: container)
+        return WorkspaceFloatingWindow(
+            title: tab.title, symbol: tab.symbol,
+            onFront: { workspace.activate(tab.id) },
+            onClose: workspace.closeFloating,
+            onMove: { delta in
+                floatFrame = Self.clamped(frame.offsetBy(dx: delta.width, dy: delta.height), in: container)
+            },
+            onResize: { delta in
+                var next = frame
+                next.size.width += delta.width
+                next.size.height += delta.height
+                floatFrame = Self.clamped(next, in: container)
+            }
+        ) {
+            editor(tab)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+
+    static let minFloatSize = CGSize(width: 260, height: 280)
+
+    static func defaultFloatFrame(in container: CGSize) -> CGRect {
+        let size = CGSize(width: min(340, container.width - 32), height: min(440, container.height - 32))
+        return CGRect(x: container.width - size.width - 16, y: container.height - size.height - 16, width: size.width, height: size.height)
+    }
+
+    /// Keeps the window on screen and at least the minimum size.
+    static func clamped(_ rect: CGRect, in container: CGSize) -> CGRect {
+        let margin: CGFloat = 8
+        let width = min(max(rect.width, minFloatSize.width), max(container.width - 2 * margin, minFloatSize.width))
+        let height = min(max(rect.height, minFloatSize.height), max(container.height - 2 * margin, minFloatSize.height))
+        let x = min(max(rect.minX, margin), max(container.width - width - margin, margin))
+        let y = min(max(rect.minY, margin), max(container.height - height - margin, margin))
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+}
+
+/// The editor of one tab, as the library used to show it full screen.
+private struct WorkspaceTabEditor: View {
+    let tab: OpenTab
+    let onClose: () -> Void
+    let onPage: (String?) -> Void
+
+    @Environment(LibraryStore.self) private var store
+
+    var body: some View {
+        Group {
+            switch tab.item {
+            case .note(let path, _):
+                MarkdownEditorScreen(path: path, line: tab.line, origin: tab.origin, onClose: onClose)
+            case .notebook(let notebook):
+                if let backend = store.backend {
+                    NotebookEditorScreen(
+                        notebook: notebook, library: backend, origin: tab.origin,
+                        startPageID: tab.page, searchBoxes: tab.searchBoxes
+                    ) {
+                        onClose()
+                    }
+                    .libraryToast(store)
+                }
+            case .document(let path):
+                if let backend = store.backend {
+                    DocumentReaderScreen(path: path, library: backend, origin: tab.origin, startPosition: tab.page) { onClose() }
+                        .libraryToast(store)
+                }
+            case .knowledge(let path):
+                KnowledgeFileScreen(path: path) { onClose() }
+                    .libraryToast(store)
+            case .file:
+                EmptyView()
+            }
+        }
+        .environment(\.workspacePane, WorkspacePaneContext(path: tab.path, onPage: onPage))
+    }
+}
+
+// MARK: - Tab strip
+
+private struct WorkspaceTabStrip: View {
+    @Bindable var workspace: WorkspaceModel
+    let allowsSplit: Bool
+    let onLibrary: () -> Void
+    /// Opens the quick switcher; true to show the choice beside the front tab.
+    let onNew: (Bool) -> Void
+    let onClose: (UUID) -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            stripButton(WSL.tr("Library"), symbol: "square.grid.2x2", id: "workspace.library", action: onLibrary)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        ForEach(workspace.tabs) { tab in
+                            chip(tab).id(tab.id)
+                        }
+                    }
+                    .padding(.horizontal, Tokens.Spacing.s1)
+                }
+                .onChange(of: workspace.activeID) { _, id in
+                    withAnimation(.easeOut(duration: Tokens.Motion.medium)) { proxy.scrollTo(id) }
+                }
+            }
+            if allowsSplit {
+                splitControls
+            }
+            stripButton(WSL.tr("New tab"), symbol: "plus", id: "workspace.new") { onNew(false) }
+        }
+        .padding(.horizontal, Tokens.Spacing.s2)
+        .frame(height: Tokens.Size.hitTarget + Tokens.Spacing.s1)
+        .background(colors.surfaceSunken)
+        .overlay(alignment: .bottom) { Rectangle().fill(colors.outline).frame(height: 1) }
+    }
+
+    @ViewBuilder
+    private var splitControls: some View {
+        if workspace.split != nil {
+            stripButton(WSL.tr("Swap sides"), symbol: "arrow.left.arrow.right", id: "workspace.swap", action: workspace.swapSides)
+            stripButton(WSL.tr("Close split view"), symbol: "rectangle", id: "workspace.unsplit", action: workspace.closeSplit)
+        } else {
+            Menu {
+                ForEach(workspace.tabs.filter { $0.id != workspace.activeID }) { tab in
+                    Button { workspace.openBeside(tab.id) } label: { Label(tab.title, systemImage: tab.symbol) }
+                }
+                Divider()
+                Button { onNew(true) } label: { Label(WSL.tr("Choose an item…"), systemImage: "magnifyingglass") }
+            } label: {
+                Image(systemName: "rectangle.split.2x1")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: WSL.tr("Open beside")))
+            .accessibilityIdentifier("workspace.split")
+        }
+    }
+
+    private func chip(_ tab: OpenTab) -> some View {
+        let isActive = tab.id == workspace.activeID
+        let isBeside = tab.id == workspace.splitID
+        let isFloating = tab.id == workspace.pipID
+        return HStack(spacing: Tokens.Spacing.s1) {
+            Button { workspace.activate(tab.id) } label: {
+                HStack(spacing: Tokens.Spacing.s1) {
+                    Image(systemName: tab.symbol)
+                        .font(.footnote)
+                        .foregroundStyle(isActive ? colors.accent : colors.onSurfaceMuted)
+                    Text(verbatim: tab.title)
+                        .font(.subheadline.weight(isActive ? .semibold : .regular))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(1)
+                        .frame(maxWidth: 180, alignment: .leading)
+                    if isBeside {
+                        Image(systemName: "rectangle.righthalf.filled")
+                            .font(.caption)
+                            .foregroundStyle(colors.accent)
+                            .accessibilityLabel(Text(verbatim: WSL.tr("Beside")))
+                    } else if isFloating {
+                        Image(systemName: "pip")
+                            .font(.caption)
+                            .foregroundStyle(colors.accent)
+                            .accessibilityLabel(Text(verbatim: WSL.tr("Floating")))
+                    }
+                }
+                .padding(.leading, Tokens.Spacing.s3)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("workspace.tab")
+            .accessibilityAddTraits(isActive ? .isSelected : [])
+            Button { onClose(tab.id) } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .frame(width: 28, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
+            .accessibilityIdentifier("workspace.tab.close")
+        }
+        .padding(.trailing, Tokens.Spacing.s1)
+        .buttonStyle(.plain)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                .fill(isActive || isBeside ? colors.surfaceRaised : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+                .strokeBorder(isActive ? colors.outlineStrong : Color.clear, lineWidth: 1)
+        )
+        .contextMenu {
+            if allowsSplit {
+                if workspace.canOpenBeside(tab.id) {
+                    Button { workspace.openBeside(tab.id) } label: { Label(WSL.tr("Open beside"), systemImage: "rectangle.split.2x1") }
+                }
+                if workspace.canFloat(tab.id) {
+                    Button { workspace.float(tab.id) } label: { Label(WSL.tr("Float"), systemImage: "pip.enter") }
+                }
+            }
+            Button { onClose(tab.id) } label: { Label(WSL.tr("Close tab"), systemImage: "xmark") }
+            if workspace.tabs.count > 1 {
+                Button { workspace.closeOthers(tab.id) } label: { Label(WSL.tr("Close other tabs"), systemImage: "xmark.square") }
+            }
+        }
+    }
+
+    private func stripButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - Divider
+
+private struct WorkspaceDivider: View {
+    let width: CGFloat
+    let onSwap: () -> Void
+    let onCloseSplit: () -> Void
+    /// The finger's x in the panes' coordinates.
+    let onDrag: (CGFloat) -> Void
+    let onEnd: () -> Void
+    /// Assistive step, ±0.05 of the width.
+    let onStep: (Double) -> Void
+
+    @Environment(\.inkColors) private var colors
+    @State private var isDragging = false
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(colors.surfaceSunken)
+            Rectangle().fill(colors.outline).frame(width: 1)
+            Capsule()
+                .fill(isDragging ? colors.accent : colors.outlineStrong)
+                .frame(width: 5, height: 44)
+        }
+        .frame(width: width)
+        .contentShape(Rectangle().inset(by: -8))
+        .gesture(
+            DragGesture(minimumDistance: 1, coordinateSpace: .named(WorkspaceDivider.space))
+                .onChanged { value in
+                    isDragging = true
+                    onDrag(value.location.x)
+                }
+                .onEnded { _ in
+                    isDragging = false
+                    onEnd()
+                }
+        )
+        .contextMenu {
+            Button(action: onSwap) { Label(WSL.tr("Swap sides"), systemImage: "arrow.left.arrow.right") }
+            Button(action: onCloseSplit) { Label(WSL.tr("Close split view"), systemImage: "rectangle") }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(verbatim: WSL.tr("Divider")))
+        .accessibilityIdentifier("workspace.divider")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: onStep(0.05)
+            case .decrement: onStep(-0.05)
+            @unknown default: break
+            }
+        }
+    }
+
+    static let space = "workspace.panes"
+}
+
+// MARK: - Floating window
+
+private struct WorkspaceFloatingWindow<Content: View>: View {
+    let title: String
+    let symbol: String
+    let onFront: () -> Void
+    let onClose: () -> Void
+    let onMove: (CGSize) -> Void
+    let onResize: (CGSize) -> Void
+    @ViewBuilder let content: () -> Content
+
+    @Environment(\.inkColors) private var colors
+    @State private var lastMove: CGSize = .zero
+    @State private var lastResize: CGSize = .zero
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Tokens.Spacing.s1) {
+                Image(systemName: symbol).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                Text(verbatim: title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(1)
+                Spacer(minLength: Tokens.Spacing.s1)
+                windowButton(WSL.tr("Bring to front"), symbol: "arrow.up.left.and.arrow.down.right", id: "pip.front", action: onFront)
+                windowButton(WSL.tr("Close window"), symbol: "xmark", id: "pip.close", action: onClose)
+            }
+            .padding(.leading, Tokens.Spacing.s3)
+            .frame(height: 36)
+            .background(colors.surfaceSunken)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        onMove(CGSize(width: value.translation.width - lastMove.width, height: value.translation.height - lastMove.height))
+                        lastMove = value.translation
+                    }
+                    .onEnded { _ in lastMove = .zero }
+            )
+            .accessibilityIdentifier("pip.titlebar")
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        }
+        .background(colors.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous)
+                .strokeBorder(colors.outlineStrong, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.caption2.weight(.bold))
+                .rotationEffect(.degrees(90))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(colors.surfaceRaised))
+                .contentShape(Rectangle())
+                .padding(4)
+                .gesture(
+                    DragGesture(minimumDistance: 1)
+                        .onChanged { value in
+                            onResize(CGSize(width: value.translation.width - lastResize.width, height: value.translation.height - lastResize.height))
+                            lastResize = value.translation
+                        }
+                        .onEnded { _ in lastResize = .zero }
+                )
+                .accessibilityLabel(Text(verbatim: WSL.tr("Resize")))
+                .accessibilityIdentifier("pip.resize")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(verbatim: title))
+    }
+
+    private func windowButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityIdentifier(id)
+    }
+}
+
+// MARK: - Library
+
+/// The pill over the library that brings the tabs back.
+struct WorkspaceTabsPill: View {
+    let count: Int
+    let action: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        Button(action: action) {
+            Label(WSL.format("%lld tabs", count), systemImage: "square.on.square")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onAccent)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .background(Capsule().fill(colors.accent))
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("workspace.pill")
+    }
+}

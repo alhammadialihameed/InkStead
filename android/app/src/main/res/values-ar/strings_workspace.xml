@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- علامات التبويب والعرض المقسوم والنافذة العائمة (M9). -->
+<resources>
+    <string name="ws_library">المكتبة</string>
+    <string name="ws_new_tab">علامة تبويب جديدة</string>
+    <string name="ws_close_tab">إغلاق علامة التبويب</string>
+    <string name="ws_tab_menu">خيارات علامة التبويب</string>
+    <string name="ws_open_beside">فتح بجانبها</string>
+    <string name="ws_float">تعويم</string>
+    <string name="ws_close">إغلاق</string>
+    <string name="ws_close_others">إغلاق علامات التبويب الأخرى</string>
+    <string name="ws_new_window">فتح في نافذة جديدة</string>
+    <string name="ws_swap">تبديل الجانبين</string>
+    <string name="ws_close_split">إغلاق العرض المقسوم</string>
+    <string name="ws_bring_front">إحضار إلى الأمام</string>
+    <string name="ws_close_window">إغلاق النافذة</string>
+    <string name="ws_divider">فاصل الجزأين</string>
+    <string name="ws_beside">معروضة بجانبها</string>
+    <string name="ws_floating">عائمة</string>
+    <string name="ws_drag">اسحب</string>
+    <string name="ws_drop_failed">تعذّرت إضافة ما أفلتّه.</string>
+    <!-- The file name of a lasso selection dropped on a note. -->
+    <string name="ws_drop_handwriting_name">خط اليد</string>
+    <plurals name="ws_tabs">
+        <item quantity="zero">لا علامات تبويب</item>
+        <item quantity="one">علامة تبويب واحدة</item>
+        <item quantity="two">علامتا تبويب</item>
+        <item quantity="few">%d علامات تبويب</item>
+        <item quantity="many">%d علامة تبويب</item>
+        <item quantity="other">%d علامة تبويب</item>
+    </plurals>
+</resources>

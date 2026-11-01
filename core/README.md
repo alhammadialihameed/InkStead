@@ -404,6 +404,20 @@ Tests: `tests/collab.rs` starts the real server: two people type into the same n
 
 HarmonyOS: the same calls in camelCase; the blocking ones return Promises. See `crates/inkstead-ohos/index.d.ts`.
 
+## API added in M9 (tabs, split view, picture-in-picture)
+
+The open tabs of this device, kept in the private cache (`workspace` key), not synced. Each tab stores its item id
+next to the path, so it follows renames and moves; tabs of deleted items and folders drop out when read.
+
+| Call | Notes |
+| --- | --- |
+| `workspace()` | `Workspace { tabs: [WorkspaceTab { path, page }], active, split, split_ratio, pip }`: `split` and `pip` are indices into `tabs` (the second pane and the floating window). |
+| `set_workspace(workspace)` | Saves and returns the workspace repaired: repeated and empty paths merged, at most 24 tabs (the leftmost off screen go first), indices out of range reset, one tab never in two places, the ratio clamped to 0.2–0.8. |
+
+Tests: `src/workspace.rs` (the repairs) and `tests/workspace.rs` (a restart, renames, moves, deletions, folders).
+
+HarmonyOS: the same calls in camelCase; `split` and `pip` are `number | null`. See `crates/inkstead-ohos/index.d.ts`.
+
 ## Building for the apps
 
 ### Swift and Kotlin sources only

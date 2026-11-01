@@ -78,6 +78,8 @@ import { HistoryPanel, versionMoment } from '../history/HistoryPanel';
 import { HistoryApi } from '../history/HistoryLogic';
 import { CollabCenter } from '../collab/CollabCenter';
 import { lineAt } from '../collab/CollabModel';
+import { fragmentSvg } from '../canvas/CanvasBridge';
+import { copyDropped, DropContent, readDrop, svgToPng } from '../workspace/PaneDrop';
 import { PeerAvatars } from '../collab/PeerAvatars';
 
 const RESTYLE_DELAY_MS = 150;
@@ -676,6 +678,7 @@ export struct MarkdownEditor {
         CollabCenter.cursor(start, this.live.map.toText(range.end ?? range.start ?? 0));
       })
       .onAreaChange((oldArea: Area, newArea: Area) => this.onEditorWidth(Number(newArea.width)))
+      .onDrop((event: DragEvent) => this.dropHere(event))
       .id('noteEditor')
   }
 
@@ -1580,6 +1583,52 @@ export struct MarkdownEditor {
     this.applyEdit(new LineEdit(at, lineEmpty ? b[1] - b[0] : 0, insert, at + lead.length + caretInSnippet));
   }
 
+  // M9: drops from the other side of a split view or another app
+
+  /**
+   * Text goes in at the caret; an image, or a lasso selection drawn as a picture, is copied
+   * into the note's folder and embedded on its own line.
+   */
+  private dropHere(event: DragEvent): void {
+    const content = readDrop(event);
+    if (content.isEmpty() || !this.loaded) {
+      event.setResult(DragResult.DROP_DISABLED);
+      return;
+    }
+    if (content.inkj.length > 0 || content.images.length > 0) {
+      this.embedDropped(content);
+    } else {
+      const at = this.caretText();
+      this.applyEdit(new LineEdit(at, 0, content.text, at + content.text.length));
+    }
+    event.setResult(DragResult.DRAG_SUCCESSFUL);
+  }
+
+  private async embedDropped(content: DropContent): Promise<void> {
+    const dir = getContext(this).cacheDir;
+    const name = `Drop ${Date.now()}`;
+    let file = '';
+    if (content.inkj.length > 0) {
+      file = await svgToPng(fragmentSvg(content.inkj), dir, name);
+    }
+    if (file.length === 0 && content.images.length > 0) {
+      file = copyDropped(content.images[0], dir, name);
+    }
+    if (file.length === 0) {
+      return;
+    }
+    try {
+      const item = LibraryApi.of(getContext(this)).importFile(file, folderOf(this.session.path));
+      const slash = item.path.lastIndexOf('/');
+      const embed = `![[${slash < 0 ? item.path : item.path.substring(slash + 1)}]]`;
+      this.insertAtLine(embed, embed.length);
+      bumpLibrary();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'drop into note failed: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
+    }
+  }
+
   private insertCallout(type: string): void {
     const snippet = calloutSnippet(type, '');
     this.insertAtLine(snippet, snippet.length);
@@ -1899,6 +1948,8 @@ export struct MarkdownEditor {
       const renamed = appLibrary(getContext(this)).titleFromHeading(path, untitled);
       if (renamed !== null && renamed !== undefined) {
         bumpLibrary();
+        // M9: a tab of the note follows the new name.
+        this.onRenamed(renamed.path);
       }
     } catch (e) {
       hilog.warn(0x0000, 'Inkstead', 'name from heading: %{public}s', errorText(e));

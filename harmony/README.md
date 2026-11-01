@@ -91,7 +91,7 @@ entry/
   src/main/module.json5
   src/main/ets/
     entryability/EntryAbility.ets   settings, color mode and breakpoint into AppStorage
-    pages/Index.ets                 frame, open note or notebook, language rebuild, back handling
+    pages/Index.ets                 frame, open items as tabs, language rebuild, back handling
     components/                     the app frame and library screens:
       TabletFrame, PhoneFrame, FrameHeader, Sidebar   frame, sidebar with folder tree and tags
       PlaceContent.ets                picks the view for the selected place
@@ -155,6 +155,12 @@ entry/
       LocationSettingsView.ets        the page: where the library is, open or create one in a folder
       LibraryLocation.ets             folder picker, permissions, switching, rescans every 30 s
       LocationModel.ets               picker paths, new library names, provider, status line (pure, tested)
+    workspace/                      tabs, split view and picture-in-picture (M9):
+      WorkspaceView.ets               tab strip, one or two panes with the divider, the floating window, "N tabs"
+      TabPane.ets                     the editor or reader for one tab
+      WorkspaceModel.ets              open, close, split, float, the window frame (pure, tested)
+      WorkspaceStore.ets              workspace() and setWorkspace() of the core
+      PaneDrop.ets                    drag data between the panes: .inkj fragments, text, images
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
   src/test/                       local unit tests (hypium)
@@ -636,3 +642,39 @@ with `openLibraryInCloudFolder` (`docs/cloud-folders.md`). The picker URI become
 - Not checked on a device yet: the picker on a tablet, Huawei Drive folders, the permission
   without FILE_ACCESS_PERSIST, two devices sharing one folder, the page in light and dark, Arabic
   and Dutch.
+
+## Tabs, split view and picture-in-picture (M9)
+
+Opening a note, notebook, PDF or EPUB, or a knowledge file from anywhere opens it as a tab in the
+workspace (`workspace/`) that covers the library, or brings its tab to the front. The core keeps
+the tabs per device (`workspace()` and `setWorkspace()`, the "M9 tabs" block of `index.d.ts`);
+every change is saved through `setWorkspace` and the app keeps what it returns. On launch the
+workspace comes back on the tab that was in front. The stub keeps the tabs in memory and repairs
+them the way the core does (`normalizeWorkspace`).
+
+- Tab strip: Library (the tabs stay; a "N tabs" pill at the bottom trailing corner of the library
+  brings them back), one chip per tab with its kind and a close button, + for the quick switcher.
+  Long press or right click on a chip: Open beside, Float, Close, Close other tabs. An editor's
+  own close button and Back close its tab; the neighbour on the right, else on the left, comes to
+  the front.
+- At the large breakpoint: two panes with a divider (drag the grip, 0.2 to 0.8, saved), swap and
+  close-split buttons in the strip; the floating window (320×420 vp, drag by its title bar, resize
+  from the corner, kept inside the workspace) with bring to front and close. Below it: one pane,
+  no split and no window, but the tabs work the same.
+- Drag and drop between the panes: the lasso bar has a grip (hold and drag) that carries the
+  selection as `application/x-inkstead-inkj` (the `copy` fragment), its text boxes as plain text
+  and its SVG picture as an image. On another page it is pasted at the drop point (`paste`); on a
+  note it is drawn into a PNG, imported next to the note and embedded (`![[…]]`). Text dropped on a
+  page becomes a text box, an image an image object; on a note, text goes in at the caret and an
+  image is imported and embedded.
+- Not done: "Open in new window". `StartOptions.windowMode` with the split-screen modes is public,
+  but EntryAbility is a singleton and the app keeps its window state in the process-wide
+  AppStorage, so a second window needs a multiton ability with per-window storage first. Tab
+  pages are not followed while you turn pages (a tab reopens where its editor saved its place).
+- Strings: `resources/{base,nl,ar}/element/string_tabs.json` and `plural_tabs.json`.
+- Tests: the Workspace suites (tab logic, split and window moves, the window frame, drop helpers,
+  the stub).
+- Not checked on a device yet: the panes and the floating window with real editors side by side
+  (the notebook editor picks its layout from the window's breakpoint, not the pane's width), the
+  drag grip and drops (whether the Markdown editor's own text drop also runs next to ours), right
+  to left, light and dark.

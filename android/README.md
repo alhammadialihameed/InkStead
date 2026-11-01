@@ -555,6 +555,40 @@ shows it. The format is in `docs/formats/ai-format.md`.
   keywords only, and the sheet says so), summaries of a selection or page range from the UI,
   and voice input for questions.
 
+## Tabs, split view and the floating window (M9)
+
+Opening a note, notebook, PDF, EPUB or M6 file opens it as a tab in the workspace, the screen
+that covers the library where the single editor was (or brings its tab to the front). The UX is
+the shared one in the M9 split-tabs spec; iPad and HarmonyOS follow the same.
+
+- `workspace/Workspace.kt`: the tabs as plain data with the moves (open, activate, close and its
+  neighbour, close others, open beside, float, swap, bring to front, ratio, page) and the
+  core's normalization for the stub. No Android imports; `WorkspaceTest` covers it.
+- `workspace/WorkspaceBridge.kt` and `src/nativeworkspace/kotlin/NativeWorkspace`: the core's
+  `workspace()` / `setWorkspace()`, compiled only when the bindings have them. Every change is
+  saved there and the app goes on with what it returns. The stub core keeps tabs in memory.
+- `workspace/WorkspaceScreen.kt`: the tab strip (Library, the chips with ×, swap and close split,
+  New tab with the quick switcher), one or two panes with a draggable divider (0.2 to 0.8, saved),
+  the floating window (drag by the title bar, resize from the corner, kept on screen; bring to
+  front, close), the tab menu (Open beside, Float, Close, Close other tabs, Open in new window)
+  and the "N tabs" pill on the library. A tab that moves between the panes and the window opens
+  its editor again there (a moved notebook SurfaceView kept its old size). The tabs come back at
+  launch.
+- Open in new window starts another `MainActivity` task next to this one
+  (`FLAG_ACTIVITY_LAUNCH_ADJACENT`) with the item in `WorkspaceWindow.EXTRA_PATH`; that window
+  shows only its own tabs and does not save them.
+- `workspace/PaneDrag.kt`: drag and drop between the sides. A Drag handle sits on a lasso
+  selection and, in a note, on the formatting bar while text is selected (long press, then drag).
+  The clip has `application/x-inkstead-inkj` with `text/plain`. On a page a fragment is pasted at
+  the drop point (canvas `paste`), text becomes a text box and images (also from other apps)
+  image objects; on a note text goes in at the cursor, images are added to the note's folder and
+  embedded, and a lasso selection is embedded as its SVG (`fragmentSvg`).
+- Phones (narrower than 600dp): one pane; no split and no floating window. Tabs work.
+- Strings: `res/values*/strings_workspace.xml`.
+- Not done yet: `image/png` on the clip (a lasso drag carries the SVG inside the app only),
+  dragging an image out of a note, and dropping text at the drop point in a note (it goes in at
+  the cursor).
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

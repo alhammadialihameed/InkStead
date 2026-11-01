@@ -3,8 +3,8 @@
 import QuickLook
 import SwiftUI
 
-/// What every shell (iPad and iPhone) puts around the library: the editors
-/// full screen over it, Quick Look for other files, the quick switcher,
+/// What every shell (iPad and iPhone) puts around the library: the open
+/// items full screen over it as tabs (M9), Quick Look for other files, the quick switcher,
 /// errors, a device asking to be added, and a reindex when the app comes back. The toast is placed by each
 /// shell and editor, above their bottom bars.
 private struct LibraryChrome: ViewModifier {
@@ -15,14 +15,35 @@ private struct LibraryChrome: ViewModifier {
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
 
-    private var editorItem: Binding<PresentedItem?> {
+    /// The tabs of this device (M9).
+    @State private var workspace = WorkspaceModel()
+    @State private var restoredWorkspace = false
+
+    private var showsWorkspace: Binding<Bool> {
         Binding(
             get: {
-                if case .file = store.presented { return nil }
-                return store.presented
+                if case .file = store.presented { return false }
+                return store.presented != nil
             },
-            set: { store.presented = $0 }
+            set: { if !$0 { store.closePresented() } }
         )
+    }
+
+    /// Brings back the tabs saved when the app last ran, on their front tab.
+    private func restoreWorkspace(loaded: Bool) {
+        guard loaded else {
+            restoredWorkspace = false
+            workspace = WorkspaceModel()
+            return
+        }
+        guard !restoredWorkspace, let backend = store.backend else { return }
+        restoredWorkspace = true
+        workspace.restore(from: backend) { path in
+            (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
+        }
+        if let tab = workspace.active {
+            store.open(path: tab.path, pageID: tab.page)
+        }
     }
 
     private var fileURL: Binding<URL?> {
@@ -60,41 +81,38 @@ private struct LibraryChrome: ViewModifier {
                 }
             }
             .encryptionPrompts(store)
-            .fullScreenCover(item: editorItem, onDismiss: { store.changed() }) { item in
-                Group {
-                    switch item {
-                    case .note(let path, let line):
-                        MarkdownEditorScreen(path: path, line: line, origin: store.presentedOrigin) { store.closePresented() }
-                    case .notebook(let notebook):
-                        if let backend = store.backend {
-                            NotebookEditorScreen(
-                                notebook: notebook, library: backend, origin: store.presentedOrigin,
-                                startPageID: store.requestedPageID, searchBoxes: store.requestedSearchBoxes
-                            ) {
-                                store.closePresented()
-                            }
-                            .libraryToast(store)
-                        }
-                    case .document(let path):
-                        if let backend = store.backend {
-                            DocumentReaderScreen(
-                                path: path, library: backend, origin: store.presentedOrigin,
-                                startPosition: store.requestedPageID
-                            ) {
-                                store.closePresented()
-                            }
-                            .libraryToast(store)
-                        }
-                    case .knowledge(let path):
-                        KnowledgeFileScreen(path: path) { store.closePresented() }
-                            .libraryToast(store)
-                    case .file:
-                        EmptyView()
+            // M9: the open items as tabs, side by side and floating.
+            .fullScreenCover(isPresented: showsWorkspace, onDismiss: { store.changed() }) {
+                WorkspaceScreen(workspace: workspace, onLibrary: store.closePresented, onEmpty: store.closePresented)
+                    .environment(store)
+                    .inkThemed()
+                    .pairingRequestPrompt(store, isCovering: true)
+            }
+            .onChange(of: store.presented) { _, item in
+                guard let item, item.id != workspace.active?.item.id else { return }
+                if case .file = item { return }
+                workspace.backend = store.backend
+                var line: Int?
+                if case .note(_, let at) = item { line = at }
+                workspace.open(
+                    item, path: store.presentedPath ?? "", page: store.requestedPageID, line: line,
+                    origin: store.presentedOrigin, searchBoxes: store.requestedSearchBoxes
+                )
+            }
+            .onChange(of: store.isLoaded, initial: true) { _, loaded in
+                restoreWorkspace(loaded: loaded)
+            }
+            .onChange(of: store.lastMove) { _, move in
+                if let move { workspace.moved(from: move.from, to: move.to) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if store.presented == nil, let tab = workspace.active {
+                    WorkspaceTabsPill(count: workspace.tabs.count) {
+                        store.open(path: tab.path, pageID: tab.page)
                     }
+                    .padding(Tokens.Spacing.s4)
+                    .padding(.bottom, UIDevice.current.userInterfaceIdiom == .phone ? Tokens.Spacing.s12 : 0)
                 }
-                .environment(store)
-                .inkThemed()
-                .pairingRequestPrompt(store, isCovering: true)
             }
             .quickLookPreview(fileURL)
             .sheet(isPresented: $store.showsQuickSwitcher, onDismiss: {

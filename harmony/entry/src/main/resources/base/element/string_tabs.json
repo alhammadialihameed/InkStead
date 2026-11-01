@@ -1,0 +1,80 @@
+{
+  "string": [
+    {
+      "name": "tabs_library",
+      "value": "Library"
+    },
+    {
+      "name": "tabs_new",
+      "value": "New tab"
+    },
+    {
+      "name": "tabs_close",
+      "value": "Close"
+    },
+    {
+      "name": "tabs_close_named",
+      "value": "Close %s"
+    },
+    {
+      "name": "tabs_close_others",
+      "value": "Close other tabs"
+    },
+    {
+      "name": "tabs_open_beside",
+      "value": "Open beside"
+    },
+    {
+      "name": "tabs_float",
+      "value": "Float"
+    },
+    {
+      "name": "tabs_swap",
+      "value": "Swap sides"
+    },
+    {
+      "name": "tabs_close_split",
+      "value": "Close split view"
+    },
+    {
+      "name": "tabs_beside",
+      "value": "Beside"
+    },
+    {
+      "name": "tabs_floating",
+      "value": "Floating"
+    },
+    {
+      "name": "tabs_bring_front",
+      "value": "Bring to front"
+    },
+    {
+      "name": "tabs_close_window",
+      "value": "Close window"
+    },
+    {
+      "name": "tabs_resize_window",
+      "value": "Resize window"
+    },
+    {
+      "name": "tabs_divider",
+      "value": "Drag to resize the two sides"
+    },
+    {
+      "name": "tabs_drag_selection",
+      "value": "Drag the selection"
+    },
+    {
+      "name": "tabs_missing",
+      "value": "This item is no longer in the library."
+    },
+    {
+      "name": "tabs_locked",
+      "value": "This item is encrypted. Unlock to open it."
+    },
+    {
+      "name": "tabs_unlock",
+      "value": "Unlock"
+    }
+  ]
+}
