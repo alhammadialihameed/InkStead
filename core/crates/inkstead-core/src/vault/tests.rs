@@ -725,3 +725,213 @@ fn a_notebook_reaches_another_device_sealed() {
     assert!(dir.join(format!("{page}.inkj.age")).is_file());
     assert!(plain_files(&dir).is_empty(), "{:?}", plain_files(&dir));
 }
+
+#[test]
+fn a_locked_notebook_asks_each_time_it_opens() {
+    let (d, id, _) = with_notebook();
+    let path = "Private/Lab.ink";
+    // Locking needs a password, an unlocked library and a notebook.
+    assert!(matches!(
+        d.lib.lock_notebook(path),
+        Err(Error::InvalidArgument(_))
+    ));
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    assert!(matches!(
+        d.lib.lock_notebook("Private"),
+        Err(Error::InvalidArgument(_))
+    ));
+    d.lib.lock_encryption().unwrap();
+    assert!(matches!(d.lib.lock_notebook(path), Err(Error::Locked)));
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+
+    let item = d.lib.lock_notebook(path).unwrap();
+    assert!(item.locked && item.encrypted);
+    assert!(!readable_anywhere(d.root(), INK_SECRET));
+    let status = d.lib.encryption_status().unwrap();
+    assert_eq!(status.locked_notebooks, [path]);
+    assert_eq!(status.encrypted_notebooks, [path]);
+    // The one who locked it may go on using it.
+    assert_eq!(d.lib.notebook_access(path).unwrap(), NotebookAccess::Open);
+    assert!(d.lib.open_notebook(&id).is_ok());
+
+    // "Lock now" closes it while the other encrypted notes stay open.
+    d.lib.lock_notebooks().unwrap();
+    assert!(d.lib.encryption_status().unwrap().unlocked);
+    assert_eq!(
+        d.lib.notebook_access(path).unwrap(),
+        NotebookAccess::Authenticate
+    );
+    assert!(matches!(d.lib.open_notebook(&id), Err(Error::Locked)));
+    assert!(matches!(
+        d.lib.open_notebook_shared(&id),
+        Err(Error::Locked)
+    ));
+    d.lib.grant_notebook(path).unwrap();
+    assert!(
+        d.lib
+            .open_notebook(&id)
+            .unwrap()
+            .title()
+            .contains(INK_SECRET)
+    );
+
+    // Unlocking the library doesn't open it by itself.
+    d.lib.lock_encryption().unwrap();
+    assert_eq!(d.lib.notebook_access(path).unwrap(), NotebookAccess::Unlock);
+    assert!(matches!(d.lib.grant_notebook(path), Err(Error::Locked)));
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        d.lib.notebook_access(path).unwrap(),
+        NotebookAccess::Authenticate
+    );
+    let listed = d
+        .lib
+        .list_folder("Private", crate::SortOrder::default())
+        .unwrap();
+    assert!(listed[0].locked);
+}
+
+#[test]
+fn other_items_open_as_before() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let note = d.lib.encrypt_item("Private/Diary.md").unwrap();
+    d.lib.create_notebook_in("Private", "Plain").unwrap();
+    let access = |p: &str| d.lib.notebook_access(p).unwrap();
+    assert_eq!(access(&note.path), NotebookAccess::Open);
+    assert_eq!(access("Private/Plain.ink"), NotebookAccess::Open);
+    d.lib.lock_encryption().unwrap();
+    assert_eq!(access(&note.path), NotebookAccess::Unlock);
+    assert_eq!(access("Private/Plain.ink"), NotebookAccess::Open);
+    // Granting a notebook that isn't locked does nothing.
+    d.lib.grant_notebook("Private/Plain.ink").unwrap();
+}
+
+#[test]
+fn an_unused_locked_notebook_locks_again() {
+    let (d, id, _) = with_notebook();
+    let path = "Private/Lab.ink";
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.set_encryption_auto_lock(15).unwrap();
+    d.lib.lock_notebook(path).unwrap();
+    assert!(!d.lib.lock_encryption_if_idle(false).unwrap());
+    assert_eq!(d.lib.notebook_access(path).unwrap(), NotebookAccess::Open);
+    d.lib
+        .log()
+        .vault()
+        .backdate_grants(Duration::from_secs(16 * 60));
+    // The library itself was used just now, so only the notebook locks.
+    assert!(!d.lib.lock_encryption_if_idle(false).unwrap());
+    assert!(d.lib.encryption_status().unwrap().unlocked);
+    assert_eq!(
+        d.lib.notebook_access(path).unwrap(),
+        NotebookAccess::Authenticate
+    );
+    assert!(matches!(d.lib.open_notebook(&id), Err(Error::Locked)));
+}
+
+#[test]
+fn an_open_locked_notebook_is_saved_and_closed_when_it_locks() {
+    let (d, id, _) = with_notebook();
+    let path = "Private/Lab.ink";
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_notebook(path).unwrap();
+    let book = d.lib.open_notebook_shared(&id).unwrap();
+    let page = book
+        .lock()
+        .unwrap()
+        .add_page(crate::PaperSize::A4, crate::Orientation::Portrait)
+        .unwrap();
+    d.lib.lock_notebooks().unwrap();
+    assert!(d.lib.open_notebook_if_live(&id).is_none());
+    let dir = d.root().join(path);
+    assert!(dir.join(format!("{page}.inkj.age")).is_file());
+    assert!(plain_files(&dir).is_empty());
+}
+
+#[test]
+fn removing_the_lock_needs_the_check_and_brings_plain_files_back() {
+    let (d, id, _) = with_notebook();
+    let path = "Private/Lab.ink";
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_notebook(path).unwrap();
+    d.lib.lock_notebooks().unwrap();
+    assert!(matches!(
+        d.lib.remove_notebook_lock(path),
+        Err(Error::Locked)
+    ));
+    assert!(matches!(d.lib.decrypt_item(path), Err(Error::Locked)));
+    d.lib.grant_notebook(path).unwrap();
+    let item = d.lib.remove_notebook_lock(path).unwrap();
+    assert!(!item.locked && !item.encrypted);
+    assert!(d.root().join(path).join("book.json").is_file());
+    let status = d.lib.encryption_status().unwrap();
+    assert!(status.locked_notebooks.is_empty());
+    d.lib.lock_encryption().unwrap();
+    assert!(d.lib.open_notebook(&id).is_ok());
+}
+
+#[test]
+fn decrypting_a_folder_leaves_a_locked_notebook_locked() {
+    let (d, _, _) = with_notebook();
+    d.lib.create_notebook_in("Private", "Sketches").unwrap();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private").unwrap();
+    d.lib.lock_notebook("Private/Lab.ink").unwrap();
+    d.lib.decrypt_item("Private").unwrap();
+    assert!(d.root().join("Private/Sketches.ink/book.json").is_file());
+    assert!(d.root().join("Private/Lab.ink/book.json.age").is_file());
+    let item = d.lib.item("Private/Lab.ink").unwrap();
+    assert!(item.locked && item.encrypted);
+}
+
+#[test]
+fn the_lock_reaches_another_device() {
+    let (a, id, _) = with_notebook();
+    let b = Device::new();
+    sync(&a.lib, &b.lib);
+    a.lib.set_up_encryption(PASSWORD, false).unwrap();
+    a.lib.lock_notebook("Private/Lab.ink").unwrap();
+    sync(&a.lib, &b.lib);
+    let path = "Private/Lab.ink";
+    assert!(b.lib.item(path).unwrap().locked);
+    assert!(b.root().join("Private/Lab.ink/book.json.age").is_file());
+    assert_eq!(b.lib.notebook_access(path).unwrap(), NotebookAccess::Unlock);
+    b.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        b.lib.notebook_access(path).unwrap(),
+        NotebookAccess::Authenticate
+    );
+    assert!(matches!(b.lib.open_notebook(&id), Err(Error::Locked)));
+    b.lib.grant_notebook(path).unwrap();
+    assert!(
+        b.lib
+            .open_notebook(&id)
+            .unwrap()
+            .title()
+            .contains(INK_SECRET)
+    );
+}
+
+#[test]
+fn search_and_the_quick_switcher_never_see_inside_a_locked_notebook() {
+    let (d, id, _) = with_notebook();
+    let cache = tempfile::tempdir().unwrap();
+    d.lib.attach_index(cache.path()).unwrap();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.lock_notebook("Private/Lab.ink").unwrap();
+    // Opened and changed, its text still stays out of the index.
+    let book = d.lib.open_notebook(&id).unwrap();
+    book.set_title(&format!("Lab {INK_SECRET} again"));
+    book.save().unwrap();
+    drop(book);
+    d.lib.reindex().unwrap();
+    assert!(d.lib.search("Quartz", 10).unwrap().is_empty());
+    assert!(d.lib.search("meridian", 10).unwrap().is_empty());
+    let hits = d.lib.quick_switch("Lab", 10).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert!(hits[0].locked && hits[0].encrypted);
+    assert!(!readable_anywhere(cache.path(), INK_SECRET));
+    assert!(!readable_anywhere(d._data.path(), INK_SECRET));
+    assert!(d.lib.notebook_cover("Private/Lab.ink", 200).is_none());
+}

@@ -801,6 +801,7 @@ impl Library {
     /// [`Library::open_notebook_shared`], which updates from other devices
     /// reach.
     pub fn open_notebook(&self, id: &NotebookId) -> Result<Notebook> {
+        self.check_notebook_open(id)?;
         let mut book = Notebook::open(Arc::clone(&self.log), self.notebook_dir(id)?)?;
         book.recorder = Some(self.recorder.clone());
         book.history = Some(Arc::clone(&self.history));
@@ -810,6 +811,7 @@ impl Library {
     /// Opens a notebook by id, sharing one instance while it is open.
     /// Updates from other devices are applied to it.
     pub fn open_notebook_shared(&self, id: &NotebookId) -> Result<Arc<Mutex<Notebook>>> {
+        self.check_notebook_open(id)?;
         if let Some(book) = self.open_notebook_if_live(id) {
             return Ok(book);
         }

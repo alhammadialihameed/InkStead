@@ -87,6 +87,8 @@ export class StubVault {
   private lastUseMs: number = 0;
   /** Stands for the core's identity: made at set-up, kept when the password changes. */
   private identity: string = '';
+  /** M9: locked notebooks opened since the last lock. */
+  private grants: Set<string> = new Set<string>();
 
   constructor(tree: StubTree, notify: () => void) {
     this.tree = tree;
@@ -109,7 +111,8 @@ export class StubVault {
       hasRecoveryCode: this.recovery.length > 0,
       autoLockMinutes: this.autoLock,
       encryptedNotes: notes.sort(),
-      encryptedFolders: folders.sort()
+      encryptedFolders: folders.sort(),
+      lockedNotebooks: this.lockedPaths()
     };
     return s;
   }
@@ -199,6 +202,76 @@ export class StubVault {
   lock(): void {
     if (this.unlocked) {
       this.unlocked = false;
+      this.grants.clear();
+      this.notify();
+    }
+  }
+
+  // M9: locked notebooks (PAG-25), with the core's rules.
+
+  lockedPaths(): string[] {
+    const out: string[] = [];
+    for (const n of this.tree.under('')) {
+      if (n.kind === 'notebook' && n.locked) {
+        out.push(n.path);
+      }
+    }
+    return out.sort();
+  }
+
+  access(path: string): 'open' | 'authenticate' | 'unlock' {
+    if (!this.tree.has(path) || !this.tree.get(path).encrypted) {
+      return 'open';
+    }
+    if (!this.unlocked) {
+      return 'unlock';
+    }
+    const node = this.tree.get(path);
+    return node.locked && !this.grants.has(path) ? 'authenticate' : 'open';
+  }
+
+  grant(path: string): void {
+    const node = this.tree.get(path);
+    if (!node.locked) {
+      return;
+    }
+    this.requireUnlocked();
+    this.grants.add(path);
+  }
+
+  lockNotebook(path: string): Promise<LibraryItem> {
+    const node = this.tree.get(path);
+    if (node.kind !== 'notebook') {
+      return refuse<LibraryItem>(`invalid argument: ${path} is not a notebook`);
+    }
+    if (!this.setUp) {
+      return refuse<LibraryItem>('invalid argument: encryption is not set up');
+    }
+    if (!this.unlocked) {
+      return refuse<LibraryItem>(STUB_LOCKED);
+    }
+    node.encrypted = true;
+    node.locked = true;
+    this.grants.add(path);
+    this.notify();
+    return later<LibraryItem>(this.tree.toItem(node));
+  }
+
+  removeLock(path: string): Promise<LibraryItem> {
+    const node = this.tree.get(path);
+    if (node.locked && (!this.unlocked || !this.grants.has(path))) {
+      return refuse<LibraryItem>(STUB_LOCKED);
+    }
+    node.locked = false;
+    node.encrypted = false;
+    this.grants.delete(path);
+    this.notify();
+    return later<LibraryItem>(this.tree.toItem(node));
+  }
+
+  lockAll(): void {
+    if (this.grants.size > 0) {
+      this.grants.clear();
       this.notify();
     }
   }
@@ -236,6 +309,10 @@ export class StubVault {
       return refuse<LibraryItem>(STUB_LOCKED);
     }
     const node = this.tree.get(path);
+    if (node.locked) {
+      // A locked notebook loses its lock with its encryption, and only when it is open.
+      return this.removeLock(path);
+    }
     this.setFlag(node, false);
     this.lastUseMs = Date.now();
     return later<LibraryItem>(this.tree.toItem(node));
@@ -245,6 +322,9 @@ export class StubVault {
   opening(node: StubNode): void {
     if (node.encrypted) {
       this.requireUnlocked();
+      if (node.locked && !this.grants.has(node.path)) {
+        throw new Error(STUB_LOCKED);
+      }
       this.lastUseMs = Date.now();
     }
   }
@@ -264,7 +344,8 @@ export class StubVault {
 
   private setFlag(node: StubNode, on: boolean): void {
     for (const n of this.tree.under(node.path)) {
-      if (n.kind === 'note' || n.kind === 'folder' || n.kind === 'notebook') {
+      // A locked notebook in a folder keeps its own lock and encryption.
+      if ((n.kind === 'note' || n.kind === 'folder' || n.kind === 'notebook') && (on || !n.locked)) {
         n.encrypted = on;
       }
     }

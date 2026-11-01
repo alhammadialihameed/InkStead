@@ -748,3 +748,26 @@ in `common/Breakpoints.ets` (`isPhone`, `toolbarPosition`, `trayTools`).
 - Tests: the Looks suite (LooksModel and StubLooks).
 - Not checked on a device yet: the symbols' look, the sheets in light and dark, Arabic and Dutch,
   the photo picker, and covers drawn by the real core.
+
+## App lock and locked notebooks (M9)
+
+See `docs/formats/app-lock.md`. `encryption/AppLockModel.ets` (pure, tested) holds the setting and
+the rules (`PlainAppLockRules`; `CoreBridge.appLockRules` uses the core's when it has them), the menu
+entry and the tab check. `encryption/AppLockCenter.ets` keeps the setting in preferences
+(`inkstead-privacy`), the locked state, the system check (User Authentication Kit with PIN, face and
+fingerprint at ATL1), the window's privacy mode and the locked notebook calls;
+`encryption/AppLockView.ets` the lock screen and Settings › App lock.
+
+- App lock: `EntryAbility` starts it and passes the background and foreground; Index lays the lock
+  screen over everything and closes its own sheets when it locks. `setWindowPrivacyMode(true)` while
+  the lock is on or a locked notebook is open.
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
+  More menu; Index and TabPane ask `notebookAccess` before opening, and a tab whose lock came back
+  closes (or shows Unlock when it is restored). The stub (`core/StubEncryption.ets`) follows the
+  core's rules.
+- Strings: `resources/{base,nl,ar}/element/string_applock.json`.
+- Tests: the AppLockModel and StubLockedNotebooks suites.
+- Builds and passes the hypium tests; not run on a device yet (the phone and tablet emulator images
+  are China-only). Not checked: the system prompt and the privacy mode in the task view. Quick capture
+  while locked is not offered yet: a capture opens under the lock screen and shows after unlocking,
+  whatever the switch says.

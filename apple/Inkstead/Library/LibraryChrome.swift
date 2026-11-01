@@ -46,6 +46,12 @@ private struct LibraryChrome: ViewModifier {
         }
     }
 
+    /// A tab shows a locked notebook (PAG-25).
+    private var lockedTabOpen: Bool {
+        let locked = store.encryption.lockedNotebooks
+        return store.presented != nil && workspace.tabs.contains { locked.contains($0.path) }
+    }
+
     private var fileURL: Binding<URL?> {
         Binding(
             get: {
@@ -63,6 +69,7 @@ private struct LibraryChrome: ViewModifier {
             .environment(store)
             .task {
                 store.load()
+                AppLockController.shared.store = store
                 BackupScheduler.shared.store = store
                 BackupScheduler.shared.runIfDue()
             }
@@ -102,6 +109,10 @@ private struct LibraryChrome: ViewModifier {
             }
             .onChange(of: store.isLoaded, initial: true) { _, loaded in
                 restoreWorkspace(loaded: loaded)
+            }
+            // M9: the app switcher shows a blank screen while a locked notebook is open.
+            .onChange(of: lockedTabOpen, initial: true) { _, open in
+                AppLockController.shared.lockedNotebookOpen = open
             }
             .onChange(of: store.lastMove) { _, move in
                 if let move { workspace.moved(from: move.from, to: move.to) }

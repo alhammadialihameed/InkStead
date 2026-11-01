@@ -83,6 +83,7 @@ import { AudioRecorder } from '../audio/AudioRecorder';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { RecordingCapsule } from '../audio/RecordingCapsule';
 import { AudioPanel } from '../audio/AudioPanel';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import {
   audioTimeLink,
   DEFAULT_BITRATE,
@@ -1197,6 +1198,15 @@ export struct NotebookEditor {
           this.historySheet = true;
         })
         .id('versionHistory')
+      // M9: "Lock now" in a locked notebook (PAG-25); it closes and asks again next time.
+      if (AppLockCenter.lockedPaths().indexOf(this.notebookPath) >= 0) {
+        MenuItem({ content: $r('app.string.applock_lock_now') })
+          .onClick(() => {
+            this.controller?.saveNow();
+            AppLockCenter.lockNow();
+          })
+          .id('lockNow')
+      }
       MenuItem({ content: $r('app.string.change_paper') })
         .onClick(() => this.openChangePaper(this.currentPageId()))
       MenuItem({ content: $r('app.string.duplicate_page') })

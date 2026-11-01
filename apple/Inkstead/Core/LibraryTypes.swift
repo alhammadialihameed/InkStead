@@ -37,6 +37,9 @@ struct LibraryEntry: Identifiable, Hashable {
     var cover: String?
     /// M9: pinned to the top of its folder and to Pinned.
     var pinned = false
+    /// M9: a locked notebook (PAG-25), encrypted too. Opening it asks for
+    /// Face ID or the passcode; see `LibraryStore.open`.
+    var locked = false
 
     var id: String { path }
     var modified: Date { Date(timeIntervalSince1970: Double(modifiedMs) / 1000) }

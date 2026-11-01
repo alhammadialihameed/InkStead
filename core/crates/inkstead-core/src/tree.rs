@@ -94,6 +94,9 @@ pub struct LibraryItem {
     pub cover: Option<String>,
     /// M9: pinned to the top of its folder and to the home screen.
     pub pinned: bool,
+    /// M9: a locked notebook (PAG-25); always `encrypted` too. Ask
+    /// `Library::notebook_access` before opening it.
+    pub locked: bool,
 }
 
 /// A note's name without `.md` or `.md.age`.
@@ -340,6 +343,7 @@ impl Library {
             symbol: None,
             cover: None,
             pinned: false,
+            locked: false,
         };
         self.fill_looks(&mut item);
         match kind {
@@ -370,6 +374,10 @@ impl Library {
                         .and_then(|id| self.tree().entry(id).and_then(|e| e.notebook.clone()));
                 }
                 item.encrypted = crate::vault::files::folder_is_sealed(abs);
+                item.locked = item
+                    .notebook_id
+                    .as_deref()
+                    .is_some_and(|nb| self.log().vault().is_locked_book(nb));
                 item.size = dir_size(abs);
                 let mut newest = 0;
                 for entry in fs::read_dir(abs).at(abs)?.filter_map(|e| e.ok()) {

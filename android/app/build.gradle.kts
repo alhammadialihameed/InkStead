@@ -262,6 +262,19 @@ val hasLooksBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
+ * True when the bindings also carry the M9 app lock rules and locked notebooks (UI-26, PAG-25).
+ * NativeAppLock then compiles; without it the app lock uses PlainAppLockRules and the app offers
+ * no locked notebooks (AppLockBridge.support is null).
+ */
+val hasAppLockBindings: Boolean = hasEncryptionBindings && providers
+    .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
+    .asText.orNull?.let { bindings ->
+        listOf("appLockParse", "appLockLocksOnReturn", "notebookAccess", "grantNotebook", "lockNotebook", "removeNotebookLock", "lockNotebooks").all { name ->
+            bindings.contains(Regex("fun `?$name`?\\("))
+        }
+    } == true
+
+/**
  * The render service for math and diagrams (tools/render-service: render.html, render.js and the
  * vendored KaTeX and Mermaid from tools/fetch-render-assets.sh), copied into the app's assets
  * under render-service/. Nothing is fetched at run time.
@@ -378,6 +391,8 @@ android {
             } else if (hasCoreBindings) {
                 kotlin.directories += "src/nativenolooks/kotlin"
             }
+            // NativeAppLock adapts the M9 app lock and locked notebooks (AppLockBridge loads it by name).
+            if (hasAppLockBindings) kotlin.directories += "src/nativeapplock/kotlin"
             // The render service (see copyRenderAssets).
             assets.directories += renderAssets.get().asFile.path
         }

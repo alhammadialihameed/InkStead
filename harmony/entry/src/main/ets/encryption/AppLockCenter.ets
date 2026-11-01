@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { common } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { preferences } from '@kit.ArkData';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { userAuth } from '@kit.UserAuthenticationKit';
+import { window } from '@kit.ArkUI';
+import { AppLock, InkLibrary, LibraryItem } from 'libinkstead_ohos.so';
+import { appLibrary, appLockRules, errorText, isLibraryOpen, libraryHasLocks } from '../core/CoreBridge';
+import { normItem } from '../core/LibraryApi';
+import {
+  accessOf,
+  APP_LOCK_KEY,
+  APP_LOCK_SETTING_KEY,
+  APP_LOCK_STATE_KEY,
+  AppLockRules,
+  defaultAppLock,
+  NotebookAccess
+} from './AppLockModel';
+import { EncryptionCenter } from './EncryptionCenter';
+
+// The app's side of the app lock (UI-26) and locked notebooks (PAG-25) of M9: the setting on this
+// device, whether the app is locked, the system's check (User Authentication Kit: face or
+// fingerprint, with the lock screen PIN as the way back), the task view's privacy mode, and the
+// calls on locked notebooks. Inkstead keeps no secret for the check.
+
+const PREFS = 'inkstead-privacy';
+const TYPES: userAuth.UserAuthType[] = [userAuth.UserAuthType.PIN, userAuth.UserAuthType.FACE,
+  userAuth.UserAuthType.FINGERPRINT];
+
+function bump(key: string): void {
+  AppStorage.setOrCreate<number>(key, (AppStorage.get<number>(key) ?? 0) + 1);
+}
+
+class CheckCallback implements userAuth.IAuthCallback {
+  private done: (ok: boolean) => void;
+
+  constructor(done: (ok: boolean) => void) {
+    this.done = done;
+  }
+
+  onResult(result: userAuth.UserAuthResult): void {
+    this.done(result.result === userAuth.UserAuthResultCode.SUCCESS);
+  }
+}
+
+export class AppLockCenter {
+  private static context: common.UIAbilityContext | undefined = undefined;
+  private static prefs: preferences.Preferences | undefined = undefined;
+  private static rules: AppLockRules = appLockRules();
+  private static setting: AppLock = defaultAppLock();
+  private static locked: boolean = false;
+  private static leftAtMs: number | null = null;
+  private static checking: boolean = false;
+  private static win: window.Window | undefined = undefined;
+  private static privacy: boolean = false;
+  /** Set by Index: a tab shows a locked notebook. */
+  private static lockedNotebookOpen: boolean = false;
+
+  /** At start: read the setting; with the lock on, the app starts locked. */
+  static start(context: common.UIAbilityContext): void {
+    AppLockCenter.context = context;
+    AppLockCenter.rules = appLockRules();
+    try {
+      AppLockCenter.prefs = preferences.getPreferencesSync(context, { name: PREFS });
+      const stored = AppLockCenter.prefs.getSync(APP_LOCK_KEY, '') as string;
+      AppLockCenter.setting = AppLockCenter.rules.parse(stored.length > 0 ? stored : null);
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
+    }
+    AppLockCenter.locked = AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now());
+    bump(APP_LOCK_STATE_KEY);
+  }
+
+  static setWindow(win: window.Window): void {
+    AppLockCenter.win = win;
+    AppLockCenter.updatePrivacy();
+  }
+
+  static value(): AppLock {
+    return AppLockCenter.setting;
+  }
+
+  static isLocked(): boolean {
+    return AppLockCenter.locked;
+  }
+
+  static capturesWhileLocked(): boolean {
+    return AppLockCenter.rules.capturesWhileLocked(AppLockCenter.setting);
+  }
+
+  static save(next: AppLock): void {
+    AppLockCenter.setting = AppLockCenter.rules.parse(AppLockCenter.rules.json(next));
+    try {
+      AppLockCenter.prefs?.putSync(APP_LOCK_KEY, AppLockCenter.rules.json(AppLockCenter.setting));
+      AppLockCenter.prefs?.flush();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: saving the setting failed: %{public}s', errorText(e));
+    }
+    AppLockCenter.updatePrivacy();
+    bump(APP_LOCK_SETTING_KEY);
+  }
+
+  /** Turns the lock on after one check, so nobody locks themselves out. */
+  static async turnOn(reason: string): Promise<boolean> {
+    if (!AppLockCenter.available() || !(await AppLockCenter.check(reason))) {
+      return false;
+    }
+    const next: AppLock = {
+      on: true,
+      afterMinutes: AppLockCenter.setting.afterMinutes,
+      quickCapture: AppLockCenter.setting.quickCapture
+    };
+    AppLockCenter.save(next);
+    return true;
+  }
+
+  // Coming and going (EntryAbility)
+
+  static onBackground(): void {
+    AppLockCenter.leftAtMs = Date.now();
+  }
+
+  static onForeground(): void {
+    const left = AppLockCenter.leftAtMs;
+    AppLockCenter.leftAtMs = null;
+    if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now())) {
+      AppLockCenter.locked = true;
+      bump(APP_LOCK_STATE_KEY);
+    }
+  }
+
+  static setLockedNotebookOpen(open: boolean): void {
+    if (open !== AppLockCenter.lockedNotebookOpen) {
+      AppLockCenter.lockedNotebookOpen = open;
+      AppLockCenter.updatePrivacy();
+    }
+  }
+
+  /** The task view shows nothing of Inkstead while the lock is on or a locked notebook is open. */
+  private static updatePrivacy(): void {
+    const hide = AppLockCenter.rules.hidesInAppSwitcher(AppLockCenter.setting, AppLockCenter.lockedNotebookOpen);
+    if (AppLockCenter.win === undefined || hide === AppLockCenter.privacy) {
+      return;
+    }
+    AppLockCenter.privacy = hide;
+    AppLockCenter.win.setWindowPrivacyMode(hide).catch((err: BusinessError) => {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: privacy mode failed: %{public}d', err.code);
+    });
+  }
+
+  /** The lock screen's button, and the prompt when it shows. */
+  static async unlock(reason: string): Promise<void> {
+    if (!AppLockCenter.locked || AppLockCenter.checking) {
+      return;
+    }
+    AppLockCenter.checking = true;
+    try {
+      if (await AppLockCenter.check(reason)) {
+        AppLockCenter.locked = false;
+        bump(APP_LOCK_STATE_KEY);
+      }
+    } finally {
+      AppLockCenter.checking = false;
+    }
+  }
+
+  // The system's check
+
+  /** A lock screen PIN is set; without one there is nothing to check against. */
+  static available(): boolean {
+    try {
+      userAuth.getAvailableStatus(userAuth.UserAuthType.PIN, userAuth.AuthTrustLevel.ATL1);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** The face, fingerprint or PIN, as the system asks for it; true when the person passed. */
+  static check(title: string): Promise<boolean> {
+    return new Promise<boolean>((resolve: (ok: boolean) => void) => {
+      try {
+        const challenge = new Uint8Array(16);
+        for (let i = 0; i < challenge.length; i++) {
+          challenge[i] = Math.floor(Math.random() * 256);
+        }
+        const param: userAuth.AuthParam = {
+          challenge: challenge,
+          authType: TYPES,
+          authTrustLevel: userAuth.AuthTrustLevel.ATL1
+        };
+        const widget: userAuth.WidgetParam = { title: title };
+        const instance = userAuth.getUserAuthInstance(param, widget);
+        instance.on('result', new CheckCallback((ok: boolean) => {
+          try {
+            instance.off('result');
+          } catch (e) {
+            // Already off.
+          }
+          resolve(ok);
+        }));
+        instance.start();
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
+        resolve(false);
+      }
+    });
+  }
+
+  // Locked notebooks
+
+  /** The library when it has locked notebooks (a native core from M9 on, or the stub). */
+  static lib(): InkLibrary | undefined {
+    const context = AppLockCenter.context;
+    if (context === undefined || !isLibraryOpen()) {
+      return undefined;
+    }
+    const lib = appLibrary(context);
+    return libraryHasLocks(lib) ? lib : undefined;
+  }
+
+  static access(path: string): NotebookAccess {
+    const lib = AppLockCenter.lib();
+    if (lib === undefined) {
+      return 'open';
+    }
+    try {
+      return accessOf(lib.notebookAccess(path));
+    } catch (e) {
+      return 'open';
+    }
+  }
+
+  /** Item paths of the locked notebooks. */
+  static lockedPaths(): string[] {
+    const lib = AppLockCenter.lib();
+    if (lib === undefined) {
+      return [];
+    }
+    try {
+      return lib.encryptionStatus().lockedNotebooks ?? [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /**
+   * Before opening `item`: true when it opens now. A locked notebook asks for the face, finger or
+   * PIN (then opens through `open`), or for the password while the library is locked.
+   */
+  static openLocked(item: LibraryItem, reason: string, open: () => void): boolean {
+    if (item.locked !== true) {
+      return true;
+    }
+    switch (AppLockCenter.access(item.path)) {
+      case 'open':
+        return true;
+      case 'unlock':
+        EncryptionCenter.ask('unlock', 'encrypt', () => {
+          AppLockCenter.grant(item.path);
+          open();
+        });
+        return false;
+      default:
+        AppLockCenter.check(reason).then((ok: boolean) => {
+          if (ok && AppLockCenter.grant(item.path)) {
+            open();
+          }
+        });
+        return false;
+    }
+  }
+
+  static grant(path: string): boolean {
+    try {
+      AppLockCenter.lib()?.grantNotebook(path);
+      return true;
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: grant failed: %{public}s', errorText(e));
+      return false;
+    }
+  }
+
+  static async lockNotebook(path: string): Promise<LibraryItem> {
+    const lib = AppLockCenter.lib();
+    if (lib === undefined) {
+      throw new Error('This build of the core has no locked notebooks.');
+    }
+    try {
+      return normItem(await lib.lockNotebook(path));
+    } finally {
+      EncryptionCenter.onChange();
+    }
+  }
+
+  static async removeLock(path: string): Promise<LibraryItem> {
+    const lib = AppLockCenter.lib();
+    if (lib === undefined) {
+      throw new Error('This build of the core has no locked notebooks.');
+    }
+    try {
+      return normItem(await lib.removeNotebookLock(path));
+    } finally {
+      EncryptionCenter.onChange();
+    }
+  }
+
+  /** "Lock now" in a locked notebook. */
+  static lockNow(): void {
+    AppLockCenter.lib()?.lockNotebooks();
+    EncryptionCenter.onChange();
+  }
+}

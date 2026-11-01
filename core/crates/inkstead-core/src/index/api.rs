@@ -591,7 +591,8 @@ impl Library {
         Ok(scored
             .into_iter()
             .take(limit as usize)
-            .map(|(_, e)| e.row.to_item())
+            // The item from disk knows an encrypted or locked notebook.
+            .map(|(_, e)| self.item(&e.row.path).unwrap_or_else(|_| e.row.to_item()))
             .collect())
     }
 

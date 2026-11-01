@@ -17,6 +17,9 @@ final class StubEncryptionState: @unchecked Sendable {
     private(set) var autoLock = 5
     private(set) var paths: Set<String> = []
     private(set) var folders: Set<String> = []
+    /// M9: locked notebooks by path, and those opened since the last lock.
+    private(set) var lockedBooks: Set<String> = []
+    private(set) var grants: Set<String> = []
 
     func with<T>(_ body: (StubEncryptionState) throws -> T) rethrows -> T {
         lock.lock()
@@ -26,6 +29,15 @@ final class StubEncryptionState: @unchecked Sendable {
 
     func isEncrypted(_ path: String) -> Bool {
         with { $0.paths.contains(path) || $0.folders.contains(path) }
+    }
+
+    func isLockedNotebook(_ path: String) -> Bool {
+        with { $0.lockedBooks.contains(path) }
+    }
+
+    /// A locked notebook that may not open now.
+    func isClosedNotebook(_ path: String) -> Bool {
+        with { $0.lockedBooks.contains(path) && (!$0.unlocked || !$0.grants.contains(path)) }
     }
 
     func isLockedNote(_ path: String) -> Bool {
@@ -38,7 +50,15 @@ final class StubEncryptionState: @unchecked Sendable {
         unlocked = true
     }
 
-    fileprivate func set(unlocked: Bool) { self.unlocked = unlocked }
+    fileprivate func set(unlocked: Bool) {
+        self.unlocked = unlocked
+        if !unlocked { grants = [] }
+    }
+    fileprivate func setLocked(_ path: String, _ on: Bool) {
+        if on { lockedBooks.insert(path) } else { lockedBooks.remove(path) }
+    }
+    fileprivate func grant(_ path: String) { grants.insert(path) }
+    fileprivate func revokeAll() { grants = [] }
     fileprivate func set(password: String) { self.password = password }
     fileprivate func set(recoveryCode: String?) { self.recoveryCode = recoveryCode }
     fileprivate func set(autoLock: Int) { self.autoLock = autoLock }
@@ -59,6 +79,8 @@ final class StubEncryptionState: @unchecked Sendable {
             state.autoLock = 5
             state.paths = []
             state.folders = []
+            state.lockedBooks = []
+            state.grants = []
         }
     }
 }
@@ -89,7 +111,8 @@ extension StubLibraryBackend {
         state.with { s in
             EncryptionInfo(
                 isSetUp: s.password != nil, isUnlocked: s.unlocked, hasRecoveryCode: s.recoveryCode != nil,
-                autoLockMinutes: s.autoLock, encryptedNotes: s.paths.sorted(), encryptedFolders: s.folders.sorted()
+                autoLockMinutes: s.autoLock, encryptedNotes: s.paths.sorted(), encryptedFolders: s.folders.sorted(),
+                lockedNotebooks: s.lockedBooks.sorted()
             )
         }
     }
@@ -201,11 +224,61 @@ extension StubLibraryBackend {
     func decrypt(_ path: String) throws -> LibraryEntry {
         try state.with { s in
             guard s.unlocked else { throw StubEncryptionError.locked }
+            if s.lockedBooks.contains(path) {
+                guard s.grants.contains(path) else { throw StubEncryptionError.locked }
+                s.setLocked(path, false)
+            }
             s.mark(path, folder: true, on: false)
             s.mark(path, folder: false, on: false)
             for p in s.paths where p.hasPrefix(path + "/") { s.mark(p, folder: false, on: false) }
         }
         events.post(LibraryEvent(kind: .tree, path: nil))
         return try item(path)
+    }
+}
+
+// MARK: Locked notebooks (M9)
+
+extension StubLibraryBackend {
+    private var lockState: StubEncryptionState { .shared }
+
+    func notebookAccess(_ path: String) -> NotebookAccessKind {
+        lockState.with { s in
+            guard s.paths.contains(path) else { return .open }
+            if !s.unlocked { return .unlock }
+            return s.lockedBooks.contains(path) && !s.grants.contains(path) ? .authenticate : .open
+        }
+    }
+
+    func grantNotebook(_ path: String) throws {
+        try lockState.with { s in
+            guard s.lockedBooks.contains(path) else { return }
+            guard s.unlocked else { throw StubEncryptionError.locked }
+            s.grant(path)
+        }
+    }
+
+    func lockNotebook(_ path: String) throws -> LibraryEntry {
+        let entry = try item(path)
+        guard entry.kind == .notebook else { throw StubError.notFound(path) }
+        try lockState.with { s in
+            guard s.password != nil, s.unlocked else { throw StubEncryptionError.locked }
+            s.mark(path, folder: false, on: true)
+            s.setLocked(path, true)
+            s.grant(path)
+        }
+        events.post(LibraryEvent(kind: .tree, path: nil))
+        events.post(LibraryEvent(kind: .settings, path: "encryption"))
+        return try item(path)
+    }
+
+    func removeNotebookLock(_ path: String) throws -> LibraryEntry {
+        guard lockState.isLockedNotebook(path) else { return try item(path) }
+        return try decrypt(path)
+    }
+
+    func lockNotebooks() throws {
+        lockState.with { $0.revokeAll() }
+        events.post(LibraryEvent(kind: .settings, path: "encryption"))
     }
 }

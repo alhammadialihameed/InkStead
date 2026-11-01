@@ -167,7 +167,8 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         }
         // M8: Encrypt… and Remove encryption on Markdown notes, notebooks and folders (SYN-23).
         val encryption = LocalEncryption.current
-        when (EncryptionText.menuEntry(item, encryption != null && encryption.model.available)) {
+        val lockedNotebook = encryption != null && org.inkstead.app.encryption.LockedNotebookText.isLocked(item, encryption.model.status)
+        when (if (lockedNotebook) null else EncryptionText.menuEntry(item, encryption != null && encryption.model.available)) {
             EncryptionMenuEntry.Encrypt -> DropdownMenuItem(
                 text = { Text(stringResource(R.string.enc_encrypt_action)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
@@ -179,6 +180,25 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
                 leadingIcon = { Icon(painterResource(R.drawable.ic_cv_unlock), contentDescription = null) },
                 onClick = { onDismiss(); encryption?.decrypt(item) },
                 modifier = Modifier.testTag("menuDecrypt"),
+            )
+            null -> Unit
+        }
+        // M9: Lock notebook and Remove lock (PAG-25).
+        val lockEntry = encryption?.let {
+            org.inkstead.app.encryption.LockedNotebookText.menuEntry(item, it.model.status, it.model.locksAvailable)
+        }
+        when (lockEntry) {
+            org.inkstead.app.encryption.LockMenuEntry.Lock -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.applock_lock_notebook)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.lock(item) },
+                modifier = Modifier.testTag("menuLockNotebook"),
+            )
+            org.inkstead.app.encryption.LockMenuEntry.RemoveLock -> DropdownMenuItem(
+                text = { Text(stringResource(R.string.applock_remove_lock)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_cv_unlock), contentDescription = null) },
+                onClick = { onDismiss(); encryption?.removeLock(item) },
+                modifier = Modifier.testTag("menuRemoveLock"),
             )
             null -> Unit
         }

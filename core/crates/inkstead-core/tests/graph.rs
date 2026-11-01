@@ -350,3 +350,33 @@ fn the_graph_stays_quick_in_a_big_library() {
     assert!(g.truncated);
     assert!(g.hidden > 0);
 }
+
+#[test]
+fn a_locked_notebook_shows_its_name_only_until_it_opens() {
+    inkstead_core::set_work_factor_for_test(10);
+    let dir = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "Reading.md", "See [[Journal.ink]].\n");
+    let lib = Library::open_with(
+        root,
+        OpenOptions {
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    lib.create_notebook("Journal").unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    lib.lock_notebook("Journal.ink").unwrap();
+    lib.lock_notebooks().unwrap();
+    lib.reindex().unwrap();
+    let g = lib.local_graph("Reading.md", &depth(2)).unwrap();
+    assert_eq!(paths(&g), ["Reading.md", "Journal.ink"]);
+    assert!(g.nodes[1].encrypted && g.nodes[1].locked);
+    assert_eq!(g.nodes[1].title, "Journal");
+    lib.grant_notebook("Journal.ink").unwrap();
+    let g = lib.local_graph("Reading.md", &depth(2)).unwrap();
+    assert!(!g.nodes[1].locked);
+}

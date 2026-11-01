@@ -3544,6 +3544,29 @@
         }
       }
     },
+    "Open Inkstead to see today.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح Inkstead لرؤية اليوم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Inkstead to see today."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Inkstead om vandaag te zien."
+          }
+        }
+      }
+    },
     "Open as": {
       "extractionState": "manual",
       "localizations": {

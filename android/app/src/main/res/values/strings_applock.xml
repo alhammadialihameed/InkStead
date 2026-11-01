@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The app lock and locked notebooks (M9, UI-26 and PAG-25). -->
+<resources>
+    <string name="applock_title">App lock</string>
+    <string name="applock_toggle">Lock Inkstead</string>
+    <string name="applock_footer">Inkstead asks for your fingerprint, face or screen lock when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook.</string>
+    <string name="applock_no_screen_lock">Set a screen lock (PIN, pattern or password) for this tablet to use the app lock.</string>
+    <string name="applock_immediately">Immediately</string>
+    <string name="applock_after_footer">How long Inkstead may be away from the screen before it locks.</string>
+    <string name="applock_quick_capture">Quick capture while locked</string>
+    <string name="applock_quick_capture_footer">A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock.</string>
+    <string name="applock_locked_title">Inkstead is locked</string>
+    <string name="applock_locked_message">Unlock with your fingerprint, face or screen lock to see your notes.</string>
+    <string name="applock_check_app">Unlock Inkstead</string>
+    <string name="applock_check_turn_on">Turn on the app lock</string>
+    <string name="applock_check_open">Open locked notebook</string>
+    <string name="applock_check_remove">Remove the lock</string>
+    <string name="applock_lock_notebook">Lock notebook</string>
+    <string name="applock_remove_lock">Remove lock</string>
+    <string name="applock_lock">Lock</string>
+    <string name="applock_lock_confirm_title">Lock this notebook?</string>
+    <string name="applock_lock_confirm_text">It is encrypted, and opening it asks for your fingerprint, face or screen lock each time, also on your other devices. If you forget the password and have no recovery code, it can\'t be opened.</string>
+    <string name="applock_remove_confirm_title">Remove the lock?</string>
+    <string name="applock_remove_confirm_text">The notebook is stored as plain files again.</string>
+    <string name="applock_toast_locked">Notebook locked</string>
+    <string name="applock_toast_removed">Lock removed</string>
+    <string name="applock_locked_notebook">Locked notebook</string>
+</resources>

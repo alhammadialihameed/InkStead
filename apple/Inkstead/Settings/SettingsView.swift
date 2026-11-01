@@ -140,6 +140,17 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.encryption")
+                    NavigationLink {
+                        AppLockSettingsView()
+                    } label: {
+                        HStack {
+                            Label(EL.tr("App lock"), systemImage: "lock.iphone")
+                            Spacer()
+                            Text(verbatim: AppLockController.shared.value.on ? EL.tr("On") : EL.tr("Off"))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.appLock")
                 }
                 KnowledgeSettingsSection()
                 CanvasSettingsSection()

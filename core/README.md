@@ -613,3 +613,22 @@ An encrypted notebook shows no cover and refuses a new one; colors and pins work
 Tests: `tests/looks.rs` (one device, an encrypted notebook, and two devices sharing a cloud folder that change the same folder at once) and `folder_looks_and_pins_travel_over_the_lan` in `tests/lan.rs` (the sync engine between two devices, cover picture included).
 
 HarmonyOS: the same calls in camelCase; bytes are `Uint8Array`. See `crates/inkstead-ohos/index.d.ts`.
+
+## API added in M9 (app lock and locked notebooks)
+
+The app lock (UI-26) and locked notebooks (PAG-25); see [app-lock.md](../docs/formats/app-lock.md) and "Locked notebooks" in [encryption.md](../docs/formats/encryption.md#locked-notebooks-m9). A locked notebook is an encrypted notebook (M8) whose id is also in `locked` of the synced setting `encryption`; which locked notebooks may open now is kept in memory only.
+
+| Call | What it does |
+|---|---|
+| `notebook_access(path) -> NotebookAccess` | `Open`, `Authenticate` (ask the system for the face, finger or passcode) or `Unlock` (the password screen; the library is locked). |
+| `grant_notebook(path)` | Lets a locked notebook open until it locks again; after the system check, or right after the password. |
+| `lock_notebook(path)`, `remove_notebook_lock(path)` | Lock (encrypting first if needed); remove the lock and the encryption (needs a grant). Slow, like `encrypt_item`. |
+| `lock_notebooks()` | "Lock now": saves and closes every open locked notebook. |
+| `app_lock_parse(json)`, `app_lock_json(lock)`, `app_lock_key()`, `app_lock_after_choices()` | The device-local setting `privacy.appLock` (`AppLock {on, after_minutes, quick_capture}`). |
+| `app_lock_locks_on_return(lock, left_at_ms, now_ms)`, `app_lock_captures_while_locked(lock)`, `app_lock_hides_in_app_switcher(lock, locked_notebook_open)` | When the lock screen shows, whether a quick capture may show its note, and when the app switcher is blank. |
+
+`LibraryItem` gains `locked` and `EncryptionStatus` gains `locked_notebooks`. Without a grant `open_notebook` fails with `Locked`, and so does everything that opens a notebook (export, AI sources, audio, links); `lock_encryption_if_idle` also ends grants that weren't used for the auto-lock time; the local graph shows a closed locked notebook as a locked node, and the quick switcher returns it with `locked`. Decrypting a folder leaves a locked notebook in it locked.
+
+Tests: the locked notebook tests in `src/vault/tests.rs` (asking each time, the auto-lock, saving on close, removing, folders, another device, search and the quick switcher), `a_locked_notebook_shows_its_name_only_until_it_opens` in `tests/graph.rs`, and the rules in `src/applock.rs`.
+
+HarmonyOS: the same calls in camelCase; `notebookAccess` returns `'open'`, `'authenticate'` or `'unlock'`, and locking and removing a lock return Promises.

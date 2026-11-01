@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The app lock and locked notebooks (M9, UI-26 and PAG-25). -->
+<resources>
+    <string name="applock_title">قفل التطبيق</string>
+    <string name="applock_toggle">قفل Inkstead</string>
+    <string name="applock_footer">يطلب Inkstead بصمتك أو وجهك أو قفل الشاشة عند فتحه. تبقى ملفاتك كما هي؛ لإبقاء دفتر غير قابل للقراءة، اقفل الدفتر.</string>
+    <string name="applock_no_screen_lock">عيّن قفل شاشة (رمز PIN أو نمط أو كلمة مرور) لهذا الجهاز اللوحي لاستخدام قفل التطبيق.</string>
+    <string name="applock_immediately">فورًا</string>
+    <string name="applock_after_footer">المدة التي يمكن أن يبقى فيها Inkstead خارج الشاشة قبل أن يُقفل.</string>
+    <string name="applock_quick_capture">التدوين السريع أثناء القفل</string>
+    <string name="applock_quick_capture_footer">تفتح الأداة أو الاختصار ملاحظة فارغة دون فتح القفل. لا يظهر شيء آخر حتى تفتح القفل.</string>
+    <string name="applock_locked_title">Inkstead مقفل</string>
+    <string name="applock_locked_message">افتح القفل ببصمتك أو وجهك أو قفل الشاشة لرؤية ملاحظاتك.</string>
+    <string name="applock_check_app">فتح قفل Inkstead</string>
+    <string name="applock_check_turn_on">تشغيل قفل التطبيق</string>
+    <string name="applock_check_open">فتح دفتر مقفل</string>
+    <string name="applock_check_remove">إزالة القفل</string>
+    <string name="applock_lock_notebook">قفل الدفتر</string>
+    <string name="applock_remove_lock">إزالة القفل</string>
+    <string name="applock_lock">قفل</string>
+    <string name="applock_lock_confirm_title">قفل هذا الدفتر؟</string>
+    <string name="applock_lock_confirm_text">يُشفَّر الدفتر، ويطلب فتحه بصمتك أو وجهك أو قفل الشاشة في كل مرة، على أجهزتك الأخرى أيضًا. إذا نسيت كلمة المرور ولم يكن لديك رمز استرداد، فلن يمكن فتحه.</string>
+    <string name="applock_remove_confirm_title">إزالة القفل؟</string>
+    <string name="applock_remove_confirm_text">يُحفظ الدفتر كملفات عادية مرة أخرى.</string>
+    <string name="applock_toast_locked">تم قفل الدفتر</string>
+    <string name="applock_toast_removed">تمت إزالة القفل</string>
+    <string name="applock_locked_notebook">دفتر مقفل</string>
+</resources>

@@ -4,6 +4,7 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import inkstead, {
+  AppLock,
   CloudAuthRequest,
   CloudProvider,
   IndexStatus,
@@ -23,6 +24,7 @@ import { StubInviteJoin } from './StubCollab';
 import { indexDirName } from '../location/LocationModel';
 import { StubJoinPending, StubLibrary, stubOutline } from './StubCore';
 import { stubPasswordStrength } from './StubEncryption';
+import { AppLockRules, PlainAppLockRules } from '../encryption/AppLockModel';
 import { stubMarkdownHtml, stubMarkdownSpans, stubNoteProperties } from './StubMarkdown';
 
 /** The core version, and whether it came from the native library. */
@@ -129,6 +131,41 @@ export function passwordStrength(password: string): number {
     }
   }
   return stubPasswordStrength(password);
+}
+
+/** The app lock rules (M9): the core's with a native core that has them, else the plain ones. */
+export function appLockRules(): AppLockRules {
+  if (isNativeCore() && typeof inkstead.appLockParse === 'function' && typeof inkstead.appLockLocksOnReturn === 'function') {
+    return new NativeAppLockRules();
+  }
+  return new PlainAppLockRules();
+}
+
+class NativeAppLockRules implements AppLockRules {
+  parse(json: string | null): AppLock {
+    return inkstead.appLockParse(json);
+  }
+
+  json(lock: AppLock): string {
+    return inkstead.appLockJson(lock);
+  }
+
+  locksOnReturn(lock: AppLock, leftAtMs: number | null, nowMs: number): boolean {
+    return inkstead.appLockLocksOnReturn(lock, leftAtMs, nowMs);
+  }
+
+  capturesWhileLocked(lock: AppLock): boolean {
+    return inkstead.appLockCapturesWhileLocked(lock);
+  }
+
+  hidesInAppSwitcher(lock: AppLock, lockedNotebookOpen: boolean): boolean {
+    return inkstead.appLockHidesInAppSwitcher(lock, lockedNotebookOpen);
+  }
+}
+
+/** Whether this library has locked notebooks (M9): a native core from M9 on, or the stub. */
+export function libraryHasLocks(lib: InkLibrary): boolean {
+  return typeof lib.notebookAccess === 'function' && typeof lib.lockNotebook === 'function';
 }
 
 /** Whether this library object has the sync methods (the stub always has them). */

@@ -110,7 +110,7 @@ struct EntryTile: View {
                     // No cover colour from the notebook: just the lock (SYN-23).
                     coverShape.fill(colors.accentContainer)
                         .overlay {
-                            Image(systemName: "lock.fill")
+                            Image(systemName: entry.locked ? "lock.shield.fill" : "lock.fill")
                                 .font(.system(size: 30, weight: .semibold))
                                 .foregroundStyle(colors.onAccentContainer)
                         }
@@ -128,7 +128,7 @@ struct EntryTile: View {
             }
             .aspectRatio(0.75, contentMode: .fit)
             .overlay(alignment: .topTrailing) {
-                if entry.encrypted { EncryptedBadge().padding(Tokens.Spacing.s2) }
+                if entry.encrypted { EncryptedBadge(locked: entry.locked).padding(Tokens.Spacing.s2) }
             }
             .overlay(alignment: .topLeading) {
                 if entry.pinned { PinBadge().padding(Tokens.Spacing.s2) }
@@ -401,15 +401,18 @@ struct RecentTile: View {
 
 /// The small lock on the tile of an encrypted note or folder (SYN-23).
 struct EncryptedBadge: View {
+    /// M9: a locked notebook, which asks for Face ID each time (PAG-25).
+    var locked = false
+
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        Image(systemName: "lock.fill")
+        Image(systemName: locked ? "lock.shield.fill" : "lock.fill")
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(colors.onAccentContainer)
             .frame(width: 24, height: 24)
             .background(Circle().fill(colors.accentContainer))
-            .accessibilityLabel(Text(verbatim: EL.tr("Encrypted")))
+            .accessibilityLabel(Text(verbatim: locked ? EL.tr("Locked notebook") : EL.tr("Encrypted")))
     }
 }
 

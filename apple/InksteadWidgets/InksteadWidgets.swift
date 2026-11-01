@@ -159,7 +159,12 @@ private struct TodayWidgetView: View {
                 }
                 .accessibilityLabel(Text(verbatim: tr("Quick note")))
             }
-            if items.isEmpty {
+            if entry.snapshot?.locked == true {
+                Spacer()
+                Label { Text(verbatim: tr("Open Inkstead to see today.")) } icon: { Image(systemName: "lock.fill") }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+            } else if items.isEmpty {
                 Spacer()
                 Text(verbatim: tr("Nothing due today.")).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()

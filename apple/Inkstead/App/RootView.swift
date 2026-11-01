@@ -19,8 +19,20 @@ struct RootView: View {
         .inkThemed()
         // M9: the eye comfort tint over the whole scene.
         .background(EyeComfortHost().allowsHitTesting(false))
+        // M9: the app lock's window over the whole scene (UI-26).
+        .background(AppLockHost().allowsHitTesting(false))
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { EyeComfortOverlay.shared.refresh() }
+            switch phase {
+            case .active:
+                EyeComfortOverlay.shared.refresh()
+                AppLockController.shared.didBecomeActive()
+            case .inactive:
+                AppLockController.shared.willResignActive()
+            case .background:
+                AppLockController.shared.didEnterBackground()
+            @unknown default:
+                break
+            }
         }
     }
 }

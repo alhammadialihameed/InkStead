@@ -44,6 +44,8 @@ export class StubNode {
   coverBytes: Uint8Array | null = null;
   /** M9: when it was pinned (a counter), 0 when not pinned. */
   pinnedAt: number = 0;
+  /** M9: a locked notebook (PAG-25), see StubEncryption.ets. */
+  locked: boolean = false;
 
   constructor(path: string, kind: ItemKind) {
     this.path = path;
@@ -365,7 +367,8 @@ export class StubTree {
       color: node.color.length > 0 ? node.color : undefined,
       symbol: node.symbol.length > 0 ? node.symbol : undefined,
       cover: node.cover.length > 0 ? node.cover : undefined,
-      pinned: node.pinnedAt > 0
+      pinned: node.pinnedAt > 0,
+      locked: node.locked
     };
   }
 

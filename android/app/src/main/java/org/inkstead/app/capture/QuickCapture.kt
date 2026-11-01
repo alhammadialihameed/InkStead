@@ -103,6 +103,14 @@ class QuickCaptureActivity : ComponentActivity() {
             Thread({ runCatching { InkRepository.shared(app).library } }, "inkstead-capture").start()
         }
         super.onCreate(savedInstanceState)
+        // M9: with the app lock on and quick capture while locked off, Inkstead's lock screen
+        // comes first (UI-26).
+        val appLock = org.inkstead.app.encryption.AppLockController.of(this)
+        if (!appLock.capturesWhileLocked) {
+            startActivity(Intent(this, org.inkstead.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return
+        }
         val keyguard = getSystemService(KeyguardManager::class.java)
         val locked = keyguard?.isKeyguardLocked == true
         val settings = KnowledgeSettings.forApp(this)

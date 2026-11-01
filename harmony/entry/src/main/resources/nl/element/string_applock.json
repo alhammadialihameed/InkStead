@@ -1,0 +1,104 @@
+{
+  "string": [
+    {
+      "name": "applock_title",
+      "value": "App-vergrendeling"
+    },
+    {
+      "name": "applock_on",
+      "value": "Aan"
+    },
+    {
+      "name": "applock_toggle",
+      "value": "Inkstead vergrendelen"
+    },
+    {
+      "name": "applock_footer",
+      "value": "Inkstead vraagt om je gezicht, vingerafdruk of pincode van het vergrendelscherm als de app opent. Je bestanden blijven zoals ze zijn; vergrendel een notitieboek om het onleesbaar te houden."
+    },
+    {
+      "name": "applock_no_screen_lock",
+      "value": "Stel een pincode voor het vergrendelscherm van deze tablet in om de app-vergrendeling te gebruiken."
+    },
+    {
+      "name": "applock_immediately",
+      "value": "Direct"
+    },
+    {
+      "name": "applock_after_footer",
+      "value": "Hoe lang Inkstead van het scherm weg mag zijn voordat de app vergrendelt."
+    },
+    {
+      "name": "applock_quick_capture",
+      "value": "Snel noteren als vergrendeld"
+    },
+    {
+      "name": "applock_quick_capture_footer",
+      "value": "Een widget of snelkoppeling opent een lege notitie zonder te ontgrendelen. Verder is niets te zien tot je ontgrendelt."
+    },
+    {
+      "name": "applock_locked_title",
+      "value": "Inkstead is vergrendeld"
+    },
+    {
+      "name": "applock_locked_message",
+      "value": "Ontgrendel met je gezicht, vingerafdruk of pincode om je notities te zien."
+    },
+    {
+      "name": "applock_check_app",
+      "value": "Inkstead ontgrendelen"
+    },
+    {
+      "name": "applock_check_turn_on",
+      "value": "App-vergrendeling aanzetten"
+    },
+    {
+      "name": "applock_check_open",
+      "value": "Vergrendeld notitieboek openen"
+    },
+    {
+      "name": "applock_check_remove",
+      "value": "Vergrendeling verwijderen"
+    },
+    {
+      "name": "applock_lock_notebook",
+      "value": "Notitieboek vergrendelen"
+    },
+    {
+      "name": "applock_remove_lock",
+      "value": "Vergrendeling verwijderen"
+    },
+    {
+      "name": "applock_lock",
+      "value": "Vergrendelen"
+    },
+    {
+      "name": "applock_lock_now",
+      "value": "Nu vergrendelen"
+    },
+    {
+      "name": "applock_lock_confirm_title",
+      "value": "Dit notitieboek vergrendelen?"
+    },
+    {
+      "name": "applock_lock_confirm_text",
+      "value": "Het wordt versleuteld, en openen vraagt elke keer om je gezicht, vingerafdruk of pincode, ook op je andere apparaten. Als je het wachtwoord vergeet en geen herstelcode hebt, kan het niet meer worden geopend."
+    },
+    {
+      "name": "applock_remove_confirm_title",
+      "value": "Vergrendeling verwijderen?"
+    },
+    {
+      "name": "applock_remove_confirm_text",
+      "value": "Het notitieboek wordt weer als gewone bestanden bewaard."
+    },
+    {
+      "name": "applock_toast_locked",
+      "value": "Notitieboek vergrendeld"
+    },
+    {
+      "name": "applock_toast_removed",
+      "value": "Vergrendeling verwijderd"
+    }
+  ]
+}

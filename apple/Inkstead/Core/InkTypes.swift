@@ -177,7 +177,7 @@ enum Units {
 /// SyncTypes.swift, the other ways to sync in SyncTransports.swift, backups in
 /// BackupTypes.swift, encryption in EncryptionTypes.swift, folder looks and
 /// pins in LooksTypes.swift.
-protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, BackupBackend, EncryptionBackend, CollabBackend, WorkspaceBackend, LooksBackend {
+protocol LibraryBackend: FolderBackend, SyncBackend, SyncTransportBackend, BackupBackend, EncryptionBackend, LockedNotebookBackend, CollabBackend, WorkspaceBackend, LooksBackend {
     var isStub: Bool { get }
     func listNotebooks() throws -> [NotebookItem]
     func createNotebook(title: String) throws -> NotebookItem

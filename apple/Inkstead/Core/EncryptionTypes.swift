@@ -21,6 +21,8 @@ struct EncryptionInfo: Equatable {
     var encryptedNotes: [String] = []
     var encryptedFolders: [String] = []
     var encryptedNotebooks: [String] = []
+    /// M9: the locked notebooks, also in `encryptedNotebooks`.
+    var lockedNotebooks: [String] = []
 
     static let off = EncryptionInfo()
 }

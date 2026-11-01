@@ -35,6 +35,8 @@ import { ExchangeProgress, findingTitle, ImportReportView } from './ImportReport
 import { EmptyState, FolderPicker, NamePrompt, UndoBar } from './Overlays';
 import { PlannerSpec } from '../canvas/CanvasApi';
 import { PlannerBuilder } from '../planner/PlannerBuilder';
+import { AppLockCenter } from '../encryption/AppLockCenter';
+import { lockActionFor } from '../encryption/AppLockModel';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import {
   encryptionActionFor,
@@ -831,6 +833,16 @@ export struct LibraryView {
           .onClick(() => this.startDecrypt(item))
           .id('decryptItem')
       }
+      // M9: Lock notebook and Remove lock (PAG-25).
+      if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'lock') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lock, $r('app.string.applock_lock_notebook')))
+          .onClick(() => this.startLock(item))
+          .id('lockNotebook')
+      } else if (this.encryptionAvailable && AppLockCenter.lib() !== undefined && lockActionFor(item) === 'removeLock') {
+        MenuItem((): void => this.iconMenuRow(IconPaths.lockOpen, $r('app.string.applock_remove_lock')))
+          .onClick(() => this.startRemoveLock(item))
+          .id('removeLock')
+      }
       if (this.canShareItem(item)) {
         MenuItem((): void => this.iconMenuRow(IconPaths.link, $r('app.string.collab_share_item_menu')))
           .onClick(() => this.confirmShareItem(item))
@@ -1125,6 +1137,10 @@ export struct LibraryView {
   // M8: encrypted notes, notebooks and folders (SYN-23)
 
   private encryptionAction(item: LibraryItem): ItemEncryptionAction {
+    // M9: a locked notebook loses its encryption with its lock ("Remove lock").
+    if (item.locked === true) {
+      return 'none';
+    }
     // Files that belong to a PDF (File.pdf.md) are never shown; the rest follows the model.
     return isDocPath(item.path) ? 'none' : encryptionActionFor(item);
   }
@@ -1205,6 +1221,75 @@ export struct LibraryView {
       }
     }).catch(() => {
       // Dismissed.
+    });
+  }
+
+  /** "Lock notebook": a password first if there is none, then the warning. */
+  private startLock(item: LibraryItem): void {
+    const v = EncryptionCenter.view();
+    const go = () => this.confirmLock(item);
+    if (!v.setUp) {
+      EncryptionCenter.ask('setup', 'encrypt', go);
+    } else if (!v.unlocked) {
+      EncryptionCenter.ask('unlock', 'encrypt', go);
+    } else {
+      go();
+    }
+  }
+
+  private confirmLock(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.applock_lock_confirm_title'),
+      message: $r('app.string.applock_lock_confirm_text'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.applock_lock'), color: this.c().accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runLock(item, true);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  /** "Remove lock": the face, finger or PIN (or the password while locked), then the confirm. */
+  private startRemoveLock(item: LibraryItem): void {
+    const reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_remove').id);
+    if (AppLockCenter.openLocked(item, reason, () => this.confirmRemoveLock(item))) {
+      this.confirmRemoveLock(item);
+    }
+  }
+
+  private confirmRemoveLock(item: LibraryItem): void {
+    promptAction.showDialog({
+      title: $r('app.string.applock_remove_confirm_title'),
+      message: $r('app.string.applock_remove_confirm_text'),
+      buttons: [
+        { text: $r('app.string.cancel'), color: this.c().accent },
+        { text: $r('app.string.applock_remove_lock'), color: this.c().danger }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        this.runLock(item, false);
+      }
+    }).catch(() => {
+      // Dismissed.
+    });
+  }
+
+  private runLock(item: LibraryItem, lock: boolean): void {
+    this.exchangeBusy = lock ? $r('app.string.enc_encrypting') : $r('app.string.enc_removing');
+    const call = lock ? AppLockCenter.lockNotebook(item.path) : AppLockCenter.removeLock(item.path);
+    call.then(() => {
+      this.exchangeBusy = '';
+      bumpLibrary();
+      this.toast(lock ? $r('app.string.applock_toast_locked') : $r('app.string.applock_toast_removed'));
+    }).catch((e: Error) => {
+      this.exchangeBusy = '';
+      hilog.warn(0x0000, 'Inkstead', 'app lock: %{public}s', errorText(e));
+      this.toast($r('app.string.toast_failed'));
     });
   }
 

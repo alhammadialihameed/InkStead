@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { AppLock } from 'libinkstead_ohos.so';
+import { edges } from '../common/Format';
+import { InkIcon } from '../components/InkIcon';
+import { IconPaths } from '../design/IconPaths';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { AppLockCenter } from './AppLockCenter';
+import { APP_LOCK_AFTER } from './AppLockModel';
+import { autoLockLabel } from './EncryptionSettingsView';
+
+function text(context: Context, res: Resource): string {
+  try {
+    return context.resourceManager.getStringSync(res.id);
+  } catch (e) {
+    return '';
+  }
+}
+
+/** "Lock after" labels: Immediately, then the encrypted notes' minute labels. */
+function afterLabel(minutes: number): Resource {
+  return minutes === 0 ? $r('app.string.applock_immediately') : autoLockLabel(minutes);
+}
+
+/**
+ * "Inkstead is locked" over the whole app (UI-26), with the button that asks again. It asks once
+ * when it shows. Every touch and pen stroke stops here.
+ */
+@Component
+export struct AppLockScreen {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+
+  aboutToAppear(): void {
+    this.ask();
+  }
+
+  build() {
+    Column({ space: Spacing.s4 }) {
+      Column() {
+        InkIcon({ path: IconPaths.lock, iconSize: 28, color: this.c().accent })
+      }
+      .width(72)
+      .height(72)
+      .borderRadius(36)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(this.c().accentContainer)
+      Text($r('app.string.applock_locked_title'))
+        .fontSize(TypeSize.title)
+        .fontWeight(FontWeights.title)
+        .fontColor(this.c().onSurface)
+        .accessibilityLevel('yes')
+      Text($r('app.string.applock_locked_message'))
+        .fontSize(TypeSize.callout)
+        .fontColor(this.c().onSurfaceMuted)
+        .textAlign(TextAlign.Center)
+      Button($r('app.string.enc_unlock'))
+        .fontColor(this.c().onAccent)
+        .fontSize(TypeSize.callout)
+        .fontWeight(FontWeights.callout)
+        .backgroundColor(this.c().accent)
+        .width('100%')
+        .height(Size.hitTarget + 4)
+        .onClick(() => this.ask())
+        .id('appLockUnlock')
+    }
+    .constraintSize({ maxWidth: 400 })
+    .padding(Spacing.s8)
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.c().surface)
+    .hitTestBehavior(HitTestMode.Block)
+    .id('appLockScreen')
+  }
+
+  private ask(): void {
+    AppLockCenter.unlock(text(getContext(this), $r('app.string.applock_check_app')));
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
+
+/** Settings › App lock: the switch, "Lock after" and quick capture while locked. */
+@Component
+export struct AppLockSettingsView {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.appLockSetting') @Watch('reload') appLockSetting: number = 0;
+  @State lock: AppLock = AppLockCenter.value();
+  @State available: boolean = false;
+  /** The switch, two-way bound so a failed check flips it back. */
+  @State on: boolean = false;
+  onBack: () => void = () => {
+  };
+
+  aboutToAppear(): void {
+    this.reload();
+  }
+
+  reload(): void {
+    this.lock = AppLockCenter.value();
+    this.on = this.lock.on;
+    this.available = AppLockCenter.available();
+  }
+
+  build() {
+    Column() {
+      Row({ space: Spacing.s1 }) {
+        Button({ type: ButtonType.Circle, stateEffect: true }) {
+          InkIcon({ path: IconPaths.back, color: this.c().onSurface, directional: true })
+        }
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText($r('app.string.back'))
+        .onClick(() => this.onBack())
+        .id('appLockBack')
+        Text($r('app.string.applock_title'))
+          .fontSize(TypeSize.title)
+          .fontWeight(FontWeights.title)
+          .fontColor(this.c().onSurface)
+          .layoutWeight(1)
+      }
+      .width('100%')
+      .height(Size.toolbarHeight)
+      .padding(edges(Spacing.s2, Spacing.s4, 0, 0))
+
+      Scroll() {
+        Column() {
+          Row({ space: Spacing.s3 }) {
+            InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+            Text($r('app.string.applock_toggle'))
+              .fontSize(TypeSize.body)
+              .fontColor(this.available || this.lock.on ? this.c().onSurface : this.c().onSurfaceMuted)
+              .layoutWeight(1)
+            Toggle({ type: ToggleType.Switch, isOn: $$this.on })
+              .selectedColor(this.c().accent)
+              .enabled(this.available || this.lock.on)
+              .onChange((on: boolean) => this.setOn(on))
+              .id('appLockToggle')
+          }
+          .width('100%')
+          .constraintSize({ minHeight: Size.hitTarget })
+          .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+          .borderRadius(Radius.l)
+          .backgroundColor(this.c().surfaceRaised)
+          .margin({ top: Spacing.s4 })
+          this.footer(this.available ? $r('app.string.applock_footer') : $r('app.string.applock_no_screen_lock'))
+
+          if (this.lock.on) {
+            this.groupTitle($r('app.string.enc_lock_after'))
+            Column() {
+              ForEach(APP_LOCK_AFTER, (m: number, i: number) => {
+                if (i > 0) {
+                  Divider().color(this.c().outline)
+                }
+                Row() {
+                  Text(afterLabel(m))
+                    .fontSize(TypeSize.body)
+                    .fontColor(this.c().onSurface)
+                    .layoutWeight(1)
+                  if (this.lock.afterMinutes === m) {
+                    InkIcon({ path: IconPaths.check, color: this.c().accent })
+                  }
+                }
+                .width('100%')
+                .constraintSize({ minHeight: Size.hitTarget })
+                .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+                .onClick(() => this.save(m, this.lock.quickCapture))
+                .id(`appLockAfter-${m}`)
+              }, (m: number) => `${m}`)
+            }
+            .width('100%')
+            .borderRadius(Radius.l)
+            .backgroundColor(this.c().surfaceRaised)
+            this.footer($r('app.string.applock_after_footer'))
+
+            Row({ space: Spacing.s3 }) {
+              Text($r('app.string.applock_quick_capture'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              Toggle({ type: ToggleType.Switch, isOn: this.lock.quickCapture })
+                .selectedColor(this.c().accent)
+                .onChange((on: boolean) => this.save(this.lock.afterMinutes, on))
+                .id('appLockQuickCapture')
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .borderRadius(Radius.l)
+            .backgroundColor(this.c().surfaceRaised)
+            .margin({ top: Spacing.s6 })
+            this.footer($r('app.string.applock_quick_capture_footer'))
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .constraintSize({ maxWidth: 640 })
+        .padding({ left: Spacing.s4, right: Spacing.s4, bottom: Spacing.s8 })
+        .width('100%')
+      }
+      .layoutWeight(1)
+      .align(Alignment.Top)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(this.c().surface)
+  }
+
+  private setOn(on: boolean): void {
+    if (!on) {
+      this.save(this.lock.afterMinutes, this.lock.quickCapture, false);
+      return;
+    }
+    // One check first, so nobody locks themselves out.
+    AppLockCenter.turnOn(text(getContext(this), $r('app.string.applock_check_turn_on'))).then((ok: boolean) => {
+      if (!ok) {
+        this.on = false;
+      }
+      this.reload();
+    });
+  }
+
+  private save(after: number, quickCapture: boolean, on: boolean = this.lock.on): void {
+    const next: AppLock = { on: on, afterMinutes: after, quickCapture: quickCapture };
+    AppLockCenter.save(next);
+    this.reload();
+  }
+
+  @Builder
+  groupTitle(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding(edges(Spacing.s4, 0, Spacing.s6, Spacing.s2))
+  }
+
+  @Builder
+  footer(label: Resource) {
+    Text(label)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.c().onSurfaceMuted)
+      .width('100%')
+      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s2, 0))
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}

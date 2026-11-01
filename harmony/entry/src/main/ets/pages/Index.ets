@@ -3,7 +3,7 @@
 import { common } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { Handoff, LibraryItem, Workspace } from 'libinkstead_ohos.so';
+import { Handoff, LibraryItem, Workspace, WorkspaceTab } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
@@ -31,6 +31,8 @@ import { SpeechCenter } from '../speech/SpeechCenter';
 import { EncryptionCenter, EncryptionPurpose, EncryptionSheetMode } from '../encryption/EncryptionCenter';
 import { EncryptionSheet } from '../encryption/EncryptionSheet';
 import { EncryptionSettingsView } from '../encryption/EncryptionSettingsView';
+import { AppLockCenter } from '../encryption/AppLockCenter';
+import { AppLockScreen, AppLockSettingsView } from '../encryption/AppLockView';
 import { LocationSettingsView } from '../location/LocationSettingsView';
 import { CollabCenter } from '../collab/CollabCenter';
 import { ShareSheet } from '../collab/ShareSheet';
@@ -72,6 +74,11 @@ struct Index {
   @State backupPage: string = 'main';
   /** Settings › Encrypted notes (M8, SYN-23). */
   @State showEncryption: boolean = false;
+  /** M9: Settings › App lock. */
+  @State showAppLock: boolean = false;
+  /** M9: the app lock's screen covers everything. */
+  @State appLocked: boolean = false;
+  @StorageProp('inkstead.appLockState') @Watch('onAppLockState') appLockState: number = 0;
   /** Settings › Library location (M8, a library in a cloud folder). */
   @State showLocation: boolean = false;
   /** The sheet for encrypted notes that a screen asked for (EncryptionCenter.ask). */
@@ -99,6 +106,7 @@ struct Index {
     ReadingFont.register(this.getUIContext());
     SyncCenter.start(getContext(this));
     EncryptionCenter.start(getContext(this));
+    this.appLocked = AppLockCenter.isLocked();
     this.scheduleReindex();
     this.scheduleBackup();
     // AUD-01: a recording interrupted by a crash is repaired at launch.
@@ -377,9 +385,23 @@ struct Index {
           }
         })
       }
+
+      // M9: the app lock over everything; touches and pen strokes stop here (UI-26).
+      if (this.appLocked) {
+        AppLockScreen()
+      }
     }
     .width('100%')
     .height('100%')
+  }
+
+  onAppLockState(): void {
+    this.appLocked = AppLockCenter.isLocked();
+    if (this.appLocked) {
+      // Sheets sit above the page; none stays open over the lock.
+      this.shareSheet = false;
+      this.showSwitcher = false;
+    }
   }
 
   onShareSheet(): void {
@@ -459,6 +481,12 @@ struct Index {
           this.showEncryption = false;
         }
       })
+    } else if (this.showAppLock) {
+      AppLockSettingsView({
+        onBack: () => {
+          this.showAppLock = false;
+        }
+      })
     } else if (this.showLocation) {
       LocationSettingsView({
         onBack: () => {
@@ -486,6 +514,9 @@ struct Index {
         },
         onOpenEncryption: () => {
           this.showEncryption = true;
+        },
+        onOpenAppLock: () => {
+          this.showAppLock = true;
         },
         onOpenLocation: () => {
           this.showLocation = true;
@@ -567,9 +598,14 @@ struct Index {
    */
   onEncryptionLocked(): void {
     const api = LibraryApi.of(getContext(this));
+    const libraryLocked = !EncryptionCenter.view().unlocked;
     const encrypted = (path: string): boolean => {
       const item = path.length > 0 ? api.find(path) : undefined;
-      return item !== undefined && item.encrypted === true;
+      if (item === undefined || item.encrypted !== true) {
+        return false;
+      }
+      // M9: while the library stays unlocked, only locked notebooks whose lock came back close.
+      return libraryLocked || (item.locked === true && AppLockCenter.access(path) !== 'open');
     };
     // M9: tabs of encrypted items close.
     const before = this.workspace.tabs.length;
@@ -582,6 +618,11 @@ struct Index {
 
   /** Opening an encrypted note or notebook while locked shows the unlock screen first, then opens it. */
   private unlockFirst(item: LibraryItem, open: () => void): boolean {
+    // M9: a locked notebook asks for the face, finger or PIN each time (PAG-25).
+    if (item.locked === true) {
+      const reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_open').id);
+      return !AppLockCenter.openLocked(item, reason, open);
+    }
     if (!EncryptionCenter.needsUnlock(item)) {
       return false;
     }
@@ -665,6 +706,9 @@ struct Index {
     if (this.workspace.tabs.length === 0) {
       this.showWorkspace = false;
     }
+    // M9: the task view shows nothing while a locked notebook is open.
+    const locked = AppLockCenter.lockedPaths();
+    AppLockCenter.setLockedNotebookOpen(this.workspace.tabs.some((t: WorkspaceTab) => locked.indexOf(t.path) >= 0));
   }
 
   private editorShown(): boolean {

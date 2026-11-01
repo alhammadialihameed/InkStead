@@ -198,7 +198,32 @@ private struct WorkspaceTabEditor: View {
 
     @Environment(LibraryStore.self) private var store
 
+    /// An encrypted note or notebook that may not open now (M8, M9): a
+    /// tab restored from last time, or one whose lock came back.
+    private var isClosed: Bool {
+        guard let backend = store.backend else { return false }
+        // Read again when the lock state or the library changes.
+        _ = store.encryption
+        _ = store.revision
+        switch tab.item {
+        case .note(let path, _) where path.lowercased().hasSuffix(".md.age"):
+            return backend.notebookAccess(path) != .open
+        case .notebook:
+            return backend.notebookAccess(tab.path) != .open
+        default:
+            return false
+        }
+    }
+
     var body: some View {
+        if isClosed {
+            WorkspaceLockedTab(title: tab.title) { store.open(path: tab.path) }
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         Group {
             switch tab.item {
             case .note(let path, _):
@@ -226,6 +251,35 @@ private struct WorkspaceTabEditor: View {
             }
         }
         .environment(\.workspacePane, WorkspacePaneContext(path: tab.path, onPage: onPage))
+    }
+}
+
+/// In place of a tab that is locked: no page, no text, just the name and
+/// a way to unlock.
+private struct WorkspaceLockedTab: View {
+    let title: String
+    let onUnlock: () -> Void
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(colors.accent)
+                .frame(width: 72, height: 72)
+                .background(Circle().fill(colors.accentContainer))
+                .accessibilityHidden(true)
+            Text(verbatim: title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+            Button(EL.tr("Unlock"), action: onUnlock)
+                .buttonStyle(.borderedProminent)
+                .tint(colors.accent)
+                .accessibilityIdentifier("tab.unlock")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(colors.surface)
     }
 }
 

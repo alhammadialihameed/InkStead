@@ -7,6 +7,7 @@ import { Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { isDocPath } from '../document/DocModel';
 import { DocumentView } from '../document/DocumentView';
 import { NotebookEditor } from '../editor/NotebookEditor';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { KnowledgeItemView, knowledgeKindOf } from '../knowledge/KnowledgeItemView';
 import { MarkdownEditor } from '../markdown/MarkdownEditor';
@@ -40,7 +41,8 @@ export struct TabPane {
 
   aboutToAppear(): void {
     this.item = LibraryApi.of(getContext(this)).find(this.path);
-    this.locked = this.item !== undefined && EncryptionCenter.needsUnlock(this.item);
+    this.locked = this.item !== undefined && (EncryptionCenter.needsUnlock(this.item) ||
+      (this.item.locked === true && AppLockCenter.access(this.path) !== 'open'));
   }
 
   build() {
@@ -99,9 +101,22 @@ export struct TabPane {
         Button($r('app.string.tabs_unlock'))
           .fontSize(TypeSize.callout)
           .id('tabUnlock')
-          .onClick(() => EncryptionCenter.ask('unlock', 'encrypt', () => {
-            this.locked = false;
-          }))
+          .onClick(() => {
+            const item = this.item;
+            // M9: a locked notebook asks for the face, finger or PIN (or the password while locked).
+            if (item !== undefined && item.locked === true) {
+              const reason = getContext(this).resourceManager.getStringSync($r('app.string.applock_check_open').id);
+              if (AppLockCenter.openLocked(item, reason, () => {
+                this.locked = false;
+              })) {
+                this.locked = false;
+              }
+              return;
+            }
+            EncryptionCenter.ask('unlock', 'encrypt', () => {
+              this.locked = false;
+            });
+          })
       }
       Button($r('app.string.tabs_close'))
         .fontSize(TypeSize.callout)

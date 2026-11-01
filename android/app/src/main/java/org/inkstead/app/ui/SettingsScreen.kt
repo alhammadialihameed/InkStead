@@ -56,6 +56,7 @@ fun SettingsScreen(
     onOpenSync: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onOpenEncryption: () -> Unit = {},
+    onOpenAppLock: () -> Unit = {},
     onOpenLocation: () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
@@ -194,6 +195,17 @@ fun SettingsScreen(
                             icon = R.drawable.ic_lock,
                         )
                     }
+                    // M9: the app lock of this device (UI-26).
+                    HorizontalDivider(color = ink.outline)
+                    val appContext = androidx.compose.ui.platform.LocalContext.current
+                    val appLock = androidx.compose.runtime.remember { org.inkstead.app.encryption.AppLockController.of(appContext) }
+                    SettingRow(
+                        R.string.applock_title,
+                        value = stringResource(if (appLock.settings.on) R.string.enc_on else R.string.enc_value_off),
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenAppLock).testTag("settingsAppLock"),
+                        chevron = true,
+                        icon = R.drawable.ic_lock,
+                    )
                 }
                 org.inkstead.app.canvas.CanvasSettingsSection()
                 // M5: recording and playback (AUD-01 to AUD-06).

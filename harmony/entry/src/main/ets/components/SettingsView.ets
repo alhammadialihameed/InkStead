@@ -21,6 +21,7 @@ import { AiSettingsSection } from '../ai/AiSettingsSection';
 import { EncryptionCenter } from '../encryption/EncryptionCenter';
 import { EncryptionView } from '../encryption/EncryptionModel';
 import { lockStateText } from '../encryption/EncryptionSettingsView';
+import { AppLockCenter } from '../encryption/AppLockCenter';
 import { InkIcon } from './InkIcon';
 import { LibraryLocation } from '../location/LibraryLocation';
 import { LocationView } from '../location/LocationModel';
@@ -89,6 +90,9 @@ export struct SettingsView {
   };
   onOpenEncryption: () => void = () => {
   };
+  onOpenAppLock: () => void = () => {
+  };
+  @StorageProp('inkstead.appLockSetting') appLockSetting: number = 0;
   onOpenLocation: () => void = () => {
   };
   @StorageProp('inkstead.locationVersion') @Watch('reloadLocation') locationVersion: number = 0;
@@ -269,6 +273,24 @@ export struct SettingsView {
               .onClick(() => this.onOpenEncryption())
               .id('settingsEncryption')
             }
+            // M9: the app lock of this device (UI-26).
+            Divider().color(this.c().outline)
+            Row({ space: Spacing.s3 }) {
+              InkIcon({ path: IconPaths.lock, color: this.c().onSurface })
+              Text($r('app.string.applock_title'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              Text(this.appLockSetting >= 0 && AppLockCenter.value().on ? $r('app.string.applock_on') : $r('app.string.enc_state_off'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurfaceMuted)
+              InkIcon({ path: IconPaths.chevronRight, iconSize: 18, color: this.c().onSurfaceMuted, directional: true })
+            }
+            .width('100%')
+            .constraintSize({ minHeight: Size.hitTarget })
+            .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+            .onClick(() => this.onOpenAppLock())
+            .id('settingsAppLock')
           }
           .width('100%')
           .borderRadius(Radius.l)
