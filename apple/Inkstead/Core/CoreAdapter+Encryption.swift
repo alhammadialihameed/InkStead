@@ -17,7 +17,8 @@ extension EncryptionInfo {
             autoLockMinutes: Int(status.autoLockMinutes),
             encryptedNotes: status.encryptedNotes,
             encryptedFolders: status.encryptedFolders,
-            encryptedNotebooks: status.encryptedNotebooks
+            encryptedNotebooks: status.encryptedNotebooks,
+            lockedNotebooks: status.lockedNotebooks
         )
     }
 }

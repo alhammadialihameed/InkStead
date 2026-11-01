@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import LocalAuthentication
+import Observation
+import SwiftUI
+import UIKit
+
+/// The system's check of the person: Face ID, Touch ID or Optic ID, with the
+/// iPad's passcode as the way back (UI-26, PAG-25). Inkstead keeps no secret
+/// for it.
+enum SystemAuth {
+    /// With `-applock.fakeAuth YES` (debug builds only) the check passes at
+    /// once, for UI tests on a simulator without a passcode.
+    static var isFaked: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "applock.fakeAuth")
+        #else
+        false
+        #endif
+    }
+
+    /// Whether the iPad has a passcode, without which there is nothing to
+    /// check against.
+    static var isAvailable: Bool {
+        if isFaked { return true }
+        var error: NSError?
+        return LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &error)
+    }
+
+    /// Asks for a face, finger or the passcode. False when it was cancelled
+    /// or failed.
+    static func check(reason: String) async -> Bool {
+        if isFaked { return true }
+        let context = LAContext()
+        context.localizedCancelTitle = EL.tr("Cancel")
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true
+    }
+}
+
+/// The app lock of this iPad (UI-26): the setting, whether Inkstead is
+/// locked now, and the window that covers every scene while it is, and in
+/// the app switcher. One for the app; the setting stays on this iPad.
+@MainActor
+@Observable
+final class AppLockController {
+    static let shared = AppLockController()
+
+    private let defaults: UserDefaults
+    private(set) var value: AppLockValue
+    /// The lock screen covers the app.
+    private(set) var isLocked: Bool
+    /// The blank cover for the app switcher, while Inkstead isn't active.
+    private(set) var isShielded = false
+    /// A quick note written while locked; the lock screen shows only it.
+    var capture: LibraryEntry?
+    /// Set by the library: a locked notebook is open in a tab.
+    var lockedNotebookOpen = false {
+        didSet { if oldValue != lockedNotebookOpen { updateWindows() } }
+    }
+    /// What waited for the lock to go: a capture without "Quick capture while locked".
+    @ObservationIgnored var afterUnlock: (() -> Void)?
+    @ObservationIgnored private var leftAt: Date?
+    @ObservationIgnored private var isChecking = false
+    @ObservationIgnored private var windows: [ObjectIdentifier: UIWindow] = [:]
+    @ObservationIgnored weak var store: LibraryStore?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let stored = AppLockRules.parse(defaults.string(forKey: AppLockRules.key))
+        value = stored
+        isLocked = AppLockRules.locksOnReturn(stored, leftAt: nil)
+    }
+
+    var covers: Bool { isLocked || isShielded }
+
+    /// Turns the lock on after one check, so nobody locks themselves out.
+    func setOn(_ on: Bool) async {
+        if on {
+            guard SystemAuth.isAvailable, await SystemAuth.check(reason: EL.tr("Turn on the app lock")) else { return }
+        }
+        save(AppLockValue(on: on, afterMinutes: value.afterMinutes, quickCapture: value.quickCapture))
+    }
+
+    func setAfter(_ after: AppLockAfter) {
+        save(AppLockValue(on: value.on, afterMinutes: after.rawValue, quickCapture: value.quickCapture))
+    }
+
+    func setQuickCapture(_ on: Bool) {
+        save(AppLockValue(on: value.on, afterMinutes: value.afterMinutes, quickCapture: on))
+    }
+
+    private func save(_ next: AppLockValue) {
+        value = AppLockRules.parse(AppLockRules.json(next))
+        defaults.set(AppLockRules.json(value), forKey: AppLockRules.key)
+        updateWindows()
+        // The Today widget follows the lock.
+        store?.changed()
+    }
+
+    // MARK: Coming and going
+
+    /// The scene went to the background: remember when, and keep the cover
+    /// up for the snapshot.
+    func didEnterBackground() {
+        leftAt = Date()
+        shieldIfNeeded()
+    }
+
+    /// The scene is no longer active (the app switcher, a system sheet).
+    func willResignActive() {
+        shieldIfNeeded()
+    }
+
+    func didBecomeActive() {
+        if let leftAt, AppLockRules.locksOnReturn(value, leftAt: leftAt) {
+            isLocked = true
+            capture = nil
+        }
+        leftAt = nil
+        isShielded = false
+        updateWindows()
+        if isLocked { Task { await unlock() } }
+    }
+
+    private func shieldIfNeeded() {
+        guard AppLockRules.hidesInAppSwitcher(value, lockedNotebookOpen: lockedNotebookOpen) else { return }
+        isShielded = true
+        updateWindows()
+    }
+
+    /// Asks for the face, finger or passcode, and opens the app on success.
+    func unlock() async {
+        guard isLocked, !isChecking else { return }
+        isChecking = true
+        let ok = await SystemAuth.check(reason: EL.tr("Unlock Inkstead"))
+        isChecking = false
+        guard ok else { return }
+        isLocked = false
+        capture = nil
+        updateWindows()
+        let next = afterUnlock
+        afterUnlock = nil
+        next?()
+    }
+
+    /// Whether a quick capture may show its note now.
+    var capturesWhileLocked: Bool { AppLockRules.capturesWhileLocked(value) }
+
+    // MARK: The window
+
+    /// Covers the scene `view` is in; called when the app's view appears.
+    func install(in scene: UIWindowScene) {
+        let key = ObjectIdentifier(scene)
+        if windows[key] == nil {
+            let window = UIWindow(windowScene: scene)
+            // Above the eye comfort tint and every sheet.
+            window.windowLevel = .alert + 2
+            let host = UIHostingController(rootView: AppLockCover(controller: self))
+            host.view.backgroundColor = .clear
+            window.rootViewController = host
+            windows[key] = window
+        }
+        updateWindows()
+    }
+
+    private func updateWindows() {
+        windows = windows.filter { $0.value.windowScene != nil }
+        for window in windows.values {
+            let show = covers
+            if show && window.isHidden {
+                window.isHidden = false
+                if isLocked { window.makeKey() }
+            } else if !show && !window.isHidden {
+                window.isHidden = true
+                window.windowScene?.windows.first { $0 !== window && $0.windowLevel == .normal }?.makeKey()
+            }
+        }
+    }
+}
+
+/// What the lock window shows: the lock screen, a quick note written while
+/// locked, or a blank cover for the app switcher.
+private struct AppLockCover: View {
+    let controller: AppLockController
+
+    var body: some View {
+        Group {
+            if controller.isLocked, let capture = controller.capture, let store = controller.store {
+                AppLockCaptureView(entry: capture) { controller.capture = nil }
+                    .environment(store)
+            } else if controller.isLocked {
+                AppLockScreen(controller: controller)
+            } else {
+                AppLockShield()
+            }
+        }
+        .inkThemed()
+    }
+}
+
+/// The blank screen the app switcher shows.
+private struct AppLockShield: View {
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            colors.surface.ignoresSafeArea()
+            Image(systemName: "lock.fill")
+                .font(.system(size: 34, weight: .semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// "Inkstead is locked", with the button that asks again. Every touch,
+/// pen strokes too, stops here.
+struct AppLockScreen: View {
+    let controller: AppLockController
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        ZStack {
+            colors.surface.ignoresSafeArea()
+            VStack(spacing: Tokens.Spacing.s4) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(colors.accent)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(colors.accentContainer))
+                    .accessibilityHidden(true)
+                Text(verbatim: EL.tr("Inkstead is locked"))
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: EL.tr("Unlock with \(BiometricKey.kind == nil ? EL.tr("your passcode") : BiometricKey.name) to see your notes."))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .multilineTextAlignment(.center)
+                Button {
+                    Task { await controller.unlock() }
+                } label: {
+                    Text(verbatim: EL.tr("Unlock"))
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(colors.accent)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("applock.unlock")
+            }
+            .padding(Tokens.Spacing.s8)
+            .frame(maxWidth: 400)
+        }
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("applock.screen")
+        // Ask once when it shows; the button asks again.
+        .task { await controller.unlock() }
+    }
+}
+
+/// A quick note opened from a widget or shortcut while locked: only its
+/// editor, no tabs and no library. Closing it goes back to the lock screen.
+private struct AppLockCaptureView: View {
+    let entry: LibraryEntry
+    let onClose: () -> Void
+
+    var body: some View {
+        MarkdownEditorScreen(path: entry.path, line: nil, origin: EL.tr("Inkstead is locked"), onClose: onClose)
+    }
+}
+
+/// Settings › App lock.
+struct AppLockSettingsView: View {
+    @State private var controller = AppLockController.shared
+    @Environment(\.inkColors) private var colors
+
+    private var unlockName: String {
+        BiometricKey.kind == nil ? EL.tr("your passcode") : EL.tr("\(BiometricKey.name) or your passcode")
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(EL.tr("Lock Inkstead"), isOn: Binding(
+                    get: { controller.value.on },
+                    set: { on in Task { await controller.setOn(on) } }
+                ))
+                .disabled(!SystemAuth.isAvailable && !controller.value.on)
+                .accessibilityIdentifier("applock.toggle")
+            } footer: {
+                if SystemAuth.isAvailable {
+                    Text(verbatim: EL.tr("Inkstead asks for \(unlockName) when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook."))
+                } else {
+                    Text(verbatim: EL.tr("Set a passcode for this iPad in Settings to use the app lock."))
+                }
+            }
+            if controller.value.on {
+                Section {
+                    Picker(EL.tr("Lock after"), selection: Binding(
+                        get: { AppLockAfter(rawValue: controller.value.afterMinutes) ?? .immediately },
+                        set: { controller.setAfter($0) }
+                    )) {
+                        ForEach(AppLockAfter.allCases) { Text(verbatim: $0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("applock.after")
+                } footer: {
+                    Text(verbatim: EL.tr("How long Inkstead may be away from the screen before it locks."))
+                }
+                Section {
+                    Toggle(EL.tr("Quick capture while locked"), isOn: Binding(
+                        get: { controller.value.quickCapture },
+                        set: { controller.setQuickCapture($0) }
+                    ))
+                    .accessibilityIdentifier("applock.quickCapture")
+                } footer: {
+                    Text(verbatim: EL.tr("A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock."))
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: EL.tr("App lock")))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Puts the lock window over the scene of the view it sits in.
+struct AppLockHost: UIViewRepresentable {
+    func makeUIView(context: Context) -> SceneProbe { SceneProbe() }
+    func updateUIView(_ view: SceneProbe, context: Context) {}
+
+    final class SceneProbe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            isUserInteractionEnabled = false
+            guard let scene = window?.windowScene else { return }
+            Task { @MainActor in AppLockController.shared.install(in: scene) }
+        }
+    }
+}

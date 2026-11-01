@@ -303,10 +303,19 @@ final class LibraryStore {
         searchBoxes: [CGRect] = []
     ) {
         guard let backend else { return }
-        // An encrypted note opens only after unlocking (SYN-23).
-        if entry.encrypted, entry.kind == .note || entry.kind == .notebook, !backend.encryptionInfo().isUnlocked {
-            encryptionPrompt = .unlock(then: .open(entry))
-            return
+        // An encrypted note opens only after unlocking (SYN-23), a locked
+        // notebook only after Face ID or the passcode (M9, PAG-25).
+        if entry.encrypted || entry.locked, entry.kind == .note || entry.kind == .notebook {
+            switch backend.notebookAccess(entry.path) {
+            case .open:
+                break
+            case .unlock:
+                encryptionPrompt = .unlock(then: .open(entry))
+                return
+            case .authenticate:
+                authenticateThenOpen(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
+                return
+            }
         }
         if entry.kind != .folder {
             presentedOrigin = origin

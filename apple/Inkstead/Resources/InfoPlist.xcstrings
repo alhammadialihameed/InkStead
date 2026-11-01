@@ -56,19 +56,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يطلب Inkstead بصمة الوجه قبل عرض رمز الاسترداد أو إلغاء صلاحية جهاز، ولفتح الملاحظات المشفرة."
+            "value" : "يطلب Inkstead بصمة الوجه قبل عرض رمز الاسترداد أو إلغاء صلاحية جهاز، ولفتح الملاحظات المشفرة والدفاتر المقفلة، ولقفل التطبيق."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead asks for Face ID before showing your recovery code or revoking a device, and to unlock encrypted notes."
+            "value" : "Inkstead asks for Face ID before showing your recovery code or revoking a device, to unlock encrypted notes and locked notebooks, and for the app lock."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inkstead vraagt om Face ID voordat je herstelcode wordt getoond of een apparaat wordt ingetrokken, en om versleutelde notities te ontgrendelen."
+            "value" : "Inkstead vraagt om Face ID voordat je herstelcode wordt getoond of een apparaat wordt ingetrokken, om versleutelde notities en vergrendelde notitieboeken te openen, en voor de app-vergrendeling."
           }
         }
       }

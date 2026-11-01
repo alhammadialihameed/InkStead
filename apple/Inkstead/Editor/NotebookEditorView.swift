@@ -83,6 +83,16 @@ struct NotebookEditorView: View {
 
     private var isCompact: Bool { sizeClass == .compact }
 
+    /// "Lock now" for a locked notebook (M9, PAG-25); nil for the others.
+    private var lockNow: (() -> Void)? {
+        guard let store, let path = pane?.path ?? store.presentedPath,
+              store.encryption.lockedNotebooks.contains(path) else { return nil }
+        return {
+            model.flushSaves()
+            store.lockNotebooksNow()
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             EditorTitleBar(
@@ -97,7 +107,8 @@ struct NotebookEditorView: View {
                 onHistory: {
                     model.flushSaves()
                     showsHistory = true
-                }
+                },
+                onLockNow: lockNow
             )
             HStack(spacing: 0) {
                 if showsPanel && !isCompact {
@@ -366,6 +377,8 @@ private struct EditorTitleBar: View {
     let onAsk: () -> Void
     // M8
     let onHistory: () -> Void
+    // M9
+    let onLockNow: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
 
@@ -522,6 +535,10 @@ private struct EditorTitleBar: View {
                 .accessibilityIdentifier("editor.addPage")
             if model.hasCanvas {
                 Button(CanvasL10n.tr("Add whiteboard page"), systemImage: "square.dashed") { model.addWhiteboardPage() }
+            }
+            if let onLockNow {
+                Button(EL.tr("Lock now"), systemImage: "lock.shield", action: onLockNow)
+                    .accessibilityIdentifier("editor.lockNow")
             }
             if model.hasHistory {
                 Button(action: onHistory) {

@@ -417,6 +417,16 @@ struct FolderScreen: View {
         case .none:
             EmptyView()
         }
+        switch NotebookLockMenu.entry(for: entry) {
+        case .lock:
+            Button { store.requestLock(entry) } label: { Label(EL.tr("Lock notebook"), systemImage: "lock.shield") }
+                .accessibilityIdentifier("item.lockNotebook")
+        case .removeLock:
+            Button { store.requestRemoveLock(entry) } label: { Label(EL.tr("Remove lock"), systemImage: "lock.open") }
+                .accessibilityIdentifier("item.removeLock")
+        case .none:
+            EmptyView()
+        }
         ExportMenu(path: entry.path, kind: entry.kind, controller: exchange)
         if store.syncInfo.server != nil {
             Button { store.collabSheet = .shareItem(entry) } label: {

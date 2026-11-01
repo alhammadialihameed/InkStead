@@ -8,18 +8,23 @@ enum EncryptionAction: Identifiable, Equatable {
     case open(LibraryEntry)
     case encrypt(LibraryEntry)
     case decrypt(LibraryEntry)
+    /// M9: lock a notebook, and remove its lock (PAG-25).
+    case lock(LibraryEntry)
+    case removeLock(LibraryEntry)
 
     var id: String {
         switch self {
         case .open(let e): "open:\(e.path)"
         case .encrypt(let e): "encrypt:\(e.path)"
         case .decrypt(let e): "decrypt:\(e.path)"
+        case .lock(let e): "lock:\(e.path)"
+        case .removeLock(let e): "removeLock:\(e.path)"
         }
     }
 
     var entry: LibraryEntry {
         switch self {
-        case .open(let e), .encrypt(let e), .decrypt(let e): e
+        case .open(let e), .encrypt(let e), .decrypt(let e), .lock(let e), .removeLock(let e): e
         }
     }
 }
@@ -44,6 +49,16 @@ enum EncryptionPrompt: Identifiable, Equatable {
     }
 }
 
+/// Which lock entry the item menu offers (M9): "Lock notebook" or "Remove lock".
+enum NotebookLockMenu: Equatable {
+    case none, lock, removeLock
+
+    static func entry(for item: LibraryEntry) -> NotebookLockMenu {
+        guard item.kind == .notebook else { return .none }
+        return item.locked ? .removeLock : .lock
+    }
+}
+
 /// Which encryption entries the item menu offers for an item.
 enum EncryptionMenu: Equatable {
     case none, encrypt, decrypt
@@ -52,6 +67,9 @@ enum EncryptionMenu: Equatable {
         switch item.kind {
         case .note where item.path.lowercased().hasSuffix(".md") || item.encrypted:
             item.encrypted ? .decrypt : .encrypt
+        case .notebook where item.locked:
+            // A locked notebook loses its encryption with its lock.
+            .none
         case .notebook:
             item.encrypted ? .decrypt : .encrypt
         case .folder where !item.path.isEmpty:
@@ -76,6 +94,11 @@ extension LibraryStore {
                 closePresented()
             }
             show(EL.tr("Encrypted notes locked"))
+        } else if case .notebook = presented, let path = presentedPath,
+                  encryption.lockedNotebooks.contains(path), backend.notebookAccess(path) != .open {
+            // M9: its lock came back ("Lock now", or not used for a while).
+            closePresented()
+            show(EL.tr("Notebook locked"))
         }
         changed()
     }
@@ -116,13 +139,73 @@ extension LibraryStore {
         }
     }
 
+    /// Asks for Face ID or the passcode, then opens a locked notebook (M9).
+    func authenticateThenOpen(
+        _ entry: LibraryEntry, line: Int?, from origin: String?, pageID: String?, searchBoxes: [CGRect]
+    ) {
+        guard let backend else { return }
+        Task {
+            guard await SystemAuth.check(reason: EL.tr("Open “\(entry.name)”")) else { return }
+            do {
+                try backend.grantNotebook(entry.path)
+            } catch {
+                encryptionPrompt = .unlock(then: .open(entry))
+                return
+            }
+            changed()
+            open(entry, line: line, from: origin, pageID: pageID, searchBoxes: searchBoxes)
+        }
+    }
+
+    /// "Lock notebook" in the item menu.
+    func requestLock(_ entry: LibraryEntry) {
+        guard let backend else { return }
+        let info = backend.encryptionInfo()
+        if !info.isSetUp {
+            encryptionPrompt = .setUp(then: .lock(entry))
+        } else if !info.isUnlocked {
+            encryptionPrompt = .unlock(then: .lock(entry))
+        } else {
+            encryptionConfirm = .lock(entry)
+        }
+    }
+
+    /// "Remove lock" in the item menu: Face ID or the passcode first.
+    func requestRemoveLock(_ entry: LibraryEntry) {
+        guard let backend else { return }
+        switch backend.notebookAccess(entry.path) {
+        case .unlock:
+            encryptionPrompt = .unlock(then: .removeLock(entry))
+        case .authenticate:
+            Task {
+                guard await SystemAuth.check(reason: EL.tr("Remove the lock of “\(entry.name)”")) else { return }
+                try? backend.grantNotebook(entry.path)
+                encryptionConfirm = .removeLock(entry)
+            }
+        case .open:
+            encryptionConfirm = .removeLock(entry)
+        }
+    }
+
+    /// "Lock now" in a locked notebook: it closes, and asks again next time.
+    func lockNotebooksNow() {
+        try? backend?.lockNotebooks()
+    }
+
     /// Goes on with what waited for a password.
     func continueEncryption(_ action: EncryptionAction?) {
         refreshEncryption()
         guard let action else { return }
         switch action {
         case .open(let entry):
+            // The password was just typed: a locked notebook doesn't ask again.
+            if entry.locked { try? backend?.grantNotebook(entry.path) }
             open(path: entry.path)
+        case .lock:
+            encryptionConfirm = action
+        case .removeLock(let entry):
+            try? backend?.grantNotebook(entry.path)
+            encryptionConfirm = action
         case .encrypt(let entry) where entry.kind == .folder || entry.kind == .notebook:
             encryptionConfirm = action
         case .encrypt:
@@ -145,6 +228,12 @@ extension LibraryStore {
                 case .decrypt:
                     _ = try await Task.detached { try backend.decrypt(entry.path) }.value
                     show(EL.tr("Encryption removed"))
+                case .lock:
+                    _ = try await Task.detached { try backend.lockNotebook(entry.path) }.value
+                    show(EL.tr("Notebook locked"))
+                case .removeLock:
+                    _ = try await Task.detached { try backend.removeNotebookLock(entry.path) }.value
+                    show(EL.tr("Lock removed"))
                 case .open:
                     break
                 }
@@ -184,6 +273,10 @@ private struct EncryptionPrompts: ViewModifier {
             ) { action in
                 if case .decrypt = action {
                     Button(EL.tr("Remove encryption"), role: .destructive) { store.perform(action) }
+                } else if case .lock = action {
+                    Button(EL.tr("Lock")) { store.perform(action) }
+                } else if case .removeLock = action {
+                    Button(EL.tr("Remove lock"), role: .destructive) { store.perform(action) }
                 } else {
                     Button(EL.tr("Encrypt")) { store.perform(action) }
                 }
@@ -196,6 +289,8 @@ private struct EncryptionPrompts: ViewModifier {
     private var confirmTitle: String {
         switch store.encryptionConfirm {
         case .decrypt: EL.tr("Remove encryption?")
+        case .lock: EL.tr("Lock this notebook?")
+        case .removeLock: EL.tr("Remove the lock?")
         case .encrypt(let entry) where entry.kind == .notebook: EL.tr("Encrypt this notebook?")
         default: EL.tr("Encrypt this folder?")
         }
@@ -203,6 +298,10 @@ private struct EncryptionPrompts: ViewModifier {
 
     private func confirmMessage(_ action: EncryptionAction) -> String {
         switch action {
+        case .lock:
+            EL.tr("It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened.")
+        case .removeLock:
+            EL.tr("The notebook is stored as plain files again.")
         case .decrypt(let entry) where entry.kind == .folder:
             EL.tr("The notes in this folder are stored as plain text again.")
         case .decrypt(let entry) where entry.kind == .notebook:

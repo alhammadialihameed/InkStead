@@ -102,6 +102,8 @@ final class StubLibraryBackend: LibraryBackend {
             guard let node = nodes.values.first(where: { $0.notebook?.id == id }), let notebook = node.notebook else {
                 throw StubError.notFound(id)
             }
+            // M9: a locked notebook opens only after Face ID or the passcode.
+            if StubEncryptionState.shared.isClosedNotebook(node.path) { throw StubEncryptionError.locked }
             return notebook
         }
     }
@@ -140,7 +142,8 @@ final class StubLibraryBackend: LibraryBackend {
             color: node.kind == .folder ? node.color : nil,
             symbol: node.kind == .folder ? node.symbol : nil,
             cover: node.kind == .notebook ? node.cover : nil,
-            pinned: node.pinnedAt != nil
+            pinned: node.pinnedAt != nil,
+            locked: StubEncryptionState.shared.isLockedNotebook(node.path)
         )
     }
 

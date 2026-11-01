@@ -47,6 +47,29 @@
         }
       }
     },
+    "%@ or your passcode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ أو رمز الدخول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ or your passcode"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of je toegangscode"
+          }
+        }
+      }
+    },
     "%lld notebooks" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -227,6 +250,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "5 minuten"
+          }
+        }
+      }
+    },
+    "A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفتح الأداة أو الاختصار ملاحظة فارغة دون فتح القفل. لا يظهر شيء آخر حتى تفتح القفل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A widget or shortcut opens a blank note without unlocking. Nothing else shows until you unlock."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een widget of opdracht opent een lege notitie zonder te ontgrendelen. Verder is niets te zien tot je ontgrendelt."
+          }
+        }
+      }
+    },
+    "App lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل التطبيق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App lock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-vergrendeling"
           }
         }
       }
@@ -829,6 +898,29 @@
         }
       }
     },
+    "How long Inkstead may be away from the screen before it locks." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المدة التي يمكن أن يبقى فيها Inkstead خارج الشاشة قبل أن يُقفل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long Inkstead may be away from the screen before it locks."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoe lang Inkstead van het scherm weg mag zijn voordat de app vergrendelt."
+          }
+        }
+      }
+    },
     "If you forget this password, your encrypted notes can't be opened. Not by you, and not by us." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -871,6 +963,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Als je je wachtwoord vergeet, is de herstelcode de enige weg terug."
+          }
+        }
+      }
+    },
+    "Immediately" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فورًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immediately"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct"
+          }
+        }
+      }
+    },
+    "Inkstead asks for %@ when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطلب Inkstead %@ عند فتحه. تبقى ملفاتك كما هي؛ لإبقاء دفتر غير قابل للقراءة، اقفل الدفتر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead asks for %@ when it opens. Your files stay as they are; to keep a notebook unreadable, lock the notebook."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead vraagt om %@ als de app opent. Je bestanden blijven zoals ze zijn; vergrendel een notitieboek om het onleesbaar te houden."
+          }
+        }
+      }
+    },
+    "Inkstead is locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead مقفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead is locked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead is vergrendeld"
+          }
+        }
+      }
+    },
+    "It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُشفَّر الدفتر، ويطلب فتحه بصمة الوجه أو رمز الدخول في كل مرة، على أجهزتك الأخرى أيضًا. إذا نسيت كلمة المرور ولم يكن لديك رمز استرداد، فلن يمكن فتحه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het wordt versleuteld, en openen vraagt elke keer om Face ID of je toegangscode, ook op je andere apparaten. Als je het wachtwoord vergeet en geen herstelcode hebt, kan het niet meer worden geopend."
           }
         }
       }
@@ -921,6 +1105,52 @@
         }
       }
     },
+    "Lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendelen"
+          }
+        }
+      }
+    },
+    "Lock Inkstead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل Inkstead"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock Inkstead"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead vergrendelen"
+          }
+        }
+      }
+    },
     "Lock after" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -940,6 +1170,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vergrendelen na"
+          }
+        }
+      }
+    },
+    "Lock notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل الدفتر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieboek vergrendelen"
           }
         }
       }
@@ -967,6 +1220,52 @@
         }
       }
     },
+    "Lock removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت إزالة القفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock removed"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeling verwijderd"
+          }
+        }
+      }
+    },
+    "Lock this notebook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل هذا الدفتر؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock this notebook?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit notitieboek vergrendelen?"
+          }
+        }
+      }
+    },
     "Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -986,6 +1285,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vergrendeld"
+          }
+        }
+      }
+    },
+    "Locked notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر مقفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeld notitieboek"
           }
         }
       }
@@ -1059,6 +1381,29 @@
         }
       }
     },
+    "Notebook locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم قفل الدفتر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notebook locked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieboek vergrendeld"
+          }
+        }
+      }
+    },
     "Off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1128,6 +1473,29 @@
         }
       }
     },
+    "Open “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح “%@”"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open “%@”"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” openen"
+          }
+        }
+      }
+    },
     "Other devices finish encrypting when they unlock." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1170,6 +1538,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wachtwoord"
+          }
+        }
+      }
+    },
+    "Quick capture while locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التدوين السريع أثناء القفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick capture while locked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snel noteren als vergrendeld"
           }
         }
       }
@@ -1243,6 +1634,29 @@
         }
       }
     },
+    "Remove lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة القفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove lock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeling verwijderen"
+          }
+        }
+      }
+    },
     "Remove recovery code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1262,6 +1676,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Herstelcode verwijderen"
+          }
+        }
+      }
+    },
+    "Remove the lock of “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة قفل “%@”"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the lock of “%@”"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeling van “%@” verwijderen"
+          }
+        }
+      }
+    },
+    "Remove the lock?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة القفل؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the lock?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeling verwijderen?"
           }
         }
       }
@@ -1381,6 +1841,29 @@
         }
       }
     },
+    "Set a passcode for this iPad in Settings to use the app lock." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيّن رمز دخول لهذا الـ iPad في الإعدادات لاستخدام قفل التطبيق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a passcode for this iPad in Settings to use the app lock."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stel in Instellingen een toegangscode in voor deze iPad om de app-vergrendeling te gebruiken."
+          }
+        }
+      }
+    },
     "Status" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1473,6 +1956,29 @@
         }
       }
     },
+    "The notebook is stored as plain files again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُحفظ الدفتر كملفات عادية مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The notebook is stored as plain files again."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het notitieboek wordt weer als gewone bestanden bewaard."
+          }
+        }
+      }
+    },
     "The notebook is stored without encryption again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1542,6 +2048,29 @@
         }
       }
     },
+    "Turn on the app lock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل قفل التطبيق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on the app lock"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-vergrendeling aanzetten"
+          }
+        }
+      }
+    },
     "Unlock" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1561,6 +2090,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ontgrendelen"
+          }
+        }
+      }
+    },
+    "Unlock Inkstead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح قفل Inkstead"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock Inkstead"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inkstead ontgrendelen"
           }
         }
       }
@@ -1653,6 +2205,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ontgrendelen met %@"
+          }
+        }
+      }
+    },
+    "Unlock with %@ to see your notes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح القفل باستخدام %@ لرؤية ملاحظاتك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock with %@ to see your notes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontgrendel met %@ om je notities te zien."
           }
         }
       }
@@ -1929,6 +2504,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je herstelcode"
+          }
+        }
+      }
+    },
+    "your passcode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رمز الدخول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your passcode"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "je toegangscode"
           }
         }
       }

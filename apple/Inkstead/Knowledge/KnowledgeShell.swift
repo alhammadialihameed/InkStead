@@ -432,9 +432,20 @@ private struct KnowledgeChrome: ViewModifier {
                 store.changed()
                 store.open(entry, from: KL.tr("Today"))
             case .capture(let kind, let via):
-                let entry = try knowledge.quickCapture(kind: kind, via: via)
+                // M9: while the app lock is on, the capture shows its note
+                // alone over the lock screen, or waits for the unlock.
+                let lock = AppLockController.shared
+                if lock.isLocked && !lock.capturesWhileLocked {
+                    lock.afterUnlock = { KnowledgeActions.shared.request = request }
+                    return
+                }
+                let entry = try knowledge.quickCapture(kind: lock.isLocked ? "note" : kind, via: via)
                 store.changed()
-                store.open(entry, from: KL.tr("Quick note"))
+                if lock.isLocked {
+                    lock.capture = entry
+                } else {
+                    store.open(entry, from: KL.tr("Quick note"))
+                }
             case .newFromTemplate(let parent):
                 templatePreselected = nil
                 templateParent = parent
@@ -547,6 +558,14 @@ enum WidgetSnapshot {
     static func write(library: LibraryBackend) async {
         guard let knowledge = library.knowledge else { return }
         let today = DayString.today
+        // M9: nothing of the library on the home screen while the app lock is on.
+        if AppLockController.shared.value.on {
+            let hidden = CaptureShared.TodaySnapshot(date: today, items: [], openCount: 0, locked: true)
+            guard hidden != CaptureShared.readToday() else { return }
+            CaptureShared.writeToday(hidden)
+            WidgetCenter.shared.reloadTimelines(ofKind: CaptureShared.todayKind)
+            return
+        }
         let snapshot = await Task.detached { () -> CaptureShared.TodaySnapshot in
             let open = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { !$0.done }
             let due = open.filter { task in (task.due ?? task.scheduled ?? task.start).map { $0 <= today } ?? false }
