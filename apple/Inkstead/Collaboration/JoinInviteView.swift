@@ -145,6 +145,20 @@ struct LibrariesView: View {
                             store.openSharedLibrary(ref)
                             dismiss()
                         }
+                        .swipeActions(edge: .trailing) {
+                            if store.isOwnLibraryOpen {
+                                Button(CLB.tr("Show in My library")) { store.mountInOwnLibrary(ref) }
+                                    .tint(.accentColor)
+                            }
+                        }
+                        .contextMenu {
+                            if store.isOwnLibraryOpen {
+                                Button(CLB.tr("Show in My library"), systemImage: "folder.badge.plus") {
+                                    store.mountInOwnLibrary(ref)
+                                }
+                                .accessibilityIdentifier("collab.mountLibrary")
+                            }
+                        }
                         .accessibilityIdentifier("collab.library.\(ref.name)")
                     }
                 }

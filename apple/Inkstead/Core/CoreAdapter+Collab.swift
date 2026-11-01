@@ -45,8 +45,29 @@ extension CollabPeer {
             cursor: p.cursor.map { (anchor: Int($0.anchor), head: Int($0.head)) },
             pointer: p.pointer.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) },
             tool: p.tool,
-            stroke: p.stroke.map { CollabLiveStroke(color: $0.color, width: $0.width, points: $0.points) }
+            stroke: p.stroke.map { CollabLiveStroke(color: $0.color, width: $0.width, points: $0.points) },
+            viewport: p.viewport.map(CGRect.init),
+            top: p.top.map(Int.init),
+            following: p.following
         )
+    }
+}
+
+extension CGRect {
+    init(_ r: PageRect) {
+        self.init(x: CGFloat(r.x), y: CGFloat(r.y), width: CGFloat(r.width), height: CGFloat(r.height))
+    }
+}
+
+extension CollabMount {
+    init(_ m: Mount) {
+        let kind: CollabMountKind = switch m.kind {
+        case .library: .library
+        case .folder: .folder
+        case .note: .note
+        case .notebook: .notebook
+        }
+        self.init(id: m.id, parent: m.parent, name: m.name, libraryID: m.libraryId, item: m.item, kind: kind)
     }
 }
 
@@ -126,6 +147,53 @@ extension CoreLibraryBackend: CollabBackend {
     func setPresenceVisible(_ visible: Bool) { library.setPresenceVisible(visible: visible) }
 
     func peers() -> [CollabPeer] { library.peers().map(CollabPeer.init) }
+
+    func presenceViewport(_ rect: CGRect?) {
+        library.presenceViewport(viewport: rect.map {
+            PageRect(x: Float($0.minX), y: Float($0.minY), width: Float($0.width), height: Float($0.height))
+        })
+    }
+
+    func presenceScroll(top: Int?) { library.presenceScroll(top: top.map { UInt32(max($0, 0)) }) }
+
+    func follow(personID: String) throws { try library.follow(personId: personID) }
+
+    func unfollow() { library.unfollow() }
+
+    func followTarget() -> CollabFollowTarget? {
+        library.followTarget().map {
+            CollabFollowTarget(
+                personID: $0.personId, name: $0.name, color: $0.color, item: $0.item, page: $0.page,
+                viewport: $0.viewport.map(CGRect.init), top: $0.top.map(Int.init)
+            )
+        }
+    }
+
+    func followers() -> [CollabPeer] { library.followers().map(CollabPeer.init) }
+
+    func textAuthors(path: String) -> [CollabAuthorSpan] {
+        ((try? library.textAuthors(path: path)) ?? []).map {
+            CollabAuthorSpan(start: Int($0.start), end: Int($0.end), personID: $0.personId, name: $0.name, color: $0.color)
+        }
+    }
+
+    func strokeAuthorColors(pageID: String) -> [String: UInt32] {
+        Dictionary(((try? library.strokeAuthors(pageId: pageID)) ?? []).map { ($0.strokeId, $0.color) }) { a, _ in a }
+    }
+
+    func showAuthors() -> Bool { library.showAuthors() }
+
+    func setShowAuthors(_ show: Bool) { try? library.setShowAuthors(show: show) }
+
+    func mounts(in folder: String) -> [CollabMount] {
+        ((try? library.mountsIn(folder: folder)) ?? []).map(CollabMount.init)
+    }
+
+    func addLibraryMount(folder: String, libraryID: String, name: String) throws {
+        _ = try library.addLibraryMount(folder: folder, libraryId: libraryID, name: name)
+    }
+
+    func removeMount(id: String) throws { try library.removeMount(id: id) }
 }
 
 /// A join through an invite link, over the core's `InviteJoin`.

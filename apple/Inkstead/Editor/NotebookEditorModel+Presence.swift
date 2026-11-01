@@ -14,6 +14,34 @@ extension NotebookEditorModel {
         canvas?.pageView.presence = library
     }
 
+    /// Tells others which part of the page is on screen, so people who
+    /// follow see the same part.
+    func reportViewport(_ rect: CGRect) {
+        library.presenceViewport(rect)
+    }
+
+    /// While following: the page the other person has open, then the part
+    /// of it they see.
+    func follow(_ target: CollabFollowTarget) {
+        guard target.item == notebookPath else { return }
+        if let page = target.page, page != currentPage?.id, pages.contains(where: { $0.id == page }) {
+            go(toPage: page)
+        }
+        if let rect = target.viewport, target.page == nil || target.page == currentPage?.id {
+            canvas?.show(pageRect: rect)
+        }
+    }
+
+    /// "Show authors": strokes in each person's color, or as drawn.
+    func showAuthors(_ show: Bool) {
+        guard let canvas else { return }
+        guard show, let page = currentPage?.id else {
+            canvas.pageView.authorColors = [:]
+            return
+        }
+        canvas.pageView.authorColors = library.strokeAuthorColors(pageID: page)
+    }
+
     /// Draws the pens of the people on this page.
     func showPeers(_ peers: [CollabPeer]) {
         let page = currentPage?.id

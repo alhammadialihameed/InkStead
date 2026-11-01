@@ -64,4 +64,17 @@ extension StubLibraryBackend: CollabBackend {
     func presenceLeave() {}
     func setPresenceVisible(_ visible: Bool) {}
     func peers() -> [CollabPeer] { [] }
+    func presenceViewport(_ rect: CGRect?) {}
+    func presenceScroll(top: Int?) {}
+    func follow(personID: String) throws { throw StubCollab.notInStub }
+    func unfollow() {}
+    func followTarget() -> CollabFollowTarget? { nil }
+    func followers() -> [CollabPeer] { [] }
+    func textAuthors(path: String) -> [CollabAuthorSpan] { [] }
+    func strokeAuthorColors(pageID: String) -> [String: UInt32] { [:] }
+    func showAuthors() -> Bool { false }
+    func setShowAuthors(_ show: Bool) {}
+    func mounts(in folder: String) -> [CollabMount] { [] }
+    func addLibraryMount(folder: String, libraryID: String, name: String) throws { throw StubCollab.notInStub }
+    func removeMount(id: String) throws {}
 }

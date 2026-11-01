@@ -138,6 +138,8 @@ struct MarkdownEditorView: View {
     @State private var showsTaskDate = false
     @State private var presenting = false
     @State private var baseSource: String?
+    /// "Show authors" (SYN-26): who wrote which part.
+    @State private var authorSpans: [CollabAuthorSpan] = []
     /// Bumped when the render service filled the cache, so the reading view is built again.
     @State private var renderRevision = 0
     // M5: summaries and questions (AUD-16, AUD-17).
@@ -400,8 +402,22 @@ struct MarkdownEditorView: View {
                         onOpenPath: { openPath($0, heading: nil) },
                         remoteCursors: store.peers(on: model.path).compactMap { peer in
                             peer.cursor.map { RemoteCursor(name: peer.name, color: peer.color, anchor: $0.anchor, head: $0.head) }
-                        }
+                        },
+                        authorSpans: store.showAuthors ? authorSpans : [],
+                        followTop: store.followTarget?.item == model.path ? store.followTarget?.top : nil,
+                        onUserScroll: { if store.followTarget != nil { store.unfollow() } }
                     )
+                    .task(id: "\(store.showAuthors)|\(store.authorsRevision)|\(model.text.utf16.count)") {
+                        guard store.showAuthors else { return }
+                        // Typing changes the text often; who wrote it is read
+                        // once it rests.
+                        try? await Task.sleep(for: .milliseconds(800))
+                        guard !Task.isCancelled else { return }
+                        let library = UncheckedSendable(model.library), path = model.path
+                        authorSpans = await Task.detached(priority: .utility) {
+                            library.value.textAuthors(path: path)
+                        }.value
+                    }
                     .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                 }
                 .frame(maxWidth: 768)

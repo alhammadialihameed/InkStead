@@ -181,6 +181,19 @@ struct NotebookEditorView: View {
         .onChange(of: store?.peers ?? [], initial: true) { _, peers in
             model.showPeers(peers)
         }
+        // Follow (SYN-26): the page and the part of it the other person sees.
+        .onChange(of: store?.followTarget, initial: true) { _, target in
+            if let target { model.follow(target) }
+        }
+        .onChange(of: "\(store?.showAuthors ?? false)|\(store?.authorsRevision ?? 0)|\(model.currentPage?.id ?? "")", initial: true) { _, _ in
+            model.showAuthors(store?.showAuthors ?? false)
+        }
+        .onAppear {
+            model.canvas?.onViewportChanged = { [weak model] rect in model?.reportViewport(rect) }
+            model.canvas?.onUserMove = { [weak store] in
+                if store?.followTarget != nil { store?.unfollow() }
+            }
+        }
         .onChange(of: store?.remoteDocument) { _, change in
             guard let change, change.concerns(pane?.path ?? store?.presentedPath) else { return }
             model.pullRemoteChanges()

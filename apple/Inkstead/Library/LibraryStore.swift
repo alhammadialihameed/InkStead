@@ -129,6 +129,14 @@ final class LibraryStore {
     /// Other people here right now (SYN-26).
     var peers: [CollabPeer] = []
     var isShared = false
+    /// Whom this device follows and what they show (Follow).
+    var followTarget: CollabFollowTarget?
+    /// The people following this person.
+    var followers: [CollabPeer] = []
+    /// "Show authors": text and strokes in each person's color.
+    var showAuthors = false
+    /// Goes up when who wrote what may have changed.
+    var authorsRevision = 0
     /// The libraries shared with this device.
     var sharedLibraries: [SharedLibraryRef] = []
     /// A collaboration sheet over the library.

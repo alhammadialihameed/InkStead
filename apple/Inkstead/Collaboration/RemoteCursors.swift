@@ -73,3 +73,49 @@ final class RemoteCursorOverlay: UIView {
         }
     }
 }
+
+/// "Show authors" (SYN-26): each person's text with a light wash and an
+/// underline in their color. Behind the cursors, scrolling with the text.
+final class AuthorTintOverlay: UIView {
+    private var spans: [CollabAuthorSpan] = []
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        accessibilityIdentifier = "markdown.authors"
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("not used")
+    }
+
+    func show(_ spans: [CollabAuthorSpan], in textView: UITextView) {
+        self.spans = spans
+        layout(in: textView)
+    }
+
+    func layout(in textView: UITextView) {
+        frame = CGRect(origin: .zero, size: textView.contentSize)
+        subviews.forEach { $0.removeFromSuperview() }
+        let length = (textView.text as NSString).length
+        for span in spans {
+            let low = min(max(span.start, 0), length)
+            let high = min(max(span.end, 0), length)
+            guard high > low,
+                  let start = textView.position(from: textView.beginningOfDocument, offset: low),
+                  let end = textView.position(from: textView.beginningOfDocument, offset: high),
+                  let range = textView.textRange(from: start, to: end)
+            else { continue }
+            let color = UIColor(argb: span.color)
+            for rect in textView.selectionRects(for: range) where rect.rect.width > 0 {
+                let wash = UIView(frame: rect.rect)
+                wash.backgroundColor = color.withAlphaComponent(0.10)
+                addSubview(wash)
+                let line = UIView(frame: CGRect(x: rect.rect.minX, y: rect.rect.maxY - 2, width: rect.rect.width, height: 2))
+                line.backgroundColor = color.withAlphaComponent(0.85)
+                addSubview(line)
+            }
+        }
+    }
+}

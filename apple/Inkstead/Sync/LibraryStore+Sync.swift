@@ -184,6 +184,7 @@ extension LibraryStore {
             scheduleTreeRefresh()
         case .document:
             remoteDocument = RemoteDocumentChange(path: event.path)
+            if showAuthors { authorsRevision += 1 }
             scheduleTreeRefresh()
         case .status:
             refreshSyncStatus()

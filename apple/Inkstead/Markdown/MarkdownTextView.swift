@@ -20,6 +20,12 @@ struct MarkdownTextView: UIViewRepresentable {
     var onOpenPath: (String) -> Void = { _ in }
     /// Other people's cursors in this note (SYN-26).
     var remoteCursors: [RemoteCursor] = []
+    /// "Show authors": who wrote which part, empty when off.
+    var authorSpans: [CollabAuthorSpan] = []
+    /// While following someone: the first place they see (UTF-16).
+    var followTop: Int? = nil
+    /// The person scrolled by hand (ends following).
+    var onUserScroll: () -> Void = {}
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
@@ -103,7 +109,15 @@ struct MarkdownTextView: UIViewRepresentable {
             coordinator.restyle()
         }
         coordinator.revealIfNeeded()
+        coordinator.onUserScroll = onUserScroll
+        view.showAuthorSpans(authorSpans)
         view.showRemoteCursors(remoteCursors)
+        if let followTop, followTop != coordinator.followedTop {
+            coordinator.followedTop = followTop
+            coordinator.scroll(toOffset: followTop)
+        } else if followTop == nil {
+            coordinator.followedTop = nil
+        }
     }
 
     private var scale: CGFloat {
@@ -122,6 +136,11 @@ struct MarkdownTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate, MarkdownCommands, BlockOverlayHostDelegate {
         let model: MarkdownEditorModel
         weak var textView: MarkdownUITextView?
+        /// Follow (SYN-26): the place shown for the person followed, and
+        /// what ends following.
+        var followedTop: Int?
+        var onUserScroll: () -> Void = {}
+        private var followScrolling = false
         var mode: MarkdownMode = .live
         var themeKey = ""
         private var theme = MarkdownTheme(colors: Tokens.light)
@@ -277,6 +296,37 @@ struct MarkdownTextView: UIViewRepresentable {
             model.selection = textView.selectedRange
             model.updateLinkQuery()
             model.reportCursor()
+        }
+
+        // MARK: Follow (SYN-26)
+
+        /// Shows the place another person sees at the top.
+        func scroll(toOffset offset: Int) {
+            guard let textView else { return }
+            let length = (textView.text as NSString).length
+            guard let position = textView.position(from: textView.beginningOfDocument, offset: min(max(offset, 0), length)) else { return }
+            let caret = textView.caretRect(for: position)
+            guard caret.minY.isFinite else { return }
+            let maxY = max(textView.contentSize.height - textView.bounds.height + textView.adjustedContentInset.bottom, -textView.adjustedContentInset.top)
+            let y = min(max(caret.minY - textView.textContainerInset.top, -textView.adjustedContentInset.top), maxY)
+            followScrolling = true
+            textView.setContentOffset(CGPoint(x: 0, y: y), animated: true)
+        }
+
+        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+            followScrolling = false
+            onUserScroll()
+        }
+
+        func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+            followScrolling = false
+        }
+
+        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+            guard let textView, !followScrolling else { return }
+            let point = CGPoint(x: textView.textContainerInset.left + 4, y: textView.contentOffset.y + textView.adjustedContentInset.top + textView.textContainerInset.top)
+            guard let position = textView.closestPosition(to: point) else { return }
+            model.library.presenceScroll(top: textView.offset(from: textView.beginningOfDocument, to: position))
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -497,6 +547,23 @@ final class MarkdownUITextView: UITextView {
         if let remoteCursorOverlay, remoteCursorOverlay.frame.size != contentSize {
             remoteCursorOverlay.layout(in: self)
         }
+        if let authorOverlay, authorOverlay.frame.size != contentSize {
+            authorOverlay.layout(in: self)
+        }
+    }
+
+    private var authorOverlay: AuthorTintOverlay?
+    private var shownAuthorSpans: [CollabAuthorSpan]?
+
+    func showAuthorSpans(_ spans: [CollabAuthorSpan]) {
+        guard spans != (shownAuthorSpans ?? []) else { return }
+        shownAuthorSpans = spans
+        if authorOverlay == nil, !spans.isEmpty {
+            let overlay = AuthorTintOverlay(frame: .zero)
+            insertSubview(overlay, at: 0)
+            authorOverlay = overlay
+        }
+        authorOverlay?.show(spans, in: self)
     }
 
     /// Other people's cursors (SYN-26), over the text. Optional: this view
