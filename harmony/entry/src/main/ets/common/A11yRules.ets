@@ -126,3 +126,17 @@ export function readingOrder(rects: A11yRect[], rightToLeft: boolean): number[] 
   }
   return out;
 }
+
+/** The smallest touch target: 48 vp (HarmonyOS Design, design/accessibility.md). */
+export const MIN_TOUCH: number = 48;
+
+/**
+ * A touch area of at least 48 vp around a control of width by height vp, centered on it, for
+ * `.responseRegion` where the control looks smaller.
+ */
+export function touchArea(width: number, height: number): Rectangle {
+  const w = Math.max(width, MIN_TOUCH);
+  const h = Math.max(height, MIN_TOUCH);
+  return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
+}
+

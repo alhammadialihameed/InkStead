@@ -11,7 +11,9 @@ import { InkIcon } from '../components/InkIcon';
 import { strokeOutline } from '../core/CoreBridge';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
-import { Ink, Radius, Spacing, ThemeColors } from '../design/Tokens';
+import { MIN_TOUCH } from '../common/A11yRules';
+import { colorLabel } from '../common/Accessibility';
+import { Ink, Radius, Size, Spacing, ThemeColors } from '../design/Tokens';
 import { inkDisplayColor, PagePaint, pagePaint } from '../editor/DarkPages';
 import { coreColor, tiltToAngles } from '../editor/InkGeometry';
 import { DEFAULT_PEN_COLORS, DEFAULT_PEN_WIDTHS, penIndex, toolIcon, toolLabel } from '../editor/PenState';
@@ -116,6 +118,7 @@ export struct InkBlockEditor {
         .width('100%')
         .height(HANDLE_H)
         .justifyContent(FlexAlign.Center)
+        .responseRegion({ x: 0, y: (HANDLE_H - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
         .accessibilityText($r('app.string.ink_block_resize'))
         .gesture(PanGesture({ direction: PanDirection.Vertical })
           .onActionStart(() => {
@@ -139,14 +142,15 @@ export struct InkBlockEditor {
 
   @Builder
   toolRow() {
-    Row({ space: 0 }) {
+    // Wraps in a narrow block: nine 48 vp controls.
+    Flex({ wrap: FlexWrap.Wrap }) {
       ForEach(BLOCK_TOOLS, (t: string) => {
         Button({ type: ButtonType.Normal, stateEffect: true }) {
           InkIcon({ path: toolIcon(t), color: this.tool === t ? this.c().onAccentContainer : this.c().onSurface,
             iconSize: 20 })
         }
-        .width(36)
-        .height(36)
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
         .borderRadius(Radius.s)
         .backgroundColor(this.tool === t ? this.c().accentContainer : Color.Transparent)
         .accessibilityText(toolLabel(t))
@@ -164,8 +168,10 @@ export struct InkBlockEditor {
             .height(16)
             .fill(color)
         }
-        .width(28)
-        .height(36)
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        // A pen color reads as its name (UI-20 item 12).
+        .accessibilityText(colorLabel(getContext(this), color))
         .onClick(() => {
           this.color = coreColor(color);
           if (this.tool !== 'ballpoint') {
@@ -176,8 +182,8 @@ export struct InkBlockEditor {
       Button({ type: ButtonType.Normal, stateEffect: true }) {
         InkIcon({ path: IconPaths.undo, color: this.c().onSurface, iconSize: 20 })
       }
-      .width(36)
-      .height(36)
+      .width(Size.hitTarget)
+      .height(Size.hitTarget)
       .backgroundColor(Color.Transparent)
       .accessibilityText($r('app.string.undo'))
       .onClick(() => this.model.undo())

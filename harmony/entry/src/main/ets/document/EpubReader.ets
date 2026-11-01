@@ -16,6 +16,7 @@ import { SyncCenter } from '../core/SyncCenter';
 import { DocIcons } from '../design/DocIcons';
 import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { MIN_TOUCH, touchArea } from '../common/A11yRules';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { arkColor, excerptNoteTitle, fileNameOf, HIGHLIGHT_COLORS, highlightFill, joinPath, parentOf } from './DocModel';
 import { DocSidebar } from './DocSidebar';
@@ -638,11 +639,13 @@ export struct EpubReader {
   @Builder
   popupMenu() {
     Column({ space: Spacing.s2 }) {
-      Row({ space: Spacing.s2 }) {
+      // 26 vp swatches with 48 vp touch areas that do not overlap.
+      Row({ space: MIN_TOUCH - 26 }) {
         ForEach(HIGHLIGHT_COLORS, (color: string, i: number) => {
           Circle()
             .width(26)
             .height(26)
+            .responseRegion(touchArea(26, 26))
             .fill(arkColor(color))
             .stroke(this.popup === Popup.Highlight && this.editColor === color ? this.c().onSurface : this.c().outline)
             .strokeWidth(this.popup === Popup.Highlight && this.editColor === color ? 2 : 1)

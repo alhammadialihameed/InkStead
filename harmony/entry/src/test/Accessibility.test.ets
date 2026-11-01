@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  A11yRect, announcesSaved, colorNameKey, pageObjectText, readingOrder, spokenText, syncNews
+  A11yRect, announcesSaved, colorNameKey, MIN_TOUCH, pageObjectText, readingOrder, spokenText, syncNews, touchArea
 } from '../main/ets/common/A11yRules';
 import { Size } from '../main/ets/design/Tokens';
 
@@ -54,6 +54,16 @@ export default function accessibilityTest() {
     it('keepsTouchTargetsAt48vp', 0, () => {
       expect(Size.hitTarget).assertEqual(48);
       expect(Size.toolButton).assertEqual(48);
+      expect(MIN_TOUCH).assertEqual(48);
+      // A 26 vp swatch gets 48 vp around its center; a large control keeps its own size.
+      const small = touchArea(26, 26);
+      expect(small.width).assertEqual(48);
+      expect(small.height).assertEqual(48);
+      expect(small.x).assertEqual(-11);
+      expect(small.y).assertEqual(-11);
+      const large = touchArea(120, 60);
+      expect(large.width).assertEqual(120);
+      expect(large.x).assertEqual(0);
     });
 
     it('readsTextBoxesAndImagesAsTheirOwnElements', 0, () => {

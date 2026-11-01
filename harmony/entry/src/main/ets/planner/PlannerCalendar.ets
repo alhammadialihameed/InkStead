@@ -5,6 +5,7 @@ import { calendarManager } from '@kit.CalendarKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppSettings } from '../common/AppSettings';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { MIN_TOUCH } from '../common/A11yRules';
 import { Radius, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SheetHeader } from '../canvas/InsertSheets';
 import { isoOfMs } from '../knowledge/Dates';
@@ -128,6 +129,7 @@ export struct PlannerCalendarSheet {
               Button($r('app.string.planner_put_on_page'))
                 .fontSize(TypeSize.footnote)
                 .height(32)
+                .responseRegion({ x: 0, y: (32 - MIN_TOUCH) / 2, width: '100%', height: MIN_TOUCH })
                 .onClick(() => this.onPut(eventText(e, (ms: number) => this.time(ms))))
             }
             .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s1, bottom: Spacing.s1 })
