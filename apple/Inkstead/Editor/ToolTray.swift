@@ -14,6 +14,8 @@ struct ToolTray: View {
     @Environment(\.colorScheme) private var scheme
     /// The row's own width, so the scroll view hugs it.
     @State private var rowWidth: CGFloat = 0
+    /// The rail's own height, so a side rail hugs its tools.
+    @State private var railHeight: CGFloat = 0
     @State private var showsCustomize = false
 
     private var display: DisplaySettings { DisplaySettings.shared }
@@ -24,9 +26,11 @@ struct ToolTray: View {
                 // The rail scrolls when the window is short.
                 ScrollView(.vertical, showsIndicators: false) {
                     rail
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { railHeight = $0 }
                 }
                 .scrollBounceBehavior(.basedOnSize, axes: .vertical)
                 .fixedSize(horizontal: true, vertical: false)
+                .frame(maxHeight: railHeight > 0 ? railHeight : nil)
             } else {
                 // The row scrolls sideways when it doesn't fit (the page panel open, a
                 // narrow window, the eraser or tape options). With a fixed width it
@@ -247,6 +251,7 @@ struct ToolOptionsBar: View {
                 Capsule().fill(colors.surfaceRaised)
             )
             .overlay(Capsule().strokeBorder(colors.outline, lineWidth: DisplaySettings.shared.eink ? 2 : 1))
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("toolOptions")
     }
 }

@@ -6,6 +6,10 @@ import SwiftUI
 /// where the toolbar sits, or go back to the default. Kept on this device.
 struct ToolbarCustomizeView: View {
     @Environment(\.dismiss) private var dismiss
+    /// A state, so it can be switched off and on again after a tool is
+    /// added: a row inserted while the list is in edit mode shows neither
+    /// the delete button nor the drag handle.
+    @State private var editMode: EditMode = .active
 
     private var display: DisplaySettings { DisplaySettings.shared }
     private var choices: ToolbarChoices { DisplaySettings.toolbarChoices }
@@ -60,6 +64,8 @@ struct ToolbarCustomizeView: View {
                             let at = tools.firstIndex(of: ToolbarTool.more.id) ?? tools.endIndex
                             tools.insert(item.id, at: at)
                             display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
+                            editMode = .inactive
+                            Task { @MainActor in editMode = .active }
                         } label: {
                             HStack {
                                 row(item)
@@ -85,7 +91,7 @@ struct ToolbarCustomizeView: View {
                 Text(display: "The toolbar is kept on this device only.")
             }
         }
-        .environment(\.editMode, .constant(.active))
+        .environment(\.editMode, $editMode)
         .navigationTitle(Text(display: "Toolbar"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
