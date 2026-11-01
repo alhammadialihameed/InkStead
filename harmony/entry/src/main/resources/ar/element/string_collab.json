@@ -287,6 +287,58 @@
     {
       "name": "collab_here_line",
       "value": "%1$s هنا، السطر %2$d"
+    },
+    {
+      "name": "collab_people_menu",
+      "value": "الأشخاص"
+    },
+    {
+      "name": "collab_follow",
+      "value": "متابعة %s"
+    },
+    {
+      "name": "collab_stop_following",
+      "value": "إيقاف المتابعة"
+    },
+    {
+      "name": "collab_following",
+      "value": "تتابع %s  ×"
+    },
+    {
+      "name": "collab_followers",
+      "value": "%s يتابعك"
+    },
+    {
+      "name": "collab_show_authors",
+      "value": "إظهار الكتّاب"
+    },
+    {
+      "name": "collab_author_lines",
+      "value": "%1$s، الأسطر %2$d إلى %3$d"
+    },
+    {
+      "name": "collab_mount_shared",
+      "value": "مشترك"
+    },
+    {
+      "name": "collab_mount_not_here",
+      "value": "مشترك، ليس على هذا الجهاز"
+    },
+    {
+      "name": "collab_mount_remove",
+      "value": "إزالة من هذا المجلد"
+    },
+    {
+      "name": "collab_mount_in_mine",
+      "value": "إظهار في مكتبتي"
+    },
+    {
+      "name": "collab_mount_added",
+      "value": "«%s» الآن في مكتبتي"
+    },
+    {
+      "name": "collab_mount_elsewhere",
+      "value": "«%s» مشترك معك على جهاز آخر. انضم إليه هنا بدعوة."
     }
   ]
 }

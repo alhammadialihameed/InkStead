@@ -65,4 +65,17 @@
     <string name="collab_share_item_text">يصبح مكتبة مشتركة مستقلة على خادم المزامنة نفسه. ينتقل الأصل إلى سلة مهملات هذه المكتبة.</string>
     <string name="collab_share_item_action">مشاركة</string>
     <string name="collab_people_here">أشخاص في هذه الملاحظة</string>
+    <!-- Follow, author colors and mounts. -->
+    <string name="collab_follow_menu">الأشخاص هنا</string>
+    <string name="collab_follow">متابعة %1$s</string>
+    <string name="collab_stop_following">إيقاف المتابعة</string>
+    <string name="collab_following">تتابع %1$s</string>
+    <string name="collab_followers">%1$s يتابعك</string>
+    <string name="collab_show_authors">إظهار الكتّاب</string>
+    <string name="collab_mount_shared">مشترك</string>
+    <string name="collab_mount_not_here">مشترك، ليس على هذا الجهاز</string>
+    <string name="collab_mount_remove">إزالة من هذا المجلد</string>
+    <string name="collab_mount_in_mine">إظهار في مكتبتي</string>
+    <string name="collab_mount_added">«%1$s» الآن في مكتبتي</string>
+    <string name="collab_mount_elsewhere">«%1$s» مشترك معك على جهاز آخر. انضم إليه هنا بدعوة.</string>
 </resources>

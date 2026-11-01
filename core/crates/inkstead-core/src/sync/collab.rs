@@ -288,6 +288,16 @@ pub(crate) struct Collab {
     space_role: AtomicI32,
     /// Requests this device answered; the server may list one once more.
     answered: Mutex<std::collections::HashSet<Vec<u8>>>,
+    /// True while the server connection is live and sends the presence;
+    /// otherwise the LAN does (`docs/collaboration.md` 5).
+    pub(crate) server_live: AtomicBool,
+    /// Wakes the LAN's presence task, like `wake` does the server's.
+    pub(crate) lan_wake: Notify,
+    /// Every presence plaintext made, for the LAN sessions.
+    pub(crate) lan_out: tokio::sync::broadcast::Sender<Vec<u8>>,
+    /// The person this device follows ("Follow", `docs/collaboration.md`
+    /// 6.5).
+    pub(crate) following: Mutex<Option<Vec<u8>>>,
 }
 
 impl Collab {
@@ -307,7 +317,24 @@ impl Collab {
             writing: tokio::sync::Mutex::new(()),
             space_role: AtomicI32::new(0),
             answered: Mutex::new(Default::default()),
+            server_live: AtomicBool::new(false),
+            lan_wake: Notify::new(),
+            lan_out: tokio::sync::broadcast::channel(64).0,
+            following: Mutex::new(None),
         }
+    }
+
+    /// The device of a member (any role) whose box key is `box_pk`: another
+    /// person's device that may connect over the LAN.
+    pub(crate) fn device_by_box(&self, box_pk: &[u8]) -> Option<Vec<u8>> {
+        let id = b64_encode(box_pk);
+        let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
+        members.as_ref()?.list.iter().find_map(|m| {
+            m.devices
+                .iter()
+                .find(|d| d.box_pk == id && !d.revoked)
+                .and_then(|d| b64_decode(&d.device))
+        })
     }
 
     pub(crate) fn set_space_role(&self, role: i32) {
@@ -331,6 +358,19 @@ impl Collab {
         let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
         let (m, _) = members.as_ref()?.by_device(device)?;
         b64_decode(&m.person)
+    }
+
+    /// The person of any device a member has had, removed ones too (who
+    /// wrote something earlier).
+    pub(crate) fn person_of_any(&self, device: &[u8]) -> Option<Vec<u8>> {
+        let id = b64_encode(device);
+        let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
+        members
+            .as_ref()?
+            .list
+            .iter()
+            .find(|m| m.devices.iter().any(|d| d.device == id))
+            .and_then(|m| b64_decode(&m.person))
     }
 
     /// True when `device` is an active device of a member who may write.
@@ -1079,6 +1119,11 @@ impl Library {
             || engine.cache.get_i64(INVITES_UNTIL_KEY).unwrap_or(0) > now_ms()
     }
 
+    /// [`Library::person_look`] for a base64url person id.
+    pub(crate) fn person_look_b64(&self, person: &str) -> (String, u32) {
+        self.person_look(&b64_decode(person).unwrap_or_default())
+    }
+
     /// The name and color others see for a person.
     fn person_look(&self, person: &[u8]) -> (String, u32) {
         let pid = b64_encode(person);
@@ -1427,8 +1472,9 @@ impl Library {
     }
 
     /// Shares a folder or a note: makes a new library from it in
-    /// `target_dir` (empty or new), syncing on the same server, and moves
-    /// the item to this library's trash (`docs/collaboration.md` 2).
+    /// `target_dir` (empty or new), syncing on the same server, moves the
+    /// item to this library's trash and puts a mount of the shared copy in
+    /// its place (`docs/collaboration.md` 2).
     /// `person_name` is the name others see. Blocks on the network.
     pub fn share_item(
         &self,
@@ -1478,14 +1524,15 @@ impl Library {
             .ok_or_else(|| Error::InvalidArgument("that item has no name".into()))?;
         // A folder comes in as itself; a note or notebook in a folder of
         // its own.
-        let (top, copied) = if item.kind == crate::tree::ItemKind::Folder {
+        let (top, copied, inside) = if item.kind == crate::tree::ItemKind::Folder {
             let top = stage.join(leaf);
             let copied = copy_item(&source, &top);
-            (top, copied)
+            (top, copied, leaf.to_string_lossy().into_owned())
         } else {
             let top = stage.join(&top_name);
             let copied = copy_item(&source, &top.join(leaf));
-            (top, copied)
+            let inside = format!("{top_name}/{}", leaf.to_string_lossy());
+            (top, copied, inside)
         };
         let shared = copied.and_then(|()| {
             let new = Library::open_shared(
@@ -1508,10 +1555,13 @@ impl Library {
         }
         new.set_display_name(person_name)?;
         self.trash_item(&rel)?;
+        // The shared copy takes the original's place in this library.
+        let name = item.name.clone();
+        self.add_mount(&item.parent, &new, &inside, Some(&name))?;
         Ok(new)
     }
 
-    fn presence(&self, f: impl FnOnce(&mut presence::Local)) {
+    pub(crate) fn presence(&self, f: impl FnOnce(&mut presence::Local)) {
         if let Some(engine) = self.sync_engine() {
             f(&mut engine
                 .collab
@@ -1519,13 +1569,31 @@ impl Library {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()));
             engine.collab.wake.notify_one();
+            engine.collab.lan_wake.notify_one();
         }
     }
 
     /// The note or notebook (and page) open on screen; `None` when none is.
     pub fn presence_view(&self, item: Option<&str>, page: Option<&str>) {
         let item = item.and_then(|p| crate::paths::normalize(p).ok());
+        // Going somewhere else than the person followed ends following.
+        if let Some(target) = self.follow_target()
+            && !super::follow::stays_with(&target, item.as_deref(), page)
+        {
+            self.unfollow();
+        }
         self.presence(|l| l.view(item, page.map(str::to_owned)));
+    }
+
+    /// The part of the notebook page on screen, in page coordinates, so
+    /// people who follow see the same part.
+    pub fn presence_viewport(&self, viewport: Option<super::presence::PageRect>) {
+        self.presence(|l| l.viewport(viewport));
+    }
+
+    /// The first visible place of the Markdown note on screen (UTF-16).
+    pub fn presence_scroll(&self, top: Option<u32>) {
+        self.presence(|l| l.scroll(top));
     }
 
     /// The Markdown cursor and selection in UTF-16 units, or `None`.
@@ -1540,6 +1608,8 @@ impl Library {
 
     /// A stroke starts (ARGB color, width in page units).
     pub fn presence_stroke_begin(&self, color: u32, width: f32) {
+        // Writing oneself ends following.
+        self.unfollow();
         self.presence(|l| l.stroke_begin(color, width));
     }
 
@@ -1919,7 +1989,10 @@ pub(crate) fn next_presence(engine: &Engine) -> Option<Vec<u8>> {
     let private = local
         .item()
         .is_some_and(|item| lib.is_encrypted(item).unwrap_or(false));
-    Some(presence::encode(&local.next(&person, private)))
+    let plain = presence::encode(&local.next(&person, private));
+    // The same message goes to the LAN peers; nobody listening is fine.
+    let _ = engine.collab.lan_out.send(plain.clone());
+    Some(plain)
 }
 
 #[cfg(test)]

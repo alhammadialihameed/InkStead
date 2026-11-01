@@ -67,6 +67,8 @@ struct FolderScreen: View {
     @State private var recents: [LibraryEntry] = []
     /// M9: pinned items, on the library home.
     @State private var pinned: [LibraryEntry] = []
+    /// M8: shared items shown in this folder (mounts).
+    @State private var mounts: [CollabMount] = []
     /// When each recent item was opened or edited here, read with the list
     /// so a tile is redrawn when its time changes.
     /// Bumped when this device opens or edits an item, to reload Recent.
@@ -290,7 +292,20 @@ struct FolderScreen: View {
                     }
                 }
             }
-            if isLoaded, items.isEmpty {
+            if !mounts.isEmpty {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    ForEach(mounts) { mount in
+                        MountRow(mount: mount, isHere: store.library(of: mount) != nil) { store.openMount(mount) }
+                            .contextMenu {
+                                Button(CLB.tr("Remove from this folder"), systemImage: "minus.circle") {
+                                    store.removeMount(mount)
+                                    mounts.removeAll { $0.id == mount.id }
+                                }
+                            }
+                    }
+                }
+            }
+            if isLoaded, items.isEmpty, mounts.isEmpty {
                 EmptyFolder(
                     onNotebook: { newNotebook() },
                     onNote: { newNote() },
@@ -503,6 +518,7 @@ struct FolderScreen: View {
         items = result.0
         recents = result.1
         pinned = result.2
+        mounts = store.mounts(in: path)
         isLoaded = true
     }
 }

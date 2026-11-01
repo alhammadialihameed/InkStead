@@ -65,4 +65,17 @@
     <string name="collab_share_item_text">Het wordt een eigen gedeelde bibliotheek, op dezelfde synchronisatieserver. Het origineel gaat naar de prullenbak van deze bibliotheek.</string>
     <string name="collab_share_item_action">Delen</string>
     <string name="collab_people_here">Mensen in deze notitie</string>
+    <!-- Follow, author colors and mounts. -->
+    <string name="collab_follow_menu">Mensen hier</string>
+    <string name="collab_follow">%1$s volgen</string>
+    <string name="collab_stop_following">Niet meer volgen</string>
+    <string name="collab_following">Je volgt %1$s</string>
+    <string name="collab_followers">%1$s volgt je</string>
+    <string name="collab_show_authors">Auteurs tonen</string>
+    <string name="collab_mount_shared">Gedeeld</string>
+    <string name="collab_mount_not_here">Gedeeld, niet op dit apparaat</string>
+    <string name="collab_mount_remove">Uit deze map halen</string>
+    <string name="collab_mount_in_mine">Tonen in Mijn bibliotheek</string>
+    <string name="collab_mount_added">„%1$s” staat nu in Mijn bibliotheek</string>
+    <string name="collab_mount_elsewhere">„%1$s” is op een ander apparaat met je gedeeld. Doe hier mee met een uitnodiging.</string>
 </resources>

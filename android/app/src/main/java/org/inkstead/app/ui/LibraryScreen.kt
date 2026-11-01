@@ -246,6 +246,10 @@ fun LibraryScreen(
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
         )
         HorizontalDivider(color = LocalInkColors.current.outline)
+        // M8: shared items shown in this folder (docs/collaboration.md 2.1).
+        org.inkstead.app.collab.MountRows(repository, folder, onOpenItem = onOpen, onFolder = onFolder) { message ->
+            scope.launch { snackbar.showSnackbar(message) }
+        }
         val list = items
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))

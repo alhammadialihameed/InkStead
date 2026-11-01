@@ -133,6 +133,25 @@ pub struct PagePoint {
     pub y: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct PageRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl From<cs::PageRect> for PageRect {
+    fn from(r: cs::PageRect) -> Self {
+        PageRect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct LiveStroke {
     /// ARGB.
@@ -153,6 +172,12 @@ pub struct Peer {
     pub pointer: Option<PagePoint>,
     pub tool: String,
     pub stroke: Option<LiveStroke>,
+    /// The part of the notebook page on their screen.
+    pub viewport: Option<PageRect>,
+    /// The first visible place in a Markdown note (UTF-16).
+    pub top: Option<u32>,
+    /// The person they follow.
+    pub following: Option<String>,
     pub last_seen_ms: i64,
 }
 
@@ -175,9 +200,121 @@ impl From<cs::Peer> for Peer {
                 width: s.width,
                 points: s.points,
             }),
+            viewport: p.viewport.map(Into::into),
+            top: p.top,
+            following: p.following,
             last_seen_ms: p.last_seen_ms,
         }
     }
+}
+
+/// What a person followed shows (Follow).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct FollowTarget {
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+    pub item: Option<String>,
+    pub page: Option<String>,
+    pub viewport: Option<PageRect>,
+    pub top: Option<u32>,
+}
+
+impl From<cs::FollowTarget> for FollowTarget {
+    fn from(t: cs::FollowTarget) -> Self {
+        FollowTarget {
+            person_id: t.person_id,
+            name: t.name,
+            color: t.color,
+            item: t.item,
+            page: t.page,
+            viewport: t.viewport.map(Into::into),
+            top: t.top,
+        }
+    }
+}
+
+/// A run of text by one person (UTF-16 units, `start..end`).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AuthorSpan {
+    pub start: u32,
+    pub end: u32,
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+}
+
+/// The person who drew a stroke.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct StrokeAuthor {
+    pub stroke_id: String,
+    pub person_id: String,
+    pub name: String,
+    pub color: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum MountKind {
+    Library,
+    Folder,
+    Note,
+    Notebook,
+}
+
+/// A shared item shown in this library's tree.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct Mount {
+    pub id: String,
+    /// The folder it is in (`""` for the root).
+    pub parent: String,
+    pub name: String,
+    pub library_id: String,
+    /// The item inside the shared library (`""` for all of it).
+    pub item: String,
+    pub kind: MountKind,
+}
+
+impl From<cs::Mount> for Mount {
+    fn from(m: cs::Mount) -> Self {
+        Mount {
+            id: m.id,
+            parent: m.parent,
+            name: m.name,
+            library_id: m.library_id,
+            item: m.item,
+            kind: match m.kind {
+                cs::MountKind::Library => MountKind::Library,
+                cs::MountKind::Folder => MountKind::Folder,
+                cs::MountKind::Note => MountKind::Note,
+                cs::MountKind::Notebook => MountKind::Notebook,
+            },
+        }
+    }
+}
+
+impl From<Mount> for cs::Mount {
+    fn from(m: Mount) -> Self {
+        cs::Mount {
+            id: m.id,
+            parent: m.parent,
+            name: m.name,
+            library_id: m.library_id,
+            item: m.item,
+            kind: match m.kind {
+                MountKind::Library => cs::MountKind::Library,
+                MountKind::Folder => cs::MountKind::Folder,
+                MountKind::Note => cs::MountKind::Note,
+                MountKind::Notebook => cs::MountKind::Notebook,
+            },
+        }
+    }
+}
+
+/// The folder of a mount's library on this device, among the libraries in
+/// `libraries_dir`; `None` when this device doesn't have it.
+#[uniffi::export]
+pub fn resolve_mount(mount: Mount, libraries_dir: String) -> Option<String> {
+    cs::resolve_mount(&mount.into(), &libraries_dir)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -348,8 +485,8 @@ impl InkLibrary {
     }
 
     /// Makes a shared library of a folder or note in the empty folder
-    /// `target_dir`; the item goes to this library's trash. Waits for the
-    /// network.
+    /// `target_dir`; the item goes to this library's trash and a mount of
+    /// the shared copy takes its place. Waits for the network.
     pub fn share_item(
         &self,
         path: String,
@@ -402,5 +539,137 @@ impl InkLibrary {
 
     pub fn peers(&self) -> Vec<Peer> {
         self.inner.peers().into_iter().map(Into::into).collect()
+    }
+
+    /// The part of the notebook page on screen (page coordinates).
+    pub fn presence_viewport(&self, viewport: Option<PageRect>) {
+        self.inner.presence_viewport(viewport.map(|r| cs::PageRect {
+            x: r.x,
+            y: r.y,
+            width: r.width,
+            height: r.height,
+        }));
+    }
+
+    /// The first visible place of the Markdown note on screen (UTF-16).
+    pub fn presence_scroll(&self, top: Option<u32>) {
+        self.inner.presence_scroll(top);
+    }
+
+    /// Follows another person who is here now.
+    pub fn follow(&self, person_id: String) -> Result<(), InksteadError> {
+        Ok(self.inner.follow(&person_id)?)
+    }
+
+    pub fn unfollow(&self) {
+        self.inner.unfollow();
+    }
+
+    pub fn following(&self) -> Option<String> {
+        self.inner.following()
+    }
+
+    /// What to show while following; `None` when following nobody (or the
+    /// person left, which ends following).
+    pub fn follow_target(&self) -> Option<FollowTarget> {
+        self.inner.follow_target().map(Into::into)
+    }
+
+    /// The people following this person.
+    pub fn followers(&self) -> Vec<Peer> {
+        self.inner.followers().into_iter().map(Into::into).collect()
+    }
+
+    /// Who wrote which part of a Markdown note.
+    pub fn text_authors(&self, path: String) -> Result<Vec<AuthorSpan>, InksteadError> {
+        Ok(self
+            .inner
+            .text_authors(&path)?
+            .into_iter()
+            .map(|a| AuthorSpan {
+                start: a.start,
+                end: a.end,
+                person_id: a.person_id,
+                name: a.name,
+                color: a.color,
+            })
+            .collect())
+    }
+
+    /// Who drew each stroke of a notebook page.
+    pub fn stroke_authors(&self, page_id: String) -> Result<Vec<StrokeAuthor>, InksteadError> {
+        Ok(self
+            .inner
+            .stroke_authors(&page_id)?
+            .into_iter()
+            .map(|a| StrokeAuthor {
+                stroke_id: a.stroke_id,
+                person_id: a.person_id,
+                name: a.name,
+                color: a.color,
+            })
+            .collect())
+    }
+
+    /// "Show authors" on this device.
+    pub fn show_authors(&self) -> bool {
+        self.inner.show_authors()
+    }
+
+    pub fn set_show_authors(&self, show: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.set_show_authors(show)?)
+    }
+
+    pub fn mounts(&self) -> Result<Vec<Mount>, InksteadError> {
+        Ok(self.inner.mounts()?.into_iter().map(Into::into).collect())
+    }
+
+    pub fn mounts_in(&self, folder: String) -> Result<Vec<Mount>, InksteadError> {
+        Ok(self
+            .inner
+            .mounts_in(&folder)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+
+    /// Shows `item` of the shared library (`""` for all of it) in `folder`.
+    pub fn add_mount(
+        &self,
+        folder: String,
+        shared: Arc<InkLibrary>,
+        item: String,
+        name: Option<String>,
+    ) -> Result<Mount, InksteadError> {
+        Ok(self
+            .inner
+            .add_mount(&folder, &shared.inner, &item, name.as_deref())?
+            .into())
+    }
+
+    /// Shows a whole shared library, by its id and name, in `folder`.
+    pub fn add_library_mount(
+        &self,
+        folder: String,
+        library_id: String,
+        name: String,
+    ) -> Result<Mount, InksteadError> {
+        Ok(self
+            .inner
+            .add_library_mount(&folder, &library_id, &name)?
+            .into())
+    }
+
+    pub fn move_mount(
+        &self,
+        id: String,
+        folder: String,
+        name: Option<String>,
+    ) -> Result<Mount, InksteadError> {
+        Ok(self.inner.move_mount(&id, &folder, name.as_deref())?.into())
+    }
+
+    pub fn remove_mount(&self, id: String) -> Result<(), InksteadError> {
+        Ok(self.inner.remove_mount(&id)?)
     }
 }

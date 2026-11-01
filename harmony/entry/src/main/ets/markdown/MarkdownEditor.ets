@@ -193,6 +193,10 @@ export struct MarkdownEditor {
   @StorageProp('inkstead.libraryVersion') @Watch('loadCardMarks') libraryVersion: number = 0;
   /** The note's card blocks (LRN-03), read again after each save. */
   @State cardMarks: CardMark[] = [];
+  // M8: Follow (SYN-26); the authors legend is read again when the text synced.
+  @StorageProp('inkstead.presenceVersion') @Watch('onFollow') presenceVersion: number = 0;
+  @State private authorsVersion: number = 0;
+  private followedTop: number = -1;
   @Prop @Watch('onPathChange') notePath: string = '';
   /** Line to put the cursor on after opening (from search), or -1. */
   @Prop initialLine: number = -1;
@@ -347,7 +351,8 @@ export struct MarkdownEditor {
         // M8: who else has this note open, and on which line.
         PeerAvatars({
           item: this.notePath,
-          lineOf: (offset: number): number => lineAt(this.session.text, offset)
+          lineOf: (offset: number): number => lineAt(this.session.text, offset),
+          textVersion: this.authorsVersion
         })
         Row() {
           Column() {
@@ -1364,7 +1369,23 @@ export struct MarkdownEditor {
    * cursor (or selection) stays on the same text: it moves only by what was inserted or removed
    * before it.
    */
+  /** While following someone in this note: their first visible place, at the caret (this editor
+   * has no other way to scroll to a text offset). */
+  onFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.item !== this.notePath || t.top === null) {
+      this.followedTop = -1;
+      return;
+    }
+    if (t.top === this.followedTop || !this.richReady || this.mode === 'reading') {
+      return;
+    }
+    this.followedTop = t.top;
+    this.rich.setCaretOffset(this.live.map.toDisplay(Math.min(t.top, this.session.text.length)));
+  }
+
   private onRemoteChange(path: string): void {
+    this.authorsVersion++;
     if (!this.loaded || !concerns(path, this.session.path)) {
       return;
     }

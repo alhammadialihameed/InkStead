@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { CursorRange, Invite, JoinRequest, LiveStroke, Member, MemberRole, PagePoint, Peer } from 'libinkstead_ohos.so';
+import { AuthorSpan, CursorRange, FollowTarget, Invite, JoinRequest, LiveStroke, Member, MemberRole, Mount, PagePoint,
+  PageRect, Peer } from 'libinkstead_ohos.so';
 
 // Plain logic for real-time collaboration (M8, docs/collaboration.md), kept apart from the UI:
 // normalizing what the core sends, initials and colors for avatars, who is on which item.
@@ -96,8 +97,100 @@ export function normPeer(p: Peer): Peer {
     pointer: pointer,
     tool: `${p.tool ?? ''}`,
     stroke: stroke,
+    viewport: normRect(p.viewport),
+    top: p.top === undefined || p.top === null ? null : Number(p.top),
+    following: text(p.following),
     lastSeenMs: Number(p.lastSeenMs)
   };
+}
+
+export function normRect(r: PageRect | null | undefined): PageRect | null {
+  if (r === undefined || r === null) {
+    return null;
+  }
+  const rect: PageRect = { x: Number(r.x), y: Number(r.y), width: Number(r.width), height: Number(r.height) };
+  return rect.width > 0 && rect.height > 0 ? rect : null;
+}
+
+export function normTarget(t: FollowTarget | null | undefined): FollowTarget | null {
+  if (t === undefined || t === null) {
+    return null;
+  }
+  return {
+    personId: `${t.personId}`,
+    name: `${t.name ?? ''}`,
+    color: Number(t.color),
+    item: text(t.item),
+    page: text(t.page),
+    viewport: normRect(t.viewport),
+    top: t.top === undefined || t.top === null ? null : Number(t.top)
+  };
+}
+
+export function normSpan(a: AuthorSpan): AuthorSpan {
+  return {
+    start: Number(a.start),
+    end: Number(a.end),
+    personId: `${a.personId}`,
+    name: `${a.name ?? ''}`,
+    color: Number(a.color)
+  };
+}
+
+export function normMount(m: Mount): Mount {
+  const k = norm(`${m.kind ?? ''}`);
+  return {
+    id: `${m.id}`,
+    parent: `${m.parent ?? ''}`,
+    name: `${m.name ?? ''}`,
+    libraryId: `${m.libraryId ?? ''}`,
+    item: `${m.item ?? ''}`,
+    kind: k === 'library' || k === 'note' || k === 'notebook' ? k : 'folder'
+  };
+}
+
+/** The part of the page on a view of `viewW` by `viewH` vp, with the page at `scale` and offsets. */
+export function viewportOf(scale: number, offsetX: number, offsetY: number, viewW: number, viewH: number): PageRect | null {
+  if (scale <= 0 || viewW <= 0 || viewH <= 0) {
+    return null;
+  }
+  return { x: -offsetX / scale, y: -offsetY / scale, width: viewW / scale, height: viewH / scale };
+}
+
+/** The page's top-left offset in a view, so that `rect` shows centred at the same zoom it had there. */
+export class FollowView {
+  scale: number = 1;
+  offsetX: number = 0;
+  offsetY: number = 0;
+}
+
+export function followView(rect: PageRect, viewW: number, viewH: number): FollowView | null {
+  if (rect.width <= 0 || rect.height <= 0 || viewW <= 0 || viewH <= 0) {
+    return null;
+  }
+  const v = new FollowView();
+  v.scale = Math.min(viewW / rect.width, viewH / rect.height);
+  v.offsetX = viewW / 2 - (rect.x + rect.width / 2) * v.scale;
+  v.offsetY = viewH / 2 - (rect.y + rect.height / 2) * v.scale;
+  return v;
+}
+
+/** "Sara, Rami" for "following you". */
+export function namesOf(peers: Peer[]): string {
+  return peers.map((p: Peer) => p.name).join(', ');
+}
+
+/** Author runs within a text of `length`, clamped, empty ones dropped. */
+export function clampSpans(spans: AuthorSpan[], length: number): AuthorSpan[] {
+  const out: AuthorSpan[] = [];
+  for (const s of spans) {
+    const a = Math.min(Math.max(0, s.start), length);
+    const b = Math.min(Math.max(0, s.end), length);
+    if (b > a) {
+      out.push({ start: a, end: b, personId: s.personId, name: s.name, color: s.color });
+    }
+  }
+  return out;
 }
 
 /** The people on this item; with a page, only those on that page. */

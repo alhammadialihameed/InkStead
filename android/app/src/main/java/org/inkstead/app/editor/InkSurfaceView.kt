@@ -1401,6 +1401,11 @@ class InkSurfaceView(
         setTransform(ViewTransform(transform.scale, width / 2f - x * transform.scale, height / 2f - y * transform.scale))
     }
 
+    /** Shows the page under [t] (Follow, SYN-26: the part another person sees). */
+    fun showTransform(t: ViewTransform) {
+        setTransform(t)
+    }
+
     /** Fits all content of a whiteboard on screen ("Fit content", PAG-13). */
     fun fitContent() {
         val c = controller ?: return

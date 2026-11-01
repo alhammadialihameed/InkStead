@@ -55,6 +55,15 @@ pub struct PagePoint {
     pub y: f32,
 }
 
+/// The part of a page someone sees, in page coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
 /// Another person in this library right now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Peer {
@@ -72,6 +81,12 @@ pub struct Peer {
     /// `pen`, `highlighter`, `eraser`, `text`, ... as the app named it.
     pub tool: String,
     pub stroke: Option<LiveStroke>,
+    /// The part of the notebook page on their screen.
+    pub viewport: Option<PageRect>,
+    /// The first visible place in a Markdown note, in UTF-16 units.
+    pub top: Option<u32>,
+    /// The person they follow, if any (base64url).
+    pub following: Option<String>,
     pub last_seen_ms: i64,
 }
 
@@ -93,6 +108,15 @@ pub(crate) struct Wire {
     pub stroke: Option<WireStroke>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end: Option<String>,
+    /// Viewport `[x, y, width, height]` in page coordinates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vp: Option<[f32; 4]>,
+    /// First visible UTF-16 offset of a Markdown note.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top: Option<u32>,
+    /// The person this device follows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fol: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bye: bool,
 }
@@ -149,6 +173,9 @@ pub(crate) struct Local {
     tool: Option<String>,
     stroke: Option<LocalStroke>,
     ended: Option<String>,
+    vp: Option<PageRect>,
+    top: Option<u32>,
+    following: Option<String>,
     bye: bool,
     /// "Show my presence" off: only a goodbye goes out.
     pub hidden: bool,
@@ -163,6 +190,10 @@ impl Local {
             self.cur = None;
             self.ptr = None;
             self.stroke = None;
+            self.top = None;
+        }
+        if self.item != item || self.page != page {
+            self.vp = None;
         }
         self.item = item;
         self.page = page;
@@ -183,6 +214,29 @@ impl Local {
             if tool.is_some() {
                 self.tool = tool;
             }
+            self.changed = true;
+        }
+    }
+
+    pub fn viewport(&mut self, vp: Option<PageRect>) {
+        if self.vp != vp {
+            self.vp = vp;
+            self.changed = true;
+        }
+    }
+
+    pub fn scroll(&mut self, top: Option<u32>) {
+        if self.top != top {
+            self.top = top;
+            self.changed = true;
+        }
+    }
+
+    /// The person this device follows (base64url), told to the others so
+    /// the leader sees who follows them.
+    pub fn follow(&mut self, person: Option<String>) {
+        if self.following != person {
+            self.following = person;
             self.changed = true;
         }
     }
@@ -222,6 +276,7 @@ impl Local {
         *self = Local {
             hidden: self.hidden,
             seq: self.seq,
+            following: self.following.clone(),
             last_sent: self.last_sent,
             bye: true,
             changed: true,
@@ -277,6 +332,7 @@ impl Local {
             item: self.item.clone(),
             page: self.page.clone(),
             end: self.ended.take(),
+            fol: self.following.clone(),
             ..Default::default()
         };
         if private {
@@ -288,6 +344,8 @@ impl Local {
         wire.cur = self.cur.map(|c| [c.anchor, c.head]);
         wire.ptr = self.ptr.map(|p| [p.x, p.y]);
         wire.tool = self.tool.clone();
+        wire.vp = self.vp.map(|r| [r.x, r.y, r.width, r.height]);
+        wire.top = self.top;
         if let Some(stroke) = self.stroke.as_mut() {
             let from = stroke.sent;
             let to = (from + MAX_POINTS * 3).min(stroke.points.len());
@@ -319,6 +377,9 @@ pub(crate) struct RemoteState {
     ptr: Option<PagePoint>,
     tool: String,
     stroke: Option<(String, LiveStroke)>,
+    vp: Option<PageRect>,
+    top: Option<u32>,
+    fol: Option<String>,
     pub at_ms: i64,
 }
 
@@ -348,6 +409,9 @@ impl Remote {
                 ptr: None,
                 tool: String::new(),
                 stroke: None,
+                vp: None,
+                top: None,
+                fol: None,
                 at_ms: now,
             });
         if wire.s <= state.seq && state.person == person {
@@ -364,6 +428,17 @@ impl Remote {
         state.page = wire.page;
         state.cur = wire.cur.map(|[anchor, head]| CursorRange { anchor, head });
         state.ptr = wire.ptr.map(|[x, y]| PagePoint { x, y });
+        state.vp = wire.vp.and_then(|[x, y, width, height]| {
+            (width > 0.0 && height > 0.0 && [x, y, width, height].iter().all(|v| v.is_finite()))
+                .then_some(PageRect {
+                    x,
+                    y,
+                    width,
+                    height,
+                })
+        });
+        state.top = wire.top;
+        state.fol = wire.fol;
         if let Some(tool) = wire.tool {
             state.tool = tool;
         }
@@ -406,10 +481,17 @@ impl Remote {
         self.devices.len() != before
     }
 
-    pub fn clear(&mut self) -> bool {
-        let any = !self.devices.is_empty();
-        self.devices.clear();
-        any
+    /// Forgets every device but those in `keep` (still connected another
+    /// way). True when any was forgotten.
+    pub fn clear_except(&mut self, keep: &std::collections::HashSet<Vec<u8>>) -> bool {
+        let before = self.devices.len();
+        self.devices.retain(|d, _| keep.contains(d));
+        self.devices.len() != before
+    }
+
+    /// Forgets one device. True when it was there.
+    pub fn forget(&mut self, device: &[u8]) -> bool {
+        self.devices.remove(device).is_some()
     }
 
     /// One entry per person other than `me`: their most recent device.
@@ -440,6 +522,9 @@ impl Remote {
                     pointer: s.ptr,
                     tool: s.tool.clone(),
                     stroke: s.stroke.as_ref().map(|(_, l)| l.clone()),
+                    viewport: s.vp,
+                    top: s.top,
+                    following: s.fol.clone(),
                     last_seen_ms: s.at_ms,
                 }
             })

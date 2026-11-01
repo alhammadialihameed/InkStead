@@ -34,6 +34,7 @@ import studyTest from './Study.test';
 import studyCardsTest from './StudyCards.test';
 import quizTest from './Quiz.test';
 import timerTest from './Timer.test';
+import collabTest from './Collab.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -70,4 +71,5 @@ export default function testsuite() {
   studyCardsTest();
   quizTest();
   timerTest();
+  collabTest();
 }

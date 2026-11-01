@@ -39,7 +39,7 @@ import { applyAffine, coreColor, predictTail, tiltToAngles } from './InkGeometry
 import { PANEL_COLORS } from './PenState';
 import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
-import { argbCss, rgbaToArgb } from '../collab/CollabModel';
+import { argbCss, followView, rgbaToArgb, viewportOf } from '../collab/CollabModel';
 import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
 import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
 import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A11yRules';
@@ -853,6 +853,54 @@ export struct PageCanvas {
     this.redrawDry();
     this.redrawPeers();
     this.redrawWet();
+    // Follow (SYN-26): who follows this person sees the same part of the page.
+    CollabCenter.viewport(viewportOf(this.viewScale, this.ox, this.oy, this.viewW, this.viewH));
+  }
+
+  /** The view of the person followed was applied for this; set again only when it changes. */
+  private followKey: string = '';
+
+  /** While following: the part of this page the other person sees. */
+  private applyFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.page !== this.shownPageId || t.viewport === null) {
+      this.followKey = '';
+      return;
+    }
+    const r = t.viewport;
+    const key = `${r.x}|${r.y}|${r.width}|${r.height}|${this.viewW}|${this.viewH}`;
+    const v = followView(r, this.viewW, this.viewH);
+    if (key === this.followKey || v === null) {
+      return;
+    }
+    this.followKey = key;
+    this.viewScale = v.scale;
+    this.ox = v.offsetX;
+    this.oy = v.offsetY;
+    this.clampView();
+    this.redrawDry();
+    this.redrawWet();
+  }
+
+  /** "Show authors": each stroke whose author is known, again in that person's color. */
+  private drawAuthors(ctx: CanvasRenderingContext2D): void {
+    const c = this.controller;
+    if (c === undefined) {
+      return;
+    }
+    const colors = CollabCenter.strokeAuthorColors(this.shownPageId, this.revision);
+    if (colors.size === 0) {
+      return;
+    }
+    ctx.setTransform(this.viewScale, 0, 0, this.viewScale, this.ox, this.oy);
+    for (const s of c.strokes) {
+      const argb = colors.get(s.id);
+      if (argb === undefined || s.outline.length < 6) {
+        continue;
+      }
+      ctx.fillStyle = argbCss(argb);
+      ctx.fill(outlinePath(s.outline));
+    }
   }
 
   /** Other people on this page (M8): strokes in progress, semi-transparent, and their pen. */
@@ -866,6 +914,8 @@ export struct PageCanvas {
     if (this.shownPageId.length === 0) {
       return;
     }
+    this.applyFollow();
+    this.drawAuthors(ctx);
     const peers = CollabCenter.peers().filter((p: Peer) => p.page === this.shownPageId);
     if (peers.length === 0) {
       return;
@@ -1635,6 +1685,8 @@ export struct PageCanvas {
     if (pts.length >= 2 && this.gestureDist > 0) {
       k = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / this.gestureDist;
     }
+    // Moving the page by hand ends following.
+    CollabCenter.unfollow();
     const board = this.isBoard();
     const lo = board ? BOARD_MIN_SCALE : this.fitScale * MIN_ZOOM;
     const hi = board ? BOARD_MAX_SCALE : this.fitScale * MAX_ZOOM;

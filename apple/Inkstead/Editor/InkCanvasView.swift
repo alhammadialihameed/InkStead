@@ -419,6 +419,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         pageView.updateResolution(zoom: scale)
         pageView.viewportDidChange()
+        reportViewport()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -427,14 +428,47 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         pageView.viewportDidChange()
+        reportViewport()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { pageView.viewportDidChange() }
+        if !decelerate {
+            pageView.viewportDidChange()
+            reportViewport()
+        }
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
         pageView.viewportDidChange()
+        reportViewport()
+    }
+
+    // MARK: Follow (SYN-26)
+
+    /// The visible part of the page changed: in page coordinates.
+    var onViewportChanged: ((CGRect) -> Void)?
+    /// The person moved the page by hand (ends following).
+    var onUserMove: (() -> Void)?
+
+    private func reportViewport() {
+        let rect = visiblePageRect
+        guard rect.width > 0, rect.height > 0 else { return }
+        onViewportChanged?(rect)
+    }
+
+    /// Shows the part of the page another person sees.
+    func show(pageRect rect: CGRect) {
+        let target = rect.offsetBy(dx: -pageView.origin.x, dy: -pageView.origin.y)
+        guard target.width > 0, target.height > 0, !visiblePageRect.equalTo(rect) else { return }
+        scrollView.zoom(to: target, animated: true)
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        onUserMove?()
+    }
+
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        if scrollView.pinchGestureRecognizer?.state == .began { onUserMove?() }
     }
 
     func zoomToFitWidth() {
@@ -622,6 +656,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private var whiteboard = false
     private var appearance = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)
     private var strokes: [String: InkStroke] = [:]
+    /// "Show authors" (SYN-26): stroke id to its author's color (ARGB);
+    /// such strokes are drawn in that color. Empty when off.
+    var authorColors: [String: UInt32] = [:] {
+        didSet { if oldValue != authorColors { renderAll() } }
+    }
     private var objects: [String: InkObject] = [:]
     private var sequence: [String: Int] = [:]
     private var nextSequence = 0
@@ -1241,8 +1280,14 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: AppSettings.shared.isRightToLeft)
         }
         if let art { CanvasRenderer.drawArt(art, in: ctx) }
+        let shown = authorColors.isEmpty ? strokes : strokes.mapValues { stroke in
+            guard let argb = authorColors[stroke.id] else { return stroke }
+            var colored = stroke
+            colored.style.color = String(format: "#%06X%02X", argb & 0xff_ffff, (argb >> 24) & 0xff)
+            return colored
+        }
         let groups = CanvasRenderer.groups(
-            strokes: strokes, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
+            strokes: shown, objects: objects, sequence: sequence, layers: layers, hidden: hiddenIDs.union(replayHidden)
         )
         CanvasRenderer.draw(groups, in: ctx, context: renderContext, clip: whiteboard ? rect : nil)
         drawnAssets = Set(objects.values.compactMap { object in

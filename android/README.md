@@ -365,6 +365,27 @@ can be tried without one.
 - The WorkManager job on a device left on Wi-Fi overnight, and that it does not run on mobile
   data.
 
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). The screens are in `collab/` (`SharingScreens.kt`,
+`PresenceUi.kt`); `NativeCollab` (in `src/nativecollab`) adapts the bindings and compiles only when they carry the
+collaboration API.
+
+- Libraries, invites, join requests, roles and sharing a folder or note: the Libraries screen and the share sheet.
+- Presence: avatars of who has the note or notebook open, their cursors in a note, their pens on a page.
+- LAN: members of a shared library on the same network keep editing and seeing each other when the server is gone;
+  this needs nothing in the app beyond the LAN switch of sync.
+- In a shared library the people bar opens a menu: **Follow** someone (the notebook turns to their page and shows
+  the part they see; a note scrolls to their place; scrolling or zooming by hand, writing, or the "Following ×"
+  chip stops it), and **Show authors** (each person's text tinted and underlined, their strokes drawn again in
+  their color). Someone who follows you shows as "Sara following you".
+- Mounts: a folder lists the shared items shown in it; tapping one opens its library (and the item), a long press
+  removes it from the folder. The Libraries screen has "Show in My library" for each shared library while My
+  library is open.
+
+Checked here: `:app:compileDebugKotlin` with the bindings and `:app:testDebugUnitTest` (`CollabTextTest` covers the
+viewport and follow arithmetic, hand moves and author runs). Not run on an emulator with two people.
+
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 
 The rules come from the core through `NativeDisplay` (`src/nativedisplay`, compiled with bindings that have

@@ -12,6 +12,7 @@
 //! from the apps return at once; only [`JoinPending::finish`] and
 //! [`recover_library`] wait for the network.
 
+pub(crate) mod authors;
 pub(crate) mod blobs;
 pub(crate) mod cloud;
 pub(crate) mod collab;
@@ -19,9 +20,11 @@ pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
 pub(crate) mod engine;
+pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
 pub(crate) mod mesh;
+pub(crate) mod mount;
 pub(crate) mod pairing;
 pub(crate) mod presence;
 pub(crate) mod roster;
@@ -29,11 +32,14 @@ pub(crate) mod store;
 pub(crate) mod trace;
 pub(crate) mod transport;
 
+pub use authors::{AuthorSpan, StrokeAuthor};
 pub use collab::{
     Invite, InviteJoin, InviteLink, JoinRequest, LibraryFolder, Member, MemberRole, libraries_in,
     parse_invite_link, start_invite_join,
 };
-pub use presence::{CursorRange, LiveStroke, PagePoint, Peer};
+pub use follow::FollowTarget;
+pub use mount::{Mount, MountKind, resolve_mount};
+pub use presence::{CursorRange, LiveStroke, PagePoint, PageRect, Peer};
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;

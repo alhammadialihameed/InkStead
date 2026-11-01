@@ -482,13 +482,18 @@ impl Engine {
             let mut reached_live = false;
             let started = Instant::now();
             let end = self.session(&mut reached_live).await;
-            // Without a connection nobody is seen any more.
+            self.collab.server_live.store(false, Ordering::SeqCst);
+            // The LAN takes over sending the presence.
+            self.collab.lan_wake.notify_one();
+            // Without a connection nobody is seen any more, except the
+            // devices still connected over the LAN.
+            let lan = self.mesh.lan_connected();
             if self
                 .collab
                 .remote
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .clear()
+                .clear_except(&lan)
                 && let Some(lib) = self.lib()
             {
                 lib.notify(ChangeKind::Presence, None);
@@ -968,6 +973,7 @@ impl Engine {
                 }
                 if info.live && !*reached_live {
                     *reached_live = true;
+                    self.collab.server_live.store(true, Ordering::SeqCst);
                     trace::event("server_live", format_args!("seq={}", info.head_seq));
                     self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);

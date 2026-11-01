@@ -138,14 +138,23 @@ struct LibrariesView: View {
                             .foregroundStyle(.inkMuted)
                     }
                     ForEach(store.sharedLibraries) { ref in
-                        row(
-                            title: ref.name, systemImage: "person.2",
-                            isOpen: URL(fileURLWithPath: ref.path).lastPathComponent == LibraryStore.openSharedFolder
-                        ) {
-                            store.openSharedLibrary(ref)
-                            dismiss()
+                        HStack {
+                            row(
+                                title: ref.name, systemImage: "person.2",
+                                isOpen: URL(fileURLWithPath: ref.path).lastPathComponent == LibraryStore.openSharedFolder
+                            ) {
+                                store.openSharedLibrary(ref)
+                                dismiss()
+                            }
+                            .accessibilityIdentifier("collab.library.\(ref.name)")
+                            // A mount of it in My library, while that is the open one.
+                            if store.isOwnLibraryOpen {
+                                Button(CLB.tr("Show in My library")) { store.mountInOwnLibrary(ref) }
+                                    .buttonStyle(.borderless)
+                                    .font(.subheadline)
+                                    .accessibilityIdentifier("collab.mountLibrary")
+                            }
                         }
-                        .accessibilityIdentifier("collab.library.\(ref.name)")
                     }
                 }
                 Section {

@@ -2,10 +2,11 @@
 
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { InkLibrary, Peer } from 'libinkstead_ohos.so';
+import { AuthorSpan, FollowTarget, InkLibrary, Mount, PageRect, Peer, StrokeAuthor } from 'libinkstead_ohos.so';
 import { errorText, libraryHasCollab } from '../core/CoreBridge';
 import { SyncCenter } from '../core/SyncCenter';
-import { LIBRARY_SWITCH_KEY, normPeer, PRESENCE_VERSION_KEY, SHARE_SHEET_KEY } from './CollabModel';
+import { LIBRARY_SWITCH_KEY, normMount, normPeer, normSpan, normTarget, PRESENCE_VERSION_KEY,
+  SHARE_SHEET_KEY } from './CollabModel';
 
 function bump(key: string): void {
   AppStorage.setOrCreate<number>(key, (AppStorage.get<number>(key) ?? 0) + 1);
@@ -22,6 +23,8 @@ export class CollabCenter {
   private static peerVersion: number = -1;
   private static strokeOn: boolean = false;
   private static pendingLink: string = '';
+  private static strokeColors: Map<string, number> = new Map<string, number>();
+  private static strokeColorsKey: string = '';
 
   /** The open library, when it can be shared (a native core from M8 on, or the stub). */
   static library(): InkLibrary | undefined {
@@ -117,6 +120,153 @@ export class CollabCenter {
     }
     CollabCenter.strokeOn = false;
     CollabCenter.call('presenceStrokeEnd', (lib: InkLibrary) => lib.presenceStrokeEnd());
+  }
+
+  // Follow and "Show authors" (SYN-26)
+
+  /** The part of the notebook page on screen, in page points. */
+  static viewport(rect: PageRect | null): void {
+    CollabCenter.call('presenceViewport', (lib: InkLibrary) => lib.presenceViewport(rect));
+  }
+
+  /** The first visible place of the Markdown note on screen (UTF-16). */
+  static scroll(top: number | null): void {
+    CollabCenter.call('presenceScroll', (lib: InkLibrary) => lib.presenceScroll(top));
+  }
+
+  static follow(personId: string): string {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return '';
+    }
+    try {
+      lib.follow(personId);
+      bump(PRESENCE_VERSION_KEY);
+      return '';
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  static unfollow(): void {
+    if (CollabCenter.followTarget() === null) {
+      return;
+    }
+    CollabCenter.call('unfollow', (lib: InkLibrary) => lib.unfollow());
+    bump(PRESENCE_VERSION_KEY);
+  }
+
+  /** What the person followed shows; null when following nobody (or they left). */
+  static followTarget(): FollowTarget | null {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return null;
+    }
+    try {
+      return normTarget(lib.followTarget());
+    } catch (e) {
+      return null;
+    }
+  }
+
+  static followers(): Peer[] {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return [];
+    }
+    try {
+      return lib.followers().map((p: Peer) => normPeer(p));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  static isShared(): boolean {
+    const lib = CollabCenter.library();
+    try {
+      return lib !== undefined && lib.isShared();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static showAuthors(): boolean {
+    const lib = CollabCenter.library();
+    try {
+      return lib !== undefined && lib.isShared() && lib.showAuthors();
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static setShowAuthors(show: boolean): void {
+    CollabCenter.call('setShowAuthors', (lib: InkLibrary) => lib.setShowAuthors(show));
+    CollabCenter.strokeColorsKey = '';
+    bump(PRESENCE_VERSION_KEY);
+  }
+
+  static textAuthors(path: string): AuthorSpan[] {
+    const lib = CollabCenter.library();
+    if (lib === undefined || !CollabCenter.showAuthors()) {
+      return [];
+    }
+    try {
+      return lib.textAuthors(path).map((a: AuthorSpan) => normSpan(a));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** Stroke id to its author's color, read again when `version` changes (a sync or a toggle). */
+  static strokeAuthorColors(pageId: string, version: number): Map<string, number> {
+    const key = `${pageId}|${version}`;
+    if (key === CollabCenter.strokeColorsKey) {
+      return CollabCenter.strokeColors;
+    }
+    CollabCenter.strokeColorsKey = key;
+    const colors = new Map<string, number>();
+    const lib = CollabCenter.library();
+    if (lib !== undefined && pageId.length > 0 && CollabCenter.showAuthors()) {
+      try {
+        lib.strokeAuthors(pageId).forEach((a: StrokeAuthor) => colors.set(`${a.strokeId}`, Number(a.color)));
+      } catch (e) {
+        hilog.warn(0x0000, 'Inkstead', 'collab: strokeAuthors failed: %{public}s', errorText(e));
+      }
+    }
+    CollabCenter.strokeColors = colors;
+    return colors;
+  }
+
+  // Mounts (docs/collaboration.md 2.1)
+
+  static mountsIn(folder: string): Mount[] {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return [];
+    }
+    try {
+      return lib.mountsIn(folder).map((m: Mount) => normMount(m));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  /** '' when done, else the error. */
+  static addLibraryMount(folder: string, libraryId: string, name: string): string {
+    const lib = CollabCenter.library();
+    if (lib === undefined) {
+      return 'unavailable';
+    }
+    try {
+      lib.addLibraryMount(folder, libraryId, name);
+      return '';
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  static removeMount(id: string): void {
+    CollabCenter.call('removeMount', (lib: InkLibrary) => lib.removeMount(id));
   }
 
   // Requests between screens

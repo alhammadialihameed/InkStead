@@ -4,11 +4,11 @@ import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { ExportFormat, ImportReport, LibraryItem, SortField, TrashEntry } from 'libinkstead_ohos.so';
+import { ExportFormat, ImportReport, LibraryFolder, LibraryItem, Mount, SortField, TrashEntry } from 'libinkstead_ohos.so';
 import { AppSettings, FolderView } from '../common/AppSettings';
 import { bumpLibrary } from '../common/Breakpoints';
 import { edges, formatDate, formatSize, lastSegment } from '../common/Format';
-import { errorText, shareItemAsLibrary } from '../core/CoreBridge';
+import { errorText, shareItemAsLibrary, sharedLibraries, switchLibrary } from '../core/CoreBridge';
 import { exportFormatsOf, importFindings, ImportFinding, libraryExchanges, libraryImportsAppExports } from '../core/ExchangeBridge';
 import { freshCacheDir, pickFile, pickFolder, pickZip, removeDir, saveExports, writeTextFile } from '../core/ExchangeFiles';
 import { LibraryApi } from '../core/LibraryApi';
@@ -140,6 +140,8 @@ export struct LibraryView {
   /** M9: folder colors, covers and pins (a core from M9 on); the pinned items on the library home. */
   @State looksAvailable: boolean = false;
   @State pinned: LibraryItem[] = [];
+  /** M8: shared items shown in this folder. */
+  @State private mounts: Mount[] = [];
   /** M9: the folder whose "Color and symbol" sheet is open, the notebook whose "Cover" sheet is open. */
   @State colorSheetItem: LibraryItem | null = null;
   @State coverSheetItem: LibraryItem | null = null;
@@ -195,6 +197,79 @@ export struct LibraryView {
     this.itemCount = this.items.length;
     this.crumbs = this.buildCrumbs();
     this.reloadPinned(api);
+    this.mounts = CollabCenter.mountsIn(this.folderPath);
+  }
+
+  /** M8: shared items shown in this folder (mounts). */
+  @Builder
+  mountSection() {
+    Column({ space: Spacing.s2 }) {
+      ForEach(this.mounts, (m: Mount) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.folder, color: this.c().accent })
+          Column({ space: 2 }) {
+            Text(m.name)
+              .fontSize(TypeSize.body)
+              .fontColor(this.c().onSurface)
+              .maxLines(1)
+            Text(this.mountPath(m).length > 0 ? $r('app.string.collab_mount_shared') : $r('app.string.collab_mount_not_here'))
+              .fontSize(TypeSize.footnote)
+              .fontColor(this.c().onSurfaceMuted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%')
+        .padding(Spacing.s3)
+        .borderRadius(Radius.m)
+        .backgroundColor(this.c().surfaceSunken)
+        .onClick(() => this.openMount(m))
+        .bindContextMenu(this.mountMenu(m), ResponseType.LongPress)
+        .id(`mount-${m.name}`)
+      }, (m: Mount) => `${m.id}|${m.name}`)
+    }
+    .width('100%')
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  mountMenu(m: Mount) {
+    Menu() {
+      MenuItem({ content: $r('app.string.collab_mount_remove') })
+        .onClick(() => {
+          CollabCenter.removeMount(m.id);
+          this.reload();
+        })
+    }
+  }
+
+  /** The shared library of a mount on this device, '' when it never joined it. */
+  private mountPath(m: Mount): string {
+    const found = sharedLibraries(getContext(this)).find((f: LibraryFolder) => f.id === m.libraryId);
+    return found === undefined ? '' : found.path;
+  }
+
+  /** Opens a mount's library; a folder in it opens too. */
+  private openMount(m: Mount): void {
+    const path = this.mountPath(m);
+    if (path.length === 0) {
+      try {
+        promptAction.showToast({ message: $r('app.string.collab_mount_elsewhere', m.name), duration: 3000 });
+      } catch (e) {
+        // Toasts are best effort.
+      }
+      return;
+    }
+    const context = getContext(this);
+    try {
+      switchLibrary(context, path);
+      CollabCenter.librarySwitched(context);
+      if (m.kind === 'folder' && m.item.length > 0) {
+        this.folderPath = m.item;
+      }
+    } catch (e) {
+      hilog.error(0x0000, 'Inkstead', 'opening a mount failed: %{public}s', errorText(e));
+    }
   }
 
   /** M9: the Pinned section above the items, on the library home only. */
@@ -219,7 +294,10 @@ export struct LibraryView {
         if (this.pinned.length > 0 && this.folderPath.length === 0) {
           this.pinnedSection()
         }
-        if (this.itemCount === 0) {
+        if (this.mounts.length > 0) {
+          this.mountSection()
+        }
+        if (this.itemCount === 0 && this.mounts.length === 0) {
           if (this.folderPath.length === 0) {
             EmptyState({
               icon: IconPaths.notebook,

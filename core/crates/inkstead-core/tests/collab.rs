@@ -13,8 +13,11 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use inkstead_core::sync::{CursorRange, MemberRole, PagePoint};
-use inkstead_core::{Library, OpenOptions};
+use inkstead_core::sync::{CursorRange, MemberRole, PagePoint, PageRect};
+use inkstead_core::{Library, OpenOptions, Transport};
+
+#[path = "common/fake_lan.rs"]
+mod fake_lan;
 
 fn server_binary() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
@@ -421,6 +424,17 @@ fn sharing_a_folder_makes_a_library_of_it() {
     assert!(shared_root.join("Biology/Cells.md").is_file());
     assert!(ali.read("Biology/Cells.md").is_none(), "moved to the trash");
     assert!(ali.read("Private.md").is_some());
+    // In its place: a mount of the shared copy.
+    let mounts = ali.lib.mounts_in("").unwrap();
+    assert_eq!(mounts.len(), 1);
+    assert_eq!(mounts[0].name, "Biology");
+    assert_eq!(mounts[0].item, "Biology");
+    assert_eq!(mounts[0].library_id, shared.id());
+    assert_eq!(
+        inkstead_core::sync::resolve_mount(&mounts[0], shared_dir.path().to_str().unwrap())
+            .as_deref(),
+        Some(shared_root.to_str().unwrap())
+    );
 
     let invite = shared
         .create_invite(MemberRole::Editor, true, 24, 1)
@@ -438,4 +452,377 @@ fn sharing_a_folder_makes_a_library_of_it() {
     });
     assert!(sara.read("Private.md").is_none());
     assert_eq!(sara.lib.name(), "Biology");
+
+    // Sara shows it in a folder of her own library, and the mount goes to
+    // her other devices with that library's settings.
+    let home_dir = tempfile::tempdir().unwrap();
+    let home = Library::open_shared(home_dir.path(), OpenOptions::default()).unwrap();
+    home.create_folder("", "School").unwrap();
+    let m = home.add_mount("School", &sara.lib, "", None).unwrap();
+    assert_eq!(m.name, "Biology");
+    assert_eq!(m.kind, inkstead_core::sync::MountKind::Library);
+    assert_eq!(m.library_id, ali.lib.mounts().unwrap()[0].library_id);
+
+    // A note shared alone sits in a folder of its own.
+    ali.lib.create_note("", "Recipe").unwrap();
+    let note_dir = shared_dir.path().join("Recipe");
+    let shared_note = ali.lib.share_item("Recipe.md", &note_dir, "Ali").unwrap();
+    let m = ali
+        .lib
+        .mounts_in("")
+        .unwrap()
+        .into_iter()
+        .find(|m| m.library_id == shared_note.id())
+        .unwrap();
+    assert_eq!(m.kind, inkstead_core::sync::MountKind::Note);
+    assert!(note_dir.join(&m.item).is_file(), "{}", m.item);
+}
+
+#[test]
+fn two_people_keep_working_over_the_lan_without_the_server() {
+    let server = start_server();
+    let net = Arc::new(fake_lan::Net::default());
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Plan").unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Reader, false, 24, 1)
+        .unwrap();
+    let rami = join(&ali, &invite.link, "Rami", false);
+    for d in [&ali, &sara, &rami] {
+        wait_until("the note everywhere", 15_000, || {
+            d.read("Plan.md").is_some()
+        });
+    }
+    // Everyone knows everyone, checked from the membership log; that list
+    // is what the LAN accepts.
+    wait_until("all members known", 15_000, || {
+        [&ali, &sara, &rami].iter().all(|d| {
+            d.lib.refresh_members().unwrap();
+            d.lib.members().len() == 3
+        })
+    });
+    settle(&[&ali, &sara, &rami]);
+    for d in [&ali, &sara, &rami] {
+        d.lib.set_lan_adapter(Some(net.adapter(&d.lib)));
+    }
+    wait_until("all three connected over the LAN", 15_000, || {
+        [&ali, &sara, &rami]
+            .iter()
+            .all(|d| d.lib.sync_status().lan_peers == 2)
+    });
+    assert!(ali.lib.sync_status().transports.contains(&Transport::Lan));
+
+    // The server goes away; edits keep travelling between the two people.
+    drop(server);
+    let note_ali = ali.lib.open_note("Plan.md").unwrap();
+    let note_sara = sara.lib.open_note("Plan.md").unwrap();
+    let end = note_ali.text().encode_utf16().count() as u32;
+    note_ali.insert(end, "from Ali\n").unwrap();
+    note_ali.save().unwrap();
+    note_sara.insert(0, "from Sara\n").unwrap();
+    note_sara.save().unwrap();
+    let took = wait_until("both edits on both devices", 15_000, || {
+        for n in [&note_ali, &note_sara] {
+            if n.has_remote_edits() {
+                n.take_remote_edits().unwrap();
+            }
+        }
+        let a = note_ali.text();
+        a == note_sara.text() && a.contains("from Ali") && a.contains("from Sara")
+    });
+    eprintln!("edits between two people over the LAN agreed in {took:?}");
+    wait_until("both edits at the reader", 15_000, || {
+        rami.read("Plan.md")
+            .is_some_and(|t| t.contains("from Ali") && t.contains("from Sara"))
+    });
+
+    // A reader's change stays with the reader over the LAN too.
+    let note_rami = rami.lib.open_note("Plan.md").unwrap();
+    note_rami.insert(0, "reader was here\n").unwrap();
+    note_rami.save().unwrap();
+    std::thread::sleep(Duration::from_millis(800));
+    for n in [&note_ali, &note_sara] {
+        if n.has_remote_edits() {
+            n.take_remote_edits().unwrap();
+        }
+        assert!(!n.text().contains("reader was here"));
+    }
+
+    // Presence travels over the LAN: Sara's cursor reaches Ali.
+    sara.lib.presence_view(Some("Plan.md"), None);
+    sara.lib
+        .presence_cursor(Some(CursorRange { anchor: 1, head: 3 }));
+    let took = wait_until("Sara's cursor on Ali's screen over the LAN", 10_000, || {
+        ali.lib
+            .peers()
+            .iter()
+            .any(|p| p.name == "Sara" && p.cursor == Some(CursorRange { anchor: 1, head: 3 }))
+    });
+    eprintln!("a cursor crossed the LAN in {took:?}");
+    sara.lib.presence_leave();
+    wait_until("Sara left", 10_000, || ali.lib.peers().is_empty());
+}
+
+#[test]
+fn following_shows_the_leaders_page_and_ends_when_they_leave() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    let book = ali.lib.create_notebook_in("", "Lecture").unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("both members known", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        sara.lib.refresh_members().unwrap();
+        ali.lib.members().len() == 2 && sara.lib.members().len() == 2
+    });
+    let ali_id = ali.lib.members()[0].person_id.clone();
+
+    // Nobody to follow yet: Ali has said nothing.
+    assert!(sara.lib.follow(&ali_id).is_err());
+    let me = sara.lib.members()[0].person_id.clone();
+    assert!(sara.lib.follow(&me).is_err(), "not oneself");
+
+    ali.lib.presence_view(Some(&book.path), Some("p1"));
+    let view = PageRect {
+        x: 0.0,
+        y: 300.0,
+        width: 600.0,
+        height: 800.0,
+    };
+    ali.lib.presence_viewport(Some(view));
+    wait_until("Ali here on Sara's screen", 10_000, || {
+        sara.lib.peers().iter().any(|p| p.viewport == Some(view))
+    });
+    sara.lib.follow(&ali_id).unwrap();
+    assert_eq!(sara.lib.following().as_deref(), Some(ali_id.as_str()));
+    let t = sara.lib.follow_target().unwrap();
+    assert_eq!(t.item.as_deref(), Some(book.path.as_str()));
+    assert_eq!(t.page.as_deref(), Some("p1"));
+    assert_eq!(t.viewport, Some(view));
+    sara.lib.presence_view(Some(&book.path), Some("p1"));
+    // The leader sees who follows them.
+    wait_until("Sara follows, on Ali's screen", 10_000, || {
+        ali.lib.followers().iter().any(|p| p.name == "Sara")
+    });
+
+    // Ali turns the page; the target moves with them.
+    ali.lib.presence_view(Some(&book.path), Some("p2"));
+    wait_until("the new page in the target", 10_000, || {
+        sara.lib
+            .follow_target()
+            .is_some_and(|t| t.page.as_deref() == Some("p2"))
+    });
+    sara.lib.presence_view(Some(&book.path), Some("p2"));
+    assert!(sara.lib.following().is_some(), "same page: still following");
+
+    // Writing oneself ends following.
+    sara.lib.presence_stroke_begin(0xff00_00ff, 2.0);
+    assert!(sara.lib.following().is_none());
+    sara.lib.presence_stroke_end();
+
+    // Going elsewhere ends it too.
+    sara.lib.follow(&ali_id).unwrap();
+    sara.lib.presence_view(Some(&book.path), Some("p9"));
+    assert!(sara.lib.following().is_none());
+
+    // And the leader leaving.
+    sara.lib.follow(&ali_id).unwrap();
+    ali.lib.presence_leave();
+    wait_until("following ends when Ali leaves", 10_000, || {
+        sara.lib.follow_target().is_none()
+    });
+    assert!(sara.lib.following().is_none());
+}
+
+fn draw(lib: &Library, notebook_id: &str, page: &inkstead_core::PageId, x: i32) {
+    let nb = inkstead_core::NotebookId::parse(notebook_id).unwrap();
+    let book = lib.open_notebook_shared(&nb).unwrap();
+    let editor = book.lock().unwrap().open_editor(page).unwrap();
+    let mut ed = editor.lock().unwrap();
+    let point = |dx: i32| inkstead_core::InkPoint {
+        x: x + dx,
+        y: 1000,
+        pressure: 5000,
+        altitude: 0,
+        azimuth: 0,
+        t: 10,
+        roll: 0,
+    };
+    ed.add_stroke(
+        inkstead_core::StrokeStyle::for_pen(
+            inkstead_core::Tool::Ballpoint,
+            inkstead_core::Color::rgba(0, 0, 0, 255),
+            1.0,
+        ),
+        vec![point(0), point(500)],
+    )
+    .unwrap();
+    ed.save().unwrap();
+}
+
+#[test]
+fn authors_are_known_for_text_and_strokes() {
+    let server = start_server();
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Plan").unwrap();
+    let book = ali.lib.create_notebook_in("", "Sketches").unwrap();
+    let notebook_id = book.notebook_id.clone().unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    wait_until("the note and notebook on Sara's device", 15_000, || {
+        sara.read("Plan.md").is_some() && sara.lib.root().join(&book.path).exists()
+    });
+    wait_until("both members known", 15_000, || {
+        ali.lib.refresh_members().unwrap();
+        sara.lib.refresh_members().unwrap();
+        ali.lib.members().len() == 2 && sara.lib.members().len() == 2
+    });
+    assert!(!ali.lib.show_authors());
+    ali.lib.set_show_authors(true).unwrap();
+    assert!(ali.lib.show_authors());
+    assert!(!sara.lib.show_authors(), "a choice of each device");
+
+    let note = sara.lib.open_note("Plan.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.insert(end, "Sara's line\n").unwrap();
+    note.save().unwrap();
+    let page = {
+        let nb = inkstead_core::NotebookId::parse(&notebook_id).unwrap();
+        let b = ali.lib.open_notebook_shared(&nb).unwrap();
+        b.lock().unwrap().pages()[0].id.clone()
+    };
+    draw(&ali.lib, &notebook_id, &page, 1000);
+    wait_until("the page on Sara's device", 15_000, || {
+        sara.lib
+            .stroke_authors(page.as_str())
+            .is_ok_and(|s| s.len() == 1)
+    });
+    draw(&sara.lib, &notebook_id, &page, 3000);
+    wait_until("Sara's line on Ali's device", 15_000, || {
+        ali.read("Plan.md")
+            .is_some_and(|t| t.contains("Sara's line"))
+    });
+
+    // On both devices the same people wrote the same parts.
+    for d in [&ali, &sara] {
+        let spans = d.lib.text_authors("Plan.md").unwrap();
+        let names: Vec<(&str, u32, u32)> = spans
+            .iter()
+            .map(|s| (s.name.as_str(), s.start, s.end))
+            .collect();
+        assert_eq!(names, vec![("Ali", 0, 7), ("Sara", 7, 19)], "{spans:?}");
+        let sara_color = d
+            .lib
+            .members()
+            .into_iter()
+            .find(|m| m.name == "Sara")
+            .unwrap()
+            .color;
+        assert_eq!(spans[1].color, sara_color);
+    }
+    wait_until(
+        "both strokes with their authors on Ali's device",
+        15_000,
+        || {
+            let mut names: Vec<String> = ali
+                .lib
+                .stroke_authors(page.as_str())
+                .unwrap()
+                .into_iter()
+                .map(|s| s.name)
+                .collect();
+            names.sort();
+            names == ["Ali", "Sara"]
+        },
+    );
+    assert!(ali.lib.stroke_authors("not a page").is_err());
+}
+
+/// A second person for trying the apps by hand: Sara makes a shared library on the server in
+/// `INKSTEAD_PEER_SERVER` with a note and a notebook, writes an invite link (no confirmation) to
+/// `INKSTEAD_PEER_LINK_FILE`, and then for `INKSTEAD_PEER_SECONDS` (default 600) writes into the
+/// note, draws on the notebook's first page and reports where she is, with a moving viewport, so
+/// an app can follow her and show the authors. Run with `--ignored --nocapture`.
+#[test]
+#[ignore]
+fn sara_as_a_peer_for_manual_testing() {
+    let Ok(server_url) = std::env::var("INKSTEAD_PEER_SERVER") else {
+        return;
+    };
+    let link_file = std::env::var("INKSTEAD_PEER_LINK_FILE").expect("INKSTEAD_PEER_LINK_FILE");
+    let seconds: u64 = std::env::var("INKSTEAD_PEER_SECONDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(600);
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    lib.enable_sync(&server_url, "Sara's tablet", "android")
+        .unwrap();
+    assert!(lib.wait_synced_for_test(20_000), "{:?}", lib.sync_status());
+    lib.set_display_name("Sara").unwrap();
+    lib.create_note("", "Plan").unwrap();
+    let book = lib.create_notebook_in("", "Sketches").unwrap();
+    let notebook_id = book.notebook_id.clone().unwrap();
+    let page = {
+        let nb = inkstead_core::NotebookId::parse(&notebook_id).unwrap();
+        let b = lib.open_notebook_shared(&nb).unwrap();
+        b.lock().unwrap().pages()[0].id.clone()
+    };
+    let note = lib.open_note("Plan.md").unwrap();
+    let end = note.text().encode_utf16().count() as u32;
+    note.insert(end, "Sara wrote this line.\n").unwrap();
+    note.save().unwrap();
+    draw(&lib, &notebook_id, &page, 3000);
+    let invite = lib.create_invite(MemberRole::Editor, false, 24, 5).unwrap();
+    fs::write(&link_file, &invite.link).unwrap();
+    eprintln!("invite link in {link_file}: {}", invite.link);
+    let start = Instant::now();
+    let mut tick = 0u32;
+    while start.elapsed() < Duration::from_secs(seconds) {
+        let _ = lib.check_join_requests();
+        let _ = lib.refresh_members();
+        lib.presence_view(Some(&book.path), Some(page.as_str()));
+        // The viewport goes down the page and back, so following shows it move.
+        let y = 100.0 + f32::from(u8::try_from(tick % 6).unwrap()) * 80.0;
+        lib.presence_viewport(Some(PageRect {
+            x: 0.0,
+            y,
+            width: 420.0,
+            height: 520.0,
+        }));
+        lib.presence_pointer(
+            Some(PagePoint {
+                x: 200.0,
+                y: y + 150.0,
+            }),
+            Some("pen"),
+        );
+        if tick % 10 == 5 {
+            draw(&lib, &notebook_id, &page, 1500 + (tick as i32 % 40) * 200);
+        }
+        tick += 1;
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    lib.presence_leave();
 }

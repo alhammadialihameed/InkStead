@@ -172,6 +172,30 @@ fun NotebookEditorScreen(
     val peersOnPage = org.inkstead.app.collab.CollabText.peersOnPage(peers, controller.notebookPath, state.currentPage.id)
     val penPresence = remember(collab) { collab?.let { org.inkstead.app.collab.ServicePenPresence(it) } }
     var pageTransform by remember { mutableStateOf<org.inkstead.app.ink.ViewTransform?>(null) }
+    // M8: Follow and "Show authors" (SYN-26).
+    val collabState = repository?.let { org.inkstead.app.collab.rememberCollabViewState(it, collab) }
+        ?: remember { org.inkstead.app.collab.CollabViewState(null) }
+    val follow = remember(collab) { org.inkstead.app.collab.NotebookFollow(collab) }
+    var authorColors by remember { mutableStateOf(emptyMap<String, Int>()) }
+    LaunchedEffect(collab, collabState.showAuthors, state.currentPage.id, repository?.revision) {
+        val page = state.currentPage.id
+        authorColors = if (collab == null || !collabState.showAuthors) {
+            emptyMap()
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { collab.strokeAuthorColors(page) }
+        }
+    }
+    LaunchedEffect(collabState.followTarget) {
+        val target = collabState.followTarget ?: return@LaunchedEffect follow.stopped()
+        if (target.item != controller.notebookPath) return@LaunchedEffect
+        val page = target.page
+        if (page != null && page != controller.state.currentPage.id) controller.goToPageId(page)
+        val view = surface ?: return@LaunchedEffect
+        val rect = target.viewport ?: return@LaunchedEffect
+        if (target.page == null || target.page == controller.state.currentPage.id) {
+            follow.target(rect, view.width.toFloat(), view.height.toFloat())?.let { view.showTransform(it) }
+        }
+    }
 
     DisposableEffect(controller) {
         val listener: (EditorState) -> Unit = { state = it }
@@ -456,6 +480,7 @@ fun NotebookEditorScreen(
                                     onTransformChanged = { t ->
                                         canvasTransform?.invoke(t)
                                         pageTransform = t
+                                        follow.transformChanged(t, width.toFloat(), height.toFloat(), collabState, 24f * resources.displayMetrics.density)
                                     }
                                     presence = penPresence
                                 }
@@ -477,9 +502,10 @@ fun NotebookEditorScreen(
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
+                        org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, pageTransform)
                         org.inkstead.app.collab.NotebookPeersOverlay(peersOnPage, pageTransform)
                         CanvasExitCover(exit, ink.surfaceSunken)
-                        org.inkstead.app.collab.PeerAvatars(peersHere, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
+                        org.inkstead.app.collab.CollabBar(collab, peersHere, peers, collabState, Modifier.align(Alignment.TopStart).padding(Spacing.s3))
                         if (cv != null) {
                             PlannerCalendarLayer(cv, state.currentPage.plannerDate)
                             if (reading) ReadModePill(onExit = { cv.canvas.setReadMode(false) }, modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3))

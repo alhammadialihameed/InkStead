@@ -294,6 +294,29 @@ the core. With a server set up the page shows Back up now with the last backup t
 
 The format and the API are in `docs/formats/webdav-backup.md`.
 
+## Working together (M8, SYN-24 to SYN-26)
+
+Design: [collaboration.md](../docs/collaboration.md). The screens are in `Inkstead/Collaboration/`; the core calls go
+through `CollabBackend` (`Core/CollabTypes.swift`), with `StubCollab.swift` for the stub core.
+
+- Libraries, invites, join requests, roles, sharing a folder or note, and presence (avatars, cursors in a note,
+  pens on a page). LAN between members works without the server; nothing to set up beyond Same Wi-Fi.
+- In a shared library the people button in the editor's bar opens a menu: **Follow** someone (their note or
+  notebook opens, a notebook turns to their page and zooms to the part they see, a note scrolls to their place;
+  dragging or pinching, writing, or the "Following ×" chip stops it) and **Show authors** (each person's text with a
+  wash and an underline in their color, strokes drawn in their color). "Sara following you" shows who follows.
+- Mounts: a folder lists the shared items shown in it (long press: Remove from this folder); tapping one opens its
+  library and the item. The Libraries sheet has **Show in My library** next to each shared library while My library
+  is open.
+
+Checked here: the app builds with the core linked, and the unit tests pass except
+`BackupTests.testPasswordStaysInTheKeychain`, which needs a signed build for the Keychain (it failed before this
+work too). Clicked through on one iPad simulator against a local server, with a second person played by the core
+test `sara_as_a_peer_for_manual_testing` (`INKSTEAD_PEER_SERVER`, `INKSTEAD_PEER_LINK_FILE`, then
+`cargo test -p inkstead-core --test collab sara_as_a_peer -- --ignored`): joining her library from the link, her
+pen on the page, Follow (the page held her moving part) and stopping it, Show authors in a note with her text and
+this iPad's in their own colors, and Show in My library with the mount opening her library.
+
 ## Custom toolbar, eye comfort and e-ink mode (M9)
 
 - **Toolbar** (`Editor/ToolbarTools.swift`, `Settings/DisplaySettingsView.swift`): Settings › This device › Toolbar,
