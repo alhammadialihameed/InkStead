@@ -168,11 +168,11 @@ The check of the person is the system's (`LAContext` with `.deviceOwnerAuthentic
 | Search index | the title only, which is the file name and not encrypted either. The text is never indexed; after encrypting, the index is optimized and vacuumed so removed words don't stay in its pages |
 | Caches (app data) | no text and no thumbnail; the library list shows a lock. Decrypted copies of a notebook's images and recordings only while unlocked. The cache keeps the last text the core wrote of plain notes (for merging outside edits); it uses `secure_delete` and is checkpointed after encrypting, so the old text doesn't stay in the file |
 | Spotlight, AppSearch, widgets | nothing (they only ever take plain notes) |
-| WebDAV backup | the same as the library folder: the `.zip` holds the `.age` files and sealed records |
+| WebDAV backup | the same as the library folder: the `.zip` holds the `.age` files and sealed records. With "Encrypt backup" on, the whole zip is encrypted too ([backup-encryption.md](backup-encryption.md)) |
 | Export as `.zip` | the same; the note stays encrypted |
 | Export as PDF, PNG or Markdown | only after unlocking, and the apps warn that the export is not encrypted |
 
-Backups as a whole are not encrypted by this version. An encrypted backup (the whole `.zip` encrypted to the library's recipient, as the WebDAV item planned) can reuse the identity: the backup becomes `….zip.age`, and `identity.age` is uploaded next to it, so restoring needs only the password. That is left for a follow-up.
+A backup can also be encrypted as a whole ("Encrypt backup"): the zip is encrypted to the library's recipient as `….zip.age`, with the wrapped identity uploaded next to it, so restoring needs only the password or the recovery code. See [backup-encryption.md](backup-encryption.md).
 
 ## Forgotten password
 
