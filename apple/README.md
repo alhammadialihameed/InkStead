@@ -345,6 +345,29 @@ tabs in the workspace (`Workspace/WorkspaceScreen.swift`), which covers the libr
 - A second Inkstead window is not offered: one library opens once per app process. Inkstead works next to other
   apps in iPadOS Split View and Stage Manager.
 
+## App lock and locked notebooks (M9)
+
+See [app-lock.md](../docs/formats/app-lock.md). `Encryption/AppLock.swift` holds the system check (`SystemAuth`,
+`LAContext.deviceOwnerAuthentication`), `AppLockController` and its window, the lock screen and Settings › App lock;
+`Core/AppLockTypes.swift` the setting and the rules (the core's with it linked, a stand-in without).
+
+- App lock: a window above every scene (`windowLevel .alert + 2`, above sheets and the eye comfort tint) shows the
+  lock screen when Inkstead starts with the lock on and when it comes back after the chosen time in the background;
+  it asks for Face ID or Touch ID with the passcode as the way back, once when it shows and again from its button.
+  The same window shows a blank screen in the app switcher while the lock is on or a locked notebook is open. A
+  system sheet (the Touch ID prompt, the app switcher) doesn't count as leaving.
+- Quick capture while locked: `inkstead://capture` shows only the new typed note's editor over the lock screen; its
+  Back goes to the lock screen. With the switch off, the capture waits and opens after unlocking. While the lock is
+  on, the Today widget shows "Open Inkstead to see today." instead of tasks and events.
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu (a locked notebook offers no Remove
+  encryption), "Lock now" in the notebook's More menu, a shield on the tile. `LibraryStore.open` asks the core's
+  `notebookAccess` first, so the library, Recent, search, links and restored tabs all ask; a tab that may not open
+  shows its name and an Unlock button. When "Lock now" or the auto-lock ends a grant, the open notebook closes with
+  "Notebook locked".
+- `-applock.fakeAuth YES` (debug builds) lets the check pass, for UI tests on a simulator without enrolled biometrics.
+- Tests: `AppLockTests` (the rules and the stored setting, the controller, the menu, the stub's locked notebooks).
+  Clicked through on the iPad simulator with the real core and simulated Touch ID.
+
 ## PDF and ePub (M3)
 
 PDFs open in a PDFKit `PDFView` (continuous, vertical). Each visible page gets an overlay view from

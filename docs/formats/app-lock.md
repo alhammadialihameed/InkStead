@@ -27,7 +27,7 @@ Inkstead stores no secret for the lock: the system checks the person, with biome
 | Platform | Check | App switcher |
 |---|---|---|
 | iPad | `LAContext.evaluatePolicy(.deviceOwnerAuthentication)` | a window above the app's windows, shown when the scene leaves the screen |
-| Android | `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (API 30 and later; `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` before) | `FLAG_SECURE` on the window while the lock is on or a locked notebook is open |
+| Android | `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (API 30 and later; `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` before) | `setRecentsScreenshotEnabled(false)` (API 33 and later; `FLAG_SECURE` before) while the lock is on or a locked notebook is open |
 | HarmonyOS | User Authentication Kit, face and fingerprint at ATL1 with the PIN as the way back | `window.setWindowPrivacyMode(true)` while the lock is on or a locked notebook is open |
 
 Turning the lock on asks once, so nobody locks themselves out. Without a device passcode the switch is off and disabled, with a short explanation.
@@ -46,7 +46,7 @@ A system sheet over the app (the Face ID prompt, Control Center) doesn't count a
 
 A full-screen cover over every window of the app, in front of sheets and dialogs too: a lock in a circle, "Inkstead is locked", a line saying how to unlock and an "Unlock" button. It asks once when it shows; the button asks again. Touches and pen input stop at the cover. It mirrors in Arabic like any other screen.
 
-With `quickCapture` on, a capture from a widget, the shortcut or the Control Center control makes its blank note as usual and shows only that note's editor over the lock screen: no tabs, no library, no Back to anything else. Closing it goes back to the lock screen. With `quickCapture` off, the capture waits until the app is unlocked.
+With `quickCapture` on, a capture from a widget, the shortcut or the Control Center control makes a blank typed note and shows only that note's editor over the lock screen: no tabs, no library, no Back to anything else. Closing it goes back to the lock screen. With `quickCapture` off, the lock screen comes first: on iPad the capture follows after unlocking, on Android the capture activity opens Inkstead at its lock screen. On Android the capture activity (which shows only the capture) is used as it is; HarmonyOS doesn't offer capturing while locked yet (the capture opens under the lock screen).
 
 The Today widget (iPad) shows "Open Inkstead to see today." instead of tasks and events while the app lock is on.
 
@@ -56,7 +56,7 @@ The Today widget (iPad) shows "Open Inkstead to see today." instead of tasks and
 - Confirm "Lock this notebook?" / "It is encrypted, and opening it asks for Face ID or your passcode each time, also on your other devices. If you forget the password and have no recovery code, it can't be opened." Remove: "Remove the lock?" / "The notebook is stored as plain files again." Toasts "Notebook locked" and "Lock removed".
 - The tile of a locked notebook shows the encrypted notebook's lock tile with a shield lock, and "Locked notebook" for screen readers.
 - Opening asks `notebook_access`: on `Authenticate` the system check (reason "Open “Name”"), on `Unlock` the password screen for encrypted notes; then `grant_notebook` and open. Cancel stays in the library. Search hits, links, the quick switcher, Recent, Pinned and restored tabs all open this way.
-- A tab of a locked notebook that may not open shows a lock and an "Unlock" button instead of the notebook, and no page preview.
+- A tab of a locked notebook that may not open shows a lock and an "Unlock" button instead of the notebook, and no page preview (iPad, HarmonyOS); on Android the tab closes.
 - The notebook's menu has "Lock now", which closes it (`lock_notebooks`).
 - When a grant ends (the observer gets `Settings` with path `encryption` and `notebook_access` is no longer `Open`), an open locked notebook closes and a toast says "Notebook locked".
 

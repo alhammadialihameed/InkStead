@@ -192,7 +192,15 @@ panel is read-only.
   core walks the links and lays the graph out the same way on every device and every time; locked encrypted notes
   show their name only. Tried on the iPad simulator and the Android tablet emulator; HarmonyOS builds and passes
   its tests but has not run on a device.
-- [ ] App lock and locked notebooks
+- [ ] App lock and locked notebooks. On iPad, Android and HarmonyOS: Inkstead can ask for the face, finger or
+  device passcode when it opens and after a chosen time away (a setting of each device), covers every window and
+  sheet while locked, keeps the app switcher blank, and can let a quick note be written while locked. A notebook
+  can be locked: it is encrypted with the M8 password and asks for the face, finger or passcode each time it opens,
+  also while the other encrypted notes are unlocked and on every device; search, the graph, tabs, covers and
+  widgets don't show what is in it. The rules and the formats are the core's ([app-lock.md](docs/formats/app-lock.md)).
+  Clicked through on the iPad simulator (simulated Touch ID) and the Android tablet emulator (a screen lock PIN);
+  HarmonyOS builds and passes its tests but has not run on a device. Still to do: hiding a locked notebook's title
+  in the library, quick capture while locked on HarmonyOS, and trying it on real tablets.
 - [ ] Phone layouts on all three platforms; Mac through the iPad app
 - [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
 - [ ] Performance and pen latency measured on real tablets

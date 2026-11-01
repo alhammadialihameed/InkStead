@@ -441,6 +441,30 @@ rest; it also gives NativeCore the looks of library items (older bindings get
 - Item menu: Pin or Unpin, Color and symbol… (folders), Cover… (notebooks that are not
   encrypted). Pictures are scaled to 1200 px on the long side and stored as JPEG (quality 85).
 
+## App lock and locked notebooks (M9)
+
+See `docs/formats/app-lock.md`. `encryption/AppLockApi.kt` (no Android imports, tested on the JVM) holds the
+setting, the rules (`PlainAppLockRules` without the core), `LockedNotebookService` and the stub's
+`StubAppLock`; `encryption/AppLockUi.kt` the system check (`DeviceAuth`: BiometricPrompt with
+`BIOMETRIC_STRONG or DEVICE_CREDENTIAL`, `BIOMETRIC_WEAK or DEVICE_CREDENTIAL` on Android 10),
+`AppLockController`, the lock screen and Settings › App lock. `src/nativeapplock/kotlin/NativeAppLock`
+adapts the bindings and is compiled only when they have `appLockParse`, `notebookAccess`,
+`lockNotebook` and the rest.
+
+- App lock: `AppLockGate` in `MainActivity` shows a full-screen dialog (above the app's own sheets;
+  touches and the pen stop there, Back leaves the app) when Inkstead starts with the lock on and when
+  it comes back after the chosen time (`ON_STOP` to `ON_START`). It asks once when it shows. While the
+  lock is on or a locked notebook is open, the recents screenshot is turned off
+  (`setRecentsScreenshotEnabled(false)` from Android 13, `FLAG_SECURE` before).
+- Quick capture: `QuickCaptureActivity` works as before while locked; with "Quick capture while locked"
+  off it hands over to Inkstead's lock screen instead.
+- Locked notebooks: "Lock notebook" and "Remove lock" in the item menu, "Lock now" in the notebook's
+  More menu. `EncryptionModel` asks the system (`SystemCheck`) before a locked notebook opens, or for
+  the password while the library is locked, and the app frame closes a locked notebook's tab when its
+  grant ends, also tabs restored at launch.
+- Tests: `AppLockTest` (rules, controller, menu, the model's flows on the stub). Clicked through on
+  the tablet emulator (Android 16) with the real core and a screen lock PIN.
+
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 
 The `audio/` package; `src/nativeaudio/kotlin/NativeAudio` adapts the core's M5 calls and is only
