@@ -143,7 +143,8 @@ final class StubLibraryBackend: LibraryBackend {
             symbol: node.kind == .folder ? node.symbol : nil,
             cover: node.kind == .notebook ? node.cover : nil,
             pinned: node.pinnedAt != nil,
-            locked: StubEncryptionState.shared.isLockedNotebook(node.path)
+            locked: StubEncryptionState.shared.isLockedNotebook(node.path),
+            titleHidden: node.kind == .notebook && StubEncryptionState.shared.hidesTitle(node.path)
         )
     }
 
@@ -539,7 +540,9 @@ final class StubLibraryBackend: LibraryBackend {
             let parsed = StubQuery(query)
             guard !parsed.isEmpty else { return [] }
             var results: [SearchResult] = []
-            for node in nodes.values.sorted(by: { $0.path < $1.path }) where node.kind != .folder {
+            // A hidden title isn't found by its name either, as in the core.
+            for node in nodes.values.sorted(by: { $0.path < $1.path })
+            where node.kind != .folder && !StubEncryptionState.shared.hidesTitle(node.path) {
                 guard parsed.matchesFilters(path: node.path, kind: node.kind, title: node.displayName,
                                             tags: node.kind == .note ? StubMarkdown.tags(node.text) : []) else { continue }
                 let haystack = node.displayName + "\n" + (node.kind == .note ? node.text : "")
@@ -558,7 +561,7 @@ final class StubLibraryBackend: LibraryBackend {
             if q.isEmpty {
                 return Array(recents.compactMap { nodes[$0] }.map(entry).prefix(limit))
             }
-            let scored = nodes.values.filter { $0.kind != .folder }.compactMap { node -> (Int, Node)? in
+            let scored = nodes.values.filter { $0.kind != .folder && !StubEncryptionState.shared.hidesTitle($0.path) }.compactMap { node -> (Int, Node)? in
                 guard let score = StubLibraryBackend.fuzzyScore(q, node.displayName.lowercased()) else { return nil }
                 return (score, node)
             }

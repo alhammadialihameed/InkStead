@@ -18,7 +18,8 @@ extension EncryptionInfo {
             encryptedNotes: status.encryptedNotes,
             encryptedFolders: status.encryptedFolders,
             encryptedNotebooks: status.encryptedNotebooks,
-            lockedNotebooks: status.lockedNotebooks
+            lockedNotebooks: status.lockedNotebooks,
+            showLockedTitles: status.showLockedTitles
         )
     }
 }

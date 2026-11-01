@@ -401,11 +401,14 @@ struct FolderScreen: View {
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
         Button { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
-        Button {
-            renameText = entry.name
-            renaming = entry
-        } label: {
-            Label("Rename", systemImage: "pencil")
+        // A hidden title isn't shown in the rename field either (PAG-25).
+        if !entry.titleHidden {
+            Button {
+                renameText = entry.name
+                renaming = entry
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
         }
         Button { moving = entry } label: { Label("Move to…", systemImage: "folder") }
         LooksMenuItems(entry: entry)

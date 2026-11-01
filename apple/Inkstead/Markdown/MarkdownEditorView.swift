@@ -899,7 +899,7 @@ private struct LinkPicker: View {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Image(systemName: entry.kind.systemImage)
                             .foregroundStyle(colors.accent)
-                        Text(verbatim: entry.name)
+                        Text(verbatim: entry.shownName)
                             .foregroundStyle(colors.onSurface)
                             .lineLimit(wrappingAtLargeSizes: 1)
                         Spacer(minLength: 0)

@@ -32,5 +32,9 @@ extension CoreLibraryBackend {
     func lockNotebooks() throws {
         try library.lockNotebooks()
     }
+
+    func setShowLockedTitles(_ show: Bool) throws {
+        try library.setShowLockedTitles(show: show)
+    }
 }
 #endif

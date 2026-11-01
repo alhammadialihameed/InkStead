@@ -20,6 +20,7 @@ final class StubEncryptionState: @unchecked Sendable {
     /// M9: locked notebooks by path, and those opened since the last lock.
     private(set) var lockedBooks: Set<String> = []
     private(set) var grants: Set<String> = []
+    private(set) var showLockedTitles = false
 
     func with<T>(_ body: (StubEncryptionState) throws -> T) rethrows -> T {
         lock.lock()
@@ -38,6 +39,11 @@ final class StubEncryptionState: @unchecked Sendable {
     /// A locked notebook that may not open now.
     func isClosedNotebook(_ path: String) -> Bool {
         with { $0.lockedBooks.contains(path) && (!$0.unlocked || !$0.grants.contains(path)) }
+    }
+
+    /// A closed locked notebook while titles of locked notebooks are hidden.
+    func hidesTitle(_ path: String) -> Bool {
+        with { !$0.showLockedTitles && $0.lockedBooks.contains(path) && (!$0.unlocked || !$0.grants.contains(path)) }
     }
 
     func isLockedNote(_ path: String) -> Bool {
@@ -59,6 +65,7 @@ final class StubEncryptionState: @unchecked Sendable {
     }
     fileprivate func grant(_ path: String) { grants.insert(path) }
     fileprivate func revokeAll() { grants = [] }
+    fileprivate func set(showLockedTitles: Bool) { self.showLockedTitles = showLockedTitles }
     fileprivate func set(password: String) { self.password = password }
     fileprivate func set(recoveryCode: String?) { self.recoveryCode = recoveryCode }
     fileprivate func set(autoLock: Int) { self.autoLock = autoLock }
@@ -80,6 +87,7 @@ final class StubEncryptionState: @unchecked Sendable {
             state.paths = []
             state.folders = []
             state.lockedBooks = []
+            state.showLockedTitles = false
             state.grants = []
         }
     }
@@ -112,7 +120,7 @@ extension StubLibraryBackend {
             EncryptionInfo(
                 isSetUp: s.password != nil, isUnlocked: s.unlocked, hasRecoveryCode: s.recoveryCode != nil,
                 autoLockMinutes: s.autoLock, encryptedNotes: s.paths.sorted(), encryptedFolders: s.folders.sorted(),
-                lockedNotebooks: s.lockedBooks.sorted()
+                lockedNotebooks: s.lockedBooks.sorted(), showLockedTitles: s.showLockedTitles
             )
         }
     }
@@ -279,6 +287,13 @@ extension StubLibraryBackend {
 
     func lockNotebooks() throws {
         lockState.with { $0.revokeAll() }
+        events.post(LibraryEvent(kind: .tree, path: nil))
+        events.post(LibraryEvent(kind: .settings, path: "encryption"))
+    }
+
+    func setShowLockedTitles(_ show: Bool) throws {
+        lockState.with { $0.set(showLockedTitles: show) }
+        events.post(LibraryEvent(kind: .tree, path: nil))
         events.post(LibraryEvent(kind: .settings, path: "encryption"))
     }
 }

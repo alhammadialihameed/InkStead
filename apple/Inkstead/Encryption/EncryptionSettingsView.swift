@@ -71,6 +71,15 @@ struct EncryptionSettingsView: View {
                 } footer: {
                     Text(verbatim: EL.tr("Encrypted notes lock again when you haven't used them for this long."))
                 }
+                Section {
+                    Toggle(EL.tr("Show titles of locked notebooks"), isOn: Binding(
+                        get: { info.showLockedTitles },
+                        set: { on in run { try store.backend?.setShowLockedTitles(on) } }
+                    ))
+                    .accessibilityIdentifier("encryption.showLockedTitles")
+                } footer: {
+                    Text(verbatim: EL.tr("Off: a locked notebook shows as “Locked notebook” in the library, Recent, search, tabs and the graph until it is opened. This applies on all your devices."))
+                }
                 if BiometricKey.kind != nil {
                     Section {
                         Toggle(EL.tr("Unlock with \(BiometricKey.name)"), isOn: Binding(

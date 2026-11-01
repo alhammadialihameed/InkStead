@@ -26,6 +26,10 @@ struct NoteGraphNode: Hashable, Identifiable {
     var links: Int
     /// The note is at (0, 0); about one point per unit.
     var position: CGPoint
+    /// A locked notebook whose title is hidden: show `shownTitle`.
+    var titleHidden = false
+
+    var shownTitle: String { titleHidden ? EL.tr("Locked notebook") : title }
 
     var id: String { path }
 }

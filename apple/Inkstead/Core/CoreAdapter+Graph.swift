@@ -20,7 +20,8 @@ extension NoteGraph {
                 }
                 return NoteGraphNode(
                     path: n.path, title: n.title, kind: kind, depth: Int(n.depth), encrypted: n.encrypted,
-                    locked: n.locked, links: Int(n.links), position: CGPoint(x: CGFloat(n.x), y: CGFloat(n.y))
+                    locked: n.locked, links: Int(n.links), position: CGPoint(x: CGFloat(n.x), y: CGFloat(n.y)),
+                    titleHidden: n.titleHidden
                 )
             },
             edges: g.edges.map { NoteGraphEdge(from: Int($0.from), to: Int($0.to), both: $0.both) },
