@@ -18,15 +18,38 @@ this file is the short version for whoever builds a screen.
 - A control that does nothing right now (a disclosure arrow on a folder without subfolders) is hidden too, not
   just transparent.
 - **Colors have names**: a pen color reads as "Blue", never "#1F5FBF"; a custom color as the closest name in
-  the palette (`a11y/ColorNames.kt`, `colorNameKey` in `A11yRules.ets`). iPad's `InkPalette` names the palette's
-  own colors; custom colors there still read as their code.
+  the palette (`InkPalette.name(for:)` on iPad, `a11y/ColorNames.kt`, `colorNameKey` in `A11yRules.ets`), with the
+  same weighting for the eye on all three.
+- **Menus are actions too**: what a long press offers is also a screen reader action, so nobody needs the long
+  press. Library items have Open, Pin or Unpin, Rename, Move to… and Delete (VoiceOver custom actions on iPad,
+  `customActions` on Android); tabs have Open beside, Float, Close tab and Close other tabs. ArkUI has no named
+  screen reader actions yet, so on HarmonyOS items and tabs say in their description that a long press opens the
+  menu, and its entries are read as usual.
 
 ## Touch targets
 
 At least **44 pt** on iPad and iPhone, **48 dp** on Android, **48 vp** on HarmonyOS: each platform's own
 minimum. The `hit-target` and `tool-button` tokens carry those values per platform (`$extensions` in
 `design/tokens/size.json`), so use the token, not a number. A small visual element (a 24 pt chevron, a swatch)
-gets the full target with padding or `contentShape`. In e-ink mode the target is `hit-target-eink` (56).
+gets the full target with padding or `contentShape`; on HarmonyOS with `.responseRegion(touchArea(w, h))`
+(`A11yRules.ets`), with room between neighbors so the areas don't overlap. In e-ink mode the target is
+`hit-target-eink` (56).
+
+## Contrast
+
+Text is at least **4.5:1** on what it sits on, large text, icons and control borders at least **3:1**, and text in
+the high-contrast themes **7:1** (UI-22, WCAG 2.2 AA). The colors come from the tokens, which meet this:
+`tools/tokens/test_contrast.py` checks every text, icon and border pair in all six themes. So:
+
+- Use the tokens' text colors (`on-surface`, `on-surface-muted`, `on-accent-container`…), not system grays. On iPad
+  `.inkThemed()` sets `.secondary` and `.tertiary` to `on-surface-muted`, because the system's secondary gray is
+  about 3.3:1 on a grouped list in light mode; Form footers and headers then pass on their own. List rows reset
+  that, so secondary text in a row is `.foregroundStyle(.inkMuted)`, and a prominent button is
+  `.buttonStyle(.inkProminent)` (the accent with an `on-accent` label), not `.borderedProminent`.
+- The iPad audit measures what is on screen: text cut off at the edge of a list or under a bar is skipped (and
+  logged), since it reads as low contrast there.
+- No opacity on text, except on a control that is turned off (WCAG leaves those out).
+- Android's Material roles map to the tokens (`InksteadTheme.kt`); a unit test checks the text roles there.
 
 ## Order
 
@@ -62,6 +85,22 @@ A page is one element:
   hasn't changed since, "12 strokes. Handwriting: …" with the recognized lines as sentences, cut at about 600
   characters.
 - The page allows direct touch (`.allowsDirectInteraction` on iPad), so the pen draws with the screen reader on.
+- **Actions** on the page: Undo and Redo (iPad and Android), and **Recognize this page** while the page has ink and
+  no recognized text. It runs the background recognition for search right away (Vision on iPad, Core Vision Kit on
+  HarmonyOS), stores the result next to the page as that does, says "Recognizing page…" and then the text or "No
+  handwriting recognized". Android has no text recognizer yet (ML Kit is not in the build), so there
+  `InkPageHandle.canRecognize` is false and the action stays hidden. HarmonyOS has no named actions: there it is a
+  button under the title bar that shows only while the screen reader is on.
+- **Text boxes and images** come after the page as their own elements, in reading order (by line, from the
+  leading side): "Text box: …" with the box's text, "Image: …" with its alt text or "Image, no description". Other
+  objects stay part of the page. On iPad the page view is an accessibility container, on Android the page's
+  `AccessibilityNodeProvider` gives them as virtual views, on HarmonyOS they are invisible elements over the page
+  that take no touches.
+
+## Markdown
+
+- The **Headings** rotor on iPad jumps from heading to heading in the source text; the reading view is a web page
+  with its own heading navigation.
 
 ## Announcements
 
@@ -80,15 +119,16 @@ The rules live in one place per platform, with unit tests: `apple/Inkstead/Desig
 ## Tests
 
 - **iPad**: `AccessibilityUITests` runs `performAccessibilityAudit` on the library, the notebook editor, a
-  Markdown note, the graph, Settings and the lock screen, and the Dynamic Type checks at the largest size.
-  `AccessibilityTests` covers the page description and the announcement rules.
+  Markdown note, the graph, Settings and the lock screen, contrast included, and the Dynamic Type checks at the
+  largest size. `AccessibilityTests` covers the page description, the page's objects, the heading rotor and the
+  announcement rules.
 - **Android**: `AccessibilityAuditTest` (instrumented) walks the Compose semantics tree of the same screens:
   every pressable node has a name and a touch target of at least 48 dp, also at 200 % font scale. Compose widens
   the touch area of any clickable to 48 dp on its own, so the size check mostly guards against code that takes
-  that away. `AccessibilityTest` (unit) covers the rules.
-- **HarmonyOS**: `Accessibility.test.ets` (hypium) covers the rules and the 48 vp target. The screen reader itself
+  that away. `AccessibilityTest` (unit) covers the rules, the item actions, the page's objects and the contrast
+  of the Material text roles.
+- **HarmonyOS**: `Accessibility.test.ets` (hypium) covers the rules, the page's objects and the 48 vp target. The screen reader itself
   needs a device: the phone and tablet emulators run only in mainland China.
-- The audits leave contrast (UI-22) out for now: Settings' grouped-list footers and headers come close to or
-  under 4.5:1 and need their own pass.
+- **Tokens**: `tools/tokens/test_contrast.py` checks the contrast of every token pair (UI-22).
 - By hand, before a release: VoiceOver with the Accessibility Inspector on the iPad simulator, TalkBack on the
   Android emulator, the Screen Reader on a HarmonyOS device.

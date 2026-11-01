@@ -221,12 +221,17 @@ panel is read-only.
   48 dp / 48 vp on Android and HarmonyOS (per-platform token values), and the iPad sidebar, lists and editors keep
   their text whole at the largest text sizes. The main screens (library, notebook editor, Markdown note, graph,
   Settings, lock screen) pass `performAccessibilityAudit` on iPad and a Compose semantics audit on Android;
-  HarmonyOS builds and passes its hypium tests but has not run with the screen reader on a device. Still to do:
-  contrast (UI-22, Settings footers are close to or under 4.5:1); a spoken run with VoiceOver and TalkBack
-  themselves (the TalkBack on the Android emulator image would not start from the shell); "Recognize this page"
-  as a screen reader action when there is no recognized text yet; text boxes and images on a page as their own
-  elements; closest-name colors on iPad; rotors and custom actions (UI-20 items 4, 9, 10); and the larger touch areas in the planner, the PDF
-  and ePub readers and ink blocks on HarmonyOS.
+  HarmonyOS builds and passes its hypium tests but has not run with the screen reader on a device. Contrast
+  (UI-22): every token pair is checked in all six themes (`tools/tokens/test_contrast.py`), iPad's secondary text
+  uses the muted token, and the iPad audit includes contrast. Library items and tabs have their menu as VoiceOver
+  and TalkBack actions (HarmonyOS, without named actions in ArkUI, says a long press opens the menu); the
+  Markdown source has a Headings rotor on iPad; ink pages have Undo, Redo and "Recognize this page" (iPad and
+  HarmonyOS; Android has no text recognizer yet), and their text boxes and images are elements of their own;
+  custom colors read as the closest name on iPad too; the HarmonyOS planner, PDF and ePub readers and ink blocks
+  have 48 vp touch areas. Still to do: "Recognize this page" on Android, which waits for a text recognizer there
+  (ML Kit is not in the build); a spoken run with VoiceOver, TalkBack and the HarmonyOS screen reader
+  themselves on real devices (the TalkBack on the Android emulator image would not start from the shell, and the
+  HarmonyOS emulators run only in mainland China).
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
