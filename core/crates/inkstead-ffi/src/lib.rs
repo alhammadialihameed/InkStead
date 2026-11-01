@@ -13,6 +13,7 @@ mod backup;
 mod canvas;
 mod cloudfolder;
 mod collab;
+mod display;
 mod document;
 mod encryption;
 mod exchange;
