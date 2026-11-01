@@ -265,6 +265,20 @@ The wrapper downloads Gradle 9.4.1 on first use. To pin its checksum, run once:
   tokens. With the stub core the redirect is made up at once, so the screens can be tried
   without an account.
 
+### Play and F-Droid builds
+
+The Play build reads handwriting with ML Kit Digital Ink (`src/mlkit`, AUD-12): "Recognize this
+page" downloads a language's model (about 20 MB) the first time and stores the recognized text
+next to the page, as the core's background recognition does on iPad and HarmonyOS. An F-Droid
+build carries no Google code; build it with
+
+```sh
+./gradlew assembleRelease -Pinkstead.fdroid=true
+```
+
+It leaves out both the ML Kit dependency and `src/mlkit`, so it has no handwriting recognizer
+and "Recognize this page" stays hidden until the core engine comes.
+
 ### OAuth client ids and Inkstead Sync
 
 The ids are not part of the source. Without them Google Drive, OneDrive and Dropbox show "Not
