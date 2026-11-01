@@ -287,6 +287,25 @@ the core. With a server set up the page shows Back up now with the last backup t
 
 The format and the API are in `docs/formats/webdav-backup.md`.
 
+## Custom toolbar, eye comfort and e-ink mode (M9)
+
+- **Toolbar** (`Editor/ToolbarTools.swift`, `Settings/DisplaySettingsView.swift`): Settings › This device › Toolbar,
+  or a long press on the tray (Customize toolbar…, and the position). Add tools, take them off, drag them into
+  order, pick Top, Left, Right or Floating, or go back to the default. More tools always stays, so every tool is
+  still in reach, and it stands for any active tool that is not on the toolbar. On a side the tray is a rail with
+  the tools, the quick colors and the pen box; the eraser's and other tools' options show in a bar at the bottom.
+  The layout is the core's JSON (`Core/DisplayRules.swift`) in `UserDefaults` (`ui.toolbar`), on this device only.
+  The iPhone keeps its fan button.
+- **Eye comfort** (Settings › Appearance): on or off, the strength, and an optional schedule (from, to). The tint
+  is a window of its own above the app (`App/DisplaySettings.swift`, `EyeComfortOverlay`), so sheets and popovers
+  get it too, and it lets every touch through. One timer waits for the next edge of the schedule. Synced as
+  `eyeComfort`, with the local copy in `ui.eyeComfort`.
+- **E-ink mode** (Settings › This device): the e-ink theme of the design tokens (black on white, outlines and
+  secondary text black), no SwiftUI or UIKit animations (`transaction`, `UIView.setAnimationsEnabled`), larger
+  controls and tool buttons (`size.hit-target-eink`, 56 pt), no tray shadow and a black frame around the picked
+  tool. `-ui.eink YES` as a launch argument turns it on. iPads have no e-ink screens, so nothing is detected here.
+- Strings: `Resources/Display.xcstrings` (en, nl, ar), read through `DL`.
+
 ## Libraries in cloud folders and iCloud (M8)
 
 Design and the owner's steps: [docs/cloud-folders.md](../docs/cloud-folders.md).
