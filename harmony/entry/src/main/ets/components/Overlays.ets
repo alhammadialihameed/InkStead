@@ -6,6 +6,7 @@ import { IconPaths } from '../design/IconPaths';
 import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Motion, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { InkIcon } from './InkIcon';
+import { ItemGlyph } from '../looks/LooksViews';
 
 // Small pieces shared by the library screens: the name prompt, the folder picker, the undo bar,
 // empty states and the placeholder for places without a screen yet. Prompts are drawn as
@@ -126,13 +127,13 @@ export struct FolderPicker {
         Divider().color(this.c().outline)
         List() {
           ListItem() {
-            this.row('', $r('app.string.library_root'), 0)
+            this.row('', $r('app.string.library_root'), 0, undefined)
           }
           ForEach(this.folders, (f: LibraryItem) => {
             ListItem() {
-              this.row(f.path, f.name, f.path.split('/').length)
+              this.row(f.path, f.name, f.path.split('/').length, f)
             }
-          }, (f: LibraryItem) => f.path)
+          }, (f: LibraryItem) => `${f.path}|${f.color ?? ''}|${f.symbol ?? ''}`)
         }
         .layoutWeight(1)
         .width('100%')
@@ -160,9 +161,14 @@ export struct FolderPicker {
   }
 
   @Builder
-  row(path: string, label: ResourceStr, depth: number) {
+  row(path: string, label: ResourceStr, depth: number, folder: LibraryItem | undefined) {
     Row({ space: Spacing.s3 }) {
-      InkIcon({ path: IconPaths.folder, color: this.allowed(path) ? this.c().onSurface : this.c().outlineStrong })
+      if (folder !== undefined && this.allowed(path)) {
+        // M9: the folder's symbol and color.
+        ItemGlyph({ item: folder, fallback: this.c().onSurface })
+      } else {
+        InkIcon({ path: IconPaths.folder, color: this.allowed(path) ? this.c().onSurface : this.c().outlineStrong })
+      }
       Text(label)
         .fontSize(TypeSize.body)
         .fontColor(this.allowed(path) ? this.c().onSurface : this.c().outlineStrong)

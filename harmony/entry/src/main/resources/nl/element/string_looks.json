@@ -1,0 +1,196 @@
+{
+  "string": [
+    {
+      "name": "looks_pin",
+      "value": "Vastzetten"
+    },
+    {
+      "name": "looks_unpin",
+      "value": "Losmaken"
+    },
+    {
+      "name": "looks_color_symbol_menu",
+      "value": "Kleur en symbool…"
+    },
+    {
+      "name": "looks_color_symbol_title",
+      "value": "Kleur en symbool"
+    },
+    {
+      "name": "looks_color",
+      "value": "Kleur"
+    },
+    {
+      "name": "looks_symbol",
+      "value": "Symbool"
+    },
+    {
+      "name": "looks_none",
+      "value": "Geen"
+    },
+    {
+      "name": "looks_cover_menu",
+      "value": "Omslag…"
+    },
+    {
+      "name": "looks_cover_title",
+      "value": "Omslag"
+    },
+    {
+      "name": "looks_plain_color",
+      "value": "Effen kleur"
+    },
+    {
+      "name": "looks_first_page",
+      "value": "Eerste pagina"
+    },
+    {
+      "name": "looks_covers",
+      "value": "Omslagen"
+    },
+    {
+      "name": "looks_choose_picture",
+      "value": "Kies een afbeelding…"
+    },
+    {
+      "name": "looks_bad_picture",
+      "value": "Deze afbeelding kan niet als omslag dienen."
+    },
+    {
+      "name": "looks_color_red",
+      "value": "Rood"
+    },
+    {
+      "name": "looks_color_orange",
+      "value": "Oranje"
+    },
+    {
+      "name": "looks_color_yellow",
+      "value": "Geel"
+    },
+    {
+      "name": "looks_color_green",
+      "value": "Groen"
+    },
+    {
+      "name": "looks_color_teal",
+      "value": "Blauwgroen"
+    },
+    {
+      "name": "looks_color_blue",
+      "value": "Blauw"
+    },
+    {
+      "name": "looks_color_purple",
+      "value": "Paars"
+    },
+    {
+      "name": "looks_color_pink",
+      "value": "Roze"
+    },
+    {
+      "name": "looks_color_brown",
+      "value": "Bruin"
+    },
+    {
+      "name": "looks_color_gray",
+      "value": "Grijs"
+    },
+    {
+      "name": "looks_symbol_star",
+      "value": "Ster"
+    },
+    {
+      "name": "looks_symbol_heart",
+      "value": "Hart"
+    },
+    {
+      "name": "looks_symbol_book",
+      "value": "Boek"
+    },
+    {
+      "name": "looks_symbol_briefcase",
+      "value": "Aktetas"
+    },
+    {
+      "name": "looks_symbol_school",
+      "value": "School"
+    },
+    {
+      "name": "looks_symbol_science",
+      "value": "Wetenschap"
+    },
+    {
+      "name": "looks_symbol_lightbulb",
+      "value": "Gloeilamp"
+    },
+    {
+      "name": "looks_symbol_music",
+      "value": "Muziek"
+    },
+    {
+      "name": "looks_symbol_home",
+      "value": "Huis"
+    },
+    {
+      "name": "looks_symbol_globe",
+      "value": "Wereldbol"
+    },
+    {
+      "name": "looks_symbol_calendar",
+      "value": "Agenda"
+    },
+    {
+      "name": "looks_symbol_pencil",
+      "value": "Potlood"
+    },
+    {
+      "name": "looks_cover_navy_linen",
+      "value": "Marineblauw linnen"
+    },
+    {
+      "name": "looks_cover_forest_linen",
+      "value": "Bosgroen linnen"
+    },
+    {
+      "name": "looks_cover_coral_dots",
+      "value": "Koraalrode stippen"
+    },
+    {
+      "name": "looks_cover_sand_dots",
+      "value": "Zandkleurige stippen"
+    },
+    {
+      "name": "looks_cover_ocean_stripes",
+      "value": "Oceaanblauwe strepen"
+    },
+    {
+      "name": "looks_cover_plum_stripes",
+      "value": "Pruimkleurige strepen"
+    },
+    {
+      "name": "looks_cover_slate_grid",
+      "value": "Leigrijs raster"
+    },
+    {
+      "name": "looks_cover_teal_waves",
+      "value": "Blauwgroene golven"
+    },
+    {
+      "name": "looks_cover_amber_sun",
+      "value": "Amberkleurige zon"
+    },
+    {
+      "name": "looks_cover_mint_blocks",
+      "value": "Mintgroene blokken"
+    },
+    {
+      "name": "looks_cover_ink_marble",
+      "value": "Inktmarmer"
+    },
+    {
+      "name": "looks_cover_kraft",
+      "value": "Kraftpapier"
+    }
+  ]
+}

@@ -31,7 +31,11 @@ export function normItem(i: LibraryItem): LibraryItem {
     size: Number(i.size),
     childCount: Number(i.childCount),
     notebookId: id === undefined || id === null ? undefined : id,
-    encrypted: i.encrypted === true
+    encrypted: i.encrypted === true,
+    color: optStr(i.color),
+    symbol: optStr(i.symbol),
+    cover: optStr(i.cover),
+    pinned: i.pinned === true
   };
 }
 
@@ -109,6 +113,49 @@ export class LibraryApi {
   find(path: string): LibraryItem | undefined {
     try {
       return this.item(path);
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  // M9: folder colors and symbols, notebook covers, pins. Check libraryHasLooks first.
+
+  setFolderColor(path: string, color: string | null): LibraryItem {
+    return normItem(this.lib.setFolderColor(path, color));
+  }
+
+  setFolderSymbol(path: string, symbol: string | null): LibraryItem {
+    return normItem(this.lib.setFolderSymbol(path, symbol));
+  }
+
+  setPinned(path: string, pinned: boolean): LibraryItem {
+    return normItem(this.lib.setPinned(path, pinned));
+  }
+
+  /** The pinned items in the order they were pinned; empty on a core without pins. */
+  pinnedItems(): LibraryItem[] {
+    if (typeof this.lib.pinnedItems !== 'function') {
+      return [];
+    }
+    return normItems(this.lib.pinnedItems());
+  }
+
+  setNotebookCover(path: string, cover: string | null): LibraryItem {
+    return normItem(this.lib.setNotebookCover(path, cover));
+  }
+
+  setNotebookCoverImage(path: string, bytes: Uint8Array, ext: string): LibraryItem {
+    return normItem(this.lib.setNotebookCoverImage(path, bytes, ext));
+  }
+
+  /** The encoded cover picture, or undefined for the default cover (and on any failure). */
+  notebookCover(path: string, widthPx: number): Uint8Array | undefined {
+    if (typeof this.lib.notebookCover !== 'function') {
+      return undefined;
+    }
+    try {
+      const bytes = this.lib.notebookCover(path, Math.round(widthPx));
+      return bytes === undefined || bytes === null || bytes.byteLength === 0 ? undefined : bytes;
     } catch (e) {
       return undefined;
     }

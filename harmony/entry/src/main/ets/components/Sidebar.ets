@@ -12,6 +12,7 @@ import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
 import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
 import { SyncStatusCard } from '../sync/SyncStatusCard';
 import { InkIcon } from './InkIcon';
+import { ItemGlyph } from '../looks/LooksViews';
 
 const SIDEBAR_TAGS_MAX = 12;
 
@@ -92,7 +93,8 @@ export struct Sidebar {
           }
           ForEach(this.folderRows, (row: FolderRow) => {
             this.folderRow(row)
-          }, (row: FolderRow) => `${row.item.path}|${row.expanded}|${row.item.childCount}`)
+          }, (row: FolderRow) =>
+            `${row.item.path}|${row.expanded}|${row.item.childCount}|${row.item.color ?? ''}|${row.item.symbol ?? ''}`)
 
           this.navRow({ id: 'tags', label: $r('app.string.tags'), icon: IconPaths.tag })
           ForEach(this.tagRows, (t: TagNode) => {
@@ -193,7 +195,8 @@ export struct Sidebar {
       } else {
         Blank().width(28)
       }
-      InkIcon({ path: IconPaths.folder, iconSize: 20, color: this.folderColor(row.item.path) })
+      // M9: the folder's symbol and color when it has them.
+      ItemGlyph({ item: row.item, glyphSize: 20, fallback: this.folderColor(row.item.path) })
       Text(row.item.name)
         .fontSize(TypeSize.body)
         .fontColor(this.folderColor(row.item.path))

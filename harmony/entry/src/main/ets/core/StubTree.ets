@@ -36,6 +36,14 @@ export class StubNode {
   bytes: number = 0;
   /** M8: an encrypted note or folder (SYN-23). The stub keeps the path; the core adds .age. */
   encrypted: boolean = false;
+  /** M9: a folder's color and symbol, a notebook's cover ('' when unset), see StubLooks.ets. */
+  color: string = '';
+  symbol: string = '';
+  cover: string = '';
+  /** M9: the picture of an 'image:' cover. */
+  coverBytes: Uint8Array | null = null;
+  /** M9: when it was pinned (a counter), 0 when not pinned. */
+  pinnedAt: number = 0;
 
   constructor(path: string, kind: ItemKind) {
     this.path = path;
@@ -353,7 +361,11 @@ export class StubTree {
       size: size,
       childCount: children,
       notebookId: node.kind === 'notebook' ? node.notebookId : undefined,
-      encrypted: node.encrypted
+      encrypted: node.encrypted,
+      color: node.color.length > 0 ? node.color : undefined,
+      symbol: node.symbol.length > 0 ? node.symbol : undefined,
+      cover: node.cover.length > 0 ? node.cover : undefined,
+      pinned: node.pinnedAt > 0
     };
   }
 
@@ -369,7 +381,10 @@ export class StubTree {
         items.push(this.toItem(n));
       }
     });
-    return sortItems(items, sort);
+    // Pinned items first (M9), each group in the chosen order, like the core.
+    const sorted = sortItems(items, sort);
+    return sorted.filter((i: LibraryItem) => i.pinned === true)
+      .concat(sorted.filter((i: LibraryItem) => i.pinned !== true));
   }
 
   rename(path: string, newName: string): LibraryItem {

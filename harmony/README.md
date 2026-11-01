@@ -636,3 +636,31 @@ with `openLibraryInCloudFolder` (`docs/cloud-folders.md`). The picker URI become
 - Not checked on a device yet: the picker on a tablet, Huawei Drive folders, the permission
   without FILE_ACCESS_PERSIST, two devices sharing one folder, the page in light and dark, Arabic
   and Dutch.
+
+## Folder colors, covers and pinned items (M9)
+
+`looks/` holds the screens' side of the core's M9 calls (see `core/README.md`, "API added in M9"):
+
+- `LooksModel.ets` (pure, tested): palette names to the light and dark colors, symbol names to
+  HarmonyOS system symbols (`sys.symbol.*`, the closest ones: star_fill, heart_fill,
+  book_pages_fill, briefcase_fill, graduationcap_fill, laboratories, lightbulb_fill, music_fill,
+  house_fill, map for the globe, calendar, square_and_pencil; pin_fill for pins), cover values,
+  cache keys, the picture size and the item menu entries.
+- `LooksBridge.ets`: `libraryHasLooks`, the free functions with the stub's answers, the photo
+  picker (scaled to 1200 px on the long side, JPEG quality 85) and an in-memory cache of decoded
+  covers keyed by path, cover, modified time and width. `notebookCover` is synchronous in the
+  binding and a library object cannot go to a worker, so it runs after a `setTimeout`; decoding is
+  asynchronous in Image Kit.
+- `LooksViews.ets`: the folder art of a tile (a filled folder in the color with the symbol in white),
+  the small icon of list rows, the sidebar and the folder picker, a notebook's cover over its tile,
+  and the pin badges.
+- `LooksSheets.ets`: "Color and symbol" and "Cover", overlays like the folder picker; changes apply
+  at once.
+- The library home shows a Pinned shelf above the items; the sidebar's Pinned place lists them.
+  The item menu gains Pin/Unpin, "Color and symbol…" (folders) and "Cover…" (open notebooks) when
+  the core has the calls. The stub keeps the looks on its nodes (`core/StubLooks.ets`) and draws no
+  pictures, so built-in covers show their color.
+- Strings: `resources/{base,nl,ar}/element/string_looks.json`.
+- Tests: the Looks suite (LooksModel and StubLooks).
+- Not checked on a device yet: the symbols' look, the sheets in light and dark, Arabic and Dutch,
+  the photo picker, and covers drawn by the real core.
