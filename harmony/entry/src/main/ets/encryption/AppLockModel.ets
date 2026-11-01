@@ -108,3 +108,20 @@ export function accessOf(value: string): NotebookAccess {
 export function closedTabs(paths: string[], locked: string[], access: (path: string) => NotebookAccess): string[] {
   return paths.filter((p: string) => locked.indexOf(p) >= 0 && access(p) !== 'open');
 }
+
+/**
+ * What a launch's intent (a quick capture, a shortcut, a reminder, a link) does while the app lock
+ * may be up (UI-26): run as usual, show only a new typed note over the lock screen ("Quick capture
+ * while locked"), or wait for the unlock.
+ */
+export type LockedIntent = 'run' | 'capture' | 'wait';
+
+export function lockedIntent(appLocked: boolean, capturesWhileLocked: boolean, kind: string): LockedIntent {
+  if (!appLocked) {
+    return 'run';
+  }
+  if ((kind === 'note' || kind === 'notebook') && capturesWhileLocked) {
+    return 'capture';
+  }
+  return 'wait';
+}

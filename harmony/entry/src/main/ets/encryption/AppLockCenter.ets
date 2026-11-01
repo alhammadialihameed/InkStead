@@ -57,6 +57,10 @@ export class AppLockCenter {
   private static privacy: boolean = false;
   /** Set by Index: a tab shows a locked notebook. */
   private static lockedNotebookOpen: boolean = false;
+  /** Counts the times the app locked, so a quick note shown over the lock knows it is still that lock. */
+  private static generation: number = 0;
+  /** The system's prompt while it is up. */
+  private static prompt: userAuth.UserAuthInstance | undefined = undefined;
 
   /** At start: read the setting; with the lock on, the app starts locked. */
   static start(context: common.UIAbilityContext): void {
@@ -70,6 +74,9 @@ export class AppLockCenter {
       hilog.warn(0x0000, 'Inkstead', 'app lock: reading the setting failed: %{public}s', errorText(e));
     }
     AppLockCenter.locked = AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, null, Date.now());
+    if (AppLockCenter.locked) {
+      AppLockCenter.generation++;
+    }
     bump(APP_LOCK_STATE_KEY);
   }
 
@@ -123,12 +130,25 @@ export class AppLockCenter {
   }
 
   static onForeground(): void {
+    AppLockCenter.lockIfDue();
+  }
+
+  /**
+   * Locks when the time away is over. Also called by Index before a launch's intent runs, since a
+   * new want can arrive before the app is back in the foreground.
+   */
+  static lockIfDue(): void {
     const left = AppLockCenter.leftAtMs;
     AppLockCenter.leftAtMs = null;
     if (left !== null && AppLockCenter.rules.locksOnReturn(AppLockCenter.setting, left, Date.now())) {
       AppLockCenter.locked = true;
+      AppLockCenter.generation++;
       bump(APP_LOCK_STATE_KEY);
     }
+  }
+
+  static lockGeneration(): number {
+    return AppLockCenter.generation;
   }
 
   static setLockedNotebookOpen(open: boolean): void {
@@ -199,14 +219,29 @@ export class AppLockCenter {
           } catch (e) {
             // Already off.
           }
+          if (AppLockCenter.prompt === instance) {
+            AppLockCenter.prompt = undefined;
+          }
           resolve(ok);
         }));
+        AppLockCenter.prompt = instance;
         instance.start();
       } catch (e) {
         hilog.warn(0x0000, 'Inkstead', 'app lock: check failed: %{public}s', errorText(e));
         resolve(false);
       }
     });
+  }
+
+  /** Takes the system's prompt away: a quick capture shows its note over the lock screen instead. */
+  static cancelCheck(): void {
+    const prompt = AppLockCenter.prompt;
+    AppLockCenter.prompt = undefined;
+    try {
+      prompt?.cancel();
+    } catch (e) {
+      hilog.warn(0x0000, 'Inkstead', 'app lock: cancelling the check failed: %{public}s', errorText(e));
+    }
   }
 
   // Locked notebooks
