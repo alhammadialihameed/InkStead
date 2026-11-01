@@ -160,6 +160,8 @@ private fun ItemMenu(item: LibraryItem, actions: ItemActions?, expanded: Boolean
         DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, onClick = { onDismiss(); actions.onOpen(item) })
         DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { onDismiss(); actions.onRename(item) })
         DropdownMenuItem(text = { Text(stringResource(R.string.action_move)) }, onClick = { onDismiss(); actions.onMove(item) })
+        // M9: Pin or Unpin, Color and symbol… on folders, Cover… on notebooks.
+        org.inkstead.app.looks.LooksMenuItems(item, onDismiss)
         actions.onExport?.let { export ->
             ExportMenuItems(item.kind) { format -> onDismiss(); export(item, format) }
         }
@@ -214,10 +216,12 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
             .testTag("item-${item.name}"),
     ) {
         Box {
+            // M9: a colored folder's tile is tinted in its color, with a border in it.
+            val folderColors = org.inkstead.app.looks.folderTileColors(item, ink.surfaceRaised)
             Surface(
-                color = ink.surfaceRaised,
+                color = folderColors?.first ?: ink.surfaceRaised,
                 shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(1.dp, ink.outline),
+                border = BorderStroke(1.dp, folderColors?.second ?: ink.outline),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f),
@@ -233,6 +237,10 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                         EncryptedNotebookCover()
                         return@Box
                     }
+                    if (item.kind == ItemKind.Folder) {
+                        org.inkstead.app.looks.FolderArt(item.color, item.symbol)
+                        return@Box
+                    }
                     val icon: @Composable () -> Unit = {
                         Icon(
                             painterResource(iconFor(item.kind, item.path)),
@@ -245,11 +253,15 @@ fun ItemTile(item: LibraryItem, actions: ItemActions?, onClick: () -> Unit, modi
                     // PDFs show their first page and EPUBs their cover (DOC-14).
                     if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
                         DocumentThumbnail(repository, item, fallback = icon)
+                    } else if (item.kind == ItemKind.Notebook) {
+                        // M9: the notebook's cover from the core; the plain look without one.
+                        org.inkstead.app.looks.NotebookCover(item, fallback = icon)
                     } else {
                         icon()
                     }
                 }
             }
+            if (item.pinned) org.inkstead.app.looks.PinBadge(Modifier.align(Alignment.TopStart).padding(Spacing.s2))
             ItemMenu(item, actions, menu) { menu = false }
         }
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = Spacing.s2)) {
@@ -343,15 +355,25 @@ fun ItemRow(
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                 .testTag("item-${item.name}"),
         ) {
-            Icon(
-                painterResource(iconFor(item.kind, item.path)),
-                contentDescription = null,
-                tint = if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
+            // M9: a folder's symbol and color, a notebook in its built-in cover's color.
+            val (rowIcon, rowTint) = org.inkstead.app.looks.smallIconFor(
+                item,
+                iconFor(item.kind, item.path),
+                if (item.kind == ItemKind.Folder) ink.accent else ink.onSurfaceMuted,
             )
+            Icon(painterResource(rowIcon), contentDescription = null, tint = rowTint)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (item.encrypted) LockBadge(Modifier.padding(end = Spacing.s1))
-                    Text(item.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        item.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = ink.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (item.pinned) org.inkstead.app.looks.PinMark(Modifier.padding(start = Spacing.s1))
                 }
                 val detail = buildList {
                     add(kindLabel(context, item.kind))
@@ -502,7 +524,8 @@ fun MoveDialog(
                         }
                     }
                     items(folders, key = { it.path }) { f ->
-                        PickerRow(R.drawable.ic_folder, f.name) { folder = f.path }
+                        val (icon, tint) = org.inkstead.app.looks.smallIconFor(f, R.drawable.ic_folder, LocalInkColors.current.onSurfaceMuted)
+                        PickerRow(icon, f.name, tint) { folder = f.path }
                     }
                 }
                 if (folders.isEmpty() && folder.isEmpty()) {
@@ -520,7 +543,12 @@ fun MoveDialog(
 }
 
 @Composable
-private fun PickerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+private fun PickerRow(
+    @DrawableRes icon: Int,
+    label: String,
+    tint: androidx.compose.ui.graphics.Color = LocalInkColors.current.onSurfaceMuted,
+    onClick: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -530,7 +558,7 @@ private fun PickerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.s2),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = LocalInkColors.current.onSurfaceMuted)
+        Icon(painterResource(icon), contentDescription = null, tint = tint)
         Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
     }

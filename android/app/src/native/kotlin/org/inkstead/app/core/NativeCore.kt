@@ -476,7 +476,9 @@ private fun SortField.toFfi(): FfiSortField = when (this) {
 
 private fun SortOrder.toFfi() = FfiSortOrder(field = field.toFfi(), ascending = ascending, foldersFirst = foldersFirst)
 
-internal fun FfiLibraryItem.toApp() = LibraryItem(
+internal fun FfiLibraryItem.toApp() = withLooks(itemWithoutLooks())
+
+private fun FfiLibraryItem.itemWithoutLooks() = LibraryItem(
     path = path,
     name = name,
     kind = kind.toApp(),

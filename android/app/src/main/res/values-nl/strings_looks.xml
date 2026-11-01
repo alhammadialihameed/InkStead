@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: folder colors and symbols, notebook covers, pinned items. -->
+<resources>
+    <string name="looks_pin">Vastzetten</string>
+    <string name="looks_unpin">Losmaken</string>
+    <string name="looks_pinned">Vastgezet</string>
+    <string name="looks_color_symbol_action">Kleur en symbool…</string>
+    <string name="looks_color_symbol_title">Kleur en symbool</string>
+    <string name="looks_color">Kleur</string>
+    <string name="looks_symbol">Symbool</string>
+    <string name="looks_none">Geen</string>
+    <string name="looks_done">Klaar</string>
+    <string name="looks_cover_action">Omslag…</string>
+    <string name="looks_cover_title">Omslag</string>
+    <string name="looks_plain_color">Effen kleur</string>
+    <string name="looks_first_page">Eerste pagina</string>
+    <string name="looks_covers">Omslagen</string>
+    <string name="looks_choose_picture">Kies een afbeelding…</string>
+    <string name="looks_picture_failed">Deze afbeelding kan niet als omslag dienen.</string>
+    <string name="looks_color_red">Rood</string>
+    <string name="looks_color_orange">Oranje</string>
+    <string name="looks_color_yellow">Geel</string>
+    <string name="looks_color_green">Groen</string>
+    <string name="looks_color_teal">Blauwgroen</string>
+    <string name="looks_color_blue">Blauw</string>
+    <string name="looks_color_purple">Paars</string>
+    <string name="looks_color_pink">Roze</string>
+    <string name="looks_color_brown">Bruin</string>
+    <string name="looks_color_gray">Grijs</string>
+    <string name="looks_symbol_star">Ster</string>
+    <string name="looks_symbol_heart">Hart</string>
+    <string name="looks_symbol_book">Boek</string>
+    <string name="looks_symbol_briefcase">Aktetas</string>
+    <string name="looks_symbol_school">School</string>
+    <string name="looks_symbol_science">Wetenschap</string>
+    <string name="looks_symbol_lightbulb">Gloeilamp</string>
+    <string name="looks_symbol_music">Muziek</string>
+    <string name="looks_symbol_home">Huis</string>
+    <string name="looks_symbol_globe">Wereldbol</string>
+    <string name="looks_symbol_calendar">Agenda</string>
+    <string name="looks_symbol_pencil">Potlood</string>
+    <string name="looks_cover_navy_linen">Marineblauw linnen</string>
+    <string name="looks_cover_forest_linen">Bosgroen linnen</string>
+    <string name="looks_cover_coral_dots">Koraalrode stippen</string>
+    <string name="looks_cover_sand_dots">Zandkleurige stippen</string>
+    <string name="looks_cover_ocean_stripes">Oceaanblauwe strepen</string>
+    <string name="looks_cover_plum_stripes">Pruimkleurige strepen</string>
+    <string name="looks_cover_slate_grid">Leigrijs raster</string>
+    <string name="looks_cover_teal_waves">Blauwgroene golven</string>
+    <string name="looks_cover_amber_sun">Amberkleurige zon</string>
+    <string name="looks_cover_mint_blocks">Mintgroene blokken</string>
+    <string name="looks_cover_ink_marble">Inktmarmer</string>
+    <string name="looks_cover_kraft">Kraftpapier</string>
+</resources>

@@ -397,6 +397,27 @@ item menu has no encryption and Settings has no Encrypted notes row.
   Android imports (tested on the JVM); `BiometricKeystore.kt` the Keystore, prompt and
   preferences.
 
+## Folder colors, covers and pinned notes (M9)
+
+The format is in `docs/formats/library-format.md` (Folder colors, covers and pins). `looks/` holds
+the types, the stub (`StubLooks`, fields on the stub tree), the palette and icon mapping
+(`LooksPalette`) and the UI (`LooksUi`: tile art, cover loading and cache, pin badge, the two
+sheets). `src/nativelooks/kotlin/NativeLooks` adapts the bindings and is compiled only when they
+have `folderColors`, `setFolderColor`, `setNotebookCover`, `notebookCover`, `pinnedItems` and the
+rest; it also gives NativeCore the looks of library items (older bindings get
+`src/nativenolooks/kotlin`, which reports none).
+
+- Folders: a colored folder's tile is tinted in its color (about 15 %) with a border and the
+  folder in the color; a symbol is drawn in white over it. List rows, the sidebar tree and Move
+  to… show the symbol (or the folder) in the color.
+- Notebooks: a cover (first page, built-in or a picture) fills the tile, loaded off the main
+  thread and kept in memory by path, cover and modified time. List rows tint the notebook icon
+  with a built-in cover's color. Encrypted notebooks keep the lock tile.
+- Pins: a pin badge on tiles and after the name in rows; pinned items come first in their folder,
+  in a Pinned section on All notes (above the rest) and on the sidebar's Pinned page.
+- Item menu: Pin or Unpin, Color and symbol… (folders), Cover… (notebooks that are not
+  encrypted). Pictures are scaled to 1200 px on the long side and stored as JPEG (quality 85).
+
 ## Audio recorded with the pen (M5, AUD-01 to AUD-06)
 
 The `audio/` package; `src/nativeaudio/kotlin/NativeAudio` adapts the core's M5 calls and is only
