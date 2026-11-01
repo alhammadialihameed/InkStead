@@ -14,12 +14,20 @@
 //! never written by the core: the app keeps it in the Keychain or Keystore
 //! and passes it to each call. The calls that reach the server block;
 //! call them off the main thread.
+//!
+//! With "Encrypt backup" on, the zip is encrypted as a whole to the
+//! library's age recipient (per-file encryption, `vault/`) and uploaded as
+//! `….zip.age`, with the identity wrapped by the password (and by the
+//! recovery code) next to it. Making one needs no password, so scheduled
+//! backups run while the library is locked; restoring one needs the
+//! password for encrypted notes or the recovery code. See
+//! `docs/formats/backup-encryption.md`.
 
 mod webdav;
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::Write;
+use std::io::{BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
@@ -37,6 +45,13 @@ use crate::util::{now_ms, safe_file_stem, write_atomic};
 pub const BACKUP_FOLDER: &str = "Inkstead";
 const SETTINGS_FILE: &str = "backup.json";
 const PREFIX: &str = "Inkstead-";
+const ZIP: &str = ".zip";
+/// The end of an encrypted backup's name.
+const ZIP_AGE: &str = ".zip.age";
+/// Next to an encrypted backup `<stem>.zip.age`: the library's identity
+/// wrapped with the password, and with the recovery code.
+const IDENTITY_SUFFIX: &str = ".identity.age";
+const RECOVERY_SUFFIX: &str = ".recovery.age";
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
 /// How often the app makes a backup by itself.
@@ -61,18 +76,23 @@ pub struct BackupSettings {
     pub last_backup_ms: i64,
     /// Why the last attempt failed; empty after a success.
     pub last_error: String,
+    /// Backups are encrypted with the password for encrypted notes.
+    pub encrypt: bool,
 }
 
 /// One backup on the server.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackupEntry {
-    /// The file name, `Inkstead-<library>-<time>.zip`.
+    /// The file name, `Inkstead-<library>-<time>.zip`, or `.zip.age` when
+    /// encrypted.
     pub name: String,
     /// The library name in the file name.
     pub library: String,
     pub size: u64,
     /// When it was made, from the file name; Unix milliseconds.
     pub created_ms: i64,
+    /// Restoring it needs the password for encrypted notes.
+    pub encrypted: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -89,6 +109,8 @@ struct Stored {
     /// When the last attempt ended, failed or not.
     #[serde(default)]
     last_attempt_ms: i64,
+    #[serde(default)]
+    encrypt: bool,
 }
 
 impl From<Stored> for BackupSettings {
@@ -99,6 +121,7 @@ impl From<Stored> for BackupSettings {
             schedule: s.schedule,
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
+            encrypt: s.encrypt,
         }
     }
 }
@@ -124,16 +147,32 @@ impl Drop for RunGuard {
 pub(crate) fn backup_name(library: &str, ms: i64) -> String {
     let at = DateTime::<Utc>::from_timestamp_millis(ms).unwrap_or_default();
     format!(
-        "{PREFIX}{}-{}.zip",
+        "{PREFIX}{}-{}{ZIP}",
         safe_file_stem(library),
         at.format("%Y-%m-%dT%H%M")
     )
 }
 
-/// Reads `Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip`: the library name and
-/// the time.
+/// The name of an encrypted backup made at `ms`.
+pub(crate) fn encrypted_backup_name(library: &str, ms: i64) -> String {
+    format!("{}{ZIP_AGE}", backup_stem(&backup_name(library, ms)))
+}
+
+/// A backup's name without `.zip` or `.zip.age`; its key files are named
+/// after it.
+fn backup_stem(name: &str) -> &str {
+    name.strip_suffix(ZIP_AGE)
+        .or_else(|| name.strip_suffix(ZIP))
+        .unwrap_or(name)
+}
+
+/// Reads `Inkstead-<library>-<YYYY-MM-DDTHHMM>.zip` (or `.zip.age`): the
+/// library name and the time.
 pub(crate) fn parse_backup_name(name: &str) -> Option<(String, i64)> {
-    let rest = name.strip_prefix(PREFIX)?.strip_suffix(".zip")?;
+    if !name.ends_with(ZIP) && !name.ends_with(ZIP_AGE) {
+        return None;
+    }
+    let rest = backup_stem(name).strip_prefix(PREFIX)?;
     // The time is the last 15 characters; the name before it may hold `-`.
     if rest.len() < 17 || !rest.is_char_boundary(rest.len() - 15) {
         return None;
@@ -171,11 +210,45 @@ pub(crate) fn to_keep(backups: &[(String, i64)]) -> HashSet<String> {
     keep
 }
 
-/// Writes the library at `root` into a zip at `dest`.
-fn snapshot(root: &Path, dest: &Path) -> Result<()> {
+fn zip_err(e: zip::result::ZipError) -> Error {
+    Error::Sync(format!("zip: {e}"))
+}
+
+/// Writes the library at `root` into a zip at `dest`, or with `to` into a
+/// zip encrypted to that age recipient. The encrypted zip is written as a
+/// stream, so nothing of it is ever on disk unencrypted.
+fn snapshot(root: &Path, dest: &Path, to: Option<&age::x25519::Recipient>) -> Result<()> {
     let file = fs::File::create(dest).at(dest)?;
-    let mut zip = zip::ZipWriter::new(std::io::BufWriter::new(file));
-    let zip_err = |e: zip::result::ZipError| Error::Sync(format!("zip: {e}"));
+    let out = match to {
+        None => {
+            let mut zip = zip::ZipWriter::new(BufWriter::new(file));
+            add_tree(&mut zip, root)?;
+            zip.finish().map_err(zip_err)?
+        }
+        Some(recipient) => {
+            let age_err = |e: &dyn std::fmt::Display| Error::Sync(format!("age: {e}"));
+            let encryptor =
+                age::Encryptor::with_recipients(std::iter::once(recipient as &dyn age::Recipient))
+                    .map_err(|e| age_err(&e))?;
+            let writer = encryptor.wrap_output(BufWriter::new(file)).at(dest)?;
+            let mut zip = zip::ZipWriter::new_stream(writer);
+            add_tree(&mut zip, root)?;
+            // The age stream's last chunk is written by `finish`.
+            zip.finish()
+                .map_err(zip_err)?
+                .into_inner()
+                .finish()
+                .at(dest)?
+        }
+    };
+    let file = out.into_inner().map_err(|e| e.into_error()).at(dest)?;
+    file.sync_all().at(dest)?;
+    Ok(())
+}
+
+/// Adds the files and folders of the library at `root` to `zip`, without
+/// `.inkstead/local/` and temporary files.
+fn add_tree<W: Write + Seek>(zip: &mut zip::ZipWriter<W>, root: &Path) -> Result<()> {
     let local = Path::new(INKSTEAD_DIR).join(LOCAL_DIR);
     let mut stack = vec![PathBuf::new()];
     while let Some(rel) = stack.pop() {
@@ -213,13 +286,10 @@ fn snapshot(root: &Path, dest: &Path) -> Result<()> {
                     Err(e) => return Err(e).at(&path),
                 };
                 zip.start_file(zip_name, options(len)).map_err(zip_err)?;
-                std::io::copy(&mut src, &mut zip).at(&path)?;
+                std::io::copy(&mut src, zip).at(&path)?;
             }
         }
     }
-    let mut out = zip.finish().map_err(zip_err)?;
-    out.flush().at(dest)?;
-    out.get_ref().sync_all().at(dest)?;
     Ok(())
 }
 
@@ -289,6 +359,7 @@ async fn list_on(dav: &Dav) -> Result<Vec<BackupEntry>> {
         .filter_map(|e| {
             let (library, created_ms) = parse_backup_name(&e.name)?;
             Some(BackupEntry {
+                encrypted: e.name.ends_with(ZIP_AGE),
                 name: e.name,
                 library,
                 size: e.size,
@@ -318,11 +389,64 @@ pub fn list_webdav_backups(url: &str, user: &str, password: &str) -> Result<Vec<
 /// Downloads the backup `name` and unpacks it into `target_dir`, which must
 /// be empty or not there yet, as a new library (a new id, sync off).
 /// Returns the library's name. Open it with [`Library::open_with`].
+///
+/// An encrypted backup fails with `Locked`; restore it with
+/// [`restore_webdav_backup_with_password`].
 pub fn restore_webdav_backup(
     url: &str,
     user: &str,
     password: &str,
     name: &str,
+    target_dir: &str,
+) -> Result<String> {
+    restore(url, user, password, name, None, target_dir)
+}
+
+/// [`restore_webdav_backup`] for a backup that may be encrypted:
+/// `backup_password` is the password for encrypted notes of the library
+/// it came from, or its recovery code. It is not needed for a backup that
+/// isn't encrypted. A wrong one fails with `WrongPassword`, a damaged or
+/// changed backup with `Sync` ("The backup is damaged …"); either way the
+/// folder is left empty.
+pub fn restore_webdav_backup_with_password(
+    url: &str,
+    user: &str,
+    password: &str,
+    name: &str,
+    backup_password: &str,
+    target_dir: &str,
+) -> Result<String> {
+    restore(url, user, password, name, Some(backup_password), target_dir)
+}
+
+/// Checks `backup_password` (the password for encrypted notes, or the
+/// recovery code) against the encrypted backup `name` without downloading
+/// it, so the app can ask again before it switches libraries. Fails with
+/// `WrongPassword`; a backup that isn't encrypted always passes.
+pub fn check_webdav_backup_password(
+    url: &str,
+    user: &str,
+    password: &str,
+    name: &str,
+    backup_password: &str,
+) -> Result<()> {
+    if parse_backup_name(name).is_none() || name.contains('/') {
+        return Err(Error::InvalidArgument(format!("not a backup: {name}")));
+    }
+    if !name.ends_with(ZIP_AGE) {
+        return Ok(());
+    }
+    let dav = Dav::new(url, user, password)?;
+    runtime().block_on(backup_identity(&dav, name, backup_password))?;
+    Ok(())
+}
+
+fn restore(
+    url: &str,
+    user: &str,
+    password: &str,
+    name: &str,
+    backup_password: Option<&str>,
     target_dir: &str,
 ) -> Result<String> {
     if parse_backup_name(name).is_none() || name.contains('/') {
@@ -344,15 +468,34 @@ pub fn restore_webdav_backup(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default()
     ));
+    let plain = part.with_extension("inkstead-restore-zip");
     let result = (|| {
+        let encrypted = name.ends_with(ZIP_AGE);
+        // The key first: a wrong password is known before the download.
+        let identity = if encrypted {
+            let Some(backup_password) = backup_password else {
+                return Err(Error::Locked);
+            };
+            Some(runtime().block_on(backup_identity(&dav, name, backup_password))?)
+        } else {
+            None
+        };
         let found =
             runtime().block_on(dav.get_to_file(&format!("{BACKUP_FOLDER}/{name}"), &part))?;
         if !found {
             return Err(Error::NotFound(name.to_owned()));
         }
-        unpack(&part, &target)
+        match identity {
+            Some(identity) => {
+                decrypt_backup(&part, &identity, &plain)?;
+                let _ = fs::remove_file(&part);
+                unpack(&plain, &target)
+            }
+            None => unpack(&part, &target),
+        }
     })();
     let _ = fs::remove_file(&part);
+    let _ = fs::remove_file(&plain);
     if result.is_err() {
         // No partial library.
         if let Ok(entries) = fs::read_dir(&target) {
@@ -367,6 +510,75 @@ pub fn restore_webdav_backup(
         }
     }
     result
+}
+
+/// Unwraps the identity stored next to the encrypted backup `name` with
+/// the password, or else with the recovery code.
+async fn backup_identity(
+    dav: &Dav,
+    name: &str,
+    backup_password: &str,
+) -> Result<age::x25519::Identity> {
+    let stem = backup_stem(name);
+    let damaged = || Error::Sync("The backup's key file is missing or damaged.".into());
+    let identity = dav
+        .get(&format!("{BACKUP_FOLDER}/{stem}{IDENTITY_SUFFIX}"))
+        .await?
+        .ok_or_else(damaged)?;
+    let identity = String::from_utf8(identity).map_err(|_| damaged())?;
+    match crate::vault::unwrap(&identity, backup_password) {
+        Ok(identity) => return Ok(identity),
+        Err(Error::WrongPassword) => {}
+        Err(_) => return Err(damaged()),
+    }
+    // Not the password: perhaps the recovery code.
+    let Some(recovery) = dav
+        .get(&format!("{BACKUP_FOLDER}/{stem}{RECOVERY_SUFFIX}"))
+        .await?
+    else {
+        return Err(Error::WrongPassword);
+    };
+    let recovery = String::from_utf8(recovery).map_err(|_| damaged())?;
+    let code = crate::vault::normalize_recovery_code(backup_password);
+    if code.len() != 24 {
+        return Err(Error::WrongPassword);
+    }
+    match crate::vault::unwrap(&recovery, &code) {
+        Ok(identity) => Ok(identity),
+        Err(Error::WrongPassword) => Err(Error::WrongPassword),
+        Err(_) => Err(damaged()),
+    }
+}
+
+/// Decrypts the encrypted backup at `src` into a zip at `dest`. age checks
+/// every 64 KiB chunk and the end of the stream, so a changed, cut or
+/// lengthened backup fails here.
+fn decrypt_backup(src: &Path, identity: &age::x25519::Identity, dest: &Path) -> Result<()> {
+    let damaged = |e: &dyn std::fmt::Display| Error::Sync(format!("The backup is damaged ({e})."));
+    let file = fs::File::open(src).at(src)?;
+    let decryptor = age::Decryptor::new(BufReader::new(file)).map_err(|e| damaged(&e))?;
+    let mut reader = decryptor
+        .decrypt(std::iter::once(identity as &dyn age::Identity))
+        .map_err(|e| match e {
+            // The key file belongs to another backup.
+            age::DecryptError::NoMatchingKeys => {
+                Error::Sync("The backup's key file does not fit the backup.".into())
+            }
+            other => damaged(&other),
+        })?;
+    let mut out = BufWriter::new(fs::File::create(dest).at(dest)?);
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = match reader.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(damaged(&e)),
+        };
+        out.write_all(&buf[..n]).at(dest)?;
+    }
+    out.flush().at(dest)?;
+    Ok(())
 }
 
 impl Library {
@@ -432,6 +644,23 @@ impl Library {
         }
     }
 
+    /// Turns "Encrypt backup" on or off for the next backups. On needs the
+    /// password for encrypted notes to be set up (`set_up_encryption`);
+    /// the library doesn't need to be unlocked. Backups already made stay
+    /// as they are.
+    pub fn set_backup_encryption(&self, on: bool) -> Result<()> {
+        let mut s = self
+            .backup_stored()
+            .ok_or_else(|| Error::InvalidArgument("no backup server is set up".into()))?;
+        if on && self.backup_keys()?.is_none() {
+            return Err(Error::InvalidArgument(
+                "choose a password for encrypted notes first".into(),
+            ));
+        }
+        s.encrypt = on;
+        self.save_backup(&s)
+    }
+
     pub fn set_backup_schedule(&self, schedule: BackupSchedule) -> Result<()> {
         let mut s = self
             .backup_stored()
@@ -487,6 +716,7 @@ impl Library {
         // Settings changed in the meantime (the schedule) win.
         if let Some(now) = self.backup_stored() {
             s.schedule = now.schedule;
+            s.encrypt = now.encrypt;
         }
         self.save_backup(&s)?;
         result
@@ -497,14 +727,44 @@ impl Library {
         let tmp = data.with_file_name("backup-upload.zip");
         // Notes closed with changes from other devices are written first.
         self.write_dirty()?;
+        let keys = if s.encrypt {
+            Some(self.backup_keys()?.ok_or_else(|| {
+                Error::Sync(
+                    "Encrypted backups need the password for encrypted notes. Choose one first."
+                        .into(),
+                )
+            })?)
+        } else {
+            None
+        };
         let made = now_ms();
-        let name = backup_name(self.name(), made);
+        let name = match keys {
+            Some(_) => encrypted_backup_name(self.name(), made),
+            None => backup_name(self.name(), made),
+        };
+        let stem = backup_stem(&name).to_owned();
         let dav = Dav::new(&s.url, &s.user, password)?;
         let result = (|| {
-            snapshot(self.root(), &tmp)?;
+            snapshot(self.root(), &tmp, keys.as_ref().map(|k| &k.0))?;
             let size = fs::metadata(&tmp).at(&tmp)?.len();
             runtime().block_on(async {
                 dav.mkcol(BACKUP_FOLDER).await?;
+                // The key files go first: an encrypted backup on the
+                // server can always be opened.
+                if let Some((_, identity, recovery)) = &keys {
+                    dav.put(
+                        &format!("{BACKUP_FOLDER}/{stem}{IDENTITY_SUFFIX}"),
+                        identity.clone().into_bytes(),
+                    )
+                    .await?;
+                    if let Some(recovery) = recovery {
+                        dav.put(
+                            &format!("{BACKUP_FOLDER}/{stem}{RECOVERY_SUFFIX}"),
+                            recovery.clone().into_bytes(),
+                        )
+                        .await?;
+                    }
+                }
                 dav.put_file(&format!("{BACKUP_FOLDER}/{name}"), &tmp)
                     .await?;
                 // Pruning is only for this library's backups.
@@ -519,11 +779,19 @@ impl Library {
                 for (old, _) in ours {
                     if !keep.contains(&old) && old != name {
                         dav.delete(&format!("{BACKUP_FOLDER}/{old}")).await?;
+                        if old.ends_with(ZIP_AGE) {
+                            let old_stem = backup_stem(&old);
+                            for suffix in [IDENTITY_SUFFIX, RECOVERY_SUFFIX] {
+                                dav.delete(&format!("{BACKUP_FOLDER}/{old_stem}{suffix}"))
+                                    .await?;
+                            }
+                        }
                     }
                 }
                 Ok::<_, Error>(())
             })?;
             Ok(BackupEntry {
+                encrypted: keys.is_some(),
                 name: name.clone(),
                 library: safe_file_stem(self.name()),
                 size,
@@ -579,6 +847,16 @@ mod tests {
         );
         assert_eq!(parse_backup_name("Inkstead-2026-01-02T0405.zip"), None);
         assert_eq!(parse_backup_name("notes.zip"), None);
+        // Encrypted backups, and their key files that aren't backups.
+        let enc = encrypted_backup_name("Lib", at);
+        assert_eq!(enc, "Inkstead-Lib-2026-10-25T0300.zip.age");
+        assert_eq!(parse_backup_name(&enc), Some(("Lib".into(), at)));
+        assert_eq!(backup_stem(&enc), "Inkstead-Lib-2026-10-25T0300");
+        assert_eq!(
+            parse_backup_name("Inkstead-Lib-2026-10-25T0300.identity.age"),
+            None
+        );
+        assert_eq!(parse_backup_name("Inkstead-Lib-2026-10-25T0300.age"), None);
     }
 
     #[test]
@@ -621,7 +899,7 @@ mod tests {
         let old_id = lib.id().to_owned();
         let out = tempfile::tempdir().unwrap();
         let zip = out.path().join("b.zip");
-        snapshot(root.path(), &zip).unwrap();
+        snapshot(root.path(), &zip, None).unwrap();
         let target = out.path().join("restored");
         let name = unpack(&zip, &target).unwrap();
         assert_eq!(name, lib.name());
@@ -637,5 +915,19 @@ mod tests {
         w.finish().unwrap();
         let err = unpack(&other, &out.path().join("o")).unwrap_err();
         assert!(err.to_string().contains("not an Inkstead backup"), "{err}");
+
+        // Encrypted as a stream to an age recipient, and back.
+        let identity = age::x25519::Identity::generate();
+        let enc = out.path().join("b.zip.age");
+        snapshot(root.path(), &enc, Some(&identity.to_public())).unwrap();
+        let plain = out.path().join("b2.zip");
+        decrypt_backup(&enc, &identity, &plain).unwrap();
+        let name = unpack(&plain, &out.path().join("r2")).unwrap();
+        assert_eq!(name, lib.name());
+        assert!(out.path().join("r2/Biology/Cells.md").is_file());
+        // Another identity doesn't fit.
+        let other = age::x25519::Identity::generate();
+        let err = decrypt_backup(&enc, &other, &out.path().join("b3.zip")).unwrap_err();
+        assert!(err.to_string().contains("does not fit"), "{err}");
     }
 }

@@ -381,6 +381,23 @@ impl Dav {
         result
     }
 
+    /// Downloads a small file into memory; `None` when it is not there.
+    pub(crate) async fn get(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        let resp = self
+            .request(Method::GET, &self.url(path))
+            .send()
+            .await
+            .map_err(net)?;
+        let status = resp.status();
+        if status == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            return Err(refused(status, "a download"));
+        }
+        Ok(Some(resp.bytes().await.map_err(net)?.to_vec()))
+    }
+
     /// Downloads a file to `dest`; false when it is not there.
     pub(crate) async fn get_to_file(&self, path: &str, dest: &Path) -> Result<bool> {
         let mut resp = self

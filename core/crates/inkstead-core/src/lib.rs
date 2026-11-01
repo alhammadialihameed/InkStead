@@ -81,8 +81,9 @@ pub mod whiteboard;
 pub mod workspace;
 
 pub use backup::{
-    BackupEntry, BackupSchedule, BackupSettings, list_webdav_backups, restore_webdav_backup,
-    set_webdav_chunk_for_test, webdav_check,
+    BackupEntry, BackupSchedule, BackupSettings, check_webdav_backup_password, list_webdav_backups,
+    restore_webdav_backup, restore_webdav_backup_with_password, set_webdav_chunk_for_test,
+    webdav_check,
 };
 pub use book::{BookFile, Direction, Layer, PageEntry};
 pub use cloudfolder::{CloudFolderStatus, conflict_copy_name};
