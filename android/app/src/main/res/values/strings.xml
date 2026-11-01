@@ -176,7 +176,6 @@
     <string name="tool_eraser">Eraser</string>
     <string name="tool_lasso">Lasso</string>
     <string name="pen_type_fountain">Fountain</string>
-    <string name="color_swatch">Color %1$s</string>
     <string name="more_colors">More colors and pen settings</string>
     <string name="pen_box">Pen box</string>
     <string name="pen_box_hint">Tap a pen to use it</string>

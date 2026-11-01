@@ -254,7 +254,7 @@ internal val PenTool.label: Int
 @Composable
 fun ColorSwatch(color: String, selected: Boolean, onClick: () -> Unit, size: Dp = InkTokens.Size.swatch) {
     val ink = LocalInkColors.current
-    val label = stringResource(R.string.color_swatch, color.take(7))
+    val label = stringResource(org.inkstead.app.a11y.ColorNames.of(color))
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

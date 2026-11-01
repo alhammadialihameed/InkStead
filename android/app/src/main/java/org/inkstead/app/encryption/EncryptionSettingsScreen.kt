@@ -134,6 +134,7 @@ private fun NotSetUpPage(actions: EncryptionActions) {
 @Composable
 private fun SetUpPage(actions: EncryptionActions) {
     val ink = LocalInkColors.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val model = actions.model
     val status = model.status
 
@@ -159,7 +160,13 @@ private fun SetUpPage(actions: EncryptionActions) {
                 modifier = Modifier.weight(1f).padding(start = Spacing.s3).testTag("encryptionStatus"),
             )
             if (status.unlocked) {
-                OutlinedButton(onClick = { actions.launch { lockNow() } }, modifier = Modifier.testTag("encryptionLockNow")) {
+                OutlinedButton(
+                    onClick = {
+                        actions.launch { lockNow() }
+                        org.inkstead.app.a11y.Announcer.say(view, view.context.getString(R.string.a11y_encryption_locked))
+                    },
+                    modifier = Modifier.testTag("encryptionLockNow"),
+                ) {
                     Text(stringResource(R.string.enc_lock_now))
                 }
             } else {

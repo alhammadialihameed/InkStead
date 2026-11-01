@@ -266,4 +266,7 @@ interface InkPageHandle {
 
     /** Writes the `.inkj` and the SVG preview. */
     fun save()
+
+    /** The handwriting the core recognized on this page (AUD-12), while it is current; null otherwise. */
+    fun recognizedText(): String? = null
 }

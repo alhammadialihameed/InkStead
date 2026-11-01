@@ -15,8 +15,6 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -265,13 +265,16 @@ private fun hideFromRecents(activity: Activity, hide: Boolean) {
 @Composable
 fun AppLockScreen(onUnlock: () -> Unit) {
     val ink = LocalInkColors.current
+    val lockedTitle = stringResource(R.string.applock_locked_title)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
             .background(ink.surface)
-            // Every touch stops here.
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            // Every touch stops here, without a nameless button for TalkBack (UI-20).
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            // TalkBack says the pane's title when the lock comes up.
+            .semantics { paneTitle = lockedTitle }
             .testTag("appLockScreen"),
     ) {
         Column(
