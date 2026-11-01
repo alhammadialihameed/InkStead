@@ -115,8 +115,9 @@ panel is read-only.
 
 - [x] WebDAV and Nextcloud backup: Back up now, a daily or weekly schedule and restoring as a new library, with
   the app password in the Keychain, Keystore or Asset Store. Tested against an in-test server that answers like
-  Nextcloud. Still to do: folder sync over WebDAV, encrypted backups (`age`), Nextcloud Login Flow v2, background
-  backups on HarmonyOS, and the HarmonyOS screens on a device.
+  Nextcloud. "Encrypt backup" encrypts a whole backup with `age` and the password for encrypted notes
+  ([backup-encryption.md](docs/formats/backup-encryption.md)). Still to do: folder sync over WebDAV, Nextcloud
+  Login Flow v2, background backups on HarmonyOS, and the HarmonyOS screens on a device.
 - [ ] Free sync through OneDrive, and iCloud for Apple-only libraries. OneDrive is built on all three platforms and
   tested against a fake Microsoft Graph; it waits for an OAuth client id to be tested with real accounts, like
   Google Drive and Dropbox. iCloud sync is built on iPad (a folder mailbox in the app's iCloud container, the same
@@ -149,8 +150,10 @@ panel is read-only.
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
 - [ ] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
   password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
-  fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. Encrypting a
-  backup as a whole is still to do; the HarmonyOS screens are not tested on a device.
+  fingerprint, and sealed records so sync, version history, backups and search keep them encrypted. A backup can
+  also be encrypted as a whole with the same password or the recovery code: content, file names and manifest, with
+  scheduled backups running while locked and older backups restoring as before
+  ([backup-encryption.md](docs/formats/backup-encryption.md)). The HarmonyOS screens are not tested on a device.
 - [ ] Real-time collaboration. Design in [collaboration.md](docs/collaboration.md). Invites with a link and a 6-digit
   check, roles (owner, admin, editor, reader), removing people with a new library key, sharing a folder or note as a
   library of its own, a list of libraries shared with you, and presence: who has a note open, cursors in Markdown and

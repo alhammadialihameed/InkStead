@@ -336,6 +336,13 @@ can be tried without one.
   unpacks the chosen one with `restoreWebdavBackup` into a new folder `files/Library-<time>`,
   which then opens as the library (`InkRepository.openRestored`, the same switch as a join). The
   previous library stays on disk; the restored one has no sync and no backup set up.
+- "Encrypt backup" (`setBackupEncryption`) encrypts the whole backup with the password for
+  encrypted notes (`docs/formats/backup-encryption.md`). Without one yet, the switch opens the
+  app frame's "Choose a password" sheet and turns on once it is set. Encrypted backups show a
+  lock in the restore list; restoring one asks for the password or the recovery code in a
+  dialog, checks it with `checkWebdavBackupPassword` before the library is switched, and
+  restores with `restoreWebdavBackupWithPassword`. The stub's password is "correct horse
+  battery".
 
 ### Check on the Mac (M8 backups)
 

@@ -285,6 +285,12 @@ the core. With a server set up the page shows Back up now with the last backup t
   the restored library is connected to the same server.
 - Without the core the stub fakes a server: any password but "wrong" works, and the list starts with two
   older backups.
+- "Encrypt backup" encrypts the whole backup with the password for encrypted notes
+  (`docs/formats/backup-encryption.md`). Without one yet, the switch opens "Choose a password" first
+  (`PasswordSetupView`, then the recovery code) and turns on once it is set. Encrypted backups have a lock in the
+  restore list; restoring one asks for the password or the recovery code (`BackupPasswordView`), checks it
+  with `checkWebdavBackupPassword` before the library is switched, and restores with
+  `restoreWebdavBackupWithPassword`. The stub takes its own password for encrypted notes or recovery code.
 
 The format and the API are in `docs/formats/webdav-backup.md`.
 

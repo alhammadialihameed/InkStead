@@ -54,6 +54,8 @@ pub struct BackupSettings {
     /// Unix milliseconds; 0 for never.
     pub last_backup_ms: i64,
     pub last_error: String,
+    /// Backups are encrypted with the password for encrypted notes.
+    pub encrypt: bool,
 }
 
 impl From<core::BackupSettings> for BackupSettings {
@@ -64,6 +66,7 @@ impl From<core::BackupSettings> for BackupSettings {
             schedule: s.schedule.into(),
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
+            encrypt: s.encrypt,
         }
     }
 }
@@ -75,6 +78,8 @@ pub struct BackupEntry {
     /// Bytes.
     pub size: f64,
     pub created_ms: i64,
+    /// Restoring it needs the password for encrypted notes.
+    pub encrypted: bool,
 }
 
 impl From<core::BackupEntry> for BackupEntry {
@@ -84,6 +89,7 @@ impl From<core::BackupEntry> for BackupEntry {
             library: e.library,
             size: e.size as f64,
             created_ms: e.created_ms,
+            encrypted: e.encrypted,
         }
     }
 }
@@ -155,6 +161,47 @@ pub fn restore_webdav_backup(
     BackupTask::new(move || core::restore_webdav_backup(&url, &user, &password, &name, &target_dir))
 }
 
+/// Checks the password (or recovery code) of an encrypted backup without
+/// downloading it; rejects with `wrong password`. A backup that isn't
+/// encrypted always passes.
+#[napi(ts_return_type = "Promise<void>")]
+pub fn check_webdav_backup_password(
+    url: String,
+    user: String,
+    password: String,
+    name: String,
+    backup_password: String,
+) -> AsyncTask<BackupTask<()>> {
+    BackupTask::new(move || {
+        core::check_webdav_backup_password(&url, &user, &password, &name, &backup_password)
+    })
+}
+
+/// Restores a backup that may be encrypted: `backupPassword` is the
+/// password for encrypted notes of the library it came from, or its
+/// recovery code (ignored for a backup that isn't encrypted). Rejects with
+/// `wrong password`, or the core's message when the backup is damaged.
+#[napi(ts_return_type = "Promise<string>")]
+pub fn restore_webdav_backup_with_password(
+    url: String,
+    user: String,
+    password: String,
+    name: String,
+    backup_password: String,
+    target_dir: String,
+) -> AsyncTask<BackupTask<String>> {
+    BackupTask::new(move || {
+        core::restore_webdav_backup_with_password(
+            &url,
+            &user,
+            &password,
+            &name,
+            &backup_password,
+            &target_dir,
+        )
+    })
+}
+
 #[napi]
 impl InkLibrary {
     #[napi]
@@ -176,6 +223,13 @@ impl InkLibrary {
     #[napi]
     pub fn disconnect_webdav(&self) -> Result<()> {
         self.inner.disconnect_webdav().js()
+    }
+
+    /// "Encrypt backup"; on needs the password for encrypted notes to be
+    /// set up.
+    #[napi]
+    pub fn set_backup_encryption(&self, on: bool) -> Result<()> {
+        self.inner.set_backup_encryption(on).js()
     }
 
     #[napi]

@@ -2785,7 +2785,7 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   private peerSeenMs: number = 0;
   // M8: a pretend WebDAV server that keeps its backups in memory.
   private backup: BackupSettings = {
-    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: ''
+    url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false
   };
   private backupFailedMs: number = 0;
   private backups: BackupEntry[] = [];
@@ -3435,7 +3435,8 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       user: this.backup.user,
       schedule: this.backup.schedule,
       lastBackupMs: this.backup.lastBackupMs,
-      lastError: this.backup.lastError
+      lastError: this.backup.lastError,
+      encrypt: this.backup.encrypt
     };
     return s;
   }
@@ -3456,12 +3457,22 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
   }
 
   disconnectWebdav(): void {
-    this.backup = { url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '' };
+    this.backup = { url: '', user: '', schedule: 'daily', lastBackupMs: 0, lastError: '', encrypt: false };
     this.backupFailedMs = 0;
   }
 
   setBackupSchedule(schedule: BackupSchedule): void {
     this.backup.schedule = schedule;
+  }
+
+  setBackupEncryption(on: boolean): void {
+    if (this.backup.url.length === 0) {
+      throw new Error('invalid argument: no backup server is set up');
+    }
+    if (on && !this.vault.status().setUp) {
+      throw new Error('invalid argument: choose a password for encrypted notes first');
+    }
+    this.backup.encrypt = on;
   }
 
   backupDue(): boolean {
@@ -3490,9 +3501,10 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
       setTimeout(() => {
         const now = Date.now();
         const stamp = new Date(now).toISOString().substring(0, 16).replace(':', '');
+        const encrypted = this.backup.encrypt;
         const entry: BackupEntry = {
-          name: `Inkstead-${this.name()}-${stamp}.zip`, library: this.name(), size: 245760 + this.backups.length * 4096,
-          createdMs: now
+          name: `Inkstead-${this.name()}-${stamp}.zip${encrypted ? '.age' : ''}`, library: this.name(),
+          size: 245760 + this.backups.length * 4096, createdMs: now, encrypted: encrypted
         };
         this.backups = [entry].concat(this.backups.filter((b: BackupEntry) => b.name !== entry.name));
         this.backup.lastBackupMs = now;

@@ -99,6 +99,34 @@ final class BackupTests: XCTestCase {
         XCTAssertFalse(library.backupConfig().isSetUp)
     }
 
+    func testStubEncryptedBackupNeedsThePassword() throws {
+        StubEncryptionState.shared.reset()
+        defer { StubEncryptionState.shared.reset() }
+        let library = StubLibraryBackend()
+        _ = try library.connectBackup(url: "cloud.example.org", user: "ali", password: "secret")
+        // Not before a password for encrypted notes is chosen.
+        XCTAssertThrowsError(try library.setBackupEncryption(true))
+        XCTAssertFalse(library.backupConfig().encrypt)
+        let code = try XCTUnwrap(library.setUpEncryption(password: "violet cormorant sings", recoveryCode: true))
+        try library.setBackupEncryption(true)
+        XCTAssertTrue(library.backupConfig().encrypt)
+
+        let item = try library.backUpNow(password: "secret")
+        XCTAssertTrue(item.encrypted)
+        XCTAssertTrue(item.name.hasSuffix(".zip.age"))
+        XCTAssertEqual(try library.listBackups(password: "secret").first?.encrypted, true)
+        XCTAssertThrowsError(try library.checkBackupPassword(name: item.name, backupPassword: "nope"))
+        XCTAssertThrowsError(try library.checkBackupPassword(name: item.name, backupPassword: nil))
+        XCTAssertNoThrow(try library.checkBackupPassword(name: item.name, backupPassword: "violet cormorant sings"))
+        XCTAssertNoThrow(try library.checkBackupPassword(name: item.name, backupPassword: code.lowercased()))
+        // Older backups need nothing.
+        XCTAssertNoThrow(try library.checkBackupPassword(name: "Inkstead-My notes-earlier-1.zip", backupPassword: nil))
+        XCTAssertEqual(EncryptionFailure(StubEncryptionError.wrongPassword).message.isEmpty, false)
+
+        try library.setBackupEncryption(false)
+        XCTAssertFalse(try library.backUpNow(password: "secret").encrypted)
+    }
+
     func testFrequencyTitles() {
         XCTAssertEqual(BackupFrequency.allCases, [.off, .daily, .weekly])
         XCTAssertFalse(BackupFrequency.weekly.title.isEmpty)

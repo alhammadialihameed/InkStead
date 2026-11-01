@@ -32,6 +32,8 @@ struct BackupConfig: Equatable {
     var lastBackup: Date?
     /// Why the last attempt failed; empty after a success.
     var lastError = ""
+    /// Backups are encrypted with the password for encrypted notes.
+    var encrypt = false
 
     var isSetUp: Bool { !url.isEmpty }
 
@@ -44,11 +46,14 @@ struct BackupConfig: Equatable {
 
 /// One backup on the server.
 struct BackupItem: Identifiable, Hashable {
-    /// The file name, "Inkstead-<library>-<time>.zip".
+    /// The file name, "Inkstead-<library>-<time>.zip", or ".zip.age" when
+    /// encrypted.
     var name: String
     var library: String
     var size: Int64
     var created: Date
+    /// Restoring it needs the password for encrypted notes or the recovery code.
+    var encrypted = false
 
     var id: String { name }
 }
@@ -62,6 +67,8 @@ protocol BackupBackend: AnyObject {
     /// Forgets the server; the backups on it stay.
     func disconnectBackup() throws
     func setBackupFrequency(_ frequency: BackupFrequency) throws
+    /// "Encrypt backup". On needs the password for encrypted notes to be set up.
+    func setBackupEncryption(_ on: Bool) throws
     /// A scheduled backup should run now.
     func isBackupDue() -> Bool
     /// Waits for the network.

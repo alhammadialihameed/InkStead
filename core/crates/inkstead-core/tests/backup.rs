@@ -450,3 +450,242 @@ fn plain_webdav_address() {
         .unwrap_err();
     assert!(err.to_string().contains("No WebDAV folder"), "{err}");
 }
+
+fn item(dav: &Dav, name: &str) -> Option<Vec<u8>> {
+    dav.items
+        .lock()
+        .unwrap()
+        .get(&format!("remote.php/dav/files/{USER}/Inkstead/{name}"))
+        .cloned()
+}
+
+fn set_item(dav: &Dav, name: &str, bytes: Vec<u8>) {
+    dav.items.lock().unwrap().insert(
+        format!("remote.php/dav/files/{USER}/Inkstead/{name}"),
+        bytes,
+    );
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn open_restored(dir: &std::path::Path) -> (Library, tempfile::TempDir) {
+    let data = tempfile::tempdir().unwrap();
+    let lib = Library::open_with(
+        dir,
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    (lib, data)
+}
+
+#[test]
+fn encrypted_backup() {
+    use inkstead_core::error::Error;
+    inkstead_core::set_work_factor_for_test(10);
+    const SECRET: &str = "violet cormorant sings at noon";
+    let (dav, base) = start_dav();
+    let (lib, _root, _data) = library();
+    lib.create_folder("", "Biology").unwrap();
+    lib.create_note("Biology", "Cells").unwrap();
+    let note = lib.open_note("Biology/Cells.md").unwrap();
+    note.replace(8, 0, "Mitochondria\n").unwrap();
+    note.save().unwrap();
+    lib.create_note("", "Diary").unwrap();
+    let diary = lib.open_note("Diary.md").unwrap();
+    diary.replace(8, 0, "Dear diary\n").unwrap();
+    diary.save().unwrap();
+    drop(diary);
+    let s = lib.connect_webdav(&base, USER, PASSWORD).unwrap();
+    assert!(!s.encrypt);
+
+    // An unencrypted backup made before, as from an older version.
+    let old = lib.back_up_now(PASSWORD).unwrap();
+    assert!(!old.encrypted && old.name.ends_with(".zip"));
+
+    // Encrypting backups needs the password for encrypted notes.
+    let err = lib.set_backup_encryption(true).unwrap_err();
+    assert!(err.to_string().contains("password"), "{err}");
+    assert!(!lib.backup_settings().encrypt);
+    let code = lib.set_up_encryption(SECRET, true).unwrap().unwrap();
+    lib.encrypt_item("Diary.md").unwrap();
+    lib.set_backup_encryption(true).unwrap();
+    assert!(lib.backup_settings().encrypt);
+
+    // Locked: a scheduled backup still runs, with only the recipient.
+    lib.lock_encryption().unwrap();
+    let entry = lib.back_up_now(PASSWORD).unwrap();
+    assert!(entry.encrypted, "{entry:?}");
+    assert!(entry.name.ends_with(".zip.age"), "{}", entry.name);
+    assert!(lib.backup_settings().last_error.is_empty());
+    let stem = entry.name.strip_suffix(".zip.age").unwrap();
+    let bytes = item(&dav, &entry.name).unwrap();
+    assert_eq!(bytes.len() as u64, entry.size);
+    // An age file: no content, no file names, no manifest in the clear.
+    assert!(bytes.starts_with(b"age-encryption.org/v1\n"));
+    for word in [
+        &b"Mitochondria"[..],
+        b"Cells",
+        b"Biology",
+        b"Diary",
+        b"library.json",
+        b".inkstead",
+        b"PK\x03\x04",
+    ] {
+        assert!(!contains(&bytes, word), "{}", String::from_utf8_lossy(word));
+    }
+    let identity = item(&dav, &format!("{stem}.identity.age")).unwrap();
+    assert!(identity.starts_with(b"-----BEGIN AGE ENCRYPTED FILE-----"));
+    assert!(item(&dav, &format!("{stem}.recovery.age")).is_some());
+
+    // The list says which backups need a password; key files aren't listed.
+    let listed = lib.list_backups(PASSWORD).unwrap();
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    assert_eq!(listed.iter().filter(|b| b.encrypted).count(), 1);
+    assert!(listed.iter().all(|b| b.name.contains(".zip")));
+
+    let target = tempfile::tempdir().unwrap();
+    let url = s.url.clone();
+    let restore = |name: &str, password: Option<&str>, dir: &str| {
+        let dir = target.path().join(dir);
+        let r = match password {
+            None => inkstead_core::restore_webdav_backup(
+                &url,
+                USER,
+                PASSWORD,
+                name,
+                dir.to_str().unwrap(),
+            ),
+            Some(p) => inkstead_core::restore_webdav_backup_with_password(
+                &url,
+                USER,
+                PASSWORD,
+                name,
+                p,
+                dir.to_str().unwrap(),
+            ),
+        };
+        (r, dir)
+    };
+
+    // Without a password, or with a wrong one: refused, nothing written.
+    let (r, dir) = restore(&entry.name, None, "a");
+    assert!(matches!(r, Err(Error::Locked)), "{r:?}");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    let (r, dir) = restore(&entry.name, Some("not the password"), "a");
+    assert!(matches!(r, Err(Error::WrongPassword)), "{r:?}");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+
+    // Checking first, without a download.
+    let check =
+        |p: &str| inkstead_core::check_webdav_backup_password(&url, USER, PASSWORD, &entry.name, p);
+    assert!(matches!(check("nope"), Err(Error::WrongPassword)));
+    check(SECRET).unwrap();
+    check(&code).unwrap();
+    inkstead_core::check_webdav_backup_password(&url, USER, PASSWORD, &old.name, "x").unwrap();
+
+    // The right password.
+    let (r, dir) = restore(&entry.name, Some(SECRET), "a");
+    assert_eq!(r.unwrap(), lib.name());
+    assert_eq!(
+        fs::read_to_string(dir.join("Biology/Cells.md")).unwrap(),
+        "# Cells\nMitochondria\n"
+    );
+    // The encrypted note stays encrypted, with the same password.
+    assert!(dir.join("Diary.md.age").is_file());
+    assert!(!dir.join("Diary.md").exists());
+    let (back, _data) = open_restored(&dir);
+    assert_ne!(back.id(), lib.id());
+    assert!(back.open_note("Diary.md.age").is_err());
+    back.unlock_encryption(SECRET).unwrap();
+    assert_eq!(
+        back.open_note("Diary.md.age").unwrap().text(),
+        "# Diary\nDear diary\n"
+    );
+
+    // The recovery code also opens it, typed loosely.
+    let loose = code.replace('-', " ").to_lowercase();
+    let (r, dir) = restore(&entry.name, Some(&loose), "b");
+    assert_eq!(r.unwrap(), lib.name());
+    assert!(dir.join("Biology/Cells.md").is_file());
+
+    // The old backup restores as before, with or without a password.
+    let (r, dir) = restore(&old.name, None, "c");
+    assert_eq!(r.unwrap(), lib.name());
+    assert!(dir.join("Diary.md").is_file());
+    let (r, dir) = restore(&old.name, Some("anything"), "d");
+    assert_eq!(r.unwrap(), lib.name());
+    assert!(dir.join("Biology/Cells.md").is_file());
+
+    // Tampering: one changed byte, a cut end, a missing or broken key file.
+    let damaged = |r: inkstead_core::error::Result<String>, dir: &std::path::Path, what: &str| {
+        let err = r.unwrap_err();
+        assert!(err.to_string().contains(what), "{err}");
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
+    };
+    let mut flipped = bytes.clone();
+    let mid = flipped.len() / 2;
+    flipped[mid] ^= 0x01;
+    set_item(&dav, &entry.name, flipped);
+    let (r, dir) = restore(&entry.name, Some(SECRET), "e");
+    damaged(r, &dir, "damaged");
+    set_item(&dav, &entry.name, bytes[..bytes.len() - 40].to_vec());
+    let (r, dir) = restore(&entry.name, Some(SECRET), "f");
+    damaged(r, &dir, "damaged");
+    let mut longer = bytes.clone();
+    longer.extend_from_slice(&[0u8; 64]);
+    set_item(&dav, &entry.name, longer);
+    let (r, dir) = restore(&entry.name, Some(SECRET), "g");
+    damaged(r, &dir, "damaged");
+    set_item(&dav, &entry.name, bytes.clone());
+    let mut broken = identity.clone();
+    let at = broken.len() / 2;
+    broken[at] = if broken[at] == b'A' { b'B' } else { b'A' };
+    set_item(&dav, &format!("{stem}.identity.age"), broken);
+    let (r, dir) = restore(&entry.name, Some(SECRET), "h");
+    damaged(r, &dir, "key file");
+    dav.items.lock().unwrap().remove(&format!(
+        "remote.php/dav/files/{USER}/Inkstead/{stem}.identity.age"
+    ));
+    let (r, dir) = restore(&entry.name, Some(SECRET), "i");
+    damaged(r, &dir, "key file");
+    set_item(&dav, &format!("{stem}.identity.age"), identity.clone());
+    let (r, _) = restore(&entry.name, Some(SECRET), "j");
+    assert!(r.is_ok());
+
+    // Pruning removes an old encrypted backup's key files with it.
+    for day in 1..=9 {
+        let old_stem = format!("Inkstead-{}-2025-03-{day:02}T0300", entry.library);
+        set_item(&dav, &format!("{old_stem}.zip.age"), vec![1]);
+        set_item(&dav, &format!("{old_stem}.identity.age"), vec![1]);
+        set_item(&dav, &format!("{old_stem}.recovery.age"), vec![1]);
+    }
+    lib.back_up_now(PASSWORD).unwrap();
+    let left = backups(&dav);
+    for name in &left {
+        if let Some(stem) = name
+            .strip_suffix(".identity.age")
+            .or_else(|| name.strip_suffix(".recovery.age"))
+        {
+            assert!(left.contains(&format!("{stem}.zip.age")), "{left:?}");
+        }
+    }
+    // 1 and 3 March fall outside the last 7 days and share their ISO week
+    // with a newer backup: gone, key files and all.
+    for day in ["2025-03-01", "2025-03-03"] {
+        assert!(!left.iter().any(|n| n.contains(day)), "{left:?}");
+    }
+    assert!(
+        left.iter()
+            .any(|n| n.contains("2025-03-02T0300.identity.age"))
+    );
+
+    // Turned off, the next backup is a plain zip again.
+    lib.set_backup_encryption(false).unwrap();
+    assert!(!lib.back_up_now(PASSWORD).unwrap().encrypted);
+}

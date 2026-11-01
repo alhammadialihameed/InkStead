@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.inkstead.app.encryption.EncryptionException
+import org.inkstead.app.encryption.EncryptionFailure
 
 /** What went wrong, for the screen to word. */
 sealed interface BackupProblem {
@@ -16,6 +18,9 @@ sealed interface BackupProblem {
 
     /** The stored app password is gone (for example after the Keystore was reset). */
     data object NoPassword : BackupProblem
+
+    /** The password for encrypted notes (or recovery code) does not open the backup. */
+    data object WrongPassword : BackupProblem
 
     /** The core failed without a message. */
     data object Unknown : BackupProblem
@@ -64,6 +69,18 @@ class BackupModel(
         private set
 
     var restoreProblem by mutableStateOf<BackupProblem?>(null)
+        private set
+
+    /** Why "Encrypt backup" could not be changed. */
+    var encryptProblem by mutableStateOf<BackupProblem?>(null)
+        private set
+
+    /** The password of an encrypted backup is being checked. */
+    var checkingPassword by mutableStateOf(false)
+        private set
+
+    /** Why the password of an encrypted backup was not taken, shown in its dialog. */
+    var passwordProblem by mutableStateOf<BackupProblem?>(null)
         private set
 
     /** The last error to show in the Server section: the core's, or this session's. */
@@ -123,6 +140,43 @@ class BackupModel(
             .onFailure { settings = before }
     }
 
+    /** "Encrypt backup". The app sets up the password for encrypted notes first when needed. */
+    suspend fun setEncrypt(on: Boolean): Boolean {
+        if (on == settings.encrypt) return true
+        encryptProblem = null
+        val result = runCatching { withContext(io) { service.setEncryption(on) } }
+        result.fold(
+            onSuccess = { settings = settings.copy(encrypt = on) },
+            onFailure = { encryptProblem = problem(it) },
+        )
+        return result.isSuccess
+    }
+
+    /**
+     * Checks the password (or recovery code) of the encrypted backup [entry] before the library
+     * is switched. False with [passwordProblem] set when it does not fit.
+     */
+    suspend fun checkBackupPassword(entry: BackupEntry, backupPassword: String): Boolean {
+        if (checkingPassword || backupPassword.isEmpty()) return false
+        val password = vault.password(service.libraryId)
+        if (password.isNullOrEmpty()) {
+            passwordProblem = BackupProblem.NoPassword
+            return false
+        }
+        val s = settings
+        checkingPassword = true
+        passwordProblem = null
+        val result = runCatching { withContext(io) { support.checkPassword(s.url, s.user, password, entry.name, backupPassword) } }
+        checkingPassword = false
+        result.exceptionOrNull()?.let { passwordProblem = problem(it) }
+        return result.isSuccess
+    }
+
+    /** Clears the dialog's error when it closes. */
+    fun clearPasswordProblem() {
+        passwordProblem = null
+    }
+
     suspend fun loadBackups() {
         if (listing) return
         val password = vault.password(service.libraryId)
@@ -139,10 +193,15 @@ class BackupModel(
     }
 
     /**
-     * Restores [entry] as a new library. [openRestored] makes the folder, runs the unpacking it
-     * is given there and switches the app to the result (InkRepository.openRestored).
+     * Restores [entry] as a new library; an encrypted one with [backupPassword]. [openRestored]
+     * makes the folder, runs the unpacking it is given there and switches the app to the result
+     * (InkRepository.openRestored).
      */
-    suspend fun restore(entry: BackupEntry, openRestored: suspend ((String) -> Unit) -> Unit): Boolean {
+    suspend fun restore(
+        entry: BackupEntry,
+        backupPassword: String? = null,
+        openRestored: suspend ((String) -> Unit) -> Unit,
+    ): Boolean {
         if (restoring != null) return false
         val password = vault.password(service.libraryId)
         if (password.isNullOrEmpty()) {
@@ -152,7 +211,9 @@ class BackupModel(
         val s = settings
         restoring = entry
         restoreProblem = null
-        val result = runCatching { openRestored { dir -> support.restore(s.url, s.user, password, entry.name, dir) } }
+        val result = runCatching {
+            openRestored { dir -> support.restore(s.url, s.user, password, entry.name, backupPassword, dir) }
+        }
         restoring = null
         result.exceptionOrNull()?.let { restoreProblem = problem(it) }
         return result.isSuccess
@@ -171,5 +232,9 @@ class BackupModel(
     }
 
     private fun problem(e: Throwable): BackupProblem =
-        BackupText.error(e.message)?.let { BackupProblem.Message(it) } ?: BackupProblem.Unknown
+        if (e is EncryptionException && e.failure == EncryptionFailure.WrongPassword) {
+            BackupProblem.WrongPassword
+        } else {
+            BackupText.error(e.message)?.let { BackupProblem.Message(it) } ?: BackupProblem.Unknown
+        }
 }

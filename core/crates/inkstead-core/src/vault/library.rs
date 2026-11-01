@@ -50,6 +50,26 @@ impl Library {
         Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
     }
 
+    /// What an encrypted backup needs (`backup/`): the recipient to
+    /// encrypt to and the identity wrapped with the password and, if there
+    /// is one, with the recovery code. `None` while encryption is not set
+    /// up. Needs no unlocking.
+    pub(crate) fn backup_keys(
+        &self,
+    ) -> Result<Option<(age::x25519::Recipient, String, Option<String>)>> {
+        let Some(setting) = self.encryption_setting()? else {
+            return Ok(None);
+        };
+        let recipient = setting
+            .recipient
+            .parse::<age::x25519::Recipient>()
+            .map_err(|e| Error::Format {
+                path: Default::default(),
+                message: format!("encryption recipient: {e}"),
+            })?;
+        Ok(Some((recipient, setting.identity, setting.recovery)))
+    }
+
     pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
         self.write_key_files(setting)

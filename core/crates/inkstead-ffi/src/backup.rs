@@ -46,6 +46,8 @@ pub struct BackupSettings {
     pub last_backup_ms: i64,
     /// Why the last attempt failed; empty after a success.
     pub last_error: String,
+    /// Backups are encrypted with the password for encrypted notes.
+    pub encrypt: bool,
 }
 
 impl From<core::BackupSettings> for BackupSettings {
@@ -56,6 +58,7 @@ impl From<core::BackupSettings> for BackupSettings {
             schedule: s.schedule.into(),
             last_backup_ms: s.last_backup_ms,
             last_error: s.last_error,
+            encrypt: s.encrypt,
         }
     }
 }
@@ -66,6 +69,8 @@ pub struct BackupEntry {
     pub library: String,
     pub size: u64,
     pub created_ms: i64,
+    /// Restoring it needs the password for encrypted notes.
+    pub encrypted: bool,
 }
 
 impl From<core::BackupEntry> for BackupEntry {
@@ -75,6 +80,7 @@ impl From<core::BackupEntry> for BackupEntry {
             library: e.library,
             size: e.size,
             created_ms: e.created_ms,
+            encrypted: e.encrypted,
         }
     }
 }
@@ -117,6 +123,49 @@ pub fn restore_webdav_backup(
     )?)
 }
 
+/// Checks the password (or recovery code) of an encrypted backup without
+/// downloading it; fails with `WrongPassword`. A backup that isn't
+/// encrypted always passes.
+#[uniffi::export]
+pub fn check_webdav_backup_password(
+    url: String,
+    user: String,
+    password: String,
+    name: String,
+    backup_password: String,
+) -> Result<(), InksteadError> {
+    Ok(core::check_webdav_backup_password(
+        &url,
+        &user,
+        &password,
+        &name,
+        &backup_password,
+    )?)
+}
+
+/// Restores a backup that may be encrypted: `backup_password` is the
+/// password for encrypted notes of the library it came from, or its
+/// recovery code (ignored for a backup that isn't encrypted). Fails with
+/// `WrongPassword`, or `Sync` when the backup is damaged.
+#[uniffi::export]
+pub fn restore_webdav_backup_with_password(
+    url: String,
+    user: String,
+    password: String,
+    name: String,
+    backup_password: String,
+    target_dir: String,
+) -> Result<String, InksteadError> {
+    Ok(core::restore_webdav_backup_with_password(
+        &url,
+        &user,
+        &password,
+        &name,
+        &backup_password,
+        &target_dir,
+    )?)
+}
+
 #[uniffi::export]
 impl InkLibrary {
     pub fn backup_settings(&self) -> BackupSettings {
@@ -137,6 +186,12 @@ impl InkLibrary {
     /// Forgets the server; the backups on it stay.
     pub fn disconnect_webdav(&self) -> Result<(), InksteadError> {
         Ok(self.inner.disconnect_webdav()?)
+    }
+
+    /// "Encrypt backup"; on needs the password for encrypted notes to be
+    /// set up.
+    pub fn set_backup_encryption(&self, on: bool) -> Result<(), InksteadError> {
+        Ok(self.inner.set_backup_encryption(on)?)
     }
 
     pub fn set_backup_schedule(&self, schedule: BackupSchedule) -> Result<(), InksteadError> {

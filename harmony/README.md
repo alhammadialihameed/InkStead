@@ -609,6 +609,12 @@ yet".
   `restoreInkBackup` in `CoreBridge.ets` unpacks the backup into a new folder under
   `filesDir/libraries/` with `restoreWebdavBackup`, opens it and makes it the app's library the
   same way as a join; the library that was open stays in its folder.
+- "Encrypt backup" (`setBackupEncryption`) encrypts the whole backup with the password for
+  encrypted notes (`docs/formats/backup-encryption.md`). Without one yet, the row asks
+  `EncryptionCenter` for the "Choose a password" sheet and turns on once it is set. Encrypted
+  backups show a lock in the list; restoring one asks for the password or the recovery code in
+  a card above the list, checks it with `checkWebdavBackupPassword` before the library is
+  switched, and restores with `restoreWebdavBackupWithPassword`.
 - Errors from the core start with "sync: "; the page shows the message without it.
 - The stub keeps a pretend server in memory; the password `wrong` is refused, so the error text
   can be tried out.

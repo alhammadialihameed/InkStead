@@ -533,6 +533,14 @@ Not yet in M2: restoring deleted pages, notebook-wide undo, and the JSON Schemas
 | `list_backups(password)`, `list_webdav_backups(url, user, password)` | Backups on the server, newest first. |
 | `restore_webdav_backup(url, user, password, name, target_dir) -> String` | Unpacks a backup into an empty folder as a new library; returns its name. |
 
+Encrypted backups ([backup-encryption.md](../docs/formats/backup-encryption.md)): `BackupSettings.encrypt` and `BackupEntry.encrypted` are new fields. The backup is encrypted with the password for encrypted notes (the library's age identity), so scheduled backups need no password.
+
+| Call | What it does |
+|---|---|
+| `InkLibrary.set_backup_encryption(on)` | "Encrypt backup"; on fails with `InvalidArgument` until `set_up_encryption` was called. The library may stay locked. |
+| `check_webdav_backup_password(url, user, password, name, backup_password)` | Checks the password for encrypted notes or the recovery code against an encrypted backup without downloading it; `WrongPassword` when it doesn't fit. |
+| `restore_webdav_backup_with_password(url, user, password, name, backup_password, target_dir) -> String` | As `restore_webdav_backup`, for a backup that may be encrypted. `WrongPassword`, or `Sync` "The backup is damaged …" for a changed or cut backup. `restore_webdav_backup` fails with `Locked` for an encrypted one. |
+
 ## API added in M8 (import from other note apps)
 
 ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The import uses the existing `ImportReport`; `ImportSource` gains `Evernote` and `OneNote` (ArkTS `'evernote'`, `'onenote'`), and `ImportIssueKind` gains `EncryptedText`, `MissingAttachment`, `Unsupported` and `AppLink`.

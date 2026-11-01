@@ -26,8 +26,9 @@ enum LibrarySwitch {
         case cloud(service: CloudService, redirectURL: String)
         /// Through a folder provider: the app's iCloud container (M8).
         case folder(service: CloudService)
-        /// A backup on the WebDAV server, as a new library (SYN-22).
-        case backup(config: BackupConfig, password: String, name: String)
+        /// A backup on the WebDAV server, as a new library (SYN-22); an
+        /// encrypted one with its password or recovery code.
+        case backup(config: BackupConfig, password: String, name: String, backupPassword: String?)
     }
 
     /// The items at the top of the library that would come along: everything
@@ -122,9 +123,10 @@ enum LibrarySwitch {
                 return try CoreBridge.startJoinFromFolder(service, folder: folder.path(percentEncoded: false), path: path, deviceName: deviceName)
             }.value
             return try await finishJoin(pending, waiting: waiting)
-        case .backup(let config, let password, let name):
+        case .backup(let config, let password, let name, let backupPassword):
             return try await Task.detached(priority: .userInitiated) {
-                try UncheckedSendable(CoreBridge.restoreBackup(config, password: password, name: name, path: path))
+                try UncheckedSendable(CoreBridge.restoreBackup(config, password: password, name: name,
+                                                               backupPassword: backupPassword, path: path))
             }.value.value
         }
     }

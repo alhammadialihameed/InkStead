@@ -33,4 +33,12 @@
     <string name="backup_disconnect_title">Verbinding met de server verbreken?</string>
     <string name="backup_disconnect_text">De reservekopieën erop blijven staan.</string>
     <string name="backup_no_password">Het app-wachtwoord staat niet meer op deze tablet. Verbreek de verbinding en maak opnieuw verbinding.</string>
+    <string name="backup_encrypt">Reservekopie versleutelen</string>
+    <string name="backup_encrypt_footer">Reservekopieën worden versleuteld met het wachtwoord van je versleutelde notities. Bij het terugzetten wordt erom gevraagd, of om de herstelcode. Eerder gemaakte reservekopieën blijven zoals ze zijn.</string>
+    <string name="backup_encrypt_footer_setup">Reservekopieën worden versleuteld met het wachtwoord voor versleutelde notities. Je kiest het als je dit aanzet.</string>
+    <string name="backup_encrypted">Versleuteld</string>
+    <string name="backup_password_title">Deze reservekopie is versleuteld</string>
+    <string name="backup_password_text">Voer het wachtwoord voor versleutelde notities in van de bibliotheek waar hij vandaan komt, of de herstelcode.</string>
+    <string name="backup_password_field">Wachtwoord</string>
+    <string name="backup_password_checking">Controleren…</string>
 </resources>

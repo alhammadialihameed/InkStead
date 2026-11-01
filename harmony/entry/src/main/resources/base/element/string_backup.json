@@ -135,6 +135,34 @@
     {
       "name": "backup_disconnect_body",
       "value": "The backups on it stay."
+    },
+    {
+      "name": "backup_encrypt",
+      "value": "Encrypt backup"
+    },
+    {
+      "name": "backup_encrypt_footer",
+      "value": "Backups are encrypted with the password for your encrypted notes. Restoring one asks for it, or for the recovery code. Backups made before stay as they are."
+    },
+    {
+      "name": "backup_encrypt_footer_setup",
+      "value": "Backups are encrypted with the password for encrypted notes. You choose it when you turn this on."
+    },
+    {
+      "name": "backup_encrypted",
+      "value": "Encrypted"
+    },
+    {
+      "name": "backup_password_title",
+      "value": "This backup is encrypted"
+    },
+    {
+      "name": "backup_password_text",
+      "value": "Enter the password for encrypted notes of the library it came from, or its recovery code."
+    },
+    {
+      "name": "backup_password_checking",
+      "value": "Checking…"
     }
   ]
 }
