@@ -306,6 +306,13 @@ export interface InkLibrary {
   /** DOC-12, the core's HTML route: turns the page's HTML into `<title>.pdf` in `parent`. */
   importWebPage(url: string, html: string, parent: string): LibraryItem;
   /**
+   * DOC-11: a Word, Excel or PowerPoint file (.docx, .xlsx, .pptx and the 97-2003 .doc, .xls,
+   * .ppt) as a text PDF in `parent`, with source-original and conversion-method in its
+   * `.pdf.md`. The original is not copied. Throws a message containing `office:` when the
+   * file is password protected, not supported, damaged or has no text.
+   */
+  importOffice(path: string, parent: string): LibraryItem;
+  /**
    * M8: imports a Goodnotes (.goodnotes) or Notability (.note) notebook into `parent`: a
    * notebook for the pages on paper, a PDF with its ink for pages written on a PDF.
    */

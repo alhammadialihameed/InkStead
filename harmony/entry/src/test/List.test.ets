@@ -18,6 +18,7 @@ import speechTest from './Speech.test';
 import searchMathTest from './SearchMath.test';
 import aiTest from './Ai.test';
 import notebookImportTest from './NotebookImport.test';
+import officeTest from './Office.test';
 import backupTest from './Backup.test';
 import historyTest from './History.test';
 import exchangeTest from './Exchange.test';
@@ -55,6 +56,7 @@ export default function testsuite() {
   searchMathTest();
   aiTest();
   notebookImportTest();
+  officeTest();
   backupTest();
   historyTest();
   exchangeTest();

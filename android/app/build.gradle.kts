@@ -44,7 +44,7 @@ fun buildConfigString(property: String): String {
 val hasDocumentBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("openDocument", "renderTile", "pageText", "importWebPage", "epubPosition").all { name ->
+        listOf("openDocument", "renderTile", "pageText", "importWebPage", "importOffice", "epubPosition").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

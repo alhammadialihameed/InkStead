@@ -12,6 +12,7 @@
 //! The companions follow the file when it is renamed or moved, and are not
 //! listed as items of their own.
 
+pub mod office;
 mod versions;
 pub mod web;
 
@@ -453,6 +454,42 @@ impl Library {
             meta.push(("published", p));
         }
         self.set_document_meta(&item.path, &meta)?;
+        Ok(item)
+    }
+
+    /// Converts an Office file to a PDF in `parent` (DOC-11, the core route
+    /// for Android and HarmonyOS): its text laid out in Inkstead Text, with
+    /// `source-original` and `conversion-method: inkstead-text` in
+    /// `Name.pdf.md`. The original is not copied; the apps keep it next to
+    /// the PDF. Files that cannot be converted fail with one of the
+    /// [`office`] messages.
+    pub fn import_office(&self, source: &str, parent: &str) -> Result<LibraryItem> {
+        let path = Path::new(source);
+        let size = fs::metadata(path).at(path)?.len();
+        if size > office::MAX_FILE {
+            return Err(office::err(office::NOT_SUPPORTED));
+        }
+        let bytes = fs::read(path).at(path)?;
+        let text = office::read_office(&bytes)?;
+        let original = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let stem = path
+            .file_stem()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let title = text.title.clone().unwrap_or_else(|| stem.clone());
+        let pdf = crate::pdf::blocks_pdf(&title, &text.blocks)?;
+        let name = format!("{}.pdf", safe_file_stem(&stem));
+        let item = self.import_bytes(&name, &pdf, parent)?;
+        self.set_document_meta(
+            &item.path,
+            &[
+                ("source-original", original),
+                ("conversion-method", "inkstead-text".to_owned()),
+            ],
+        )?;
         Ok(item)
     }
 

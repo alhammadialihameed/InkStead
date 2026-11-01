@@ -104,32 +104,48 @@ struct Line {
     /// Space before this line.
     gap: f64,
     rtl: bool,
+    /// A table cell: its left edge from the margin and its width.
+    col: Option<(f64, f64)>,
+    /// Drawn on the same line as the one before (the next cell of a row).
+    same_row: bool,
+    /// Ends the page; carries no text.
+    page_break: bool,
 }
+
+/// Rows with more cells than this are written as one line of text.
+const MAX_COLUMNS: usize = 8;
+/// Space between table columns.
+const COLUMN_GAP: f64 = 6.0;
 
 fn lines_of(title: &str, blocks: &[Block]) -> Vec<Line> {
     let width = PAGE_W - 2.0 * MARGIN;
     let mut out = Vec::new();
     let mut m = Measure::default();
-    let mut push = |text: &str, size: f64, bold: bool, indent: f64, gap: f64| {
-        let rtl = font::paragraph_rtl(text);
-        for (i, l) in wrap(&mut m, text, size, width - indent)
-            .into_iter()
-            .enumerate()
-        {
-            out.push(Line {
-                text: l,
-                size,
-                bold,
-                indent,
-                gap: if i == 0 { gap } else { 0.0 },
-                rtl,
-            });
-        }
+    let push = |out: &mut Vec<Line>, m: &mut Measure, text: &str, size, bold, indent, gap| {
+        push_wrapped(out, m, text, size, bold, indent, gap, width);
     };
     if !title.trim().is_empty() {
-        push(title.trim(), 20.0, true, 0.0, 0.0);
+        push(&mut out, &mut m, title.trim(), 20.0, true, 0.0, 0.0);
     }
     for block in blocks {
+        if block.kind == BlockKind::Cells {
+            let cells: Vec<&str> = block.text.split('\t').map(str::trim).collect();
+            if cells.iter().all(|c| c.is_empty()) {
+                continue;
+            }
+            if cells.len() > MAX_COLUMNS {
+                let text = cells
+                    .iter()
+                    .filter(|c| !c.is_empty())
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join("  \u{b7}  ");
+                push(&mut out, &mut m, &text, 9.5, false, 0.0, 4.0);
+                continue;
+            }
+            out.extend(row_lines(&mut m, &cells, width));
+            continue;
+        }
         match block.kind {
             BlockKind::Heading(level) => {
                 let size = match level {
@@ -138,14 +154,97 @@ fn lines_of(title: &str, blocks: &[Block]) -> Vec<Line> {
                     3 => 13.0,
                     _ => 12.0,
                 };
-                push(&block.text, size, true, 0.0, 14.0);
+                push(&mut out, &mut m, &block.text, size, true, 0.0, 14.0);
             }
-            BlockKind::Paragraph => push(&block.text, 11.0, false, 0.0, 8.0),
-            BlockKind::ListItem => {
-                push(&format!("\u{2022} {}", block.text), 11.0, false, 14.0, 4.0)
-            }
-            BlockKind::Quote => push(&block.text, 11.0, false, 20.0, 8.0),
-            BlockKind::Meta => push(&block.text, 9.5, false, 0.0, 4.0),
+            BlockKind::Paragraph => push(&mut out, &mut m, &block.text, 11.0, false, 0.0, 8.0),
+            BlockKind::ListItem => push(
+                &mut out,
+                &mut m,
+                &format!("\u{2022} {}", block.text),
+                11.0,
+                false,
+                14.0,
+                4.0,
+            ),
+            BlockKind::Quote => push(&mut out, &mut m, &block.text, 11.0, false, 20.0, 8.0),
+            BlockKind::Meta => push(&mut out, &mut m, &block.text, 9.5, false, 0.0, 4.0),
+            BlockKind::PageBreak => out.push(Line {
+                text: String::new(),
+                size: 11.0,
+                bold: false,
+                indent: 0.0,
+                gap: 0.0,
+                rtl: false,
+                col: None,
+                same_row: false,
+                page_break: true,
+            }),
+            BlockKind::Cells => {}
+        }
+    }
+    out
+}
+
+/// Wraps a block of text into lines no wider than `width - indent`.
+#[allow(clippy::too_many_arguments)]
+fn push_wrapped(
+    out: &mut Vec<Line>,
+    m: &mut Measure,
+    text: &str,
+    size: f64,
+    bold: bool,
+    indent: f64,
+    gap: f64,
+    width: f64,
+) {
+    let rtl = font::paragraph_rtl(text);
+    for (i, l) in wrap(m, text, size, width - indent).into_iter().enumerate() {
+        out.push(Line {
+            text: l,
+            size,
+            bold,
+            indent,
+            gap: if i == 0 { gap } else { 0.0 },
+            rtl,
+            col: None,
+            same_row: false,
+            page_break: false,
+        });
+    }
+}
+
+/// A table row in equal columns, each cell wrapped in its own column. The
+/// lines of a row are emitted line by line: the first cell that has a k-th
+/// line starts the line, the others follow on the same line.
+fn row_lines(m: &mut Measure, cells: &[&str], width: f64) -> Vec<Line> {
+    let size = match cells.len() {
+        0..=3 => 10.5,
+        4..=5 => 9.5,
+        _ => 8.5,
+    };
+    let col_w = width / cells.len() as f64;
+    let wrapped: Vec<Vec<String>> = cells
+        .iter()
+        .map(|c| wrap(m, c, size, (col_w - COLUMN_GAP).max(size)))
+        .collect();
+    let height = wrapped.iter().map(Vec::len).max().unwrap_or(0);
+    let mut out = Vec::new();
+    for k in 0..height {
+        let mut started = false;
+        for (i, lines) in wrapped.iter().enumerate() {
+            let Some(text) = lines.get(k) else { continue };
+            out.push(Line {
+                rtl: font::paragraph_rtl(text),
+                text: text.clone(),
+                size,
+                bold: false,
+                indent: 0.0,
+                gap: if k == 0 && !started { 5.0 } else { 0.0 },
+                col: Some((i as f64 * col_w, col_w - COLUMN_GAP)),
+                same_row: started,
+                page_break: false,
+            });
+            started = true;
         }
     }
     out
@@ -256,32 +355,58 @@ fn to_unicode(map: &BTreeMap<u16, String>) -> String {
 /// (`/Identity-H`, a subset, with `/ToUnicode` so the text can be searched
 /// and copied), Arabic shaped and lines in bidi order. No PDFium needed.
 pub(crate) fn text_pdf(title: &str, blocks: &[Block]) -> Result<Vec<u8>> {
-    let lines = lines_of(title, blocks);
+    write_pdf(title, &lines_of(title, blocks))
+}
+
+/// [`text_pdf`] without the title line on the first page: an Office file
+/// has its own headings (DOC-11). `title` is only the PDF's `/Title`.
+pub(crate) fn blocks_pdf(title: &str, blocks: &[Block]) -> Result<Vec<u8>> {
+    write_pdf(title, &lines_of("", blocks))
+}
+
+fn write_pdf(title: &str, lines: &[Line]) -> Result<Vec<u8>> {
     let metrics = font::metrics();
     let upm = metrics.units_per_em;
     let mut pages: Vec<String> = Vec::new();
     let mut content = String::new();
     let mut used: BTreeMap<u16, String> = BTreeMap::new();
     let mut y = MARGIN;
+    let mut row_top = MARGIN;
     let mut first = true;
-    for line in &lines {
-        let height = line.size * LEADING;
-        if !first && y + line.gap + height > PAGE_H - MARGIN {
-            pages.push(std::mem::take(&mut content));
-            y = MARGIN;
-        } else if !first {
-            y += line.gap;
+    for line in lines {
+        if line.page_break {
+            if !first {
+                pages.push(std::mem::take(&mut content));
+                y = MARGIN;
+                first = true;
+            }
+            continue;
         }
+        let height = line.size * LEADING;
+        let top = if line.same_row && !first {
+            row_top
+        } else {
+            if !first && y + line.gap + height > PAGE_H - MARGIN {
+                pages.push(std::mem::take(&mut content));
+                y = MARGIN;
+            } else if !first {
+                y += line.gap;
+            }
+            row_top = y;
+            y += height;
+            y - height
+        };
         first = false;
         let (glyphs, width) = font::shape_line(&line.text, line.rtl);
         let scale = line.size / upm;
         let line_w = f64::from(width) * scale;
-        let x0 = if line.rtl {
-            PAGE_W - MARGIN - line.indent - line_w
-        } else {
-            MARGIN + line.indent
+        let x0 = match (line.col, line.rtl) {
+            (Some((x, w)), true) => MARGIN + x + w - line_w,
+            (Some((x, _)), false) => MARGIN + x,
+            (None, true) => PAGE_W - MARGIN - line.indent - line_w,
+            (None, false) => MARGIN + line.indent,
         };
-        let baseline = PAGE_H - (y + line.size);
+        let baseline = PAGE_H - (top + line.size);
         let _ = write!(content, "BT\n/F1 {} Tf\n", num(line.size));
         if line.bold {
             let _ = writeln!(
@@ -331,9 +456,10 @@ pub(crate) fn text_pdf(title: &str, blocks: &[Block]) -> Result<Vec<u8>> {
             i = j;
         }
         content.push_str("ET\n");
-        y += height;
     }
-    pages.push(content);
+    if !content.is_empty() || pages.is_empty() {
+        pages.push(content);
+    }
 
     let mut w = Writer::new();
     let catalog = w.reserve();
