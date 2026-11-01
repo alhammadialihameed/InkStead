@@ -1,0 +1,32 @@
+{
+  "string": [
+    {
+      "name": "office_title",
+      "value": "ملفات Office"
+    },
+    {
+      "name": "office_converted",
+      "value": "تم التحويل إلى PDF. قد يختلف التنسيق عن الأصل؛ الملف الأصلي موجود بجانب ملف PDF."
+    },
+    {
+      "name": "office_failed_password",
+      "value": "«%s» محمي بكلمة مرور. أزل كلمة المرور في Office ثم استورده مرة أخرى."
+    },
+    {
+      "name": "office_failed_unsupported",
+      "value": "لا يمكن تحويل «%s» إلى PDF. احفظه بصيغة ‎.docx أو ‎.xlsx أو ‎.pptx ثم استورده مرة أخرى."
+    },
+    {
+      "name": "office_failed_damaged",
+      "value": "تعذرت قراءة «%s». قد يكون الملف تالفًا."
+    },
+    {
+      "name": "office_failed_empty",
+      "value": "لا يحتوي «%s» على نص لتحويله."
+    },
+    {
+      "name": "office_original_kept",
+      "value": "أُضيف الملف الأصلي كما هو."
+    }
+  ]
+}
