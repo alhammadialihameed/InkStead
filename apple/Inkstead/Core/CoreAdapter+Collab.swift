@@ -235,6 +235,10 @@ enum CoreCollab {
         InksteadCore.librariesIn(dir: dir).map { SharedLibraryRef(path: $0.path, id: $0.id, name: $0.name) }
     }
 
+    static func isLanInviteLink(_ link: String) -> Bool {
+        InksteadCore.parseInviteLink(link: link)?.overLan ?? false
+    }
+
     static func isInviteLink(_ link: String) -> Bool {
         InksteadCore.parseInviteLink(link: link) != nil
     }

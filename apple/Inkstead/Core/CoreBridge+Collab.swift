@@ -33,6 +33,16 @@ extension CoreBridge {
         #endif
     }
 
+    /// True for an invite to a library without a server, joined over the
+    /// local network.
+    static func isLanInviteLink(_ text: String) -> Bool {
+        #if canImport(InksteadCore)
+        CoreCollab.isLanInviteLink(text)
+        #else
+        text.hasPrefix("inkstead://join") && text.contains("s=lan")
+        #endif
+    }
+
     /// True for an `inkstead://join` link (or its https form).
     static func isInviteLink(_ text: String) -> Bool {
         #if canImport(InksteadCore)
