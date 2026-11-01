@@ -136,27 +136,44 @@ struct TodayKnowledgeView: View {
         }
     }
 
+    private var dailyButton: some View {
+        Button { KnowledgeActions.shared.request = .daily } label: {
+            KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
+        }
+        .buttonStyle(.borderedProminent)
+    }
+
+    @ViewBuilder
+    private var captureButtons: some View {
+        Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
+            KLabel("Type", systemImage: "keyboard")
+        }
+        .buttonStyle(.bordered)
+        Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
+            KLabel("Write", systemImage: "pencil.tip")
+        }
+        .buttonStyle(.bordered)
+        if CameraPicker.isAvailable {
+            Button { showsCamera = true } label: {
+                KLabel("Photo", systemImage: "camera")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("today.capturePhoto")
+        }
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    Button { KnowledgeActions.shared.request = .daily } label: {
-                        KLabel("Today's note", systemImage: "calendar.day.timeline.leading")
+                // On a phone the buttons don't fit on one line (M9): Today's note
+                // goes above the capture buttons instead of wrapping its words.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        dailyButton
+                        captureButtons
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button { KnowledgeActions.shared.request = .capture(kind: "note", via: "app") } label: {
-                        KLabel("Type", systemImage: "keyboard")
-                    }
-                    .buttonStyle(.bordered)
-                    Button { KnowledgeActions.shared.request = .capture(kind: "notebook", via: "app") } label: {
-                        KLabel("Write", systemImage: "pencil.tip")
-                    }
-                    .buttonStyle(.bordered)
-                    if CameraPicker.isAvailable {
-                        Button { showsCamera = true } label: {
-                            KLabel("Photo", systemImage: "camera")
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("today.capturePhoto")
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        dailyButton
+                        HStack(spacing: Tokens.Spacing.s3) { captureButtons }
                     }
                 }
                 .fullScreenCover(isPresented: $showsCamera) {
