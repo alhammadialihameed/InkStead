@@ -277,9 +277,9 @@ export class Radius {
 }
 
 export class Size {
-  static readonly hitTarget: number = 44;
+  static readonly hitTarget: number = 48;
   static readonly hitTargetEink: number = 56;
-  static readonly toolButton: number = 44;
+  static readonly toolButton: number = 48;
   static readonly toolbarHeight: number = 56;
   static readonly tabHeight: number = 40;
   static readonly swatch: number = 28;

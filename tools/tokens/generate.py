@@ -90,6 +90,8 @@ class Model:
     space: list[tuple[str, float]] = field(default_factory=list)
     radius: list[tuple[str, float]] = field(default_factory=list)
     size: list[tuple[str, float]] = field(default_factory=list)
+    # platform -> size name -> value, from a size's $extensions (PLATFORM_KEY)
+    size_overrides: dict[str, dict[str, float]] = field(default_factory=dict)
     type_styles: list[tuple[str, TypeStyle]] = field(default_factory=list)
     durations: list[tuple[str, int]] = field(default_factory=list)  # ms
     easings: list[tuple[str, tuple[float, float, float, float]]] = field(default_factory=list)
@@ -150,6 +152,31 @@ def tokens_of(group: dict, where: str, expected_type: str) -> list[tuple[str, ob
     return out
 
 
+# A dimension may differ per platform, such as the touch target: 44pt on iPad, 48dp on Android
+# and 48vp on HarmonyOS, each platform's own minimum. The token's $value is the default.
+PLATFORM_KEY = "org.inkstead.platform"
+PLATFORMS = ("apple", "android", "harmony")
+
+
+def platform_overrides(group: dict, where: str) -> dict[str, dict[str, float]]:
+    out: dict[str, dict[str, float]] = {p: {} for p in PLATFORMS}
+    for name, token in group.items():
+        if name.startswith("$") or not isinstance(token, dict):
+            continue
+        values = token.get("$extensions", {}).get(PLATFORM_KEY, {})
+        for platform, value in values.items():
+            if platform not in PLATFORMS:
+                raise TokenError(f"{where}:{name}: unknown platform {platform!r}")
+            out[platform][name] = parse_px(value, f"{where}:{name}.{platform}")
+    return out
+
+
+def sizes(model: Model, platform: str) -> list[tuple[str, float]]:
+    """The size tokens with this platform's own values."""
+    own = model.size_overrides.get(platform, {})
+    return [(n, own.get(n, v)) for n, v in model.size]
+
+
 def load_json(path: Path) -> dict:
     try:
         with path.open(encoding="utf-8") as f:
@@ -205,6 +232,7 @@ def load_model(root: Path) -> Model:
         group = load_json(tokens / file)[key]
         setattr(model, attr, [(n, parse_px(v, f"{file}:{n}"))
                               for n, v in tokens_of(group, key, "dimension")])
+    model.size_overrides = platform_overrides(load_json(tokens / "size.json")["size"], "size.json")
 
     styles = load_json(tokens / "type.json")["type"]["style"]
     for name, v in tokens_of(styles, "type.style", "typography"):
@@ -308,7 +336,7 @@ def swift(model: Model) -> str:
         "    }",
         "",
         "    enum Size {",
-        *[f"        static let {camel(n)}: CGFloat = {num(v)}" for n, v in model.size],
+        *[f"        static let {camel(n)}: CGFloat = {num(v)}" for n, v in sizes(model, "apple")],
         "    }",
         "",
         "    /// Font sizes in points.",
@@ -442,7 +470,7 @@ def kotlin(model: Model) -> str:
         "    }",
         "",
         "    object Size {",
-        *[f"        val {camel(n)} = {num(v)}.dp" for n, v in model.size],
+        *[f"        val {camel(n)} = {num(v)}.dp" for n, v in sizes(model, "android")],
         "    }",
         "",
         "    object TypeSize {",
@@ -535,7 +563,7 @@ def arkts(model: Model) -> str:
         "}",
         "",
         "export class Size {",
-        *[f"  static readonly {camel(n)}: number = {num(v)};" for n, v in model.size],
+        *[f"  static readonly {camel(n)}: number = {num(v)};" for n, v in sizes(model, "harmony")],
         "}",
         "",
         "export class TypeSize {",
