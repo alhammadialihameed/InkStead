@@ -273,7 +273,7 @@ Devices:
 
 Steps:
 
-- [ ] M7 (`main`) and M8/M9 on one branch
+- [x] M7 (`main`) and M8/M9 on one branch (`m9/integration`)
 - [ ] Open pull requests merged
 - [ ] Beta: TestFlight, Google Play internal testing, AppGallery
 - [ ] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md)
