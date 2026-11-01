@@ -287,6 +287,58 @@
     {
       "name": "collab_here_line",
       "value": "%1$s is here, line %2$d"
+    },
+    {
+      "name": "collab_people_menu",
+      "value": "People"
+    },
+    {
+      "name": "collab_follow",
+      "value": "Follow %s"
+    },
+    {
+      "name": "collab_stop_following",
+      "value": "Stop following"
+    },
+    {
+      "name": "collab_following",
+      "value": "Following %s  ×"
+    },
+    {
+      "name": "collab_followers",
+      "value": "%s following you"
+    },
+    {
+      "name": "collab_show_authors",
+      "value": "Show authors"
+    },
+    {
+      "name": "collab_author_lines",
+      "value": "%1$s, lines %2$d to %3$d"
+    },
+    {
+      "name": "collab_mount_shared",
+      "value": "Shared"
+    },
+    {
+      "name": "collab_mount_not_here",
+      "value": "Shared, not on this device"
+    },
+    {
+      "name": "collab_mount_remove",
+      "value": "Remove from this folder"
+    },
+    {
+      "name": "collab_mount_in_mine",
+      "value": "Show in My library"
+    },
+    {
+      "name": "collab_mount_added",
+      "value": "“%s” is now in My library"
+    },
+    {
+      "name": "collab_mount_elsewhere",
+      "value": "“%s” is shared with you on another device. Join it here with an invite."
     }
   ]
 }

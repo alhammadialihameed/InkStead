@@ -30,6 +30,7 @@ import displayTest from './Display.test';
 import looksTest from './Looks.test';
 import appLockTest from './AppLock.test';
 import accessibilityTest from './Accessibility.test';
+import collabTest from './Collab.test';
 
 export default function testsuite() {
   breakpointsTest();
@@ -62,4 +63,5 @@ export default function testsuite() {
   looksTest();
   appLockTest();
   accessibilityTest();
+  collabTest();
 }

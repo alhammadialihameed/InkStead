@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { ChangeKind, InkLibrary, Invite, InviteJoin, JoinRequest, Member, MemberRole, Peer } from 'libinkstead_ohos.so';
+import { ChangeKind, InkLibrary, Invite, InviteJoin, JoinRequest, Member, MemberRole, Mount, Peer } from 'libinkstead_ohos.so';
 
 // Real-time collaboration (M8, docs/collaboration.md) for the in-memory stub library, so the
 // screens can be tried without the native core and a server. The stub is alone in its library:
@@ -38,6 +38,8 @@ export class StubCollab {
   private open: Invite[] = [];
   private requests: JoinRequest[] = [];
   private visible: boolean = true;
+  private authorsShown: boolean = false;
+  private mountList: Mount[] = [];
 
   constructor(notify: (kind: ChangeKind) => void) {
     this.notify = notify;
@@ -149,6 +151,51 @@ export class StubCollab {
   /** Nobody else is in a stub library, so there is nothing to show. */
   peers(): Peer[] {
     return [];
+  }
+
+  showAuthors(): boolean {
+    return this.authorsShown;
+  }
+
+  setShowAuthors(show: boolean): void {
+    this.authorsShown = show;
+    this.notify('presence');
+  }
+
+  mounts(): Mount[] {
+    return this.mountList.slice();
+  }
+
+  addMount(folder: string, libraryId: string, name: string, item: string, kind: string): Mount {
+    const m: Mount = {
+      id: randomId(),
+      parent: folder,
+      name: name,
+      libraryId: libraryId,
+      item: item,
+      kind: kind === 'library' ? 'library' : kind === 'note' ? 'note' : kind === 'notebook' ? 'notebook' : 'folder'
+    };
+    this.mountList.push(m);
+    this.notify('tree');
+    return m;
+  }
+
+  moveMount(id: string, folder: string, name: string | null): Mount {
+    const m = this.mountList.find((x: Mount) => x.id === id);
+    if (m === undefined) {
+      throw new Error(`notFound|mount ${id}`);
+    }
+    m.parent = folder;
+    if (name !== null) {
+      m.name = name;
+    }
+    this.notify('tree');
+    return m;
+  }
+
+  removeMount(id: string): void {
+    this.mountList = this.mountList.filter((m: Mount) => m.id !== id);
+    this.notify('tree');
   }
 
   private someoneAsks(invite: Invite): void {

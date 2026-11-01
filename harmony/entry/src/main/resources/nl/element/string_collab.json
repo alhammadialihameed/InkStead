@@ -287,6 +287,58 @@
     {
       "name": "collab_here_line",
       "value": "%1$s is hier, regel %2$d"
+    },
+    {
+      "name": "collab_people_menu",
+      "value": "Mensen"
+    },
+    {
+      "name": "collab_follow",
+      "value": "%s volgen"
+    },
+    {
+      "name": "collab_stop_following",
+      "value": "Niet meer volgen"
+    },
+    {
+      "name": "collab_following",
+      "value": "Je volgt %s  ×"
+    },
+    {
+      "name": "collab_followers",
+      "value": "%s volgt je"
+    },
+    {
+      "name": "collab_show_authors",
+      "value": "Auteurs tonen"
+    },
+    {
+      "name": "collab_author_lines",
+      "value": "%1$s, regels %2$d tot %3$d"
+    },
+    {
+      "name": "collab_mount_shared",
+      "value": "Gedeeld"
+    },
+    {
+      "name": "collab_mount_not_here",
+      "value": "Gedeeld, niet op dit apparaat"
+    },
+    {
+      "name": "collab_mount_remove",
+      "value": "Uit deze map halen"
+    },
+    {
+      "name": "collab_mount_in_mine",
+      "value": "Tonen in Mijn bibliotheek"
+    },
+    {
+      "name": "collab_mount_added",
+      "value": "„%s” staat nu in Mijn bibliotheek"
+    },
+    {
+      "name": "collab_mount_elsewhere",
+      "value": "„%s” is op een ander apparaat met je gedeeld. Doe hier mee met een uitnodiging."
     }
   ]
 }

@@ -34,11 +34,13 @@ class LibraryRow {
   path: string;
   name: string;
   mine: boolean;
+  id: string;
 
-  constructor(path: string, name: string, mine: boolean) {
+  constructor(path: string, name: string, mine: boolean, id: string = '') {
     this.path = path;
     this.name = name;
     this.mine = mine;
+    this.id = id;
   }
 }
 
@@ -68,7 +70,7 @@ export struct LibrariesView {
     const rows: LibraryRow[] = [];
     rows.push(new LibraryRow(isNativeLibrary() ? homeLibraryPath(context) : '', '', true));
     for (const f of sharedLibraries(context)) {
-      rows.push(new LibraryRow(f.path, f.name.length > 0 ? f.name : f.id, false));
+      rows.push(new LibraryRow(f.path, f.name.length > 0 ? f.name : f.id, false, f.id));
     }
     this.rows = rows;
     this.openPath = libraryRootPath();
@@ -135,6 +137,14 @@ export struct LibrariesView {
       if (this.isOpen(r)) {
         InkIcon({ path: IconPaths.check, color: this.c().accent })
           .accessibilityText($r('app.string.collab_library_open'))
+      } else if (!r.mine && r.id.length > 0 && this.ownOpen()) {
+        // A mount of it in My library (docs/collaboration.md 2.1).
+        Text($r('app.string.collab_mount_in_mine'))
+          .fontSize(TypeSize.footnote)
+          .fontColor(this.c().accent)
+          .padding(Spacing.s2)
+          .onClick(() => this.mountInMine(r))
+          .id(`mount-library-${r.name}`)
       }
     }
     .width('100%')
@@ -165,6 +175,22 @@ export struct LibrariesView {
     .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
     .onClick(action)
     .id(id)
+  }
+
+  private ownOpen(): boolean {
+    return this.rows.length > 0 && this.isOpen(this.rows[0]);
+  }
+
+  private mountInMine(r: LibraryRow): void {
+    const failed = CollabCenter.addLibraryMount('', r.id, r.name);
+    try {
+      promptAction.showToast({
+        message: failed.length === 0 ? $r('app.string.collab_mount_added', r.name) : $r('app.string.collab_failed', failed),
+        duration: 2500
+      });
+    } catch (e) {
+      // Toasts are best effort.
+    }
   }
 
   private isOpen(r: LibraryRow): boolean {

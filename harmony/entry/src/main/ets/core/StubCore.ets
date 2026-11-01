@@ -2,7 +2,12 @@
 
 import {
   Affine,
+  AuthorSpan,
   CursorRange,
+  FollowTarget,
+  Mount,
+  PageRect,
+  StrokeAuthor,
   Invite,
   JoinRequest,
   Member,
@@ -4360,6 +4365,73 @@ export class StubLibrary implements InkLibrary, CanvasLibrary {
 
   peers(): Peer[] {
     return this.collab.peers();
+  }
+
+  presenceViewport(viewport: PageRect | null): void {
+  }
+
+  presenceScroll(top: number | null): void {
+  }
+
+  /** Nobody else is here to follow. */
+  follow(personId: string): void {
+    throw new Error('invalidArgument|That person isn\'t here right now.');
+  }
+
+  unfollow(): void {
+  }
+
+  following(): string | null {
+    return null;
+  }
+
+  followTarget(): FollowTarget | null {
+    return null;
+  }
+
+  followers(): Peer[] {
+    return [];
+  }
+
+  /** All text here is this person's; the core leaves unshared libraries out. */
+  textAuthors(path: string): AuthorSpan[] {
+    return [];
+  }
+
+  strokeAuthors(pageId: string): StrokeAuthor[] {
+    return [];
+  }
+
+  showAuthors(): boolean {
+    return this.collab.showAuthors();
+  }
+
+  setShowAuthors(show: boolean): void {
+    this.collab.setShowAuthors(show);
+  }
+
+  mounts(): Mount[] {
+    return this.collab.mounts();
+  }
+
+  mountsIn(folder: string): Mount[] {
+    return this.collab.mounts().filter((m: Mount) => m.parent === folder);
+  }
+
+  addMount(folder: string, shared: InkLibrary, item: string, name: string | null): Mount {
+    return this.collab.addMount(folder, shared.id(), name ?? shared.name(), item, item.length === 0 ? 'library' : 'folder');
+  }
+
+  addLibraryMount(folder: string, libraryId: string, name: string): Mount {
+    return this.collab.addMount(folder, libraryId, name, '', 'library');
+  }
+
+  moveMount(id: string, folder: string, name: string | null): Mount {
+    return this.collab.moveMount(id, folder, name);
+  }
+
+  removeMount(id: string): void {
+    this.collab.removeMount(id);
   }
 
   // AI (M5, AUD-15 to AUD-20): the stub has no engines, so the app hides every AI entry point.

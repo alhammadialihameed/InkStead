@@ -121,6 +121,9 @@ export struct NotebookEditor {
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  // M8: Follow (SYN-26): turn to the page the person followed has open; PageCanvas shows the part
+  // of it they see.
+  @StorageProp('inkstead.presenceVersion') @Watch('onFollow') presenceVersion: number = 0;
   @StorageProp('inkstead.backgroundAt') @Watch('onBackground') backgroundAt: number = 0;
   @StorageProp('inkstead.settingsVersion') @Watch('reloadPresets') settingsVersion: number = 0;
   @Prop notebookId: string = '';
@@ -2259,6 +2262,16 @@ export struct NotebookEditor {
   private isBookmarked(): boolean {
     const page = this.pages[this.pageIndex];
     return page !== undefined && page.bookmarked;
+  }
+
+  onFollow(): void {
+    const t = CollabCenter.followTarget();
+    if (t === null || t.item !== this.notebookPath || t.page === null || t.page === this.currentPageId()) {
+      return;
+    }
+    if (this.pages.some((p: PageSummary) => p.id === t.page)) {
+      this.controller?.openPageById(t.page);
+    }
   }
 
   private currentPageId(): string {
