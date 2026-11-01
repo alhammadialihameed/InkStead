@@ -93,6 +93,7 @@ fn depth_one_shows_links_both_ways() {
     );
     assert_eq!(g.nodes[0].links, 3);
     assert!(!g.truncated);
+    assert_eq!(g.hidden, 0);
 }
 
 #[test]
@@ -347,4 +348,5 @@ fn the_graph_stays_quick_in_a_big_library() {
     }
     let g = lib.local_graph("Folder 0/Note 0.md", &depth(3)).unwrap();
     assert!(g.truncated);
+    assert!(g.hidden > 0);
 }

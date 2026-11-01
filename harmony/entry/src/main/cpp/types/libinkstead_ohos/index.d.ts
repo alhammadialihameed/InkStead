@@ -2667,6 +2667,8 @@ export interface LocalGraph {
   /** For the filter menu, before filtering; '' is the root. */
   folders: string[];
   truncated: boolean;
+  /** Nodes left out by the node limit. */
+  hidden: number;
 }
 
 export interface InkLibrary {

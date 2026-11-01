@@ -53,6 +53,8 @@ pub struct LocalGraph {
     pub tags: Vec<String>,
     pub folders: Vec<String>,
     pub truncated: bool,
+    /// Nodes left out by the node limit.
+    pub hidden: u32,
 }
 
 fn graph(g: core::LocalGraph) -> LocalGraph {
@@ -89,6 +91,7 @@ fn graph(g: core::LocalGraph) -> LocalGraph {
         tags: g.tags,
         folders: g.folders,
         truncated: g.truncated,
+        hidden: g.hidden,
     }
 }
 

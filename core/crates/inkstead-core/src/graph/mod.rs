@@ -118,6 +118,9 @@ pub struct LocalGraph {
     pub folders: Vec<String>,
     /// Items were left out to stay within the limits.
     pub truncated: bool,
+    /// Items left out by the node limit (not counting those past the scan
+    /// limit, which are not known).
+    pub hidden: u32,
 }
 
 /// One item found around the note.
@@ -420,7 +423,9 @@ fn build(
         0 => DEFAULT_MAX_NODES,
         n => n.max(1),
     } as usize;
+    let mut hidden = 0;
     if order.len() > max {
+        hidden = (order.len() - max) as u32;
         order.truncate(max);
         truncated = true;
     }
@@ -489,6 +494,7 @@ fn build(
         tags,
         folders,
         truncated,
+        hidden,
     }
 }
 

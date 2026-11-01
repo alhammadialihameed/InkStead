@@ -78,6 +78,8 @@ pub struct LocalGraph {
     /// For the filter menu, before filtering; `""` is the root.
     pub folders: Vec<String>,
     pub truncated: bool,
+    /// Nodes left out by the node limit.
+    pub hidden: u32,
 }
 
 impl From<core::LocalGraph> for LocalGraph {
@@ -115,6 +117,7 @@ impl From<core::LocalGraph> for LocalGraph {
             tags: g.tags,
             folders: g.folders,
             truncated: g.truncated,
+            hidden: g.hidden,
         }
     }
 }
