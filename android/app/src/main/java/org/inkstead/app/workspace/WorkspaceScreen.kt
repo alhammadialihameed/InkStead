@@ -72,7 +72,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -403,6 +406,10 @@ private fun TabChip(
     val ink = LocalInkColors.current
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
+    val openBesideLabel = stringResource(R.string.ws_open_beside)
+    val floatLabel = stringResource(R.string.ws_float)
+    val closeLabel = stringResource(R.string.ws_close)
+    val closeOthersLabel = stringResource(R.string.ws_close_others)
     Box(Modifier.padding(horizontal = 2.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -412,6 +419,16 @@ private fun TabChip(
                 .background(if (active) ink.accentContainer else ink.surface)
                 .then(if (beside || floating) Modifier.border(1.dp, ink.accent, shape) else Modifier)
                 .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.ws_tab_menu))
+                // The tab menu as TalkBack actions (UI-20 item 4).
+                .semantics {
+                    selected = active
+                    customActions = buildList {
+                        if (!compact && canSplit && !beside) add(CustomAccessibilityAction(openBesideLabel) { onOpenBeside(); true })
+                        if (!compact && canSplit && !floating) add(CustomAccessibilityAction(floatLabel) { onFloat(); true })
+                        add(CustomAccessibilityAction(closeLabel) { onClose(); true })
+                        if (canSplit) add(CustomAccessibilityAction(closeOthersLabel) { onCloseOthers(); true })
+                    }
+                }
                 .padding(start = Spacing.s2)
                 .testTag("wsTab"),
         ) {

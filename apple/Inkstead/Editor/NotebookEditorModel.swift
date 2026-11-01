@@ -105,6 +105,8 @@ final class NotebookEditorModel {
 
     // Page state.
     private(set) var canUndo = false
+    /// "Recognize this page" is running.
+    @ObservationIgnored var isRecognizingPage = false
     private(set) var canRedo = false
     var selection: [String] = []
     var strokeCount = 0
@@ -218,6 +220,7 @@ final class NotebookEditorModel {
         self.canvas = canvas
         self.appearance = appearance
         canvas.delegate = self
+        canvas.pageView.accessibilityCommands = self
         // M9: ink, images and text dragged from the other side.
         installDropTarget(on: canvas)
         canvas.updateFingerMode()
@@ -843,4 +846,32 @@ final class ThumbnailCache {
             DispatchQueue.main.async { done(image) }
         }
     }
+}
+
+// MARK: - Screen reader actions on the page (UI-20)
+
+extension NotebookEditorModel: PageAccessibilityCommands {
+    var canRecognizePage: Bool { page != nil && !isRecognizingPage }
+
+    /// "Recognize this page": the background recognition for search, run
+    /// now. VoiceOver hears "Recognizing page…" and then the result.
+    func recognizePage() {
+        guard let page, !isRecognizingPage else { return }
+        isRecognizingPage = true
+        let box = UncheckedInkPage(page)
+        Task { @MainActor in
+            Announcer.say(AL.tr("Recognizing page…"))
+            let text = await Task.detached(priority: .userInitiated) { try? box.page.recognizePage() }.value
+            isRecognizingPage = false
+            // Still the same page: show the result on it.
+            guard self.page === box.page, let canvas else { return }
+            canvas.pageView.describe(number: currentIndex + 1, count: pages.count, recognized: text)
+            Announcer.say(text.map { AL.tr("Handwriting: \(PageDescription.spoken($0))") } ?? AL.tr("No handwriting recognized"))
+        }
+    }
+}
+
+private struct UncheckedInkPage: @unchecked Sendable {
+    let page: PageBackend
+    init(_ page: PageBackend) { self.page = page }
 }

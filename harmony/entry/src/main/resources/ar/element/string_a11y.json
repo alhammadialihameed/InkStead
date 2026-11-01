@@ -107,6 +107,42 @@
     {
       "name": "a11y_color_light_pink",
       "value": "وردي فاتح"
+    },
+    {
+      "name": "a11y_text_box",
+      "value": "مربع نص: %s"
+    },
+    {
+      "name": "a11y_image",
+      "value": "صورة: %s"
+    },
+    {
+      "name": "a11y_image_no_alt",
+      "value": "صورة، بلا وصف"
+    },
+    {
+      "name": "a11y_recognize_page",
+      "value": "التعرّف على هذه الصفحة"
+    },
+    {
+      "name": "a11y_recognizing_page",
+      "value": "جارٍ التعرّف على الصفحة…"
+    },
+    {
+      "name": "a11y_page_recognized",
+      "value": "الكتابة اليدوية: %s"
+    },
+    {
+      "name": "a11y_no_handwriting",
+      "value": "لم يُتعرَّف على كتابة يدوية"
+    },
+    {
+      "name": "a11y_item_actions",
+      "value": "اضغط مطولًا للفتح أو التثبيت أو إعادة التسمية أو النقل أو الحذف"
+    },
+    {
+      "name": "a11y_tab_actions",
+      "value": "اضغط مطولًا للفتح بجانبه أو التعويم أو الإغلاق"
     }
   ]
 }

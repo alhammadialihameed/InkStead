@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { InkPage, RecognizedText, RecognizerInfo, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
+import { AppSettings } from '../common/AppSettings';
+import { readImageLines } from '../math/MathReader';
+
+// Recognize this page (UI-20 item 8): the background recognition for search, run now. The core
+// draws the page, Core Vision Kit reads it, and the core stores the result next to the page.
+
+const ENGINE: RecognizerInfo = { id: 'harmony-vision', version: '1' };
+
+/** The page's handwriting, or undefined when there is none or the kit is not available. */
+export async function recognizeWholePage(page: InkPage): Promise<string | undefined> {
+  const tag = AppSettings.languageTag();
+  const langs: string[] = tag.startsWith('en') ? [tag] : [tag, 'en'];
+  const settings: RecognizeSettings = { langs: langs, ignoreMarks: true };
+  const input: TextRecognition | null = page.prepareForSearch('image', settings);
+  if (input === null) {
+    // The stored result is current.
+    const stored: RecognizedText | null = page.recognizedText(true);
+    return stored !== null && stored.text.trim().length > 0 ? stored.text : undefined;
+  }
+  const words = await readImageLines(input);
+  if (words === undefined) {
+    return undefined;
+  }
+  const done: RecognizedText = input.finish(ENGINE, words);
+  return done.text.trim().length > 0 ? done.text : undefined;
+}

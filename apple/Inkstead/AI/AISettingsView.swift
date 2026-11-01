@@ -35,7 +35,7 @@ struct AISettingsView: View {
             SpeechSettingsSection()
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
             } else {
                 engineSection
                 consentSection
@@ -96,7 +96,7 @@ struct AISettingsView: View {
                     Text(ai: "Language model")
                     Spacer()
                     Text(verbatim: engine.engine == .off ? AIEngineKind.off.title : (engine.name.isEmpty ? engine.engine.title : engine.name))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                 }
             }
             .accessibilityIdentifier("ai.settings.engine")
@@ -254,7 +254,7 @@ struct AIEngineView: View {
                                     ? AIL10n.tr("Not available on this device yet; use your own server or API key.")
                                     : kind.hint)
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.inkMuted)
                             }
                             Spacer()
                             if config.engine == kind {
@@ -425,7 +425,7 @@ struct AILogView: View {
         List {
             if entries.isEmpty {
                 Text(ai: "No requests left this device.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.inkMuted)
                     .accessibilityIdentifier("ai.log.empty")
             }
             ForEach(entries) { entry in
@@ -435,18 +435,18 @@ struct AILogView: View {
                         Spacer()
                         Text(entry.date, format: .dateTime.day().month().hour().minute())
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                     }
                     Text(verbatim: entry.connection.isEmpty ? entry.url : "\(entry.connection) · \(entry.url)")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(verbatim: amounts(entry)).font(.footnote).monospacedDigit()
                     if !entry.sources.isEmpty {
                         Text(verbatim: entry.sources.joined(separator: ", "))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                             .lineLimit(2)
                     }
                     if let content = entry.content {

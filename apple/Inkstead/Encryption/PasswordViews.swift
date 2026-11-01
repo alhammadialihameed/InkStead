@@ -210,7 +210,7 @@ struct EncryptionRecoveryCodeView: View {
                     Text(verbatim: EL.tr("Done"))
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.inkProminent)
                 .tint(colors.accent)
                 .accessibilityIdentifier("encryption.recoveryDone")
             }

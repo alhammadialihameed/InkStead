@@ -83,7 +83,7 @@ struct AudioSettingsView: View {
             Section {
                 if usage.isEmpty {
                     Text(audio: "No recordings on this device.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.inkMuted)
                 }
                 ForEach(usage) { item in
                     HStack {
@@ -91,12 +91,12 @@ struct AudioSettingsView: View {
                             Text(verbatim: LibraryPath.stem(item.path))
                             Text(verbatim: AudioL10n.format("%lld recordings", Int(item.recordings)))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                         }
                         Spacer()
                         Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                     }
                     .accessibilityElement(children: .combine)
                 }

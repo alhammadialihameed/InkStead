@@ -5,10 +5,9 @@ import XCTest
 
 /// Runs the system accessibility audit on the main screens: the library,
 /// the notebook editor, a Markdown note, the graph, Settings and the lock
-/// screen. At the default text size it checks labels, traits, hit regions
-/// and element detection; the text size checks run at the largest size.
-/// Contrast (UI-22) is not part of this pass yet. design/accessibility.md
-/// has the rules these checks stand for.
+/// screen. At the default text size it checks labels, traits, hit regions,
+/// element detection and contrast (UI-22); the text size checks run at the
+/// largest size. design/accessibility.md has the rules these checks stand for.
 final class AccessibilityUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -135,12 +134,20 @@ final class AccessibilityUITests: XCTestCase {
         types: XCUIAccessibilityAuditType = AccessibilityUITests.defaultSize, into issues: inout [String]
     ) {
         var found: [String] = []
+        let areas = Self.visibleAreas(app)
         do {
             try app.performAccessibilityAudit(for: types) { issue in
                 // Read the element once: a second read can come back empty.
-                let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label) }
-                if Self.ignored(issue.auditType, element) { return true }
-                let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)'" } ?? "-"
+                let element = issue.element.map { (type: $0.elementType, id: $0.identifier, label: $0.label, frame: $0.frame) }
+                if Self.ignored(issue.auditType, element.map { (type: $0.type, id: $0.id, label: $0.label) }) { return true }
+                // Contrast is measured on what is on screen: text cut off by
+                // the edge of a list, or under a bar's scroll edge effect,
+                // reads as low contrast. Scrolled into view it passes.
+                if issue.auditType == .contrast, let frame = element?.frame, Self.partlyHidden(frame, in: areas) {
+                    print("[\(screen)] contrast skipped, not fully in view: '\(element?.label ?? "")' \(frame)")
+                    return true
+                }
+                let what = element.map { "\($0.type.rawValue) '\($0.id)' '\($0.label)' \($0.frame)" } ?? "-"
                 found.append("[\(screen)] \(issue.auditType): \(issue.compactDescription) — \(what)")
                 return true
             }
@@ -150,10 +157,9 @@ final class AccessibilityUITests: XCTestCase {
         issues += found
     }
 
-    /// Everything but contrast and the text size checks, which belong to the
-    /// largest size.
+    /// Everything but the text size checks, which belong to the largest size.
     private static let defaultSize: XCUIAccessibilityAuditType =
-        XCUIAccessibilityAuditType.all.subtracting([.contrast, .dynamicType, .textClipped])
+        XCUIAccessibilityAuditType.all.subtracting([.dynamicType, .textClipped])
 
     /// System parts the app doesn't own (the status bar, the keyboard), and
     /// what design/accessibility.md allows: titles in bars that don't grow
@@ -161,6 +167,27 @@ final class AccessibilityUITests: XCTestCase {
     /// navigation bar stops growing at the first accessibility size.
     /// Titles of bars that don't grow, read from the screen before the audit.
     private static var allowedTruncation: Set<String> = []
+
+    /// The part of each list that no bar covers.
+    @MainActor
+    private static func visibleAreas(_ app: XCUIApplication) -> [CGRect] {
+        let bars = app.navigationBars.allElementsBoundByIndex.map(\.frame)
+        return app.collectionViews.allElementsBoundByIndex.map(\.frame).map { list in
+            guard let bar = bars.filter({ $0.intersects(list) }).map(\.maxY).max(), bar > list.minY else { return list }
+            // The scroll edge effect reaches a little below the bar.
+            let top = bar + 16
+            return CGRect(x: list.minX, y: top, width: list.width, height: max(0, list.maxY - top))
+        }
+    }
+
+    /// Text in a list but not wholly in its visible part.
+    private static func partlyHidden(_ frame: CGRect, in areas: [CGRect]) -> Bool {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        // The innermost list the text sits in, if any.
+        guard let list = areas.filter({ $0.insetBy(dx: 0, dy: -200).contains(center) && $0.minX <= frame.minX && $0.maxX >= frame.maxX })
+            .min(by: { $0.width * $0.height < $1.width * $1.height }) else { return false }
+        return !list.contains(frame)
+    }
 
     private static func ignored(
         _ type: XCUIAccessibilityAuditType, _ element: (type: XCUIElement.ElementType, id: String, label: String)?

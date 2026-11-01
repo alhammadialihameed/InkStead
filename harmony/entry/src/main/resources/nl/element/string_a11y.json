@@ -107,6 +107,42 @@
     {
       "name": "a11y_color_light_pink",
       "value": "Lichtroze"
+    },
+    {
+      "name": "a11y_text_box",
+      "value": "Tekstvak: %s"
+    },
+    {
+      "name": "a11y_image",
+      "value": "Afbeelding: %s"
+    },
+    {
+      "name": "a11y_image_no_alt",
+      "value": "Afbeelding, geen beschrijving"
+    },
+    {
+      "name": "a11y_recognize_page",
+      "value": "Herken deze pagina"
+    },
+    {
+      "name": "a11y_recognizing_page",
+      "value": "Pagina wordt herkend…"
+    },
+    {
+      "name": "a11y_page_recognized",
+      "value": "Handschrift: %s"
+    },
+    {
+      "name": "a11y_no_handwriting",
+      "value": "Geen handschrift herkend"
+    },
+    {
+      "name": "a11y_item_actions",
+      "value": "Lang drukken voor openen, vastzetten, hernoemen, verplaatsen en verwijderen"
+    },
+    {
+      "name": "a11y_tab_actions",
+      "value": "Lang drukken voor ernaast openen, zwevend en sluiten"
     }
   ]
 }

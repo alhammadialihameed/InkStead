@@ -73,3 +73,70 @@ export function colorNameKey(hex: string): string {
   }
   return best[1];
 }
+
+/** A text box or an image on an ink page as its own element (UI-20 item 8). */
+export interface PageObjectText {
+  isImage: boolean;
+  text: string;
+}
+
+/**
+ * Text boxes read their text, images their alt text; other objects stay part of the page and an
+ * empty text box is left out.
+ */
+export function pageObjectText(kind: string, md: string | undefined, alt: string | undefined): PageObjectText | undefined {
+  if (kind === 'text') {
+    const text = spokenText((md ?? '').replace(/[*_`]|^#+\s*|^>\s*/gm, ''));
+    return text.length === 0 ? undefined : { isImage: false, text: text };
+  }
+  if (kind === 'image' || kind === 'sticker') {
+    return { isImage: true, text: (alt ?? '').trim() };
+  }
+  return undefined;
+}
+
+export interface A11yRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Indexes of `rects` in reading order: by line from the top, then from the leading side. A rect
+ * whose top is above the middle of the line's first rect joins that line.
+ */
+export function readingOrder(rects: A11yRect[], rightToLeft: boolean): number[] {
+  const byTop = rects.map((_: A11yRect, i: number) => i).sort((a: number, b: number) => rects[a].y - rects[b].y);
+  const lines: number[][] = [];
+  let lineEnd = Number.NEGATIVE_INFINITY;
+  for (const i of byTop) {
+    if (rects[i].y < lineEnd && lines.length > 0) {
+      lines[lines.length - 1].push(i);
+    } else {
+      lines.push([i]);
+      lineEnd = rects[i].y + rects[i].height / 2;
+    }
+  }
+  const out: number[] = [];
+  for (const line of lines) {
+    line.sort((a: number, b: number) => rightToLeft ? (rects[b].x + rects[b].width) - (rects[a].x + rects[a].width) :
+      rects[a].x - rects[b].x);
+    out.push(...line);
+  }
+  return out;
+}
+
+/** The smallest touch target: 48 vp (HarmonyOS Design, design/accessibility.md). */
+export const MIN_TOUCH: number = 48;
+
+/**
+ * A touch area of at least 48 vp around a control of width by height vp, centered on it, for
+ * `.responseRegion` where the control looks smaller.
+ */
+export function touchArea(width: number, height: number): Rectangle {
+  const w = Math.max(width, MIN_TOUCH);
+  const h = Math.max(height, MIN_TOUCH);
+  return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
+}
+

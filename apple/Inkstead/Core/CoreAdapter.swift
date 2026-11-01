@@ -299,6 +299,14 @@ final class CorePageBackend: PageBackend {
         guard let text = try? page.recognizedText(ignoreMarks: true), text.current else { return nil }
         return text.text
     }
+
+    func recognizePage() throws -> String? {
+        let settings = RecognizeSettings(
+            langs: VisionTextReader.preferredLanguages, ignoreMarks: true, coreOnly: false, context: nil
+        )
+        let text = try page.recognizeForSearch(platform: VisionTextReader(), settings: settings)
+        return text.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text.text
+    }
 }
 // MARK: - Library, Markdown and search (M2)
 

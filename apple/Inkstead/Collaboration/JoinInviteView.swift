@@ -32,7 +32,7 @@ struct JoinInviteView: View {
                                 .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
                                 .accessibilityIdentifier("collab.joinCode")
                             Text(CLB.tr("Tell the person who invited you this code. They see it too and let you in when it matches."))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(.inkMuted)
                             ProgressView()
                         }
                         .padding(.vertical, Tokens.Spacing.s2)
@@ -135,7 +135,7 @@ struct LibrariesView: View {
                 Section(CLB.tr("Shared with me")) {
                     if store.sharedLibraries.isEmpty {
                         Text(CLB.tr("Nothing yet. Open an invite link, or share a folder or note from its menu."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.inkMuted)
                     }
                     ForEach(store.sharedLibraries) { ref in
                         row(

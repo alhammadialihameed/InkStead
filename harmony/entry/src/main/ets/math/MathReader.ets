@@ -2,7 +2,7 @@
 
 import { textRecognition } from '@kit.CoreVisionKit';
 import { image } from '@kit.ImageKit';
-import { InkPage, MathRecognition, MathWord, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
+import { InkPage, MathRecognition, MathWord, Rect, RecognizerWord, RecognizeSettings, TextRecognition } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
 import { mathFromWords } from './MathModel';
 
@@ -17,6 +17,22 @@ export async function readFormula(page: InkPage, ids: string[]): Promise<MathRec
   const langs: string[] = tag.startsWith('en') ? [tag] : [tag, 'en'];
   const settings: RecognizeSettings = { langs: langs, ignoreMarks: true };
   const input: TextRecognition = page.prepareSelection(ids, 'image', settings);
+  const lines = await readImageLines(input);
+  if (lines === undefined) {
+    return undefined;
+  }
+  const words: MathWord[] = lines.map((l: RecognizerWord) => {
+    const word: MathWord = { text: l.text, alt: [], conf: l.conf };
+    return word;
+  });
+  return mathFromWords(words, ENGINE_ID);
+}
+
+/**
+ * Reads the lines in the core's gray picture of some ink with Core Vision Kit, in image pixels.
+ * Undefined when there is nothing to read; also used by Recognize this page (UI-20).
+ */
+export async function readImageLines(input: TextRecognition): Promise<RecognizerWord[] | undefined> {
   if (input.isEmpty) {
     return undefined;
   }
@@ -46,21 +62,33 @@ export async function readFormula(page: InkPage, ids: string[]): Promise<MathRec
     const info: textRecognition.VisionInfo = { pixelMap: pixelMap };
     const config: textRecognition.TextRecognitionConfiguration = { isDirectionDetectionSupported: false };
     const result: textRecognition.TextRecognitionResult = await textRecognition.recognizeText(info, config);
-    const words: MathWord[] = [];
+    const words: RecognizerWord[] = [];
     for (const block of result.blocks) {
       for (const line of block.lines) {
         if (line.value.trim().length > 0) {
-          const word: MathWord = { text: line.value, alt: [], conf: 0.8 };
+          const word: RecognizerWord = { text: line.value, alt: [], conf: 0.8, rect: boxOf(line.cornerPoints), line: words.length };
           words.push(word);
         }
       }
     }
     if (words.length === 0 && result.value.trim().length > 0) {
-      const word: MathWord = { text: result.value, alt: [], conf: 0.6 };
+      const word: RecognizerWord = { text: result.value, alt: [], conf: 0.6 };
       words.push(word);
     }
-    return mathFromWords(words, ENGINE_ID);
+    return words;
   } finally {
     pixelMap.release();
   }
+}
+
+/** The box around a line's corner points. */
+function boxOf(points: textRecognition.PixelPoint[]): Rect | undefined {
+  if (points.length === 0) {
+    return undefined;
+  }
+  const xs = points.map((p: textRecognition.PixelPoint) => p.x);
+  const ys = points.map((p: textRecognition.PixelPoint) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x: x, y: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
 }

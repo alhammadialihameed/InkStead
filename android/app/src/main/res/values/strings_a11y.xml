@@ -33,4 +33,12 @@
     <string name="a11y_color_yellow">Yellow</string>
     <string name="a11y_color_light_green">Light green</string>
     <string name="a11y_color_light_pink">Light pink</string>
+    <!-- Objects on a page and Recognize this page (UI-20 item 8). -->
+    <string name="a11y_text_box">Text box: %1$s</string>
+    <string name="a11y_image">Image: %1$s</string>
+    <string name="a11y_image_no_alt">Image, no description</string>
+    <string name="a11y_recognize_page">Recognize this page</string>
+    <string name="a11y_recognizing_page">Recognizing page…</string>
+    <string name="a11y_page_recognized">Handwriting: %1$s</string>
+    <string name="a11y_no_handwriting">No handwriting recognized</string>
 </resources>

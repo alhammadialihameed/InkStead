@@ -231,6 +231,17 @@ struct LooksMenuItems: View {
     }
 }
 
+/// Unpin as a screen reader action on the pinned items (UI-20 item 4).
+struct PinAction: ViewModifier {
+    let entry: LibraryEntry
+
+    @Environment(LibraryStore.self) private var store
+
+    func body(content: Content) -> some View {
+        content.accessibilityAction(named: Text(verbatim: LK.tr(entry.pinned ? "Unpin" : "Pin"))) { store.togglePin(entry) }
+    }
+}
+
 // MARK: - Sheets
 
 private struct LooksSheetHost: ViewModifier {
@@ -559,6 +570,7 @@ struct PinnedStrip: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { LooksMenuItems(entry: entry) }
+                        .modifier(PinAction(entry: entry))
                         .accessibilityIdentifier("pinned.item")
                     }
                 }
@@ -596,6 +608,7 @@ struct PinnedScreen: View {
                             Button { open(entry) } label: { EntryTile(entry: entry) }
                                 .buttonStyle(.plain)
                                 .contextMenu { LooksMenuItems(entry: entry) }
+                                .modifier(PinAction(entry: entry))
                                 .accessibilityIdentifier("pinned.item")
                         }
                     }

@@ -86,6 +86,10 @@ final class InkColorTests: XCTestCase {
         XCTAssertEqual(pens.count, 12)
         XCTAssertEqual(InkPalette.highlighters.map(\.hex), ["#FFE14DFF", "#9BE67AFF", "#FF9CCBFF", "#8CCBFFFF"])
         XCTAssertEqual(InkPalette.name(for: "#1f5fbfff"), "Blue")
+        // A custom color reads as the closest palette name, not its code.
+        XCTAssertEqual(InkPalette.name(for: "#2050C0FF"), "Blue")
+        XCTAssertEqual(InkPalette.name(for: "#C81E1E"), "Red")
+        XCTAssertEqual(InkPalette.name(for: "#FFFFF0FF"), "White")
     }
 }
 

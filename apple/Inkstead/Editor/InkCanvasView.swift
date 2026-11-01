@@ -789,10 +789,11 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         press.cancelsTouchesInView = false
         addGestureRecognizer(press)
 
-        isAccessibilityElement = true
-        accessibilityIdentifier = "editor.canvas"
-        accessibilityLabel = L10n.tr("Page")
-        accessibilityTraits = .allowsDirectInteraction
+        // A container: the page itself, then its text boxes and images (UI-20 item 8).
+        isAccessibilityElement = false
+        summaryElement.accessibilityIdentifier = "editor.canvas"
+        summaryElement.accessibilityLabel = L10n.tr("Page")
+        summaryElement.accessibilityTraits = .allowsDirectInteraction
         updateAccessibility()
     }
 
@@ -1057,15 +1058,72 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// The page's number and recognized handwriting, for VoiceOver (UI-20).
     func describe(number: Int, count: Int, recognized: String?) {
-        accessibilityLabel = PageDescription.label(number: number, count: count)
+        summaryElement.accessibilityLabel = PageDescription.label(number: number, count: count)
         recognizedText = recognized
         updateAccessibility()
     }
 
     private var recognizedText: String?
 
+    /// What the page's screen reader actions do: the editor.
+    weak var accessibilityCommands: PageAccessibilityCommands?
+
+    /// The page as one element: label, value and the actions on it.
+    private lazy var summaryElement = UIAccessibilityElement(accessibilityContainer: self)
+
     private func updateAccessibility() {
-        accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        summaryElement.accessibilityValue = PageDescription.value(strokes: strokes.count, recognized: recognizedText)
+        UIAccessibility.post(notification: .layoutChanged, argument: nil)
+    }
+
+    /// The page, then its text boxes and images in reading order, each its
+    /// own element with its text or alt text.
+    override var accessibilityElements: [Any]? {
+        get {
+            summaryElement.accessibilityFrameInContainerSpace = bounds
+            summaryElement.accessibilityCustomActions = pageActions()
+            let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let items = objects.values.filter { !hiddenIDs.contains($0.id) }.compactMap { object -> (CGRect, PageObjectDescription)? in
+                let text = object.kind == .text ? TextBoxLayout.attributed(object, spans: renderContext.markdownSpans).string : nil
+                guard let description = PageObjectDescription(kind: object.kind, text: text, alt: object.string("alt")) else { return nil }
+                return (itemBounds(of: object).offsetBy(dx: -origin.x, dy: -origin.y), description)
+            }
+            let ordered = PageObjectDescription.readingOrder(items.map(\.0), rightToLeft: rtl).map { items[$0] }
+            return [summaryElement] + ordered.map { frame, description in
+                let element = UIAccessibilityElement(accessibilityContainer: self)
+                element.accessibilityFrameInContainerSpace = frame.intersection(bounds).isNull ? frame : frame.intersection(bounds)
+                element.accessibilityLabel = description.label
+                element.accessibilityTraits = description.isImage ? .image : .staticText
+                return element
+            }
+        }
+        set {}
+    }
+
+    /// Recognize this page (when nothing is recognized yet), undo and redo
+    /// (UI-20 items 8 and 10).
+    private func pageActions() -> [UIAccessibilityCustomAction] {
+        guard let commands = accessibilityCommands else { return [] }
+        var actions: [UIAccessibilityCustomAction] = []
+        if !strokes.isEmpty, recognizedText?.isEmpty ?? true, commands.canRecognizePage {
+            actions.append(UIAccessibilityCustomAction(name: AL.tr("Recognize this page")) { [weak commands] _ in
+                commands?.recognizePage()
+                return true
+            })
+        }
+        if commands.canUndo {
+            actions.append(UIAccessibilityCustomAction(name: L10n.tr("Undo")) { [weak commands] _ in
+                commands?.undo()
+                return true
+            })
+        }
+        if commands.canRedo {
+            actions.append(UIAccessibilityCustomAction(name: L10n.tr("Redo")) { [weak commands] _ in
+                commands?.redo()
+                return true
+            })
+        }
+        return actions
     }
 
     func object(_ id: String) -> InkObject? { objects[id] }

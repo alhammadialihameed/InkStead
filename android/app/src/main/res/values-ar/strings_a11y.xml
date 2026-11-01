@@ -36,4 +36,12 @@
     <string name="a11y_color_yellow">أصفر</string>
     <string name="a11y_color_light_green">أخضر فاتح</string>
     <string name="a11y_color_light_pink">وردي فاتح</string>
+    <!-- Objects on a page and Recognize this page (UI-20 item 8). -->
+    <string name="a11y_text_box">مربع نص: %1$s</string>
+    <string name="a11y_image">صورة: %1$s</string>
+    <string name="a11y_image_no_alt">صورة، بلا وصف</string>
+    <string name="a11y_recognize_page">التعرّف على هذه الصفحة</string>
+    <string name="a11y_recognizing_page">جارٍ التعرّف على الصفحة…</string>
+    <string name="a11y_page_recognized">الكتابة اليدوية: %1$s</string>
+    <string name="a11y_no_handwriting">لم يُتعرَّف على كتابة يدوية</string>
 </resources>

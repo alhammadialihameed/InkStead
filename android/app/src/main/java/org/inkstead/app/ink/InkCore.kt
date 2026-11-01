@@ -269,4 +269,13 @@ interface InkPageHandle {
 
     /** The handwriting the core recognized on this page (AUD-12), while it is current; null otherwise. */
     fun recognizedText(): String? = null
+
+    /**
+     * True when [recognizePage] has a text recognizer to use. False for now: ML Kit is not in the
+     * build, so Android has none yet.
+     */
+    val canRecognize: Boolean get() = false
+
+    /** Recognizes the whole page and stores the result, as background recognition does. Off the main thread. */
+    fun recognizePage(): String? = null
 }
