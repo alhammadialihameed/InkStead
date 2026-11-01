@@ -701,6 +701,26 @@ them the way the core does (`normalizeWorkspace`).
   drag grip and drops (whether the Markdown editor's own text drop also runs next to ours), right
   to left, light and dark.
 
+## Phone layouts (M9)
+
+The rules are in [design/phone.md](../design/phone.md); on HarmonyOS they hang off the `sm` breakpoint and live
+in `common/Breakpoints.ets` (`isPhone`, `toolbarPosition`, `trayTools`).
+
+- `PhoneFrame`: Today, Notes, Study, Tasks and Voice in the bottom tab bar. The Notes tab shows the library; its
+  places menu has Recent, Pinned (new), Tags and Trash, and the library home has the pinned items above the rest
+  as on a tablet. The grid has two columns.
+- Tabs: one pane, no split view and no floating window (below the large breakpoint, `WorkspaceView.wide`).
+- Notebook: the toolbar floats on a phone whatever this device chose (`Breakpoints.toolbarPosition`), and the
+  tray shows the first seven tools of this device's toolbar (`Breakpoints.trayTools`); the tools button stays.
+  Settings › Toolbar shows a line about this on a phone instead of the position buttons
+  (`display_phone_toolbar`). Page overview, pen box, paper picker, the note's info with the graph and the PDF
+  sidebar open as sheets or full width, as before.
+- Tests: the Breakpoints suite (the phone bound, the floating toolbar, seven tools in order, Pinned in the Notes
+  menu).
+- Not run on a phone: DevEco's phone and tablet emulator images can only be downloaded from mainland China, so
+  the phone layout builds and passes its hypium tests but has not been seen on a screen. To check on a phone: the tab bar and the places menu, the floating tray with
+  a custom toolbar of more than seven tools, the notebook title bar at 360 vp, the sheets, and right to left.
+
 ## Folder colors, covers and pinned items (M9)
 
 `looks/` holds the screens' side of the core's M9 calls (see `core/README.md`, "API added in M9"):

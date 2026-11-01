@@ -193,7 +193,16 @@ panel is read-only.
   show their name only. Tried on the iPad simulator and the Android tablet emulator; HarmonyOS builds and passes
   its tests but has not run on a device.
 - [ ] App lock and locked notebooks
-- [ ] Phone layouts on all three platforms; Mac through the iPad app
+- [ ] Phone layouts on all three platforms; Mac through the iPad app. One set of rules for a compact width
+  ([design/phone.md](design/phone.md)), kept with its tests in one place per platform: a tab bar, the Notes tab as
+  the sidebar (with Pinned and the folders' colors and symbols), one tab pane, panels and the graph as sheets, and a
+  floating toolbar that shows this device's own tools in their order (six on iPhone, seven on Android and HarmonyOS)
+  with More tools always there; Settings › Toolbar says so on a phone. The editors' title bars keep room for the
+  title on a phone (the microphone and the bookmark move into More). Clicked through on an iPhone 17 simulator and
+  the Android phone emulator; HarmonyOS builds and passes its hypium tests but its phone emulator images are only
+  offered in mainland China, so it has not run on a phone. The iPad app builds for Apple silicon Macs as "Designed
+  for iPad" (`project.yml`); still to do there: run it signed with the owner's team and check mouse drawing, the
+  camera, iCloud and the widgets in a Mac window.
 - [ ] Accessibility (VoiceOver, TalkBack, HarmonyOS screen reader)
 - [ ] Performance and pen latency measured on real tablets
 - [ ] Inkstead Sync generally available
