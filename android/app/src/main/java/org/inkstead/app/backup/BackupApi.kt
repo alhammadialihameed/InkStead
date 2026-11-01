@@ -4,6 +4,8 @@ package org.inkstead.app.backup
 
 import java.util.WeakHashMap
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.encryption.EncryptionException
+import org.inkstead.app.encryption.EncryptionFailure
 import org.inkstead.app.ink.InkLibraryHandle
 
 /*
@@ -23,6 +25,8 @@ data class BackupSettings(
     val lastBackupMs: Long,
     /** Why the last attempt failed, as the core says it; empty after a success. */
     val lastError: String,
+    /** "Encrypt backup": backups are encrypted with the password for encrypted notes. */
+    val encrypt: Boolean = false,
 ) {
     val isSetUp: Boolean get() = url.isNotBlank()
 
@@ -31,8 +35,17 @@ data class BackupSettings(
     }
 }
 
-/** One backup on the server: `Inkstead-<library>-<time>.zip`. */
-data class BackupEntry(val name: String, val library: String, val size: Long, val createdMs: Long)
+/**
+ * One backup on the server: `Inkstead-<library>-<time>.zip`, or `.zip.age` when [encrypted];
+ * restoring that one needs the password for encrypted notes or the recovery code.
+ */
+data class BackupEntry(
+    val name: String,
+    val library: String,
+    val size: Long,
+    val createdMs: Long,
+    val encrypted: Boolean = false,
+)
 
 /**
  * The backup calls on one open library. Every call that reaches the server blocks: call them
@@ -52,6 +65,9 @@ interface BackupService {
 
     fun setSchedule(schedule: BackupSchedule)
 
+    /** "Encrypt backup". On fails until the password for encrypted notes is set up. */
+    fun setEncryption(on: Boolean)
+
     /** True when a scheduled backup should run now. */
     fun due(): Boolean
 
@@ -68,9 +84,17 @@ interface BackupSupport {
 
     /**
      * Unpacks the backup [name] into the empty folder [targetDir] as a new library (new id, no
-     * sync). Returns its name. Blocks on the network.
+     * sync). Returns its name. An encrypted backup needs [backupPassword]: the password for
+     * encrypted notes of the library it came from, or its recovery code; a wrong one fails with
+     * EncryptionException(WrongPassword). Blocks on the network.
      */
-    fun restore(url: String, user: String, password: String, name: String, targetDir: String): String
+    fun restore(url: String, user: String, password: String, name: String, backupPassword: String?, targetDir: String): String
+
+    /**
+     * Checks [backupPassword] against the encrypted backup [name] without downloading it, so a
+     * typo is caught before the library is switched. Fails like [restore]. Blocks on the network.
+     */
+    fun checkPassword(url: String, user: String, password: String, name: String, backupPassword: String)
 }
 
 /** Where the app passwords are kept, one per library id. Android Keystore in the app. */
@@ -123,9 +147,13 @@ object BackupText {
 
 /**
  * The stub core's backups: one made-up server in memory that takes the password given at the
- * first connect, so the Backup screen can be tried and tested without a native core.
+ * first connect, so the Backup screen can be tried and tested without a native core. Encrypted
+ * backups open with [encryptionPassword], the stub's password for encrypted notes.
  */
-class StubBackup(private val clock: () -> Long = System::currentTimeMillis) : BackupSupport {
+class StubBackup(
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val encryptionPassword: () -> String? = { "correct horse battery" },
+) : BackupSupport {
     private val services = WeakHashMap<InkLibraryHandle, StubService>()
     private val backups = ArrayList<BackupEntry>()
     private var serverPassword: String? = null
@@ -134,11 +162,24 @@ class StubBackup(private val clock: () -> Long = System::currentTimeMillis) : Ba
     override fun service(library: InkLibraryHandle): BackupService =
         synchronized(this) { services.getOrPut(library) { StubService("stub-library-${nextId++}") } }
 
-    override fun restore(url: String, user: String, password: String, name: String, targetDir: String): String =
+    override fun restore(url: String, user: String, password: String, name: String, backupPassword: String?, targetDir: String): String =
         synchronized(this) {
             signIn(url, password)
-            backups.firstOrNull { it.name == name }?.library ?: throw IllegalStateException("sync: There is no backup named $name.")
+            val entry = backups.firstOrNull { it.name == name } ?: throw IllegalStateException("sync: There is no backup named $name.")
+            if (entry.encrypted) checkEncrypted(backupPassword)
+            entry.library
         }
+
+    override fun checkPassword(url: String, user: String, password: String, name: String, backupPassword: String) =
+        synchronized(this) {
+            signIn(url, password)
+            if (backups.firstOrNull { it.name == name }?.encrypted == true) checkEncrypted(backupPassword)
+        }
+
+    private fun checkEncrypted(backupPassword: String?) {
+        if (backupPassword == null) throw EncryptionException(EncryptionFailure.Locked)
+        if (backupPassword != encryptionPassword()) throw EncryptionException(EncryptionFailure.WrongPassword)
+    }
 
     /** Fails like the core for a missing address or a password the server does not take. */
     private fun signIn(url: String, password: String) {
@@ -166,6 +207,13 @@ class StubBackup(private val clock: () -> Long = System::currentTimeMillis) : Ba
             settings = settings.copy(schedule = schedule)
         }
 
+        override fun setEncryption(on: Boolean) = synchronized(this@StubBackup) {
+            if (on && encryptionPassword() == null) {
+                throw IllegalStateException("invalid argument: choose a password for encrypted notes first")
+            }
+            settings = settings.copy(encrypt = on)
+        }
+
         override fun due(): Boolean = synchronized(this@StubBackup) {
             val s = settings
             val period = when (s.schedule) {
@@ -184,7 +232,14 @@ class StubBackup(private val clock: () -> Long = System::currentTimeMillis) : Ba
                 settings = settings.copy(lastError = e.message.orEmpty())
                 throw e
             }
-            val entry = BackupEntry(name = "Inkstead-Library-$now.zip", library = "Library", size = 4096, createdMs = now)
+            val encrypted = settings.encrypt
+            val entry = BackupEntry(
+                name = "Inkstead-Library-$now.zip" + if (encrypted) ".age" else "",
+                library = "Library",
+                size = 4096,
+                createdMs = now,
+                encrypted = encrypted,
+            )
             backups.add(0, entry)
             settings = settings.copy(lastBackupMs = now, lastError = "")
             entry

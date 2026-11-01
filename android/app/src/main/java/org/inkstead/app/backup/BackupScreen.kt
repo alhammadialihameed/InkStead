@@ -36,6 +36,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -68,6 +70,8 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.encryption.EncryptionActions
+import org.inkstead.app.encryption.LocalEncryption
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.app.ui.sync.rememberNow
@@ -76,7 +80,9 @@ private enum class BackupPage { Main, Restore }
 
 /**
  * Settings › Backup (SYN-19, SYN-22): connect the open library to a WebDAV server or Nextcloud,
- * back up now or on a schedule, restore a backup as a new library, and disconnect.
+ * back up now or on a schedule, encrypt the backups with the password for encrypted notes,
+ * restore a backup as a new library (asking for that password when it is encrypted), and
+ * disconnect.
  * [onLibraryChanged] runs after a restore opened the restored library.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -300,6 +306,8 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
         modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2),
     )
 
+    LocalEncryption.current?.let { EncryptSection(model, it) }
+
     SectionTitle(stringResource(R.string.backup_restore_section))
     Card {
         NavRow(R.drawable.ic_import, stringResource(R.string.backup_restore_open), onRestore, "backupRestore")
@@ -334,6 +342,80 @@ private fun SetUp(model: BackupModel, onRestore: () -> Unit) {
     }
 }
 
+/**
+ * "Encrypt backup". Without a password for encrypted notes yet, turning it on opens "Choose a
+ * password" first (the app frame's sheet) and turns it on once one is chosen.
+ */
+@Composable
+private fun EncryptSection(model: BackupModel, encryption: EncryptionActions) {
+    val ink = LocalInkColors.current
+    val scope = rememberCoroutineScope()
+    val setUp = encryption.model.status.setUp
+    val step = encryption.model.step
+    var pending by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(pending, setUp, step) {
+        when {
+            !pending -> Unit
+            setUp -> {
+                pending = false
+                model.setEncrypt(true)
+            }
+            // "Choose a password" was cancelled.
+            step == null -> pending = false
+        }
+    }
+
+    fun toggle() {
+        val on = !model.settings.encrypt
+        if (on && !setUp) {
+            pending = true
+            encryption.model.startSetUp()
+        } else {
+            scope.launch { model.setEncrypt(on) }
+        }
+    }
+
+    Spacer(Modifier.height(Spacing.s6))
+    Card {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Switch, onClick = ::toggle)
+                .heightIn(min = Size.hitTarget)
+                .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
+                .testTag("backupEncrypt"),
+        ) {
+            Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+            Text(
+                stringResource(R.string.backup_encrypt),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurface,
+                modifier = Modifier.weight(1f).padding(start = Spacing.s3),
+            )
+            Switch(
+                checked = model.settings.encrypt,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = ink.accent, checkedThumbColor = ink.onAccent),
+            )
+        }
+    }
+    Text(
+        stringResource(if (setUp) R.string.backup_encrypt_footer else R.string.backup_encrypt_footer_setup),
+        style = MaterialTheme.typography.bodySmall,
+        color = ink.onSurfaceMuted,
+        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2),
+    )
+    model.encryptProblem?.let { problem ->
+        Text(
+            problemText(problem),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.danger,
+            modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s1).testTag("backupEncryptError"),
+        )
+    }
+}
+
 /** The backups on the server, newest first; picking one restores it after a confirm. */
 @Composable
 private fun RestorePage(repository: InkRepository, model: BackupModel, onLibraryChanged: () -> Unit) {
@@ -341,7 +423,14 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<BackupEntry?>(null) }
+    var askPassword by remember { mutableStateOf<BackupEntry?>(null) }
     LaunchedEffect(model) { if (model.backups == null) model.loadBackups() }
+
+    fun restore(entry: BackupEntry, backupPassword: String?) {
+        scope.launch {
+            if (model.restore(entry, backupPassword) { unpack -> repository.openRestored(unpack) }) onLibraryChanged()
+        }
+    }
 
     val backups = model.backups
     when {
@@ -380,7 +469,12 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
                         .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
                         .testTag("backupEntry-$i"),
                 ) {
-                    Icon(painterResource(R.drawable.ic_file), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+                    Icon(
+                        painterResource(if (entry.encrypted) R.drawable.ic_lock else R.drawable.ic_file),
+                        contentDescription = if (entry.encrypted) stringResource(R.string.backup_encrypted) else null,
+                        tint = ink.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
                     Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
                         Text(dates.format(Date(entry.createdMs)), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
                         Text(
@@ -412,9 +506,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
                 TextButton(
                     onClick = {
                         confirm = null
-                        scope.launch {
-                            if (model.restore(entry) { unpack -> repository.openRestored(unpack) }) onLibraryChanged()
-                        }
+                        if (entry.encrypted) askPassword = entry else restore(entry, null)
                     },
                     modifier = Modifier.testTag("confirm"),
                 ) { Text(stringResource(R.string.backup_restore_confirm), color = ink.accent) }
@@ -422,12 +514,90 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+
+    askPassword?.let { entry ->
+        BackupPasswordDialog(
+            model = model,
+            onDismiss = {
+                askPassword = null
+                model.clearPasswordProblem()
+            },
+            onPassword = { backupPassword ->
+                scope.launch {
+                    if (model.checkBackupPassword(entry, backupPassword)) {
+                        askPassword = null
+                        restore(entry, backupPassword)
+                    }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Asks for the password of an encrypted backup: the password for encrypted notes of the library
+ * it came from, or its recovery code. It is checked before the library is switched.
+ */
+@Composable
+private fun BackupPasswordDialog(model: BackupModel, onDismiss: () -> Unit, onPassword: (String) -> Unit) {
+    val ink = LocalInkColors.current
+    // In memory only, never in saved state.
+    var password by remember { mutableStateOf("") }
+    val canRestore = password.isNotEmpty() && !model.checkingPassword
+
+    AlertDialog(
+        onDismissRequest = { if (!model.checkingPassword) onDismiss() },
+        icon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent) },
+        title = { Text(stringResource(R.string.backup_password_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.backup_password_text), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                Spacer(Modifier.height(Spacing.s3))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text(stringResource(R.string.backup_password_field)) },
+                    singleLine = true,
+                    enabled = !model.checkingPassword,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (canRestore) onPassword(password) }),
+                    modifier = Modifier.fillMaxWidth().testTag("backupBackupPassword"),
+                )
+                model.passwordProblem?.let { problem ->
+                    Spacer(Modifier.height(Spacing.s2))
+                    Text(
+                        problemText(problem),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.danger,
+                        modifier = Modifier.testTag("backupPasswordError"),
+                    )
+                }
+                if (model.checkingPassword) {
+                    Row(Modifier.padding(top = Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
+                        Busy(stringResource(R.string.backup_password_checking))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onPassword(password) },
+                enabled = canRestore,
+                modifier = Modifier.testTag("backupPasswordRestore"),
+            ) { Text(stringResource(R.string.backup_restore_confirm), color = if (canRestore) ink.accent else ink.onSurfaceMuted) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !model.checkingPassword) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
 private fun problemText(problem: BackupProblem): String = when (problem) {
     is BackupProblem.Message -> problem.text
     BackupProblem.NoPassword -> stringResource(R.string.backup_no_password)
+    BackupProblem.WrongPassword -> stringResource(R.string.enc_wrong_password)
     BackupProblem.Unknown -> stringResource(R.string.sync_failed_unknown)
 }
 

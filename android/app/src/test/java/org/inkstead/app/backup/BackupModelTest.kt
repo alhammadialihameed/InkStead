@@ -166,6 +166,47 @@ class BackupModelTest {
     }
 
     @Test
+    fun encryptedBackupsAskForThePasswordBeforeRestoring() = runBlocking {
+        connected()
+        model.backUpNow()
+        assertTrue(model.setEncrypt(true))
+        assertTrue(model.settings.encrypt)
+        assertTrue(service.settings().encrypt)
+        model.backUpNow()
+        model.loadBackups()
+        val (encrypted, plain) = model.backups!!
+        assertTrue(encrypted.encrypted && encrypted.name.endsWith(".zip.age"))
+        assertFalse(plain.encrypted)
+
+        // A wrong password is caught before the library is switched.
+        assertFalse(model.checkBackupPassword(encrypted, "nope"))
+        assertEquals(BackupProblem.WrongPassword, model.passwordProblem)
+        model.clearPasswordProblem()
+        assertNull(model.passwordProblem)
+        assertTrue(model.checkBackupPassword(encrypted, "correct horse battery"))
+        assertTrue(model.restore(encrypted, "correct horse battery") { unpack -> unpack("/tmp/r") })
+        // Restoring without it fails; an older backup needs none.
+        assertFalse(model.restore(encrypted) { unpack -> unpack("/tmp/r") })
+        assertTrue(model.restore(plain) { unpack -> unpack("/tmp/r") })
+        assertTrue(model.checkBackupPassword(plain, "anything"))
+
+        assertTrue(model.setEncrypt(false))
+        model.backUpNow()
+        model.loadBackups()
+        assertFalse(model.backups!!.first().encrypted)
+    }
+
+    @Test
+    fun encryptingNeedsThePasswordForEncryptedNotes() = runBlocking {
+        val bare = StubBackup(clock = { now }, encryptionPassword = { null })
+        val m = BackupModel(bare.service(library), bare, vault, io = Dispatchers.Unconfined)
+        assertTrue(m.connect("cloud.example.org", "ali", "app-pass-1"))
+        assertFalse(m.setEncrypt(true))
+        assertFalse(m.settings.encrypt)
+        assertTrue(m.encryptProblem is BackupProblem.Message)
+    }
+
+    @Test
     fun disconnectForgetsTheServerAndThePassword() = runBlocking {
         connected()
         model.disconnect()

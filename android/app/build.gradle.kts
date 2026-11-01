@@ -126,13 +126,17 @@ val hasAiBindings: Boolean = hasCoreBindings && providers
     } == true
 
 /**
- * True when the bindings also carry the M8 backup API (WebDAV and Nextcloud, SYN-19 and SYN-22).
- * NativeBackup then compiles; without it Settings has no Backup row (BackupBridge.support is null).
+ * True when the bindings also carry the M8 backup API (WebDAV and Nextcloud, SYN-19 and SYN-22)
+ * with encrypted backups. NativeBackup then compiles; without it Settings has no Backup row
+ * (BackupBridge.support is null).
  */
 val hasBackupBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("webdavCheck", "listWebdavBackups", "restoreWebdavBackup", "connectWebdav", "backUpNow", "backupDue").all { name ->
+        listOf(
+            "webdavCheck", "listWebdavBackups", "restoreWebdavBackup", "connectWebdav", "backUpNow", "backupDue",
+            "setBackupEncryption", "checkWebdavBackupPassword", "restoreWebdavBackupWithPassword",
+        ).all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true
