@@ -41,7 +41,11 @@ import { drawTemplate } from './TemplateRenderer';
 import { CollabCenter } from '../collab/CollabCenter';
 import { argbCss, rgbaToArgb } from '../collab/CollabModel';
 import { dropPoint, PaneDrag, readDrop, selectionDragData } from '../workspace/PaneDrop';
-import { pageLabel, pageState } from '../common/Accessibility';
+import { Announcer, pageLabel, pageObjectLabel, pageState } from '../common/Accessibility';
+import { A11yRect, pageObjectText, readingOrder, spokenText } from '../common/A11yRules';
+import { AppSettings } from '../common/AppSettings';
+import { jStr, parseJson } from '../canvas/CanvasObjects';
+import { recognizeWholePage } from './PageRecognizer';
 
 interface ScreenPoint {
   x: number;
@@ -143,6 +147,8 @@ export struct PageCanvas {
   private dryReady: boolean = false;
   private recognizedKey: string = '';
   private recognized: string | undefined = undefined;
+  /** Recognize this page is running; turning it off draws the result. */
+  @State private recognizing: boolean = false;
   private wetReady: boolean = false;
   private peerLayer: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true));
   private peerReady: boolean = false;
@@ -276,6 +282,32 @@ export struct PageCanvas {
         .accessibilityText(this.revision >= 0 ? this.pageLabelText() : '')
         .accessibilityDescription(this.revision >= 0 ? this.pageStateText() : '')
         .id('pageCanvas')
+
+      // Text boxes and images as their own elements after the page (UI-20 item 8). They take no
+      // touches: the pen and fingers still reach the canvas under them.
+      ForEach(this.revision >= 0 ? this.pageObjects() : [], (o: PageObjectElement) => {
+        Column()
+          .position({ x: o.x, y: o.y })
+          .width(o.width)
+          .height(o.height)
+          .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('yes')
+          .accessibilityText(o.label)
+      }, (o: PageObjectElement) => `${o.id}:${o.label}:${o.x}:${o.y}:${o.width}:${o.height}`)
+
+      // Recognize this page, for the screen reader on a page without recognized text yet. ArkUI
+      // has no named screen reader actions, so it is a button that shows only then.
+      if (this.revision >= 0 && this.showsRecognize()) {
+        Button($r('app.string.a11y_recognize_page'))
+          .fontSize(TypeSize.callout)
+          .fontColor(this.c().accent)
+          .backgroundColor(this.c().surfaceRaised)
+          .border({ width: 1, color: this.c().outlineStrong })
+          .constraintSize({ minHeight: Size.hitTarget })
+          .margin({ top: Spacing.s2 })
+          .id('recognizePage')
+          .onClick(() => this.recognizeThisPage())
+      }
 
       if (this.selectionCount > 0) {
         this.selectionBar()
@@ -515,6 +547,56 @@ export struct PageCanvas {
     }
     return pageState(getContext(this), c.strokes.length, this.recognized);
   }
+  private pageObjects(): PageObjectElement[] {
+    const c = this.controller;
+    if (c === undefined) {
+      return [];
+    }
+    const context = getContext(this);
+    const found: PageObjectElement[] = [];
+    for (const o of c.canvas.objects) {
+      const fields = parseJson(o.json);
+      const item = pageObjectText(o.kind, jStr(fields, 'md', ''), jStr(fields, 'alt', ''));
+      if (item === undefined) {
+        continue;
+      }
+      const r = this.viewRectOf(objectRect(o));
+      found.push({ id: o.id, label: pageObjectLabel(context, item), x: r.x, y: r.y, width: r.width, height: r.height });
+    }
+    const order = readingOrder(found, AppSettings.isRtl());
+    return order.map((i: number) => found[i]);
+  }
+
+  private showsRecognize(): boolean {
+    const c = this.controller;
+    return !this.recognizing && c !== undefined && c.page !== undefined && c.strokes.length > 0 &&
+      this.recognized === undefined && Announcer.readerOn();
+  }
+
+  private recognizeThisPage(): void {
+    const c = this.controller;
+    const page = c?.page;
+    if (c === undefined || page === undefined || this.recognizing) {
+      return;
+    }
+    this.recognizing = true;
+    const rm = getContext(this).resourceManager;
+    Announcer.say(rm.getStringSync($r('app.string.a11y_recognizing_page').id));
+    recognizeWholePage(page).then((text: string | undefined) => {
+      if (this.controller?.page === page) {
+        this.recognized = text;
+      }
+      this.recognizing = false;
+      if (this.controller?.page !== page) {
+        return;
+      }
+      Announcer.say(text === undefined ? rm.getStringSync($r('app.string.a11y_no_handwriting').id) :
+        rm.getStringSync($r('app.string.a11y_page_recognized').id, spokenText(text)));
+    }).catch(() => {
+      this.recognizing = false;
+    });
+  }
+
   private onStrokesChanged(): void {
     const c = this.controller;
     const page = c?.currentPage;
@@ -1794,4 +1876,10 @@ export struct PageCanvas {
   private c(): ThemeColors {
     return inkColors(this.colorMode);
   }
+}
+
+/** A text box or an image as its own screen reader element, in vp on the canvas. */
+interface PageObjectElement extends A11yRect {
+  id: string;
+  label: string;
 }

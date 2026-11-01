@@ -109,6 +109,34 @@
       "value": "Light pink"
     },
     {
+      "name": "a11y_text_box",
+      "value": "Text box: %s"
+    },
+    {
+      "name": "a11y_image",
+      "value": "Image: %s"
+    },
+    {
+      "name": "a11y_image_no_alt",
+      "value": "Image, no description"
+    },
+    {
+      "name": "a11y_recognize_page",
+      "value": "Recognize this page"
+    },
+    {
+      "name": "a11y_recognizing_page",
+      "value": "Recognizing page…"
+    },
+    {
+      "name": "a11y_page_recognized",
+      "value": "Handwriting: %s"
+    },
+    {
+      "name": "a11y_no_handwriting",
+      "value": "No handwriting recognized"
+    },
+    {
       "name": "a11y_item_actions",
       "value": "Long press for open, pin, rename, move and delete"
     },

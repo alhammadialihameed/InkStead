@@ -3,7 +3,7 @@
 import { accessibility } from '@kit.AccessibilityKit';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { announcesSaved, colorNameKey, spokenText, syncNews } from './A11yRules';
+import { announcesSaved, colorNameKey, PageObjectText, spokenText, syncNews } from './A11yRules';
 
 // What the screen reader hears beyond the labels on the controls (UI-20): the ink page's
 // description and the announcements for saved, locked and sync. The rules are in
@@ -16,6 +16,16 @@ export function pageLabel(context: common.Context, number: number, count: number
   const rm = context.resourceManager;
   return count > 1 ? rm.getStringSync($r('app.string.a11y_page_of').id, number, count) :
     rm.getStringSync($r('app.string.a11y_page').id, number);
+}
+
+/** "Text box: …", "Image: …" or "Image, no description" (UI-20 item 8). */
+export function pageObjectLabel(context: common.Context, item: PageObjectText): string {
+  const rm = context.resourceManager;
+  if (!item.isImage) {
+    return rm.getStringSync($r('app.string.a11y_text_box').id, item.text);
+  }
+  return item.text.length === 0 ? rm.getStringSync($r('app.string.a11y_image_no_alt').id) :
+    rm.getStringSync($r('app.string.a11y_image').id, item.text);
 }
 
 /** "12 strokes" and, when the core recognized the handwriting, what it says. */
@@ -77,7 +87,8 @@ export class Announcer {
     }
   }
 
-  private static readerOn(): boolean {
+  /** True while the screen reader is on. */
+  static readerOn(): boolean {
     try {
       // The screen reader turns touch guide on; isScreenReaderOpenSync needs API 23.
       return accessibility.isOpenTouchGuideSync();
