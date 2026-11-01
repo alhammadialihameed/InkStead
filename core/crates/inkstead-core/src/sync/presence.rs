@@ -406,10 +406,17 @@ impl Remote {
         self.devices.len() != before
     }
 
-    pub fn clear(&mut self) -> bool {
-        let any = !self.devices.is_empty();
-        self.devices.clear();
-        any
+    /// Forgets every device but those in `keep` (still connected another
+    /// way). True when any was forgotten.
+    pub fn clear_except(&mut self, keep: &std::collections::HashSet<Vec<u8>>) -> bool {
+        let before = self.devices.len();
+        self.devices.retain(|d, _| keep.contains(d));
+        self.devices.len() != before
+    }
+
+    /// Forgets one device. True when it was there.
+    pub fn forget(&mut self, device: &[u8]) -> bool {
+        self.devices.remove(device).is_some()
     }
 
     /// One entry per person other than `me`: their most recent device.

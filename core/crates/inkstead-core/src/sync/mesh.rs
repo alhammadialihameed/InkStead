@@ -221,12 +221,15 @@ impl Mesh {
             .collect()
     }
 
-    /// The device whose box key is `box_pk`, if it is an active member.
+    /// The device whose box key is `box_pk`, if it is an active device of
+    /// this person or of another member of a shared library (checked from
+    /// the membership log, `docs/collaboration.md` 5).
     pub(crate) fn device_by_box(&self, engine: &Engine, box_pk: &[u8]) -> Option<Vec<u8>> {
         self.active_members(engine)
             .into_values()
             .find(|m| m.box_pk == box_pk)
             .map(|m| m.device_pk)
+            .or_else(|| engine.collab.device_by_box(box_pk))
     }
 
     /// Makes sure this device is in the roster.
@@ -726,7 +729,10 @@ pub(crate) async fn ingest(engine: &Engine, envs: Vec<pb::Envelope>, via: &str) 
         if !matches!(kind, Kind::Update | Kind::Snapshot) {
             continue;
         }
-        if !members.contains_key(&env.sender_device) {
+        // This person's devices, and other people's devices whose role
+        // lets them write (a reader's changes are dropped).
+        if !members.contains_key(&env.sender_device) && !engine.collab.may_write(&env.sender_device)
+        {
             continue;
         }
         if !verify(

@@ -288,6 +288,13 @@ pub(crate) struct Collab {
     space_role: AtomicI32,
     /// Requests this device answered; the server may list one once more.
     answered: Mutex<std::collections::HashSet<Vec<u8>>>,
+    /// True while the server connection is live and sends the presence;
+    /// otherwise the LAN does (`docs/collaboration.md` 5).
+    pub(crate) server_live: AtomicBool,
+    /// Wakes the LAN's presence task, like `wake` does the server's.
+    pub(crate) lan_wake: Notify,
+    /// Every presence plaintext made, for the LAN sessions.
+    pub(crate) lan_out: tokio::sync::broadcast::Sender<Vec<u8>>,
 }
 
 impl Collab {
@@ -307,7 +314,23 @@ impl Collab {
             writing: tokio::sync::Mutex::new(()),
             space_role: AtomicI32::new(0),
             answered: Mutex::new(Default::default()),
+            server_live: AtomicBool::new(false),
+            lan_wake: Notify::new(),
+            lan_out: tokio::sync::broadcast::channel(64).0,
         }
+    }
+
+    /// The device of a member (any role) whose box key is `box_pk`: another
+    /// person's device that may connect over the LAN.
+    pub(crate) fn device_by_box(&self, box_pk: &[u8]) -> Option<Vec<u8>> {
+        let id = b64_encode(box_pk);
+        let members = self.members.lock().unwrap_or_else(|e| e.into_inner());
+        members.as_ref()?.list.iter().find_map(|m| {
+            m.devices
+                .iter()
+                .find(|d| d.box_pk == id && !d.revoked)
+                .and_then(|d| b64_decode(&d.device))
+        })
     }
 
     pub(crate) fn set_space_role(&self, role: i32) {
@@ -1519,6 +1542,7 @@ impl Library {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()));
             engine.collab.wake.notify_one();
+            engine.collab.lan_wake.notify_one();
         }
     }
 
@@ -1919,7 +1943,10 @@ pub(crate) fn next_presence(engine: &Engine) -> Option<Vec<u8>> {
     let private = local
         .item()
         .is_some_and(|item| lib.is_encrypted(item).unwrap_or(false));
-    Some(presence::encode(&local.next(&person, private)))
+    let plain = presence::encode(&local.next(&person, private));
+    // The same message goes to the LAN peers; nobody listening is fine.
+    let _ = engine.collab.lan_out.send(plain.clone());
+    Some(plain)
 }
 
 #[cfg(test)]

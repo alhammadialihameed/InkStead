@@ -50,6 +50,8 @@ const ACK: u8 = 3;
 const CAUGHT_UP: u8 = 4;
 const ROSTER: u8 = 5;
 const PING: u8 = 6;
+/// A presence plaintext (`docs/collaboration.md` 6), already inside Noise.
+const PRESENCE: u8 = 10;
 const PING_EVERY: Duration = Duration::from_secs(15);
 const SILENCE: Duration = Duration::from_secs(45);
 const BATCH_BYTES: usize = 1 << 20;
@@ -195,6 +197,7 @@ impl Lan {
         if let Some(a) = adapter(engine) {
             a.start_browsing();
         }
+        lan.pump_presence();
         // Hourly TXT, and addresses known without discovery.
         let task = Arc::clone(&lan);
         let mut stop = lan.stop.subscribe();
@@ -215,6 +218,56 @@ impl Lan {
 
     fn engine(&self) -> Option<Arc<Engine>> {
         self.engine.upgrade()
+    }
+
+    /// Makes the presence messages while the server connection does not
+    /// (none, or not live): at the rates of `docs/collaboration.md` 6.2,
+    /// for the LAN sessions only.
+    fn pump_presence(self: &Arc<Self>) {
+        let task = Arc::clone(self);
+        let mut stop = self.stop.subscribe();
+        super::runtime().spawn(async move {
+            let mut repeat = tokio::time::interval(super::presence::REPEAT);
+            repeat.tick().await;
+            loop {
+                let Some(engine) = task.engine() else { break };
+                let collab = &engine.collab;
+                let sending =
+                    || !collab.server_live.load(Ordering::SeqCst) && task.connected_count() > 0;
+                let (wait, due) = {
+                    let local = collab.local.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        local.wait(std::time::Instant::now()),
+                        local.changed() && !local.idle(),
+                    )
+                };
+                if due && sending() {
+                    if !wait.is_zero() {
+                        tokio::time::sleep(wait).await;
+                    }
+                    super::collab::next_presence(&engine);
+                    continue;
+                }
+                drop(engine);
+                tokio::select! {
+                    _ = repeat.tick() => {
+                        if let Some(engine) = task.engine()
+                            && !engine.collab.server_live.load(Ordering::SeqCst)
+                            && task.connected_count() > 0
+                        {
+                            super::collab::next_presence(&engine);
+                        }
+                    }
+                    _ = async {
+                        match task.engine() {
+                            Some(engine) => engine.collab.lan_wake.notified().await,
+                            None => std::future::pending().await,
+                        }
+                    } => {}
+                    _ = stop.changed() => break,
+                }
+            }
+        });
     }
 
     pub(crate) fn stopped(&self) -> bool {
@@ -577,6 +630,18 @@ impl Lan {
             )
             .await;
         self.unregister(&peer, id);
+        // Gone from the LAN: unless the server still carries its presence.
+        if !engine.collab.server_live.load(Ordering::SeqCst)
+            && engine
+                .collab
+                .remote
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .forget(&peer)
+            && let Some(lib) = engine.lib_arc()
+        {
+            lib.notify(crate::library::ChangeKind::Presence, None);
+        }
         mesh.saw(&peer);
         engine.notify_status_change();
         trace::event(
@@ -614,6 +679,7 @@ impl Lan {
         let body = serde_json::to_vec(&mesh.roster()).unwrap_or_default();
         chan.send(&message(ROSTER, &body)).await?;
         let mut stop = self.stop.subscribe();
+        let mut presence = engine.collab.lan_out.subscribe();
         self.send_missing(engine, chan, &mut have, peer).await?;
         chan.send(&[CAUGHT_UP]).await?;
         let mut pull = files::Pull::new(hello);
@@ -644,6 +710,13 @@ impl Lan {
                     _ = roster_changed.changed() => {
                         let body = serde_json::to_vec(&mesh.roster()).unwrap_or_default();
                         chan.send(&message(ROSTER, &body)).await?;
+                    }
+                    plain = presence.recv() => {
+                        match plain {
+                            Ok(plain) => chan.send(&message(PRESENCE, &plain)).await?,
+                            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                            Err(_) => {}
+                        }
                     }
                     _ = ping.tick() => {
                         if last_heard.elapsed() > SILENCE {
@@ -722,13 +795,19 @@ impl Lan {
                 }
             }
             PING => {}
+            PRESENCE => {
+                if super::collab::receive_presence(engine, peer, body)
+                    && let Some(lib) = engine.lib_arc()
+                {
+                    lib.notify(crate::library::ChangeKind::Presence, None);
+                }
+            }
             files::BLOB_WANT | files::BLOB_PART | files::BLOB_NONE => {
                 self.blob_message(engine, chan, pull, kind, body).await?;
             }
             // Unknown messages are from a newer version: ignored.
             _ => {}
         }
-        let _ = peer;
         Ok(())
     }
 

@@ -14,7 +14,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use inkstead_core::sync::{CursorRange, MemberRole, PagePoint};
-use inkstead_core::{Library, OpenOptions};
+use inkstead_core::{Library, OpenOptions, Transport};
+
+#[path = "common/fake_lan.rs"]
+mod fake_lan;
 
 fn server_binary() -> PathBuf {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
@@ -438,4 +441,95 @@ fn sharing_a_folder_makes_a_library_of_it() {
     });
     assert!(sara.read("Private.md").is_none());
     assert_eq!(sara.lib.name(), "Biology");
+}
+
+#[test]
+fn two_people_keep_working_over_the_lan_without_the_server() {
+    let server = start_server();
+    let net = Arc::new(fake_lan::Net::default());
+    let ali = owner(&server, "Ali");
+    ali.lib.create_note("", "Plan").unwrap();
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let sara = join(&ali, &invite.link, "Sara", true);
+    let invite = ali
+        .lib
+        .create_invite(MemberRole::Reader, false, 24, 1)
+        .unwrap();
+    let rami = join(&ali, &invite.link, "Rami", false);
+    for d in [&ali, &sara, &rami] {
+        wait_until("the note everywhere", 15_000, || {
+            d.read("Plan.md").is_some()
+        });
+    }
+    // Everyone knows everyone, checked from the membership log; that list
+    // is what the LAN accepts.
+    wait_until("all members known", 15_000, || {
+        [&ali, &sara, &rami].iter().all(|d| {
+            d.lib.refresh_members().unwrap();
+            d.lib.members().len() == 3
+        })
+    });
+    settle(&[&ali, &sara, &rami]);
+    for d in [&ali, &sara, &rami] {
+        d.lib.set_lan_adapter(Some(net.adapter(&d.lib)));
+    }
+    wait_until("all three connected over the LAN", 15_000, || {
+        [&ali, &sara, &rami]
+            .iter()
+            .all(|d| d.lib.sync_status().lan_peers == 2)
+    });
+    assert!(ali.lib.sync_status().transports.contains(&Transport::Lan));
+
+    // The server goes away; edits keep travelling between the two people.
+    drop(server);
+    let note_ali = ali.lib.open_note("Plan.md").unwrap();
+    let note_sara = sara.lib.open_note("Plan.md").unwrap();
+    let end = note_ali.text().encode_utf16().count() as u32;
+    note_ali.insert(end, "from Ali\n").unwrap();
+    note_ali.save().unwrap();
+    note_sara.insert(0, "from Sara\n").unwrap();
+    note_sara.save().unwrap();
+    let took = wait_until("both edits on both devices", 15_000, || {
+        for n in [&note_ali, &note_sara] {
+            if n.has_remote_edits() {
+                n.take_remote_edits().unwrap();
+            }
+        }
+        let a = note_ali.text();
+        a == note_sara.text() && a.contains("from Ali") && a.contains("from Sara")
+    });
+    eprintln!("edits between two people over the LAN agreed in {took:?}");
+    wait_until("both edits at the reader", 15_000, || {
+        rami.read("Plan.md")
+            .is_some_and(|t| t.contains("from Ali") && t.contains("from Sara"))
+    });
+
+    // A reader's change stays with the reader over the LAN too.
+    let note_rami = rami.lib.open_note("Plan.md").unwrap();
+    note_rami.insert(0, "reader was here\n").unwrap();
+    note_rami.save().unwrap();
+    std::thread::sleep(Duration::from_millis(800));
+    for n in [&note_ali, &note_sara] {
+        if n.has_remote_edits() {
+            n.take_remote_edits().unwrap();
+        }
+        assert!(!n.text().contains("reader was here"));
+    }
+
+    // Presence travels over the LAN: Sara's cursor reaches Ali.
+    sara.lib.presence_view(Some("Plan.md"), None);
+    sara.lib
+        .presence_cursor(Some(CursorRange { anchor: 1, head: 3 }));
+    let took = wait_until("Sara's cursor on Ali's screen over the LAN", 10_000, || {
+        ali.lib
+            .peers()
+            .iter()
+            .any(|p| p.name == "Sara" && p.cursor == Some(CursorRange { anchor: 1, head: 3 }))
+    });
+    eprintln!("a cursor crossed the LAN in {took:?}");
+    sara.lib.presence_leave();
+    wait_until("Sara left", 10_000, || ali.lib.peers().is_empty());
 }
