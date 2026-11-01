@@ -682,6 +682,19 @@ impl Library {
             .set_value(&self.log, key, value)
     }
 
+    /// The synced eye comfort choices (M9); off until set.
+    pub fn eye_comfort(&self) -> Result<crate::display::EyeComfort> {
+        Ok(crate::display::EyeComfort::parse(
+            self.setting(crate::display::EYE_COMFORT_KEY)?.as_deref(),
+        ))
+    }
+
+    /// Stores the eye comfort choices in the synced settings, so they
+    /// follow the person to their other devices.
+    pub fn set_eye_comfort(&self, comfort: &crate::display::EyeComfort) -> Result<()> {
+        self.set_setting(crate::display::EYE_COMFORT_KEY, &comfort.to_json())
+    }
+
     /// Records where this device is (SYN-11): the item open now and the
     /// page in a notebook. Apps call it when an item or page opens.
     pub fn set_position(&self, path: &str, page_id: Option<&str>) -> Result<()> {

@@ -202,6 +202,12 @@ fn two_and_three_devices_sync_live() {
     a.lib.create_note("Biology", "Cells").unwrap();
     let book = a.lib.create_notebook_in("Biology", "Sketches").unwrap();
     a.lib.set_setting("theme", "\"dark\"").unwrap();
+    let comfort = inkstead_core::display::EyeComfort {
+        on: true,
+        strength: 0.6,
+        ..Default::default()
+    };
+    a.lib.set_eye_comfort(&comfort).unwrap();
     let code = a.lib.recovery_code().unwrap();
     assert_eq!(code.len(), 59);
 
@@ -218,6 +224,7 @@ fn two_and_three_devices_sync_live() {
     wait_until("the setting on B", 5_000, || {
         b.lib.setting("theme").unwrap().as_deref() == Some("\"dark\"")
     });
+    assert_eq!(b.lib.eye_comfort().unwrap(), comfort);
     wait_until("both devices listed", 10_000, || a.lib.devices().len() == 2);
     let names: Vec<String> = a.lib.devices().into_iter().map(|d| d.name).collect();
     assert!(names.contains(&"Galaxy Tab".to_owned()), "{names:?}");

@@ -18,7 +18,7 @@
     },
     "outline": {
       "$type": "color",
-      "$value": "#8c8c8c",
+      "$value": "#000000",
       "$description": "Hairline dividers between list rows and around cards. Decorative only, never the only edge of a control."
     },
     "outline-strong": {
@@ -33,7 +33,7 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#4a4a4a",
+      "$value": "#000000",
       "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
     },
     "accent": {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { DisplaySettings } from '../common/DisplaySettings';
 import { LibraryItem } from 'libinkstead_ohos.so';
 import { edges } from '../common/Format';
 import { IconPaths } from '../design/IconPaths';
@@ -220,7 +221,8 @@ export struct UndoBar {
     .margin({ bottom: Spacing.s6 })
     .borderRadius(Radius.l)
     .backgroundColor(this.c().onSurface)
-    .transition(TransitionEffect.OPACITY.animation({ duration: Motion.short }))
+    // No fade in e-ink mode (M9): each frame would be a panel refresh.
+    .transition(TransitionEffect.OPACITY.animation({ duration: DisplaySettings.eink() ? 0 : Motion.short }))
   }
 
   private c(): ThemeColors {

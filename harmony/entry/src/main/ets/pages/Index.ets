@@ -5,6 +5,7 @@ import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { Handoff, LibraryItem, Workspace } from 'libinkstead_ohos.so';
 import { AppSettings } from '../common/AppSettings';
+import { DisplaySettings } from '../common/DisplaySettings';
 import { Breakpoints, bumpLibrary } from '../common/Breakpoints';
 import { PhoneFrame } from '../components/PhoneFrame';
 import { ReadingFont } from '../design/ReadingFont';
@@ -53,6 +54,8 @@ const BACKUP_DELAY_MS = 3000;
 struct Index {
   @StorageProp('inkstead.breakpoint') breakpoint: string = Breakpoints.SM;
   @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  /** M9: the eye comfort overlay, '#AARRGGBB'. */
+  @StorageProp('inkstead.eyeTint') eyeTint: string = '#00000000';
   @StorageProp('inkstead.rtl') layoutRtl: boolean = false;
   @StorageProp('inkstead.languageEpoch') languageEpoch: number = 0;
   @StorageProp('inkstead.foregroundAt') @Watch('onForeground') foregroundAt: number = 0;
@@ -113,6 +116,10 @@ struct Index {
     // M9: the tabs come back, on the tab that was in front.
     this.workspace = loadWorkspace(appLibrary(getContext(this)));
     this.showWorkspace = this.workspace.tabs.length > 0;
+    // M9: offered once on a device the core recognises as e-ink (such as a MatePad Paper).
+    if (DisplaySettings.shouldOfferEink()) {
+      this.offerEink();
+    }
     if (this.intent.length > 0) {
       this.onIntent();
     } else {
@@ -121,6 +128,26 @@ struct Index {
         this.openItem(daily, -1);
       }
     }
+  }
+
+  private offerEink(): void {
+    const ink = inkColors(this.colorMode);
+    promptAction.showDialog({
+      title: $r('app.string.eink_offer_title'),
+      message: $r('app.string.eink_offer_body'),
+      buttons: [
+        { text: $r('app.string.eink_offer_not_now'), color: ink.onSurface },
+        { text: $r('app.string.eink_offer_on'), color: ink.accent }
+      ]
+    }).then((result: promptAction.ShowDialogSuccessResponse) => {
+      if (result.index === 1) {
+        DisplaySettings.setEink(true);
+      } else {
+        DisplaySettings.setOffered();
+      }
+    }).catch(() => {
+      DisplaySettings.setOffered();
+    });
   }
 
   /** Carries out the intent the ability left in AppStorage, then shows its note or place. */
@@ -164,6 +191,8 @@ struct Index {
   onForeground(): void {
     this.scheduleReindex();
     this.scheduleBackup();
+    // M9: the time may have passed an edge of the eye comfort schedule.
+    DisplaySettings.refreshTint();
   }
 
   checkPairing(): void {
@@ -300,6 +329,17 @@ struct Index {
           }
         })
       }
+
+      // M9: the eye comfort tint over the app; every touch goes through to what is below.
+      Column()
+        .width('100%')
+        .height('100%')
+        .position({ x: 0, y: 0 })
+        .backgroundColor(this.eyeTint)
+        .hitTestBehavior(HitTestMode.None)
+        .accessibilityLevel('no')
+        .visibility(this.eyeTint.startsWith('#00') ? Visibility.None : Visibility.Visible)
+        .id('eyeComfortTint')
     }
     .width('100%')
     .height('100%')

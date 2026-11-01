@@ -170,7 +170,15 @@ panel is read-only.
   Android tablet emulator (Android also opens a tab in a window of its own next to the app); HarmonyOS builds and
   passes its tests but has not run on a device. Still to do: a second Inkstead window on iPad and HarmonyOS (one
   library opens once per app process), dragging an image out of a note, and checking drag and drop with a real pen.
-- [ ] Custom toolbar, eye comfort mode, e-ink mode
+- [x] Custom toolbar, eye comfort mode, e-ink mode. On all three platforms: each device picks its own tools, their
+  order (drag) and the toolbar's place (top, left, right or floating), with "More tools" always there and a way back
+  to the default; eye comfort lays a warm tint with less blue light over the app, with a strength and an optional
+  schedule, and follows the person through sync; e-ink mode switches to a black and white theme, stops animations,
+  draws no shadows and makes tap targets larger (56 pt). The rules and the formats are the core's (`display`).
+  Android offers e-ink mode once on devices it recognises (Onyx Boox, reMarkable, Kobo, Supernote and the like),
+  HarmonyOS on a MatePad Paper. Clicked through on an iPad simulator and the Android tablet emulator; HarmonyOS
+  builds and passes its tests but has not run on a device, and no real e-ink device has been tried. Sheets and
+  dialogs on Android and HarmonyOS are not tinted.
 - [ ] Folder colors, covers, pinned notes
 - [x] Local graph of the current note's links. A Graph tab in the note's info panel on iPad, Android and
   HarmonyOS: the note with what it links to and what links to it, one to three links deep, with tag, folder and

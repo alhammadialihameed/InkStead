@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Eye comfort, the custom toolbar and e-ink mode (M9). -->
+<resources>
+    <string name="display_eye_comfort">Eye comfort</string>
+    <string name="display_schedule">On a schedule</string>
+    <string name="display_from">From</string>
+    <string name="display_to">To</string>
+    <string name="display_strength">Strength</string>
+    <string name="display_eye_comfort_hint">A warm tint over the app with less blue light, easier on the eyes in the evening. Follows you to your other devices when sync is on.</string>
+    <string name="display_this_device">This device</string>
+    <string name="display_toolbar">Toolbar</string>
+    <string name="display_eink">E-ink mode</string>
+    <string name="display_eink_hint">No animations, black on white and larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only.</string>
+    <string name="display_top">Top</string>
+    <string name="display_left">Left</string>
+    <string name="display_right">Right</string>
+    <string name="display_floating">Floating</string>
+    <string name="display_customize_toolbar">Customize toolbar</string>
+    <string name="display_done">Done</string>
+    <string name="display_position">Position</string>
+    <string name="display_on_toolbar">On the toolbar</string>
+    <string name="display_add_tool">Add a tool</string>
+    <string name="display_drag">Drag %1$s</string>
+    <string name="display_remove">Remove %1$s</string>
+    <string name="display_reset_toolbar">Back to the default toolbar</string>
+    <string name="display_toolbar_hint">Drag a tool by its handle to change the order. The toolbar is kept on this device only.</string>
+    <string name="eink_offer_title">This looks like an e-ink device</string>
+    <string name="eink_offer_body">Turn on e-ink mode for no animations, black on white and larger buttons? You can change it later in Settings.</string>
+    <string name="eink_offer_on">Turn on</string>
+    <string name="eink_offer_not_now">Not now</string>
+</resources>

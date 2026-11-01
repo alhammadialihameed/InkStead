@@ -67,12 +67,15 @@ final class AppSettings {
     private static let themeKey = "ui.theme"
     private static let languageKey = "ui.language"
     private static let darkPagesKey = "ui.darkPages"
+    private static let eyeComfortKey = "ui.eyeComfort"
 
     private let defaults: UserDefaults
     private(set) var theme: AppTheme
     private(set) var language: AppLanguage
     /// Pages turn dark with the dark theme. Off: pages stay white.
     private(set) var darkPages: Bool
+    /// Eye comfort (M9): a warm tint with less blue light, maybe on a schedule.
+    private(set) var eyeComfort: EyeComfortValue
 
     /// The open library's synced settings, while one is attached.
     @ObservationIgnored private weak var synced: SyncBackend?
@@ -84,6 +87,7 @@ final class AppSettings {
         // which the UI tests use for the Arabic screenshots.
         language = AppLanguage(rawValue: defaults.string(forKey: Self.languageKey) ?? "") ?? .system
         darkPages = defaults.object(forKey: Self.darkPagesKey) as? Bool ?? false
+        eyeComfort = DisplayRules.parseEyeComfort(defaults.string(forKey: Self.eyeComfortKey))
     }
 
     func setTheme(_ theme: AppTheme) {
@@ -99,6 +103,17 @@ final class AppSettings {
     func setDarkPages(_ on: Bool) {
         applyDarkPages(on)
         push(SyncedSetting.darkPages, SyncedSetting.encode(on))
+    }
+
+    func setEyeComfort(_ value: EyeComfortValue) {
+        applyEyeComfort(value)
+        push(SyncedSetting.eyeComfort, DisplayRules.eyeComfortJSON(value))
+    }
+
+    private func applyEyeComfort(_ value: EyeComfortValue) {
+        eyeComfort = value
+        defaults.set(DisplayRules.eyeComfortJSON(value), forKey: Self.eyeComfortKey)
+        Task { @MainActor in EyeComfortOverlay.shared.refresh() }
     }
 
     private func applyTheme(_ theme: AppTheme) {
@@ -131,6 +146,9 @@ final class AppSettings {
         if backend.setting(SyncedSetting.theme) == nil { push(SyncedSetting.theme, SyncedSetting.encode(theme.rawValue)) }
         if backend.setting(SyncedSetting.language) == nil { push(SyncedSetting.language, SyncedSetting.encode(language.rawValue)) }
         if backend.setting(SyncedSetting.darkPages) == nil { push(SyncedSetting.darkPages, SyncedSetting.encode(darkPages)) }
+        if backend.setting(SyncedSetting.eyeComfort) == nil, eyeComfort != EyeComfortValue() {
+            push(SyncedSetting.eyeComfort, DisplayRules.eyeComfortJSON(eyeComfort))
+        }
     }
 
     func detach() {
@@ -149,6 +167,10 @@ final class AppSettings {
         }
         if let value = SyncedSetting.bool(synced.setting(SyncedSetting.darkPages)), value != darkPages {
             applyDarkPages(value)
+        }
+        if let json = synced.setting(SyncedSetting.eyeComfort) {
+            let value = DisplayRules.parseEyeComfort(json)
+            if value != eyeComfort { applyEyeComfort(value) }
         }
     }
 
@@ -192,6 +214,8 @@ enum SyncedSetting {
     static let language = "language"
     /// true or false.
     static let darkPages = "darkPages"
+    /// The core's eye comfort JSON (M9).
+    static let eyeComfort = DisplayRules.eyeComfortKey
 
     static func encode(_ value: String) -> String {
         guard let data = try? JSONEncoder().encode(value) else { return "\"\"" }

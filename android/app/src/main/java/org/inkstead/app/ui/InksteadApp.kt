@@ -286,7 +286,7 @@ private fun AppFrameBody(
     val syncOn = repository.syncStatus.isOn
     LaunchedEffect(repository.settingsRevision, syncOn) {
         if (!syncOn) return@LaunchedEffect
-        val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE)
+        val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY)
         val values = withContext(Dispatchers.IO) { keys.associateWith { repository.setting(it) } }
         settings.applySynced { values[it] }
     }

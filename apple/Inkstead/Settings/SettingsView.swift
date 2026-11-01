@@ -65,10 +65,37 @@ struct SettingsView: View {
                         Label("Dark pages in dark mode", systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("settings.darkPages")
+                    NavigationLink {
+                        EyeComfortSettingsView()
+                    } label: {
+                        HStack {
+                            Label { Text(display: "Eye comfort") } icon: { Image(systemName: "sun.haze") }
+                            Spacer()
+                            Text(verbatim: settings.eyeComfort.on ? DL.tr("On") : DL.tr("Off"))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.eyeComfort")
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("Theme, language and dark pages follow you to your other devices when sync is on.")
+                    Text(display: "Theme, language, dark pages and eye comfort follow you to your other devices when sync is on.")
+                }
+                Section {
+                    NavigationLink {
+                        ToolbarCustomizeView()
+                    } label: {
+                        Label { Text(display: "Toolbar") } icon: { Image(systemName: "slider.horizontal.3") }
+                    }
+                    .accessibilityIdentifier("settings.toolbar")
+                    Toggle(isOn: Binding(get: { DisplaySettings.shared.eink }, set: { DisplaySettings.shared.setEink($0) })) {
+                        Label { Text(display: "E-ink mode") } icon: { Image(systemName: "circle.righthalf.filled") }
+                    }
+                    .accessibilityIdentifier("settings.eink")
+                } header: {
+                    Text(display: "This device")
+                } footer: {
+                    Text(display: "E-ink mode turns off animations and shows black on white with larger buttons, for e-paper screens. The toolbar and e-ink mode are kept on this device only.")
                 }
                 Section {
                     NavigationLink(value: SettingsPage.sync) {

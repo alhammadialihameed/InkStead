@@ -205,6 +205,9 @@ struct NotebookEditorView: View {
         }
     }
 
+    /// Where this device keeps the toolbar (M9).
+    private var placement: ToolbarPlacement { DisplaySettings.shared.toolbar.placement }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model)
@@ -217,6 +220,16 @@ struct NotebookEditorView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
             EditorAudioOverlay(model: model, isCompact: isCompact)
+            // M9: the toolbar docked at the top or on a side.
+            if !model.isReadOnly, !isCompact, placement != .floating {
+                ToolTray(model: model, placement: placement)
+                    .padding(placement == .top ? .top : placement == .left ? .leading : .trailing, Tokens.Spacing.s3)
+                    .padding(.vertical, placement.isVertical ? Tokens.Spacing.s3 : 0)
+                    .frame(
+                        maxWidth: .infinity, maxHeight: .infinity,
+                        alignment: placement == .top ? .top : placement == .left ? .leading : .trailing
+                    )
+            }
             if model.isPlanner {
                 PlannerTodayButton(model: model)
                     .padding(Tokens.Spacing.s3)
@@ -253,8 +266,10 @@ struct NotebookEditorView: View {
                     ReadModeBar(model: model)
                 } else if isCompact {
                     PhoneToolBar(model: model)
-                } else {
+                } else if placement == .floating {
                     ToolTray(model: model)
+                } else if placement.isVertical, model.hasRailOptions {
+                    ToolOptionsBar(model: model)
                 }
             }
             .padding(.bottom, Tokens.Spacing.s4)

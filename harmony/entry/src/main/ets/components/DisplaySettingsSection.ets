@@ -1,0 +1,346 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { EyeComfort, ToolbarLayout } from 'libinkstead_ohos.so';
+import { AppSettings } from '../common/AppSettings';
+import { DisplaySettings, TOOLBAR_OFFER } from '../common/DisplaySettings';
+import { DEFAULT_COLOR_MODE, inkColors } from '../design/Theme';
+import { FontWeights, Radius, Size, Spacing, ThemeColors, TypeSize } from '../design/Tokens';
+import { toolIcon, toolLabel } from '../editor/PenState';
+import { InkIcon } from './InkIcon';
+
+const POSITIONS: string[] = ['top', 'left', 'right', 'floating'];
+
+function positionLabel(p: string): Resource {
+  switch (p) {
+    case 'top':
+      return $r('app.string.display_top');
+    case 'left':
+      return $r('app.string.display_left');
+    case 'right':
+      return $r('app.string.display_right');
+    default:
+      return $r('app.string.display_floating');
+  }
+}
+
+function label(tool: string): Resource {
+  return tool === 'more' ? $r('app.string.display_more_tools') : toolLabel(tool);
+}
+
+function clock(minute: number): string {
+  const h = Math.floor(minute / 60);
+  const m = minute % 60;
+  return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`;
+}
+
+/** Settings › Eye comfort, toolbar and e-ink mode (M9). */
+@Component
+export struct DisplaySettingsSection {
+  @StorageProp('inkstead.colorMode') colorMode: number = DEFAULT_COLOR_MODE;
+  @StorageProp('inkstead.toolbar') toolbarJson: string = '';
+  @StorageProp('inkstead.eink') eink: boolean = false;
+  @State comfort: EyeComfort = DisplaySettings.eyeComfort();
+  @State editing: boolean = false;
+
+  build() {
+    Column() {
+      this.groupTitle($r('app.string.display_eye_comfort'))
+      Column() {
+        this.switchRow($r('app.string.display_eye_comfort'), this.comfort.on, 'eyeComfortOn', (on: boolean) => {
+          this.update({
+            on: on, strength: this.comfort.strength, scheduled: this.comfort.scheduled,
+            fromMinute: this.comfort.fromMinute, toMinute: this.comfort.toMinute
+          });
+        })
+        if (this.comfort.on) {
+          Divider().color(this.c().outline)
+          Column({ space: Spacing.s1 }) {
+            Row() {
+              Text($r('app.string.display_strength'))
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurface)
+                .layoutWeight(1)
+              Text(`${Math.round(this.comfort.strength * 100)} %`)
+                .fontSize(TypeSize.body)
+                .fontColor(this.c().onSurfaceMuted)
+            }
+            .width('100%')
+            Slider({ value: this.comfort.strength * 100, min: 10, max: 100, step: 5 })
+              .width('100%')
+              .selectedColor(this.c().accent)
+              .accessibilityText($r('app.string.display_strength'))
+              .id('eyeComfortStrength')
+              .onChange((value: number, mode: SliderChangeMode) => {
+                if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) {
+                  this.update({
+                    on: true, strength: value / 100, scheduled: this.comfort.scheduled,
+                    fromMinute: this.comfort.fromMinute, toMinute: this.comfort.toMinute
+                  });
+                }
+              })
+          }
+          .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s2 })
+          Divider().color(this.c().outline)
+          this.switchRow($r('app.string.display_schedule'), this.comfort.scheduled, 'eyeComfortScheduled',
+            (on: boolean) => {
+              this.update({
+                on: true, strength: this.comfort.strength, scheduled: on,
+                fromMinute: this.comfort.fromMinute, toMinute: this.comfort.toMinute
+              });
+            })
+          if (this.comfort.scheduled) {
+            Divider().color(this.c().outline)
+            this.timeRow($r('app.string.display_from'), this.comfort.fromMinute, true)
+            Divider().color(this.c().outline)
+            this.timeRow($r('app.string.display_to'), this.comfort.toMinute, false)
+          }
+        }
+        this.hint($r('app.string.display_eye_comfort_hint'))
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+
+      this.groupTitle($r('app.string.display_this_device'))
+      Column() {
+        Row() {
+          Text($r('app.string.display_toolbar'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Text(positionLabel(this.layout().position))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurfaceMuted)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })
+        .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+        .id('settingsToolbar')
+        .onClick(() => {
+          this.editing = true;
+        })
+        Divider().color(this.c().outline)
+        this.switchRow($r('app.string.display_eink'), this.eink, 'einkMode', (on: boolean) => {
+          DisplaySettings.setEink(on);
+        })
+        this.hint($r('app.string.display_eink_hint'))
+      }
+      .width('100%')
+      .borderRadius(Radius.l)
+      .backgroundColor(this.c().surfaceRaised)
+      .bindSheet($$this.editing, this.toolbarEditor(), {
+        height: SheetSize.LARGE,
+        backgroundColor: this.c().surface,
+        title: { title: $r('app.string.display_customize_toolbar') }
+      })
+    }
+    .width('100%')
+  }
+
+  private layout(): ToolbarLayout {
+    return DisplaySettings.parseToolbar(this.toolbarJson);
+  }
+
+  private update(c: EyeComfort): void {
+    this.comfort = c;
+    DisplaySettings.setEyeComfort(c, AppSettings.syncedRemote());
+  }
+
+  @Builder
+  toolbarEditor() {
+    Column() {
+      Text($r('app.string.display_position'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding({ left: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+      Row({ space: 2 }) {
+        ForEach(POSITIONS, (p: string) => {
+          Text(positionLabel(p))
+            .fontSize(TypeSize.subhead)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.layout().position === p ? this.c().onAccentContainer : this.c().onSurface)
+            .textAlign(TextAlign.Center)
+            .layoutWeight(1)
+            .height(Size.hitTarget - 8)
+            .borderRadius(Radius.m)
+            .backgroundColor(this.layout().position === p ? this.c().accentContainer : Color.Transparent)
+            .id(`position-${p}`)
+            .onClick(() => DisplaySettings.setPosition(p))
+        }, (p: string) => p)
+      }
+      .width('100%')
+      .padding(2)
+      .borderRadius(Radius.m + 2)
+      .backgroundColor(this.c().surfaceSunken)
+      .margin({ left: Spacing.s4, right: Spacing.s4 })
+
+      Text($r('app.string.display_on_toolbar'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding({ left: Spacing.s4, top: Spacing.s4, bottom: Spacing.s2 })
+      List() {
+        ForEach(this.layout().tools, (tool: string, i: number) => {
+          ListItem() {
+            this.toolRow(tool, i)
+          }
+        }, (tool: string) => tool)
+          .onMove((from: number, to: number) => DisplaySettings.moveTool(from, to))
+      }
+      .width('100%')
+      .id('toolbarList')
+
+      Text($r('app.string.display_add_tool'))
+        .fontSize(TypeSize.footnote)
+        .fontColor(this.c().onSurfaceMuted)
+        .width('100%')
+        .padding({ left: Spacing.s4, top: Spacing.s4, bottom: Spacing.s2 })
+      ForEach(TOOLBAR_OFFER.available.filter((t: string) => this.layout().tools.indexOf(t) < 0), (tool: string) => {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: toolIcon(tool), color: this.c().onSurface })
+          Text(label(tool))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().onSurface)
+            .layoutWeight(1)
+          Text('+')
+            .fontSize(TypeSize.title)
+            .fontColor(this.c().accent)
+        }
+        .width('100%')
+        .height(Size.hitTarget + 8)
+        .padding({ left: Spacing.s4, right: Spacing.s4 })
+        .id(`toolbarAdd-${tool}`)
+        .onClick(() => DisplaySettings.addTool(tool))
+      }, (tool: string) => tool)
+
+      Text($r('app.string.display_reset_toolbar'))
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().danger)
+        .height(Size.hitTarget)
+        .margin({ left: Spacing.s4, top: Spacing.s3 })
+        .id('toolbarReset')
+        .onClick(() => DisplaySettings.resetToolbar())
+      this.hint($r('app.string.display_toolbar_hint'))
+    }
+    .width('100%')
+  }
+
+  @Builder
+  toolRow(tool: string, i: number) {
+    Row({ space: Spacing.s2 }) {
+      InkIcon({ path: toolIcon(tool), color: this.c().onSurface })
+      Text(label(tool))
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      // Buttons that do what the drag does, for screen readers.
+      Text('↑')
+        .fontSize(TypeSize.headline)
+        .fontColor(i > 0 ? this.c().onSurface : this.c().outline)
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText($r('app.string.display_move_up'))
+        .onClick(() => DisplaySettings.moveTool(i, i - 1))
+      Text('↓')
+        .fontSize(TypeSize.headline)
+        .fontColor(i < this.layout().tools.length - 1 ? this.c().onSurface : this.c().outline)
+        .width(Size.hitTarget)
+        .height(Size.hitTarget)
+        .textAlign(TextAlign.Center)
+        .accessibilityText($r('app.string.display_move_down'))
+        .onClick(() => DisplaySettings.moveTool(i, i + 1))
+      if (TOOLBAR_OFFER.required.indexOf(tool) < 0) {
+        Text('×')
+          .fontSize(TypeSize.title)
+          .fontColor(this.c().onSurface)
+          .width(Size.hitTarget)
+          .height(Size.hitTarget)
+          .textAlign(TextAlign.Center)
+          .accessibilityText($r('app.string.display_remove'))
+          .id(`toolbarRemove-${tool}`)
+          .onClick(() => DisplaySettings.removeTool(tool))
+      } else {
+        Blank().width(Size.hitTarget)
+      }
+    }
+    .width('100%')
+    .height(Size.hitTarget + 8)
+    .padding({ left: Spacing.s4, right: Spacing.s2 })
+    .backgroundColor(this.c().surfaceRaised)
+    .id(`toolbarTool-${tool}`)
+  }
+
+  @Builder
+  timeRow(title: Resource, minute: number, from: boolean) {
+    Row() {
+      Text(title)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Text(clock(minute))
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurfaceMuted)
+    }
+    .width('100%')
+    .constraintSize({ minHeight: Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s3, bottom: Spacing.s3 })
+    .id(from ? 'eyeComfortFrom' : 'eyeComfortTo')
+    .onClick(() => {
+      const selected = new Date();
+      selected.setHours(Math.floor(minute / 60), minute % 60, 0, 0);
+      TimePickerDialog.show({
+        selected: selected,
+        useMilitaryTime: true,
+        onAccept: (value: TimePickerResult) => {
+          const m = (value.hour ?? 0) * 60 + (value.minute ?? 0);
+          const c = this.comfort;
+          this.update({
+            on: c.on, strength: c.strength, scheduled: c.scheduled,
+            fromMinute: from ? m : c.fromMinute, toMinute: from ? c.toMinute : m
+          });
+        }
+      });
+    })
+  }
+
+  @Builder
+  switchRow(title: Resource, on: boolean, id: string, onChange: (on: boolean) => void) {
+    Row() {
+      Text(title)
+        .fontSize(TypeSize.body)
+        .fontColor(this.c().onSurface)
+        .layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: on })
+        .selectedColor(this.c().accent)
+        .id(id)
+        .onChange((value: boolean) => onChange(value))
+    }
+    .width('100%')
+    .constraintSize({ minHeight: this.eink ? Size.hitTargetEink : Size.hitTarget })
+    .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  groupTitle(title: Resource) {
+    Text(title)
+      .fontSize(TypeSize.footnote)
+      .fontWeight(FontWeights.caption)
+      .fontColor(this.c().onSurfaceMuted)
+      .padding({ left: Spacing.s4, top: Spacing.s6, bottom: Spacing.s2 })
+  }
+
+  @Builder
+  hint(text: Resource) {
+    Text(text)
+      .fontSize(TypeSize.footnote)
+      .fontColor(this.c().onSurfaceMuted)
+      .width('100%')
+      .padding({ left: Spacing.s4, right: Spacing.s4, top: Spacing.s2, bottom: Spacing.s3 })
+  }
+
+  private c(): ThemeColors {
+    return inkColors(this.colorMode);
+  }
+}
