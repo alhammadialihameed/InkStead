@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: the local graph of a note (MD-22). -->
+<resources>
+    <string name="graph">Graph</string>
+    <string name="graph_info_tab">Info</string>
+    <string name="graph_depth">Depth</string>
+    <string name="graph_filter">Filter graph</string>
+    <string name="graph_show_missing">Notes that don\'t exist yet</string>
+    <string name="graph_folders">Folders</string>
+    <string name="graph_top_level">Top level</string>
+    <string name="graph_clear_filters">Clear filters</string>
+    <string name="graph_fit">Fit graph</string>
+    <string name="graph_full_screen">Full screen</string>
+    <string name="graph_no_links">No links yet</string>
+    <string name="graph_missing">Doesn\'t exist yet</string>
+    <string name="graph_locked">Locked</string>
+    <string name="graph_open">Open</string>
+    <string name="graph_create_note">Create note</string>
+    <plurals name="graph_links">
+        <item quantity="one">%d link</item>
+        <item quantity="other">%d links</item>
+    </plurals>
+    <plurals name="graph_hidden">
+        <item quantity="one">%d more not shown</item>
+        <item quantity="other">%d more not shown</item>
+    </plurals>
+</resources>

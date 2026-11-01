@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- M9: the local graph of a note (MD-22). -->
+<resources>
+    <string name="graph">المخطط</string>
+    <string name="graph_info_tab">معلومات</string>
+    <string name="graph_depth">العمق</string>
+    <string name="graph_filter">تصفية المخطط</string>
+    <string name="graph_show_missing">ملاحظات غير موجودة بعد</string>
+    <string name="graph_folders">المجلدات</string>
+    <string name="graph_top_level">المستوى الأعلى</string>
+    <string name="graph_clear_filters">مسح عوامل التصفية</string>
+    <string name="graph_fit">ملاءمة المخطط</string>
+    <string name="graph_full_screen">ملء الشاشة</string>
+    <string name="graph_no_links">لا توجد روابط بعد</string>
+    <string name="graph_missing">غير موجودة بعد</string>
+    <string name="graph_locked">مقفلة</string>
+    <string name="graph_open">فتح</string>
+    <string name="graph_create_note">إنشاء ملاحظة</string>
+    <plurals name="graph_links">
+        <item quantity="zero">لا روابط</item>
+        <item quantity="one">رابط واحد</item>
+        <item quantity="two">رابطان</item>
+        <item quantity="few">%d روابط</item>
+        <item quantity="many">%d رابطًا</item>
+        <item quantity="other">%d رابط</item>
+    </plurals>
+    <plurals name="graph_hidden">
+        <item quantity="zero">لا شيء مخفي</item>
+        <item quantity="one">عنصر آخر غير معروض</item>
+        <item quantity="two">عنصران آخران غير معروضين</item>
+        <item quantity="few">%d عناصر أخرى غير معروضة</item>
+        <item quantity="many">%d عنصرًا آخر غير معروض</item>
+        <item quantity="other">%d عنصر آخر غير معروض</item>
+    </plurals>
+</resources>
