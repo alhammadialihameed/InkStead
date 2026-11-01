@@ -64,6 +64,9 @@ pub struct LibraryItem {
     pub cover: Option<String>,
     /// M9: pinned to the top of its folder and to the home screen.
     pub pinned: bool,
+    /// M9: a locked notebook (PAG-25), encrypted too. Ask
+    /// `notebook_access` before opening it.
+    pub locked: bool,
 }
 
 impl From<core::LibraryItem> for LibraryItem {
@@ -83,6 +86,7 @@ impl From<core::LibraryItem> for LibraryItem {
             symbol: i.symbol,
             cover: i.cover,
             pinned: i.pinned,
+            locked: i.locked,
         }
     }
 }

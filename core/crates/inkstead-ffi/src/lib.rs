@@ -8,6 +8,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
+mod applock;
 mod audio;
 mod backup;
 mod canvas;

@@ -19,6 +19,7 @@
 use std::sync::{Arc, Mutex, Weak};
 
 mod ai;
+mod applock;
 mod audio;
 mod backup;
 mod canvas;
@@ -48,6 +49,7 @@ mod transport;
 mod workspace;
 
 pub use ai::*;
+pub use applock::*;
 pub use audio::*;
 pub use canvas::*;
 pub use collab::*;

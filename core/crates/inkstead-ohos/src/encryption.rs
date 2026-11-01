@@ -29,6 +29,7 @@ pub struct EncryptionStatus {
     pub encrypted_notes: Vec<String>,
     pub encrypted_folders: Vec<String>,
     pub encrypted_notebooks: Vec<String>,
+    pub locked_notebooks: Vec<String>,
 }
 
 impl From<core::EncryptionStatus> for EncryptionStatus {
@@ -41,6 +42,7 @@ impl From<core::EncryptionStatus> for EncryptionStatus {
             encrypted_notes: s.encrypted_notes,
             encrypted_folders: s.encrypted_folders,
             encrypted_notebooks: s.encrypted_notebooks,
+            locked_notebooks: s.locked_notebooks,
         }
     }
 }
