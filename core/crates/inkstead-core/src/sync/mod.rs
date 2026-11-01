@@ -23,6 +23,7 @@ pub(crate) mod engine;
 pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
+pub(crate) mod memberlog;
 pub(crate) mod mesh;
 pub(crate) mod mount;
 pub(crate) mod pairing;

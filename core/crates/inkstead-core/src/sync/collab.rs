@@ -546,12 +546,12 @@ pub fn parse_invite_link(link: &str) -> Option<InviteLink> {
 }
 
 /// Roles by person, the next index and the head hash of a membership log.
-type Replayed = (BTreeMap<Vec<u8>, i32>, u64, Vec<u8>);
+pub(crate) type Replayed = (BTreeMap<Vec<u8>, i32>, u64, Vec<u8>);
 
 /// Replays the membership log (`docs/collaboration.md` 4): every entry
 /// signed by someone who could make it at that point. Returns the roles,
 /// the next index and the head hash.
-fn replay_membership(v: &Value) -> Result<Replayed> {
+pub(crate) fn replay_membership(v: &Value) -> Result<Replayed> {
     let bad = |what: &str| Error::Sync(format!("the membership log {what}"));
     let mut roles: BTreeMap<Vec<u8>, i32> = BTreeMap::new();
     let mut prev: Vec<u8> = Vec::new();
