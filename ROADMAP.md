@@ -165,7 +165,13 @@ panel is read-only.
 
 - [ ] Two notes side by side, tabs, picture-in-picture
 - [ ] Custom toolbar, eye comfort mode, e-ink mode
-- [ ] Folder colors, covers, pinned notes
+- [ ] Folder colors, covers, pinned notes. A color and a symbol per folder, a cover per notebook (its first page,
+  twelve built-in covers or a picture) and pins for notes, notebooks, files and folders, kept as keys of the
+  library's manifest so they sync and leave the files alone ([library-format.md](docs/formats/library-format.md)).
+  Pinned items come first in their folder and have their own section on the library home and in the sidebar. On
+  iPad, Android and HarmonyOS; tested in the core on one device, with an encrypted notebook and between two devices
+  (a cloud folder and the LAN), on the iPad simulator (unit and UI tests) and the Android tablet emulator. HarmonyOS
+  builds and passes its hypium tests but hasn't run on a device.
 - [ ] Local graph of the current note's links
 - [ ] App lock and locked notebooks
 - [ ] Phone layouts on all three platforms; Mac through the iPad app
