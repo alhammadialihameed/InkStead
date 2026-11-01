@@ -15,6 +15,7 @@
 
 pub(crate) mod files;
 mod library;
+mod locked;
 #[cfg(test)]
 mod tests;
 
@@ -29,6 +30,7 @@ use age::secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 
 pub use self::library::EncryptionStatus;
+pub use self::locked::NotebookAccess;
 use crate::error::{Error, Result};
 use crate::sync::crypto;
 
@@ -98,6 +100,10 @@ pub(crate) struct Setting {
     /// Ids (`b-…`) of encrypted notebooks.
     #[serde(default)]
     pub notebooks: Vec<String>,
+    /// M9: ids of locked notebooks (PAG-25), all of them also in
+    /// `notebooks`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locked: Vec<String>,
 }
 
 fn default_auto_lock() -> u32 {
@@ -153,6 +159,11 @@ struct State {
     /// Sealed documents that changed while locked; their files are written
     /// at the next unlock.
     pending: HashSet<String>,
+    /// M9: ids of locked notebooks, from the synced setting.
+    locked_books: HashSet<String>,
+    /// M9: locked notebooks opened since the last lock, with when they
+    /// were last opened. Memory only.
+    grants: std::collections::HashMap<String, Instant>,
 }
 
 /// Keys and the sealed set; see the module notes.
@@ -261,8 +272,70 @@ impl Vault {
     }
 
     pub(crate) fn lock(&self) {
-        self.write().keys = None;
+        {
+            let mut state = self.write();
+            state.keys = None;
+            state.grants.clear();
+        }
         self.clear_mirror();
+    }
+
+    pub(crate) fn set_locked_books(&self, ids: HashSet<String>) {
+        let mut state = self.write();
+        state.grants.retain(|id, _| ids.contains(id));
+        state.locked_books = ids;
+    }
+
+    /// True for a locked notebook (PAG-25), whether or not it is open.
+    pub(crate) fn is_locked_book(&self, id: &str) -> bool {
+        self.read().locked_books.contains(id)
+    }
+
+    /// True for a locked notebook that may not open now: the library is
+    /// locked, or the notebook was not opened with the face, finger or
+    /// passcode since the last lock.
+    pub(crate) fn book_closed(&self, id: &str) -> bool {
+        let state = self.read();
+        state.locked_books.contains(id) && (state.keys.is_none() || !state.grants.contains_key(id))
+    }
+
+    /// Lets a locked notebook open until it locks again. Only while
+    /// unlocked.
+    pub(crate) fn grant(&self, id: &str) -> Result<()> {
+        let mut state = self.write();
+        if state.keys.is_none() {
+            return Err(Error::Locked);
+        }
+        state.grants.insert(id.to_owned(), Instant::now());
+        Ok(())
+    }
+
+    /// Notes that a granted notebook was opened again.
+    pub(crate) fn touch_grant(&self, id: &str) {
+        if let Some(at) = self.write().grants.get_mut(id) {
+            *at = Instant::now();
+        }
+    }
+
+    /// The granted notebooks with the time since each was last opened.
+    pub(crate) fn grants(&self) -> Vec<(String, Duration)> {
+        self.read()
+            .grants
+            .iter()
+            .map(|(id, at)| (id.clone(), at.elapsed()))
+            .collect()
+    }
+
+    /// Makes every grant look `by` older, for tests of the auto-lock.
+    #[cfg(test)]
+    pub(crate) fn backdate_grants(&self, by: Duration) {
+        for at in self.write().grants.values_mut() {
+            *at = at.checked_sub(by).unwrap_or(*at);
+        }
+    }
+
+    pub(crate) fn revoke(&self, id: &str) {
+        self.write().grants.remove(id);
     }
 
     /// The identity as text, for the system keystore; only while unlocked.

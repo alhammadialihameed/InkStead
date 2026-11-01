@@ -226,6 +226,7 @@ impl Row {
             symbol: None,
             cover: None,
             pinned: false,
+            locked: false,
         }
     }
 }

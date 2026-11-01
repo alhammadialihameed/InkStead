@@ -40,14 +40,17 @@ pub struct EncryptionStatus {
     pub encrypted_folders: Vec<String>,
     /// Item paths of the encrypted notebooks.
     pub encrypted_notebooks: Vec<String>,
+    /// M9: item paths of the locked notebooks (PAG-25), also listed in
+    /// `encrypted_notebooks`.
+    pub locked_notebooks: Vec<String>,
 }
 
 impl Library {
-    fn encryption_setting(&self) -> Result<Option<Setting>> {
+    pub(super) fn encryption_setting(&self) -> Result<Option<Setting>> {
         Ok(self.setting(SETTING)?.as_deref().and_then(Setting::parse))
     }
 
-    fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
+    pub(super) fn save_encryption_setting(&self, setting: &Setting) -> Result<()> {
         self.set_setting(SETTING, &setting.to_json())?;
         self.write_key_files(setting)
     }
@@ -85,6 +88,12 @@ impl Library {
             setting
                 .as_ref()
                 .map(|s| s.notebooks.iter().cloned().collect())
+                .unwrap_or_default(),
+        );
+        vault.set_locked_books(
+            setting
+                .as_ref()
+                .map(|s| s.locked.iter().cloned().collect())
                 .unwrap_or_default(),
         );
         self.refresh_sealed_notebooks(&self.tree());
@@ -139,6 +148,7 @@ impl Library {
             .map(|(_, p)| p.clone())
             .collect();
         notebooks.sort();
+        let locked = self.locked_notebook_paths(false);
         Ok(EncryptionStatus {
             set_up: setting.is_some(),
             unlocked: self.log().vault().is_unlocked(),
@@ -149,6 +159,7 @@ impl Library {
             encrypted_notes: notes,
             encrypted_folders: folders,
             encrypted_notebooks: notebooks,
+            locked_notebooks: locked,
         })
     }
 
@@ -178,6 +189,7 @@ impl Library {
             auto_lock_minutes: DEFAULT_AUTO_LOCK,
             folders: Vec::new(),
             notebooks: Vec::new(),
+            locked: Vec::new(),
         };
         self.save_encryption_setting(&setting)?;
         self.log().vault().unlock(identity)?;
@@ -185,7 +197,7 @@ impl Library {
         Ok(code)
     }
 
-    fn require_setting(&self) -> Result<Setting> {
+    pub(super) fn require_setting(&self) -> Result<Setting> {
         self.encryption_setting()?
             .ok_or_else(|| Error::InvalidArgument("encryption is not set up".into()))
     }
@@ -373,11 +385,13 @@ impl Library {
         };
         if due {
             self.lock_encryption()?;
+        } else {
+            self.expire_notebook_grants(in_background, minutes)?;
         }
         Ok(due)
     }
 
-    fn notify_encryption(&self) {
+    pub(super) fn notify_encryption(&self) {
         self.notify(ChangeKind::Settings, Some(SETTING.to_owned()));
     }
 
@@ -495,6 +509,9 @@ impl Library {
             ItemKind::Note if is_encrypted_path(&rel) => self.decrypt_note_locked(&rel)?,
             ItemKind::Note => rel,
             ItemKind::Notebook => {
+                if item.locked && self.notebook_closed(&item) {
+                    return Err(Error::Locked);
+                }
                 if item.encrypted {
                     self.switch_notebook(&rel, false)?;
                 }
@@ -511,8 +528,15 @@ impl Library {
                 for note in notes {
                     self.decrypt_note_locked(&note)?;
                 }
+                // A locked notebook keeps its own lock (and so its
+                // encryption) until it is removed on its own.
                 for book in self.notebooks_within(&rel, true) {
-                    self.switch_notebook(&book, false)?;
+                    let locked = self
+                        .notebook_id_at(&book)
+                        .is_some_and(|nb| self.log().vault().is_locked_book(&nb));
+                    if !locked {
+                        self.switch_notebook(&book, false)?;
+                    }
                 }
                 if let Some(id) = self.id_locked(&rel) {
                     let mut setting = self.require_setting()?;
@@ -767,6 +791,10 @@ impl Library {
         setting.notebooks.retain(|n| *n != nb);
         if encrypt {
             setting.notebooks.push(nb.clone());
+        } else if setting.locked.contains(&nb) {
+            // A notebook without encryption can't stay locked.
+            setting.locked.retain(|n| *n != nb);
+            vault.set_locked_books(setting.locked.iter().cloned().collect());
         }
         let mut ids = vault.notebooks();
         if encrypt {

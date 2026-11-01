@@ -14,7 +14,7 @@ mod layout;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 use crate::error::Result;
 use crate::index::{Index, Row, link_key};
@@ -84,7 +84,8 @@ pub struct GraphNode {
     pub depth: u32,
     /// An encrypted note.
     pub encrypted: bool,
-    /// An encrypted note while the library is locked: its links are not
+    /// An encrypted note while the library is locked, or a locked notebook
+    /// (M9) that may not open now: its links are not
     /// known.
     pub locked: bool,
     /// Edges at this node, for its size.
@@ -183,6 +184,8 @@ struct Walk<'a> {
     root: &'a std::path::Path,
     vault: &'a crate::vault::Vault,
     unlocked: bool,
+    /// M9: paths of locked notebooks that may not open now.
+    closed_books: HashSet<String>,
     found: Vec<Found>,
     by_key: HashMap<String, usize>,
     /// Directed: linking item, target.
@@ -201,8 +204,14 @@ impl Walk<'_> {
             return Ok(None);
         }
         let tags = self.index.tags_of(&row.path)?;
-        self.found
-            .push(Found::existing(row, depth, !self.unlocked, tags));
+        let mut found = Found::existing(row, depth, !self.unlocked, tags);
+        if self.closed_books.contains(&row.path) {
+            // A locked notebook shows its name only, like a locked note.
+            found.encrypted = true;
+            found.locked = true;
+            found.tags.clear();
+        }
+        self.found.push(found);
         self.by_key.insert(row.path.clone(), self.found.len() - 1);
         Ok(Some(self.found.len() - 1))
     }
@@ -305,6 +314,7 @@ pub(crate) fn local_graph(lib: &Library, path: &str, options: &GraphOptions) -> 
     let depth = options.depth.clamp(1, MAX_DEPTH);
     let vault = lib.log().vault();
     let unlocked = vault.is_unlocked();
+    let closed_books: HashSet<String> = lib.locked_notebook_paths(true).into_iter().collect();
     let (found, edges, scan_truncated) = lib.with_index(|index| {
         let (index, resolver) = index.with_resolver()?;
         let row = index.row(&rel)?.unwrap_or_else(|| Row::of(&item));
@@ -314,6 +324,7 @@ pub(crate) fn local_graph(lib: &Library, path: &str, options: &GraphOptions) -> 
             root: lib.root(),
             vault,
             unlocked,
+            closed_books,
             found: Vec::new(),
             by_key: HashMap::new(),
             edges: BTreeSet::new(),
