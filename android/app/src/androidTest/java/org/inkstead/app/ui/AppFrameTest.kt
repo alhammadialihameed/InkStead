@@ -6,6 +6,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,9 +23,11 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -119,10 +124,53 @@ class AppFrameTest {
         compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
 
         compose.onNodeWithTag("bottomBar").assertIsDisplayed()
+        // Today is also the title of the Today screen, so look inside the bar.
         listOf("Today", "Notes", "Study", "Tasks", "Voice").forEach {
-            compose.onNodeWithText(it).assertIsDisplayed()
+            compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
         }
         compose.onNodeWithTag("library").assertIsDisplayed()
+    }
+
+    /** Phone layouts (M9): the editors' title bars leave the title room at phone width. */
+    private fun phone() = compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+
+    /** The editors pick their layout from the window, so these run on a phone emulator only. */
+    private fun assumePhoneWidth() {
+        val widthDp = InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.screenWidthDp
+        assumeTrue("needs a phone-width window", widthDp < 600)
+    }
+
+    private fun widthDp(tag: String): Float {
+        val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+        return node.boundsInRoot.width / compose.density.density
+    }
+
+    @Test
+    fun phoneNotebookTitleBarKeepsRoomForTheTitle() {
+        assumePhoneWidth()
+        phone()
+
+        create("Notebook", "Lecture notes on waves")
+        waitForTag("notebookEditor")
+        assertTrue("the title is squeezed", widthDp("notebookTitle") >= 100f)
+        // The bookmark and the microphone are in More on a phone.
+        assertTrue(compose.onAllNodesWithTag("bookmark").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("more").performClick()
+        compose.onNodeWithText("Bookmark this page").assertIsDisplayed()
+    }
+
+    @Test
+    fun phoneNoteTitleBarKeepsRoomForTheTitle() {
+        assumePhoneWidth()
+        phone()
+
+        create("Note", "Lecture notes on waves")
+        waitForTag("markdownEditor")
+        assertTrue("the title is squeezed", widthDp("noteTitle") >= 100f)
+        // Nothing to redo yet, and the outline is in the view menu.
+        assertTrue(compose.onAllNodesWithTag("noteRedo").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("viewMode").performClick()
+        compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
     }
 
     @Test

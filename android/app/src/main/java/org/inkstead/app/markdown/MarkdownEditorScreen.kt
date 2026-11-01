@@ -37,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -108,6 +109,7 @@ import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.PlaceholderScreen
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.iconFor
 import org.inkstead.app.ui.isolate
@@ -516,9 +518,11 @@ private fun NoteEditor(
             .then(shortcuts)
             .testTag("markdownEditor"),
     ) {
-        val wide = maxWidth >= 840.dp
+        val width = WidthClass.of(maxWidth)
+        val wide = width == WidthClass.Expanded
         Column(Modifier.fillMaxSize()) {
             NoteTitleBar(
+                compact = width.isCompact,
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
@@ -781,7 +785,12 @@ private fun NoteEditor(
             }
         }
         if (!wide && infoOpen && info != null) {
-            ModalBottomSheet(onDismissRequest = { infoOpen = false }, containerColor = ink.surfaceRaised) {
+            // Fully open, so the graph's 480dp fit on a phone (M9).
+            ModalBottomSheet(
+                onDismissRequest = { infoOpen = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = ink.surfaceRaised,
+            ) {
                 InfoTabs(infoTab) { infoTab = it }
                 if (infoTab == InfoTab.Graph) {
                     GraphPanel(
@@ -865,6 +874,7 @@ private fun rememberNoteInfo(
 
 @Composable
 private fun NoteTitleBar(
+    compact: Boolean,
     title: String,
     folder: String,
     view: NoteView,
@@ -883,17 +893,21 @@ private fun NoteTitleBar(
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var viewMenu by remember { mutableStateOf(false) }
+    // On a phone (M9) the outline is in the view menu, redo shows once there is something to
+    // redo and the buttons sit closer, so the title keeps some room.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .height(60.dp)
             .background(ink.surface)
-            .padding(horizontal = Spacing.s3),
+            .padding(horizontal = if (compact) Spacing.s1 else Spacing.s3),
     ) {
         BarButton(R.drawable.ic_back, R.string.editor_back, onClick = onBack, tag = "noteBack")
-        BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+        if (!compact) {
+            BarButton(R.drawable.ic_sidebar, R.string.outline, pressed = outlineOpen, onClick = onOutline, tag = "toggleOutline")
+        }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(
                 folderLabel(context, folder),
@@ -911,7 +925,9 @@ private fun NoteTitleBar(
             )
         }
         BarButton(R.drawable.ic_undo, R.string.undo, enabled = canUndo, onClick = onUndo, tag = "noteUndo")
-        BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
+        if (!compact || canRedo) {
+            BarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, onClick = onRedo, tag = "noteRedo")
+        }
         Box {
             BarButton(
                 when (view) {
@@ -937,6 +953,17 @@ private fun NoteTitleBar(
                             onView(mode)
                         },
                         modifier = Modifier.testTag("view-${mode.name}"),
+                    )
+                }
+                if (compact) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.outline)) },
+                        trailingIcon = { if (outlineOpen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        onClick = {
+                            viewMenu = false
+                            onOutline()
+                        },
+                        modifier = Modifier.testTag("toggleOutline"),
                     )
                 }
             }
