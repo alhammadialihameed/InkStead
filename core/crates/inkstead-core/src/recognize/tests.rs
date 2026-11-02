@@ -299,6 +299,43 @@ fn ink_engine_words_are_paired_with_stroke_groups() {
     );
 }
 
+/// "Math" on Android: ML Kit reads the strokes as ink, and the core turns
+/// its words into a formula.
+#[test]
+fn ink_engine_reads_a_formula_for_math() {
+    use crate::math::MathSettings;
+    use crate::math::recognize::recognize_math;
+
+    let page: Vec<Stroke> = [20.0, 70.0, 120.0]
+        .iter()
+        .flat_map(|x| word_at(*x, 100.0, 30.0, 0.0))
+        .collect();
+    let engine = InkEngine(vec!["2x+3", "=", "7"]);
+    let r = recognize_math(
+        &page,
+        None,
+        Some(&engine),
+        &RecognizeOptions::default(),
+        &MathSettings::default(),
+    )
+    .unwrap();
+    assert!(r.from_text);
+    assert_eq!(r.engine, "test-ink");
+    assert_eq!(r.candidates[0].latex, "2x+3=7");
+    assert_eq!(r.candidates[0].conf, 0.5);
+
+    // Nothing to read: no readings, so the sheet asks for the formula.
+    let r = recognize_math(
+        &[],
+        None,
+        Some(&engine),
+        &RecognizeOptions::default(),
+        &MathSettings::default(),
+    )
+    .unwrap();
+    assert!(r.candidates.is_empty());
+}
+
 #[test]
 fn lines_are_read_top_to_bottom() {
     let words = vec![

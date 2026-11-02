@@ -625,7 +625,12 @@ are hidden.
   recognized. A handwriting hit opens the notebook on its page with the matched words in yellow
   (`SearchMarks`, drawn as an overlay); an audio hit opens the recording two seconds before the
   word; PDF hits open the page; text hits the line.
-- Formulas: the lasso's More menu has Math, and Insert has Formula. The math sheet shows the
+- Formulas: the lasso's More menu has Math (Play build only), and Insert has Formula. Math hands
+  the selected strokes and the ML Kit reader to the core (`InkPage.recognizeMath`), which reads
+  them as text and turns the words into a formula, as Vision does on the iPad; the sheet shows the
+  best reading with up to two others and says the text recognizer read it. When nothing is read,
+  or the language model can't be downloaded, the sheet asks for the formula to be typed. The
+  F-Droid build has no recognizer, so Math stays hidden there. The math sheet shows the
   formula as the core's display text with its LaTeX, and Evaluate, Solve for x, Graph, Copy LaTeX
   and Insert as formula; decimal places and angles are set there and the decimal separator
   follows the language. Formula objects are drawn on the page as display text (`MathPainter`).
@@ -635,10 +640,10 @@ are hidden.
   pinch to zoom, tap a curve for its nearest point, zeros, extrema and crossings. The core samples;
   `GraphDrawing` draws the lines on the page and in the sheet.
 - Tests: `SourceSearchTest` (tabs, grouping, places, where hits open, the M2 fallback, search
-  marks, graph fields, pan and zoom, plot mapping, tick labels).
-- Not done yet: reading handwriting as a formula. The app has no text recognizer yet (ML Kit is
-  not in the build), so Math opens the sheet empty and says so; the formula goes under the
-  strokes. KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
+  marks, graph fields, pan and zoom, plot mapping, tick labels) and `MathReadingTest` (when Math
+  shows, what the sheet gets from reading a selection).
+- Not done yet: a math model on the device (ML Kit reads text, so fractions and exponents
+  written above the line come out as plain text to check). KaTeX in the sheet, live evaluation after `=`, back to handwriting, and two-finger pan
   inside a graph on the page (it pans in the graph sheet) are also not done.
 
 ## Summaries, questions and the AI log (M5, AUD-15 to AUD-17, AUD-20)

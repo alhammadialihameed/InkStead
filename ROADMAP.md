@@ -88,8 +88,8 @@ Comes early because everything after it has to fit the sync model.
   tested against a real model. There is no local model (llama.cpp) and no embedding model, so Q&A finds passages
   by keyword only.
 - [ ] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
-  text by the platform recognizer and turned into a formula; there is no math model on the device yet, and Android
-  can't read handwriting as a formula yet (its ML Kit recognizer is used only for "Recognize this page").
+  text by the platform recognizer (Vision on iPad, ML Kit in the Android Play build) and turned into a formula;
+  there is no math model on the device yet, and the F-Droid build can't read handwriting as a formula.
 
 HarmonyOS builds M5 and passes its tests, but hasn't run on a device: the phone and tablet emulator images are only
 offered in mainland China. It can't decode audio, so transcripts reach it only through sync, and its transcript
@@ -273,7 +273,7 @@ Code:
 - [x] Office import on Android and HarmonyOS
 - [x] OneNote `.one` and `.onepkg` import
 - [x] Second window on iPad and HarmonyOS
-- [ ] Math from handwriting on Android (Play build only)
+- [x] Math from handwriting on Android (Play build only)
 - [ ] Local model (llama.cpp) and embeddings for Q&A
 - [ ] Live transcript while recording, speaker labels
 - [ ] Audio decoding on HarmonyOS

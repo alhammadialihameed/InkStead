@@ -110,11 +110,18 @@ object MathPrefs {
 
 /** What the editor's menus do with formulas and graphs. */
 object MathActions {
-    /** "Math" on a selection of strokes; null without the M5 core or without strokes. */
+    /**
+     * "Math" on a selection of strokes; null without the M5 core, without strokes, or without a
+     * handwriting recognizer (the F-Droid build).
+     */
     fun mathForSelection(screen: CanvasScreenState, sel: Selection): (() -> Unit)? {
-        if (SearchMathBridge.math == null || sel.ids.isEmpty()) return null
+        if (!offersMath(SearchMathBridge.math, sel.ids)) return null
         return { screen.math = MathRequest.Strokes(sel.ids, sel.bounds.x, sel.bounds.bottom) }
     }
+
+    /** True when "Math" reads [strokeIds]: there are strokes and [math] can read handwriting. */
+    fun offersMath(math: MathSupport?, strokeIds: List<String>): Boolean =
+        math != null && math.canRecognize && strokeIds.isNotEmpty()
 
     /** Edit formula or Edit graph for one selected formula or graph object. */
     fun editForSelection(screen: CanvasScreenState, sel: Selection): Pair<Int, () -> Unit>? {
@@ -216,18 +223,21 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
     var reading by remember(request) { mutableStateOf(request is MathRequest.Strokes) }
     var recognition by remember(request) { mutableStateOf<MathRecognition?>(null) }
     var noReader by remember(request) { mutableStateOf(false) }
+    var readFailed by remember(request) { mutableStateOf(false) }
     var outcome by remember(request) { mutableStateOf<MathOutcome?>(null) }
 
     LaunchedEffect(request) {
         if (request !is MathRequest.Strokes) return@LaunchedEffect
         val page = screen.canvas.editor.pageHandle
-        val read = withContext(Dispatchers.IO) { runCatching { math.recognize(page, request.ids, settings) }.getOrNull() }
+        val read = withContext(Dispatchers.IO) { readSelection(math, page, request.ids, settings) }
         reading = false
-        if (read == null) {
-            noReader = true
-        } else {
-            recognition = read
-            read.candidates.firstOrNull()?.let { formula = it.latex }
+        when (read) {
+            MathReading.NoReader -> noReader = true
+            MathReading.Failed -> readFailed = true
+            is MathReading.Read -> {
+                recognition = read.recognition
+                formula = read.formula
+            }
         }
     }
 
@@ -253,10 +263,8 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             }
         }
         if (noReader) Text(stringResource(R.string.math_no_reader), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-        recognition?.let { r ->
-            if (r.candidates.isEmpty()) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-            else if (r.fromText) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-        }
+        if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         LeftToRight {
             OutlinedTextField(
                 value = formula,

@@ -82,10 +82,40 @@ interface MathSupport {
     fun parameters(exprs: List<String>, settings: MathSettings): List<String>
 
     /**
+     * True when [recognize] can read handwriting: the Play build, with ML Kit Digital Ink. The
+     * F-Droid build has no recognizer, so "Math" on a selection stays hidden there.
+     */
+    val canRecognize: Boolean
+
+    /**
      * Reads the strokes [ids] of [page] as a formula; null when this build has no text
-     * recognizer to read them with. Off the main thread.
+     * recognizer to read them with. Throws when the recognizer fails (no model, no network
+     * for the first download). Off the main thread; may block while a model downloads.
      */
     fun recognize(page: InkPageHandle, ids: List<String>, settings: MathSettings): MathRecognition?
+}
+
+/** What reading a selection gave the math sheet. */
+sealed interface MathReading {
+    /** This build has no handwriting recognizer: the formula is typed. */
+    data object NoReader : MathReading
+
+    /** The recognizer failed or read nothing: "Type it instead". */
+    data object Failed : MathReading
+
+    /** [formula] is the best reading, in the formula field to check. */
+    data class Read(val recognition: MathRecognition, val formula: String) : MathReading
+}
+
+/** Reads the strokes [ids] for the math sheet, like the iPad: no reading counts as failed. Off the main thread. */
+fun readSelection(math: MathSupport, page: InkPageHandle, ids: List<String>, settings: MathSettings): MathReading {
+    val read = try {
+        math.recognize(page, ids, settings) ?: return MathReading.NoReader
+    } catch (e: Exception) {
+        return MathReading.Failed
+    }
+    val best = read.candidates.firstOrNull() ?: return MathReading.Failed
+    return MathReading.Read(read, best.latex)
 }
 
 /** Loads the native search and math, like AudioBridge: null without the M5 bindings. */
