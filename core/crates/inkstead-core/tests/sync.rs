@@ -862,9 +862,14 @@ fn restoring_a_version_reaches_the_other_device() {
     let on_a = a.lib.note_versions(&item.path).unwrap();
     assert_eq!(on_a.len(), 3);
 
-    // B sees the same history, saved on another device.
+    // B sees the same history, saved on another device. The versions can
+    // arrive before the text: B must have draft two, or restoring draft one
+    // there changes nothing and A never hears of it.
     wait_until("the versions on B", 10_000, || {
         b.lib.note_versions(&item.path).unwrap().len() == 3
+    });
+    wait_until("draft two on B", 10_000, || {
+        b.read(&item.path).as_deref() == Some("# Essay\n\nDraft two, much longer.\n")
     });
     let on_b = b.lib.note_versions(&item.path).unwrap();
     let ids = |v: &[inkstead_core::NoteVersion]| v.iter().map(|v| v.id.clone()).collect::<Vec<_>>();

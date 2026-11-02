@@ -624,6 +624,10 @@ impl History {
 }
 
 /// The versions in a list, newest first. Empty when the list is new.
+///
+/// The list and each version's text are separate documents, so another
+/// device can have an entry before its text. Such a version is left out
+/// until the text is here: every version listed can be opened.
 pub(crate) fn versions_in(log: &CrdtLog, list_doc: &str) -> Result<Vec<NoteVersion>> {
     if !log.has_doc(list_doc)? {
         return Ok(Vec::new());
@@ -631,10 +635,14 @@ pub(crate) fn versions_in(log: &CrdtLog, list_doc: &str) -> Result<Vec<NoteVersi
     let list = List::load(log, list_doc.to_owned())?;
     let txn = list.state.doc.transact();
     let me = log.device().to_string();
-    Ok(list
-        .entries(&txn)
+    let mut entries = Vec::new();
+    for e in list.entries(&txn).into_iter().rev() {
+        if log.has_doc(&text_doc_id(list_doc, &e.id))? {
+            entries.push(e);
+        }
+    }
+    Ok(entries
         .into_iter()
-        .rev()
         .map(|e| NoteVersion {
             name: list.name(&txn, &e.id),
             this_device: e.device == me,
