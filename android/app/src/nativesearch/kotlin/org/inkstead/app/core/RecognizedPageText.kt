@@ -27,17 +27,19 @@ internal val canRecognizePages: Boolean get() = HandwritingReaders.platform != n
  */
 internal fun InkPage.recognizePageText(): String? {
     val reader = HandwritingReaders.platform ?: return null
-    val settings = RecognizeSettings(
-        langs = HandwritingReaders.preferredLanguages(),
-        ignoreMarks = true,
-        coreOnly = false,
-        context = null,
-    )
-    return recognizeForSearch(ReaderAdapter(reader), settings).text.takeIf { it.isNotBlank() }
+    return recognizeForSearch(ReaderAdapter(reader), recognizeSettings()).text.takeIf { it.isNotBlank() }
 }
 
+/** The app's languages, ignoring highlighter and shapes, with the platform recognizer allowed. */
+internal fun recognizeSettings() = RecognizeSettings(
+    langs = HandwritingReaders.preferredLanguages(),
+    ignoreMarks = true,
+    coreOnly = false,
+    context = null,
+)
+
 /** [HandwritingReader] as the core's text recognizer: strokes in, words out (no boxes). */
-private class ReaderAdapter(private val reader: HandwritingReader) : TextRecognizerAdapter {
+internal class ReaderAdapter(private val reader: HandwritingReader) : TextRecognizerAdapter {
     override fun info() = RecognizerInfo(id = reader.id, version = reader.version, input = RecognizerInput.INK)
 
     override fun languages(): List<String> = reader.languages()

@@ -11,11 +11,13 @@ import org.inkstead.app.math.GraphFeature
 import org.inkstead.app.math.GraphPlot
 import org.inkstead.app.math.MathAbilities
 import org.inkstead.app.math.MathAnswer
+import org.inkstead.app.math.MathCandidate
 import org.inkstead.app.math.MathFailure
 import org.inkstead.app.math.MathRecognition
 import org.inkstead.app.math.MathSettings
 import org.inkstead.app.math.MathSolution
 import org.inkstead.app.math.MathSupport
+import org.inkstead.app.recognize.HandwritingReaders
 import org.inkstead.app.search.HitSource
 import org.inkstead.app.search.SearchSupport
 import org.inkstead.app.search.SourceHit
@@ -94,9 +96,10 @@ private fun FfiSearchResults.toApp() = SourceResults(
 )
 
 /**
- * The M5 math and graphs of the bindings (AUD-18, AUD-19) adapted to [MathSupport]. The app has
- * doesn't hand its handwriting recognizer (ML Kit, Play build only) to math yet, so [recognize] returns null
- * and the math sheet asks for the formula to be typed.
+ * The M5 math and graphs of the bindings (AUD-18, AUD-19) adapted to [MathSupport]. [recognize]
+ * hands the handwriting recognizer (ML Kit, Play build only) to the core, which reads the strokes
+ * as text and turns the words into a formula, as Vision does on the iPad. Without a recognizer
+ * (the F-Droid build) it returns null.
  */
 object NativeMath : MathSupport {
     override val hasMathModel: Boolean get() = mathEngineAvailable()
@@ -163,5 +166,12 @@ object NativeMath : MathSupport {
 
     override fun parameters(exprs: List<String>, settings: MathSettings): List<String> = graphParameters(exprs, settings.ffi())
 
-    override fun recognize(page: InkPageHandle, ids: List<String>, settings: MathSettings): MathRecognition? = null
+    override val canRecognize: Boolean get() = HandwritingReaders.platform != null
+
+    override fun recognize(page: InkPageHandle, ids: List<String>, settings: MathSettings): MathRecognition? {
+        val reader = HandwritingReaders.platform ?: return null
+        val inkPage = (page as? NativePage)?.page ?: return null
+        val r = inkPage.recognizeMath(ids, ReaderAdapter(reader), recognizeSettings(), settings.ffi())
+        return MathRecognition(r.candidates.map { MathCandidate(it.latex, it.conf) }, r.engine, r.fromText)
+    }
 }
