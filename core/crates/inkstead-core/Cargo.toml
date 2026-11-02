@@ -64,7 +64,8 @@ pdfium = ["dep:pdfium-render", "dep:png"]
 whisper = []
 # llama.cpp built into the core as the local language and embedding model
 # (AUD-15, AUD-17). Needs the static libraries from scripts/build-llama.sh
-# (LLAMA_DIR). Not together with `whisper` yet: each brings its own ggml.
+# (LLAMA_DIR). Together with `whisper` only when whisper.cpp was built
+# against llama.cpp's ggml (WHISPER_GGML=llama scripts/build-whisper.sh).
 llama = []
 
 [dev-dependencies]

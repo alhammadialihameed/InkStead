@@ -24,20 +24,20 @@ export AR_aarch64_unknown_linux_ohos="$llvm/llvm-ar"
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER="$llvm/clang"
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS="-Clink-arg=--target=$target -Clink-arg=--sysroot=$sysroot"
 
-# INKSTEAD_WHISPER=1 builds whisper.cpp into the core (M5, AUD-08).
+# llama.cpp is built into the core (AUD-15, AUD-17) unless INKSTEAD_LLAMA=0, and
+# INKSTEAD_WHISPER=1 adds whisper.cpp (M5, AUD-08), on the same ggml when both are on.
+# A failed llama.cpp or whisper.cpp build stops here instead of later in build.rs.
 features=()
-if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
-  # A failed whisper.cpp build stops here instead of later in build.rs.
-  whisper_env="$(scripts/build-whisper.sh "$target")"
-  eval "$(grep '^export ' <<<"$whisper_env")"
-  features=(--features whisper)
-fi
-# INKSTEAD_LLAMA=1 builds llama.cpp into the core (AUD-15, AUD-17). Not together with
-# INKSTEAD_WHISPER yet: each brings its own ggml.
-if [ "${INKSTEAD_LLAMA:-0}" = 1 ]; then
+if [ "${INKSTEAD_LLAMA:-1}" = 1 ]; then
   llama_env="$(scripts/build-llama.sh "$target")"
   eval "$(grep '^export ' <<<"$llama_env")"
-  features+=(--features llama)
+  features=(--features llama)
+fi
+if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
+  whisper_ggml=$([ "${INKSTEAD_LLAMA:-1}" = 1 ] && echo llama || true)
+  whisper_env="$(WHISPER_GGML="$whisper_ggml" scripts/build-whisper.sh "$target")"
+  eval "$(grep '^export ' <<<"$whisper_env")"
+  features+=(--features whisper)
 fi
 
 cargo build -p inkstead-ohos $flag --target "$target" ${features[@]+"${features[@]}"}

@@ -123,7 +123,9 @@ cd android
 scripts/build-core.sh            # release build; pass "debug" for a faster debug build
 ```
 
-Run it again after changing the core. Gradle picks up both folders on the next build.
+Run it again after changing the core. Gradle picks up both folders on the next build. It also
+clones and builds llama.cpp (MIT, a pinned tag) with CMake for the local model, so it needs git
+and cmake (`brew install cmake`); `INKSTEAD_LLAMA=0 scripts/build-core.sh` leaves it out.
 
 ### Android Studio
 
@@ -678,10 +680,13 @@ shows it. The format is in `docs/formats/ai-format.md`.
   laid out right to left.
 - Tests: `AiLogicTest` (insert position and spacing, right-to-left detection, names and clocks,
   the exclusion fields, where source cards open, engine keys, and no AI without the adapter).
-- Not done yet: the local model (no llama.cpp build in the app; "Local model" says it is not
-  available on this device), a system model, the embedding model (the question index uses
-  keywords only, and the sheet says so), summaries of a selection or page range from the UI,
-  and voice input for questions.
+- Local model: `scripts/build-core.sh` builds llama.cpp (CPU, NEON on arm64) into the core for
+  both the Play and the F-Droid build, from source. "Local model" can be chosen once an answer
+  model is installed and loaded (Settings › Speech and AI › Local models); an installed
+  embedding model gives the question index vectors. Without models it says it is not available
+  on this device, and questions use keywords only (the sheet says so).
+- Not done yet: a system model, summaries of a selection or page range from the UI, and voice
+  input for questions.
 
 ## Tabs, split view and the floating window (M9)
 
