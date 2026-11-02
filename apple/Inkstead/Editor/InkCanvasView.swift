@@ -294,6 +294,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         pageView.apply(change)
     }
 
+    /// M9: brings the page in step with the same page changed in another window.
+    func follow(strokes: [InkStroke], objects: [InkObject]) {
+        pageView.apply(pageView.changeTo(strokes: strokes, objects: objects))
+    }
+
     func redrawArrivedImages() {
         pageView.redrawArrivedImages()
     }
@@ -1023,6 +1028,18 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         trailLayer.strokeColor = appearance.page.cgColor
         mirrorLayer.strokeColor = appearance.lasso.cgColor
         zoomBoxLayer.strokeColor = appearance.lasso.cgColor
+    }
+
+    /// What turns the strokes and objects drawn now into these.
+    func changeTo(strokes next: [InkStroke], objects nextObjects: [InkObject]) -> InkPageChange {
+        let ids = Set(next.map(\.id))
+        let objectIDs = Set(nextObjects.map(\.id))
+        var change = InkPageChange()
+        change.removed = strokes.keys.filter { !ids.contains($0) }
+        change.added = next.filter { strokes[$0.id] != $0 }
+        change.removedObjects = objects.keys.filter { !objectIDs.contains($0) }
+        change.addedObjects = nextObjects.filter { objects[$0.id] != $0 }
+        return change
     }
 
     func apply(_ change: InkPageChange) {

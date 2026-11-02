@@ -91,6 +91,10 @@ entry/
   src/main/module.json5
   src/main/ets/
     entryability/EntryAbility.ets   settings, color mode and breakpoint into AppStorage
+    windowability/WindowAbility.ets M9: an extra window (tablets, 2-in-1), launch type "specified"
+    abilitystage/AppStage.ets       picks the WindowAbility instance for a window id
+    pages/WindowPage.ets            the extra window: its own tabs, lock screen, tint and study timer
+    common/WindowSync.ets           edits in one window shown at once in the others
     pages/Index.ets                 frame, open items as tabs, language rebuild, back handling
     components/                     the app frame and library screens:
       TabletFrame, PhoneFrame, FrameHeader, Sidebar   frame, sidebar with folder tree and tags
@@ -159,7 +163,8 @@ entry/
       WorkspaceView.ets               tab strip, one or two panes with the divider, the floating window, "N tabs"
       TabPane.ets                     the editor or reader for one tab
       WorkspaceModel.ets              open, close, split, float, the window frame (pure, tested)
-      WorkspaceStore.ets              workspace() and setWorkspace() of the core
+      WorkspaceStore.ets              workspace(), setWorkspace() and the per-window calls of the core
+      WindowCenter.ets                a second window (M9): opens, restores and keys WindowAbility instances
       PaneDrop.ets                    drag data between the panes: .inkj fragments, text, images
   src/main/resources/{base,nl,ar}/element/   string.json and plural.json (English, Dutch, Arabic)
   src/main/cpp/types/libinkstead_ohos/   type declarations for the native module
@@ -726,14 +731,32 @@ them the way the core does (`normalizeWorkspace`).
   note it is drawn into a PNG, imported next to the note and embedded (`![[…]]`). Text dropped on a
   page becomes a text box, an image an image object; on a note, text goes in at the caret and an
   image is imported and embedded.
-- Not done: "Open in new window". `StartOptions.windowMode` with the split-screen modes is public,
-  but EntryAbility is a singleton and the app keeps its window state in the process-wide
-  AppStorage, so a second window needs a multiton ability with per-window storage first. Tab
+- Open in new window (tab menu and the library's item menu, on tablets and 2-in-1 devices): the
+  item opens in an extra window, a tab moves out of the window it was in. Each extra window is an
+  instance of `WindowAbility` with the launch type `specified`; `abilitystage/AppStage.ets` keys
+  the instances by window id. Chosen over a sub-window (`createSubWindow`): a sub-window floats
+  inside the app's own window and goes away with it, while a UIAbility instance is a window of its
+  own to the system (split screen on a tablet, a free window on a 2-in-1, its own entry in the task
+  view). The abilities share one process and one ArkTS engine, so the open library, AppStorage
+  (theme, eye comfort tint, the app lock state) and the study timer are shared; the window id and
+  the item to open travel in a `LocalStorage` per window (`pages/WindowPage.ets`).
+- Each window keeps its own tabs in the core (`windowWorkspace` and `setWindowWorkspace`); the main
+  window keeps `workspace()`. The windows that were open come back when the app starts again
+  (`WindowCenter.restore`). Closing an extra window while the app stays open, or closing its last
+  tab, forgets it (`closeWorkspaceWindow`). The app lock covers every window: the lock screen in
+  each, the task view's privacy mode on each window (`AppLockCenter.setWindow`).
+- Edits in one window show at once in the others (`common/WindowSync.ets`): the windows share the
+  core's note and page objects but each editor draws its own copy, so after each edit an editor
+  posts, and the others take the note's text as one edit or read the page's strokes again.
+- The extra window has no library of its own: Library and tags bring the main window to the front.
+  Its layout follows the main window's breakpoint (AppStorage is shared). Dragging a tab out to
+  make a window is not offered (no such gesture on HarmonyOS). Tab
   pages are not followed while you turn pages (a tab reopens where its editor saved its place).
 - Strings: `resources/{base,nl,ar}/element/string_tabs.json` and `plural_tabs.json`.
 - Tests: the Workspace suites (tab logic, split and window moves, the window frame, drop helpers,
-  the stub).
-- Not checked on a device yet: the panes and the floating window with real editors side by side
+  the stub) and the Window suites (per-window tabs, moving a tab out, forgetting a window, the
+  edit between two windows).
+- Not checked on a device yet: extra windows (the emulator is China-only), the panes and the floating window with real editors side by side
   (the notebook editor picks its layout from the window's breakpoint, not the pane's width), the
   drag grip and drops (whether the Markdown editor's own text drop also runs next to ours), right
   to left, light and dark.

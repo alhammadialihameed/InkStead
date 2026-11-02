@@ -10,6 +10,14 @@
 //! when it is renamed or moved, here or on another device, and a tab whose
 //! item is gone is dropped when the workspace is read.
 //!
+//! Each window of the app has its own tabs (M9, a second window on iPad
+//! and HarmonyOS). The first window, [`MAIN_WINDOW`], keeps the key
+//! `workspace`, so tabs saved before there were windows stay where they
+//! were; every other window is kept under `workspace:<window id>`, and the
+//! ids of those windows are listed, in the order they were first saved,
+//! under `workspace.windows`, so the app can bring them back after a
+//! restart and forget the ones the person closed.
+//!
 //! The stored value is JSON:
 //!
 //! ```json
@@ -19,14 +27,28 @@
 
 use serde_json::{Value, json};
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::ids::ItemId;
 use crate::library::Library;
 use crate::paths;
 use crate::tree::ItemKind;
 
-/// Cache key of the workspace.
+/// Cache key of the workspace of the main window.
 const WORKSPACE_KEY: &str = "workspace";
+
+/// Cache key of the list of the other windows.
+const WINDOWS_KEY: &str = "workspace.windows";
+
+/// The id of the app's first window; its tabs are the ones
+/// [`Library::workspace`] reads.
+pub const MAIN_WINDOW: &str = "";
+
+/// Longest window id.
+const MAX_WINDOW_ID: usize = 64;
+
+/// Most windows kept besides the main one; saving one more forgets the
+/// oldest.
+pub const MAX_WINDOWS: usize = 16;
 
 /// Most tabs a workspace keeps. Opening one more closes the leftmost tab
 /// that is not on screen.
@@ -205,13 +227,44 @@ fn parse(text: &str) -> Option<(Vec<StoredTab>, Workspace)> {
     Some((tabs, workspace))
 }
 
+/// The cache key of a window's tabs. Window ids are the app's own (a scene
+/// or ability id): letters, digits, `-` and `_`, at most 64 characters.
+fn window_key(window: &str) -> Result<String> {
+    if window == MAIN_WINDOW {
+        return Ok(WORKSPACE_KEY.to_owned());
+    }
+    let valid = window.len() <= MAX_WINDOW_ID
+        && window
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !valid {
+        return Err(Error::InvalidArgument(format!(
+            "{window:?} is not a window id"
+        )));
+    }
+    Ok(format!("{WORKSPACE_KEY}:{window}"))
+}
+
 impl Library {
     /// This device's tabs as they were last saved, with each tab at its
     /// item's current path. Tabs whose item is gone (deleted, or a folder
-    /// now) are left out.
+    /// now) are left out. The tabs of the main window; see
+    /// [`Library::window_workspace`] for the others.
     pub fn workspace(&self) -> Result<Workspace> {
-        let Some((stored, mut workspace)) =
-            self.cache.get_str(WORKSPACE_KEY).as_deref().and_then(parse)
+        self.window_workspace(MAIN_WINDOW)
+    }
+
+    /// Saves this device's tabs, repaired as [`Workspace::normalized`]
+    /// does. Returns what was saved. The tabs of the main window.
+    pub fn set_workspace(&self, workspace: Workspace) -> Result<Workspace> {
+        self.set_window_workspace(MAIN_WINDOW, workspace)
+    }
+
+    /// The tabs of one window, as [`Library::workspace`] reads them. A
+    /// window that never saved any has none.
+    pub fn window_workspace(&self, window: &str) -> Result<Workspace> {
+        let key = window_key(window)?;
+        let Some((stored, mut workspace)) = self.cache.get_str(&key).as_deref().and_then(parse)
         else {
             return Ok(Workspace::default());
         };
@@ -237,9 +290,11 @@ impl Library {
         Ok(workspace.normalized())
     }
 
-    /// Saves this device's tabs, repaired as [`Workspace::normalized`]
-    /// does. Returns what was saved.
-    pub fn set_workspace(&self, workspace: Workspace) -> Result<Workspace> {
+    /// Saves the tabs of one window and, for a window other than the main
+    /// one, adds it to [`Library::workspace_windows`]. An empty workspace
+    /// is kept too: the window is still open, showing the library.
+    pub fn set_window_workspace(&self, window: &str, workspace: Workspace) -> Result<Workspace> {
+        let key = window_key(window)?;
         let mut workspace = workspace;
         for tab in &mut workspace.tabs {
             tab.path = paths::normalize(&tab.path).unwrap_or_default();
@@ -252,10 +307,58 @@ impl Library {
             .map(|t| self.item_id(&t.path))
             .collect();
         let text = workspace.to_json(&ids).to_string();
-        if self.cache.get_str(WORKSPACE_KEY).as_deref() != Some(text.as_str()) {
-            self.cache.set(WORKSPACE_KEY, text.as_bytes())?;
+        if self.cache.get_str(&key).as_deref() != Some(text.as_str()) {
+            self.cache.set(&key, text.as_bytes())?;
+        }
+        if window != MAIN_WINDOW {
+            let mut windows = self.workspace_windows();
+            if !windows.iter().any(|w| w == window) {
+                windows.push(window.to_owned());
+                while windows.len() > MAX_WINDOWS {
+                    let oldest = windows.remove(0);
+                    self.cache.remove(&window_key(&oldest)?)?;
+                }
+                self.save_windows(&windows)?;
+            }
         }
         Ok(workspace)
+    }
+
+    /// The windows besides the main one that have saved tabs, oldest
+    /// first, for the app to open again after a restart.
+    pub fn workspace_windows(&self) -> Vec<String> {
+        self.cache
+            .get_str(WINDOWS_KEY)
+            .and_then(|text| serde_json::from_str::<Vec<String>>(&text).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|w| w != MAIN_WINDOW && window_key(w).is_ok())
+            .collect()
+    }
+
+    /// Forgets a window the person closed: its tabs and its place in
+    /// [`Library::workspace_windows`]. Closing the main window empties its
+    /// tabs. Unknown windows are ignored.
+    pub fn close_workspace_window(&self, window: &str) -> Result<()> {
+        let key = window_key(window)?;
+        self.cache.remove(&key)?;
+        if window != MAIN_WINDOW {
+            let mut windows = self.workspace_windows();
+            let before = windows.len();
+            windows.retain(|w| w != window);
+            if windows.len() != before {
+                self.save_windows(&windows)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn save_windows(&self, windows: &[String]) -> Result<()> {
+        if windows.is_empty() {
+            return self.cache.remove(WINDOWS_KEY);
+        }
+        let text = serde_json::to_string(windows).unwrap_or_default();
+        self.cache.set(WINDOWS_KEY, text.as_bytes())
     }
 }
 

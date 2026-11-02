@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowSync } from '../common/WindowSync';
 import { common, abilityAccessCtrl } from '@kit.AbilityKit';
 import { LengthMetrics, promptAction } from '@kit.ArkUI';
 import { fileIo as fs, picker } from '@kit.CoreFileKit';
@@ -65,7 +66,7 @@ import { GraphSheet, MathSheet } from '../math/MathSheets';
 import { hasNativeMath, MathPrefs, newFormulaJson, newGraphJson } from '../math/MathModel';
 import { readFormula } from '../math/MathReader';
 import { takeSearchJump } from '../search/SearchModel';
-import { EditorController } from './EditorController';
+import { EditorController, windowKey } from './EditorController';
 import { PageOverview, PaperSheet } from './PageOverview';
 import { PageCanvas } from './PageCanvas';
 import {
@@ -273,6 +274,8 @@ export struct NotebookEditor {
   private library: InkLibrary | undefined = undefined;
   private controller: EditorController | undefined = undefined;
   private remoteListener: number = -1;
+  private windowListener: number = -1;
+  private windowTimer: number = -1;
   private remotePoll: number = -1;
   private reportedPage: string = '';
 
@@ -299,6 +302,19 @@ export struct NotebookEditor {
       this.toggleAudioPanel();
       this.openRecording(jump.rec, jump.atMs);
     }
+    // M9: the same notebook drawn in in another window; redrawn once its edits pause.
+    this.windowListener = WindowSync.add((key: string, from: number) => {
+      const c = this.controller;
+      if (c === undefined || from === c.token || key !== windowKey(c.notebookId)) {
+        return;
+      }
+      clearTimeout(this.windowTimer);
+      this.windowTimer = setTimeout(() => {
+        this.windowTimer = -1;
+        this.controller?.followOtherWindow();
+        this.canvasRev++;
+      }, 150);
+    });
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => {
       if (concerns(path, this.notebookPath)) {
         this.controller?.pullRemote();
@@ -318,6 +334,8 @@ export struct NotebookEditor {
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    WindowSync.remove(this.windowListener);
+    clearTimeout(this.windowTimer);
     clearInterval(this.remotePoll);
     // M8: others no longer see this device in the notebook.
     CollabCenter.view(null, null);

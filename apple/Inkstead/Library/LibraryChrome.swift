@@ -11,6 +11,8 @@ private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
 
     @Environment(\.scenePhase) private var scenePhase
+    /// M9: the window this is; each window keeps its own tabs.
+    @Environment(\.inksteadWindow) private var window
     /// What the quick switcher chose; opened once its sheet is gone, since
     /// a full screen editor can't be presented while the sheet dismisses.
     @State private var switcherChoice: LibraryEntry?
@@ -38,12 +40,26 @@ private struct LibraryChrome: ViewModifier {
         }
         guard !restoredWorkspace, let backend = store.backend else { return }
         restoredWorkspace = true
+        InksteadWindows.prune(backend)
+        workspace.window = window.id
         workspace.restore(from: backend) { path in
             (try? backend.item(path)).flatMap(PresentedItem.init(entry:))
         }
-        if let tab = workspace.active {
+        if let request = window.request {
+            // A window opened for an item (M9) starts on it.
+            store.open(path: request.path, pageID: request.page)
+        } else if let tab = workspace.active {
             store.open(path: tab.path, pageID: tab.page)
+        } else if window.id != WorkspaceState.mainWindow {
+            // Saved now, so the window is known to the core before its first tab.
+            backend.setWorkspace(workspace.state, window: window.id)
         }
+    }
+
+    /// M9: a tab of this window was dragged into a new window.
+    private func tabMovedOut(_ request: InksteadWindows.Request) {
+        guard request.from == window.id, let tab = workspace.tabs.first(where: { $0.path == request.path }) else { return }
+        if !workspace.close(tab.id) { store.closePresented() }
     }
 
     /// A tab shows a locked notebook (PAG-25).
@@ -117,6 +133,13 @@ private struct LibraryChrome: ViewModifier {
             // M9: the app switcher shows a blank screen while a locked notebook is open.
             .onChange(of: lockedTabOpen, initial: true) { _, open in
                 AppLockController.shared.lockedNotebookOpen = open
+            }
+            .onReceive(NotificationCenter.default.publisher(for: InksteadWindows.tabMovedOut)) { note in
+                if let request = note.object as? InksteadWindows.Request { tabMovedOut(request) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: InksteadWindows.windowsClosed)) { note in
+                guard let closed = note.object as? [String], let backend = store.backend else { return }
+                for id in closed where id != window.id { backend.closeWorkspaceWindow(id) }
             }
             .onChange(of: store.lastMove) { _, move in
                 if let move { workspace.moved(from: move.from, to: move.to) }

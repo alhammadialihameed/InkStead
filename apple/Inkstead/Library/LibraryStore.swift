@@ -54,8 +54,13 @@ struct PathChange: Equatable {
 @Observable
 final class LibraryStore {
     private(set) var backend: LibraryBackend?
-    /// Bumped after every change to the tree; screens reload on it.
-    private(set) var revision = 0
+    /// Bumped after every change to the tree; screens reload on it. The
+    /// other windows of the library reload too (M9).
+    private(set) var revision = 0 {
+        didSet { if !isFollowingWindow { WindowSync.post(WindowSync.libraryChanged, from: self) } }
+    }
+    @ObservationIgnored private var isFollowingWindow = false
+    @ObservationIgnored private var windowObserver: NSObjectProtocol?
     private(set) var indexState = IndexState.empty
     private(set) var isIndexing = false
     private(set) var tags: [TagInfo] = []
@@ -194,6 +199,20 @@ final class LibraryStore {
 
     init(backend: LibraryBackend? = nil) {
         self.backend = backend
+        // M9: another window of the same library changed something.
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: WindowSync.libraryChanged, object: nil, queue: .main
+        ) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, let other = note.object as? LibraryStore, other !== self,
+                      let backend = self.backend, other.backend === backend, self.isLoaded else { return }
+                self.isFollowingWindow = true
+                self.tags = other.tags
+                self.indexState = other.indexState
+                self.revision += 1
+                self.isFollowingWindow = false
+            }
+        }
         // The notebook editor says it was edited; the item it shows is ours.
         activityObserver = NotificationCenter.default.addObserver(
             forName: RecentActivity.editedNotification, object: nil, queue: .main

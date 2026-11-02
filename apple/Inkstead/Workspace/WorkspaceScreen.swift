@@ -295,6 +295,12 @@ private struct WorkspaceTabStrip: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(LibraryStore.self) private var store
+    @Environment(\.inksteadWindow) private var window
+
+    /// M9: moves a tab to a window of its own (like Android's "Open in new window").
+    private func openInNewWindow(_ tab: OpenTab) {
+        if InksteadWindows.open(path: tab.path, page: tab.page) { onClose(tab.id) }
+    }
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s1) {
@@ -388,6 +394,9 @@ private struct WorkspaceTabStrip: View {
                 if allowsSplit, workspace.canFloat(tab.id) {
                     Button(WSL.tr("Float")) { workspace.float(tab.id) }
                 }
+                if InksteadWindows.canOpen {
+                    Button(WSL.tr("Open in New Window")) { openInNewWindow(tab) }
+                }
                 Button(WSL.tr("Close tab")) { onClose(tab.id) }
                 if workspace.tabs.count > 1 {
                     Button(WSL.tr("Close other tabs")) { workspace.closeOthers(tab.id) }
@@ -422,10 +431,20 @@ private struct WorkspaceTabStrip: View {
                     Button { workspace.float(tab.id) } label: { Label(WSL.tr("Float"), systemImage: "pip.enter") }
                 }
             }
+            if InksteadWindows.canOpen {
+                Button { openInNewWindow(tab) } label: {
+                    Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+                }
+                .accessibilityIdentifier("workspace.tab.newWindow")
+            }
             Button { onClose(tab.id) } label: { Label(WSL.tr("Close tab"), systemImage: "xmark") }
             if workspace.tabs.count > 1 {
                 Button { workspace.closeOthers(tab.id) } label: { Label(WSL.tr("Close other tabs"), systemImage: "xmark.square") }
             }
+        }
+        // M9: dragged to the edge of the screen, the tab moves to a new window.
+        .onDrag {
+            InksteadWindows.itemProvider(path: tab.path, page: tab.page, from: window.id, text: false)
         }
     }
 

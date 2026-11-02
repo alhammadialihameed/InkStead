@@ -80,4 +80,37 @@ impl InkLibrary {
                 .map_err(to_js_error)
         })
     }
+
+    /// The tabs of one window (M9, a second window on HarmonyOS); "" is
+    /// the main window.
+    #[napi]
+    pub fn window_workspace(&self, window: String) -> Result<Workspace> {
+        self.with(|lib| {
+            lib.window_workspace(&window)
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// Saves the tabs of one window; returns what was saved.
+    #[napi]
+    pub fn set_window_workspace(&self, window: String, workspace: Workspace) -> Result<Workspace> {
+        self.with(|lib| {
+            lib.set_window_workspace(&window, workspace.into())
+                .map(Into::into)
+                .map_err(to_js_error)
+        })
+    }
+
+    /// The windows besides the main one with saved tabs, oldest first.
+    #[napi]
+    pub fn workspace_windows(&self) -> Vec<String> {
+        self.with(|lib| lib.workspace_windows())
+    }
+
+    /// Forgets a window the person closed.
+    #[napi]
+    pub fn close_workspace_window(&self, window: String) -> Result<()> {
+        self.with(|lib| lib.close_workspace_window(&window).map_err(to_js_error))
+    }
 }

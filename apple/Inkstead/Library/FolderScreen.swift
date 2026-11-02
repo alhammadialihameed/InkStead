@@ -234,7 +234,7 @@ struct FolderScreen: View {
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                    .draggable(entry.path)
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
                     .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                     .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                 }
@@ -253,7 +253,7 @@ struct FolderScreen: View {
                             .buttonStyle(.plain)
                             .contextMenu { menu(for: entry) }
                             .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
-                            .draggable(entry.path)
+                            .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
                             .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
                             .accessibilityIdentifier("library.\(entry.kind.rawValue)")
                         }
@@ -418,6 +418,12 @@ struct FolderScreen: View {
     @ViewBuilder
     private func menu(for entry: LibraryEntry) -> some View {
         Button { activate(entry) } label: { Label("Open", systemImage: "arrow.up.right.square") }
+        if InksteadWindows.canOpen, PresentedItem(entry: entry) != nil {
+            Button { InksteadWindows.open(path: entry.path) } label: {
+                Label(WSL.tr("Open in New Window"), systemImage: "macwindow.badge.plus")
+            }
+            .accessibilityIdentifier("item.newWindow")
+        }
         // A hidden title isn't shown in the rename field either (PAG-25).
         if !entry.titleHidden {
             Button {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { WindowSync } from '../common/WindowSync';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { resourceManager } from '@kit.LocalizationKit';
@@ -255,6 +256,7 @@ export struct MarkdownEditor {
   /** Caret to restore when the editor is rebuilt after a view change, or -1. */
   private resumeCaret: number = -1;
   private remoteListener: number = -1;
+  private windowListener: number = -1;
   private live: LiveBlocks = new LiveBlocks();
   private renderListener: number = -1;
   private refoldTimer: number = -1;
@@ -275,11 +277,18 @@ export struct MarkdownEditor {
     this.load();
     this.loadCardMarks();
     this.remoteListener = SyncCenter.addDocumentListener((path: string) => this.onRemoteChange(path));
+    // M9: the same note typed into in another window.
+    this.windowListener = WindowSync.add((path: string, from: number) => {
+      if (from !== this.session.token) {
+        this.onRemoteChange(path);
+      }
+    });
     this.renderListener = RenderService.shared().addListener((key: string) => this.onRendered(key));
   }
 
   aboutToDisappear(): void {
     SyncCenter.removeDocumentListener(this.remoteListener);
+    WindowSync.remove(this.windowListener);
     // M8: others no longer see this device in the note.
     CollabCenter.view(null, null);
     RenderService.shared().removeListener(this.renderListener);

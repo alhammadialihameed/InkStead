@@ -102,6 +102,8 @@ export struct WorkspaceView {
   };
   onRenamed: (from: string, to: string) => void = () => {
   };
+  /** M9: moves the tab to a window of its own; unset where windows can't open. */
+  onNewWindow?: (index: number) => void = undefined;
   @State private chips: TabChip[] = [];
   @State private areaW: number = 0;
   @State private areaH: number = 0;
@@ -277,6 +279,11 @@ export struct WorkspaceView {
       if (this.wide() && canArrange(this.workspace) && i !== pipIndex(this.workspace)) {
         MenuItem({ content: $r('app.string.tabs_float') })
           .onClick(() => this.floatAt(i))
+      }
+      if (this.onNewWindow !== undefined) {
+        MenuItem({ content: $r('app.string.tabs_new_window') })
+          .onClick(() => this.onNewWindow?.(i))
+          .id(`tabNewWindow-${i}`)
       }
       MenuItem({ content: $r('app.string.tabs_close') })
         .onClick(() => this.change(closeTab(this.workspace, i)))

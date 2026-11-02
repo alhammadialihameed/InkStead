@@ -32,6 +32,13 @@ final class InksteadAppDelegate: NSObject, UIApplicationDelegate {
             configuration.delegateClass = ExternalDisplaySceneDelegate.self
             return configuration
         }
+        // M9: a window opened from "Open in New Window" or by dragging a tab out.
+        InksteadWindows.connecting(session, options: options)
         return UISceneConfiguration(name: nil, sessionRole: session.role)
+    }
+
+    /// M9: the person closed windows; their tabs are forgotten.
+    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
+        InksteadWindows.discarded(sceneSessions)
     }
 }
