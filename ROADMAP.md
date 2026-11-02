@@ -145,9 +145,11 @@ panel is read-only.
   was available. HarmonyOS screens not tested on a device.
 - [ ] Import from OneNote, Noteful, StarNote, Niman and Evernote (ORG-19). Evernote `.enex` and OneNote web
   pages (`.mht`) become Markdown notes with attachments, tags and dates; a Niman folder imports like a vault;
-  Noteful and StarNote come in through their PDF export. Still to do: OneNote `.one` and `.onepkg` files (no
-  OneNote here to make test files) and sign-in through Microsoft Graph, ink recovered from PDF exports, and
-  the native backups of Noteful and StarNote (no public format or samples). See
+  Noteful and StarNote come in through their PDF export. OneNote sections (`.one`) and notebook packages
+  (`.onepkg`) come in as a folder per section with Markdown notes, attachments and the handwriting as
+  notebooks (M9; checked against real sections from open source test suites, packages only as built from
+  them). Still to do: sign-in through Microsoft Graph, ink recovered from PDF exports, and the native
+  backups of Noteful and StarNote (no public format or samples). See
   [note-app-import.md](docs/formats/note-app-import.md). HarmonyOS screens not tested on a device.
 - [ ] Optional per-file encryption. Markdown notes, notebooks and folders on all three platforms: the age format, one
   password per library with an optional recovery code, auto-lock, unlocking with Face ID, Touch ID or a
@@ -267,7 +269,7 @@ panel is read-only.
 Code:
 
 - [x] Office import on Android and HarmonyOS
-- [ ] OneNote `.one` and `.onepkg` import
+- [x] OneNote `.one` and `.onepkg` import
 - [ ] Second window on iPad and HarmonyOS
 - [ ] Math from handwriting on Android (Play build only)
 - [ ] Local model (llama.cpp) and embeddings for Q&A
