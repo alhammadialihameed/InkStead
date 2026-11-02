@@ -153,4 +153,13 @@
     <string name="ai_save_key">احفظ المفتاح</string>
     <string name="ai_remove_key">أزل المفتاح</string>
     <string name="ai_key_footer_device">يبقى المفتاح مشفّرًا على هذا الجهاز ولا يُزامَن أبدًا. أدخله على كل جهاز.</string>
+    <string name="ai_local_models">النماذج المحلية</string>
+    <string name="ai_local_answers">الإجابات</string>
+    <string name="ai_local_vectors">البحث حسب المعنى</string>
+    <string name="ai_local_in_use">قيد الاستخدام</string>
+    <string name="ai_local_refresh">جلب قائمة النماذج</string>
+    <string name="ai_local_no_list">قائمة النماذج غير متاحة بعد. تُنزَّل النماذج منها ويُتحقق منها بتوقيعها؛ ولا تأتي مع التطبيق أبدًا.</string>
+    <string name="ai_local_no_runtime">لا يشغّل هذا الإصدار النماذج المحلية بعد. يمكنك تنزيلها الآن، وستُستخدم عندما يصبح التطبيق قادرًا على تشغيلها.</string>
+    <string name="ai_local_footer">تعمل النماذج على هذا الجهاز ودون اتصال. يحتوي هذا الجهاز على %1$s من الذاكرة.</string>
+    <string name="ai_local_wifi_needed">اتصل بشبكة Wi-Fi لتنزيل نموذج، أو أوقف «تنزيل النماذج عبر Wi-Fi فقط» في إعدادات الكلام.</string>
 </resources>

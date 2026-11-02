@@ -183,4 +183,10 @@ pub trait LanguageModel: Send + Sync {
             "this engine has no embedding model".into(),
         ))
     }
+
+    /// Vectors for questions. Some embedding models want a question
+    /// marked differently from a passage; the others use [`Self::embed`].
+    fn embed_query(&self, texts: &[String], cancel: &Cancel) -> Result<Vec<Vec<f32>>, AiError> {
+        self.embed(texts, cancel)
+    }
 }

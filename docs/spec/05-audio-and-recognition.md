@@ -50,7 +50,7 @@ Every feature below uses these.
 - `audio`: read ADTS-AAC, remux to M4A without re-encoding (crate `mp4`), decode to 16 kHz mono PCM for recognition (crate `symphonia`), manage timestamps.
 - `speech`: whisper.cpp (MIT) through the crate `whisper-rs`. Silero VAD through whisper.cpp's built-in VAD. Speakers through sherpa-onnx (Apache-2.0).
 - `recognize`: one trait `TextRecognizer` with adapters. Platform adapters come in through UniFFI callbacks (Swift, Kotlin) and N-API (ArkTS). Core adapters are PaddleOCR PP-OCRv5 (Apache-2.0) via ONNX Runtime (crate `ort`) and Tesseract 5 (Apache-2.0) via `leptess`.
-- `llm`: llama.cpp (MIT) through the crate `llama-cpp-2`, plus an HTTP adapter for an OpenAI-compatible API or a custom adapter. Vectors in SQLite via `sqlite-vec`.
+- `llm`: llama.cpp (MIT) through a small C layer in the core (like whisper.cpp, so the Rust side does not depend on llama.cpp's structs), plus an HTTP adapter for an OpenAI-compatible API or a custom adapter. Vectors in SQLite, compared in Rust.
 - `jobs`: a queue for heavy work (transcription, recognition, indexing). Jobs are resumable, prioritized and report progress.
 
 **Model storage:** models never live in the library. They sit in the app's device storage and do not sync. See AUD-09.

@@ -23,11 +23,15 @@
 //!   and running it. Nothing reaches an external engine without a plan the
 //!   user approved.
 //! - [`log`], the AI log in `.inkstead/ai/log-<device-id>.jsonl`.
+//! - [`local`]: the local models from the signed model manifest, their
+//!   downloads, and loading them; [`llama`] runs them with llama.cpp when
+//!   the core is built with the `llama` feature.
 //!
-//! The local model (llama.cpp) is not built in yet: [`EngineKind::Local`]
-//! and [`EngineKind::System`] run on a [`LanguageModel`] the app hands to
-//! the [`Assistant`], and without one they report that they are not
-//! available.
+//! [`EngineKind::Local`] runs on the model [`Assistant::load_local_models`]
+//! loads, or on a [`LanguageModel`] the app hands to the [`Assistant`];
+//! [`EngineKind::System`] only on one from the app. Without one they report
+//! that they are not available, and questions find passages by keywords
+//! when there is no embedding model.
 
 pub mod adapter;
 pub mod ask;
@@ -37,6 +41,9 @@ pub mod consent;
 pub mod exclude;
 pub mod http;
 pub mod index;
+#[cfg(feature = "llama")]
+pub mod llama;
+pub mod local;
 pub mod log;
 pub mod model;
 pub mod plan;
@@ -44,12 +51,15 @@ pub mod sources;
 pub mod summary;
 
 #[cfg(test)]
+mod local_tests;
+#[cfg(test)]
 mod tests;
 
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 pub use adapter::AdapterSpec;
 pub use config::{AiSettings, ConsentMode, EngineConfig, EngineKind, Feature};
+pub use local::{LocalKind, LocalModel, LocalStatus, local_runtime};
 pub use model::{
     AiError, Cancel, ChatMessage, ChatReply, ChatRequest, Finish, LanguageModel, ModelInfo, Role,
 };
@@ -74,14 +84,15 @@ pub struct Assistant {
     /// A managed setting turns external engines off (AUD-20, schools and
     /// companies).
     pub(crate) external_allowed: RwLock<bool>,
-    /// Engines the app provides: the system model, and a local model when
-    /// the app links a runtime itself.
+    /// The system model from the app, and the local model: loaded by
+    /// [`Assistant::load_local_models`] or provided by the app.
     pub(crate) system_model: ModelSlot,
     pub(crate) local_model: ModelSlot,
     /// A local embedding model for search by meaning (AUD-14, AUD-17).
     pub(crate) embedder: ModelSlot,
     pub(crate) sources: RwLock<Vec<Arc<dyn TextSource>>>,
     pub(crate) index: Mutex<Option<index::ChunkIndex>>,
+    pub(crate) loaded_local: Mutex<local::LoadedLocal>,
 }
 
 impl Assistant {
@@ -95,6 +106,7 @@ impl Assistant {
             embedder: RwLock::default(),
             sources: RwLock::new(sources::standard_sources()),
             index: Mutex::new(None),
+            loaded_local: Mutex::default(),
         }
     }
 
@@ -123,7 +135,8 @@ impl Assistant {
         *self.system_model.write().unwrap_or_else(|e| e.into_inner()) = model;
     }
 
-    /// A local model run by the app, until llama.cpp is in the core.
+    /// A local model: the one [`Self::load_local_models`] loads, or one
+    /// the app runs itself.
     pub fn set_local_model(&self, model: Option<Arc<dyn LanguageModel>>) {
         *self.local_model.write().unwrap_or_else(|e| e.into_inner()) = model;
     }

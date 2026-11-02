@@ -153,4 +153,13 @@
     <string name="ai_save_key">Sleutel bewaren</string>
     <string name="ai_remove_key">Sleutel verwijderen</string>
     <string name="ai_key_footer_device">De sleutel blijft versleuteld op dit apparaat en synchroniseert nooit. Voer hem op elk apparaat in.</string>
+    <string name="ai_local_models">Lokale modellen</string>
+    <string name="ai_local_answers">Antwoorden</string>
+    <string name="ai_local_vectors">Zoeken op betekenis</string>
+    <string name="ai_local_in_use">In gebruik</string>
+    <string name="ai_local_refresh">Modellenlijst ophalen</string>
+    <string name="ai_local_no_list">De modellenlijst is nog niet beschikbaar. Modellen worden daaruit gedownload en tegen de handtekening gecontroleerd; ze zitten nooit in de app.</string>
+    <string name="ai_local_no_runtime">Deze versie draait nog geen lokale modellen. Je kunt ze al downloaden; ze worden gebruikt zodra de app ze kan draaien.</string>
+    <string name="ai_local_footer">Modellen draaien op dit apparaat en werken offline. Dit apparaat heeft %1$s geheugen.</string>
+    <string name="ai_local_wifi_needed">Maak verbinding met wifi om een model te downloaden, of zet ‘Modellen alleen via wifi downloaden’ onder Spraak uit.</string>
 </resources>

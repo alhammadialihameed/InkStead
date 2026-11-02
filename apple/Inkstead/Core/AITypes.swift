@@ -221,6 +221,37 @@ struct AILogEntry: Equatable, Identifiable {
     }
 }
 
+/// A local model from the signed model list (AUD-15): `llm` answers,
+/// `embed` gives the vectors for search by meaning.
+struct AILocalModel: Identifiable, Equatable, Hashable {
+    var id: String
+    var kind: String
+    /// `small`, `standard` or `large` for answer models.
+    var modelClass: String
+    var version: String
+    /// Download size in bytes.
+    var size: UInt64
+    var license: String
+    var installed: Bool
+    /// In the model list, so it can be downloaded.
+    var downloadable: Bool
+    var fits: Bool
+    /// The catalog default for this device.
+    var recommended: Bool
+    var newerVersion: String?
+
+    var isEmbedding: Bool { kind == "embed" }
+}
+
+/// What loading the local models did. `runtime` is false when the core
+/// has no llama.cpp built in.
+struct AILocalStatus: Equatable {
+    var runtime = false
+    var chat: String?
+    var embed: String?
+    var error: String?
+}
+
 /// Why an AI call failed, with the core's readable detail.
 enum AIFailure: Error, Equatable {
     case notAvailable(String)
@@ -309,6 +340,23 @@ protocol AIService: AnyObject {
 
     func logEntries() -> [AILogEntry]
     func clearLog() throws
+
+    /// Local models, downloaded from the signed model list into app data
+    /// (never bundled). `ramBytes` is the device's memory.
+    func localModels(ramBytes: UInt64) -> [AILocalModel]
+    /// Blocking: fetches the model list.
+    func refreshModelList() throws
+    /// Blocking: downloads, checks and installs a model.
+    func downloadLocalModel(_ id: String, ramBytes: UInt64) throws
+    func localModelDownload(_ id: String) -> InkModelDownload?
+    func stopLocalModelDownload(_ id: String)
+    func deleteLocalModel(_ id: String) throws
+    /// Blocking: loads the installed models into llama.cpp; a model that
+    /// is loaded already stays.
+    func loadLocalModels(ramBytes: UInt64) -> AILocalStatus
+    /// Blocking: the question index and, with an embedding model, its
+    /// vectors.
+    func updateIndex() throws
 }
 
 /// A library backend that has the AI features.

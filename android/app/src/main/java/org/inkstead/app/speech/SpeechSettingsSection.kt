@@ -61,7 +61,7 @@ fun deviceRamMb(context: Context): Long {
     return info.totalMem / (1024 * 1024)
 }
 
-private fun onMeteredNetwork(context: Context): Boolean {
+internal fun onMeteredNetwork(context: Context): Boolean {
     val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
     return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)

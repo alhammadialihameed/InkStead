@@ -3,6 +3,7 @@
 package org.inkstead.app.core
 
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import org.inkstead.app.ai.AdapterInfo
 import org.inkstead.app.ai.AiCancel
 import org.inkstead.app.ai.AiChat
@@ -22,6 +23,8 @@ import org.inkstead.app.ai.EngineKind
 import org.inkstead.app.ai.ExcludeRules
 import org.inkstead.app.ai.ExcludedItem
 import org.inkstead.app.ai.Finish
+import org.inkstead.app.ai.LocalModel
+import org.inkstead.app.ai.LocalStatus
 import org.inkstead.app.ai.LogEntry
 import org.inkstead.app.ai.Notice
 import org.inkstead.app.ai.Outcome
@@ -32,6 +35,8 @@ import org.inkstead.app.ai.SourceKind
 import org.inkstead.app.ai.SummaryFormat
 import org.inkstead.app.ai.Turn
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.speech.ModelDownload
+import org.inkstead.app.speech.ModelDownloadState
 import org.inkstead.core.AiAnchorKind as FfiAnchorKind
 import org.inkstead.core.AiAssistant as FfiAssistant
 import org.inkstead.core.AiCancel as FfiCancel
@@ -55,6 +60,7 @@ import org.inkstead.core.AiSettings as FfiSettings
 import org.inkstead.core.AiSourceKind as FfiSourceKind
 import org.inkstead.core.AiStreamObserver
 import org.inkstead.core.AiSummaryFormat as FfiFormat
+import org.inkstead.core.ModelDownloadState as FfiModelDownloadState
 import org.inkstead.core.aiKeyId as ffiAiKeyId
 
 /**
@@ -66,7 +72,17 @@ object NativeAi : AiSupport {
 
     override fun service(library: InkLibraryHandle): AiService? {
         val lib = (library as? NativeLibrary)?.lib ?: return null
-        return services.getOrPut(lib.id()) { NativeAiService(lib.aiAssistant()) }
+        return services.getOrPut(lib.id()) {
+            NativeAiService(lib.aiAssistant()).also { service ->
+                // Loads the downloaded local models and brings the vectors up to date, off the
+                // main thread. The memory is not known here: the models were checked on download.
+                thread(isDaemon = true, name = "inkstead-local-models", priority = Thread.MIN_PRIORITY) {
+                    runCatching {
+                        if (service.loadLocalModels(0).embed != null) service.updateIndex()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -383,4 +399,52 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     }
 
     override fun clearLog() = ai { assistant.clearLog() }
+
+    override fun localModels(ramBytes: Long): List<LocalModel> = assistant.localModels(ramBytes.coerceAtLeast(0).toULong()).map {
+        LocalModel(
+            id = it.id,
+            kind = it.kind,
+            modelClass = it.`class`,
+            version = it.version,
+            size = it.size.toLong(),
+            license = it.license,
+            installed = it.installed,
+            downloadable = it.downloadable,
+            fits = it.fits,
+            recommended = it.recommended,
+            newerVersion = it.newerVersion,
+        )
+    }
+
+    override fun refreshModelList() = ai { assistant.refreshModelList(null); Unit }
+
+    override fun downloadLocalModel(id: String, ramBytes: Long) = ai {
+        assistant.downloadLocalModel(id, ramBytes.coerceAtLeast(0).toULong(), null)
+        Unit
+    }
+
+    override fun localModelDownload(id: String): ModelDownload? = assistant.localModelDownload(id)?.let {
+        ModelDownload(
+            id = it.id,
+            bytes = it.bytes.toLong(),
+            total = it.total.toLong(),
+            state = when (it.state) {
+                FfiModelDownloadState.DOWNLOADING -> ModelDownloadState.Downloading
+                FfiModelDownloadState.VERIFYING -> ModelDownloadState.Verifying
+                FfiModelDownloadState.DONE -> ModelDownloadState.Done
+                FfiModelDownloadState.STOPPED -> ModelDownloadState.Stopped
+                FfiModelDownloadState.FAILED -> ModelDownloadState.Failed
+            },
+            message = it.message,
+        )
+    }
+
+    override fun stopLocalModelDownload(id: String) = assistant.stopLocalModelDownload(id)
+
+    override fun deleteLocalModel(id: String) = ai { assistant.deleteLocalModel(id) }
+
+    override fun loadLocalModels(ramBytes: Long): LocalStatus =
+        assistant.loadLocalModels(ramBytes.coerceAtLeast(0).toULong()).let { LocalStatus(it.runtime, it.chat, it.embed, it.error) }
+
+    override fun updateIndex() = ai { assistant.updateIndex(FfiCancel()); Unit }
 }

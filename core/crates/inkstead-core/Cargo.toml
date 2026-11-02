@@ -62,6 +62,10 @@ pdfium = ["dep:pdfium-render", "dep:png"]
 # whisper.cpp built into the core as the speech engine (M5, AUD-08). Needs
 # the static libraries from scripts/build-whisper.sh (WHISPER_DIR).
 whisper = []
+# llama.cpp built into the core as the local language and embedding model
+# (AUD-15, AUD-17). Needs the static libraries from scripts/build-llama.sh
+# (LLAMA_DIR). Not together with `whisper` yet: each brings its own ggml.
+llama = []
 
 [dev-dependencies]
 tempfile.workspace = true

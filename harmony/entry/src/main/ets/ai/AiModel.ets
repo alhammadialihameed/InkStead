@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { AiEngineConfig, AiPassage } from 'libinkstead_ohos.so';
+import { AiAssistant, AiEngineConfig, AiLocalStatus, AiPassage } from 'libinkstead_ohos.so';
 
 // Pure helpers of the AI screens (AUD-15 to AUD-17, AUD-20), without kits, so the local unit tests
 // run them. The work itself (sources, prompts, HTTP, the log) is the core's.
@@ -49,6 +49,16 @@ export function failureOf(e: Object): AiFailure {
 }
 
 /** Text leaves the device. */
+/** Whether this build of the core knows local models (older cores do not). */
+export function hasLocalModels(ai: AiAssistant | undefined): boolean {
+  return ai !== undefined && typeof ai.loadLocalModels === 'function';
+}
+
+/** A local answer model is loaded, so "Local model" can answer. */
+export function localReady(s: AiLocalStatus): boolean {
+  return s.runtime && s.chat !== undefined && s.chat !== null && s.chat.length > 0;
+}
+
 export function isExternal(engine: string): boolean {
   return engine === 'openai-compatible' || engine === 'own-server';
 }

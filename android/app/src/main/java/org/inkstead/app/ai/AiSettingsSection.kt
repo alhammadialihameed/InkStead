@@ -76,6 +76,8 @@ fun AiSettingsSection(service: AiService?) {
     var rules by remember { mutableStateOf(runCatching { service.excludeRules }.getOrDefault(ExcludeRules())) }
     val adapters = remember { runCatching { service.adapters() }.getOrDefault(emptyList()) }
     var showsLog by remember { mutableStateOf(false) }
+    var localStatus by remember { mutableStateOf(LocalStatus()) }
+    val localAvailable = service.localAvailable || (localStatus.runtime && localStatus.chat != null)
 
     fun saveConfig(next: EngineConfig) {
         config = next
@@ -107,7 +109,7 @@ fun AiSettingsSection(service: AiService?) {
             stringResource(
                 when (config.engine) {
                     EngineKind.Off -> R.string.ai_off_hint
-                    EngineKind.Local -> R.string.ai_local_unavailable
+                    EngineKind.Local -> if (localAvailable) R.string.ai_local_hint else R.string.ai_local_unavailable
                     EngineKind.System -> R.string.ai_system_hint
                     EngineKind.OwnKey -> R.string.ai_own_key_hint
                     EngineKind.OwnServer -> R.string.ai_own_server_hint
@@ -116,6 +118,12 @@ fun AiSettingsSection(service: AiService?) {
         )
         Footer(stringResource(R.string.ai_engine_footer))
     }
+    LocalModelsGroup(
+        service,
+        chosen = if (config.engine == EngineKind.Local) config.model else "",
+        onUse = { id -> saveConfig(config.copy(engine = EngineKind.Local, model = id)) },
+        onStatus = { localStatus = it },
+    )
 
     if (config.engine.isExternal) {
         ConnectionGroup(service, keys, config, adapters, ::saveConfig)

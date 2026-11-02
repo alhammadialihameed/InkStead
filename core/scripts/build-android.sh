@@ -23,6 +23,13 @@ if [ "${INKSTEAD_WHISPER:-0}" = 1 ]; then
     armv7-linux-androideabi | grep '^export ')"
   features=(--features whisper)
 fi
+# INKSTEAD_LLAMA=1 builds llama.cpp into the core (AUD-15, AUD-17). Not together with
+# INKSTEAD_WHISPER yet: each brings its own ggml.
+if [ "${INKSTEAD_LLAMA:-0}" = 1 ]; then
+  eval "$(scripts/build-llama.sh aarch64-linux-android x86_64-linux-android \
+    armv7-linux-androideabi | grep '^export ')"
+  features+=(--features llama)
+fi
 
 cargo ndk -t arm64-v8a -t x86_64 -t armeabi-v7a --platform 29 -o "$jni" \
   build -p inkstead-ffi --lib $flag ${features[@]+"${features[@]}"}

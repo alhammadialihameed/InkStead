@@ -47,7 +47,7 @@ function tierLabel(m: SpeechModel): Resource {
 }
 
 /** This device's memory in MB, 0 when not known. */
-function deviceRamMb(): number {
+export function deviceRamMb(): number {
   try {
     return Math.round(Number(hidebug.getSystemMemInfo().totalMem) / 1024);
   } catch (e) {

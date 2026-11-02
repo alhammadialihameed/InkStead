@@ -122,12 +122,12 @@ val hasSearchMathBindings: Boolean = hasCoreBindings && providers
 
 /**
  * True when the bindings also carry the M5 AI API (engines, summaries, questions, consent and
- * the AI log). NativeAi then compiles; without it the app has no AI (AiBridge.support is null).
+ * the AI log) with the local models (llama.cpp). NativeAi then compiles; without it the app has no AI (AiBridge.support is null).
  */
 val hasAiBindings: Boolean = hasCoreBindings && providers
     .fileContents(layout.projectDirectory.file("uniffi/kotlin/org/inkstead/core/inkstead_ffi.kt"))
     .asText.orNull?.let { bindings ->
-        listOf("aiAssistant", "prepareSummary", "prepareAsk", "aiKeyId").all { name ->
+        listOf("aiAssistant", "prepareSummary", "prepareAsk", "aiKeyId", "loadLocalModels").all { name ->
             bindings.contains(Regex("fun `?$name`?\\("))
         }
     } == true

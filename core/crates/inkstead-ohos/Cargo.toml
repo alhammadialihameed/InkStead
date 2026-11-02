@@ -23,6 +23,8 @@ napi-derive-ohos = "=1.2.0"
 [features]
 # whisper.cpp in the core (M5); see scripts/build-whisper.sh.
 whisper = ["inkstead-core/whisper"]
+# llama.cpp in the core (AUD-15); see scripts/build-llama.sh.
+llama = ["inkstead-core/llama"]
 
 [build-dependencies]
 napi-build-ohos = "=1.2.0"

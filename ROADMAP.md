@@ -85,8 +85,9 @@ Comes early because everything after it has to fit the sync model.
 - [x] Handwriting to text and OCR, on device
 - [x] Search across handwriting, PDF text and transcripts
 - [ ] Summaries and Q&A with a local model or your own API key. Works with your own server or API key, but not yet
-  tested against a real model. There is no local model (llama.cpp) and no embedding model, so Q&A finds passages
-  by keyword only.
+  tested against a real model of the catalog. llama.cpp runs downloaded models for answers and for search by meaning
+  (tested on macOS with small models), but the app builds don't include it yet, and the signed model list has no
+  language or embedding models yet; until then Q&A finds passages by keyword only.
 - [ ] Math recognition and graphing. Formulas, solving and graphs work on iPad and Android. Handwriting is read as
   text by the platform recognizer (Vision on iPad, ML Kit in the Android Play build) and turned into a formula;
   there is no math model on the device yet, and the F-Droid build can't read handwriting as a formula.
@@ -275,7 +276,12 @@ Code:
 - [x] OneNote `.one` and `.onepkg` import
 - [x] Second window on iPad and HarmonyOS
 - [x] Math from handwriting on Android (Play build only)
-- [ ] Local model (llama.cpp) and embeddings for Q&A
+- [ ] Local model (llama.cpp) and embeddings for Q&A. Done: llama.cpp in the core (`llama` feature) for answers and
+  vectors, downloads from the signed model list, the model lists on iPad, Android and HarmonyOS, tested on macOS
+  with real models. Left: build llama.cpp for the app targets and turn the feature on in the app builds (together
+  with whisper.cpp it needs one shared ggml), pick the models and add them to the signed model list, measure first
+  token and speed on the reference tablets, and update vectors only while charging when more than 1,000 passages
+  are new.
 - [ ] Live transcript while recording, speaker labels
 - [x] Audio decoding on HarmonyOS
 - [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device

@@ -153,4 +153,13 @@
     <string name="ai_save_key">Save key</string>
     <string name="ai_remove_key">Remove key</string>
     <string name="ai_key_footer_device">The key stays encrypted on this device and never syncs. Enter it on each device.</string>
+    <string name="ai_local_models">Local models</string>
+    <string name="ai_local_answers">Answers</string>
+    <string name="ai_local_vectors">Search by meaning</string>
+    <string name="ai_local_in_use">In use</string>
+    <string name="ai_local_refresh">Check the model list</string>
+    <string name="ai_local_no_list">The model list is not available yet. Models are downloaded from it and checked against its signature; they never come with the app.</string>
+    <string name="ai_local_no_runtime">This build runs no local models yet. You can download them already; they are used once the app can run them.</string>
+    <string name="ai_local_footer">Models run on this device and work offline. This device has %1$s of memory.</string>
+    <string name="ai_local_wifi_needed">Connect to Wi-Fi to download a model, or turn off “Download models on Wi-Fi only” under Speech.</string>
 </resources>

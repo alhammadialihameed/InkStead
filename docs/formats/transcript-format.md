@@ -176,7 +176,7 @@ The model list (`inkstead-model-manifest/1`):
 }
 ```
 
-It is published next to the models on the project's own mirror (`…/releases/download/speech-models/manifest.json` and `manifest.json.sig`), the first address of each model; the official whisper.cpp archive is the fallback. The signature is checked against the key built into the core (`INKSTEAD_MODEL_MANIFEST_KEY`, 32 bytes in base64, at compile time); a list with a bad signature, an older version than the one kept, or an entry without a valid SHA-256 is refused. A model is installed only when its size and SHA-256 match the list; otherwise the file is deleted. A newer version in a newer list is shown, never installed by itself.
+The same list carries the local language and embedding models, as entries with `"kind": "llm"` or `"embed"` ([ai-format.md](ai-format.md#local-models)); the speech model list shows only the Whisper entries. It is published next to the models on the project's own mirror (`…/releases/download/speech-models/manifest.json` and `manifest.json.sig`), the first address of each model; the official whisper.cpp archive is the fallback. The signature is checked against the key built into the core (`INKSTEAD_MODEL_MANIFEST_KEY`, 32 bytes in base64, at compile time); a list with a bad signature, an older version than the one kept, or an entry without a valid SHA-256 is refused. A model is installed only when its size and SHA-256 match the list; otherwise the file is deleted. A newer version in a newer list is shown, never installed by itself.
 
 The supported models, with the memory a device needs before one is offered:
 

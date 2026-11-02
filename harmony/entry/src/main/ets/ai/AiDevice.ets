@@ -3,7 +3,7 @@
 import { asset } from '@kit.AssetStoreKit';
 import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { AiAssistant, AiEngineConfig, AiFeature, InkLibrary } from 'libinkstead_ohos.so';
+import { AiAssistant, AiEngineConfig, AiFeature, AiLocalStatus, InkLibrary } from 'libinkstead_ohos.so';
 
 // The AI side of the core for this device (AUD-15, AUD-20): the assistant of the open library and
 // the API keys in the Asset Store. Keys never sync and are never written by the core; each call
@@ -25,6 +25,20 @@ export function aiOf(lib: InkLibrary | undefined): AiAssistant | undefined {
   if (typeof lib.aiAssistant === 'function') {
     try {
       cachedAssistant = lib.aiAssistant();
+      // The downloaded local models load in the background, and with an embedding model the
+      // question index gets its vectors.
+      if (typeof cachedAssistant.loadLocalModels === 'function') {
+        const ai = cachedAssistant;
+        ai.loadLocalModels(0).then((s: AiLocalStatus) => {
+          if (s.embed !== undefined && s.embed !== null) {
+            ai.updateIndex().catch(() => {
+              // Tried again on the next start.
+            });
+          }
+        }).catch(() => {
+          // Nothing loaded: questions use keywords.
+        });
+      }
     } catch (e) {
       hilog.info(0x0000, 'Inkstead', 'ai: not available: %{public}s', (e as Error).message);
     }

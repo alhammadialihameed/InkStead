@@ -301,6 +301,28 @@ final class StubAIService: AIService {
     func clearLog() throws {
         locked { log.removeAll() }
     }
+
+    func localModels(ramBytes: UInt64) -> [AILocalModel] { [] }
+
+    func refreshModelList() throws {
+        throw AIFailure.notAvailable("the model list is not available")
+    }
+
+    func downloadLocalModel(_ id: String, ramBytes: UInt64) throws {
+        throw AIFailure.notAvailable("the model list is not available")
+    }
+
+    func localModelDownload(_ id: String) -> InkModelDownload? { nil }
+
+    func stopLocalModelDownload(_ id: String) {}
+
+    func deleteLocalModel(_ id: String) throws {
+        throw AIFailure.other("local model \(id) not found")
+    }
+
+    func loadLocalModels(ramBytes: UInt64) -> AILocalStatus { AILocalStatus() }
+
+    func updateIndex() throws {}
 }
 
 extension StubLibraryBackend: AILibraryBackend {
