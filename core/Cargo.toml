@@ -23,6 +23,7 @@ ulid = "=3.0.0"
 yrs = { version = "=0.28.0", features = ["sync"] }
 uniffi = "=0.32.2"
 tempfile = "=3.27.0"
+libc = "=0.2.191"
 comrak = { version = "=0.59.0", default-features = false }
 rusqlite = { version = "=0.41.0", default-features = false, features = ["bundled"] }
 unicode-normalization = "=0.1.26"

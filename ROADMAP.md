@@ -293,9 +293,13 @@ Code:
   Sentry-protocol envelope for GlitchTip without an SDK, email, and safe mode after two early crashes in a row;
   the prompt, the View screen, the settings and safe mode on iPad (exceptions, signals, MetricKit), Android (own
   handler and `ApplicationExitInfo`, the same in Play and F-Droid) and HarmonyOS (`errorManager`, `hiAppEvent`);
-  see [crash reports](docs/formats/crash-reports.md). Left: upload of symbols per release (dSYM, R8 mapping, Rust
-  debug symbols, ArkTS source maps), reports from the widget into the shared container, native signals on Android
-  below Android 11, UI tests with an injected crash for safe mode, and a deliberate crash on a HarmonyOS device
+  crashes of the iPad widget extension through the app group and of the HarmonyOS card's process, tagged with
+  their process; native signals on Android 10 caught by the core; scripts that keep each release's symbols (dSYMs,
+  R8 mapping, unstripped libraries, ArkTS source maps) and upload them when a server is set; the privacy manifests
+  and the notes for the App Store label, Play Data safety and AppGallery; see
+  [crash reports](docs/formats/crash-reports.md). Left: `debug_meta` in the events (image UUIDs and load
+  addresses, the R8 mapping's UUID) so the server symbolicates by itself, ANRs on Android 10, UI tests with an
+  injected crash for safe mode, and a deliberate crash on a HarmonyOS device
 
 Accounts and keys:
 

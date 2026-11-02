@@ -23,6 +23,9 @@
 
 pub mod scrub;
 mod send;
+// Only Android uses it; the tests run it on any Unix host.
+#[cfg(all(unix, any(target_os = "android", test)))]
+mod signals;
 mod store;
 
 #[cfg(test)]
@@ -233,6 +236,12 @@ pub fn install(dir: &Path, context: CrashContext, now_ms: i64) -> Result<CrashSt
             on_panic(info);
             previous(info);
         }));
+        // Android 10 keeps no exit reasons for the app to read on the next
+        // launch, so the core catches native crashes there itself.
+        #[cfg(target_os = "android")]
+        if signals::android_api_level() < 30 {
+            signals::install(dir, now_ms);
+        }
     }
     Ok(store)
 }

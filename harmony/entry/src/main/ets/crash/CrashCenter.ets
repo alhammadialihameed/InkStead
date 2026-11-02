@@ -17,11 +17,13 @@ import {
   decodePending,
   EARLY_MS,
   encodePending,
+  keptByErrorManager,
   NativeFrame,
   nativeFrames,
   parseCrashSetting,
   parseTarget,
   PENDING_PREFIX,
+  processPrefix,
   SafeMode,
   stackFrames,
   targetValue
@@ -208,7 +210,9 @@ export class CrashCenter {
     }
     const freeze = name === hiAppEvent.event.APP_FREEZE;
     const crashType = params['crash_type'] as string | undefined;
-    if (!freeze && crashType === 'JsError') {
+    // The service card runs in a process of its own; its crashes come here too.
+    const prefix = processPrefix(params['process_name'] as string | undefined, CrashCenter.bundleName());
+    if (!freeze && keptByErrorManager(crashType, prefix)) {
       return false;
     }
     const time = (params['time'] as number | undefined) ?? Date.now();
@@ -223,10 +227,18 @@ export class CrashCenter {
       frames = stackFrames(exception['stack'] as string | undefined);
     }
     try {
-      reports.record(freeze ? 'app-freeze' : 'app-crash', type, message, frames, time, true, false);
+      reports.record(prefix + (freeze ? 'app-freeze' : 'app-crash'), type, message, frames, time, true, false);
       return true;
     } catch (e) {
       return false;
+    }
+  }
+
+  private static bundleName(): string {
+    try {
+      return bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT).name;
+    } catch (e) {
+      return '';
     }
   }
 

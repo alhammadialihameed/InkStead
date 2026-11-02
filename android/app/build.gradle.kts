@@ -363,6 +363,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // M9: the native symbols of the release, for crash reports (PLT-14); kept with R8's
+            // mapping by scripts/collect-symbols.sh, never shipped in the APK.
+            ndk.debugSymbolLevel = "FULL"
             // For testing a release build on a device that has the debug build: signed with the
             // debug key it installs over it and keeps the library. Never for a store build.
             //   ./gradlew assembleRelease -Pinkstead.signReleaseWithDebugKey=true

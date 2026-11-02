@@ -95,8 +95,104 @@ the count.
 - Android: a default uncaught exception handler that writes a pending file;
   `ApplicationExitInfo` (Android 11+) for native crashes and ANRs of earlier
   runs (only the main thread of an ANR trace). The same in Play and F-Droid.
+  Android 10 has no exit reasons, so there the core installs its own handler
+  for SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT and SIGTRAP when the app hands
+  it the folder (`crash/signals.rs`): it writes `pending-native.txt` (the
+  signal, the fault address, up to 64 frames as `#00 pc 0x1234
+  libinkstead_ffi.so (symbol+16)`, addresses relative to their library),
+  allocating nothing, then puts back the handler it found (ART's chain,
+  ending in debuggerd), so the system's tombstone is written as before. Our
+  own code, no Breakpad or Crashpad. ANRs on Android 10 stay uncaught: they
+  need the system's trace, which only `ApplicationExitInfo` hands over.
 - HarmonyOS: `errorManager.on('error')` for ArkTS errors; `hiAppEvent`
   `APP_CRASH` (native crashes; ArkTS ones come from errorManager) and
   `APP_FREEZE`, delivered on the next launch. Not the AGC Crash service.
 - Rust panics, on every platform: the core's panic hook writes the report
   before the default hook runs.
+
+## Crashes of the widgets
+
+Each report says which process it came from: the kind can carry a prefix
+(`widgets:signal`), which the event turns into the tag `process` (`app`
+when there is none) and leaves out of the platform.
+
+- iPad: the widget extension installs the same exception and signal
+  handlers as the app (`InksteadWidgets/Shared/CrashShared.swift`, compiled
+  into both), with kind `widgets:swift-exception` or `widgets:signal`, and
+  writes into the app group's caches,
+  `<group.org.inkstead.app>/Library/Caches/crash-reports/` (not backed up).
+  The app's next launch hands those files to the core with its own; the
+  prompt then offers them like any report. A widget crash is never early:
+  it says nothing about the app's launch and doesn't count towards safe
+  mode. There is no share extension yet; one would install the handlers the
+  same way with `process: "share"`.
+- Android: the capture widget is an `AppWidgetProvider` in the app's own
+  process, and `Application.onCreate` installs the handler before any
+  component runs, so its crashes are the app's (no prefix).
+- HarmonyOS: the service card (`CaptureFormAbility`) runs in its own
+  process, `org.inkstead.app:form`, where errorManager isn't watching. Its
+  crashes, ArkTS errors included, come through `hiAppEvent` `APP_CRASH` on
+  the app's next launch, with kind `widgets:app-crash` (`processPrefix` in
+  `CrashModel.ets` reads `process_name`).
+
+## Symbols per release
+
+Reports carry raw frames: addresses, mangled names, R8's short names. To
+read them later, every release keeps its symbols in a private folder,
+`${INKSTEAD_SYMBOLS_DIR:-~/Inkstead-symbols}/<platform>/<version>-<build>/`,
+outside the repository, for as long as that version is in use:
+
+| Platform | Script | Kept |
+|---|---|---|
+| iPad | `apple/scripts/collect-symbols.sh <archive>` | every `.dSYM` of the archive (app with the core inside, widgets) and their UUIDs |
+| Android | `android/scripts/collect-symbols.sh play` (or `fdroid`) after `assembleRelease` | R8's `mapping.txt`, the native libraries before stripping, `native-debug-symbols.zip` |
+| HarmonyOS | `harmony/scripts/collect-symbols.sh` after `assembleHap` | hvigor's `sourceMaps.map` (ArkTS), `libinkstead_ohos.so` before stripping |
+
+The core's frames get file and line only when it was built with line tables
+(`CARGO_PROFILE_RELEASE_DEBUG=line-tables-only` before the core's build
+script); without them a frame still has its function.
+
+Each script ends with `tools/symbols/upload.sh`, which uploads the folder to
+the crash server when `INKSTEAD_SYMBOLS_URL`, `INKSTEAD_SYMBOLS_TOKEN`,
+`INKSTEAD_SYMBOLS_ORG` and `INKSTEAD_SYMBOLS_PROJECT` are all set, and does
+nothing else otherwise. It speaks the API of sentry-cli's older commands,
+which GlitchTip implements, with curl alone: debug files and R8 mappings
+(as `proguard/<uuid>.txt`) to `files/dsyms/`, source maps as files of the
+release `inkstead@<version>`.
+
+Until the events carry `debug_meta` (image UUIDs and load addresses, the
+R8 mapping's UUID), a server can't match frames to these files by itself;
+read them locally: `atos -o <dSYM> -l <load address> <address>` on iPad,
+R8's `retrace mapping.txt` and `llvm-symbolizer -e <lib.so> <pc>` (or
+`ndk-stack`) on Android, DevEco's `hstack` with the source maps and the
+library on HarmonyOS.
+
+## Store privacy forms
+
+Reports go only with consent, hold nothing that identifies the person or
+the device, and no SDK or tracker is in any build. What that means in each
+store's form:
+
+- App Store privacy label: Diagnostics, "Crash Data" and "Performance Data"
+  (MetricKit hangs), collected, not linked to the person, not used for
+  tracking, for App Functionality. The privacy manifest says the same
+  (`apple/Inkstead/Resources/PrivacyInfo.xcprivacy`: `NSPrivacyTracking`
+  false, no tracking domains, `CrashData` and `PerformanceData` with
+  `Linked` and `Tracking` false), with the required reasons for
+  UserDefaults (CA92.1, 1C8F.1), file dates (C617.1), free space (E174.1)
+  and the system clock (35F9.1). The widget extension has its own manifest
+  that collects nothing. Inkstead Sync's "User ID" and "Purchase History"
+  join both when Inkstead Sync ships.
+- Google Play Data safety: "App info and performance": "Crash logs" and
+  "Diagnostics" (ANRs) collected, optional (the person chooses), not
+  shared, not processed ephemerally, for App functionality and Analytics
+  (how the app performs); encrypted in transit (the built-in server is
+  HTTPS); deletion: reports can be deleted on the device before they go,
+  and the server keeps them 90 days with nothing to tie one to a person.
+  The F-Droid build has no built-in server (its build sets no
+  `INKSTEAD_CRASH_DSN`): email or the person's own server only, and no
+  anti-feature applies.
+- Huawei AppGallery: in the app's privacy information, crash logs and
+  freeze logs collected, optional, not shared, no third-party SDK (not the
+  AGC Crash service); the privacy statement names them. No permission
+  beyond `ohos.permission.INTERNET`.

@@ -982,3 +982,23 @@ image for this region, so nothing ran on a device. Check:
 7. The timer reminder with the app closed (sound on and off), the countdown notification
    (`isCountDown`), dragging the timer to each corner, and focus mode: the system bars, the
    screen staying on, task reminders held back and coming back after.
+
+## Crash reports and symbols (M9, PLT-14)
+
+See `docs/formats/crash-reports.md`. `crash/CrashCenter.ets` holds errorManager, `hiAppEvent`, safe mode and the
+prompt; `crash/CrashModel.ets` the rules (tested with hypium).
+
+- The service card runs in its own process (`org.inkstead.app:form`). Its crashes, ArkTS errors included, arrive
+  through `hiAppEvent` on the app's next launch with kind `widgets:app-crash` (`processPrefix`).
+- AppGallery: see crash-reports.md, "Store privacy forms".
+- Symbols per release: after the release build, keep the source maps and the unstripped core:
+
+  ```bash
+  CARGO_PROFILE_RELEASE_DEBUG=line-tables-only scripts/build-core.sh release
+  hvigorw assembleHap -p buildMode=release && scripts/collect-symbols.sh
+  ```
+
+  They go to `~/Inkstead-symbols/harmony/<versionName>-<versionCode>/` (or `INKSTEAD_SYMBOLS_DIR`), and to the crash
+  server when `INKSTEAD_SYMBOLS_URL`, `INKSTEAD_SYMBOLS_TOKEN`, `INKSTEAD_SYMBOLS_ORG` and `INKSTEAD_SYMBOLS_PROJECT`
+  are set (`../tools/symbols/upload.sh`). Locally, `hstack` from DevEco's command line tools turns a crash stack back
+  with both.

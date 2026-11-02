@@ -9,6 +9,13 @@ import WidgetKit
 
 @main
 struct InksteadWidgets: WidgetBundle {
+    init() {
+        // M9: a crash of the extension waits in the app group for the app (PLT-14).
+        if let folder = SharedCrashes.folder {
+            CrashCapture.install(dir: folder, launchMs: 0, process: "widgets")
+        }
+    }
+
     var body: some Widget {
         CaptureWidget()
         TodayWidget()

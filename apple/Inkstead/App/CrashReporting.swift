@@ -51,6 +51,10 @@ final class CrashCenter {
         guard let backend = CrashCore.install(dir: Self.folder, context: Self.context, nowMs: now) else { return }
         self.backend = backend
         PendingCrashes.drain(Self.folder) { crash in (try? backend.record(crash, previousRun: true)) != nil }
+        // The widget extension's crashes, from the app group.
+        if let shared = SharedCrashes.folder {
+            PendingCrashes.drain(shared) { crash in (try? backend.record(crash, previousRun: true)) != nil }
+        }
         let launch = backend.launchBegin(nowMs: now)
         SafeMode.active = launch.safeMode
         safeModeShown = launch.safeMode
@@ -159,68 +163,4 @@ final class CrashMetrics: NSObject, MXMetricManagerSubscriber {
         }
         CrashCenter.shared.received(crashes)
     }
-}
-
-/// The handlers that write a file while the process dies. The signal
-/// handler only calls `open`, `write` and `backtrace_symbols_fd` on buffers
-/// made beforehand: nothing in it allocates.
-enum CrashCapture {
-    nonisolated(unsafe) private static var installed = false
-    nonisolated(unsafe) private static var dir = URL(fileURLWithPath: "/")
-    nonisolated(unsafe) private static var launchMs: Int64 = 0
-    /// The file a signal writes, as a C string.
-    nonisolated(unsafe) private static var signalPath: UnsafeMutablePointer<CChar>?
-    /// The first lines of a signal's file, per signal number.
-    nonisolated(unsafe) private static var headers = [UnsafeMutablePointer<CChar>?](repeating: nil, count: 32)
-    /// Room for the frames of a signal, made beforehand.
-    nonisolated(unsafe) private static var frameBuffer: UnsafeMutablePointer<UnsafeMutableRawPointer?>?
-    nonisolated(unsafe) private static var previousException: (@convention(c) (NSException) -> Void)?
-
-    static let signals: [(Int32, String)] = [
-        (SIGABRT, "SIGABRT"), (SIGSEGV, "SIGSEGV"), (SIGBUS, "SIGBUS"),
-        (SIGILL, "SIGILL"), (SIGTRAP, "SIGTRAP"), (SIGFPE, "SIGFPE"),
-    ]
-
-    static func install(dir: URL, launchMs: Int64) {
-        guard !installed else { return }
-        installed = true
-        Self.dir = dir
-        Self.launchMs = launchMs
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        frameBuffer = .allocate(capacity: 64)
-        signalPath = strdup(dir.appending(path: "\(PendingCrashes.prefix)0-signal.txt").path(percentEncoded: false))
-        for (number, name) in signals where number < 32 {
-            // Created ms 0: the next launch takes the file's date.
-            headers[Int(number)] = strdup("signal\n\(name)\n\n0\nstart=\(launchMs)\n")
-            signal(number, crashSignalHandler)
-        }
-        previousException = NSGetUncaughtExceptionHandler()
-        NSSetUncaughtExceptionHandler { exception in
-            let now = CrashCenter.nowMs
-            PendingCrashes.write(CaughtCrash(
-                kind: "swift-exception", type: exception.name.rawValue, message: exception.reason ?? "",
-                frames: exception.callStackSymbols, createdMs: now, early: now - CrashCapture.launchMs < 10_000
-            ), in: CrashCapture.dir)
-            CrashCapture.previousException?(exception)
-        }
-    }
-
-    fileprivate static func writeSignal(_ number: Int32) {
-        guard let path = signalPath, let frames = frameBuffer, number >= 0, number < 32,
-              let header = headers[Int(number)] else { return }
-        let fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-        guard fd >= 0 else { return }
-        _ = write(fd, header, strlen(header))
-        let count = backtrace(frames, 64)
-        backtrace_symbols_fd(frames, count, fd)
-        close(fd)
-    }
-}
-
-/// Writes the signal's file, then lets the system end the process as it
-/// would have, so its own crash log is kept too.
-private func crashSignalHandler(_ number: Int32) {
-    CrashCapture.writeSignal(number)
-    signal(number, SIG_DFL)
-    raise(number)
 }

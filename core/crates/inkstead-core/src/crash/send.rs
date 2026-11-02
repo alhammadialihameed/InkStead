@@ -94,8 +94,14 @@ fn percent(text: &str) -> String {
     out
 }
 
+/// The process a report came from and its kind there: `widgets:signal` is
+/// a signal in the widget extension; a kind without a prefix is the app.
+fn process_and_kind(kind: &str) -> (&str, &str) {
+    kind.split_once(':').unwrap_or(("app", kind))
+}
+
 fn platform(kind: &str) -> &'static str {
-    match kind {
+    match process_and_kind(kind).1 {
         "rust-panic" => "native",
         "swift-exception" | "signal" | "metrickit" => "cocoa",
         "kotlin-exception" | "exit-info" => "java",
@@ -127,7 +133,7 @@ pub(crate) fn event(r: &CrashReport) -> Value {
         "event_id": r.event_id,
         "timestamp": r.created_ms as f64 / 1000.0,
         "platform": platform(&r.kind),
-        "level": if r.kind == "app-freeze" { "error" } else { "fatal" },
+        "level": if process_and_kind(&r.kind).1 == "app-freeze" { "error" } else { "fatal" },
         "release": format!("inkstead@{}", r.app_version),
         "environment": r.channel,
         "exception": { "values": [exception] },
@@ -135,6 +141,7 @@ pub(crate) fn event(r: &CrashReport) -> Value {
         "tags": {
             "error_codes": r.codes.join(","),
             "early": r.early.to_string(),
+            "process": process_and_kind(&r.kind).0,
         },
         "contexts": {
             "app": { "app_version": r.app_version },

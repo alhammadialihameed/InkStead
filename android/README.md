@@ -768,6 +768,31 @@ layout, pictures and charts of the original are not kept, so the original stays 
   originals and the dialog for the protected file; `word.pdf` opened in the PDF reader with
   its title, and search found "School" in a table cell.
 
+## Crash reports and symbols (M9, PLT-14)
+
+See `docs/formats/crash-reports.md`. `crash/` holds `CrashCenter` (the handler, exit reasons, safe mode, the
+prompt), `CrashFiles.kt` (pending files, ANR traces) and the UI; `src/nativecrash` adapts the bindings.
+
+- Android 10: no `ApplicationExitInfo`, so the core catches native signals itself when `CrashCenter.start` hands it
+  the folder (`crash/signals.rs` in the core) and writes `pending-native.txt`, which the next launch drains like
+  the app's own files. Android 11 and later keep using the exit reasons. ANRs on Android 10 are not caught.
+- The capture widget runs in the app's process, so the app's handler covers it.
+- Play Data safety and F-Droid: see crash-reports.md, "Store privacy forms". The F-Droid build has no built-in crash
+  server.
+- Symbols per release: the release build type keeps the native symbols (`ndk.debugSymbolLevel = "FULL"`). After each
+  channel's release build, keep its R8 mapping and the unstripped libraries:
+
+  ```bash
+  CARGO_PROFILE_RELEASE_DEBUG=line-tables-only scripts/build-core.sh release
+  ./gradlew assembleRelease && scripts/collect-symbols.sh play
+  ./gradlew assembleRelease -Pinkstead.fdroid=true && scripts/collect-symbols.sh fdroid
+  ```
+
+  They go to `~/Inkstead-symbols/android-<channel>/<versionName>-<versionCode>/` (or `INKSTEAD_SYMBOLS_DIR`), and to
+  the crash server when `INKSTEAD_SYMBOLS_URL`, `INKSTEAD_SYMBOLS_TOKEN`, `INKSTEAD_SYMBOLS_ORG` and
+  `INKSTEAD_SYMBOLS_PROJECT` are set (`../tools/symbols/upload.sh`). Locally: `retrace mapping.txt stack.txt` for
+  Kotlin frames, `llvm-symbolizer -e debug-files/arm64-v8a/libinkstead_ffi.so 0x1234` for a native one.
+
 ## Notes
 
 - Icons: `recent`, `pin`, `tag`, `study`, `tasks`, `trash`, `settings`, `today`, `back` and

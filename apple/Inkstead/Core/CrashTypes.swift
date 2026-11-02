@@ -111,17 +111,6 @@ enum CrashLaunchAction: Equatable {
     case send
 }
 
-/// A crash the app caught or found, before the core cleaned it.
-struct CaughtCrash: Equatable {
-    /// `swift-exception`, `signal`, `metrickit`.
-    var kind: String
-    var type: String
-    var message: String
-    var frames: [String]
-    var createdMs: Int64
-    var early: Bool
-}
-
 /// The crash folder of the core. Sending is network: call it off the main
 /// thread.
 protocol CrashBackend: AnyObject {
@@ -169,60 +158,6 @@ enum CrashPromptRules {
 /// restore, the AI and sync.
 enum SafeMode {
     nonisolated(unsafe) static var active = false
-}
-
-/// A crash caught while the process dies, as a small file in the crash
-/// folder (`pending-<ms>.txt`), until the next launch hands it to the core,
-/// which cleans it. Lines: kind, type, message, created ms (0: take the
-/// file's date), early (`1`, `0`, or `start=<launch ms>`), then one frame
-/// per line.
-enum PendingCrashes {
-    static let maxFrames = 120
-    static let prefix = "pending-"
-
-    static func encode(_ crash: CaughtCrash) -> String {
-        func line(_ s: String) -> String { s.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ") }
-        var lines = [line(crash.kind), line(crash.type), line(String(crash.message.prefix(2_000))), String(crash.createdMs), crash.early ? "1" : "0"]
-        lines += crash.frames.prefix(maxFrames).map { line(String($0.prefix(500))) }
-        return lines.joined(separator: "\n") + "\n"
-    }
-
-    /// `fileMs`: when the file was written, for a signal's file, which has
-    /// no clock of its own.
-    static func decode(_ text: String, fileMs: Int64 = 0) -> CaughtCrash? {
-        let lines = text.components(separatedBy: "\n")
-        guard lines.count >= 5, var created = Int64(lines[3]) else { return nil }
-        if created == 0 { created = fileMs }
-        let early: Bool
-        if lines[4].hasPrefix("start="), let start = Int64(lines[4].dropFirst(6)) {
-            early = created >= start && created - start < 10_000
-        } else {
-            early = lines[4] == "1"
-        }
-        return CaughtCrash(
-            kind: lines[0], type: lines[1], message: lines[2],
-            frames: lines.dropFirst(5).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
-            createdMs: created, early: early
-        )
-    }
-
-    static func write(_ crash: CaughtCrash, in dir: URL) {
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? encode(crash).write(to: dir.appending(path: "\(prefix)\(crash.createdMs).txt"), atomically: false, encoding: .utf8)
-    }
-
-    /// The waiting files, oldest first; each goes once `take` returns true.
-    static func drain(_ dir: URL, take: (CaughtCrash) -> Bool) {
-        let fm = FileManager.default
-        let files = ((try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
-            .filter { $0.lastPathComponent.hasPrefix(prefix) && $0.pathExtension == "txt" }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        for file in files {
-            let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
-            let crash = (try? String(contentsOf: file, encoding: .utf8)).flatMap { decode($0, fileMs: Int64(date.timeIntervalSince1970 * 1000)) }
-            if crash == nil || take(crash!) { try? fm.removeItem(at: file) }
-        }
-    }
 }
 
 /// MetricKit's call stack tree (`MXCallStackTree.jsonRepresentation()`) as

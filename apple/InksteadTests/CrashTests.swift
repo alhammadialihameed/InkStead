@@ -68,9 +68,25 @@ final class CrashTests: XCTestCase {
         XCTAssertEqual(signal.createdMs, 5_000)
         XCTAssertTrue(signal.early)
         XCTAssertFalse(try XCTUnwrap(PendingCrashes.decode("signal\nSIGSEGV\n\n0\nstart=1000\n", fileMs: 60_000)).early)
+        // The widget extension's file: its own kind, never early (start 0).
+        let widget = try XCTUnwrap(PendingCrashes.decode("widgets:signal\nSIGTRAP\n\n0\nstart=0\n", fileMs: 5_000))
+        XCTAssertEqual(widget.kind, "widgets:signal")
+        XCTAssertFalse(widget.early)
 
         let dir = FileManager.default.temporaryDirectory.appending(path: "crash-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
+        // A signal's file with stray bytes after a long symbol, as
+        // backtrace_symbols_fd leaves them: still read, the junk gone.
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var raw = Data("signal\nSIGTRAP\n\n0\nstart=0\n1 Inkstead 0x2 $s7SwiftUI".utf8)
+        raw.append(contentsOf: [0x00, 0x14, 0xC2, 0x26, 0x0D, 0x6F])
+        raw.append(Data("\n2 UIKitCore 0x3 + 4\n".utf8))
+        try raw.write(to: dir.appending(path: "pending-0-signal.txt"))
+        var junk: [CaughtCrash] = []
+        PendingCrashes.drain(dir) { junk.append($0); return true }
+        XCTAssertEqual(junk.first?.type, "SIGTRAP")
+        XCTAssertEqual(junk.first?.frames, ["1 Inkstead 0x2 $s7SwiftUI&o", "2 UIKitCore 0x3 + 4"])
+
         PendingCrashes.write(crash, in: dir)
         PendingCrashes.write(CaughtCrash(kind: "signal", type: "SIGABRT", message: "", frames: [], createdMs: 43, early: false), in: dir)
         var taken: [Int64] = []
