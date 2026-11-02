@@ -26,11 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -66,12 +64,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import java.time.Instant
@@ -115,7 +115,7 @@ fun VersionHistoryDialog(
         loaded.onSuccess { versions = it }.onFailure { failure = it.message.orEmpty() }
     }
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surface,
             shape = RoundedCornerShape(24.dp),
@@ -195,7 +195,7 @@ fun VersionHistoryDialog(
         }
     }
     failure?.let { message ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { failure = null },
             title = { Text(stringResource(R.string.history_failed)) },
             text = { Text(message) },
@@ -389,7 +389,7 @@ private fun Preview(
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("historyMore")) {
                     Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.more), tint = ink.onSurface)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.history_name_version)) },
                         onClick = {
@@ -448,7 +448,7 @@ private fun Preview(
         }
     }
     if (confirm) {
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.history_restore_title)) },
             text = {
@@ -469,7 +469,7 @@ private fun Preview(
         )
     }
     naming?.let { current ->
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { naming = null },
             title = { Text(stringResource(R.string.history_name_version)) },
             text = {

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkSurfaceView
@@ -349,14 +349,14 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
 
     when (val d = dialog) {
         null -> Unit
-        AudioDialog.Notice -> AlertDialog(
+        AudioDialog.Notice -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_notice_title)) },
             text = { Text(stringResource(R.string.audio_notice_text)) },
             confirmButton = { TextButton(onClick = { dialog = null; start() }, modifier = Modifier.testTag("noticeStart")) { Text(stringResource(R.string.audio_start_recording)) } },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
         )
-        AudioDialog.MicDenied -> AlertDialog(
+        AudioDialog.MicDenied -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_mic_denied_title)) },
             text = { Text(stringResource(R.string.audio_mic_denied_text)) },
@@ -370,7 +370,7 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
             },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
         )
-        is AudioDialog.OtherRecording -> AlertDialog(
+        is AudioDialog.OtherRecording -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_other_title)) },
             text = { Text(stringResource(R.string.audio_other_text, d.title)) },
@@ -382,7 +382,7 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
             },
             dismissButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.cancel)) } },
         )
-        is AudioDialog.LowStorage -> AlertDialog(
+        is AudioDialog.LowStorage -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_low_storage_title)) },
             text = { Text(stringResource(R.string.audio_low_storage_text, d.freeMb)) },
@@ -403,7 +403,7 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
             onDismiss = { dialog = null },
             onConfirm = { text -> dialog = null; audio.rename(d.rec, text) },
         )
-        is AudioDialog.Delete -> AlertDialog(
+        is AudioDialog.Delete -> InkAlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text(stringResource(R.string.audio_delete_title, d.rec.title)) },
             text = { Text(stringResource(R.string.audio_delete_text)) },
@@ -425,7 +425,7 @@ fun BoxScope.AudioOverlays(audio: NotebookAudio, view: InkSurfaceView?, transfor
 @Composable
 private fun TextDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("audioTextField")) },

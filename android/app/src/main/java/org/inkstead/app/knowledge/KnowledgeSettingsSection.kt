@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDirection
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -207,7 +207,7 @@ private fun ChoiceRow(settings: KnowledgeSettings, row: Row.Choice) {
     RowFrame(row.label, Modifier.clickable(role = Role.DropdownList) { open = true }.testTag("setting-${row.key}")) {
         Box {
             Text(stringResource(current.second), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 row.options.forEach { (value, label) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },

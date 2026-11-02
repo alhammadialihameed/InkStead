@@ -13,8 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -44,6 +42,8 @@ import org.inkstead.app.canvas.ExportPdfDialog
 import org.inkstead.app.canvas.ImageLayout
 import org.inkstead.app.canvas.NewTableDialog
 import org.inkstead.app.canvas.ZoomWindow
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraseFilter
 import org.inkstead.app.ink.InkRect
@@ -260,7 +260,7 @@ fun rememberCanvasPickers(screen: CanvasScreenState, onError: () -> Unit): Canva
 @Composable
 fun InsertMenu(screen: CanvasScreenState, pickers: CanvasPickers, expanded: Boolean, onDismiss: () -> Unit) {
     val canvas = screen.canvas
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         @Composable fun item(label: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { onDismiss(); action() })
         item(R.string.cv_insert_text) { screen.viewCentre().let { (x, y) -> canvas.addTextBox(x - 120f, y) } }
         item(R.string.cv_insert_table) { screen.dialog = CanvasDialog.Table }
@@ -285,7 +285,7 @@ fun GuidesMenu(screen: CanvasScreenState, expanded: Boolean, onDismiss: () -> Un
     val canvas = screen.canvas
     val page = canvas.editor.state.currentPage
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         @Composable fun item(label: Int, on: Boolean, action: () -> Unit) = DropdownMenuItem(
             text = { Text(stringResource(label)) },
             trailingIcon = if (on) ({ Text("✓") }) else null,
@@ -359,7 +359,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
         }
         CanvasDialog.EraseAll -> {
             val pending = screen.eraseAll
-            AlertDialog(
+            InkAlertDialog(
                 onDismissRequest = { screen.dialog = CanvasDialog.None },
                 title = { Text(stringResource(R.string.cv_erase_all_kind)) },
                 text = { Text(context.resources.getQuantityString(R.plurals.cv_erase_all_confirm, pending?.second ?: 0, pending?.second ?: 0)) },
@@ -374,7 +374,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
         }
         CanvasDialog.Event -> {
             val e = screen.event
-            AlertDialog(
+            InkAlertDialog(
                 onDismissRequest = { screen.dialog = CanvasDialog.None },
                 title = { Text(e?.event?.title.orEmpty()) },
                 text = { Text(e?.label.orEmpty()) },
@@ -406,7 +406,7 @@ fun CanvasTitleActions(screen: CanvasScreenState, compact: Boolean) {
             TextButton(onClick = { menu = "backlinks" }) {
                 Text(context.resources.getQuantityString(R.plurals.cv_linked_from, screen.state.backlinks.size, screen.state.backlinks.size))
             }
-            DropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
+            InkDropdownMenu(expanded = menu == "backlinks", onDismissRequest = { menu = null }) {
                 screen.state.backlinks.forEach { ref ->
                     DropdownMenuItem(text = { Text(ref.sourceTitle) }, onClick = { menu = null; canvas.followLink(ref.sourcePath) })
                 }

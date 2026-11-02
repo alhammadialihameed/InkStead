@@ -40,8 +40,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.AddPosition
@@ -73,7 +73,7 @@ fun TemplatePicker(
     val ink = LocalInkColors.current
     var chosen by remember { mutableStateOf(templates.firstOrNull { it == initial } ?: templates.firstOrNull() ?: "blank") }
     var position by remember { mutableStateOf(AddPosition.AfterCurrent) }
-    Dialog(onDismissRequest = onDismiss) {
+    InkDialog(onDismissRequest = onDismiss) {
         Surface(
             color = ink.surfaceRaised,
             shape = RoundedCornerShape(24.dp),

@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -36,14 +35,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +82,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.collab.authorTint
+import org.inkstead.app.collab.peerCursors
+import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.app.design.InkDropdownMenu
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.document.DocFiles
+import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.graph.GraphDialog
 import org.inkstead.app.graph.GraphFollow
 import org.inkstead.app.graph.GraphNode
@@ -91,11 +99,13 @@ import org.inkstead.app.graph.GraphPanel
 import org.inkstead.app.history.HistoryBridge
 import org.inkstead.app.history.VersionHistoryDialog
 import org.inkstead.app.history.versionMoment
-import org.inkstead.app.design.InkTokens.Spacing
-import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.design.ReadingFont
-import org.inkstead.app.document.DocFiles
-import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.knowledge.DailyNoteHeader
+import org.inkstead.app.knowledge.InsertTemplateFlow
+import org.inkstead.app.knowledge.KnowledgeNav
+import org.inkstead.app.knowledge.KnowledgeRoutes
+import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.knowledge.dailyDateOf
+import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
@@ -107,36 +117,26 @@ import org.inkstead.app.library.NoteProperty
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.library.NoteView
 import org.inkstead.app.library.TextEdit
+import org.inkstead.app.slides.SlidesPdf
 import org.inkstead.app.study.CardMarkGutter
 import org.inkstead.app.study.CardMarkIcons
+import org.inkstead.app.tasks.ChecklistView
+import org.inkstead.app.tasks.Reminders
+import org.inkstead.app.tasks.TaskFieldsSheet
+import org.inkstead.app.tasks.TaskLine
+import org.inkstead.app.tasks.applyNaturalDate
+import org.inkstead.app.tasks.currentLine
+import org.inkstead.app.tasks.isChecklist
+import org.inkstead.app.tasks.naturalDateIn
+import org.inkstead.app.tasks.replaceLine
 import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.ui.PlaceholderScreen
 import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.iconFor
 import org.inkstead.app.ui.isolate
-import androidx.compose.runtime.CompositionLocalProvider
-import org.inkstead.app.knowledge.KnowledgeSettings
-import org.inkstead.app.knowledge.knowledge
-import org.inkstead.app.tasks.TaskLine
-import org.inkstead.app.tasks.TaskFieldsSheet
-import org.inkstead.app.tasks.Reminders
-import org.inkstead.app.tasks.currentLine
-import org.inkstead.app.tasks.replaceLine
-import org.inkstead.app.tasks.naturalDateIn
-import org.inkstead.app.tasks.applyNaturalDate
-import org.inkstead.app.knowledge.KnowledgeNav
-import org.inkstead.app.knowledge.KnowledgeRoutes
-import org.inkstead.app.knowledge.DailyNoteHeader
-import org.inkstead.app.knowledge.dailyDateOf
-import org.inkstead.app.knowledge.InsertTemplateFlow
-import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.workspace.noteDropTarget
-import org.inkstead.app.tasks.ChecklistView
-import org.inkstead.app.tasks.isChecklist
-import org.inkstead.app.slides.SlidesPdf
-import org.inkstead.app.collab.authorTint
-import org.inkstead.app.collab.peerCursors
 
 /** Where the editor sends the user. */
 class NoteNavigation(
@@ -830,16 +830,15 @@ private fun NoteEditor(
         }
 
         if (!wide && outlineOpen) {
-            ModalBottomSheet(onDismissRequest = { outlineOpen = false }, containerColor = ink.surfaceRaised) {
+            InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
                 OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp))
             }
         }
         if (!wide && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).
-            ModalBottomSheet(
+            InkBottomSheet(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = ink.surfaceRaised,
             ) {
                 InfoTabs(infoTab) { infoTab = it }
                 if (infoTab == InfoTab.Graph) {
@@ -989,7 +988,7 @@ private fun NoteTitleBar(
                 onClick = { viewMenu = true },
                 tag = "viewMode",
             )
-            DropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
+            InkDropdownMenu(expanded = viewMenu, onDismissRequest = { viewMenu = false }) {
                 listOf(
                     NoteView.Source to R.string.view_source,
                     NoteView.Live to R.string.view_live,

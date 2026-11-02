@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +59,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import kotlin.math.abs
@@ -208,7 +208,7 @@ private fun TimerPill(s: TimerStateInfo) {
                 ) { Text(stringResource(R.string.timer_start)) }
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (s.running) {
                 DropdownMenuItem(text = { Text(skip) }, onClick = { menu = false; StudyTimer.skip() })
             }

@@ -4,23 +4,22 @@ package org.inkstead.app.ui
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -43,17 +42,16 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import org.inkstead.app.study.StudyTimerOverlay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -73,12 +71,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.design.LocalInkColors
@@ -100,6 +99,7 @@ import org.inkstead.app.reader.PdfReaderScreen
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.reader.ReaderMessage
 import org.inkstead.app.reader.WebClipper
+import org.inkstead.app.study.StudyTimerOverlay
 import org.inkstead.app.ui.sync.HandoffBanner
 import org.inkstead.app.ui.sync.PairingRequestDialog
 import org.inkstead.app.ui.sync.SyncPage
@@ -1142,7 +1142,7 @@ private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss
             repository.fileOf(item.path)?.let { file -> runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull() }
         }
     }
-    Dialog(onDismissRequest = onDismiss) {
+    InkDialog(onDismissRequest = onDismiss) {
         bitmap?.let {
             Image(it, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
         }

@@ -5,7 +5,6 @@ package org.inkstead.app.display
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalRippleConfiguration
@@ -25,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -35,7 +36,9 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalWindowTint
 import java.util.Calendar
 
 /**
@@ -84,13 +87,12 @@ val DisplaySettings.hitTarget get() = if (eink) InkTokens.Size.hitTargetEink els
 private fun minuteNow(): Int = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
 
 /**
- * Lays the eye comfort tint over the activity's window (the foreground of its root view, which
- * takes no touches), and changes it when the schedule starts or ends. [resumed] changes each
- * time the activity comes back.
+ * The eye comfort tint of the moment, transparent when off; it changes when the schedule starts
+ * or ends. [resumed] changes each time the activity comes back. MainActivity provides it as
+ * [LocalWindowTint], for the activity's window and for every sheet, dialog and menu.
  */
 @Composable
-fun EyeComfortLayer(display: DisplaySettings, resumed: Int, rules: DisplayRules = DisplayBridge.rules) {
-    val view = LocalView.current
+fun rememberComfortTint(display: DisplaySettings, resumed: Int, rules: DisplayRules = DisplayBridge.rules): Color {
     val comfort = display.eyeComfort
     var minute by remember { mutableIntStateOf(minuteNow()) }
     // Back from the background the time may have passed an edge of the schedule.
@@ -102,18 +104,24 @@ fun EyeComfortLayer(display: DisplaySettings, resumed: Int, rules: DisplayRules 
             delay((wait * 60L - second).coerceAtLeast(1) * 1000L)
         }
     }
-    val tint = rules.tint(comfort, minute)
+    return rules.tint(comfort, minute).color()
+}
+
+/** The core's tint as a Compose color. */
+internal fun ComfortTint.color(): Color =
+    if (alpha <= 0) Color.Transparent else Color(red.toFloat(), green.toFloat(), blue.toFloat(), alpha.toFloat())
+
+/**
+ * Lays [LocalWindowTint] over the activity's window: the foreground of its root view, which takes
+ * no touches. Sheets, dialogs and menus are windows of their own and tint themselves (InkWindows).
+ */
+@Composable
+fun EyeComfortLayer() {
+    val view = LocalView.current
+    val tint = LocalWindowTint.current
     DisposableEffect(view, tint) {
         val root = view.rootView
-        root.foreground = if (tint.alpha > 0) {
-            ColorDrawable(
-                android.graphics.Color.argb(
-                    (tint.alpha * 255).toInt(), (tint.red * 255).toInt(), (tint.green * 255).toInt(), (tint.blue * 255).toInt(),
-                ),
-            )
-        } else {
-            null
-        }
+        root.foreground = if (tint.alpha > 0f) ColorDrawable(tint.toArgb()) else null
         onDispose { root.foreground = null }
     }
 }
@@ -125,7 +133,7 @@ fun EinkOffer(display: DisplaySettings) {
         mutableStateOf(display.shouldOfferEink(Build.MANUFACTURER ?: "", Build.BRAND ?: "", Build.MODEL ?: "", Build.DEVICE ?: ""))
     }
     if (!show) return
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = {
             display.declineEink()
             show = false

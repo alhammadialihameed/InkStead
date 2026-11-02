@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -24,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +53,9 @@ import org.inkstead.app.R
 import org.inkstead.app.audio.AudioPlayer
 import org.inkstead.app.audio.AudioTime
 import org.inkstead.app.audio.Recording
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -144,7 +144,7 @@ fun TranscriptSheet(
     fun queue(again: Boolean) = SpeechQueue.queue(audio, settings.jobOptions(again = again), user = true)
 
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = ink.surface, modifier = Modifier.testTag("transcriptSheet")) {
+    InkBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, modifier = Modifier.testTag("transcriptSheet")) {
         Column(Modifier.padding(horizontal = Spacing.s4)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -155,7 +155,7 @@ fun TranscriptSheet(
                     IconButton(onClick = { exportMenu = true }) {
                         Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.transcript_export), tint = ink.onSurface)
                     }
-                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
+                    InkDropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }) {
                         TranscriptFormat.entries.forEach { f ->
                             DropdownMenuItem(text = { Text(formatLabel(f)) }, onClick = {
                                 exportMenu = false
@@ -327,7 +327,7 @@ private fun CueRow(
                 }
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.voice_edit)) }, onClick = { menu = false; onEdit() })
             DropdownMenuItem(text = { Text(stringResource(R.string.transcript_insert)) }, onClick = { menu = false; onInsert() })
             speakers.forEach { sp ->
@@ -342,7 +342,7 @@ private fun CueRow(
 @Composable
 private fun EditDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var value by remember { mutableStateOf(initial) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(value = value, onValueChange = { value = it }, modifier = Modifier.fillMaxWidth()) },

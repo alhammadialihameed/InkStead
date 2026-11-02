@@ -24,8 +24,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,6 +75,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -346,7 +346,7 @@ fun TodoTxtScreen(repository: InkRepository, path: String, onBack: (() -> Unit)?
 private fun TodoMenu(open: Boolean, onOpen: (Boolean) -> Unit, onArchive: () -> Unit) {
     Box {
         KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "todoMenu") { onOpen(true) }
-        DropdownMenu(expanded = open, onDismissRequest = { onOpen(false) }) {
+        InkDropdownMenu(expanded = open, onDismissRequest = { onOpen(false) }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.kb_archive_done)) },
                 onClick = {
@@ -464,7 +464,7 @@ private fun TodoInputBar(projects: List<String>, contexts: List<String>, onAdd: 
 @Composable
 private fun LineEditDialog(title: String, initial: String, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -535,7 +535,7 @@ fun CalendarTxtScreen(repository: InkRepository, path: String, onBack: (() -> Un
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 KbIconButton(R.drawable.ic_more, stringResource(R.string.more), tag = "calendarMenu") { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     listOf("list" to R.string.kb_list_view, "week" to R.string.kb_week_view, "month" to R.string.kb_month_view, "text" to R.string.kb_text_view).forEach { (v, label) ->
                         DropdownMenuItem(
                             text = { Text(stringResource(label)) },
@@ -728,7 +728,7 @@ private fun CalendarInputBar(picked: LocalDate, today: LocalDate, locale: Locale
     }
     if (pickDate) {
         var month by remember { mutableStateOf(YearMonth.from(picked)) }
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { pickDate = false },
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

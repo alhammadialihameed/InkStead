@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -65,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -189,7 +189,7 @@ fun FlashcardPanel(cards: NotebookCards, scope: CoroutineScope, onToast: (String
                         )
                         KbIconButton(R.drawable.ic_chevron_down, stringResource(R.string.study_deck)) { deckMenu = true }
                     }
-                    DropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
+                    InkDropdownMenu(expanded = deckMenu, onDismissRequest = { deckMenu = false }) {
                         for (file in decks) {
                             DropdownMenuItem(text = { Text(file) }, onClick = {
                                 deckMenu = false

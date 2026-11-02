@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
@@ -351,7 +351,7 @@ private fun FilterMenu(label: String, active: Boolean, options: List<Pair<String
     var open by remember { mutableStateOf(false) }
     Box {
         KbChip(label, selected = active, icon = R.drawable.ic_chevron_down, tag = tag) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEachIndexed { i, (text, on) ->
                 DropdownMenuItem(
                     text = { Text(text) },
@@ -481,7 +481,7 @@ private fun NewTaskDialog(onDismiss: () -> Unit, onAdd: (String, String?) -> Uni
     var text by remember { mutableStateOf("") }
     var due by remember { mutableStateOf<LocalDate?>(null) }
     val today = LocalDate.now()
-    AlertDialog(
+    InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.kb_new_task)) },
         text = {

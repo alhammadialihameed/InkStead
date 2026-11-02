@@ -41,7 +41,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -82,7 +81,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,6 +88,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.library.ItemKind
@@ -97,6 +96,7 @@ import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ui.OpenDoc
 import org.inkstead.app.ui.TouchGate
 import org.inkstead.app.ui.iconFor
+import kotlin.math.roundToInt
 
 /**
  * The workspace of one window: the [Workspace] as Compose state, what each tab shows, and
@@ -448,7 +448,7 @@ private fun TabChip(
                 Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ws_close_tab), tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (!compact && canSplit && !beside) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.ws_open_beside)) }, onClick = { menu = false; onOpenBeside() }, modifier = Modifier.testTag("wsOpenBeside"))
             }

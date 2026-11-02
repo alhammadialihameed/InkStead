@@ -59,12 +59,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.util.WeakHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -74,6 +73,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
 import org.inkstead.app.ui.LockScreen
+import java.util.WeakHashMap
 
 /** One model per repository for the whole process, shared by the screens and auto-lock. */
 object EncryptionModels {
@@ -207,7 +207,7 @@ fun EncryptionDialogs(actions: EncryptionActions) {
 /** A sheet as a centered card, as on the tablets; scrolls when the keyboard leaves little room. */
 @Composable
 fun EncryptionSheet(onDismiss: () -> Unit, tag: String, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = LocalInkColors.current.surfaceRaised,
             shape = MaterialTheme.shapes.large,
@@ -454,7 +454,7 @@ private fun RecoveryCodeSheet(code: String, onDone: () -> Unit) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     // Only Done leaves: tapping outside must not lose a code that is never shown again.
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    InkDialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(
             color = ink.surfaceRaised,
             shape = MaterialTheme.shapes.large,

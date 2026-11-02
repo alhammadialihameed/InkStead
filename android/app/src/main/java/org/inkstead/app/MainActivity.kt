@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.design.LocalWindowTint
 import org.inkstead.app.display.EinkEnvironment
 import org.inkstead.app.display.EinkOffer
 import org.inkstead.app.display.EyeComfortLayer
 import org.inkstead.app.display.einkAwareRecomposer
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.display.rememberComfortTint
 import org.inkstead.app.reader.EPUB_TAG
 import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
@@ -57,7 +59,8 @@ class MainActivity : AppCompatActivity() {
                 settings.theme == ThemeChoice.System -> isSystemInDarkTheme()
                 else -> settings.theme == ThemeChoice.Dark
             }
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            val tint = rememberComfortTint(display, resumed = resumed)
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalWindowTint provides tint) {
                 InksteadTheme(darkTheme = dark, eink = display.eink) {
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
@@ -66,7 +69,7 @@ class MainActivity : AppCompatActivity() {
                         org.inkstead.app.encryption.AppLockGate()
                     }
                 }
-                EyeComfortLayer(display, resumed = resumed)
+                EyeComfortLayer()
             }
         }
     }

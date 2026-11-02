@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,13 +65,14 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -210,7 +210,7 @@ private fun GraphControls(
                     tint = if (filtering) ink.accent else ink.onSurface,
                 )
             }
-            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+            InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
                 CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
                     onOptions(options.copy(showMissing = it), true)
                 }
@@ -402,7 +402,7 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
                     modifier = Modifier.size((r * 1.1f).coerceAtLeast(8f).dp),
                 )
             }
-            DropdownMenu(expanded = details, onDismissRequest = { details = false }) {
+            InkDropdownMenu(expanded = details, onDismissRequest = { details = false }) {
                 Text(node.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s1))
                 Text(links, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4))
                 DropdownMenuItem(
@@ -452,7 +452,7 @@ object GraphFollow {
 @Composable
 fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: (GraphNode) -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = ink.surface, modifier = Modifier.fillMaxSize().testTag("graphDialog")) {
             Column {
                 Row(

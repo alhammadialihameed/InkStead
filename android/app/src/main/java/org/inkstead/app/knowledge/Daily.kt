@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -271,7 +271,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
             dates = runCatching { repository.know { dailyNoteDates(month.toString()) } }.getOrDefault(emptyList())
                 .mapNotNull { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }.toSet()
         }
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = { calendar = false },
             title = { MonthHeader(month, locale, onMonth = { month = it }) },
             text = {

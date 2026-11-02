@@ -16,7 +16,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.inkstead.app.R
+import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.KnowledgeLinkActivity
@@ -347,7 +347,7 @@ fun ReminderPermissionHost() {
         }
     }
     if (exactDialog) {
-        AlertDialog(
+        InkAlertDialog(
             onDismissRequest = {
                 exactDialog = false
                 done(context)

@@ -52,12 +52,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.BuildConfig
 import org.inkstead.app.R
+import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
@@ -121,7 +121,7 @@ internal fun ConfirmCodeText(code: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun DialogCard(onDismiss: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = LocalInkColors.current.surfaceRaised,
             shape = MaterialTheme.shapes.large,
@@ -452,7 +452,7 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+    InkDialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
         Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.padding(Spacing.s6).widthIn(max = 480.dp)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6).testTag("recoveryCode")) {
                 Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent)
